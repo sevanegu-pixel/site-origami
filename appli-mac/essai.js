@@ -457,7 +457,7 @@ range();
     "à enregistrer : la fenêtre parmi les sections de la page, ce que le script doit en savoir, et ses règles dans la feuille de style");
   bilan.fenetre = "voile de " + largeVoile + " px, " + objetsDe(sF).length + " objets";
 }
-// 22. l'historique des enregistrements : la liste lue chez GitHub (ici un faux GitHub, dans la page), voir un enregistrement d'avant sans rien modifier, le reprendre, annuler la reprise
+// 22. l'historique des enregistrements : la liste lue chez GitHub (ici un faux GitHub, dans la page), nommer une version, voir un enregistrement d'avant sans rien modifier, le reprendre, annuler la reprise
 {
   const pleine = () => doc && doc.querySelector("#mep-css") && doc.readyState === "complete";
   choisit(null);
@@ -468,7 +468,7 @@ range();
     { sha: "1".repeat(40), contenu: JSON.stringify({ pages: {} }), msg: "Premier fichier", quand: new Date(hier.getTime() - 2 * 864e5).toISOString(), qui: "Claude" }];
   P.aj.splice(P.aj.indexOf(ajoutDe(sT)), 1); delete P.el[sT]; choisit(null); rendu(); valide(); peint();
   const brouillon0 = localStorage.getItem("mep-brouillon"), sales0 = [...sales].sort().join(), demandes = [];
-  const vraiFetch = window.fetch, vraiConfirm = window.confirm, racine = "https://api.github.com/repos/" + site.depot;
+  const vraiFetch = window.fetch, vraiConfirm = window.confirm, racine = "https://api.github.com/repos/" + site.depot, noms0 = localStorage.getItem("mep-versions");
   window.confirm = () => true;
   window.fetch = async (u, o) => {
     u = String(u); if (u.indexOf(racine) !== 0) return vraiFetch(u, o);
@@ -487,6 +487,15 @@ range();
     verifie(dlg.hasAttribute("open") && ligne(0).querySelector("b").textContent === "hier à 09:15" && ligne(0).querySelector("small").textContent === nomCle(cle()) && ligne(0).querySelector(".pst").textContent === "dernier enregistrement" && /^hors de l'appli, par Claude : Premier fichier$/.test(ligne(1).querySelector("small").textContent),
       "la fenêtre « Historique » liste les enregistrements : leur date, les pages touchées (" + ligne(0).querySelector("b").textContent + " · " + ligne(0).querySelector("small").textContent + ")");
     verifie(demandes.length >= 3 && demandes.every(d => /^GET /.test(d) && !/clé/.test(d)), "sans clé, l'historique se lit chez GitHub comme le ferait un visiteur du dépôt (" + demandes.length + " lectures)");
+    ligne(0).querySelector('[data-a="nommer"]').click();
+    const fermer = dlg.querySelector("[data-x]"), entree = () => new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }), nomsLus = () => JSON.parse(localStorage.getItem("mep-versions") || "{}");
+    let champ = ligne(0).querySelector("b input");
+    champ.value = "Version d'essai"; champ.dispatchEvent(entree());
+    verifie(ligne(0).querySelector("b").textContent === "Version d'essai" && ligne(0).querySelector("small").textContent === "hier à 09:15 · " + nomCle(cle()) && nomsLus()[commits[0].sha] === "Version d'essai" && dlg.querySelector("[data-x]") === fermer,
+      "le crayon ✎ donne un nom à une version : la date passe dessous, et la fenêtre n'est pas repeinte (un clic sur « Fermer » ne se perdrait pas)");
+    ligne(0).querySelector('[data-a="nommer"]').click();
+    champ = ligne(0).querySelector("b input"); champ.value = ""; champ.dispatchEvent(entree());
+    verifie(ligne(0).querySelector("b").textContent === "hier à 09:15" && ligne(0).querySelector("small").textContent === nomCle(cle()) && !(commits[0].sha in nomsLus()), "un nom vidé : la version redevient sa date");
     ligne(0).querySelector('[data-a="voir"]').click();
     await attends(() => jadis && !dlg.hasAttribute("open") && pleine() && trouve(sT), "l'enregistrement d'hier dans la page");
     const pastille = document.querySelector("#hist-barre"), rp = pastille.getBoundingClientRect(), rs = scene.getBoundingClientRect();
@@ -518,7 +527,7 @@ range();
     await attends(() => !reprises.length && pleine() && !trouve(sT), "la reprise annulée");
     verifie(!dlg.hasAttribute("open") && !P.aj.some(a => cleAjout(a) === sT) && localStorage.getItem("mep-brouillon") === brouillon0 && [...sales].sort().join() === sales0, "« Annuler la reprise » : tout redevient comme juste avant, au brouillon près");
     bilan.historique = commits.length + " enregistrements, " + demandes.length + " lectures";
-  } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; }
+  } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; if (noms0 === null) localStorage.removeItem("mep-versions"); else localStorage.setItem("mep-versions", noms0); }
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
