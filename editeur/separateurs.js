@@ -55,6 +55,9 @@ function poseHautCouche(x, px, u) {   // la hauteur d'une couche : dans l'unité
 function lireSep(k, s) {              // les cases « s.… » du volet : un séparateur du site (toutes ses couches), ou la bande d'un fond
   const e = trouve(s || sel); if (!e) return undefined;
   if (k === "bande") { const S = bandeDe(e); return S ? Math.round(S.offsetHeight) : undefined; }
+  if (k === "defil") return modeFond(e).t;
+  if (k === "defilf") { const m = modeFond(e); return m.t === "para" ? m.f : undefined; }
+  if (k === "derriere") { const S = bandeDe(e), it = S && P.el[selecteur(S)]; return S ? (it && it.c && it.c.bg) || enHex(win.getComputedStyle(S).backgroundColor) : undefined; }
   const xs = couchesDe(e); if (!xs.length) return undefined;
   const hs = xs.map(hautCouche);
   if (k === "h") return Math.round(Math.max(...hs));
@@ -67,6 +70,8 @@ function lireSep(k, s) {              // les cases « s.… » du volet : un sé
 function ecritSep(k, v) {
   const e = trouve(sel); if (!e) return;
   if (k === "bande") { const S = bandeDe(e); if (S) poseHauteurBande(S, v); return; }
+  if (k === "defil" || k === "defilf") { regleFond(e, k === "defil" ? { t: v } : { f: v }); return; }
+  if (k === "derriere") { const S = bandeDe(e); if (S) { const s = selecteur(S), it = itemDe(s, true); if (v == null) delete it.c.bg; else it.c.bg = v; if (vide(it)) delete P.el[s]; } return; }
   const xs = couchesDe(e); if (!xs.length) return;
   const hs = xs.map(hautCouche), max = Math.max(...hs);
   if (k === "h") { if (v == null) return; const u = uniteGabarit(e.parentElement); xs.forEach((x, i) => poseHautCouche(x, hs[i] + v - max, u)); suitPieces(e, v, u); }      // toutes les couches montent ou descendent ensemble
@@ -285,6 +290,33 @@ function poseHauteurBande(S, H) {     // dans l'unité du gabarit quand la secti
   if (u > 0 && sh > 0 && g.h == null && ((g.vars && g.vars["--sh"] != null) || Math.abs(parseFloat(cs.height) - sh * u) < 1.5)) (g.vars = g.vars || {})["--sh"] = +(H / u).toFixed(1);
   else g.h = H;
   if (g.minh != null || parseFloat(cs.minHeight) > H) g.minh = H;      // le gabarit lui donne une hauteur minimale : elle cède
+}
+/* ---------- un fond et le défilement de la page (le CSS : declFondDefile, dans moteur.js) ---------- */
+function porteurFond(e) {             // la boîte qui porte une image ou une vidéo de fond : celle que le gabarit fixe à l'écran ou étale derrière le contenu, sinon l'image elle-même
+  const S = sectionDe(e); let p = null;
+  for (let x = e; x && x !== S && x !== doc.body; x = x.parentElement) {
+    const it = P.el[selecteur(x)];
+    if (it && it.c && it.c.defil) return x;      // déjà réglée ici
+    const pos = win.getComputedStyle(x).position;
+    if (pos === "fixed") return x;
+    if (!p && (pos === "absolute" || (x !== e && estFond(x)))) p = x;
+  }
+  return p || e;
+}
+function modeFond(e) {                // ce que fait ce fond quand la page défile : { t, f, de } (de : ce que fait le gabarit)
+  const x = porteurFond(e), it = P.el[selecteur(x)], d = it && it.c && it.c.defil;
+  if (d) return { t: d.t, f: d.f, de: d.de };
+  const de = win.getComputedStyle(x).position === "fixed" ? "fixe" : "suit";
+  return { t: de, de };
+}
+function regleFond(e, plus) {         // plus : { t } le mode choisi, ou { f } la force de la parallaxe
+  const x = porteurFond(e), s = selecteur(x), m = Object.assign(modeFond(e), plus), it = itemDe(s, true), avant = it.c.defil || {};
+  if (!m.t || m.t === m.de) { delete it.c.defil; if (vide(it)) delete P.el[s]; return; }      // comme dans le gabarit : plus rien à noter
+  const autour = x.parentElement, cs = autour ? win.getComputedStyle(autour) : null, d = { t: m.t, de: m.de };
+  if (m.t === "para") d.f = Math.max(5, Math.min(60, Math.round(+m.f || 20)));
+  if (m.t !== "fixe" && (avant.rel || (cs && cs.position === "static"))) d.rel = 1;      // la boîte autour devient le repère du fond
+  if (m.t !== "suit" && (avant.clip || (cs && cs.clipPath === "none" && (m.t === "fixe" || cs.overflowY === "visible")))) d.clip = 1;      // et le découpe : un fond fixé à l'écran ne se voit que dans sa bande, un fond en parallaxe dépasse d'elle
+  it.c.defil = d;
 }
 function tireBande(ev, e) {           // la poignée du bas d'une bande d'image
   const S = bandeDe(e); if (!S) return;
