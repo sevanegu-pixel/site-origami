@@ -86,6 +86,11 @@ def footer():
 </div></footer>"""
 
 
+# Largeur réellement disponible (sans la barre de défilement) : « 100vw » compte la barre, ce qui faisait
+# déborder les pages de quelques pixels sur les ordinateurs où elle prend de la place.
+LARGEUR_JS = '<script>(function(){var d=document.documentElement;function f(){var w=d.getBoundingClientRect().width;if(w)d.style.setProperty("--vw",Math.floor(w*100)/100+"px")}f();addEventListener("resize",f);addEventListener("load",f);document.addEventListener("DOMContentLoaded",f)})()</script>'
+
+
 def head(title, desc, path, og=None):
     full = f"{title} | Cie Origami – Cirque" if title != SITE["name"] else "Compagnie Origami | Cirque"
     og = og or SITE["og_image"]
@@ -98,7 +103,7 @@ def head(title, desc, path, og=None):
 <meta property="og:image" content="{photo(og, 1600, absolute=True)}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="style.css"></head><body>"""
+<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="style.css">{LARGEUR_JS}</head><body>"""
 
 
 # ---------------------------------------------------------------- blocs

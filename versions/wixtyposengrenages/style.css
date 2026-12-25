@@ -95,7 +95,7 @@ strong{font-weight:500}
 .show-band h2{font-family:var(--f-title);font-size:clamp(2.4rem,6vw,3.8rem);font-weight:400}
 .show-block{position:relative;background:var(--grey)}
 .show-block-in{display:grid;grid-template-columns:1.1fr .9fr;min-height:480px}
-.show-block .txt{padding:clamp(2rem,5vw,3.5rem) var(--gut) 3rem max(var(--gut),calc((100vw - var(--max))/2 + var(--gut)))}
+.show-block .txt{padding:clamp(2rem,5vw,3.5rem) var(--gut) 3rem max(var(--gut),calc((var(--vw) - var(--max))/2 + var(--gut)))}
 .show-block .tag{margin:-1rem 0 1.6rem;display:inline-block}
 .show-block .img{position:relative;min-height:320px}
 .show-block .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -309,7 +309,8 @@ img.noimg{opacity:0}
    V4 — reproduction fidèle de l'original (mesures relevées sur le site Wix,
    largeur de référence 1265 px ; --u = 1 px à cette largeur)
    ===================================================================== */
-:root{--u:calc(min(100vw, 1265px) / 1265)}
+html{scrollbar-gutter:stable}
+:root{--vw:100vw;--u:calc(min(var(--vw), 1265px) / 1265)}
 .stage{position:relative;width:calc(1265 * var(--u));margin:0 auto;height:100%}
 
 /* ---------- logo épinglé + bandeau du menu (défile avec la page) ---------- */
@@ -559,7 +560,7 @@ img.noimg{opacity:0}
    V6 — menu compact à droite + « Qui sommes nous » fidèle à l'original
    ===================================================================== */
 /* menu : même largeur que l'original (854 px), collé à droite */
-.nav-box{left:auto!important;right:calc(30 * var(--u));width:min(calc(854 * var(--u)), calc(100vw - 368 * var(--u) - 58px))}
+.nav-box{left:auto!important;right:calc(30 * var(--u));width:min(calc(854 * var(--u)), calc(var(--vw) - 368 * var(--u) - 58px))}
 
 .qui section{position:relative;overflow:hidden}
 .qui .stage{z-index:3}
@@ -680,7 +681,7 @@ img.noimg{opacity:0}
 
 /* ---------- mobile (mesures du site mobile original, largeur de référence 320 px) ---------- */
 @media (max-width:760px){
- :root{--m:calc(100vw / 320)}
+ :root{--m:calc(var(--vw) / 320)}
  /* en-tête */
  .site-head{height:calc(62 * var(--m))}
  .pin-logo{position:absolute;left:calc(20 * var(--m));top:calc(13 * var(--m));width:calc(195 * var(--m))}
