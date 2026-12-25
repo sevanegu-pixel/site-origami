@@ -210,11 +210,15 @@ function declImage(c) {
 }
 
 /* ---------- les ajouts ---------- */
-function htmlAjout(a) {
+function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (certains éléments s'en servent pour choisir la bonne taille de photo)
   const d = a.data || {}, lien = d.cible ? ' target="_blank" rel="noopener"' : "";
+  if (ELEMENTS[a.type]) return ELEMENTS[a.type].html(d, a, it || {});      // les éléments tout faits : voir elements.js
   if (a.type === "texte") return `<div>${d.html || ""}</div>`;
   if (a.type === "bouton") return `<a href="${esc(d.href || "#")}"${lien}>${d.html || ""}</a>`;
-  if (a.type === "image") { const i = `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`; return d.href ? `<a href="${esc(d.href)}"${lien} style="display:block;width:100%;height:100%">${i}</a>` : i; }
+  if (a.type === "image") {
+    if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(s.base)}-${s.t[s.t.length - 1]}.webp"` : ""}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}>`; }
+    const i = `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`; return d.href ? `<a href="${esc(d.href)}"${lien} style="display:block;width:100%;height:100%">${i}</a>` : i;
+  }
   if (a.type === "ligne") {
     const c = esc(d.couleur || "#9781ff"), bout = d.bouts === "rond" || !d.bouts ? "round" : d.bouts;
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" stroke="${c}" stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${bout === "round" ? "round" : "miter"}"/></svg>`;
@@ -226,7 +230,7 @@ function compile(el, aj, ord) {
   const out = { textes: {}, attrs: {} };
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   out.ajouts = aj.map(a => {
-    const o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a) }, it = el[cleAjout(a)] || {};
+    const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; }
     return o;
   });
@@ -252,6 +256,6 @@ function compile(el, aj, ord) {
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
   }
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
-  out.css = commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
+  out.css = cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   return out;
 }

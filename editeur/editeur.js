@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -214,7 +214,7 @@ function boite(p, classe, nom) {
 }
 const POIGNEES = [["nw", -1, -1], ["n", 0, -1], ["ne", 1, -1], ["e", 1, 0], ["se", 1, 1], ["s", 0, 1], ["sw", -1, 1], ["w", -1, 0]];
 function calqueAJour() {              // redessine le cadre de sélection quand quelque chose a bougé
-  if (!doc || mode !== "edit") { if (signature) { calque.textContent = ""; signature = ""; } return; }
+  if (!doc || mode !== "edit") { if (signature || calque.firstChild) { calque.textContent = ""; signature = ""; } return; }
   const e = sel && trouve(sel), a = ajout(), g = geo();
   const ps = survol && survol !== e && survol.isConnected && !(depart && depart.bouge) ? repere(survol) : null, p = e ? repere(e) : null;
   const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
@@ -281,7 +281,7 @@ function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, o
 }
 const sourisScene = e => { const s = scene.getBoundingClientRect(); return { x: e.clientX - s.left, y: e.clientY - s.top }; };
 const estTexte = (e, a) => a ? a.type === "texte" : !MEDIA.test(e.tagName) && texteDirect(e);
-const garde = (e, a) => a ? /image/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
+const garde = (e, a) => a ? /^(image|film)$/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
 const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
   const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
   const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, txt = coin && estTexte(el, a);
@@ -299,7 +299,7 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
     else {
       if (coin && (garde(el, a) !== e.shiftKey)) { if (Math.abs(lx) * ratio >= Math.abs(ly)) h = w * ratio; else w = h / (ratio || 1); }
       if (hx) g.w = Math.round(w);
-      if (hy) g.h = Math.round(h);
+      if (hy && !hautAuto(a)) g.h = Math.round(h);        // un élément qui prend la hauteur de son contenu ne se règle qu'en largeur
     }
     g.x = x0; g.y = y0; rendu();
     const q = pointDe(repere(el), -hx, -hy);              // le bord d'en face ne doit pas bouger : on rattrape l'écart mesuré
@@ -348,7 +348,15 @@ function finTexte() {
   if (!enTexte) return;
   const e = enTexte, a = e.closest("mep-a");
   e.removeAttribute("contenteditable"); enTexte = null;
-  if (a) { const x = P.aj.find(q => q.id === a.getAttribute("data-id")); if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x); } }
+  if (a) {
+    const x = P.aj.find(q => q.id === a.getAttribute("data-id")), ou = e.getAttribute("data-e");
+    if (x && ou) {                      // un texte d'un élément tout fait (volet d'accordéon, onglet, bloc…) : il retourne dans ses réglages
+      const p = ou.split("."); let o = x.data;
+      for (let i = 0; i < p.length - 1 && o; i++) o = o[p[i]];
+      if (o) o[p[p.length - 1]] = propre(e.innerHTML);
+      a.__mepHtml = null;
+    } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); }
+  }
   else {
     const s = selecteur(e); sel = s; sels = [s]; const it = item(true);
     if (e.__mepOrig === undefined) e.__mepOrig = e.__mepAvant;
@@ -359,8 +367,15 @@ function finTexte() {
   rendu(); valide(); peint();
 }
 let tientTexte = false;               // vrai pendant qu'on se sert des boutons de mise en forme : le texte reste ouvert
-function texte(el) {
-  if (el.tagName === "MEP-A") { if (!/texte|bouton/.test(el.getAttribute("data-type"))) return; el = el.firstElementChild; }
+function texte(el, vise) {           // vise : l'endroit précis du double-clic (dans un élément tout fait, seuls certains textes s'écrivent sur place)
+  if (el.tagName === "MEP-A") {
+    if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
+    else {
+      const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
+      if (!z || !el.contains(z)) { if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
+      el = z;
+    }
+  }
   else if (!texteDirect(el)) return;
   finTexte();
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
@@ -390,9 +405,11 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), g = d.items[0].g;
   bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${g.x || 0} ; ${g.y || 0}` };
 }
+let clicNet = false;                  // le dernier appui était un simple clic sur un objet déjà choisi
 function lache() {
   if (!depart) return;
   const d = depart; depart = null; guides = []; bulle = null;
+  clicNet = !d.bouge && !d.cadre && !!d.deja;
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
   if (d.bouge) { reancre(); rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
 }
@@ -457,11 +474,16 @@ function brancheCadre() {
   doc.addEventListener("mouseup", lache, true);
   doc.addEventListener("mouseleave", () => { survol = null; });
   doc.addEventListener("click", e => {
-    if (mode === "edit") { if (!(enTexte && enTexte.contains(e.target))) { e.preventDefault(); e.stopPropagation(); } return; }
+    if (mode === "edit") {
+      const net = clicNet; clicNet = false;
+      if (enTexte && enTexte.contains(e.target)) return;
+      if (net && e.target.closest && e.target.closest("[data-mepw-nav]")) return;      // les commandes d'un objet déjà choisi répondent : onglet, flèche de diaporama, titre d'accordéon
+      e.preventDefault(); e.stopPropagation(); return;
+    }
     const a = e.target.closest ? e.target.closest("a[href]") : null;   // en promenade, un lien vers l'extérieur s'ouvre à part
     if (a && /^https?:$/.test(a.protocol) && (a.origin !== win.location.origin || a.target === "_blank")) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
   }, true);
-  doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = cible(e); if (verrou(selecteur(t))) return; choisit(t, false, true); texte(t); }, true);
+  doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = cible(e); if (verrou(selecteur(t))) return; choisit(t, false, true); texte(t, e.target.nodeType === 1 ? e.target : e.target.parentElement); }, true);
   doc.addEventListener("contextmenu", e => {
     if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return;
     e.preventDefault();
@@ -738,8 +760,8 @@ function ajoute(type, data, w, h, plus) {
   const grand = Object.assign({ x: appareil === "d" ? milieu(w) : 40, y, w, h }, copie(plus.g));
   const mobile = Object.assign({ x: appareil === "m" ? milieu(petit) : 20, y, w: petit, h: hp }, copie(plus.g));
   if (plus.g && plus.g.fs && petit < w) mobile.fs = Math.max(14, Math.round(plus.g.fs * Math.max(0.55, petit / w)));
-  if (type === "texte") { delete grand.h; delete mobile.h; }
-  if (plus.libre) { a.libre = true; grand.ancre = mobile.ancre = a.dans; }
+  if (type === "texte" || hautAuto({ type, data })) { delete grand.h; delete mobile.h; }
+  if (plus.libre || h > r.height + 1) { a.libre = true; grand.ancre = mobile.ancre = a.dans; }   // plus haut que sa section : il la dépasse, au lieu d'y être découpé
   P.aj.push(a);
   P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] };
   if (plus.nom) P.el[s].alias = plus.nom;
@@ -777,21 +799,58 @@ async function reduit(f) {            // une photo de l'ordinateur, ramenée à 
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/jpeg", 0.86);
 }
-function choisirPhoto(suite) {
-  const vignettes = site.photos.filter(n => /-500\.webp$/.test(n)), autres = site.photos.filter(n => !/-(500|900|1800)\.webp$/.test(n));
-  dlg.innerHTML = `<h3>Choisir une image</h3><div class="photos">${autres.map(n => `<img loading="lazy" src="${imports[n] || "../photos/" + esc(n)}" data-src="../photos/${esc(n)}">`).join("")}${vignettes.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n.replace("-500.", "-1800."))}">`).join("")}</div>
-    <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="image/*"></label><button data-x>Fermer</button></div>`;
-  dlg.querySelectorAll(".photos img").forEach(i => i.onclick = () => { fermeDlg(); suite(i.dataset.src); });
+const nomPropre = n => n.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 40) || "fichier";
+function choisirPhoto(suite, plusieurs) {   // plusieurs : on coche des images puis « Ajouter » ; suite reçoit alors la liste des images cochées
+  const vignettes = site.photos.filter(n => /-500\.webp$/.test(n)), autres = site.photos.filter(n => !/-(500|900|1800)\.webp$/.test(n)), choisies = [];
+  dlg.innerHTML = `<h3>${plusieurs ? "Choisir des images" : "Choisir une image"}</h3><div class="photos${plusieurs ? " multi" : ""}">${autres.map(n => `<img loading="lazy" src="${imports[n] || "../photos/" + esc(n)}" data-src="../photos/${esc(n)}">`).join("")}${vignettes.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n.replace("-500.", "-1800."))}">`).join("")}</div>
+    <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="image/*"${plusieurs ? " multiple" : ""}></label>${plusieurs ? `<button data-ok class="fort" disabled>Ajouter</button>` : ""}<button data-x>Fermer</button></div>`;
+  const ok = $("[data-ok]", dlg), compte = () => { ok.disabled = !choisies.length; ok.textContent = choisies.length ? `Ajouter ${choisies.length} image${choisies.length > 1 ? "s" : ""}` : "Ajouter"; };
+  const branche = i => i.onclick = () => {
+    if (!plusieurs) { fermeDlg(); suite(i.dataset.src); return; }
+    const k = choisies.indexOf(i.dataset.src);
+    if (k < 0) choisies.push(i.dataset.src); else choisies.splice(k, 1);
+    i.classList.toggle("on", k < 0); compte();
+  };
+  dlg.querySelectorAll(".photos img").forEach(branche);
+  if (ok) ok.onclick = () => { fermeDlg(); suite(choisies.slice()); };
+  $("[data-x]", dlg).onclick = fermeDlg;
+  $("input[type=file]", dlg).onchange = async ev => {
+    const fs = [...ev.target.files]; if (!fs.length) return;
+    if (!jeton) { alert("Pour importer une image, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
+    try {
+      for (const f of fs) {
+        const url = await reduit(f), nom = "ajout-" + nomPropre(f.name) + "-" + Date.now().toString(36) + ".jpg";
+        etat("Envoi de l'image…");
+        await gh("/contents/photos/" + nom, { method: "PUT", body: JSON.stringify({ message: "Image ajoutée depuis l'éditeur", content: url.split(",")[1], branch: site.branche }) });
+        imports[nom] = url; site.photos.push(nom);
+        if (!plusieurs) { fermeDlg(); suite("../photos/" + nom); etat(); return; }
+        const i = document.createElement("img"); i.src = url; i.dataset.src = "../photos/" + nom; i.className = "on";      // en choix multiple : elle arrive en tête, déjà cochée
+        $(".photos", dlg).prepend(i); branche(i); choisies.push(i.dataset.src); compte();
+      }
+      etat();
+    } catch (e) { alert("L'image n'a pas pu être envoyée : " + e.message); etat(); }
+  };
+  ouvreDlg();
+}
+function choisirFichier(suite, sorte) {     // un fichier du dossier « fichiers » du site · sorte : "son", "pdf", ou rien pour tous
+  const filtre = sorte === "son" ? /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i : sorte === "pdf" ? /\.pdf$/i : /./, liste = (site.fichiers || []).filter(n => filtre.test(n));
+  dlg.innerHTML = `<h3>Choisir un ${sorte === "son" ? "fichier son" : sorte === "pdf" ? "PDF" : "fichier"}</h3><div class="fichiers">${liste.map(n => `<div><button data-src="../fichiers/${esc(n)}"><b>${esc(n.split(".").pop().toUpperCase())}</b><span>${esc(n)}</span></button><a href="../fichiers/${esc(n)}" target="_blank" rel="noopener" title="Ouvrir ce fichier pour le vérifier">voir</a></div>`).join("") || `<p class="petit">Aucun fichier de cette sorte dans le dossier « fichiers » du site pour l'instant.</p>`}</div>
+    <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="${sorte === "son" ? "audio/*" : sorte === "pdf" ? "application/pdf" : ""}"></label><button data-x>Fermer</button></div>`;
+  dlg.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { fermeDlg(); suite(b.dataset.src); });
   $("[data-x]", dlg).onclick = fermeDlg;
   $("input[type=file]", dlg).onchange = async ev => {
     const f = ev.target.files[0]; if (!f) return;
-    if (!jeton) { alert("Pour importer une image, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
+    if (!jeton) { alert("Pour importer un fichier, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
+    if (f.size > 25e6) { alert("Ce fichier dépasse 25 Mo : il est trop lourd pour partir d'ici. Le demander à Claude."); return; }
     try {
-      const url = await reduit(f), nom = "ajout-" + f.name.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase().slice(0, 40) + "-" + Date.now().toString(36) + ".jpg";
-      etat("Envoi de l'image…");
-      await gh("/contents/photos/" + nom, { method: "PUT", body: JSON.stringify({ message: "Image ajoutée depuis l'éditeur", content: url.split(",")[1], branch: site.branche }) });
-      imports[nom] = url; site.photos.push(nom); fermeDlg(); suite("../photos/" + nom); etat();
-    } catch (e) { alert("L'image n'a pas pu être envoyée : " + e.message); etat(); }
+      const nom = nomPropre(f.name) + "-" + Date.now().toString(36) + ((f.name.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase());
+      etat("Envoi du fichier…");
+      const o = new Uint8Array(await f.arrayBuffer()); let r = "";
+      for (let i = 0; i < o.length; i += 0x8000) r += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000));
+      await gh("/contents/fichiers/" + nom, { method: "PUT", body: JSON.stringify({ message: "Fichier ajouté depuis l'éditeur", content: btoa(r), branch: site.branche }) });
+      (site.fichiers = site.fichiers || []).push(nom); fermeDlg(); suite("../fichiers/" + nom);
+      dit("Fichier envoyé : il sera en ligne dans une minute ou deux");
+    } catch (e) { alert("Le fichier n'a pas pu être envoyé : " + e.message); etat(); }
   };
   ouvreDlg();
 }
@@ -890,7 +949,11 @@ async function demarre() {
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
   boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
-  boutons("#mode", v => { finTexte(); mode = v; survol = null; if (doc) doc.documentElement.classList.toggle("mep-edit", v === "edit"); peint(); });
+  boutons("#mode", v => {
+    finTexte(); mode = v; survol = null;
+    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.documentElement.style.overflow = ""; }   // rien ne reste ouvert par-dessus la page
+    peint();
+  });
   boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };

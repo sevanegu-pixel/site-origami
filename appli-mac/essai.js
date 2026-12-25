@@ -124,10 +124,62 @@ atelier.retablir(); verifie(JSON.stringify(P) === avant && s2.nextElementSibling
 relier(false); verifie(dlg.hasAttribute("open"), "la fenêtre de réglage s'ouvre");
 dlg.querySelector("[data-x]").click(); verifie(!dlg.hasAttribute("open"), "elle se ferme");
 
-// 12. le fichier à enregistrer est complet
+// 12. les éléments tout faits : dessinés par leur feuille de style, sages pendant qu'on édite, vivants en promenade
+const clique = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; souris("mousedown", x, y, el); souris("mouseup", x, y, el); el.click(); };
+const hote = id => doc.querySelector(`mep-a[data-id="${id}"]`);
+const style = (e, q) => win.getComputedStyle(q ? e.querySelector(q) : e);
+const grandes = site.photos.filter(n => /-1800\.webp$/.test(n)).slice(0, 4).map(n => "../photos/" + n);
+verifie(grandes.length === 4, "le site donne ses photos à l'appli");
+ajoute("galerie", { items: grandes.map((src, i) => ({ src, legende: "Légende " + (i + 1) })), mode: "grille", cols: 3, colsm: 2, gap: 8, ratio: "1/1", clic: "agrandir" }, 640, 430);
+const idGalerie = ajout().id, colonnes = () => style(hote(idGalerie), ".mepw-piste").gridTemplateColumns.split(" ").length;
+r = hote(idGalerie).querySelector(".mepw-cadre").getBoundingClientRect();
+verifie(colonnes() === 3 && r.width > 150 && Math.abs(r.width - r.height) < 1.5, "la galerie range des images carrées sur 3 colonnes (" + [colonnes(), Math.round(r.width), Math.round(r.height)] + ")");
+pose("a.cols", "4");
+verifie(colonnes() === 4 && ajout().data.cols === 4, "le réglage « Colonnes » du volet de droite en fait 4 (" + colonnes() + ")");
+NOUVEAUX.onglets();
+const idOnglets = ajout().id;
+clique(hote(idOnglets).querySelectorAll(".mepw-ong-t button")[1]);
+verifie(sel === selecteur(hote(idOnglets)) && hote(idOnglets).querySelectorAll(".mepw-ong-c")[1].classList.contains("on") && style(hote(idOnglets).querySelectorAll(".mepw-ong-c")[0]).display === "none", "un clic sur le deuxième onglet d'un objet choisi montre son texte");
+NOUVEAUX.accordeon();
+const idAccordeon = ajout().id, volets = () => [...hote(idAccordeon).querySelectorAll("details")];
+clique(volets()[1].querySelector("summary"));
+await attends(() => volets()[1].open && !volets()[0].open && String((trouve(sel).__mwEtat || {}).o) === "1", "le deuxième volet de l'accordéon s'ouvre, le premier se referme");
+verifie(volets()[1].querySelector(".mepw-acc-c").getBoundingClientRect().height > 10, "un clic sur un titre de l'accordéon ouvre son volet et referme l'autre");
+NOUVEAUX.menu();
+const idMenu = ajout().id, parent = ajout().data.items.findIndex(x => x.sous && x.sous.length);
+verifie(hote(idMenu).parentElement.tagName === "MEP-C" && ajout().data.items.length >= 3 && parent >= 0, "le menu reprend les liens du site et leurs sous-menus (" + ajout().data.items.map(x => x.l + (x.sous ? " (" + x.sous.length + ")" : "")).join(", ") + ")");
+verifie(style(hote(idMenu), ".mepw-sous").display === "none" && hote(idMenu).offsetHeight < 70, "le menu tient sur une ligne, sous-menus repliés (" + hote(idMenu).offsetHeight + " px)");
+ouverts[sel + "|items"] = parent; peint();
+verifie(style(hote(idMenu), ".mepw-ouvert > .mepw-sous").display === "block", "déplier un lien dans le volet de droite montre son sous-menu sur la page");
+NOUVEAUX.rebours();
+const idRebours = ajout().id, cases = [...hote(idRebours).querySelectorAll("[data-u]")].map(c => c.textContent);
+verifie(cases.length === 4 && cases.every(c => /^\d+$/.test(c)) && hote(idRebours).offsetHeight < 140, "le compte à rebours affiche ses chiffres sur une ligne (" + cases.join(" : ") + ")");
+NOUVEAUX.formulaire();
+const idForm = ajout().id, champs = hote(idForm).querySelectorAll("input:not([type=hidden]):not([name=_miel]), textarea").length;
+verifie(champs === 3 && hote(idForm).offsetHeight > 250 && !/@/.test(hote(idForm).innerHTML.replace(/placeholder="[^"]*"/g, "")), "le formulaire a ses trois champs, sans adresse en clair (" + champs + ", " + hote(idForm).offsetHeight + " px)");
+NOUVEAUX.defilant();
+const idDefilant = ajout().id;
+verifie(hote(idDefilant).querySelectorAll(".mepw-def-p > *").length >= 4, "le bandeau défilant répète son texte sur toute sa largeur");
+choisit(hote(idGalerie)); clique(hote(idGalerie).querySelectorAll(".mepw-cadre")[1]);
+verifie(!doc.querySelector("mep-o") && sel === selecteur(hote(idGalerie)), "pendant qu'on édite, un clic sur une photo la choisit sans l'ouvrir en grand");
+document.querySelector('#mode [data-v="nav"]').click();
+verifie(mode === "nav" && !doc.documentElement.classList.contains("mep-edit"), "le mode « Naviguer » se met en route");
+verifie(win.matchMedia("(prefers-reduced-motion: reduce)").matches || (style(hote(idDefilant), ".mepw-def-p").animationName === "mepw-def" && style(hote(idDefilant), ".mepw-def-p").animationPlayState === "running"), "le bandeau défile (" + style(hote(idDefilant), ".mepw-def-p").animationName + ")");
+hote(idGalerie).querySelectorAll(".mepw-cadre")[1].click();
+const grand = doc.querySelector("mep-o.mepw-vis");
+verifie(grand && /-1800\.webp$/.test(grand.querySelector("img").src) && grand.querySelector("p").textContent === "Légende 2" && grand.querySelector(".n").textContent === "2 / 4" && style(grand).position === "fixed", "un clic sur une photo de la galerie l'ouvre en grand, avec sa légende");
+doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+verifie(grand.querySelector(".n").textContent === "3 / 4", "la flèche du clavier passe à la photo suivante");
+doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+verifie(!doc.querySelector("mep-o") && doc.documentElement.style.overflow === "", "Échap referme la photo");
+document.querySelector('#mode [data-v="edit"]').click();
+verifie(mode === "edit" && doc.documentElement.classList.contains("mep-edit"), "retour au mode « Éditer »");
+
+// 13. le fichier à enregistrer est complet
 range();
 const fiche = store.pages[cle()];
-verifie(fiche && fiche.out && fiche.out.ajouts.length === 3 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer");
+verifie(fiche && fiche.out && fiche.out.ajouts.length === 10 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");
+verifie(/mep-a \.mepw-gal/.test(fiche.out.css) && /mep-a \.mepw-menu/.test(fiche.out.css) && !/mep-a \.mepw-tab/.test(fiche.out.css) && fiche.out.ajouts.some(x => /class="mepw mepw-gal/.test(x.html)), "elle emporte le dessin des éléments utilisés, et seulement ceux-là");
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");

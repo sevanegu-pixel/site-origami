@@ -32,7 +32,7 @@ function ouvert(e, niv) {
 }
 function icone(e, niv) {
   if (e === doc.body) return "▤";
-  if (e.tagName === "MEP-A") return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[e.getAttribute("data-type")] || "✦";
+  if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
   if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
   if (e.tagName === "VIDEO") return "▶";
   if (/^svg$/i.test(e.tagName)) return "✎";
@@ -175,7 +175,14 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];
-  voletAjouter.innerHTML = groupes.map(([t, xs]) => `<h2>${t}</h2><div class="cat">${xs.map(([k, l]) => `<button data-n="${k}" title="Ajouter : ${esc(l)}">${mini[k] || `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`}<span>${esc(l)}</span></button>`).join("")}</div>`).join("")
+  const tout = groupes.slice(0, 3).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(3), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
+  voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter">`
+    + tout.map(([t, xs]) => `<section><h2>${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
     + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
+  $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
+    const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    voletAjouter.querySelectorAll("section").forEach(s => { let vu = 0; s.querySelectorAll("[data-n]").forEach(b => { const oui = !q || b.dataset.mots.includes(q); b.hidden = !oui; if (oui) vu++; }); s.hidden = !vu; });
+  };
 }

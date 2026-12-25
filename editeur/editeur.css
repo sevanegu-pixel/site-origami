@@ -163,3 +163,41 @@ dialog a{color:var(--lav)}
 .touches{width:100%;border-collapse:collapse}
 .touches td{padding:4px 6px;border-bottom:1px solid var(--trait)}
 .touches td:last-child{color:var(--lav);text-align:right;white-space:nowrap}
+/* éléments tout faits : catalogue, listes à ranger, choix de plusieurs photos, choix d'un fichier */
+#cherche{display:block;width:calc(100% - 16px);margin:8px 8px 0;padding:6px 9px;background:var(--fond);border:1px solid var(--trait);border-radius:6px}
+#ajouter section[hidden],#ajouter [data-n][hidden]{display:none}
+#ajouter .pg{font:600 17px/1 system-ui,sans-serif;color:var(--lav);white-space:nowrap;letter-spacing:.02em}
+#ajouter .cat.serre{grid-template-columns:repeat(6,1fr);gap:4px}
+#ajouter .cat.serre button{height:34px;padding:2px}
+#ajouter .cat.serre .pg{font-size:18px;color:var(--txt)}
+#panneau textarea.code{white-space:pre;overflow:auto}
+#panneau textarea:not(.code){font:inherit}
+#panneau input[type=datetime-local]{width:100%;background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:4px 6px;color-scheme:dark}
+.liste{margin:4px 0 8px}
+.liste .item{border:1px solid var(--trait);border-radius:7px;margin:0 0 4px;overflow:hidden}
+.liste .item.on{border-color:var(--lav)}
+.liste .tete{display:flex;align-items:stretch}
+.liste .tete button{border:0;border-radius:0;background:none;padding:5px 6px;font-size:11px;color:var(--doux);flex:none}
+.liste .tete button:hover:not(:disabled){color:var(--txt);background:var(--fond)}
+.liste .tete button:disabled{opacity:.25}
+.liste .tete .nomi{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;font-size:12.5px;color:var(--txt)}
+.liste .tete .nomi i{flex:none;width:10px;font-style:normal;color:var(--doux)}
+.liste .tete .nomi img{flex:none;width:26px;height:26px;object-fit:cover;border-radius:3px}
+.liste .tete .nomi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liste .corpsi{padding:4px 8px 8px;border-top:1px solid var(--trait);background:#ffffff08}
+.liste .liste{margin-left:0}
+.rang img.mini{width:34px;height:34px;object-fit:cover;border-radius:4px;flex:none}
+.rang .duo>button{padding:4px 8px;font-size:11.5px}
+.nomf{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0 6px}
+.alerte{color:#ffb38a}
+.coches2{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin:2px 0 8px}
+.coches2 label{display:flex;align-items:center;gap:5px}
+.photos.multi img.on{border-color:var(--lav);box-shadow:0 0 0 2px var(--lav)}
+.fichiers{display:flex;flex-direction:column;gap:5px;max-height:55vh;overflow:auto;min-width:min(520px,80vw)}
+.fichiers>div{display:flex;gap:8px;align-items:center}
+.fichiers button{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;padding:7px 10px}
+.fichiers button b{flex:none;font-size:10.5px;padding:2px 6px;border-radius:4px;background:var(--lav);color:#0b0a10}
+.fichiers button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fichiers a{color:var(--lav);font-size:12px}
+dialog button.fort{background:var(--lav);color:#0b0a10;border-color:var(--lav);font-weight:600}
+dialog button.fort:disabled{opacity:.45}

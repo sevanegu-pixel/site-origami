@@ -26,6 +26,12 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     let o = racine(p[0], s, true); const pile = [];
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
+      const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
+      if (E && E.regle) E.regle(a, itemDe(s, true), k);
+      if (e && k === "ouvert") delete e.__mwEtat;
+      return;
+    }
     for (let i = pile.length - 1; i >= 0; i--) if (!plein(pile[i][0][pile[i][1]])) delete pile[i][0][pile[i][1]];      // un groupe vidé disparaît
     if (p[0] === "b" && k === "type" && v === "libre" && !(o.pts && o.pts.length)) o.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
   });
@@ -33,13 +39,14 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
 
 /* ---------- les cases ---------- */
 function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}">` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
-const choix = (label, k, opts) => rang(label, `<select data-k="${k}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
-const coche = (k, texte, faux) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}> ${texte}</label></div>`;
+const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
+const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
 const cocheAct = (act, oui, texte) => `<div class="rang seul"><label><input type="checkbox" data-act="${act}"${oui ? " checked" : ""}> ${texte}</label></div>`;
-const champ = (label, k, ph, liste) => rang(label, `<input type="text" data-k="${k}" placeholder="${esc(ph || "")}"${liste ? ` list="${liste}"` : ""}>`);
-const segs = (label, k, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-k="${k}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
+const champ = (label, k, ph, liste, re) => rang(label, `<input type="text" data-k="${k}" placeholder="${esc(ph || "")}"${liste ? ` list="${liste}"` : ""}${re ? RE : ""}>`);
+const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o => `<button data-k="${k}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}"${re ? RE : ""}>${o[1]}</button>`).join("")}</div>`);
 const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
@@ -62,7 +69,7 @@ function genre(e, a) {                // de quelle sorte d'objet s'agit-il ? (d�
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  peintCalques();
+  peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
   const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone", n = sels.length;
   masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
@@ -81,7 +88,7 @@ function peint() {
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1;
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) fil.unshift(x);
-  const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
+  const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const pages = (site.versions.find(v => v.nom === version) || { pages: [] }).pages;
   let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
@@ -102,11 +109,13 @@ function peint() {
     ${num("Pointillés", "a.tirets", { min: 0, max: 60, aide: "Longueur des traits ; 0 : ligne pleine" })}${num("Espaces", "a.vides", { min: 0.2, max: 6, pas: 0.1, aide: "Longueur des vides, comparée aux traits" })}
     ${choix("Bouts", "a.bouts", [["", "Ronds"], ["butt", "Coupés net"], ["square", "Carrés"]])}${coche("a.courbe", "Arrondir les angles")}
     <div class="outils">${bouton("pointLigne", "Ajouter un point")}${bouton("graineLigne", "Autre tremblé")}</div><p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>`, true);
+  h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
   if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}</div>
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
     ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
-    ${a ? champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet") : ""}
+    ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
+      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : groupe « Effets ». Forme et bords : « Bords tordus et forme ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
@@ -114,7 +123,7 @@ function peint() {
   if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")}
     ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
     <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true);
-  if (lettres || contient) h += groupe("texte", contient ? "Texte (tout ce que contient la zone)" : "Texte", (enTexte ? `<div class="riche">
+  if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
       <button data-riche="insertUnorderedList" title="Liste à puces">•</button><button data-riche="insertOrderedList" title="Liste numérotée">1.</button><button data-riche="superscript" title="Exposant">x²</button><button data-riche="subscript" title="Indice">x₂</button>
       <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
@@ -190,7 +199,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
     else if (i.type === "color") i.value = /^#[0-9a-f]{6}/i.test(v || "") ? v.slice(0, 7) : "#9781ff";
     else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : 0) : v;
-    else i.value = v == null ? "" : v;
+    else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; const v = lire(i.dataset.alpha) || ""; i.value = /^#[0-9a-f]{8}$/i.test(v) ? Math.round(parseInt(v.slice(7), 16) / 2.55) : ""; });
 }
@@ -199,15 +208,15 @@ function branchePanneau() {
   q("[data-k]").forEach(i => {
     const k = i.dataset.k;
     if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
-    if (i.tagName === "BUTTON") { i.onclick = () => { const v = lire(k); ecrire(k, v != null && String(v) === i.dataset.v ? undefined : i.dataset.v); rendu(); valide(); champs(); }; return; }
+    if (i.tagName === "BUTTON") { i.onclick = () => { const v = lire(k); ecrire(k, v != null && String(v) === i.dataset.v ? undefined : i.dataset.v); rendu(); valide(); if (i.dataset.re) peint(); else champs(); }; return; }
     const valeur = () => {
       if (i.type === "checkbox") return i.dataset.faux ? (i.checked ? undefined : false) : i.checked || undefined;
       if (i.type === "color") { const v = lire(k) || ""; return i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
-      return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.value;
+      return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
     i.oninput = () => { pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
-    i.onchange = () => { pose(); valide(); if (REPEINT.test(k)) peint(); };
+    i.onchange = () => { pose(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); };
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
     const k = i.dataset.alpha, pose = () => {
@@ -252,6 +261,7 @@ function branchePanneau() {
     degrade: () => { ecrire("c.deg.c1", "#9781ff"); ecrire("c.deg.c2", "#ed11ff"); rendu(); valide(); peint(); },
     degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
   };
+  Object.assign(fait, FAITS_ELEMENTS);
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   // mise en forme d'un passage du texte en cours d'écriture
   const garde = () => { const s = win.getSelection(); plage = s.rangeCount && enTexte && enTexte.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : plage; };
