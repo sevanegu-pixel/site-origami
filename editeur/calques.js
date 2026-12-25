@@ -32,6 +32,7 @@ function ouvert(e, niv) {
 }
 function icone(e, niv) {
   if (e === doc.body) return "▤";
+  if (e.tagName === "MEP-S") return "▬";
   if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
   if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
   if (e.tagName === "VIDEO") return "▶";
@@ -81,7 +82,9 @@ function peintCalques() {
   rang(doc.body, 0);
   (ajoutsPar.get(doc.body) || []).slice().reverse().forEach(n => rang(n, 0));
   tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e)) rang(e, 0); });
+  h += `<div class="pied-calques"><button data-plus-section title="Une section vide, après celle qu'on a sous les yeux">＋ Section</button></div>`;
   const haut = volet.scrollTop; volet.innerHTML = h; volet.scrollTop = haut;
+  volet.querySelector("[data-plus-section]").onclick = () => { if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter une section"); return; } ajouteSection(); };
   const vu = volet.querySelector(".lg.on");
   if (vu && choix && choix !== volet.dataset.vu) { const r = vu.getBoundingClientRect(), v = volet.getBoundingClientRect(); if (r.top < v.top || r.bottom > v.bottom) vu.scrollIntoView({ block: "center" }); }
   volet.dataset.vu = choix;
@@ -147,8 +150,7 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
     const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);
     const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans);
     if (zone && zone !== doc.body && vieux && zone !== sectionDe(vieux)) {     // il change de section : il s'y pose, à la même hauteur dans la zone
-      if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
-      g.ancre = selecteur(zone); delete g.accy;      // compté depuis le haut de sa nouvelle section
+      versSection(s, zone); delete g.accy;      // compté depuis le haut de sa nouvelle section
       g.y = Math.round(Math.max(0, Math.min(g.y || 0, zone.getBoundingClientRect().height - e.offsetHeight)));
     }
     rendu(); if (accroche(s)) rendu(); valide(); choisit(trouve(s), false, true); montre(trouve(s)); return;
@@ -167,7 +169,9 @@ function peintAjouter() {
     forme: '<i class="pf" style="width:70px;height:16px;rotate:-5deg;clip-path:polygon(0 20%,18% 0,40% 25%,62% 5%,82% 22%,100% 8%,100% 86%,80% 100%,55% 80%,30% 100%,10% 82%,0 96%)"></i>', rectangle: '<i class="pf" style="width:52px;height:34px"></i>', cadre: '<i class="pf" style="width:52px;height:34px;background:none;border:2px solid #9781ff"></i>' };
   const trait = (d, plus) => `<svg viewBox="0 0 100 40" width="70" height="28"><path d="${d}" fill="none" stroke="#9781ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" ${plus || ""}/></svg>`;
   Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="3 9"'), ligneVerticale: trait("M50 3L50 37") });
+  mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
   const groupes = [
+    ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
     ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
     ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
     ["Images", [["image", "Penchée"], ["imageDroite", "Droite"], ["imageRonde", "Ronde"]]],
@@ -175,11 +179,11 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];
-  const tout = groupes.slice(0, 3).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(3), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
-  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
+  const tout = groupes.slice(0, 4).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(4), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter">`
-    + tout.map(([t, xs]) => `<section><h2>${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
-    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite.</p>`;
+    + tout.map(([t, xs]) => `<section><h2>${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
+    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
     const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();

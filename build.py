@@ -13,6 +13,7 @@ import importlib.util, json, os, re, shutil, sys
 
 from content import SITE, REDIRECTS
 import mep
+mep.ADRESSE = SITE["url"]    # pour l'image de partage des pages réglées dans l'éditeur
 
 # (dossier, nom affiché)
 VERSIONS = [
@@ -28,6 +29,7 @@ VERSIONS = [
     ("wixengrenages", "Engrenages · typos du Wix · oct. 2026"),
     ("wixtyposengrenages", "Copie du Wix · typos Engrenages · oct. 2026"),
     ("wixmono", "Copie du Wix · noir et blanc au trait · oct. 2026"),
+    ("vierge", "Site vierge · à composer dans l'appli"),
 ]
 PUBLIC = "wix"  # la version qui sert de vrai site
 # Le vrai site est caché de Google tant qu'il n'est pas sur compagnieorigami.com (l'adresse à référencer).
@@ -71,6 +73,7 @@ def build_version(name):
     spec.loader.exec_module(mod)
     mod.DIST = os.path.join(DIST, name)
     mod.build()
+    mep.cree_pages(mod.DIST, name)    # les pages créées dans l'éditeur, et ses deux pages de départ
     mep.pose_dossier(mod.DIST, name)  # la mise en page faite dans l'éditeur
     for f in os.listdir(mod.DIST):
         if f.endswith(".html"):
@@ -135,6 +138,7 @@ def build_public(out, base="/"):
     mod.DIST = out
     mod.build()
     os.remove(os.path.join(out, "_redirects"))
+    mep.cree_pages(out, PUBLIC, coques=False)
     mep.pose_dossier(out, PUBLIC)
 
     def fix(s, f):

@@ -23,6 +23,7 @@
   <button id="replier" title="Montrer ou cacher le volet des calques">☰</button>
   <select id="version" title="Version du site"></select>
   <select id="page" title="Page"></select>
+  <button id="pages" title="Les pages du site : en créer, régler leur titre, les dupliquer, les supprimer ; les polices du site">Pages…</button>
   <div class="groupe" id="appareil">
     <button data-v="d" class="on" title="Mise en page sur ordinateur">Ordinateur</button>
     <button data-v="m" title="Mise en page sur téléphone">Téléphone</button>
@@ -53,6 +54,7 @@
 <main id="scene">
   <div id="vue"><div id="cadre"><iframe id="frame" title="Page en cours"></iframe></div></div>
   <div id="calque"></div>
+  <div id="ascenseur" hidden><i></i></div>
   <div id="bouclier" hidden></div>
 </main>
 <aside id="panneau"></aside>
@@ -64,9 +66,11 @@
 <script src="elements.js"></script>
 <script src="animations.js"></script>
 <script src="editeur.js"></script>
+<script src="pages.js"></script>
 <script src="guides.js"></script>
 <script src="calques.js"></script>
 <script src="elements-reglages.js"></script>
+<script src="sections.js"></script>
 <script src="panneau.js"></script>
 </body>
 </html>

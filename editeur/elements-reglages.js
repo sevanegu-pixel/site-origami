@@ -301,7 +301,7 @@ function menuDuSite() {               // les liens du menu de la page, avec leur
   });
   else if (nav) nav.querySelectorAll("a[href]").forEach(l => { const x = lien(l); if (x.l && !r.some(y => y.href === x.href)) r.push(x); });
   if (r.length) return r.slice(0, 12);
-  return ((site.versions.find(v => v.nom === version) || {}).pages || []).filter(p => !/^(404|merci)/.test(p)).slice(0, 8).map(p => ({ l: p === "index.html" ? "Accueil" : p.replace(/\.html$/, "").replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase()), href: p }));
+  return pagesVersion().filter(p => !/^(404|merci)/.test(p)).slice(0, 8).map(p => ({ l: nomPage(p), href: p }));
 }
 function reseauxDuSite() {            // les réseaux déjà cités dans la page
   const r = [], vus = {}, domaines = { instagram: /instagram\.com/, facebook: /facebook\.com|fb\.me/, youtube: /youtube\.com|youtu\.be/, vimeo: /vimeo\.com/, tiktok: /tiktok\.com/, linkedin: /linkedin\.com/, x: /(^|\/\/|\.)(x|twitter)\.com/ };
