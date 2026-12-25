@@ -9,7 +9,7 @@ Les textes et données sont communs : content.py.
 Pour ajouter une version : copier un dossier de versions/, puis l'ajouter à VERSIONS.
 Pour en supprimer une : retirer sa ligne de VERSIONS et son dossier.
 """
-import importlib.util, json, os, shutil, sys
+import importlib.util, json, os, re, shutil, sys
 
 from content import SITE, REDIRECTS
 
@@ -29,6 +29,10 @@ VERSIONS = [
     ("wixmono", "Copie du Wix · noir et blanc au trait · oct. 2026"),
 ]
 PUBLIC = "wix"  # la version qui sert de vrai site
+# Le vrai site est caché de Google tant qu'il n'est pas sur compagnieorigami.com (l'adresse à référencer).
+# Passer à True puis publier dès que compagnieorigami.com est branché.
+REFERENCE = False
+ADRESSE_PROVISOIRE = "https://cie-origami.com"  # sert aux images de partage tant que REFERENCE = False
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, "dist")
@@ -134,11 +138,18 @@ def build_public(out, base="/"):
             s = s.replace(f"../{d}/", f"{d}/")
         if f.endswith(".html"):
             s = s.replace("</body>", FORMS_JS + "</body>", 1)
+            if not REFERENCE and f != "404.html":
+                s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + NOINDEX, 1))
+                s = s.replace(SITE["url"], ADRESSE_PROVISOIRE)
         if f == "404.html":  # servie à n'importe quelle adresse ; renvoie aussi les anciennes adresses du Wix
             old = json.dumps({a: b.strip("/") for a, b in REDIRECTS.items()})
             s = s.replace("<head>", f'<head><base href="{base}">{NOINDEX}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/\\/$/,"");if(r[p])location.replace(b+r[p])}})()</script>', 1)
         return s
     edit(out, fix)
+    if not REFERENCE:
+        os.remove(os.path.join(out, "sitemap.xml"))
+        with open(os.path.join(out, "robots.txt"), "w") as f:
+            f.write("User-agent: *\nAllow: /\n")  # Google doit pouvoir lire le « noindex » des pages
     copy_medias(out)
 
 
