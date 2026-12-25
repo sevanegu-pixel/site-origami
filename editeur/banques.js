@@ -1,7 +1,7 @@
 /* Origami Atelier : les banques d'images libres de droits, cherchées toutes ensemble depuis l'explorateur (explorateur.js).
    Chaque banque sait chercher et rend ses trouvailles sous la même forme : { banque, id, sorte (image, video, son), titre, auteur, page,
    licence, lienLicence, citer (auteur à citer), mini, moyen, film, survol (la vidéo, et sa petite version), fichiers: [adresses à copier,
-   la meilleure d'abord], w, h, duree, poids }.
+   la meilleure d'abord], w, h (ou ratio, si seule la vignette le donne), duree, poids }.
    Ne sont demandées que des œuvres qu'on a le droit de modifier et d'employer pour une compagnie qui vend ses spectacles ; les images
    signalées comme faites par une IA sont écartées. Une trouvaille ne va sur le site qu'en copie (rapatrie), jamais par un lien vers la banque.
    Pour ajouter une banque : une entrée de BANQUES, rien d'autre.
@@ -156,11 +156,11 @@ const xpBanques = (() => {
           const i = (x.data || [])[0] || {}, l = (x.links || []).filter(y => y.render === "image" && y.href).map(y => ({ u: sain(enUrl(y.href)), w: y.width || 0, h: y.height || 0, r: y.rel })).filter(y => y.u);
           if (!l.length || RESERVE.test([i.title, i.photographer, i.description].join(" "))) return;
           const vus = l.filter(y => y.r !== "preview" && /\.(jpe?g|png)$/i.test(y.u)).sort((a, b) => a.w - b.w), bon = vus.filter(y => y.w <= 2600).pop() || vus[0] || l[0], g = vus[vus.length - 1] || bon, moyen = vus.find(y => y.w >= 900) || bon;
-          const commun = { banque: "nasa", id: String(i.nasa_id || ""), titre: texte(i.title), auteur: texte(i.photographer || i.secondary_creator) || "NASA" + (i.center ? " · " + texte(i.center) : ""), page: sain("https://images.nasa.gov/details/" + encodeURIComponent(i.nasa_id || "")), licence: "Domaine public", lienLicence: "https://www.nasa.gov/nasa-brand-center/images-and-media/", citer: false, conseil: "La NASA demande qu'on la cite, et que l'image ne laisse pas croire qu'elle soutient le spectacle.",
+          const commun = { banque: "nasa", id: String(i.nasa_id || ""), titre: texte(i.title), auteur: texte(i.photographer || i.secondary_creator) || "NASA" + (i.center ? " · " + texte(i.center) : ""), page: sain("https://images.nasa.gov/details/" + encodeURIComponent(i.nasa_id || "")), licence: "Domaine public", lienLicence: "https://www.nasa.gov/nasa-brand-center/images-and-media/", citer: false, conseil: "La NASA demande qu'on la cite, et que rien ne laisse croire qu'elle soutient le spectacle.",
             mini: (l.find(y => y.r === "preview") || l[0]).u, moyen: moyen.u, w: g.w, h: g.h, ia: IA.test([i.title, (i.keywords || []).join(" ")].join(" ")) };
           if (film) {       // ses films ont tous les mêmes tailles, à côté de leur vignette : medium (1280 × 720), small (640 × 360), preview (480 × 270) ; les plus vieux n'ont que orig et preview
             const base = /^https:\/\/images-assets\.nasa\.gov\/video\/[^~]+(?=~)/.exec(moyen.u), t = k => `${base[0]}~${k}.mp4`; if (!base) return;
-            items.push(Object.assign(commun, { sorte: "video", film: t("medium"), survol: t("preview"), fichiers: ["medium", "small", "orig", "preview"].map(t) })); return;
+            items.push(Object.assign(commun, { sorte: "video", w: 0, h: 0, ratio: g.w && g.h ? g.w / g.h : 0, film: t("medium"), survol: t("preview"), fichiers: ["medium", "small", "orig", "preview"].map(t) })); return;
           }
           if (d.sens && sens(g.w, g.h) !== d.sens) return;
           items.push(Object.assign(commun, { sorte: "image", fichiers: [bon.u].concat(vus.filter(y => y !== bon && y.w && y.w < bon.w).reverse().map(y => y.u)) }));
