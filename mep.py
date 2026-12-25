@@ -39,9 +39,18 @@ def pose(html, version, page, pages=None):
         data["textes"].update(o.get("textes", {}))
         data["attrs"].update(o.get("attrs", {}))
         data["ajouts"] += o.get("ajouts", [])
+        if o.get("ordre"):
+            data.setdefault("ordre", {}).update(o["ordre"])
+    attente = media = ""
+    if data.get("ordre"):
+        # L'ordre des sections a été changé : c'est le script de la page qui les déplace, et les réglages sont notés dans cet ordre-là.
+        # La page ne se montre donc qu'une fois remise en ordre ; sans JavaScript, elle s'affiche telle que le gabarit l'a faite.
+        media = ' media="not all"'
+        attente = ('<script>document.documentElement.classList.add("mep-ordre");document.getElementById("mep-css").media="all"</script>'
+                   "<style>html.mep-ordre body{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    html = html.replace("</head>", f'<style id="mep-css">{css}</style></head>', 1)
+    html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     return html.replace("</body>", f'<script id="mep-data" type="application/json">{blob}</script><script>{js}</script></body>', 1)
 
 
@@ -63,6 +72,18 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html"))} for v, t in versions],
         "photos": sorted(os.listdir(os.path.join(HERE, "photos"))),
+        "videos": sorted(os.listdir(os.path.join(HERE, "videos"))) if os.path.isdir(os.path.join(HERE, "videos")) else [],
     }
+    # Chaque fichier de l'éditeur porte son empreinte dans son adresse : après une mise à jour,
+    # l'appli ne mélange jamais une nouvelle page avec d'anciens scripts gardés en mémoire.
+    import hashlib, re
+    page = os.path.join(dest, "index.html")
+    html = open(page, encoding="utf-8").read()
+    def empreinte(m):
+        f = os.path.join(dest, m.group(2))
+        if not os.path.isfile(f):
+            return m.group(0)
+        return f'{m.group(1)}="{m.group(2)}?v={hashlib.sha1(open(f, "rb").read()).hexdigest()[:10]}"'
+    open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
     json.dump(site, open(os.path.join(dest, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"pages": charge()}, open(os.path.join(dest, "mise-en-page.json"), "w", encoding="utf-8"), ensure_ascii=False)

@@ -1,0 +1,180 @@
+/* Origami Atelier : volet de gauche. Les calques de la page, classés par section (ajouts, contenu, fond),
+   et le catalogue des objets à ajouter. */
+"use strict";
+const volet = $("#calques"), voletAjouter = $("#ajouter");
+let lignes = [], cles = new Map(), ajoutsPar = new Map(), dernierChoix = "", porte = null;
+const plis = new WeakMap();           // ce que la personne a ouvert ou fermé à la main
+
+function tetes() {                    // les grandes zones de la page, dans l'ordre : en-tête, sections, pied…
+  const r = [];
+  [...doc.body.children].forEach(e => {
+    if (bruit(e) || e.tagName === "MEP-A") return;
+    if (e.tagName === "MAIN" && e.firstElementChild && !texteDirect(e)) [...e.children].forEach(x => { if (!bruit(x) && x.tagName !== "MEP-A") r.push(x); });
+    else r.push(e);
+  });
+  return r;
+}
+const masquee = e => { const s = cles.get(e), it = s && P.el[s]; return !!(it && (it[appareil] || {}).hide); };
+function enfants(e) {                 // du dessus vers le fond : les ajouts, puis le contenu dans l'ordre de lecture, puis les fonds
+  if (e === doc.body) return [];
+  const r = (ajoutsPar.get(e) || []).slice().reverse(), fonds = [];
+  if (e.tagName !== "MEP-A" && !estFeuille(e)) [...e.children].forEach(x => {
+    if (bruit(x) || x.tagName === "MEP-A") return;
+    if (win.getComputedStyle(x).display === "none" && !masquee(x)) return;
+    (estFond(x) ? fonds : r).push(x);
+  });
+  return r.concat(fonds);
+}
+function ouvert(e, niv) {
+  if (plis.has(e)) return plis.get(e);
+  if (niv === 0) return true;
+  return niv === 1 && !estFond(e) && win.getComputedStyle(e).pointerEvents !== "none";
+}
+function icone(e, niv) {
+  if (e === doc.body) return "▤";
+  if (e.tagName === "MEP-A") return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[e.getAttribute("data-type")] || "✦";
+  if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
+  if (e.tagName === "VIDEO") return "▶";
+  if (/^svg$/i.test(e.tagName)) return "✎";
+  if (e.tagName === "A" || e.tagName === "BUTTON") return "▭";
+  if (texteDirect(e)) return "T";
+  if (estFond(e)) return "▨";
+  return niv ? "□" : "▬";
+}
+function nomCalque(e, it, niv) {
+  if (it && it.alias) return it.alias;
+  if (e === doc.body) return "Toute la page";
+  let n = etiquette(e);
+  if (!estFeuille(e)) {
+    const h = niv === 0 ? e.querySelector("h1,h2,h3,h4") : null, t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
+    if (t) n += " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t);
+    else if (c && !/^Fond/.test(n)) n += " (" + c + ")";
+  }
+  return n;
+}
+function peintCalques() {
+  if (!doc) { volet.innerHTML = ""; return; }
+  cles = new Map(); for (const s in P.el) { const e = trouve(s); if (e) cles.set(e, s); }
+  ajoutsPar = new Map();
+  P.aj.forEach(a => {
+    const s = cleAjout(a), n = trouve(s), anc = trouve(((P.el[s] || {})[appareil] || {}).ancre || a.dans), z = anc ? sectionDe(anc) : doc.body;
+    if (n) { if (!ajoutsPar.has(z)) ajoutsPar.set(z, []); ajoutsPar.get(z).push(n); }
+  });
+  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|");
+  if (choix !== dernierChoix) {       // la sélection a changé : on ouvre le chemin jusqu'à elle
+    dernierChoix = choix;
+    choisis.forEach(e => {
+      const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(((P.el[selecteur(e)] || {})[appareil] || {}).ancre || a.dans) : e.parentElement;
+      for (let p = a ? depuis && sectionDe(depuis) : depuis; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) plis.set(p, true);
+    });
+  }
+  lignes = []; let h = "";
+  const rang = (e, niv) => {
+    const s = cles.get(e), it = s ? P.el[s] : null, cache = masquee(e), enf = enfants(e), o = enf.length > 0 && ouvert(e, niv), i = lignes.push(e) - 1;
+    h += `<div class="lg${choisis.has(e) ? " on" : ""}${cache ? " cache" : ""}${niv === 0 ? " tete" : ""}" data-i="${i}" data-o="${o ? 1 : 0}" style="--n:${niv}" draggable="true">`
+      + `<i class="plie"${enf.length ? " data-plie" : ""}>${enf.length ? (o ? "▾" : "▸") : ""}</i><span class="ic">${icone(e, niv)}</span><span class="lb">${esc(nomCalque(e, it, niv))}</span>`
+      + (it && it.partout ? '<i class="marque" title="Sur toutes les pages">∞</i>' : "") + (it && it.grp ? '<i class="marque" title="Dans un groupe">⧉</i>' : "")
+      + (e === doc.body ? "" : `<i class="ver${it && it.ver ? " oui" : ""}" data-ver title="${it && it.ver ? "Déverrouiller" : "Verrouiller"}">${it && it.ver ? "🔒" : "🔓"}</i><i class="oeil" data-oeil title="${cache ? "Afficher" : "Masquer"}">${cache ? "◌" : "●"}</i>`) + "</div>";
+    if (o) enf.forEach(x => rang(x, niv + 1));
+  };
+  rang(doc.body, 0);
+  (ajoutsPar.get(doc.body) || []).slice().reverse().forEach(n => rang(n, 0));
+  tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e)) rang(e, 0); });
+  const haut = volet.scrollTop; volet.innerHTML = h; volet.scrollTop = haut;
+  const vu = volet.querySelector(".lg.on");
+  if (vu && choix && choix !== volet.dataset.vu) { const r = vu.getBoundingClientRect(), v = volet.getBoundingClientRect(); if (r.top < v.top || r.bottom > v.bottom) vu.scrollIntoView({ block: "center" }); }
+  volet.dataset.vu = choix;
+}
+function montre(e) {                  // amène l'objet sous les yeux s'il est hors de l'écran
+  if (e === doc.body) return;
+  const c = win.getComputedStyle(e).position === "fixed" ? sectionDe(e) : e, r = c.getBoundingClientRect();
+  if (r.bottom < 40 || r.top > win.innerHeight - 40) c.scrollIntoView({ block: r.height > win.innerHeight ? "start" : "center" });
+}
+const ligneDe = ev => { const lg = ev.target.closest ? ev.target.closest(".lg") : null, e = lg ? lignes[+lg.dataset.i] : null; return e && e.isConnected ? { lg, e } : null; };
+volet.addEventListener("click", ev => {
+  const x = ligneDe(ev); if (!x || ev.target.tagName === "INPUT") return;
+  if (ev.target.hasAttribute("data-plie")) { plis.set(x.e, x.lg.dataset.o !== "1"); peintCalques(); return; }
+  const s = selecteur(x.e);
+  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else g.hide = true; rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
+  if (mode !== "edit") return;
+  const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;
+  if (plus || sels.length !== 1 || sel !== s) choisit(x.e, plus, true);      // déjà choisi : on ne redessine pas la liste (le double-clic doit retrouver sa ligne)
+  montre(x.e);
+});
+volet.addEventListener("dblclick", ev => {       // double-clic sur le nom : renommer le calque
+  const x = ligneDe(ev), lb = x && x.lg.querySelector(".lb"); if (!lb || x.e === doc.body || ev.target.hasAttribute("data-plie")) return;
+  const s = selecteur(x.e), champ = document.createElement("input");
+  champ.value = (P.el[s] || {}).alias || ""; champ.placeholder = lb.textContent; lb.replaceWith(champ); champ.focus();
+  const fin = garde => { if (garde) { const it = itemDe(s, true), v = champ.value.trim(); if (v) it.alias = v; else delete it.alias; valide(); } peint(); };
+  champ.onblur = () => fin(true);
+  champ.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") champ.blur(); if (e.key === "Escape") { champ.onblur = null; fin(false); } };
+});
+volet.addEventListener("mouseover", ev => { const x = ligneDe(ev); survol = x && mode === "edit" && x.e !== doc.body ? x.e : null; });
+volet.addEventListener("mouseleave", () => { survol = null; });
+volet.addEventListener("contextmenu", ev => {
+  const x = ligneDe(ev); if (!x || mode !== "edit") return;
+  ev.preventDefault();
+  if (!sels.includes(selecteur(x.e))) choisit(x.e, false, true);
+  menuObjet(ev.clientX, ev.clientY, []);
+});
+/* Glisser un calque : changer l'ordre des sections ou des objets voisins, mettre un ajout devant ou derrière un autre,
+   ou l'accrocher à une autre section. */
+volet.addEventListener("dragstart", ev => { const x = ligneDe(ev); if (!x || x.e === doc.body || mode !== "edit") { ev.preventDefault(); return; } porte = x.e; ev.dataTransfer.effectAllowed = "move"; try { ev.dataTransfer.setData("text/plain", "calque"); } catch (e) {} });
+volet.addEventListener("dragover", ev => {
+  const x = ligneDe(ev); if (!porte || !x || x.e === porte || x.e === doc.body) return;
+  ev.preventDefault();
+  const r = x.lg.getBoundingClientRect(), avant = ev.clientY < r.top + r.height / 2;
+  volet.querySelectorAll(".depot-haut,.depot-bas").forEach(l => l.classList.remove("depot-haut", "depot-bas"));
+  x.lg.classList.add(avant ? "depot-haut" : "depot-bas");
+});
+volet.addEventListener("dragend", () => { porte = null; volet.querySelectorAll(".depot-haut,.depot-bas").forEach(l => l.classList.remove("depot-haut", "depot-bas")); });
+volet.addEventListener("drop", ev => {
+  const x = ligneDe(ev), e = porte; porte = null;
+  if (!e || !x || x.e === e) return;
+  ev.preventDefault();
+  const r = x.lg.getBoundingClientRect();
+  deplaceCalque(e, x.e, ev.clientY < r.top + r.height / 2);
+});
+function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de « vers » dans la liste
+  const s = selecteur(e), a = ajoutDe(s);
+  if (a) {
+    if (vers.tagName === "MEP-A") {               // devant ou derrière un autre ajout (la liste va du dessus vers le fond)
+      const g = geoDe(s, true), z = parseInt(win.getComputedStyle(vers).zIndex) || 0;
+      g.z = avant ? z + 1 : z - 1;
+    }
+    const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);
+    const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans);
+    if (zone && zone !== doc.body && vieux && zone !== sectionDe(vieux)) {     // il change de section : il s'y pose, à la même hauteur dans la zone
+      if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
+      g.ancre = selecteur(zone);
+      g.y = Math.round(Math.max(0, Math.min(g.y || 0, zone.getBoundingClientRect().height - e.offsetHeight)));
+    }
+    rendu(); valide(); choisit(e, false, true); montre(e); return;
+  }
+  if (vers.tagName !== "MEP-A" && vers.parentElement === e.parentElement) {    // voisins : on change leur ordre dans la page
+    reordonne(e, vers, avant); choisit(e, false, true); montre(e); return;
+  }
+  dit("Un objet du site reste dans sa zone. Pour le sortir : le glisser sur la page, ou le dupliquer (il devient un objet libre).");
+}
+
+/* ---------- le catalogue « Ajouter » ---------- */
+function peintAjouter() {
+  const mini = { titre: '<b style="font:700 19px Georgia,serif">Titre</b>', soustitre: '<b style="font:600 14px Georgia,serif">Sous-titre</b>', texte: '<span style="font-size:10.5px;line-height:1.25;text-align:left">Un paragraphe de texte courant.</span>',
+    bouton: '<i class="pb" style="background:#9781ff;color:#0b0a10;rotate:-3deg">Bouton</i>', boutonContour: '<i class="pb" style="border:1.5px solid #fff">Bouton</i>', boutonRond: '<i class="pb" style="background:#fff;color:#0b0a10;border-radius:20px">Bouton</i>', boutonTexte: '<i class="pb" style="color:#9781ff;text-decoration:underline">Lien →</i>',
+    image: '<i class="pi" style="rotate:3deg;clip-path:polygon(0 8%,100% 0,100% 100%,0 90%)"></i>', imageDroite: '<i class="pi"></i>', imageRonde: '<i class="pi" style="border-radius:50%;width:34px"></i>',
+    forme: '<i class="pf" style="width:70px;height:16px;rotate:-5deg;clip-path:polygon(0 20%,18% 0,40% 25%,62% 5%,82% 22%,100% 8%,100% 86%,80% 100%,55% 80%,30% 100%,10% 82%,0 96%)"></i>', rectangle: '<i class="pf" style="width:52px;height:34px"></i>', cadre: '<i class="pf" style="width:52px;height:34px;background:none;border:2px solid #9781ff"></i>' };
+  const trait = (d, plus) => `<svg viewBox="0 0 100 40" width="70" height="28"><path d="${d}" fill="none" stroke="#9781ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" ${plus || ""}/></svg>`;
+  Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="3 9"'), ligneVerticale: trait("M50 3L50 37") });
+  const groupes = [
+    ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
+    ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
+    ["Images", [["image", "Penchée"], ["imageDroite", "Droite"], ["imageRonde", "Ronde"]]],
+    ["Lignes", [["ligne", "Tordue"], ["ligneCourbe", "Courbe"], ["ligneDroite", "Droite"], ["lignePoints", "Pointillés"], ["ligneVerticale", "Verticale"]]],
+    ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
+    ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
+  ];
+  voletAjouter.innerHTML = groupes.map(([t, xs]) => `<h2>${t}</h2><div class="cat">${xs.map(([k, l]) => `<button data-n="${k}" title="Ajouter : ${esc(l)}">${mini[k] || `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`}<span>${esc(l)}</span></button>`).join("")}</div>`).join("")
+    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite.</p>`;
+  voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
+}

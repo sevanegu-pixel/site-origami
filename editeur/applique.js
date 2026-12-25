@@ -5,6 +5,7 @@ function mepApplique(doc, out, sauf) {
   var win = doc.defaultView;
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
+  mepOrdonne(doc, out.ordre);          // d'abord l'ordre des sections : tous les repères sont notés dans cet ordre-là
   for (s in out.textes || {}) {
     e = q(s);
     if (!e || e === sauf) continue;
@@ -52,6 +53,35 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Change l'ordre d'éléments voisins (les sections d'une page, par exemple). ordre : { repère du parent : [rangs d'origine, dans l'ordre voulu] }.
+   Un parent qui n'y est plus retrouve son ordre d'origine ; si la page a changé (pas le même nombre d'enfants), on ne touche à rien. */
+function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C"; }); }
+function mepPlace(p, voulu) {          // met les enfants de p dans l'ordre voulu, en ne déplaçant que ceux qui ne sont pas à leur place
+  var enf = mepEnfants(p), i = 0;
+  voulu.forEach(function (c) {
+    if (enf[i] === c) { i++; return; }
+    p.insertBefore(c, enf[i] || null);
+    enf.splice(enf.indexOf(c), 1); enf.splice(i, 0, c); i++;
+  });
+}
+function mepOrdonne(doc, ordre) {
+  var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [];
+  var range = function (p, liste) {
+    var enf = mepEnfants(p);
+    enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
+    var origine = enf.slice().sort(function (x, y) { return x.__mepRang - y.__mepRang; });
+    var voulu = liste && liste.length === origine.length ? liste.map(function (i) { return origine[i]; }) : origine;
+    if (voulu.some(function (c) { return !c; })) voulu = origine;
+    mepPlace(p, voulu);
+  };
+  Object.keys(ordre || {}).sort(function (x, y) { return x.split(">").length - y.split(">").length; }).forEach(function (s) {
+    var p = null; try { p = doc.querySelector(s); } catch (err) {}
+    if (!p) return;
+    range(p, ordre[s]); faits.push(p); if (vus.indexOf(p) < 0) vus.push(p);
+  });
+  vus.forEach(function (p) { if (faits.indexOf(p) < 0 && p.isConnected) range(p, null); });
+  doc.documentElement.classList.remove("mep-ordre");
 }
 /* Place chaque ajout au coin haut gauche de sa section (le décalage choisi dans l'éditeur s'y ajoute en CSS). */
 function mepCale(doc) {

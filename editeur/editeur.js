@@ -1,174 +1,48 @@
 /* Origami Atelier : édition visuelle de la mise en page du site.
-   Les réglages vivent dans mise-en-page.json (voir mep.py) ; rien d'autre du site n'est touché. */
+   Les réglages vivent dans mise-en-page.json (voir mep.py) ; rien d'autre du site n'est touché.
+   moteur.js : des réglages au CSS · editeur.js (ici) : la page, la sélection, les gestes · guides.js : repères aimantés
+   calques.js : volet de gauche (calques, ajouter) · panneau.js : volet de droite (réglages de l'objet choisi). */
 "use strict";
 const $ = (s, r) => (r || document).querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const copie = o => JSON.parse(JSON.stringify(o || {}));
-const frame = $("#frame"), cadre = $("#cadre"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg"), scene = $("#scene");
+const frame = $("#frame"), cadre = $("#cadre"), vue = $("#vue"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg"), scene = $("#scene"), menu = $("#menu");
 const BROUILLON = "mep-brouillon", JETON = "mep-jeton";
 const COULEURS = ["#000000", "#ffffff", "#9781ff", "#ed11ff", "#041354", "#ffe0d9", "#d8436f", "#e9a91e", "#1f7a6d", "#3257a8", "#e0662b", "#7b4fa0"];
-const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", P: "Texte", IMG: "Image", A: "Lien", BUTTON: "Bouton", SECTION: "Section", HEADER: "En-tête", FOOTER: "Pied de page",
-  NAV: "Menu", UL: "Liste", OL: "Liste", LI: "Ligne", VIDEO: "Vidéo", FIGURE: "Cadre d'image", SPAN: "Morceau", DIV: "Zone", MAIN: "Page", svg: "Dessin", FORM: "Formulaire", BODY: "Toute la page" };
-const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Bande ajoutée", ligne: "Ligne tordue" };
-const COTES = ["haut", "droite", "bas", "gauche"];
+const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", H6: "Titre", P: "Texte", IMG: "Image", A: "Lien", BUTTON: "Bouton", SECTION: "Section", HEADER: "En-tête", FOOTER: "Pied de page",
+  NAV: "Menu", UL: "Liste", OL: "Liste", LI: "Ligne", VIDEO: "Vidéo", FIGURE: "Cadre d'image", FIGCAPTION: "Légende", SPAN: "Morceau", DIV: "Zone", MAIN: "Page", svg: "Dessin", FORM: "Formulaire", BODY: "Toute la page",
+  ARTICLE: "Article", ASIDE: "Encart", DETAILS: "Volet", SUMMARY: "Bouton du volet", INPUT: "Champ", TEXTAREA: "Champ", SELECT: "Liste de choix", LABEL: "Libellé", IFRAME: "Cadre intégré", BLOCKQUOTE: "Citation",
+  TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image" };
+const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const estAjout = s => /^mep-a/.test(s);
-const cleAjout = a => `mep-a[data-id="${a.id}"]`;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set();
-let version, page, appareil = "d", mode = "edit", zoom = 1;
-let P = { el: {}, aj: [] };          // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true)
-let sel = null, cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
-let pile = [], avenir = [], dernier = "", signature = "", compteur = 0;
+let version, page, appareil = "d", mode = "edit", zoom = 1, zoomVoulu = 0;
+let P = { el: {}, aj: [], ord: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; ord : ordre changé des sections
+let sel = null, sels = [];           // la sélection : sel = l'objet principal, sels = tous les objets choisis
+let cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
+let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0;
+let guides = [], bulle = null, cadreSel = null;   // repères, étiquette de mesure et cadre de sélection en cours
 let jeton = localStorage.getItem(JETON) || "";
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
 const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
 
-/* ---------- géométrie des bords tordus ---------- */
-function alea(g) { let a = (g >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function decalages(b) {               // [[t de 0 à 1, retrait en px], …] le long d'un côté
-  if (!b || !b.type || b.type === "droit") return null;
-  const inc = b.inc || 0, amp = b.amp == null ? 30 : b.amp, n = Math.max(1, b.n || 6), base = t => inc > 0 ? inc * t : -inc * (1 - t), r = [];
-  if (b.type === "penche") return [[0, base(0)], [1, base(1)]];
-  if (b.type === "vague") for (let i = 0; i <= 40; i++) { const t = i / 40; r.push([t, base(t) + amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * n * t))]); }
-  if (b.type === "zigzag") for (let i = 0; i <= 2 * n; i++) { const t = i / (2 * n); r.push([t, base(t) + (i % 2 ? amp : 0)]); }
-  if (b.type === "main") { const h = alea(b.graine || 7); for (let i = 0; i <= n; i++) { const t = i === 0 ? 0 : i === n ? 1 : (i + (h() - 0.5) * 0.7) / n; r.push([t, base(t) + amp * h()]); } }
-  if (b.type === "libre") {           // les points se placent à la main : pas de pente en plus
-    const pts = (b.pts || []).slice().sort((p, q) => p[0] - q[0]);
-    if (!pts.length || pts[0][0] > 0) pts.unshift([0, pts.length ? pts[0][1] : 0]);
-    if (pts[pts.length - 1][0] < 1) pts.push([1, pts[pts.length - 1][1]]);
-    pts.forEach(p => r.push([p[0], p[1]]));
-  }
-  return r.map(p => [p[0], Math.max(0, p[1])]);
-}
-function decoupe(bords) {             // le clip-path d'un élément d'après ses quatre bords
-  if (!bords) return "";
-  const o = {}; let rien = true;
-  COTES.forEach(c => { o[c] = decalages(bords[c]); if (o[c]) rien = false; else o[c] = [[0, 0], [1, 0]]; });
-  if (rien) return "";
-  const f = v => +v.toFixed(1), pc = t => f(t * 100) + "%", fin = v => v ? `calc(100% - ${f(v)}px)` : "100%", deb = v => f(v) + "px";
-  const bout = (a, i) => a[i ? a.length - 1 : 0][1], dedans = a => a.filter(p => p[0] > 0 && p[0] < 1), pts = [];
-  pts.push(`${deb(bout(o.gauche, 0))} ${deb(bout(o.haut, 0))}`);
-  dedans(o.haut).forEach(p => pts.push(`${pc(p[0])} ${deb(p[1])}`));
-  pts.push(`${fin(bout(o.droite, 0))} ${deb(bout(o.haut, 1))}`);
-  dedans(o.droite).forEach(p => pts.push(`${fin(p[1])} ${pc(p[0])}`));
-  pts.push(`${fin(bout(o.droite, 1))} ${fin(bout(o.bas, 1))}`);
-  dedans(o.bas).reverse().forEach(p => pts.push(`${pc(p[0])} ${fin(p[1])}`));
-  pts.push(`${deb(bout(o.gauche, 1))} ${fin(bout(o.bas, 0))}`);
-  dedans(o.gauche).reverse().forEach(p => pts.push(`${deb(p[1])} ${pc(p[0])}`));
-  return `polygon(${pts.join(",")})`;
-}
-function traceLigne(d) {              // le dessin d'une ligne tordue (repère 0 à 100)
-  let pts = (d.pts || []).map(p => p.slice());
-  if (d.tremble > 0 && pts.length > 1) {
-    const h = alea(d.graine || 3), r = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], k = 5;
-      for (let j = 1; j < k; j++) r.push([a[0] + (b[0] - a[0]) * j / k + (h() - 0.5) * d.tremble * 0.3, a[1] + (b[1] - a[1]) * j / k + (h() - 0.5) * d.tremble * 2]);
-      r.push(b);
-    }
-    pts = r;
-  }
-  const f = v => +v.toFixed(2);
-  if (!pts.length) return "";
-  let s = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 1; i < pts.length; i++) {
-    if (d.courbe) {
-      const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p2 = pts[i], p3 = pts[i + 1] || p2;
-      s += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
-    } else s += `L${f(pts[i][0])} ${f(pts[i][1])}`;
-  }
-  return s;
-}
-
-/* ---------- des réglages au CSS ---------- */
-function declGeo(g, it) {
-  if (!g) return "";
-  if (g.hide) return "display:none!important;";
-  let r = "";
-  const bouge = g.x || g.y || g.rot || (g.sc != null && g.sc !== 1) || g.w != null || g.h != null;
-  if (bouge && it.ib) r += "display:inline-block!important;";
-  if (g.x || g.y) r += `translate:${g.x || 0}px ${g.y || 0}px!important;`;
-  if (g.rot) r += `rotate:${g.rot}deg!important;`;
-  if (g.sc != null && g.sc !== 1) r += `scale:${g.sc}!important;`;
-  if (g.w != null) r += `width:${g.w}px!important;max-width:none!important;`;
-  if (g.h != null) r += `height:${g.h}px!important;max-height:none!important;`;
-  if (g.z != null) r += `z-index:${g.z}!important;` + (it.zp ? "position:relative!important;" : "");
-  if (g.fs != null) r += `font-size:${g.fs}px!important;`;
-  if (g.lh != null) r += `line-height:${g.lh}!important;`;
-  if (g.mt != null) r += `margin-top:${g.mt}px!important;`;
-  if (g.pad != null) r += `padding:${g.pad}px!important;`;
-  const cp = decoupe(g.bords);
-  if (cp) r += `-webkit-clip-path:${cp}!important;clip-path:${cp}!important;`;
-  return r;
-}
-function declCommun(c) {
-  if (!c) return "";
-  let r = "";
-  if (c.color) r += `color:${c.color}!important;`;
-  if (c.bg) r += `background:${c.bg}!important;`;
-  if (c.font) r += `font-family:${c.font}!important;`;
-  if (c.gras) r += `font-weight:${c.gras}!important;`;
-  if (c.align) r += `text-align:${c.align}!important;`;
-  if (c.op != null && c.op !== 1) r += `opacity:${c.op}!important;`;
-  if (c.rayon != null) r += `border-radius:${c.rayon}px!important;`;
-  return r;
-}
-function declImage(c) {
-  if (!c) return "";
-  let r = "";
-  if (c.fit) r += `object-fit:${c.fit}!important;`;
-  if (c.posx != null || c.posy != null) r += `object-position:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%!important;`;
-  return r;
-}
-function htmlAjout(a) {
-  const d = a.data || {};
-  if (a.type === "texte") return `<div>${d.html || ""}</div>`;
-  if (a.type === "bouton") return `<a href="${esc(d.href || "#")}">${d.html || ""}</a>`;
-  if (a.type === "image") return `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`;
-  if (a.type === "ligne") return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" stroke="${esc(d.couleur || "#9781ff")}" stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * 1.4}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  return "<div></div>";
-}
-function compile(el, aj) {
-  let commun = "", grand = "", petit = "";
-  const out = { textes: {}, attrs: {} };
-  out.ajouts = aj.map(a => {
-    const o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a) }, it = el[cleAjout(a)] || {};
-    if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; }
-    return o;
-  });
-  for (const s in el) {
-    const it = el[s], c = it.c || {}, img = declImage(c);
-    const a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
-    if (a) commun += `${s}{${a}}`;
-    if (img && estAjout(s)) commun += `${s} img{${img}}`;
-    if (g) grand += `${s}{${g}}`;
-    if (p) petit += `${s}{${p}}`;
-    if (estAjout(s)) continue;
-    if (c.html != null) out.textes[s] = c.html;
-    if (c.src) (out.attrs[s] = out.attrs[s] || {}).src = c.src;
-    if (c.href != null) (out.attrs[s] = out.attrs[s] || {}).href = c.href;
-  }
-  out.css = commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
-  return out;
-}
-
 /* ---------- la page ouverte ---------- */
 const cle = () => `${version}/${page}`, clePartout = () => `${version}/*`;
 function ouvre() {
   const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {};
-  P = { el: {}, aj: [] };
+  P = { el: {}, aj: [], ord: copie(a.ord) };
   for (const s in b.el || {}) P.el[s] = Object.assign(copie(b.el[s]), { partout: true });
   for (const s in a.el || {}) P.el[s] = copie(a.el[s]);
   (b.aj || []).forEach(x => P.aj.push(Object.assign(copie(x), { partout: true })));
   (a.aj || []).forEach(x => P.aj.push(copie(x)));
-  sel = null; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P);
+  sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P);
   frame.src = `../${version}/${page}?edition=1`;
 }
 function vide(it) {
-  const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : o[k] != null && o[k] !== "" && o[k] !== false);
-  return v(it.d) && v(it.m) && v(it.c);
+  const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : plein(o[k]));
+  return v(it.d) && v(it.m) && v(it.c) && !it.ver && !it.alias && !it.grp;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
@@ -179,9 +53,10 @@ function range() {                    // de la page ouverte vers le fichier (et 
     (it.partout ? tous : moi).el[s] = c;
   }
   P.aj.forEach(a => { const c = copie(a); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
+  if (Object.keys(P.ord || {}).length) moi.ord = copie(P.ord);
   [[cle(), moi], [clePartout(), tous]].forEach(([k, v]) => {
     const avant = JSON.stringify(store.pages[k] || null);
-    if (Object.keys(v.el).length || v.aj.length) { v.out = compile(v.el, v.aj); store.pages[k] = v; } else delete store.pages[k];
+    if (Object.keys(v.el).length || v.aj.length || v.ord) { v.out = compile(v.el, v.aj, v.ord); store.pages[k] = v; } else delete store.pages[k];
     if (JSON.stringify(store.pages[k] || null) !== avant) sales.add(k);
   });
   const b = {}; sales.forEach(k => b[k] = store.pages[k] || null);
@@ -193,9 +68,11 @@ function etat(msg) {
   $("#enregistrer").classList.toggle("fort", sales.size > 0);
   $("#annuler").disabled = !pile.length; $("#retablir").disabled = !avenir.length;
 }
+function dit(msg) { clearTimeout(minuteur); etat(msg); minuteur = setTimeout(() => etat(), 5000); }   // un mot dans la barre, pour quelques secondes
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
-  const out = compile(P.el, P.aj);
+  const out = compile(P.el, P.aj, P.ord);
+  mepOrdonne(doc, out.ordre);          // l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
   $("#mep-css", doc).textContent = site.css + out.css;
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
     if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
@@ -215,9 +92,12 @@ function valide() {                   // une modification est finie : on la gard
 function recule(de, vers) {
   if (!de.length) return;
   finTexte();
-  vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier);
-  if (sel && !P.el[sel] && estAjout(sel)) sel = null;
-  rendu(); range(); peint();
+  const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
+  vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {};
+  rendu();
+  const nom = e => e && e.isConnected ? selecteur(e) : null;
+  sels = tenus.map(nom).filter(Boolean); sel = nom(tenu) || sels[sels.length - 1] || null;
+  range(); peint();
 }
 
 /* ---------- repérer les éléments ---------- */
@@ -237,14 +117,27 @@ function selecteur(el) {
   parts.unshift("body");
   return parts.join(">");
 }
+const bruit = e => BRUIT.test(e.tagName) || (e.classList && e.classList.contains("vbar"));
+const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
+const estFeuille = e => e.tagName === "MEP-A" || MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e);
+const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
+function estObjet(e) {                // un objet « au bout » : texte, image, bouton, ajout… (pas une zone, pas un morceau de texte)
+  if (e.tagName === "MEP-A") return true;
+  if (bruit(e) || e.ownerSVGElement || e.closest("mep-a") || !estFeuille(e)) return false;
+  for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (texteDirect(p)) return false;
+  const cs = win.getComputedStyle(e);
+  return cs.display !== "none" && cs.visibility !== "hidden" && cs.pointerEvents !== "none";
+}
 function nomDe(el) {
   if (el.tagName === "MEP-A") return TYPES[el.getAttribute("data-type")] || "Ajout";
+  if (el !== doc.body && el.tagName !== "IMG" && el.tagName !== "VIDEO" && estFond(el)) return "Fond";
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
+  if ((el.tagName === "IMG" || el.tagName === "VIDEO") && el.parentElement && estFond(el.parentElement)) n += " de fond";
   return n;
 }
 function etiquette(el) {              // un nom lisible, gardé avec les réglages (pour les retrouver si la page change)
-  const t = (el.tagName === "IMG" ? el.getAttribute("alt") || "" : el.textContent || "").replace(/\s+/g, " ").trim();
+  const t = (el.tagName === "IMG" ? el.getAttribute("alt") || "" : estFeuille(el) ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
   return nomDe(el) + (t ? " · " + (t.length > 36 ? t.slice(0, 36) + "…" : t) : "");
 }
 function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pour que les réglages prennent
@@ -254,29 +147,44 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
   if (cs && cs.position === "static") it.zp = 1;
   if (e) it.nom = etiquette(e);
 }
-function item(creer) {
-  if (!sel) return null;
-  if (!P.el[sel] && creer) { P.el[sel] = { d: {}, m: {}, c: {} }; drapeaux(P.el[sel], trouve(sel)); }
-  const it = P.el[sel];
+function itemDe(s, creer) {
+  if (!s) return null;
+  if (!P.el[s] && creer) { P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], trouve(s)); }
+  const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
   return it;
 }
-const ajout = () => sel && estAjout(sel) ? P.aj.find(a => sel === cleAjout(a)) : null;
-const geo = creer => { const it = item(creer); return it ? it[appareil] : {}; };
-function choisit(el) {
+const item = creer => itemDe(sel, creer);
+const ajoutDe = s => s && estAjout(s) ? P.aj.find(a => s === cleAjout(a)) : null;
+const ajout = () => ajoutDe(sel);
+const geoDe = (s, creer) => { const it = itemDe(s, creer); return it ? it[appareil] : {}; };
+const geo = creer => geoDe(sel, creer);
+const verrou = s => !!(P.el[s] && P.el[s].ver);
+const cibles = () => sels.filter(s => !verrou(s) && trouve(s));   // les objets choisis qu'on a le droit de bouger
+function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou retire) · seul : sans emmener son groupe
   finTexte();
-  sel = el && el !== doc.documentElement ? selecteur(el) : null;
+  const s = el && el !== doc.documentElement ? selecteur(el) : null;
+  if (plus && s) {
+    if (sels.includes(s)) { sels = sels.filter(x => x !== s); sel = sels[sels.length - 1] || null; } else { sels.push(s); sel = s; }
+  } else { sel = s; sels = s ? [s] : []; }
+  if (!seul) {                        // un objet groupé emmène son groupe
+    const gs = new Set(sels.map(x => (P.el[x] || {}).grp).filter(Boolean));
+    if (gs.size) for (const x in P.el) if (gs.has(P.el[x].grp) && !sels.includes(x) && trouve(x)) sels.push(x);
+  }
   cote = "haut";
   peint();
 }
+const rectPage = e => { const r = e.getBoundingClientRect(); return { l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY }; };
+const union = rs => rs.length ? { l: Math.min(...rs.map(r => r.l)), t: Math.min(...rs.map(r => r.t)), r: Math.max(...rs.map(r => r.r)), b: Math.max(...rs.map(r => r.b)) } : null;
 
 /* ---------- la scène : cadre, zoom, calque de sélection ---------- */
 function taille() {
-  const W = scene.clientWidth, H = scene.clientHeight;
-  const large = appareil === "m" ? 390 : Math.max(W, 1200);
-  zoom = appareil === "m" ? 1 : Math.min(1, W / large);
+  const W = vue.clientWidth, H = vue.clientHeight;
+  const large = appareil === "m" ? 390 : Math.max(W, 1200), juste = appareil === "m" ? 1 : Math.min(1, W / large);
+  zoom = zoomVoulu || juste;
   cadre.style.width = large + "px"; cadre.style.height = H / zoom + "px";
-  cadre.style.transform = `scale(${zoom})`; cadre.style.left = appareil === "m" ? Math.max(0, (W - 390) / 2) + "px" : "0";
+  cadre.style.transform = `scale(${zoom})`; cadre.style.left = Math.max(0, (W - large * zoom) / 2) + "px";
+  vue.style.overflowX = large * zoom > W + 1 ? "auto" : "hidden";
 }
 function angleDe(v) {
   const m = /(-?[\d.]+(?:e-?\d+)?)(deg|rad|turn|grad)\s*$/.exec(v || "");
@@ -287,11 +195,16 @@ function angleDe(v) {
 function repere(el) {                 // centre, taille, angle et échelle d'un élément, dans la scène
   const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
   const cs = win.getComputedStyle(el), m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null;
-  const ang = (m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate), ech = (m ? Math.hypot(m.a, m.b) : 1) * (parseFloat(cs.scale) || 1);
+  const ang = (m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate), ech = (m ? Math.hypot(m.a, m.b) : 1) * Math.abs(parseFloat(cs.scale) || 1);
   let w = el.offsetWidth, h = el.offsetHeight;
-  if (!w && !h) { w = r.width / ech; h = r.height / ech; }
+  if (w == null || (!w && !h)) { w = r.width / ech; h = r.height / ech; }
   return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech, rien: !r.width && !r.height };
 }
+function pointDe(p, ux, uy) {         // un point du cadre d'un élément (ux, uy de -1 à 1 depuis son centre), dans la scène
+  const k = p.ech * zoom, x = ux * p.w / 2, y = uy * p.h / 2, c = Math.cos(p.ang), s = Math.sin(p.ang);
+  return { x: p.cx + (x * c - y * s) * k, y: p.cy + (x * s + y * c) * k };
+}
+const versScene = (x, y) => { const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); return { x: f.left - s.left + (x - win.scrollX) * zoom, y: f.top - s.top + (y - win.scrollY) * zoom }; };   // d'un point de la page à la scène
 function boite(p, classe, nom) {
   const b = document.createElement("div"), k = p.ech * zoom;
   b.className = "boite " + classe;
@@ -300,21 +213,39 @@ function boite(p, classe, nom) {
   calque.appendChild(b);
   return b;
 }
+const POIGNEES = [["nw", -1, -1], ["n", 0, -1], ["ne", 1, -1], ["e", 1, 0], ["se", 1, 1], ["s", 0, 1], ["sw", -1, 1], ["w", -1, 0]];
 function calqueAJour() {              // redessine le cadre de sélection quand quelque chose a bougé
   if (!doc || mode !== "edit") { if (signature) { calque.textContent = ""; signature = ""; } return; }
   const e = sel && trouve(sel), a = ajout(), g = geo();
-  const ps = survol && survol !== e && survol.isConnected ? repere(survol) : null, p = e ? repere(e) : null;
-  const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" ? g.bords[cote] : null;
-  const sig = JSON.stringify([ps, p, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? a.data.pts : 0, bd ? bd.pts : 0]);
+  const ps = survol && survol !== e && survol.isConnected && !(depart && depart.bouge) ? repere(survol) : null, p = e ? repere(e) : null;
+  const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
+  const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
+  const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
+  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? a.data.pts : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel)]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
-  if (ps && !ps.rien) boite(ps, "survol");
-  if (!p || p.rien) return;
-  const b = boite(p, "", nomDe(e)), k = p.ech * zoom;
-  if (enTexte) return;
-  [["e", tire("w")], ["s", tire("h")], ["se", tire("wh")], ["rot", tourne]].forEach(([c, fn]) => {
-    const h = document.createElement("i"); h.className = "poignee " + c; h.addEventListener("mousedown", ev => fn(ev, e, p)); b.appendChild(h);
+  if (ps && !ps.rien) boite(ps, "survol", nomDe(survol));
+  autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
+  guides.forEach(l => {               // les repères aimantés : traits, et écarts égaux
+    const t = document.createElement("div"), u = l.x != null ? versScene(l.x, l.a) : versScene(l.a, l.y), v = l.x != null ? versScene(l.x, l.b) : versScene(l.b, l.y);
+    t.className = "guide" + (l.ecart ? " ecart" : "");
+    t.style.cssText = l.x != null ? `left:${u.x}px;top:${u.y}px;height:${v.y - u.y}px;width:0` : `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:0`;
+    if (l.ecart) t.innerHTML = `<b>${l.ecart}</b>`;
+    calque.appendChild(t);
   });
+  if (cadreSel) {
+    const u = versScene(Math.min(cadreSel.x0, cadreSel.x1), Math.min(cadreSel.y0, cadreSel.y1)), v = versScene(Math.max(cadreSel.x0, cadreSel.x1), Math.max(cadreSel.y0, cadreSel.y1)), t = document.createElement("div");
+    t.className = "lasso"; t.style.cssText = `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:${v.y - u.y}px`; calque.appendChild(t);
+  }
+  if (bulle) { const t = document.createElement("div"); t.className = "bulle"; t.textContent = bulle.t; t.style.cssText = `left:${bulle.x + 14}px;top:${bulle.y + 16}px`; calque.appendChild(t); }
+  if (!p || p.rien) return;
+  const b = boite(p, verrou(sel) ? "verrou" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e))), k = p.ech * zoom;
+  if (enTexte || verrou(sel) || e === doc.body) return;
+  POIGNEES.forEach(([c, hx, hy]) => {
+    const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = (hx + 1) * 50 + "%"; h.style.top = (hy + 1) * 50 + "%";
+    h.addEventListener("mousedown", ev => tire(hx, hy)(ev, e, p)); b.appendChild(h);
+  });
+  const r = document.createElement("i"); r.className = "poignee rot"; r.title = "Tourner (Maj : par pas de 15°)"; r.addEventListener("mousedown", ev => tourne(ev, e, p)); b.appendChild(r);
   const pose = (x, y, fn) => { const h = document.createElement("i"); h.className = "point"; h.title = "Glisser. Double-clic : retirer ce point"; h.style.left = x * k + "px"; h.style.top = y * k + "px"; h.addEventListener("mousedown", ev => fn(ev)); b.appendChild(h); };
   if (a && a.type === "ligne") a.data.pts.forEach((pt, i) => pose(pt[0] / 100 * p.w, pt[1] / 100 * p.h, ev => glissePoint(ev, p,
     (lx, ly) => { pt[0] = +(lx / p.w * 100).toFixed(1); pt[1] = +(ly / p.h * 100).toFixed(1); }, () => { if (a.data.pts.length > 2) a.data.pts.splice(i, 1); })));
@@ -326,7 +257,16 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
     }, () => { bd.pts.splice(i, 1); }));
   });
 }
-(function boucle() { try { calqueAJour(); } catch (e) {} requestAnimationFrame(boucle); })();
+(function boucle() {
+  try {
+    if (depart && depart.bouge && depart.vu && doc) {   // glisser près du haut ou du bas de l'écran fait défiler la page
+      const y = depart.vu.clientY, H = win.innerHeight, pas = y < 36 ? -14 : y > H - 36 ? 14 : 0;
+      if (pas) { const avant = win.scrollY; win.scrollBy(0, pas); if (win.scrollY !== avant) glisse(depart.vu); }
+    }
+    calqueAJour();
+  } catch (e) {}
+  requestAnimationFrame(boucle);
+})();
 
 /* ---------- gestes ---------- */
 function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, où qu'elle aille
@@ -335,26 +275,50 @@ function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, o
   const x0 = ev.clientX, y0 = ev.clientY;
   const mv = e => bouge(e.clientX - x0, e.clientY - y0, e), up = () => {
     bouclier.hidden = true; window.removeEventListener("mousemove", mv, true); window.removeEventListener("mouseup", up, true);
+    guides = []; bulle = null;
     if (fin) fin(); valide(); peint();
   };
   window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
 }
-const tire = quoi => (ev, el, p) => {
+const sourisScene = e => { const s = scene.getBoundingClientRect(); return { x: e.clientX - s.left, y: e.clientY - s.top }; };
+const estTexte = (e, a) => a ? a.type === "texte" : !MEDIA.test(e.tagName) && texteDirect(e);
+const garde = (e, a) => a ? /image/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
+const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
   const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
-  geste(ev, (dx, dy) => {
-    const lx = (dx * c - dy * s) / k, ly = (dx * s + dy * c) / k;
-    if (quoi !== "h") g.w = Math.max(10, Math.round(w0 + lx));
-    if (quoi === "h") g.h = Math.max(10, Math.round(h0 + ly));
-    if (quoi === "wh" && (g.h != null || (a && a.type !== "texte"))) g.h = Math.max(10, Math.round(g.w * ratio));
+  const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, txt = coin && estTexte(el, a);
+  const fixe = pointDe(p, -hx, -hy), r0 = rectPage(el);
+  prepareAimants([el]);
+  geste(ev, (dx, dy, e) => {
+    let lx = (dx * c - dy * s) / k, ly = (dx * s + dy * c) / k;
+    guides = [];
+    if (!p.ang && !(e.metaKey || e.ctrlKey)) {          // le bord qu'on tire s'aimante aux repères (objet non tourné)
+      const m = aimante({ l: r0.l + (hx < 0 ? lx * p.ech : 0), r: r0.r + (hx > 0 ? lx * p.ech : 0), t: r0.t + (hy < 0 ? ly * p.ech : 0), b: r0.b + (hy > 0 ? ly * p.ech : 0) }, { x: hx < 0 ? ["l"] : hx > 0 ? ["r"] : [], y: txt ? [] : hy < 0 ? ["t"] : hy > 0 ? ["b"] : [] });
+      lx += m.dx / p.ech; ly += m.dy / p.ech; guides = m.lignes;
+    }
+    let w = Math.max(8, w0 + hx * lx), h = Math.max(8, h0 + hy * ly);
+    if (txt) { g.w = Math.round(w); g.fs = +(fs0 * w / (w0 || 1)).toFixed(1); }      // comme dans Canva : le coin d'un texte grossit le texte
+    else {
+      if (coin && (garde(el, a) !== e.shiftKey)) { if (Math.abs(lx) * ratio >= Math.abs(ly)) h = w * ratio; else w = h / (ratio || 1); }
+      if (hx) g.w = Math.round(w);
+      if (hy) g.h = Math.round(h);
+    }
+    g.x = x0; g.y = y0; rendu();
+    const q = pointDe(repere(el), -hx, -hy);              // le bord d'en face ne doit pas bouger : on rattrape l'écart mesuré
+    g.x = Math.round(x0 + (fixe.x - q.x) / zoom); g.y = Math.round(y0 + (fixe.y - q.y) / zoom);
+    if (!g.x) delete g.x; if (!g.y) delete g.y;
     rendu(); champs();
+    const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: `${Math.round(el.offsetWidth)} × ${Math.round(el.offsetHeight)}` + (txt ? ` · ${g.fs} px` : "") };
   });
 };
 function tourne(ev, el, p) {
   const g = geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
   geste(ev, (dx, dy, e) => {
     let a = r0 + (Math.atan2(e.clientY - s.top - p.cy, e.clientX - s.left - p.cx) - a0) * 180 / Math.PI;
+    a = ((a + 540) % 360) - 180;
     if (e.shiftKey) a = Math.round(a / 15) * 15;
-    g.rot = +(((a + 540) % 360) - 180).toFixed(1); rendu(); champs();
+    else if (!(e.metaKey || e.ctrlKey)) { const pres = Math.round(a / 45) * 45; if (Math.abs(a - pres) < 3) a = pres; }   // s'arrête sur l'horizontale, la verticale, les diagonales
+    g.rot = +a.toFixed(1); if (!g.rot) delete g.rot; rendu(); champs();
+    const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: (g.rot || 0) + "°" };
   });
 }
 function glissePoint(ev, p, pose, retire) {
@@ -365,18 +329,21 @@ function glissePoint(ev, p, pose, retire) {
     pose((x * c - y * n) / k + p.w / 2, (x * n + y * c) / k + p.h / 2); rendu();
   });
 }
-function reancre() {                  // un ajout libre s'accroche à la section sur laquelle on le lâche
-  const a = ajout(), n = sel && trouve(sel);
-  if (!a || !a.libre || !n) return;
-  const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
-  const dessous = doc.elementsFromPoint(cx, cy).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement);
-  const g = geo(true), vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
-  if (!vieux || !cible || cible === vieux || cible === doc.body) return;
-  const o = vieux.getBoundingClientRect(), c = cible.getBoundingClientRect();
-  g.x = Math.round((g.x || 0) + o.left + vieux.clientLeft - c.left - cible.clientLeft);
-  g.y = Math.round((g.y || 0) + o.top + vieux.clientTop - c.top - cible.clientTop);
-  g.ancre = selecteur(cible);
+function reancre() {                  // un ajout s'accroche à la section sur laquelle on le lâche
+  sels.forEach(s => {
+    const a = ajoutDe(s), n = trouve(s);
+    if (!a || !n) return;
+    const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
+    const dessous = doc.elementsFromPoint(cx, cy).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement);
+    const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
+    if (!vieux || !cible || cible === vieux || cible === doc.body) return;
+    const o = vieux.getBoundingClientRect(), c = cible.getBoundingClientRect();
+    if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }   // il change de section : il passe dans le calque de la page
+    g.x = Math.round((g.x || 0) + o.left + vieux.clientLeft - c.left - cible.clientLeft);
+    g.y = Math.round((g.y || 0) + o.top + vieux.clientTop - c.top - cible.clientTop);
+    g.ancre = selecteur(cible);
+  });
 }
 function finTexte() {
   if (!enTexte) return;
@@ -384,7 +351,7 @@ function finTexte() {
   e.removeAttribute("contenteditable"); enTexte = null;
   if (a) { const x = P.aj.find(q => q.id === a.getAttribute("data-id")); if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x); } }
   else {
-    const s = selecteur(e); sel = s; const it = item(true);
+    const s = selecteur(e); sel = s; sels = [s]; const it = item(true);
     if (e.__mepOrig === undefined) e.__mepOrig = e.__mepAvant;
     e.__mepSel = s;
     if (e.innerHTML !== e.__mepOrig) it.c.html = e.innerHTML; else delete it.c.html;
@@ -392,18 +359,55 @@ function finTexte() {
   }
   rendu(); valide(); peint();
 }
+let tientTexte = false;               // vrai pendant qu'on se sert des boutons de mise en forme : le texte reste ouvert
 function texte(el) {
   if (el.tagName === "MEP-A") { if (!/texte|bouton/.test(el.getAttribute("data-type"))) return; el = el.firstElementChild; }
-  else if (![].some.call(el.childNodes, n => n.nodeType === 3 && n.textContent.trim())) return;
+  else if (!texteDirect(el)) return;
   finTexte();
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", "true"); el.focus();
-  el.addEventListener("blur", finTexte, { once: true });
+  const quitte = () => { if (tientTexte) { el.addEventListener("blur", quitte, { once: true }); return; } if (enTexte === el) finTexte(); };
+  el.addEventListener("blur", quitte, { once: true });
+  peint();
+}
+const cible = e => { let t = e.target; if (t.nodeType !== 1) t = t.parentElement; return t.closest("mep-a") || t.ownerSVGElement || t; };
+function glisse(e) {                  // la souris bouge, bouton enfoncé, dans la page
+  const d = depart; d.vu = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
+  let dx = e.clientX - d.x + win.scrollX - d.sx, dy = e.clientY - d.y + win.scrollY - d.sy;
+  if (!d.bouge && Math.hypot(dx, dy) < 4) return;
+  if (d.cadre) { d.bouge = true; cadreSel = { x0: d.x + d.sx, y0: d.y + d.sy, x1: e.clientX + win.scrollX, y1: e.clientY + win.scrollY }; return; }
+  if (!d.bouge) {
+    d.bouge = true;
+    d.items = cibles().map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0 }; });
+    const es = d.items.map(i => trouve(i.s));
+    d.r0 = union(es.map(rectPage)); prepareAimants(es);
+  }
+  if (!d.items.length) return;
+  if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Maj : tout droit
+  guides = [];
+  if (!(e.metaKey || e.ctrlKey)) { const m = aimante({ l: d.r0.l + dx, t: d.r0.t + dy, r: d.r0.r + dx, b: d.r0.b + dy }); dx += m.dx; dy += m.dy; guides = m.lignes; }
+  d.items.forEach(i => { i.g.x = Math.round(i.x + dx); i.g.y = Math.round(i.y + dy); if (!i.g.x) delete i.g.x; if (!i.g.y) delete i.g.y; });
+  rendu(); champs();
+  const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), g = d.items[0].g;
+  bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${g.x || 0} ; ${g.y || 0}` };
 }
 function lache() {
   if (!depart) return;
-  const d = depart; depart = null;
-  if (d.bouge) { reancre(); rendu(); valide(); peint(); } else if (d.t !== d.cible) choisit(d.t);
+  const d = depart; depart = null; guides = []; bulle = null;
+  if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
+  if (d.bouge) { reancre(); rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
+}
+function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
+  const c = cadreSel; if (!c) return;
+  const l = Math.min(c.x0, c.x1), r = Math.max(c.x0, c.x1), t = Math.min(c.y0, c.y1), b = Math.max(c.y0, c.y1), pris = d.ajoute ? sels.slice() : [];
+  doc.querySelectorAll("body *").forEach(e => {
+    if (!estObjet(e)) return;
+    const q = rectPage(e);
+    if (q.r - q.l < 3 || q.b - q.t < 3 || q.r < l || q.l > r || q.b < t || q.t > b) return;
+    if (q.l <= l && q.r >= r && q.t <= t && q.b >= b) return;      // le cadre est tracé dedans : c'est un fond
+    const s = selecteur(e); if (!pris.includes(s) && !verrou(s)) pris.push(s);
+  });
+  sels = pris; sel = pris[pris.length - 1] || null; cote = "haut"; peint();
 }
 window.addEventListener("mouseup", lache);
 function brancheCadre() {
@@ -422,29 +426,34 @@ function brancheCadre() {
   const st = doc.createElement("style"); st.id = "mep-css"; doc.head.appendChild(st);
   const ed = doc.createElement("style");
   ed.textContent = "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
+    + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
+    + "html.mep-edit:not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}";
   doc.head.appendChild(ed);
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   rendu();
   doc.addEventListener("mousedown", e => {
+    fermeMenu();
     if (mode !== "edit" || e.button) return;
     if (enTexte && enTexte.contains(e.target)) return;
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
-    const t = e.target.closest("mep-a") || e.target;
-    if (t === doc.documentElement || t === doc.body) { choisit(null); return; }
-    const courant = sel && trouve(sel), dedans = courant && courant.contains(t);
-    if (!dedans) choisit(t);
-    const g = geo(true);
-    depart = { x: e.clientX, y: e.clientY, gx: g.x || 0, gy: g.y || 0, g, t, cible: dedans ? courant : t, bouge: false };
+    let t = cible(e);
+    const ici = { x: e.clientX, y: e.clientY, sx: win.scrollX, sy: win.scrollY, t, bouge: false };
+    if (t === doc.documentElement || t === doc.body) { if (!e.shiftKey) choisit(null); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }
+    if (e.metaKey || e.ctrlKey) t = ici.t = derriere(e, t);        // ⌘-clic : l'objet juste derrière
+    if (e.shiftKey) { choisit(t, true); depart = Object.assign(ici, { cadre: true, ajoute: true }); return; }
+    const courant = sels.map(trouve).find(c => c && c.contains(t));
+    if (!courant) {
+      choisit(t);
+      if (!estFeuille(t) || verrou(sel)) { depart = Object.assign(ici, { cadre: true }); return; }   // une zone : un clic la choisit ; glisser trace un cadre de sélection
+    }
+    depart = Object.assign(ici, { cible: courant || t, deja: !!courant });
   }, true);
   doc.addEventListener("mousemove", e => {
     if (mode !== "edit") return;
-    if (!depart) { survol = e.target.closest("mep-a") || e.target; if (survol === doc.body || survol === doc.documentElement) survol = null; return; }
-    const dx = e.clientX - depart.x, dy = e.clientY - depart.y;
-    if (!depart.bouge && Math.hypot(dx, dy) < 4) return;
-    depart.bouge = true; depart.g.x = Math.round(depart.gx + dx); depart.g.y = Math.round(depart.gy + dy);
-    rendu(); champs();
+    if (!depart) { survol = cible(e); if (survol === doc.body || survol === doc.documentElement) survol = null; return; }
+    glisse(e);
   }, true);
   doc.addEventListener("mouseup", lache, true);
   doc.addEventListener("mouseleave", () => { survol = null; });
@@ -453,12 +462,37 @@ function brancheCadre() {
     const a = e.target.closest ? e.target.closest("a[href]") : null;   // en promenade, un lien vers l'extérieur s'ouvre à part
     if (a && /^https?:$/.test(a.protocol) && (a.origin !== win.location.origin || a.target === "_blank")) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
   }, true);
-  doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = e.target.closest("mep-a") || e.target; choisit(t); texte(t); }, true);
+  doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = cible(e); if (verrou(selecteur(t))) return; choisit(t, false, true); texte(t); }, true);
+  doc.addEventListener("contextmenu", e => {
+    if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return;
+    e.preventDefault();
+    const t = cible(e), f = frame.getBoundingClientRect();
+    if (t !== doc.body && t !== doc.documentElement && !sels.map(trouve).some(c => c && c.contains(t))) choisit(t);
+    menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
+  }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true);
+  ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
   peint();
 }
 frame.addEventListener("load", brancheCadre);
+function sousLePointeur(x, y) {       // tous les objets empilés sous un point de la page, du dessus vers le fond
+  const haut = doc.elementFromPoint(x, y), zone = haut ? sectionDe(haut.closest("mep-a") ? trouve((ajoutDe(selecteur(haut.closest("mep-a"))) || {}).dans) || haut : haut) : doc.body, r = [];
+  doc.querySelectorAll("mep-a").forEach(e => r.push(e));
+  zone.querySelectorAll("*").forEach(e => { if (!e.closest("mep-a")) r.push(e); });
+  if (zone !== doc.body) r.push(zone);
+  return r.filter(e => {
+    if (bruit(e) || e.ownerSVGElement) return false;
+    for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (p.tagName !== "MEP-A" && texteDirect(p)) return false;
+    const q = e.getBoundingClientRect();
+    return q.width > 2 && q.height > 2 && x >= q.left && x <= q.right && y >= q.top && y <= q.bottom && win.getComputedStyle(e).display !== "none";
+  }).reverse().sort((a, b) => (b.tagName === "MEP-A") - (a.tagName === "MEP-A")).slice(0, 12);
+}
+function derriere(e, t) {             // l'objet sous celui qui est choisi, au même endroit (pour atteindre un fond)
+  const pile = sousLePointeur(e.clientX, e.clientY), i = pile.indexOf(sel ? trouve(sel) : null);
+  return pile[i + 1] || pile[0] || t;
+}
+
 // Les menus Annuler et Rétablir de l'appli Mac (appli-mac/Atelier.swift) : même effet que les raccourcis clavier.
 function defaire(refaire) {
   const d = enTexte ? doc : document, actif = d.activeElement;
@@ -466,21 +500,219 @@ function defaire(refaire) {
   else if (!dlg.hasAttribute("open")) refaire ? recule(avenir, pile) : recule(pile, avenir);
 }
 window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) };
-
+const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
-  if (enTexte) { if (e.key === "Escape") enTexte.blur(); return; }
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || dlg.hasAttribute("open")) return;
-  const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase();
-  if (cmd && k === "z") { e.preventDefault(); e.shiftKey ? recule(avenir, pile) : recule(pile, avenir); return; }
-  if (cmd && k === "s") { e.preventDefault(); enregistre(); return; }
-  if (mode !== "edit" || !sel || !doc || cmd) return;
+  if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
+  if (dansChamp(e)) return;
+  const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
+  if (cmd && k === "z") return fait(() => e.shiftKey ? recule(avenir, pile) : recule(pile, avenir));
+  if (cmd && k === "s") return fait(enregistre);
+  if (cmd && (k === "=" || k === "+")) return fait(() => zoome(1));
+  if (cmd && k === "-") return fait(() => zoome(-1));
+  if (cmd && k === "0") return fait(() => zoome(0));
+  if (mode !== "edit" || !doc) return;
+  if (e.key === "Escape") { fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; } const el = sel && trouve(sel); choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" ? el.parentElement : null); return; }
+  if (cmd && k === "v") return fait(() => e.altKey ? collerStyle() : coller());
+  if (cmd && k === "a") return fait(toutChoisir);
+  if (!sel) return;
+  if (cmd && k === "c") return fait(() => e.altKey ? copierStyle() : copier());
+  if (cmd && k === "x") return fait(couper);
+  if (cmd && k === "d") return fait(dupliquer);
+  if (cmd && k === "g") return fait(() => e.shiftKey ? degrouper() : grouper());
+  if (cmd && k === "l") return fait(verrouille);
+  if (cmd && e.key === "ArrowUp") return fait(() => plan(e.shiftKey ? "avant" : "devant"));
+  if (cmd && e.key === "ArrowDown") return fait(() => plan(e.shiftKey ? "arriere" : "derriere"));
+  if (cmd) return;
   const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
-  if (f) { e.preventDefault(); const g = geo(true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; rendu(); valide(); champs(); }
-  else if (e.key === "Escape") { const el = trouve(sel); choisit(el && el.parentElement !== doc.body ? el.parentElement : null); }
-  else if ((e.key === "Backspace" || e.key === "Delete") && ajout()) { e.preventDefault(); retireAjout(); }
+  if (f) fait(() => { cibles().forEach(s => { const g = geoDe(s, true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; }); rendu(); valide(); champs(); });
+  else if (e.key === "Backspace" || e.key === "Delete") fait(supprimer);
 }
 window.addEventListener("keydown", touche);
 window.addEventListener("resize", taille);
+function pressePapier(n, e) {         // Copier, Couper, Coller venus des menus de l'appli ou du navigateur
+  if (mode !== "edit" || enTexte || dansChamp(e) || !doc) return;
+  if (n !== "paste" && !sel) return;
+  e.preventDefault(); n === "copy" ? copier() : n === "cut" ? couper() : coller();
+}
+["copy", "cut", "paste"].forEach(n => document.addEventListener(n, e => pressePapier(n, e)));
+function zoome(sens) {
+  const pas = [0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2];
+  if (!sens) zoomVoulu = 0; else { const i = pas.findIndex(v => v > zoom - 0.001); zoomVoulu = sens > 0 ? pas[Math.min(pas.length - 1, (pas[i] - zoom < 0.001 ? i : i - 1) + 1)] : pas[Math.max(0, (i < 0 ? pas.length : i) - 1)]; }
+  const z = $("#zoom"); if (z) z.value = [...z.options].some(o => +o.value === zoomVoulu) ? String(zoomVoulu) : "0";
+  taille(); signature = "";
+}
+
+/* ---------- copier, coller, dupliquer, supprimer ---------- */
+const enHex = v => { const m = /^rgba?\(\s*(\d+)[, ]+(\d+)[, ]+(\d+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(v || ""); if (!m) return v; const h = n => (+n).toString(16).padStart(2, "0"), a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : +m[4]; return "#" + h(m[1]) + h(m[2]) + h(m[3]) + (a < 1 ? h(Math.round(a * 255)) : ""); };
+function enAjout(e) {                 // l'équivalent « ajouté » d'un objet du site, pour le copier ou le dupliquer
+  const cs = win.getComputedStyle(e), w = Math.round(e.offsetWidth || e.getBoundingClientRect().width), h = Math.round(e.offsetHeight || e.getBoundingClientRect().height);
+  if (e.tagName === "IMG") return { type: "image", data: { src: e.getAttribute("src") || "", alt: e.getAttribute("alt") || "" }, g: { w, h }, c: { fit: cs.objectFit === "fill" ? "" : cs.objectFit, rayon: parseFloat(cs.borderTopLeftRadius) || undefined } };
+  if (MEDIA.test(e.tagName) || !texteDirect(e)) return null;
+  const lien = e.tagName === "A" || e.tagName === "BUTTON", fond = enHex(cs.backgroundColor);
+  const c = { color: enHex(cs.color), font: cs.fontFamily, gras: cs.fontWeight, align: /center|right|justify/.test(cs.textAlign) ? cs.textAlign : undefined, ital: cs.fontStyle === "italic" ? "italic" : undefined,
+    maj: cs.textTransform !== "none" ? cs.textTransform : undefined, ls: parseFloat(cs.letterSpacing) || undefined, bg: /^#\w{6}$/.test(fond) || (/^#\w{8}$/.test(fond) && !/00$/.test(fond)) ? fond : undefined, rayon: parseFloat(cs.borderTopLeftRadius) || undefined };
+  const g = { w, fs: Math.round(parseFloat(cs.fontSize) * 10) / 10, lh: cs.lineHeight === "normal" ? undefined : +(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(2) };
+  if (lien) g.h = h;
+  return { type: lien ? "bouton" : "texte", data: lien ? { html: e.innerHTML, href: e.getAttribute("href") || "#" } : { html: e.innerHTML }, g, c };
+}
+function fiche(s) {                   // un objet choisi, prêt à être reposé ailleurs : { a, it }
+  const a = ajoutDe(s), e = trouve(s);
+  if (a) return { a: copie(a), it: copie(P.el[s]) };
+  const x = e && enAjout(e); if (!x) return null;
+  const hote = sectionDe(e), r = e.getBoundingClientRect(), o = hote.getBoundingClientRect(), g = Object.assign({ x: Math.round(r.left - o.left - hote.clientLeft), y: Math.round(r.top - o.top - hote.clientTop) }, x.g);
+  return { a: { id: "", dans: selecteur(hote), type: x.type, data: x.data }, it: { d: copie(g), m: copie(g), c: copie(x.c), nom: TYPES[x.type] } };
+}
+function pose(fiches, dx, dy, ici) {  // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine
+  const neufs = [], hote = ici ? section() : null;
+  fiches.forEach(f => {
+    const id = nouvelId(), s = `mep-a[data-id="${id}"]`, a = Object.assign(copie(f.a), { id }), it = copie(f.it);
+    delete it.partout; delete a.partout; delete it.grp;
+    if (hote || !trouve(a.dans)) { const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; }); if (ici) { const r = h.getBoundingClientRect(); it[appareil].y = Math.round(Math.max(20, win.innerHeight / 2 - r.top - 60)); } }
+    ["d", "m"].forEach(q => { it[q].x = (it[q].x || 0) + dx; it[q].y = (it[q].y || 0) + dy; });
+    P.aj.push(a); P.el[s] = it; neufs.push(s);
+  });
+  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); valide(); peint(); }
+  return neufs.length;
+}
+function copier() {
+  const fs = sels.map(fiche).filter(Boolean);
+  presse = { fiches: fs, cle: cle(), style: presse && presse.style };
+  dit(fs.length ? (fs.length > 1 ? fs.length + " objets copiés" : "Copié") : "Cet objet ne se copie pas tel quel : « Copier le style » marche pour tout.");
+}
+function couper() { copier(); if (presse.fiches.length) supprimer(); }
+function coller() {
+  if (!presse || !presse.fiches || !presse.fiches.length) { dit("Rien à coller pour l'instant"); return; }
+  pose(presse.fiches, 24, 24, presse.cle !== cle());
+}
+function dupliquer() {
+  const fs = sels.map(fiche).filter(Boolean);
+  if (!pose(fs, 24, 24)) dit("Cet objet ne se duplique pas : c'est une zone du site. Ses textes, images et boutons, oui.");
+}
+function copierStyle() { const it = P.el[sel]; presse = Object.assign(presse || {}, { style: { c: copie(it && it.c), g: copie(it && it[appareil]) } }); dit("Style copié"); }
+function collerStyle() {
+  if (!presse || !presse.style || !sel) { dit("Aucun style copié"); return; }
+  sels.forEach(s => {
+    const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
+    ["html", "src", "href", "alt", "bulle", "cible"].forEach(k => delete c[k]);
+    Object.assign(it.c, c);
+    ["fs", "lh", "rot", "pad", "forme", "bords"].forEach(k => { if (g[k] != null) it[appareil][k] = copie({ v: g[k] }).v; });
+  });
+  rendu(); valide(); peint();
+}
+function supprimer() {                // un ajout disparaît ; un objet du site est masqué (il revient par l'œil des calques)
+  let masques = 0;
+  sels.slice().forEach(s => {
+    const a = ajoutDe(s);
+    if (a) { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[s]; }
+    else if (s !== "body" && trouve(s)) { geoDe(s, true).hide = true; masques++; }
+  });
+  sel = null; sels = []; rendu(); valide(); peint();
+  if (masques) dit("Masqué sur " + (appareil === "d" ? "ordinateur" : "téléphone") + " : l'œil, dans les calques, le fait revenir.");
+}
+const retireAjout = supprimer;
+function toutChoisir() {              // tous les objets de la section sous les yeux
+  const z = section(), pris = [];
+  P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && !verrou(s) && z.contains(trouve((P.el[s] || {})[appareil] && P.el[s][appareil].ancre || a.dans))) pris.push(s); });
+  z.querySelectorAll("*").forEach(e => { if (estObjet(e) && e.tagName !== "MEP-A") { const s = selecteur(e); if (!verrou(s)) pris.push(s); } });
+  sels = pris; sel = pris[pris.length - 1] || null; peint();
+}
+
+/* ---------- ranger : plans, alignement, groupes, verrou ---------- */
+function plan(quoi) {                 // avant · arriere · devant (d'un cran) · derriere (d'un cran)
+  cibles().forEach(s => {
+    const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
+    const autres = [...e.parentElement.children].filter(x => x !== e).map(x => parseInt(win.getComputedStyle(x).zIndex) || 0);
+    g.z = quoi === "avant" ? Math.max(z, ...autres) + 1 : quoi === "arriere" ? Math.min(z, ...autres) - 1 : quoi === "devant" ? z + 1 : z - 1;
+  });
+  rendu(); valide(); peint();
+}
+function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(selecteur(e)).ancre || a.dans) || doc.body : e.parentElement; }
+function aligne(quoi) {               // g c d (gauche, centre, droite) · h m b (haut, milieu, bas) ; un seul objet : dans sa zone
+  const xs = cibles().map(s => ({ s, e: trouve(s) })), rs = xs.map(x => rectPage(x.e));
+  if (!xs.length) return;
+  const ref = xs.length > 1 ? union(rs) : rectPage(zoneDe(xs[0].e));
+  xs.forEach((x, i) => {
+    const r = rs[i], g = geoDe(x.s, true);
+    const dx = quoi === "g" ? ref.l - r.l : quoi === "c" ? (ref.l + ref.r - r.l - r.r) / 2 : quoi === "d" ? ref.r - r.r : 0;
+    const dy = quoi === "h" ? ref.t - r.t : quoi === "m" ? (ref.t + ref.b - r.t - r.b) / 2 : quoi === "b" ? ref.b - r.b : 0;
+    g.x = Math.round((g.x || 0) + dx); g.y = Math.round((g.y || 0) + dy);
+  });
+  rendu(); valide(); peint();
+}
+function repartit(axe) {              // espaces égaux entre les objets choisis (x : en largeur, y : en hauteur)
+  const xs = cibles().map(s => ({ s, r: rectPage(trouve(s)) })), a = axe === "x" ? "l" : "t", b = axe === "x" ? "r" : "b";
+  if (xs.length < 3) { dit("Choisir au moins trois objets pour les répartir"); return; }
+  xs.sort((p, q) => p.r[a] - q.r[a]);
+  const total = xs[xs.length - 1].r[b] - xs[0].r[a], pris = xs.reduce((n, x) => n + x.r[b] - x.r[a], 0), vide = (total - pris) / (xs.length - 1);
+  let pos = xs[0].r[a];
+  xs.forEach(x => { const g = geoDe(x.s, true), k = axe === "x" ? "x" : "y"; g[k] = Math.round((g[k] || 0) + pos - x.r[a]); pos += x.r[b] - x.r[a] + vide; });
+  rendu(); valide(); peint();
+}
+function memeTaille(quoi) {           // w, h ou wh : la taille de l'objet principal pour tous
+  const e = trouve(sel); if (!e) return;
+  cibles().forEach(s => { if (s === sel) return; const g = geoDe(s, true); if (/w/.test(quoi)) g.w = Math.round(e.offsetWidth); if (/h/.test(quoi)) g.h = Math.round(e.offsetHeight); });
+  rendu(); valide(); peint();
+}
+function grouper() { if (sels.length < 2) return; const id = "g" + nouvelId(); sels.forEach(s => { itemDe(s, true).grp = id; }); valide(); peint(); dit("Groupés : ils se choisissent et se déplacent ensemble"); }
+function degrouper() { sels.forEach(s => { if (P.el[s]) delete P.el[s].grp; }); valide(); peint(); }
+function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
+function masque() { sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
+function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voisin « vers ». Les éléments changent vraiment de place dans la page :
+  const p = e.parentElement, enf = mepEnfants(p);   // les repères qui passent par eux changent donc de nom, et on les suit.
+  enf.forEach((c, i) => { if (c.__mepRang === undefined) c.__mepRang = i; });
+  const suite = enf.filter(x => x !== e); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, e);
+  const reps = new Map(), note = s => { if (s && !reps.has(s)) { const x = trouve(s); if (x) reps.set(s, x); } };
+  Object.keys(P.el).forEach(s => { if (!P.el[s].partout) note(s); ["d", "m"].forEach(q => note((P.el[s][q] || {}).ancre)); });
+  P.aj.forEach(a => note(a.dans)); Object.keys(P.ord).forEach(note); sels.forEach(note);
+  mepPlace(p, suite);
+  const neuf = s => reps.has(s) ? selecteur(reps.get(s)) : s, el = {}, ord = {};
+  for (const s in P.el) el[neuf(s)] = P.el[s];
+  P.el = el;
+  for (const s in P.el) ["d", "m"].forEach(q => { const g = P.el[s][q]; if (g && g.ancre) g.ancre = neuf(g.ancre); });
+  P.aj.forEach(a => { a.dans = neuf(a.dans); });
+  for (const s in P.ord) ord[neuf(s)] = P.ord[s];
+  P.ord = ord; sels = sels.map(neuf); sel = sel ? neuf(sel) : null;
+  const rangs = suite.map(c => c.__mepRang);
+  if (rangs.every((v, i) => v === i)) delete P.ord[selecteur(p)]; else P.ord[selecteur(p)] = rangs;
+  rendu(); valide(); peint();
+}
+function ordre(sens) {                // monter ou descendre l'objet parmi ses voisins (les sections d'une page, par exemple)
+  const e = sel && trouve(sel); if (!e || e === doc.body || e.tagName === "MEP-A") return;
+  const fr = mepEnfants(e.parentElement).filter(x => x === e || (!bruit(x) && win.getComputedStyle(x).display !== "none")), v = fr[fr.indexOf(e) + sens];
+  if (!v) { dit(sens < 0 ? "C'est déjà le premier" : "C'est déjà le dernier"); return; }
+  reordonne(e, v, sens < 0);
+  const n = trouve(sel); if (n) n.scrollIntoView({ block: "center" });
+}
+
+/* ---------- menu du clic droit ---------- */
+function ouvreMenu(x, y, lignes) {    // lignes : { l, k, f, off } · "-" (trait) · { t } (titre)
+  menu.innerHTML = lignes.map((m, i) => m === "-" ? "<hr>" : m.t ? `<h4>${esc(m.t)}</h4>` : `<button data-i="${i}"${m.off ? " disabled" : ""}><span>${esc(m.l)}</span><kbd>${m.k || ""}</kbd></button>`).join("");
+  menu.hidden = false;
+  menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px"; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
+  menu.querySelectorAll("button").forEach(b => b.onclick = () => { fermeMenu(); lignes[+b.dataset.i].f(); });
+}
+function fermeMenu() { menu.hidden = true; }
+window.addEventListener("mousedown", e => { if (!menu.hidden && !menu.contains(e.target)) fermeMenu(); }, true);
+window.addEventListener("blur", fermeMenu);
+function menuObjet(x, y, dessous) {
+  const e = sel && trouve(sel), a = ajout(), n = sels.length, ou = appareil === "d" ? "ordinateur" : "téléphone", groupe = sels.some(s => (P.el[s] || {}).grp), L = [];
+  if (e) {
+    L.push({ l: "Copier", k: "⌘C", f: copier }, { l: "Couper", k: "⌘X", f: couper }, { l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) }, { l: "Dupliquer", k: "⌘D", f: dupliquer },
+      { l: a || n > 1 ? "Supprimer" : "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
+      { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, "-",
+      { l: "Mettre au premier plan", k: "⇧⌘↑", f: () => plan("avant") }, { l: "Avancer d'un cran", k: "⌘↑", f: () => plan("devant") }, { l: "Reculer d'un cran", k: "⌘↓", f: () => plan("derriere") }, { l: "Mettre à l'arrière-plan", k: "⇧⌘↓", f: () => plan("arriere") }, "-");
+    if (n > 1) L.push({ l: "Grouper", k: "⌘G", f: grouper });
+    if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });
+    L.push({ l: sels.every(verrou) ? "Déverrouiller" : "Verrouiller", k: "⌘L", f: verrouille });
+    if (n === 1 && e !== doc.body) {
+      if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
+      if (!a) L.push({ l: "Choisir la zone qui le contient", k: "Échap", f: () => choisit(e.parentElement) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
+    }
+  } else L.push({ l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) });
+  const pile = (dessous || []).filter(x => x !== e);
+  if (pile.length) { L.push("-", { t: "Sous le pointeur" }); pile.forEach(x => L.push({ l: (P.el[selecteur(x)] || {}).alias || etiquette(x), f: () => choisit(x, false, true) })); }
+  ouvreMenu(x, y, L);
+}
 
 /* ---------- ajouts ---------- */
 function sectionDe(e) {               // la grande zone (section, en-tête, pied…) qui contient un élément
@@ -491,7 +723,7 @@ function sectionDe(e) {               // la grande zone (section, en-tête, pied
 function section() {                  // celle de la sélection, sinon celle du milieu de l'écran
   let e = sel && trouve(sel);
   if (e && e.tagName === "MEP-A") e = trouve(geo().ancre || (ajout() || {}).dans);
-  if (!e) e = doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C");
+  if (!e || e === doc.body) e = doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C");
   return sectionDe(e);
 }
 const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36);
@@ -503,155 +735,39 @@ function ajoute(type, data, w, h, plus) {
   const a = { id, dans: selecteur(hote), type, data };
   const grand = Object.assign({ x: appareil === "d" ? milieu(w) : 40, y, w, h }, copie(plus.g));
   const mobile = Object.assign({ x: appareil === "m" ? milieu(petit) : 20, y, w: petit, h: hp }, copie(plus.g));
+  if (plus.g && plus.g.fs && petit < w) mobile.fs = Math.max(14, Math.round(plus.g.fs * Math.max(0.55, petit / w)));
   if (type === "texte") { delete grand.h; delete mobile.h; }
   if (plus.libre) { a.libre = true; grand.ancre = mobile.ancre = a.dans; }
   P.aj.push(a);
-  P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: TYPES[type] };
-  sel = s; rendu(); valide(); peint();
+  P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] };
+  if (plus.nom) P.el[s].alias = plus.nom;
+  sel = s; sels = [s]; rendu(); valide(); peint();
 }
-function retireAjout() {
-  const a = ajout(); if (!a) return;
-  P.aj.splice(P.aj.indexOf(a), 1); delete P.el[sel]; sel = null; rendu(); valide(); peint();
-}
+const policeDe = q => { const e = doc.querySelector(q); return e ? win.getComputedStyle(e).fontFamily : undefined; };   // la police des titres ou des textes de la page
+const LIGNE = [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]];
 const NOUVEAUX = {
-  texte: () => ajoute("texte", { html: "Nouveau texte" }, 320, 60, { g: { fs: 28 }, c: { color: "#ffffff" } }),
+  titre: () => ajoute("texte", { html: "Nouveau titre" }, 520, 80, { nom: "Titre ajouté", g: { fs: 56, lh: 1.1 }, c: { color: "#ffffff", font: policeDe("h1,h2"), gras: "700" } }),
+  soustitre: () => ajoute("texte", { html: "Nouveau sous-titre" }, 420, 50, { nom: "Sous-titre ajouté", g: { fs: 30, lh: 1.2 }, c: { color: "#ffffff", font: policeDe("h2,h3,h1") } }),
+  texte: () => ajoute("texte", { html: "Nouveau texte. Double-clic pour l'écrire." }, 360, 60, { g: { fs: 18, lh: 1.5 }, c: { color: "#ffffff", font: policeDe("main p,p") } }),
   bouton: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { g: { rot: -2 }, c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } }),
+  boutonContour: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { nom: "Bouton en contour", c: { color: "#ffffff", gras: "600", bd: { e: 2, c: "#ffffff" } } }),
+  boutonRond: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { nom: "Bouton arrondi", c: { bg: "#ffffff", color: "#0b0a10", gras: "600", rayon: 40 } }),
+  boutonTexte: () => ajoute("bouton", { html: "En savoir plus →", href: "#" }, 200, 40, { nom: "Lien ajouté", c: { color: "#9781ff", gras: "600", deco: "underline" } }),
   image: () => choisirPhoto(src => ajoute("image", { src }, 380, 270, { g: { rot: 2, bords: { haut: { type: "penche", inc: 14 }, bas: { type: "penche", inc: -18 } } } })),
-  forme: () => ajoute("forme", {}, 700, 110, { libre: true, g: { rot: -3, bords: { haut: { type: "main", amp: 18, n: 7, graine: 11 }, bas: { type: "main", amp: 22, n: 6, graine: 4 } } }, c: { bg: "#9781ff" } }),
-  ligne: () => ajoute("ligne", { pts: [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]], couleur: "#9781ff", ep: 4, tremble: 3, graine: 5 }, 640, 90, { libre: true }),
+  imageDroite: () => choisirPhoto(src => ajoute("image", { src }, 380, 270, { nom: "Image ajoutée" })),
+  imageRonde: () => choisirPhoto(src => ajoute("image", { src }, 280, 280, { nom: "Image ronde", c: { rond: true } })),
+  forme: () => ajoute("forme", {}, 700, 110, { libre: true, nom: "Bande tordue", g: { rot: -3, bords: { haut: { type: "main", amp: 18, n: 7, graine: 11 }, bas: { type: "main", amp: 22, n: 6, graine: 4 } } }, c: { bg: "#9781ff" } }),
+  rectangle: () => ajoute("forme", {}, 300, 200, { libre: true, nom: "Rectangle", c: { bg: "#9781ff" } }),
+  cadre: () => ajoute("forme", {}, 300, 200, { libre: true, nom: "Cadre vide", c: { bd: { e: 3, c: "#9781ff" } } }),
+  ligne: () => ajoute("ligne", { pts: copie({ p: LIGNE }).p, couleur: "#9781ff", ep: 4, tremble: 3, graine: 5 }, 640, 90, { libre: true, nom: "Ligne tordue" }),
+  ligneDroite: () => ajoute("ligne", { pts: [[0, 50], [100, 50]], couleur: "#9781ff", ep: 3 }, 500, 20, { libre: true, nom: "Ligne droite" }),
+  ligneCourbe: () => ajoute("ligne", { pts: copie({ p: LIGNE }).p, couleur: "#9781ff", ep: 4, courbe: true }, 640, 90, { libre: true, nom: "Ligne courbe" }),
+  lignePoints: () => ajoute("ligne", { pts: [[0, 50], [100, 50]], couleur: "#ffffff", ep: 3, tirets: 3, vides: 3 }, 500, 20, { libre: true, nom: "Pointillés" }),
+  ligneVerticale: () => ajoute("ligne", { pts: [[50, 0], [50, 100]], couleur: "#9781ff", ep: 3 }, 20, 300, { libre: true, nom: "Ligne verticale" }),
 };
+Object.keys(FORMES).forEach(k => { NOUVEAUX["forme:" + k] = () => ajoute("forme", {}, /fleche|chevron|parallelogramme|trapeze|bulle|dechire/.test(k) ? 320 : 220, 220, { libre: true, nom: FORMES[k][0], g: { forme: k }, c: { bg: "#9781ff" } }); });
 
-/* ---------- le panneau ---------- */
-function lire(chemin) {
-  const [ou, k] = chemin.split("."), a = ajout();
-  if (ou === "b") return ((geo().bords || {})[cote] || {})[k];
-  return (ou === "g" ? geo() : ou === "c" ? (item() || {}).c || {} : a ? a.data : {})[k];
-}
-function ecrire(chemin, v) {
-  const [ou, k] = chemin.split(".");
-  if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
-  if (ou === "b") {
-    const g = geo(true); g.bords = g.bords || {}; const b = g.bords[cote] = g.bords[cote] || {};
-    if (v === undefined) delete b[k]; else b[k] = v;
-    if (k === "type" && v === "libre" && !(b.pts && b.pts.length)) b.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
-    return;
-  }
-  const cible = ou === "g" ? geo(true) : ou === "c" ? item(true).c : ajout().data;
-  if (v === undefined) delete cible[k]; else cible[k] = v;
-}
-function rang(label, corps) { return `<div class="rang"><label>${label}</label><div class="duo">${corps}</div></div>`; }
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}">` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : "")); };
-const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><div class="pastilles">${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine" style="background:none;border-style:dashed"></i></div>`);
-const choix = (label, k, opts) => rang(label, `<select data-k="${k}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
-const coche = (attr, texte) => `<div class="rang seul"><label><input type="checkbox" ${attr}> ${texte}</label></div>`;
-let perdus = [], masques = [];
-function peint() {
-  etat(); signature = "";
-  if (!doc) { panneau.innerHTML = ""; return; }
-  const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone";
-  const outils = `<h2>Ajouter dans la page</h2><div class="bloc"><div class="outils trois">
-    <button data-n="texte">Texte</button><button data-n="bouton">Bouton</button><button data-n="image">Image</button>
-    <button data-n="forme">Bande</button><button data-n="ligne" style="grid-column:span 2">Ligne tordue</button></div></div>`;
-  masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
-  perdus = Object.keys(P.el).filter(s => !estAjout(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
-  const caches = masques.length ? `<h2>Masqués sur ${ou}</h2><div class="bloc"><div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'élément et le faire réapparaître.</p></div>` : "";
-  const alerte = perdus.length ? `<h2>Réglages perdus</h2><div class="bloc"><p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'élément choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}</div>` : "";
-  if (!e) {
-    panneau.innerHTML = `<h2>Mode d'emploi</h2><div class="bloc"><p>Cliquer sur un élément de la page pour le choisir, le glisser pour le déplacer.</p><p>Double-clic sur un texte pour le réécrire.</p><p>Poignées blanches : taille. Poignée ronde : rotation. Flèches du clavier : déplacer finement.</p><p>« Zone parente » remonte vers la section entière, pour en tordre les bords.</p></div>` + outils + caches + alerte;
-    branchePanneau(); return;
-  }
-  const cs = win.getComputedStyle(e), it = P.el[sel] || {}, fil = [];
-  for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) fil.unshift(x);
-  const estImg = e.tagName === "IMG" || (a && a.type === "image"), estLien = e.tagName === "A" || (a && a.type === "bouton");
-  const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
-  const bords = geo().bords || {}, b = bords[cote] || {};
-  let h = `<h2>${esc(nomDe(e))} · ${ou}</h2><div class="bloc">
-    <div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>
-    <div class="outils">${a ? `<button data-act="suppr">Supprimer</button><button data-act="double">Dupliquer</button>` : `<button data-act="parent">Zone parente</button><button data-act="zero">Remettre d'origine</button>`}</div>
-    ${coche('data-k="g.hide"', "Masquer sur " + ou)}
-    ${a ? coche(`data-act="libre"${a.libre ? " checked" : ""}`, "Peut dépasser de sa section et passer par-dessus") : ""}
-    ${coche(`data-act="partout"${it.partout ? " checked" : ""}`, "Valable sur toutes les pages (menu, pied de page…)")}</div>
-  <h2>Place et taille</h2><div class="bloc">
-    ${num("Décalage →", "g.x", { u: "px" })}${num("Décalage ↓", "g.y", { u: "px" })}
-    ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
-    ${num("Rotation", "g.rot", { min: -45, max: 45, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.2, max: 3, pas: 0.01 })}
-    ${num("Devant / derrière", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex })}${a ? "" : num("Espace au-dessus", "g.mt", { u: "px", ph: parseInt(cs.marginTop) || 0 })}
-    ${num("Marge intérieure", "g.pad", { u: "px" })}</div>
-  <h2>Bords tordus</h2><div class="bloc">
-    <div class="cotes">${COTES.map(c => `<button data-cote="${c}" class="${c === cote ? "on" : ""} ${bords[c] && bords[c].type && bords[c].type !== "droit" ? "plein" : ""}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("")}</div>
-    ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
-    ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
-    ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
-    ${b.type === "main" ? `<button data-act="graine">Autre tracé au hasard</button>` : ""}
-    ${b.type === "libre" ? `<button data-act="point">Ajouter un point</button><p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}</div>`;
-  if (a && a.type === "ligne") h += `<h2>Ligne</h2><div class="bloc">${couleur("Couleur", "a.couleur")}${num("Épaisseur", "a.ep", { min: 1, max: 40 })}${num("Tremblé", "a.tremble", { min: 0, max: 20, pas: 0.5 })}${num("Pointillés", "a.tirets", { min: 0, max: 40 })}
-    ${coche('data-k="a.courbe"', "Arrondir les angles")}
-    <div class="outils"><button data-act="pointLigne">Ajouter un point</button><button data-act="graineLigne">Autre tremblé</button></div></div>`;
-  if (estImg) h += `<h2>Image</h2><div class="bloc"><button data-act="photo">Changer l'image…</button>
-    ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre"], ["contain", "Entière dans le cadre"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}</div>`;
-  if (estLien) h += `<h2>Lien</h2><div class="bloc">${rang("Adresse", `<input type="text" data-k="${a ? "a.href" : "c.href"}" placeholder="${esc(e.getAttribute("href") || "")}">`)}<p class="petit">Une page du site (contact.html) ou une adresse complète.</p></div>`;
-  if (!(a && /ligne|image|forme/.test(a.type)) && e.tagName !== "IMG") h += `<h2>Texte</h2><div class="bloc">
-    ${num("Taille", "g.fs", { u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}${num("Interligne", "g.lh", { pas: 0.05 })}${couleur("Couleur", "c.color")}
-    ${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p])))}
-    ${choix("Graisse", "c.gras", [["", "D'origine"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["600", "Demi-gras"], ["700", "Gras"]])}
-    ${choix("Alignement", "c.align", [["", "D'origine"], ["left", "Gauche"], ["center", "Centre"], ["right", "Droite"]])}</div>`;
-  h += `<h2>Fond</h2><div class="bloc">${couleur("Couleur de fond", "c.bg")}${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}${num("Coins arrondis", "c.rayon", { u: "px" })}</div>` + outils + caches + alerte;
-  const haut = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = haut;
-  branchePanneau(); champs();
-}
-function champs() {                   // remet les valeurs dans les cases sans reconstruire le panneau
-  const defaut = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50 };
-  panneau.querySelectorAll("[data-k]").forEach(i => {
-    if (i.tagName === "I" || i === document.activeElement) return;
-    const v = lire(i.dataset.k);
-    if (i.type === "checkbox") i.checked = !!v;
-    else if (i.type === "color") i.value = /^#[0-9a-f]{6}$/i.test(v || "") ? v : "#9781ff";
-    else if (i.type === "range") i.value = v == null ? defaut[i.dataset.k] || 0 : v;
-    else i.value = v == null ? "" : v;
-  });
-}
-function branchePanneau() {
-  panneau.querySelectorAll("[data-k]").forEach(i => {
-    const k = i.dataset.k;
-    if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
-    const pose = () => { ecrire(k, i.type === "checkbox" ? i.checked || undefined : i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.value); rendu(); };
-    i.oninput = () => { pose(); const j = panneau.querySelector(`[data-k="${k}"]:not([type=${i.type}])`); if (j && j.tagName !== "I") j.value = i.value; };
-    i.onchange = () => { pose(); valide(); if (k === "b.type" || k === "g.hide") peint(); };
-  });
-  panneau.querySelectorAll("[data-n]:not([data-k])").forEach(b => b.onclick = () => NOUVEAUX[b.dataset.n]());
-  panneau.querySelectorAll("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) f.unshift(x); choisit(f[+b.dataset.fil]); });
-  panneau.querySelectorAll("[data-cote]").forEach(b => b.onclick = () => { cote = b.dataset.cote; peint(); });
-  panneau.querySelectorAll("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; cote = "haut"; peint(); });
-  panneau.querySelectorAll("[data-oublie]").forEach(b => b.onclick = () => { delete P.el[perdus[+b.dataset.oublie]]; valide(); peint(); });
-  panneau.querySelectorAll("[data-rattache]").forEach(b => b.onclick = () => {   // les réglages perdus passent à l'élément choisi
-    const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);
-    if (!it || !e) return;
-    delete P.el[vieux]; delete P.el[sel]; rendu();          // l'élément retrouve d'abord son état d'origine, pour le mesurer
-    drapeaux(it, e); P.el[sel] = it; rendu(); valide(); peint();
-  });
-  const actes = {
-    parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
-    zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
-    suppr: retireAjout,
-    double: () => { const a = ajout(), id = nouvelId(), s = `mep-a[data-id="${id}"]`; P.aj.push(Object.assign(copie(a), { id })); P.el[s] = copie(P.el[sel]); ["d", "m"].forEach(q => { P.el[s][q].x = (P.el[s][q].x || 0) + 30; P.el[s][q].y = (P.el[s][q].y || 0) + 30; }); sel = s; rendu(); valide(); peint(); },
-    partout: ev => { const it = item(true), a = ajout(); if (ev.target.checked) { it.partout = true; if (a) a.partout = true; } else { delete it.partout; if (a) delete a.partout; } valide(); },
-    libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
-      const a = ajout(), it = item(true);
-      if (ev.target.checked) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
-      else { a.dans = it[appareil].ancre || a.dans; delete a.libre; delete it.d.ancre; delete it.m.ancre; }
-      rendu(); valide(); peint();
-    },
-    graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },
-    point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
-    pointLigne: () => { const p = ajout().data.pts; let m = -1, k = 1; for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d > m) { m = d; k = i; } } p.splice(k, 0, [+((p[k][0] + p[k - 1][0]) / 2).toFixed(1), +((p[k][1] + p[k - 1][1]) / 2 + 12).toFixed(1)]); rendu(); valide(); },
-    graineLigne: () => { ajout().data.graine = 1 + Math.floor(Math.random() * 9999); rendu(); valide(); },
-    photo: () => choisirPhoto(src => { const a = ajout(); if (a) a.data.src = src; else item(true).c.src = src; rendu(); valide(); }),
-  };
-  panneau.querySelectorAll("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => actes[b.dataset.act](ev));
-}
-
-/* ---------- photos ---------- */
+/* ---------- photos et vidéos ---------- */
 async function reduit(f) {            // une photo de l'ordinateur, ramenée à 1800 px au plus
   let img;
   try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) { img = await createImageBitmap(f); }
@@ -675,6 +791,14 @@ function choisirPhoto(suite) {
       imports[nom] = url; site.photos.push(nom); fermeDlg(); suite("../photos/" + nom); etat();
     } catch (e) { alert("L'image n'a pas pu être envoyée : " + e.message); etat(); }
   };
+  ouvreDlg();
+}
+function choisirVideo(suite) {
+  const films = (site.videos || []).filter(n => /\.(mp4|webm|mov)$/i.test(n));
+  dlg.innerHTML = `<h3>Choisir une vidéo</h3><div class="photos films">${films.map(n => { const img = n.replace(/\.\w+$/, ".jpg"); return (site.videos || []).includes(img) ? `<img loading="lazy" src="../videos/${esc(img)}" data-src="../videos/${esc(n)}" title="${esc(n)}">` : `<video muted preload="metadata" src="../videos/${esc(n)}#t=1" data-src="../videos/${esc(n)}" title="${esc(n)}"></video>`; }).join("")}</div>
+    <p class="petit">Les vidéos du dossier « videos » du site. Pour en ajouter une, la demander à Claude.</p><div class="pied"><button data-x>Fermer</button></div>`;
+  dlg.querySelectorAll(".photos [data-src]").forEach(i => i.onclick = () => { fermeDlg(); suite(i.dataset.src); });
+  $("[data-x]", dlg).onclick = fermeDlg;
   ouvreDlg();
 }
 
@@ -746,7 +870,7 @@ function listes() {
   const v = site.versions.find(x => x.nom === version);
   $("#page").innerHTML = v.pages.filter(p => p !== "404.html").map(p => `<option value="${p}"${p === page ? " selected" : ""}>${p === "index.html" ? "Accueil" : p.replace(".html", "")}</option>`).join("");
 }
-function groupe(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
+function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 async function demarre() {
   try {
     site = await (await fetch("site.json", { cache: "no-store" })).json();
@@ -757,13 +881,17 @@ async function demarre() {
   const q = new URLSearchParams(location.search);
   version = q.get("version") || localStorage.getItem("mep-version") || site.public; if (!site.versions.some(v => v.nom === version)) version = site.public;
   page = q.get("page") || "index.html";
+  if (localStorage.getItem("mep-gauche") === "0") document.body.classList.add("sans-gauche");
   listes(); taille(); ouvre();
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
-  groupe("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
-  groupe("#mode", v => { finTexte(); mode = v; survol = null; if (doc) doc.documentElement.classList.toggle("mep-edit", v === "edit"); peint(); });
+  boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
+  boutons("#mode", v => { finTexte(); mode = v; survol = null; if (doc) doc.documentElement.classList.toggle("mep-edit", v === "edit"); peint(); });
+  boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });
+  $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
+  $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };
   $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
   $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false);
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
+  peintAjouter();
 }
-demarre();
