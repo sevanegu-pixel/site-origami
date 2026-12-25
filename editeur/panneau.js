@@ -4,6 +4,7 @@
 "use strict";
 let perdus = [], masques = [], plage = null;
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
+const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
 const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
@@ -15,6 +16,11 @@ function racine(ou, s, creer) {
 }
 function lire(chemin, s) {
   const p = chemin.split("."); let o = racine(p[0], s || sel, false);
+  if (chemin === "g.x" || chemin === "g.y") {      // un objet ajouté : sa place se lit depuis le coin haut gauche de sa section, quelle que soit son accroche
+    const d = decalAccroche(s || sel)[chemin === "g.x" ? 0 : 1], v = o[p[1]];
+    return d ? (v || 0) + d : v;
+  }
+  if (chemin === "g.w" && etire(o)) { const S = zoneAccroche(s || sel); return S ? o.w + S.clientWidth - o.wl : o.w; }      // étiré : sa largeur d'aujourd'hui
   for (let i = 1; i < p.length - 1 && o; i++) o = o[p[i]];
   return o ? o[p[p.length - 1]] : undefined;
 }
@@ -24,6 +30,8 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
   (p[0] === "g" || p[0] === "c" ? (sels.length ? sels : [sel]) : [sel]).forEach(s => {
     if (!s) return;
     let o = racine(p[0], s, true); const pile = [];
+    if (chemin === "g.x" || chemin === "g.y") { const d = decalAccroche(s)[chemin === "g.x" ? 0 : 1]; if (d) { o[k] = Math.round((v || 0) - d); if (!o[k]) delete o[k]; return; } }
+    if (chemin === "g.w") rebase(s);
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
@@ -67,6 +75,24 @@ function genre(e, a) {                // de quelle sorte d'objet s'agit-il ? (d�
   return sectionDe(e) === e ? "section" : "zone";
 }
 
+function reglagesAccroche() {         // un objet ajouté : ce qu'il suit quand l'écran est plus large ou plus étroit que celui-ci
+  const seg = (axe, opts) => `<div class="segs">${opts.map(o => `<button data-act="acc${axe}" data-acc="${axe}" data-v="${o[0]}" title="${esc(o[2])}">${o[1]}</button>`).join("")}</div>`;
+  return rang("Accroche ↔", seg("x", [["", "Auto", "Choisie toute seule, selon l'endroit où l'objet est posé"], ["g", "⇤", "Le bord gauche de sa section"], ["c", "↔", "Le milieu de sa section : il suit le contenu centré du site"], ["d", "⇥", "Le bord droit de sa section"], ["e", "⟷", "Étiré : ses marges à gauche et à droite ne changent pas, sa largeur suit celle de l'écran"]]), "Ce que l'objet suit quand l'écran est plus large ou plus étroit")
+    + rang("Accroche ↕", seg("y", [["", "Auto", "Choisie toute seule, selon l'endroit où l'objet est posé"], ["h", "⤒", "Le haut de sa section"], ["m", "↕", "Le milieu de sa section (une section haute comme l'écran)"], ["b", "⤓", "Le bas de sa section : une séparation reste sur sa frontière"]]), "Ce que l'objet suit quand sa section est plus haute ou plus basse")
+    + `<p class="petit" data-accdit></p>`;
+}
+const DIT_ACC = { g: "garde sa distance au bord gauche de sa section", c: "suit le milieu de sa section, comme le contenu du site", d: "garde sa distance au bord droit de sa section", e: "s'étire : ses marges à gauche et à droite ne changent pas", h: "le haut", m: "le milieu", b: "le bas" };
+function champsAccroche() {           // montre l'accroche de l'objet choisi : en plein, celle choisie à la main ; soulignée, celle que « Auto » a prise
+  const g = zoneAccroche(sel) ? geo() : null;
+  panneau.querySelectorAll("[data-acc]").forEach(b => {
+    const axe = b.dataset.acc, main = g && (g.accf || "").includes(axe), ici = g ? (axe === "x" ? g.acc || "g" : g.accy || "h") : "";
+    b.classList.toggle("on", !!g && (main ? b.dataset.v === ici : b.dataset.v === ""));
+    b.classList.toggle("choisi", !!g && !main && b.dataset.v === ici);
+  });
+  const p = panneau.querySelector("[data-accdit]");
+  if (p) p.textContent = g ? `Sur un écran plus large ou plus étroit, il ${DIT_ACC[g.acc || "g"]}. De haut en bas, il suit ${DIT_ACC[g.accy || "h"]} de sa section.` : "";
+}
+
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
@@ -98,8 +124,9 @@ function peint() {
   if (n > 1) h += groupe("plusieurs", "Ranger ensemble", actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]])
     + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) + `<div class="outils">${bouton("grouper", "Grouper (⌘G)")}${bouton("degrouper", "Dégrouper")}</div><p class="petit">Les réglages ci-dessous s'appliquent à tous les objets choisis.</p>`, true);
   if (!corps) h += groupe("place", "Place et taille", `<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${n > 1 ? "de la sélection" : "de sa zone"}">${x[1]}</button>`).join("")}</div>
-    ${num("Position →", "g.x", { u: "px" })}${num("Position ↓", "g.y", { u: "px" })}
+    ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de sa section" : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de sa section" : "Décalage depuis sa place d'origine" })}
     ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
+    ${a && zoneAccroche(sel) ? reglagesAccroche() : ""}
     ${num("Rotation", "g.rot", { min: -180, max: 180, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.1, max: 4, pas: 0.01 })}
     <div class="rang"><label>Miroir</label><div class="duo"><label><input type="checkbox" data-k="g.mh"> ↔ gauche-droite</label><label><input type="checkbox" data-k="g.mv"> ↕ haut-bas</label></div></div>
     ${num("Inclinaison ↔", "g.incx", { min: -60, max: 60, u: "°" })}${num("Inclinaison ↕", "g.incy", { min: -60, max: 60, u: "°" })}
@@ -205,6 +232,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; const v = lire(i.dataset.alpha) || ""; i.value = /^#[0-9a-f]{8}$/i.test(v) ? Math.round(parseInt(v.slice(7), 16) / 2.55) : ""; });
+  champsAccroche();
 }
 function branchePanneau() {
   const q = s => panneau.querySelectorAll(s), pour = sel;      // une case de l'ancien volet qui se valide après coup (elle avait encore la main) ne règle pas le nouvel objet choisi
@@ -219,7 +247,7 @@ function branchePanneau() {
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
     i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
-    i.onchange = () => { if (sel !== pour) return; pose(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); };
+    i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k)) champs(); };
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
     const k = i.dataset.alpha, pose = () => {
@@ -246,6 +274,7 @@ function branchePanneau() {
     zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
     aligne: ev => aligne(ev.currentTarget.dataset.v), plan: ev => plan(ev.currentTarget.dataset.v), ordre: ev => ordre(+ev.currentTarget.dataset.v),
     repartit: ev => repartit(ev.currentTarget.dataset.v), meme: ev => memeTaille(ev.currentTarget.dataset.v),
+    accx: ev => regleAccroche("x", ev.currentTarget.dataset.v), accy: ev => regleAccroche("y", ev.currentTarget.dataset.v),
     partout: ev => { const it = item(true), a = ajout(); if (ev.target.checked) { it.partout = true; if (a) a.partout = true; } else { delete it.partout; if (a) delete a.partout; } valide(); peintCalques(); },
     libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
       const a = ajout(), it = item(true);

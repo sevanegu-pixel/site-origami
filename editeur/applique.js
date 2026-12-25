@@ -42,6 +42,7 @@ function mepApplique(doc, out, sauf) {
     if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
     if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { n.innerHTML = x.html; n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
+    n.__mepAcc = x.acc || null;
     garde[x.id] = 1;
   });
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
@@ -85,24 +86,32 @@ function mepOrdonne(doc, ordre) {
   vus.forEach(function (p) { if (faits.indexOf(p) < 0 && p.isConnected) range(p, null); });
   doc.documentElement.classList.remove("mep-ordre");
 }
-/* Place chaque ajout au coin haut gauche de sa section (le décalage choisi dans l'éditeur s'y ajoute en CSS). */
+/* Place chaque ajout sur son point d'accroche (le décalage choisi dans l'éditeur s'y ajoute en CSS).
+   Le point d'accroche est un point de sa section, noté par appareil en deux lettres :
+   g le bord gauche (aussi quand rien n'est noté), c le milieu, d le bord droit, e étiré d'un bord à l'autre (sa largeur suit celle de la section, --mw-l) ;
+   puis h le haut (aussi quand rien n'est noté), m le milieu, b le bas. Accroché au milieu, un objet suit le contenu centré du site sur un écran plus large ou plus étroit. */
 function mepCale(doc) {
-  var win = doc.defaultView, petit = win.matchMedia("(max-width:760px)").matches;
+  var win = doc.defaultView, petit = win.matchMedia("(max-width:760px)").matches, q = petit ? "m" : "d";
   doc.querySelectorAll("mep-a").forEach(function (n) {
-    var s = n.__mepAncre && n.__mepAncre[petit ? "m" : "d"], e = null, p = n.offsetParent, x = 0, y = 0;
+    var s = n.__mepAncre && n.__mepAncre[q], acc = (n.__mepAcc && n.__mepAcc[q]) || "", e = null, p = n.offsetParent, x = 0, y = 0, l = "";
     try { e = s ? doc.querySelector(s) : null; } catch (err) {}
     if (e && p) {
       var r = e.getBoundingClientRect();
       if (r.width || r.height) {
         var fixe = win.getComputedStyle(p).position === "static";   // pas d'ancêtre placé : on compte depuis le coin de la page
         var o = fixe ? { left: -win.pageXOffset, top: -win.pageYOffset } : p.getBoundingClientRect();
-        x = r.left + e.clientLeft - o.left - (fixe ? 0 : p.clientLeft);
-        y = r.top + e.clientTop - o.top - (fixe ? 0 : p.clientTop);
+        var h = acc.charAt(0), v = acc.charAt(1);
+        x = (h === "c" ? r.left + r.width / 2 : h === "d" ? r.right : r.left + e.clientLeft) - o.left - (fixe ? 0 : p.clientLeft);
+        y = (v === "m" ? r.top + r.height / 2 : v === "b" ? r.bottom : r.top + e.clientTop) - o.top - (fixe ? 0 : p.clientTop);
+        if (h === "c") x = Math.round(x);      // sur un pixel entier : un texte posé sur un demi-pixel serait flou
+        if (v === "m") y = Math.round(y);
+        if (h === "e") l = (e.clientWidth || Math.round(r.width)) + "px";
       }
     }
     x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
     if (n.__mepX !== x) { n.style.left = x + "px"; n.__mepX = x; }
     if (n.__mepY !== y) { n.style.top = y + "px"; n.__mepY = y; }
+    if ((n.__mepL || "") !== l) { if (l) n.style.setProperty("--mw-l", l); else n.style.removeProperty("--mw-l"); n.__mepL = l; }
     if (n.style.visibility !== "visible") n.style.visibility = "visible";
   });
 }

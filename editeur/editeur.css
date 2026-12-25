@@ -116,6 +116,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .segs button:first-child{border-radius:6px 0 0 6px;margin-left:0}
 .segs button:last-child{border-radius:0 6px 6px 0}
 .segs button.on{background:var(--lav);color:#0b0a10;border-color:var(--lav)}
+.segs button.choisi{box-shadow:inset 0 -3px 0 var(--lav)}
 .barre6{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:2px 0 8px}
 .barre6 button{padding:4px 0;font-size:14px}
 .perdu{display:flex;gap:5px;align-items:center;margin:5px 0}.perdu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.perdu button{padding:2px 7px;font-size:11.5px}

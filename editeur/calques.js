@@ -148,10 +148,10 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
     const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans);
     if (zone && zone !== doc.body && vieux && zone !== sectionDe(vieux)) {     // il change de section : il s'y pose, à la même hauteur dans la zone
       if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
-      g.ancre = selecteur(zone);
+      g.ancre = selecteur(zone); delete g.accy;      // compté depuis le haut de sa nouvelle section
       g.y = Math.round(Math.max(0, Math.min(g.y || 0, zone.getBoundingClientRect().height - e.offsetHeight)));
     }
-    rendu(); valide(); choisit(e, false, true); montre(e); return;
+    rendu(); if (accroche(s)) rendu(); valide(); choisit(trouve(s), false, true); montre(trouve(s)); return;
   }
   if (vers.tagName !== "MEP-A" && vers.parentElement === e.parentElement) {    // voisins : on change leur ordre dans la page
     reordonne(e, vers, avant); choisit(e, false, true); montre(e); return;

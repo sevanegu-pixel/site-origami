@@ -177,10 +177,17 @@ const rectPage = e => { const r = e.getBoundingClientRect(); return { l: r.left 
 const union = rs => rs.length ? { l: Math.min(...rs.map(r => r.l)), t: Math.min(...rs.map(r => r.t)), r: Math.max(...rs.map(r => r.r)), b: Math.max(...rs.map(r => r.b)) } : null;
 
 /* ---------- la scène : cadre, zoom, calque de sélection ---------- */
+/* La largeur de travail sur ordinateur : 1280 px au moins (réduite à l'écran s'il le faut). C'est la largeur des plus petits
+   écrans d'ordinateur courants : ce qui se voit ici se voit partout, et les gabarits du site y ont déjà leur mise en page
+   définitive, celle des écrans plus larges (la version « wix » est dessinée pour 1264 px, centrée au-delà). */
+const LARGE = 1280;
+function cadrage(mini) {              // la taille du cadre de la page et son zoom, pour une largeur de travail donnée
+  const W = vue.clientWidth, H = vue.clientHeight, large = appareil === "m" ? 390 : Math.max(W, mini || LARGE), z = zoomVoulu || (appareil === "m" ? 1 : Math.min(1, W / large));
+  return { W, H, large, z, l: large + "px", h: H / z + "px" };
+}
 function taille() {
-  const W = vue.clientWidth, H = vue.clientHeight;
-  const large = appareil === "m" ? 390 : Math.max(W, 1200), juste = appareil === "m" ? 1 : Math.min(1, W / large);
-  zoom = zoomVoulu || juste;
+  const { W, H, large, z } = cadrage();
+  zoom = z;
   cadre.style.width = large + "px"; cadre.style.height = H / zoom + "px";
   cadre.style.transform = `scale(${zoom})`; cadre.style.left = Math.max(0, (W - large * zoom) / 2) + "px";
   vue.style.overflowX = large * zoom > W + 1 ? "auto" : "hidden";
@@ -285,7 +292,8 @@ const garde = (e, a) => a ? /^(image|film)$/.test(a.type) : /^(IMG|VIDEO|SVG|CAN
 const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
   const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
   const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, txt = coin && estTexte(el, a);
-  const fixe = pointDe(p, -hx, -hy), r0 = rectPage(el);
+  const fixe = pointDe(p, -hx, -hy), r0 = rectPage(el), pris = sel;
+  rebase(pris);
   prepareAimants([el]);
   geste(ev, (dx, dy, e) => {
     let lx = (dx * c - dy * s) / k, ly = (dx * s + dy * c) / k;
@@ -307,9 +315,10 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
     if (!g.x) delete g.x; if (!g.y) delete g.y;
     rendu(); champs();
     const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: `${Math.round(el.offsetWidth)} × ${Math.round(el.offsetHeight)}` + (txt ? ` · ${g.fs} px` : "") };
-  });
+  }, () => { if (accroche(pris)) rendu(); });
 };
 function tourne(ev, el, p) {
+  const pris = sel;
   const g = geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
   geste(ev, (dx, dy, e) => {
     let a = r0 + (Math.atan2(e.clientY - s.top - p.cy, e.clientX - s.left - p.cx) - a0) * 180 / Math.PI;
@@ -318,7 +327,7 @@ function tourne(ev, el, p) {
     else if (!(e.metaKey || e.ctrlKey)) { const pres = Math.round(a / 45) * 45; if (Math.abs(a - pres) < 3) a = pres; }   // s'arrête sur l'horizontale, la verticale, les diagonales
     g.rot = +a.toFixed(1); if (!g.rot) delete g.rot; rendu(); champs();
     const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: (g.rot || 0) + "°" };
-  });
+  }, () => { if (accroche(pris)) rendu(); });
 }
 function glissePoint(ev, p, pose, retire) {
   if (ev.detail === 2) { ev.preventDefault(); retire(); rendu(); valide(); peint(); return; }
@@ -328,20 +337,156 @@ function glissePoint(ev, p, pose, retire) {
     pose((x * c - y * n) / k + p.w / 2, (x * n + y * c) / k + p.h / 2); rendu();
   });
 }
+/* L'accroche d'un objet ajouté : le point de sa section depuis lequel sa place est comptée, par appareil.
+   Au milieu (le cas courant) : l'objet suit le contenu centré du site sur un écran plus large ou plus étroit.
+   Contre un bord, ou au-delà : il y reste collé. D'un bord à l'autre : il s'étire avec la page.
+   De haut en bas : le haut de sa section, ou son bas quand l'objet y touche (une séparation reste sur sa frontière
+   quand la section change de hauteur) ; dans une section haute comme l'écran, le tiers où il se trouve (haut, milieu, bas).
+   g.acc : g c d e (e : étiré, sa largeur g.w vaut pour une section large de g.wl) · g.accy : m b (rien : le haut)
+   g.accf : "x", "y" ou "xy" quand l'accroche est choisie à la main dans le volet (la règle automatique n'y touche plus). */
+const milieuEcran = s => { const r = trouve(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };      // l'objet peut changer de calque en route : on le retrouve à chaque mesure
+function rattrape(s, g, avant) {      // après un changement d'accroche, l'objet revient où il était à l'écran
+  rendu();
+  const apres = milieuEcran(s);
+  g.x = Math.round((g.x || 0) + avant[0] - apres[0]); g.y = Math.round((g.y || 0) + avant[1] - apres[1]);
+  if (!g.x) delete g.x; if (!g.y) delete g.y;
+}
+function zoneAccroche(s) {            // la section qui porte un objet ajouté (rien pour un objet du site ou épinglé à l'écran)
+  const a = ajoutDe(s), g = a && P.el[s] && P.el[s][appareil];
+  return g && !FIXES[g.fixe] ? trouve(g.ancre || a.dans) : null;
+}
+function decalAccroche(s) {           // de combien le point d'accroche est loin du coin haut gauche de la section : le volet montre toujours la place comptée depuis ce coin
+  const S = zoneAccroche(s), g = S && P.el[s][appareil]; if (!S) return [0, 0];
+  const r = S.getBoundingClientRect();
+  return [g.acc === "c" ? Math.round(r.width / 2 - S.clientLeft) : g.acc === "d" ? Math.round(r.width - S.clientLeft) : 0, g.accy === "m" ? Math.round(r.height / 2 - S.clientTop) : g.accy === "b" ? Math.round(r.height - S.clientTop) : 0];
+}
+function rebase(s) {                  // un objet étiré : sa largeur est notée pour une largeur de section ; avant d'y toucher, on la ramène à la largeur de maintenant (rien ne change à l'écran)
+  const S = zoneAccroche(s), g = S && P.el[s][appareil];
+  if (!g || g.acc !== "e" || g.wl == null || g.w == null || !S.clientWidth || S.clientWidth === g.wl) return;
+  g.w = Math.round(g.w + S.clientWidth - g.wl); g.wl = S.clientWidth;
+}
+/* La sonde : comment le contenu du site se déplace quand l'écran change de taille. Le cadre de la page devient un instant
+   plus large, puis de la hauteur d'un vrai écran, et reprend sa taille dans la même foulée : rien ne s'affiche entre-temps.
+   On note où vont les textes, les images et les boutons du site ; un objet ajouté prend l'accroche de son plus proche voisin
+   (à côté d'un menu calé à droite, il se cale à droite ; sous un titre centré, il suit le milieu). */
+let sonde = null;
+function signeSite() { return JSON.stringify([cle(), appareil, cadre.style.width, cadre.style.height, doc.documentElement.scrollHeight, P.ord, Object.keys(P.el).filter(s => !estAjout(s)).sort().map(s => [s, P.el[s]])]); }
+function sondeSite(S) {
+  if (!doc || !doc.body) return null;
+  const signe = signeSite();
+  if (sonde && sonde.doc === doc && sonde.signe === signe && sonde.zones.includes(S)) return sonde.ok ? sonde : null;
+  const plage = doc.createRange(), sx = win.scrollX, sy = win.scrollY;
+  const boite = e => {                 // un texte : la boîte de ses lignes (un titre centré dans un bloc large n'en occupe que le milieu) ; le reste : sa boîte
+    let r = null;
+    if (!MEDIA.test(e.tagName)) { try { plage.selectNodeContents(e); r = plage.getBoundingClientRect(); } catch (err) {} }
+    if (!r || (!r.width && !r.height)) r = e.getBoundingClientRect();
+    return { l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY };
+  };
+  const els = [...doc.querySelectorAll("body *")].filter(e => !bruit(e) && !e.ownerSVGElement && !e.closest("mep-a,mep-c,mep-o") && (MEDIA.test(e.tagName) || texteDirect(e)) && !estFond(e))
+    .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).slice(0, 900);
+  const zones = [...new Set([...doc.querySelectorAll("header,footer,section,main,article"), ...P.aj.map(a => { const it = P.el[cleAjout(a)] || {}; return trouve(((it[appareil] || {}).ancre) || a.dans); }), S].filter(Boolean))];
+  const prend = () => ({ W: doc.documentElement.clientWidth, H: win.innerHeight, els: els.map(boite), zones: zones.map(e => { const r = e.getBoundingClientRect(); return { l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY }; }) });
+  const w0 = cadre.style.width, h0 = cadre.style.height, W = parseFloat(w0), H = parseFloat(h0);
+  const calme = doc.createElement("style"); calme.textContent = "*,*::before,*::after{transition:none!important}";      // sans transitions : chaque chose est mesurée à sa place d'arrivée
+  doc.head.appendChild(calme);
+  let ici = null, large = null, haut = null;
+  try {
+    ici = prend();
+    const essai = (w, h) => { cadre.style.width = w + "px"; cadre.style.height = h + "px"; return prend(); };
+    large = essai(W + (appareil === "m" ? 40 : 300), H);      // vers les écrans plus larges que la largeur de travail : c'est là que sont les visiteurs
+    const vrai = Math.round(W * (appareil === "m" ? 1.75 : 0.56));      // la hauteur d'un vrai écran de cette largeur : le cadre de l'appli, réduit pour tenir à l'écran, montre bien plus haut
+    haut = essai(W, Math.abs(H - vrai) > 120 ? vrai : H + 200);
+  } catch (err) {}
+  cadre.style.width = w0; cadre.style.height = h0; void doc.documentElement.offsetWidth; calme.remove();
+  if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" });
+  sonde = { doc, signe: signeSite(), els, zones, ici, large, haut, ok: !!(haut && Math.abs(large.W - ici.W) > 2) };
+  return sonde.ok ? sonde : null;
+}
+function suitSite(S, e) {             // { h, v, d } : l'accroche du contenu du site le plus proche de l'objet, et sa distance (une lettre manque quand la sonde n'apprend rien)
+  const q = sondeSite(S), out = {}; if (!q) return out;
+  const z = q.zones.indexOf(S), O = rectPage(e), aireO = (O.r - O.l) * (O.b - O.t), lz = m => m.zones[z].r - m.zones[z].l, hz = m => m.zones[z].b - m.zones[z].t;
+  const dl = lz(q.large) - lz(q.ici), dh = hz(q.haut) - hz(q.ici), Z = q.ici.zones[z];
+  let i = -1, dmin = Infinity, amin = Infinity;
+  q.els.forEach((c, k) => {
+    if (!S.contains(c)) return;
+    const C = q.ici.els[k], L = q.large.els[k], aire = (C.r - C.l) * (C.b - C.t);
+    if (C.l <= O.l && C.r >= O.r && C.t <= O.t && C.b >= O.b && aire >= 4 * aireO) return;      // un fond derrière l'objet ne dit rien de la place du contenu
+    if (C.r - C.l >= 0.9 * (Z.r - Z.l) && Math.abs(dl) > 2 && (L.r - L.l) - (C.r - C.l) >= 0.5 * dl) return;      // une image ou une bande qui s'étire avec la page non plus
+    const d = Math.hypot(Math.max(0, C.l - O.r, O.l - C.r), Math.max(0, C.t - O.b, O.t - C.b));
+    if (d < dmin - 0.5 || (Math.abs(d - dmin) <= 0.5 && aire < amin)) { i = k; dmin = d; amin = aire; }
+  });
+  if (i < 0) {                          // rien à côté de lui. Dans une section haute comme l'écran : le tiers où il se trouve
+    if (Math.abs(dh) > 2) { const t = ((O.t + O.b) / 2 - Z.t) / ((Z.b - Z.t) || 1); out.v = t < 1 / 3 ? "h" : t > 2 / 3 ? "b" : "m"; }
+    return out;
+  }
+  out.d = dmin;                         // à quelle distance est ce voisin : un bord de la section plus proche que lui l'emporte (voir accroche)
+  const C = q.ici.els[i], borne = t => Math.max(0, Math.min(1, t)), pres = (a, b) => Math.abs(a - b) <= 4;
+  // le point du voisin que l'objet suit : le bord sur lequel il est aligné (gauche, droite, milieu), sinon le point le plus proche de son centre
+  const tx = pres(O.l, C.l) ? 0 : pres(O.r, C.r) ? 1 : pres(O.l + O.r, C.l + C.r) ? 0.5 : borne(((O.l + O.r) / 2 - C.l) / ((C.r - C.l) || 1));
+  const ty = pres(O.t, C.t) ? 0 : pres(O.b, C.b) ? 1 : pres(O.t + O.b, C.t + C.b) ? 0.5 : borne(((O.t + O.b) / 2 - C.t) / ((C.b - C.t) || 1));
+  const px = m => m.els[i].l + tx * (m.els[i].r - m.els[i].l) - m.zones[z].l, py = m => m.els[i].t + ty * (m.els[i].b - m.els[i].t) - m.zones[z].t;      // le point du voisin en face de l'objet, compté depuis le coin de la section
+  if (Math.abs(dl) > 2) { const k = (px(q.large) - px(q.ici)) / dl; out.h = k < 0.25 ? "g" : k > 0.75 ? "d" : "c"; }
+  // de haut en bas : la section suit-elle la hauteur de l'écran ? sinon, que fait son contenu quand elle change un peu de hauteur sur un écran plus large ?
+  const dv = Math.abs(hz(q.large) - hz(q.ici)), m = Math.abs(dh) > 2 ? q.haut : dv > 2 && dv <= 0.25 * hz(q.ici) ? q.large : null;      // beaucoup plus haute ou plus basse : la page s'est rangée autrement, on n'en tire rien
+  if (m) { const k = (py(m) - py(q.ici)) / (hz(m) - hz(q.ici)); out.v = k < 0.25 ? "h" : k > 0.75 ? "b" : "m"; }
+  return out;
+}
+function accroche(s, force) {         // force : { h, v } choisis à la main ; sinon la règle automatique. Rend vrai si quelque chose a changé ; l'objet ne bouge pas.
+  const S = zoneAccroche(s), e = trouve(s), g = S && P.el[s][appareil];
+  if (!S || !e) return false;
+  const o = e.getBoundingClientRect(), r = S.getBoundingClientRect(), f = g.accf || "";
+  if ((!o.width && !o.height) || (!r.width && !r.height)) return false;      // masqué : rien à mesurer
+  let h = (force && force.h) || (f.includes("x") ? g.acc || "g" : ""), v = (force && force.v) || (f.includes("y") ? g.accy || "h" : "");
+  if (!h || !v) {                       // la règle automatique. L'objet suit ce dont il est le plus près : un bord de sa section qu'il touche ou longe, sinon le contenu du site à côté de lui
+    const tour = Math.abs((((g.rot || 0) % 180) + 180) % 180), couche = (tour < 30 || tour > 150) && (g.sc == null || g.sc === 1);      // étirer n'a de sens que pour un objet à peu près à plat
+    const gauche = o.left <= r.left + 1, droite = o.right >= r.right - 1, vu = suitSite(S, e);
+    const longe = (bord, enFace) => bord <= 60 && bord <= enFace && (vu.d == null || bord <= vu.d);      // à 60 px au plus d'un bord, et plus près de lui que de tout contenu
+    const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.left - r.left, r.right - o.right) ? "g" : longe(r.right - o.right, o.left - r.left) ? "d" : "";
+    const bv = o.top <= r.top + 2 ? "h" : o.bottom >= r.bottom - 2 ? "b" : longe(o.top - r.top, r.bottom - o.bottom) ? "h" : longe(r.bottom - o.bottom, o.top - r.top) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
+    h = h || bh || vu.h || "c"; v = v || bv || vu.v || "h";       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
+  }
+  const l = S.clientWidth || Math.round(r.width), w = Math.round(e.offsetWidth);
+  if (g.acc === h && (g.accy || "h") === v && (h !== "e" || (g.wl === l && g.w === w))) return false;
+  const avant = milieuEcran(s);
+  if (h === "e") { g.w = w; g.wl = l; } else { if (g.acc === "e") g.w = w; delete g.wl; }
+  g.acc = h; if (v === "h") delete g.accy; else g.accy = v;
+  rattrape(s, g, avant);
+  return true;
+}
+function regleAccroche(axe, v) {      // depuis le volet. v vide : la règle automatique reprend la main
+  (sels.length ? sels : [sel]).forEach(s => {
+    const g = zoneAccroche(s) && P.el[s][appareil]; if (!g) return;
+    const f = new Set((g.accf || "").split("")); if (v) f.add(axe); else f.delete(axe);
+    g.accf = [...f].sort().join(""); if (!g.accf) delete g.accf;
+    accroche(s, v ? (axe === "x" ? { h: v } : { v }) : null);
+  });
+  rendu(); valide(); peint();
+}
+function accroches(liste) { let n = 0; liste.forEach(s => { if (accroche(s)) n++; }); return n; }
+function accrocheAnciens() {          // les objets ajoutés avant les accroches étaient comptés depuis le bord gauche : on les accroche sans les bouger
+  if (!doc || mode !== "edit" || depart) return;
+  const vieux = P.aj.map(cleAjout).filter(s => { const g = (P.el[s] || {})[appareil]; return g && g.acc == null && zoneAccroche(s) && trouve(s); });
+  if (!vieux.length) return;
+  const l0 = cadre.style.width, h0 = cadre.style.height, sx = win.scrollX, sy = win.scrollY, c = cadrage(1200);      // ils ont été posés dans un cadre large de 1200 px (la largeur de travail d'alors) : on les accroche là où ils étaient à ce moment-là
+  if (c.l !== l0) { cadre.style.width = c.l; cadre.style.height = c.h; rendu(); }
+  const n = accroches(vieux);
+  if (c.l !== l0) { cadre.style.width = l0; cadre.style.height = h0; void doc.documentElement.offsetWidth; if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" }); }
+  rendu(); if (!n) return;
+  valide(); peint();
+  dit("Les objets ajoutés suivent maintenant leur section sur tous les écrans (réglage « Accroche »)");
+}
 function reancre() {                  // un ajout s'accroche à la section sur laquelle on le lâche
   sels.forEach(s => {
     const a = ajoutDe(s), n = trouve(s);
     if (!a || !n) return;
     const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
-    const dessous = doc.elementsFromPoint(cx, cy).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement);
+    const dessous = dessousDe(cx, cy);
     const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
     if (!vieux || !cible || cible === vieux || cible === doc.body || FIXES[g.fixe]) return;      // épinglé à l'écran : sa place ne dépend d'aucune section
-    const o = vieux.getBoundingClientRect(), c = cible.getBoundingClientRect();
     if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }   // il change de section : il passe dans le calque de la page
-    g.x = Math.round((g.x || 0) + o.left + vieux.clientLeft - c.left - cible.clientLeft);
-    g.y = Math.round((g.y || 0) + o.top + vieux.clientTop - c.top - cible.clientTop);
     g.ancre = selecteur(cible);
+    rattrape(s, g, [cx, cy]);
   });
 }
 function finTexte() {
@@ -407,7 +552,8 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   });
   rendu(); champs();
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), g = d.items[0].g;
-  bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${g.x || 0} ; ${g.y || 0}` };
+  const dc = decalAccroche(d.items[0].s);
+  bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${(g.x || 0) + dc[0]} ; ${(g.y || 0) + dc[1]}` };
 }
 let clicNet = false;                  // le dernier appui était un simple clic sur un objet déjà choisi
 function lache() {
@@ -415,7 +561,7 @@ function lache() {
   const d = depart; depart = null; guides = []; bulle = null;
   clicNet = !d.bouge && !d.cadre && !!d.deja;
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
-  if (d.bouge) { reancre(); ancreFixes((d.items || []).map(i => i.s)); rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
+  if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
   const c = cadreSel; if (!c) return;
@@ -452,6 +598,8 @@ function brancheCadre() {
   doc.head.appendChild(ed);
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   rendu();
+  win.addEventListener("load", () => setTimeout(accrocheAnciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
+  if (doc.readyState === "complete") setTimeout(accrocheAnciens, 300);
   doc.addEventListener("mousedown", e => {
     fermeMenu();
     if (mode !== "edit" || e.button) return;
@@ -549,7 +697,7 @@ function touche(e) {
   if (cmd && e.key === "ArrowDown") return fait(() => plan(e.shiftKey ? "arriere" : "derriere"));
   if (cmd) return;
   const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
-  if (f) fait(() => { cibles().forEach(s => { const g = geoDe(s, true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; }); rendu(); valide(); champs(); });
+  if (f) fait(() => { cibles().forEach(s => { const g = geoDe(s, true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; }); rendu(); if (accroches(cibles())) rendu(); valide(); champs(); });
   else if (e.key === "Backspace" || e.key === "Delete") fait(supprimer);
 }
 window.addEventListener("keydown", touche);
@@ -584,7 +732,7 @@ function fiche(s) {                   // un objet choisi, prêt à être reposé
   const a = ajoutDe(s), e = trouve(s);
   if (a) return { a: copie(a), it: copie(P.el[s]) };
   const x = e && enAjout(e); if (!x) return null;
-  const hote = sectionDe(e), r = e.getBoundingClientRect(), o = hote.getBoundingClientRect(), g = Object.assign({ x: Math.round(r.left - o.left - hote.clientLeft), y: Math.round(r.top - o.top - hote.clientTop) }, x.g);
+  const hote = sectionDe(e), r = e.getBoundingClientRect(), o = hote.getBoundingClientRect(), g = Object.assign({ x: Math.round(r.left - o.left - o.width / 2), y: Math.round(r.top - o.top - hote.clientTop), acc: "c" }, x.g);
   return { a: { id: "", dans: selecteur(hote), type: x.type, data: x.data }, it: { d: copie(g), m: copie(g), c: copie(x.c), nom: TYPES[x.type] } };
 }
 function pose(fiches, dx, dy, ici) {  // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine
@@ -592,11 +740,11 @@ function pose(fiches, dx, dy, ici) {  // repose des objets copiés ; ici : dans 
   fiches.forEach(f => {
     const id = nouvelId(), s = `mep-a[data-id="${id}"]`, a = Object.assign(copie(f.a), { id }), it = copie(f.it);
     delete it.partout; delete a.partout; delete it.grp;
-    if (hote || !trouve(a.dans)) { const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; }); if (ici) { const r = h.getBoundingClientRect(); it[appareil].y = Math.round(Math.max(20, win.innerHeight / 2 - r.top - 60)); } }
+    if (hote || !trouve(a.dans)) { const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; }); if (ici) { const r = h.getBoundingClientRect(); delete it[appareil].accy; it[appareil].y = Math.round(Math.max(20, win.innerHeight / 2 - r.top - 60)); } }
     ["d", "m"].forEach(q => { it[q].x = (it[q].x || 0) + dx; it[q].y = (it[q].y || 0) + dy; });
     P.aj.push(a); P.el[s] = it; neufs.push(s);
   });
-  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); valide(); peint(); }
+  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (accroches(neufs)) rendu(); valide(); peint(); }
   return neufs.length;
 }
 function copier() {
@@ -662,7 +810,7 @@ function aligne(quoi) {               // g c d (gauche, centre, droite) · h m b
     const dy = quoi === "h" ? ref.t - r.t : quoi === "m" ? (ref.t + ref.b - r.t - r.b) / 2 : quoi === "b" ? ref.b - r.b : 0;
     g.x = Math.round((g.x || 0) + dx); g.y = Math.round((g.y || 0) + dy);
   });
-  rendu(); valide(); peint();
+  rendu(); if (accroches(xs.map(x => x.s))) rendu(); valide(); peint();
 }
 function repartit(axe) {              // espaces égaux entre les objets choisis (x : en largeur, y : en hauteur)
   const xs = cibles().map(s => ({ s, r: rectPage(trouve(s)) })), a = axe === "x" ? "l" : "t", b = axe === "x" ? "r" : "b";
@@ -671,12 +819,12 @@ function repartit(axe) {              // espaces égaux entre les objets choisis
   const total = xs[xs.length - 1].r[b] - xs[0].r[a], pris = xs.reduce((n, x) => n + x.r[b] - x.r[a], 0), vide = (total - pris) / (xs.length - 1);
   let pos = xs[0].r[a];
   xs.forEach(x => { const g = geoDe(x.s, true), k = axe === "x" ? "x" : "y"; g[k] = Math.round((g[k] || 0) + pos - x.r[a]); pos += x.r[b] - x.r[a] + vide; });
-  rendu(); valide(); peint();
+  rendu(); if (accroches(xs.map(x => x.s))) rendu(); valide(); peint();
 }
 function memeTaille(quoi) {           // w, h ou wh : la taille de l'objet principal pour tous
   const e = trouve(sel); if (!e) return;
-  cibles().forEach(s => { if (s === sel) return; const g = geoDe(s, true); if (/w/.test(quoi)) g.w = Math.round(e.offsetWidth); if (/h/.test(quoi)) g.h = Math.round(e.offsetHeight); });
-  rendu(); valide(); peint();
+  cibles().forEach(s => { if (s === sel) return; const g = geoDe(s, true); if (/w/.test(quoi)) { rebase(s); g.w = Math.round(e.offsetWidth); } if (/h/.test(quoi)) g.h = Math.round(e.offsetHeight); });
+  rendu(); if (accroches(cibles())) rendu(); valide(); peint();
 }
 function grouper() { if (sels.length < 2) return; const id = "g" + nouvelId(); sels.forEach(s => { itemDe(s, true).grp = id; }); valide(); peint(); dit("Groupés : ils se choisissent et se déplacent ensemble"); }
 function degrouper() { sels.forEach(s => { if (P.el[s]) delete P.el[s].grp; }); valide(); peint(); }
@@ -753,24 +901,28 @@ function section() {                  // celle de la sélection si elle est à l
   if (e && e.tagName === "MEP-A") e = trouve(geo().ancre || (ajout() || {}).dans);
   let z = e && e !== doc.body ? sectionDe(e) : null;
   if (z && z !== doc.body) { const r = z.getBoundingClientRect(); if (r.bottom < 60 || r.top > win.innerHeight - 60) z = null; }
-  return z && z !== doc.body ? z : sectionDe(doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C"));
+  return z && z !== doc.body ? z : sectionDe(dessousDe(win.innerWidth / 2, win.innerHeight / 2));
+}
+function tientEcran(e) { for (; e && e.nodeType === 1 && e !== doc.body; e = e.parentElement) if (win.getComputedStyle(e).position === "fixed") return true; return false; }
+function dessousDe(x, y) {            // ce que la page montre à cet endroit de l'écran, sans les ajouts ni ce qui tient à l'écran (écran d'accueil, logo ou menu fixes) :
+  return doc.elementsFromPoint(x, y).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement && !tientEcran(e)) || doc.body;      // un objet accroché à cela ne suivrait pas la page
 }
 const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36);
 function ajoute(type, data, w, h, plus) {
   plus = plus || {};
   const hote = section(), r = hote.getBoundingClientRect(), id = nouvelId(), s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300), hp = Math.round(h * petit / w);
-  const milieu = l => Math.round(win.innerWidth / 2 - r.left - hote.clientLeft - l / 2);
+  const milieu = (l, ici) => Math.round((ici ? win.innerWidth / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
   const y = Math.round(Math.min(Math.max(win.innerHeight / 2 - r.top - h / 2, 0), Math.max(0, r.height - h)));
   const a = { id, dans: selecteur(hote), type, data };
-  const grand = Object.assign({ x: appareil === "d" ? milieu(w) : 40, y, w, h }, copie(plus.g));
-  const mobile = Object.assign({ x: appareil === "m" ? milieu(petit) : 20, y, w: petit, h: hp }, copie(plus.g));
+  const grand = Object.assign({ x: milieu(w, appareil === "d"), y, w, h, acc: "c" }, copie(plus.g));
+  const mobile = Object.assign({ x: milieu(petit, appareil === "m"), y, w: petit, h: hp, acc: "c" }, copie(plus.g));
   if (plus.g && plus.g.fs && petit < w) mobile.fs = Math.max(14, Math.round(plus.g.fs * Math.max(0.55, petit / w)));
   if (type === "texte" || hautAuto({ type, data })) { delete grand.h; delete mobile.h; }
   if (plus.libre || h > r.height + 1) { a.libre = true; grand.ancre = mobile.ancre = a.dans; }   // plus haut que sa section : il la dépasse, au lieu d'y être découpé
   P.aj.push(a);
   P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] };
   if (plus.nom) P.el[s].alias = plus.nom;
-  sel = s; sels = [s]; rendu(); valide(); peint();
+  sel = s; sels = [s]; rendu(); if (accroche(s)) rendu(); valide(); peint();      // plus large que sa section : il s'accroche à ses bords
 }
 const policeDe = q => { const e = doc.querySelector(q); return e ? win.getComputedStyle(e).fontFamily : undefined; };   // la police des titres ou des textes de la page
 const LIGNE = [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]];
@@ -953,11 +1105,12 @@ async function demarre() {
   listes(); taille(); ouvre();
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
-  boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
+  boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
   boutons("#mode", v => {
     finTexte(); mode = v; survol = null;
     if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
     peint();
+    if (v === "edit") setTimeout(accrocheAnciens, 300);
   });
   boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };

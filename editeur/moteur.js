@@ -94,6 +94,7 @@ const FORMES = {
 /* ---------- des réglages au CSS ---------- */
 const I = "!important;";
 function echelles(g) { const s = g.sc == null ? 1 : g.sc; return [s * (g.mh ? -1 : 1), s * (g.mv ? -1 : 1)]; }
+const etire = g => g.acc === "e" && g.w != null && g.wl != null && !FIXES[g.fixe];      // un ajout étiré d'un bord à l'autre de sa section : g.w vaut pour une section large de g.wl
 function declGeo(g, it) {             // ce qui dépend de l'appareil : place, taille, marges, découpe
   if (!g) return "";
   if (g.hide) return "display:none!important;";
@@ -106,7 +107,8 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
   if (g.incx || g.incy) r += `transform:skew(${g.incx || 0}deg,${g.incy || 0}deg)` + I;
-  if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
+  if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
+  else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
   if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
   if (g.minh != null) r += `min-height:${g.minh}px` + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
@@ -238,6 +240,8 @@ function compile(el, aj, ord) {
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; }
+    const acc = q => { const g = it[q] || {}; return FIXES[g.fixe] ? "gh" : (g.acc === "e" ? (etire(g) ? "e" : "g") : g.acc || "g") + (g.accy || "h"); };      // le point d'accroche de l'objet dans sa section (voir mepCale)
+    if (acc("d") !== "gh" || acc("m") !== "gh") o.acc = { d: acc("d"), m: acc("m") };
     return o;
   });
   for (const s in el) {

@@ -81,7 +81,7 @@ verifie(doc.querySelectorAll("mep-a").length === avantAjouts + 3, "trois ajouts 
 const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]'), bande = doc.querySelector('mep-a[data-type="forme"]');
 verifie(ligne.parentElement.tagName === "MEP-C", "la ligne est dans le calque posé sur la page");
 const ancre = trouve(P.el[selecteur(ligne)].d.ancre).getBoundingClientRect(), rl = ligne.getBoundingClientRect();
-verifie(Math.abs(rl.left - ancre.left - P.el[selecteur(ligne)].d.x) < 1.5 && Math.abs(rl.top - ancre.top - P.el[selecteur(ligne)].d.y) < 1.5, "la ligne est posée par rapport à sa section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
+verifie(Math.abs(rl.left - ancre.left - lire("g.x", selecteur(ligne))) < 1.5 && Math.abs(rl.top - ancre.top - lire("g.y", selecteur(ligne))) < 1.5, "la ligne est posée par rapport à sa section, et le volet donne sa place depuis le coin de cette section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
 verifie(win.getComputedStyle(ligne).visibility === "visible", "la ligne est visible");
 verifie(doc.querySelector('mep-a[data-type="ligne"] path').getBoundingClientRect().width > 300, "la ligne est dessinée");
 verifie(win.getComputedStyle(bande).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
@@ -225,7 +225,39 @@ verifie(titre.getAnimations().length >= 1 && mode === "edit", "« Voir » joue l
 await attends(() => !titre.getAnimations().length, "l'aperçu de l'animation se termine");
 verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1", "après l'aperçu, le titre est de nouveau à sa place");
 
-// 14. le fichier à enregistrer est complet
+// 14. l'accroche des objets ajoutés : ce qu'ils suivent quand l'écran du visiteur est plus large (ici, on élargit le cadre de la page)
+win.scrollTo(0, 0);
+const cadre0 = cadre.style.width, large0 = doc.documentElement.clientWidth, sondage = sondeSite(doc.body);
+verifie(sondage && sondage.large.W - sondage.ici.W > 30 && sondage.haut.H !== sondage.ici.H && cadre.style.width === cadre0 && doc.documentElement.clientWidth === large0, "la sonde mesure la page sur un écran plus large, puis remet le cadre à sa taille (" + (sondage ? [sondage.ici.W, sondage.large.W, sondage.ici.H, sondage.haut.H] : "pas de sonde") + ")");
+NOUVEAUX.bouton();
+const sAcc = sel, zAcc = () => trouve(geoDe(sAcc).ancre || ajoutDe(sAcc).dans).getBoundingClientRect(), bAcc = () => trouve(sAcc).getBoundingClientRect();
+verifie(/^[gcd]$/.test(geoDe(sAcc).acc) && Math.abs(lire("g.x", sAcc) - (bAcc().left - zAcc().left)) <= 1.5, "un nouvel objet a son accroche, et le volet montre sa distance au bord gauche de sa section (" + geoDe(sAcc).acc + ")");
+bilan.accroche = geoDe(sAcc).acc + (geoDe(sAcc).accy || "h");
+const place0 = bAcc(), enPlace = () => Math.abs(bAcc().left - place0.left) <= 1 && Math.abs(bAcc().top - place0.top) <= 1;
+const elargit = n => { cadre.style.width = parseFloat(cadre0) + n + "px"; rendu(); }, accrocheA = v => panneau.querySelector('[data-act="accx"][data-v="' + v + '"]').click();
+accrocheA("d");
+verifie(geoDe(sAcc).acc === "d" && geoDe(sAcc).accf === "x" && enPlace() && panneau.querySelector('[data-act="accx"][data-v="d"]').classList.contains("on"), "accroche au bord droit choisie dans le volet : l'objet ne bouge pas");
+const aDroite = zAcc().right - bAcc().right;
+elargit(200);
+verifie(doc.documentElement.clientWidth === large0 + 200 && Math.abs(zAcc().right - bAcc().right - aDroite) <= 1, "sur un écran plus large de 200 px, il garde sa distance au bord droit (" + Math.round(zAcc().right - bAcc().right) + " pour " + Math.round(aDroite) + ")");
+elargit(0); accrocheA("c");
+const auMilieu = bAcc().left - zAcc().left - zAcc().width / 2;
+elargit(200);
+verifie(enPlace() === false && Math.abs(bAcc().left - zAcc().left - zAcc().width / 2 - auMilieu) <= 1, "accroché au milieu, il garde sa distance au milieu de sa section");
+elargit(0); accrocheA("e");
+const marges = [bAcc().left - zAcc().left, zAcc().right - bAcc().right];
+verifie(enPlace() && geoDe(sAcc).wl === trouve(geoDe(sAcc).ancre || ajoutDe(sAcc).dans).clientWidth, "étiré : il ne bouge pas, sa largeur est notée pour la largeur de sa section");
+elargit(200);
+verifie(Math.abs(bAcc().left - zAcc().left - marges[0]) <= 1 && Math.abs(zAcc().right - bAcc().right - marges[1]) <= 1 && trouve(sAcc).style.getPropertyValue("--mw-l") !== "", "étiré, il garde ses deux marges sur un écran plus large : sa largeur suit celle de la page");
+elargit(0); accrocheA("");
+verifie(!geoDe(sAcc).accf && geoDe(sAcc).wl == null && enPlace(), "« Auto » reprend la main : l'objet est toujours à sa place, à sa largeur");
+{ const g = geoDe(sAcc, true), z = zAcc(), b = bAcc(); delete g.acc; delete g.accy; g.x = Math.round(b.left - z.left); g.y = Math.round(b.top - z.top); rendu(); }
+{ const o = compile(P.el, P.aj, P.ord).ajouts.find(x => cleAjout(x) === sAcc); verifie(!o.acc || o.acc.d === "gh", "un objet d'avant, sans accroche notée, reste compté depuis le coin haut gauche de sa section"); }
+accrocheAnciens();
+verifie(/^[gcd]$/.test(geoDe(sAcc).acc || "") && cadre.style.width === cadre0, "à l'ouverture d'une page, les objets d'avant reçoivent leur accroche (" + geoDe(sAcc).acc + ")");
+sels = [sAcc]; sel = sAcc; supprimer();
+
+// 15. le fichier à enregistrer est complet
 range();
 const fiche = store.pages[cle()];
 verifie(fiche && fiche.out && fiche.out.ajouts.length === 11 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");

@@ -191,21 +191,15 @@ function reglagesFixe(g, ou) {        // dans le groupe « Affichage » : éping
 }
 /* L'écran en neuf endroits : celui où se trouve un point. */
 const zoneEcran = (x, y) => { const W = doc.documentElement.clientWidth, H = win.innerHeight; return (y < H / 3 ? "h" : y > 2 * H / 3 ? "b" : "m") + (x < W / 3 ? "g" : x > 2 * W / 3 ? "d" : "c"); };
-const milieuEcran = s => { const r = trouve(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };      // l'objet peut changer de calque en route : on le retrouve à chaque mesure
-function rattrape(s, g, avant) {      // après un changement d'accroche, l'objet revient où il était à l'écran
-  rendu();
-  const apres = milieuEcran(s);
-  g.x = Math.round((g.x || 0) + avant[0] - apres[0]); g.y = Math.round((g.y || 0) + avant[1] - apres[1]);
-  if (!g.x) delete g.x; if (!g.y) delete g.y;
-}
 /* Épingler à un endroit de l'écran : l'objet va s'y ranger (s'il y est déjà, il ne bouge pas). La même case le détache : il reste où il est dans la page. */
 function epingle(v) {
   const g = geo(true); if (!trouve(sel)) return;
   const avant = milieuEcran(sel), a = ajout(), it = item(true);
   if (g.fixe === v || !FIXES[v]) {
     delete g.fixe; delete g.apres;
-    if (a) rattrape(sel, g, avant); else { delete g.x; delete g.y; }      // un objet du site retrouve sa place dans le fil de la page
+    if (a) { rattrape(sel, g, avant); rendu(); accroche(sel); } else { delete g.x; delete g.y; }      // un objet du site retrouve sa place dans le fil de la page
   } else {
+    rebase(sel);                         // épinglé, il ne s'étire plus avec sa section : il garde sa largeur de maintenant
     const W = doc.documentElement.clientWidth, H = win.innerHeight, visible = avant[0] >= 0 && avant[0] <= W && avant[1] >= 0 && avant[1] <= H;
     g.fixe = v;
     if (a && !a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }      // dans le calque de la page : une section découpée ou tordue ne le coupe pas
