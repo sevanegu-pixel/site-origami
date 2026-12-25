@@ -4,7 +4,7 @@
    calques.js : volet de gauche (calques, ajouter) · panneau.js : volet de droite (réglages de l'objet choisi). */
 "use strict";
 const $ = (s, r) => (r || document).querySelector(s);
-const frame = $("#frame"), cadre = $("#cadre"), vue = $("#vue"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg"), scene = $("#scene"), menu = $("#menu");
+const frame = $("#frame"), cadre = $("#cadre"), vue = $("#vue"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg"), scene = $("#scene"), menu = $("#menu"), ascenseur = $("#ascenseur"), cabine = ascenseur.firstElementChild;
 const BROUILLON = "mep-brouillon", JETON = "mep-jeton";
 const COULEURS = ["#000000", "#ffffff", "#9781ff", "#ed11ff", "#041354", "#ffe0d9", "#d8436f", "#e9a91e", "#1f7a6d", "#3257a8", "#e0662b", "#7b4fa0"];
 const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", H6: "Titre", P: "Texte", IMG: "Image", A: "Lien", BUTTON: "Bouton", SECTION: "Section", HEADER: "En-tête", FOOTER: "Pied de page",
@@ -272,13 +272,44 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
     }, () => { bd.pts.splice(i, 1); }));
   });
 }
+/* L'ascenseur : la barre de défilement de la page, dessinée par l'appli. Dans le cadre, la page n'a pas de barre à elle (voir brancheCadre) :
+   là où les barres prennent de la place (Mac avec une souris, Windows), elle y perdrait 15 à 17 px et ne ferait plus la largeur de travail,
+   et un navigateur qui compte ses largeurs d'écran sans la barre (Safari, donc l'appli Mac) la prendrait pour une tablette. */
+let sigAsc = "";
+function ascenseurAJour() {
+  let s = "";
+  if (doc && doc.body) {
+    const total = doc.documentElement.scrollHeight, vu = doc.documentElement.clientHeight || win.innerHeight;
+    if (total > vu + 1) { const f = frame.getBoundingClientRect(), sc = scene.getBoundingClientRect(); s = [total, vu, Math.round(win.scrollY), Math.round(Math.min(f.right, sc.right) - sc.left), scene.clientHeight].join(); }
+  }
+  if (s === sigAsc) return;
+  sigAsc = s; ascenseur.hidden = !s;
+  if (!s) return;
+  const [total, vu, y, droite, H] = s.split(",").map(Number), h = Math.max(32, Math.round(H * vu / total));
+  ascenseur.style.left = droite - 12 + "px";
+  cabine.style.height = h + "px"; cabine.style.top = Math.round((H - h) * Math.min(1, Math.max(0, y / (total - vu)))) + "px";
+}
+cabine.addEventListener("pointerdown", ev => {      // tirer la cabine fait défiler la page
+  if (ev.button || !doc) return;
+  ev.preventDefault();
+  const y0 = ev.clientY, s0 = win.scrollY, course = Math.max(1, scene.clientHeight - cabine.offsetHeight), reste = doc.documentElement.scrollHeight - (doc.documentElement.clientHeight || win.innerHeight);
+  const bouge = e => win.scrollTo({ top: s0 + (e.clientY - y0) / course * reste, behavior: "instant" });
+  const fin = () => {
+    ascenseur.classList.remove("tenu"); ["pointermove", "pointerup", "pointercancel"].forEach((n, i) => cabine.removeEventListener(n, i ? fin : bouge));
+    try { cabine.releasePointerCapture(ev.pointerId); } catch (err) {}
+  };
+  ascenseur.classList.add("tenu");
+  try { cabine.setPointerCapture(ev.pointerId); } catch (err) {}      // la souris continue de la tenir au-dessus de la page
+  cabine.addEventListener("pointermove", bouge); cabine.addEventListener("pointerup", fin); cabine.addEventListener("pointercancel", fin);
+});
+cabine.addEventListener("wheel", ev => { if (doc) win.scrollBy({ top: ev.deltaY / zoom, behavior: "instant" }); }, { passive: true });
 (function boucle() {
   try {
     if (depart && depart.bouge && depart.vu && doc) {   // glisser près du haut ou du bas de l'écran fait défiler la page
       const y = depart.vu.clientY, H = win.innerHeight, pas = y < 36 ? -14 : y > H - 36 ? 14 : 0;
       if (pas) { const avant = win.scrollY; win.scrollBy(0, pas); if (win.scrollY !== avant) glisse(depart.vu); }
     }
-    calqueAJour();
+    calqueAJour(); ascenseurAJour();
   } catch (e) {}
   requestAnimationFrame(boucle);
 })();
@@ -602,7 +633,8 @@ function brancheCadre() {
   const vieux = $("#mep-css", doc); if (vieux) vieux.remove();
   const st = doc.createElement("style"); st.id = "mep-css"; doc.head.appendChild(st);
   const ed = doc.createElement("style");
-  ed.textContent = "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
+  ed.textContent = "html{scrollbar-width:none!important;scrollbar-gutter:auto!important}html::-webkit-scrollbar{display:none!important}"      // pas de barre de défilement à la page : là où elle prend de la place, la page ne ferait plus la largeur de travail (l'appli dessine la sienne : l'ascenseur)
+    + "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
     + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
     + "html.mep-edit:not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
@@ -610,7 +642,7 @@ function brancheCadre() {
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
     + "html.mep-edit #mep-page:empty::before{content:'Page vide : y ajouter une section ou un objet (volet « Ajouter »)';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}";
-  doc.head.appendChild(ed);
+  doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   doc.querySelectorAll("mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices();

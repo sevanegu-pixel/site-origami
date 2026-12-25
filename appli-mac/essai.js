@@ -23,6 +23,16 @@ const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r 
 const barres0 = barres();
 bilan.barres = barres0.join("×") + " px, page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + (depasse().length ? ", dépassent : " + depasse() : "");
 
+// 0. la page garde toute la largeur du cadre : elle n'a pas de barre de défilement à elle, l'appli dessine la sienne (l'ascenseur)
+const lPage = () => doc.documentElement.getBoundingClientRect().width;
+verifie(barres0[0] === 0 && Math.abs(lPage() - parseFloat(cadre.style.width)) < 0.5 && win.matchMedia("(min-width:1280px)").matches, "la page prend toute la largeur du cadre, sans barre de défilement à elle (barres " + barres0 + ", page de " + lPage() + " px dans un cadre de " + cadre.style.width + ")");
+await attends(() => !ascenseur.hidden && cabine.offsetHeight >= 32, "l'ascenseur de l'appli");
+const tire = (type, y) => cabine.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: 0, clientY: y, button: 0, pointerId: 1 }));
+tire("pointerdown", 100); tire("pointermove", 160);
+const descendu = Math.round(win.scrollY);
+tire("pointermove", 100); tire("pointerup", 100);
+verifie(descendu > 100 && win.scrollY === 0 && !ascenseur.classList.contains("tenu"), "tirer l'ascenseur de l'appli fait défiler la page (" + descendu + " px pour 60 px de cabine)");
+
 // 1. les trois volets : calques à gauche, catalogue d'ajouts, réglages à droite
 bilan.calques = document.querySelectorAll("#calques .lg").length;
 verifie(bilan.calques > 20, "les calques de la page sont listés (" + bilan.calques + ")");
