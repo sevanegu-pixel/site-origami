@@ -176,7 +176,7 @@ const xpMedias = (() => {
       const l = ["1800", "900", "500"].map(w => m.tailles[w]).filter(Boolean), i = (infos.medias || {})[k] || {}, f = m.f = r.fiches[k] || {};
       m.nomf = l[0] || m.fichiers[0]; m.petit = l[l.length - 1] || m.nomf;
       m.src = `../${m.d}/${m.nomf}`; m.chemin = `${m.d}/${m.nomf}`;
-      m.url = voir(m.chemin); m.mini = m.sorte === "image" ? voir(`${m.d}/${m.petit}`) : m.affiche ? voir(m.affiche) : "";
+      m.url = voir(m.chemin); m.mini = m.sorte === "image" ? voir(`${m.d}/${m.petit}`) : m.affiche ? voir(m.affiche) : ""; m.moyen = m.tailles[900] ? voir(`${m.d}/${m.tailles[900]}`) : m.sorte === "image" ? m.url : m.mini;
       m.poids = poids[m.chemin] || i.o || 0; m.usages = i.u || []; m.origine = !(f.ajoute || /^ajout-/.test(m.nomf)); m.date = f.ajoute ? f.ajoute * 1000 : 0;
       m.dossier = r.dossiers[f.dossier] ? f.dossier : "";
       m.titre = f.nom || i.n || nomLisible(m, sansNom);

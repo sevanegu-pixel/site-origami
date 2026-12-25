@@ -2,17 +2,15 @@
 .xp,.xp-fen,.xp-voile{--noir:#0b0a10;--fond:#15131d;--creux:#100e17;--trait:#2c2840;--lav:#9781ff;--txt:#eceaf6;--doux:#9d98b5;--rose:#ff4fd8;color-scheme:dark;color:var(--txt);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 .xp *,.xp-fen *{box-sizing:border-box}
 .xp [hidden]{display:none!important}
-.xp{position:relative;height:100%;min-height:0;display:grid;grid-template:"haut haut haut" auto "lieux milieu fiche" minmax(0,1fr) "pied pied pied" auto / 204px minmax(0,1fr) 292px;background:var(--noir);overflow:hidden;outline:0;user-select:none;-webkit-user-select:none}
-.xp.sans-volet{grid-template-columns:0 minmax(0,1fr) 292px}
-.xp.moyen{grid-template-columns:184px minmax(0,1fr) 0}
-.xp.moyen.avec-fiche{grid-template-columns:184px minmax(0,1fr) 256px}
-.xp.moyen.sans-volet{grid-template-columns:0 minmax(0,1fr) 0}
-.xp.moyen.sans-volet.avec-fiche{grid-template-columns:0 minmax(0,1fr) 256px}
-.xp.sans-volet .xp-lieux,.xp.moyen:not(.avec-fiche) .xp-fiche{display:none}
-.xp.etroit{grid-template:"haut" auto "milieu" minmax(0,1fr) "fiche" auto "pied" auto / minmax(0,1fr)}
-.xp.etroit .xp-lieux{display:none}
-.xp.etroit.volet-dessus .xp-lieux{display:block;position:absolute;z-index:6;left:0;top:48px;bottom:0;width:230px;box-shadow:12px 0 40px #000b}
-.xp.etroit .xp-fiche{border-left:0;border-top:1px solid var(--trait);max-height:46vh;max-height:min(46vh,300px)}
+.xp{--volet:204px;--fiche:292px;position:relative;height:100%;min-height:0;display:grid;grid-template:"haut haut haut" auto "lieux outils fiche" auto "lieux liste fiche" minmax(0,1fr) "lieux envoi fiche" auto "pied pied pied" auto / var(--volet) minmax(0,1fr) var(--fiche);background:var(--noir);overflow:hidden;outline:0;user-select:none;-webkit-user-select:none}
+/* Une seule de ces classes à la fois, selon la largeur de la fenêtre : aucune (large), « moyen » (la fiche ne vient qu'avec un fichier choisi), « etroit » (les dossiers passent par-dessus).
+   Elles ne règlent que --volet et --fiche : les réunir avec « sans-volet » ou « avec-fiche » ne peut donc pas casser la grille. */
+.xp:is(.moyen,.etroit){--volet:184px;--fiche:0px;grid-template-areas:"haut haut haut" "lieux outils outils" "lieux liste fiche" "lieux envoi envoi" "pied pied pied"}
+.xp.moyen.avec-fiche{--fiche:256px}
+.xp.etroit.avec-fiche{--fiche:clamp(188px,38%,256px)}
+.xp:is(.sans-volet,.etroit){--volet:0px}
+.xp:is(.sans-volet,.etroit) .xp-lieux,.xp:is(.moyen,.etroit):not(.avec-fiche) .xp-fiche{display:none}
+.xp.etroit.volet-dessus .xp-lieux{display:block;grid-area:auto;position:absolute;z-index:6;left:0;top:48px;bottom:0;width:230px;box-shadow:12px 0 40px #000b}
 
 /* boutons, champs */
 .xp button,.xp select,.xp input,.xp textarea,.xp-fen>header button,.xp-voile button{font:inherit;color:inherit;margin:0}
@@ -76,8 +74,7 @@
 .xp .xp-vise{background:#34295f!important;box-shadow:inset 0 0 0 2px var(--rose)!important}
 
 /* au milieu */
-.xp-milieu{grid-area:milieu;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
-.xp-outils{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--trait);background:var(--creux)}
+.xp-outils{grid-area:outils;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--trait);background:var(--creux)}
 .xp-outils p{flex:1 1 200px}
 .xp-puces+p.xp-petit{flex-basis:100%}
 .xp-segs{display:flex}
@@ -94,8 +91,10 @@
 .xp .xp-puce.on{border-color:var(--lav);color:var(--lav)}
 .xp-puce.rate small{color:#ff9db0}
 .xp .xp-filtre{border-color:var(--lav);color:var(--lav);border-radius:14px;padding:3px 11px;font-size:12px}
-.xp-liste{flex:1;min-height:0;overflow:auto;padding:14px;outline:0;position:relative}
-.xp-recoit .xp-milieu::after{content:"Déposer ici";position:absolute;inset:8px;z-index:4;display:grid;place-items:center;border:2px dashed var(--lav);border-radius:12px;background:rgba(21,16,45,.82);font-size:16px;font-weight:600;pointer-events:none}
+.xp-liste{grid-area:liste;min-width:0;min-height:0;overflow:auto;padding:14px;outline:0;position:relative}
+.xp.etroit .xp-outils{gap:6px 8px;padding:8px 10px}
+.xp.etroit .xp-liste{padding:10px}
+.xp-recoit::after{content:"Déposer ici";grid-area:liste;margin:8px;z-index:4;display:grid;place-items:center;border:2px dashed var(--lav);border-radius:12px;background:rgba(21,16,45,.82);font-size:16px;font-weight:600;pointer-events:none}
 
 /* une tuile, une ligne, une image du mur */
 .xp-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cote),1fr));gap:10px;align-content:start}
@@ -130,10 +129,12 @@
 .xp-rangs .xp-rang.on{background:#34295f;color:#d6cff5}
 .xp-rang .xp-ok{position:static}
 .xp-rang span:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
-.xp.etroit .xp-rang{grid-template-columns:46px minmax(0,1fr) 74px 22px}
-.xp.etroit .xp-rang span:nth-child(3),.xp.etroit .xp-rang span:nth-child(5){display:none}
+.xp:is(.etroit,.moyen.avec-fiche) .xp-rang{grid-template-columns:46px minmax(0,1fr) 74px 22px}
+.xp:is(.etroit,.moyen.avec-fiche) .xp-rang :is(span:nth-child(3),span:nth-child(5)){display:none}
+.xp.etroit.avec-fiche .xp-rang{grid-template-columns:46px minmax(0,1fr) 22px}
+.xp.etroit.avec-fiche .xp-rang span:nth-child(4){display:none}
 .xp-mur{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-.xp-b{flex:var(--r) 1 calc(var(--r)*154px);height:164px;max-width:calc(var(--r)*260px);overflow:hidden;background:var(--fond)}
+.xp-b{flex:var(--r) 1 calc(var(--r)*var(--cote)*1.2);height:calc(var(--cote)*1.28);max-width:calc(var(--r)*var(--cote)*2.03);overflow:hidden;background:var(--fond)}
 .xp-b .xp-v{width:100%;height:100%;border-radius:10px}
 .xp-b .xp-v img,.xp-b .xp-v video{object-fit:cover}
 .xp-b .xp-leg{position:absolute;left:0;right:0;bottom:0;padding:26px 9px 7px;background:linear-gradient(transparent,rgba(11,10,16,.88));border-radius:0 0 10px 10px;opacity:0;transition:opacity .12s;pointer-events:none}
@@ -161,11 +162,18 @@
 .xp-non{color:#ff9db0;font-size:12px;min-height:1.4em}
 
 /* la fiche, à droite */
-.xp-fiche{grid-area:fiche;overflow:auto;background:#0f0d16;border-left:1px solid var(--trait);padding:12px 12px 24px;min-width:0}
+.xp-fiche{grid-area:fiche;position:relative;overflow:auto;background:#0f0d16;border-left:1px solid var(--trait);padding:12px 12px 24px;min-width:0}
 .xp .xp-fiche>*+*{margin-top:12px}
+.xp .xp-fiche>.xp-x{position:absolute;z-index:2;right:17px;top:17px;width:24px;height:24px;padding:0;border-radius:50%;background:rgba(11,10,16,.78);border-color:#463c70}
+.xp .xp-fiche>.xp-x+*{margin-top:0}
+.xp:not(.moyen,.etroit) .xp-fiche>.xp-x{display:none}
+.xp.etroit .xp-fiche{padding:10px 10px 20px}
+.xp.etroit .xp-fiche>.xp-x{right:15px;top:15px}
 .xp .xp-grand{display:grid;place-items:center;width:100%;height:190px;padding:0;overflow:hidden;position:relative;border:0;border-radius:9px;color:var(--doux);background:repeating-conic-gradient(#17151f 0 25%,#1c1926 0 50%) 0 0/16px 16px}
 .xp .xp-grand.xp-nue{background:var(--fond)}
 .xp .xp-grand[data-f]{cursor:zoom-in}
+.xp .xp-grand.grossi{cursor:grab}
+.xp.etroit .xp-grand{height:136px}
 .xp-grand img,.xp-grand video{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 .xp-grand>.xp-ic{width:52px;height:52px;stroke-width:1}
 .xp-grand.xp-nue audio{position:absolute;left:8px;right:8px;bottom:10px;width:calc(100% - 16px);height:36px}
@@ -215,7 +223,7 @@
 .xp-panier .xp-v{width:100%;height:100%;border-radius:0}
 .xp-panier .xp-v img{object-fit:cover}
 .xp-panier .xp-lit{display:none}
-.xp-envoi{padding:9px 14px 11px;border-top:1px solid var(--trait);background:#1d1838;font-size:12px}
+.xp-envoi{grid-area:envoi;min-width:0;padding:9px 14px 11px;border-top:1px solid var(--trait);background:#1d1838;font-size:12px}
 .xp-envoi span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xp-envoi>i{display:block;height:4px;margin-top:6px;border-radius:2px;background:#0b0a10;overflow:hidden}
 .xp-envoi>i>b{display:block;height:100%;background:var(--lav);transition:width .15s}
@@ -260,12 +268,12 @@
 .xp-vis header button:not(.fort){padding:6px 7px}
 .xp .xp-fleche{grid-area:g;align-self:center;justify-self:center;width:38px;height:38px;padding:0;border-radius:50%}
 .xp .xp-fleche.d{grid-area:d}
-.xp-scene{grid-area:s;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;padding-bottom:16px}
-.xp-scene>*{max-width:100%;max-height:100%;min-width:0;min-height:0}
+.xp-scene{grid-area:s;position:relative;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+.xp-scene>*{max-width:100%;max-height:calc(100% - 20px);min-width:0;min-height:0}
 .xp-scene>img{object-fit:contain;cursor:zoom-in}
 .xp-scene>img[src*=".svg"]{width:100%;height:100%}
-.xp-scene.grand{display:block;overflow:auto;padding:0}
-.xp-scene.grand>img{max-width:none;max-height:none;cursor:grab;touch-action:none}
+.xp-scene.grossi>img{cursor:grab;touch-action:none}
+.xp-scene.grossi>img:active{cursor:grabbing}
 .xp-scene>video{width:100%;height:100%;object-fit:contain}
 .xp-scene>iframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff}
 .xp-scene>pre{width:min(760px,100%);height:100%;margin:0;padding:18px;overflow:auto;border-radius:8px;background:var(--fond);font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
