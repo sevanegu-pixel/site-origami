@@ -257,15 +257,16 @@ const { xpMonte, xpOuvre } = (() => {
     }
     const nomDe_ = o => o.m ? o.m.titre : o.r ? o.r.titre : o.d ? o.d.nom : o.n.nom;
     const sorteDe_ = o => o.m ? o.m.sorte : o.r ? o.r.sorte : o.n && !o.n.dossier ? o.n.sorte : "dossier";
+    const sinon = (u, v) => src(u) && u !== v ? ` data-sinon="${src(u)}"` : "";      // l'adresse à essayer si la première ne vient pas
     function vue(o, liste) {          // l'image d'une tuile
       const x = o.m || o.r || o.n || o.d, s = sorteDe_(o), dure = o.r ? o.r.duree : o.m ? o.m.f.duree : 0;
       if (s === "dossier") return `<span class="xp-v xp-dos">${ic("dossier")}</span>`;
-      const img = o.n ? (s === "image" ? `<img data-vig="${o.n.id}" alt="">` : "") : src(x.mini) ? `<img src="${src(x.mini)}" alt="" loading="lazy" decoding="async"${o.r ? ' referrerpolicy="no-referrer"' : ""} draggable="false">` : "";
+      const img = o.n ? (s === "image" ? `<img data-vig="${o.n.id}" alt="">` : "") : src(x.mini) ? `<img src="${src(x.mini)}" alt="" loading="lazy" decoding="async"${o.r ? sinon(o.r.moyen, x.mini) : ""} draggable="false">` : "";
       return `<span class="xp-v${img ? "" : " xp-nue"}">${img || ic(s)}${!img && !liste ? `<b>${esc((x.ext || "").toUpperCase())}</b>` : ""}${s === "video" && img ? `<i class="xp-lit">▶${dure ? " " + minutes(dure) : ""}</i>` : s === "son" && dure ? `<i class="xp-lit">${minutes(dure)}</i>` : ""}</span>`;
     }
     function tuile(o) {
       const n = nomDe_(o), m = o.m, tete = `data-cl="${esc(o.cl)}" role="option" aria-selected="false"${o.d || !(o.n && o.n.dossier) ? ' draggable="true"' : ""} title="${esc(n)}"`;
-      if (o.r) return `<div class="xp-t xp-b" ${tete} style="--r:${Math.min(2.6, Math.max(0.5, o.r.w && o.r.h ? o.r.w / o.r.h : o.r.sorte === "son" ? 1 : 1.5)).toFixed(2)}">${vue(o)}<span class="xp-leg"><b>${esc(n)}</b><small>${esc(K.BANQUES[o.r.banque].nom)}${o.r.citer ? " · auteur à citer" : ""}</small></span></div>`;
+      if (o.r) return `<div class="xp-t xp-b" ${tete} style="--r:${Math.min(2.6, Math.max(0.5, o.r.w && o.r.h ? o.r.w / o.r.h : o.r.ratio || (o.r.sorte === "son" ? 1 : 1.5))).toFixed(2)}">${vue(o)}<span class="xp-leg"><b>${esc(n)}</b><small>${esc(K.BANQUES[o.r.banque].nom)}${o.r.citer ? " · auteur à citer" : ""}</small></span></div>`;
       const nb = o.d ? M.medias().filter(x => !x.f.corbeille && M.dedans(o.d.id).has(x.dossier)).length : 0;
       if (gouts.vue === "liste") return `<div class="xp-t xp-rang" ${tete}>${vue(o, true)}<span class="xp-n">${esc(n)}</span><span>${o.d || (o.n && o.n.dossier) ? "Dossier" : UNE[sorteDe_(o)] + " " + esc((m || o.n).ext)}</span><span>${o.d ? compte(nb, "fichier") : m ? M.taille(m.poids) : o.n.taille ? M.taille(o.n.taille) : ""}</span><span>${m && m.date ? new Date(m.date).toLocaleDateString("fr") : o.n && o.n.modifie ? new Date(o.n.modifie).toLocaleDateString("fr") : ""}</span></div>`;
       return `<div class="xp-t" ${tete}>${vue(o)}<span class="xp-n">${esc(n)}</span>${o.d ? `<small>${compte(nb, "fichier")}</small>` : ""}${m && m.f.favori ? `<i class="xp-fav">${ic("coeur")}</i>` : ""}${m && m.f.credit && m.f.credit.citer ? `<i class="xp-cit" title="Auteur à citer">©</i>` : ""}</div>`;
@@ -328,8 +329,8 @@ const { xpMonte, xpOuvre } = (() => {
     function apercu(o) {
       const s = sorteDe_(o), x = o.m || o.r;
       if (s === "dossier") return `<div class="xp-grand xp-nue">${ic("dossier")}</div>`;
-      if (s === "image") return `<button class="xp-grand" data-f="voir" title="Voir en grand (barre d'espace)">${x ? `<img src="${src(o.m ? (o.m.tailles[900] ? new URL("../photos/" + o.m.tailles[900], location.href).href : o.m.url) : o.r.moyen)}" alt="" referrerpolicy="no-referrer" data-dim>` : `<img data-noeud alt="" data-dim>`}</button>`;
-      if (s === "video") return x && src(o.r ? o.r.film : o.m.url) ? `<div class="xp-grand"><video controls preload="metadata" playsinline src="${src(o.r ? o.r.film : o.m.url)}"${src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}></video></div>` : `<div class="xp-grand"><video controls preload="metadata" playsinline data-noeud></video></div>`;
+      if (s === "image") return `<button class="xp-grand" data-f="voir" title="Voir en grand (barre d'espace)">${x ? `<img src="${src(o.m ? (o.m.tailles[900] ? new URL("../photos/" + o.m.tailles[900], location.href).href : o.m.url) : o.r.moyen)}" alt="" data-dim>` : `<img data-noeud alt="" data-dim>`}</button>`;
+      if (s === "video") return x && src(o.r ? o.r.film : o.m.url) ? `<div class="xp-grand"><video controls preload="metadata" playsinline src="${src(o.r ? o.r.film : o.m.url)}"${src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video></div>` : `<div class="xp-grand"><video controls preload="metadata" playsinline data-noeud></video></div>`;
       if (s === "son") return `<div class="xp-grand xp-nue">${ic("son")}<audio controls preload="none"${x ? ` src="${src(o.r ? o.r.film : o.m.url)}"` : " data-noeud"}></audio></div>`;
       return `<button class="xp-grand xp-nue" data-f="voir" title="Voir (barre d'espace)">${ic("doc")}<b>${esc((o.m || o.n).ext.toUpperCase())}</b></button>`;
     }
@@ -361,7 +362,7 @@ const { xpMonte, xpOuvre } = (() => {
         const r = o.r; return `${apercu(o)}<h4>${esc(r.titre)}</h4><p class="xp-petit">${r.auteur ? (r.lienAuteur ? `<a href="${src(r.lienAuteur)}" target="_blank" rel="noopener noreferrer">${esc(r.auteur)}</a>` : esc(r.auteur)) + " · " : ""}<a href="${src(r.page)}" target="_blank" rel="noopener noreferrer">${esc(K.BANQUES[r.banque].nom)}${r.source ? " (" + esc(r.source) + ")" : ""}</a></p>
           <div class="xp-gestes">${gestesPage(os)}${choix ? "" : `<button data-f="garder">Ajouter au site</button>`}<button data-f="chez">${ic("lien")} Voir chez ${esc(K.BANQUES[r.banque].nom)}</button></div>
           <dl>${ligneInfo("Licence", r.lienLicence ? `<a href="${src(r.lienLicence)}" target="_blank" rel="noopener noreferrer">${esc(r.licence)}</a>` : esc(r.licence))}${ligneInfo("Dimensions", r.w ? `${r.w} × ${r.h}` : "")}${ligneInfo("Durée", minutes(r.duree))}${ligneInfo("Poids", r.poids ? M.taille(r.poids) : "")}</dl>
-          <p class="xp-petit">${r.citer ? "Réutilisable, en citant l'auteur : le crédit sera gardé avec le fichier." + (/-SA/i.test(r.licence) ? " Transformée, l'image garde la même licence." : "") : "Libre d'emploi, personne à citer."}${r.conseil ? " " + esc(r.conseil) : ""}${/\.webm($|\?)/.test(r.fichiers[0]) ? " Vidéo au format WebM : les iPhone d'avant 2024 ne la lisent pas." : ""}</p>`;
+          <p class="xp-petit">${r.citer ? "Réutilisable, en citant l'auteur : le crédit sera gardé avec le fichier." + (/-SA/i.test(r.licence) ? " Transformée, l'image garde la même licence." : "") : r.conseil ? "Libre d'emploi. " + esc(r.conseil) : "Libre d'emploi, personne à citer."}${/\.webm($|\?)/.test(r.fichiers[0]) ? " Vidéo au format WebM : les iPhone d'avant 2024 ne la lisent pas." : ""}</p>`;
       }
       const m = o.m, l = M.emplois(m), ici = l.filter(x => x.v === version), ailleurs_ = new Set(l.filter(x => x.v !== version).map(x => x.v)).size;
       return `${apercu(o)}<textarea class="xp-titre" data-m="nom" rows="${lignes(m.titre)}" aria-label="Nom du fichier">${esc(m.titre)}</textarea>
@@ -440,12 +441,12 @@ const { xpMonte, xpOuvre } = (() => {
       let u = x ? (o.m ? o.m.url : s === "image" ? o.r.moyen : o.r.film) : ""; if (o.n) try { u = await adresseNoeud(o.n); } catch (e) { S.innerHTML = `<p>Ce fichier ne se lit pas.</p>`; return; }
       if (vis !== moi || moi.l[moi.i] !== o) return;
       if (s === "image") {
-        S.innerHTML = `<img alt="" src="${src(u)}" referrerpolicy="no-referrer">`; const i = S.firstChild;
+        S.innerHTML = `<img alt="" src="${src(u)}">`; const i = S.firstChild;
         i.onerror = () => { S.innerHTML = `<p>Cette image ne s'affiche pas ici.</p>`; };
-        if (o.r) { const g = o.r.fichiers[0], n = new Image(); n.referrerPolicy = "no-referrer"; n.onload = () => { if (i.isConnected) i.src = g; }; n.src = g; }      // la vraie taille arrive par-dessus l'aperçu
+        if (o.r) { const g = o.r.fichiers[0], n = new Image(); n.onload = () => { if (i.isConnected) i.src = g; }; n.src = g; }      // la vraie taille arrive par-dessus l'aperçu
         i.onclick = ev => { ev.stopPropagation(); if (i.dataset.glisse) { delete i.dataset.glisse; return; } const r = i.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height; moi.zoom = moi.zoom ? 0 : 1; S.classList.toggle("grand", !!moi.zoom); i.style.width = moi.zoom ? Math.max(i.naturalWidth, r.width * 2) + "px" : ""; if (moi.zoom) { S.scrollLeft = fx * S.scrollWidth - S.clientWidth / 2; S.scrollTop = fy * S.scrollHeight - S.clientHeight / 2; } };
         i.onpointerdown = ev => { if (!moi.zoom) return; ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY, l0 = S.scrollLeft, t0 = S.scrollTop; i.setPointerCapture(ev.pointerId); i.onpointermove = e => { S.scrollLeft = l0 + x0 - e.clientX; S.scrollTop = t0 + y0 - e.clientY; if (Math.hypot(e.clientX - x0, e.clientY - y0) > 4) i.dataset.glisse = 1; }; i.onpointerup = () => { i.onpointermove = null; }; };
-      } else if (s === "video") S.innerHTML = `<video controls autoplay playsinline src="${src(u)}"${x && src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}></video>`;
+      } else if (s === "video") S.innerHTML = `<video controls autoplay playsinline src="${src(u)}"${x && src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video>`;
       else if (s === "son") S.innerHTML = `<div class="xp-nue">${ic("son")}<audio controls autoplay src="${src(u)}"></audio></div>`;
       else {
         const e = (o.m || o.n).ext;
@@ -480,7 +481,7 @@ const { xpMonte, xpOuvre } = (() => {
         const o = neufs[i], nom = nomDe_(o), ou = d instanceof Map ? d.get(o) : d, dis = part => progres({ texte: o.r ? `Copie depuis ${K.BANQUES[o.r.banque].nom}` : "Lecture", nom, fait: i, total: neufs.length, part });
         if (o.r && dejaLa(o.r)) { place.set(o, dejaLa(o.r)); continue; }
         dis(0);
-        try { const x = o.r ? await K.rapatrie(o.r, dis) : { fichier: await o.n.lire() }; liste.push({ o, fichier: x.fichier, fiche: Object.assign(ou ? { dossier: ou } : {}, x.fiche) }); } catch (e) { rates.push({ nom, raison: e.message || "illisible", page: o.r && o.r.page }); }
+        try { const x = o.r ? await K.rapatrie(o.r, dis) : { fichier: await o.n.lire() }; liste.push({ o, fichier: x.fichier, fiche: Object.assign(ou ? { dossier: ou } : {}, x.fiche) }); } catch (e) { rates.push({ nom, raison: e.message || "illisible", page: e.page }); }
       }
       let r = { par: {}, rates: [], avis: [] };
       if (liste.length) try { r = await M.importe(liste, { suivi: x => progres(Object.assign({ texte: "Envoi vers le site" }, x)) }); } catch (e) { progres(null); if (e.cle) relie(); else mot("L'envoi n'a pas abouti : " + e.message); return null; }
@@ -763,7 +764,7 @@ const { xpMonte, xpOuvre } = (() => {
     ["keyup", "keypress", "copy", "cut"].forEach(n => R.addEventListener(n, ev => ev.stopPropagation()));
     R.addEventListener("paste", ev => { ev.stopPropagation(); const l = [...((ev.clipboardData || {}).files || [])]; if (l.length && !/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) { ev.preventDefault(); if (estBanque() || estOrdi()) va("tous"); depose(l.map(f => duFichier(/^image\.\w+$/.test(f.name) ? new File([f], "Image collée." + M.extDe(f.name), { type: f.type }) : f))); } });
     L.addEventListener("scroll", () => { clearTimeout(L.__t); L.__t = setTimeout(pres, 80); }, { passive: true });
-    R.addEventListener("error", ev => { const e = ev.target; if (e.tagName !== "IMG" || !e.closest(".xp-v")) return; const t = e.closest(".xp-t"), o = t && connus.get(t.dataset.cl); if (o && o.r) { B.items = B.items.filter(x => x !== o.r); t.remove(); vus.set(L, releve()); peintPied(); } else e.parentNode.innerHTML = ic("image"); }, true);      // une vignette qui ne vient pas
+    R.addEventListener("error", ev => { const e = ev.target, s = e.dataset && e.dataset.sinon; if (s) { delete e.dataset.sinon; e.src = s; return; } if (e.tagName !== "IMG" || !e.closest(".xp-v")) return; const t = e.closest(".xp-t"), o = t && connus.get(t.dataset.cl); if (o && o.r) { B.items = B.items.filter(x => x !== o.r); t.remove(); vus.set(L, releve()); peintPied(); } else e.parentNode.innerHTML = ic("image"); }, true);      // une vignette qui ne vient pas
     /* la vidéo d'une tuile se lance sous la souris */
     let film = 0; const sansFilm = () => { clearTimeout(film); qa(".xp-t video").forEach(v => v.remove()); };
     L.addEventListener("mouseover", ev => { const t = ev.target.closest(".xp-t"); if (!t || t.contains(ev.relatedTarget)) return; sansFilm(); const o = connus.get(t.dataset.cl), u = o && (o.r && o.r.sorte === "video" ? o.r.survol || o.r.film : o.m && o.m.sorte === "video" ? o.m.url : ""); if (!u) return; film = setTimeout(() => { const v = D.createElement("video"); Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, src: u }); v.setAttribute("muted", ""); t.querySelector(".xp-v").appendChild(v); }, 350); });
