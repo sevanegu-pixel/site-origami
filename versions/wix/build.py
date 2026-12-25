@@ -16,7 +16,7 @@ from content import SITE, SHOWS, ARTISTS, HISTORY, COMMITTEE, COLLABS, SUPPORTER
 from medias import photo, video
 DIST = os.path.join(HERE, "dist")
 E = html.escape
-FONTS = "https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=Barlow:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,200;1,300;1,400&family=Bodoni+Moda:ital,wght@0,400;1,400&family=Chelsea+Market&family=Inknut+Antiqua:wght@400&display=swap"
+FONTS = "https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=Archivo+Black&family=Barlow:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,200;1,300;1,400&family=Bodoni+Moda:ital,wght@0,400;1,400&family=Chelsea+Market&family=Inknut+Antiqua:wght@400;700&family=Inspiration&family=Josefin+Slab:ital,wght@0,400;0,700;1,400&family=Jost:ital,wght@0,400;1,300&display=swap"
 LOGO_SRC = "logo.svg"  # logo original (vectoriel), remplacé par une data: URI dans l'aperçu
 
 
@@ -75,8 +75,8 @@ def header(active):
 </div></header>"""
 
 
-FB_ICON = '<svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r="16.5" fill="#fff"/><path d="M18.2 26v-8.2h2.8l.4-3.2h-3.2v-2c0-.9.3-1.6 1.6-1.6h1.7V8.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H12v3.2h2.8V26h3.4z" fill="#000"/></svg>'
-IG_ICON = '<svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r="16.5" fill="#fff"/><rect x="9.5" y="9.5" width="14" height="14" rx="4" fill="none" stroke="#000" stroke-width="1.8"/><circle cx="16.5" cy="16.5" r="3.4" fill="none" stroke="#000" stroke-width="1.8"/><circle cx="20.6" cy="12.4" r="1" fill="#000"/></svg>'
+FB_ICON = '<svg viewBox="0 0 33 33" aria-hidden="true"><rect width="33" height="33" rx="1.5" fill="#3B5998"/><path d="M22.9 33V20.5h4.1l.6-4.8h-4.7v-3.1c0-1.4.4-2.3 2.4-2.3h2.5V6c-.4-.1-1.9-.2-3.7-.2-3.6 0-6.1 2.2-6.1 6.300v3.600h-4.100v4.800h4.100V33z" fill="#fff"/></svg>'
+IG_ICON = '<svg viewBox="0 0 33 33" aria-hidden="true"><defs><radialGradient id="igg" gradientUnits="userSpaceOnUse" cx="9" cy="35" r="46"><stop offset="0" stop-color="#fdf497"/><stop offset=".1" stop-color="#fdd66b"/><stop offset=".4" stop-color="#fd5949"/><stop offset=".62" stop-color="#d6249f"/><stop offset=".95" stop-color="#5b51d8"/></radialGradient></defs><rect x="2.1" y="2.1" width="28.8" height="28.8" rx="8.4" fill="none" stroke="url(#igg)" stroke-width="3.3"/><circle cx="16.5" cy="16.5" r="6.2" fill="none" stroke="url(#igg)" stroke-width="3.1"/><circle cx="24.3" cy="8.8" r="1.9" fill="url(#igg)"/></svg>'
 
 
 def footer():
@@ -232,10 +232,10 @@ IMG_POS = {"4d47d3_b5c9b051db074f408045866ec1342e33~mv2.jpg": "0% 50%",
            "4d47d3_110859d8bd9a4be3b6473e6fdfdaedb6~mv2.jpg": "50% 100%"}
 
 
-def media(m, alt, w=900):
+def media(m, alt, w=900, eager=False):
     """Photo, ou vidéo en boucle si m = "vid:ID|poster|position" (vidéos de la compagnie hébergées chez Wix)."""
     if not m.startswith("vid:"):
-        out = pic(m, alt, w)
+        out = pic(m, alt, w, eager)
         if m in IMG_POS:  # cadrage repris de l'original
             out = out.replace("<img ", f'<img style="object-position:{IMG_POS[m]}" ', 1)
         return out
@@ -292,9 +292,9 @@ def page_index():
         bdv = "".join(dv(k, c, h, o) for k, c, h, o in B["dvs"])
         side = ""
         if B["left"]:
-            m, x, w = B["left"]; side += f'<div class="h-img" style="--x:{x};--w:{w}">{media(m, sh["title"], 900)}</div>'
+            m, x, w = B["left"]; side += f'<div class="h-img" style="--x:{x};--w:{w}">{media(m, sh["title"], 900, eager=True)}</div>'
         if B["right"]:
-            m, x, w = B["right"]; side += f'<div class="h-img" style="--x:{x};--w:{w}">{media(m, sh["title"], 900)}</div>'
+            m, x, w = B["right"]; side += f'<div class="h-img" style="--x:{x};--w:{w}">{media(m, sh["title"], 900, eager=True)}</div>'
         tag = f'<span class="h-tag" style="--x:{B["tag"][0]};--w:{B["tag"][1]}">{E(B["tag"][2])}</span>' if B["tag"] else ""
         paras = "".join(f"<p>{p}</p>" for p in B["paras"])
         pill = ""
@@ -305,14 +305,14 @@ def page_index():
         out += f"""<section class="h-block" style="--sh:{B['h']}"><span class="h-block-bg" aria-hidden="true">{bgvid(BG_BLOCK)}</span>{bdv}<div class="stage">{side}{tag}
 <div class="h-txt" style="--x:{B['tx']};--w:{B['tw']};--y:{B['ty']}"><h3 style="--fs:{B['subsize']}">{E(B['sub'])}</h3><p class="h-by">{E(B['by'])}</p>{paras}{pill}</div></div></section>"""
         wm, wh, wdv = B["wide"]
-        out += f'<section class="h-wide" style="--sh:{wh}"><div class="h-wide-img">{media(wm, sh["title"], 1920)}</div>{"".join(dv(k, c, h, o, sf) for k, c, h, o, sf in wdv)}</section>'
+        out += f'<section class="h-wide" style="--sh:{wh}"><div class="h-wide-img">{media(wm, sh["title"], 1920, eager=True)}</div>{"".join(dv(k, c, h, o, sf) for k, c, h, o, sf in wdv)}</section>'
         if B["gal"]:
             gh, gids, gx, gb = B["gal"]
             out += f"""<section class="h-gal" style="--sh:{gh}"><span class="h-gal-bg" aria-hidden="true">{bgvid(BG_BLOCK)}</span>{dv("tl", "#000000", 20, 1)}{dv("br", "#000000", gb, 1)}
 <div class="h-gal-wrap"><button class="g-arrow prev" type="button" aria-label="Photos précédentes">‹</button><div class="h-gal-track" style="--gx:{gx}">{gal_track(gids, sh['title'])}</div><button class="g-arrow next" type="button" aria-label="Photos suivantes">›</button></div></section>"""
         if B["star_op"] is not None:
             out += f'<section class="h-starband">{dv("bl", "#ED11FF", 76, B["star_op"])}<div class="stage">{STAR_O}</div></section>'
-    out += f"""<section class="h-end"><div class="h-end-img">{pic('4d47d3_67251316a3a54dba9197de01d6a0f823~mv2.jpg', 'Le Cabaret Origamique', 1920)}</div>{dv("br", "#202020", 53, 1)}
+    out += f"""<section class="h-end"><div class="h-end-img">{pic('4d47d3_67251316a3a54dba9197de01d6a0f823~mv2.jpg', 'Le Cabaret Origamique', 1920, eager=True)}</div>{dv("br", "#202020", 53, 1)}
 <div class="stage"><a class="h-end-box" href="caborigamique.html"><span class="s1">Spectacle en rue</span><span class="s2">Le Cabaret Origamique</span></a></div></section>"""
     return f'<main class="home">{out}</main>'
 
@@ -363,6 +363,8 @@ def page_show(s):
         return page_seum(s)
     if s["slug"] == "la-petite-fille-dans-la-poubelle":
         return page_lpfdlp(s)
+    if s["slug"] in WX_PAGES:
+        return WX_PAGES[s["slug"]](s)
     body = "".join(f"<p>{p}</p>" for p in s["body"])
     meta = "".join(f"<span>{E(m)}</span>" for m in meta_list(s))
     sub = f'<p class="subtitle">{E(s["subtitle"])}</p>' if s.get("subtitle") else ""
@@ -430,6 +432,269 @@ def page_lpfdlp(s):
 {gal}
 <section class="lp-dates"><div class="stage"><h2>Dates</h2><ul class="lp-list">{rows}</ul></div>{dv("br", "#202020", 400, 1)}</section>
 </main>"""
+
+
+# ---------------------------------------------------------------- pages calquées sur le Wix
+# Mesures relevées sur www.compagnieorigami.com dans une fenêtre de 1647 px (colonne de 980 px, de x = 334 à 1314).
+# x = position à l'écran sur le Wix ; y = distance depuis le haut de la section.
+WX0 = 191.5  # décalage entre la fenêtre de 1647 px du relevé et la scène de 1265 px
+
+
+def wx_bg(m, pos="50% 50%", eager=False):
+    """Fond d'une bande : l'image reste fixe à l'écran et la bande passe devant, comme sur le Wix."""
+    if m.startswith("vid:"):
+        vid, poster = m[4:].split("|")
+        inner = (f'<video autoplay muted loop playsinline preload="metadata" poster="{img(poster, 1800)}" aria-hidden="true">'
+                 f'<source src="{video(vid)}" type="video/mp4"></video>')
+    else:
+        inner = pic(m, "", 1920, eager=eager)
+    return f'<div class="wx-bg" style="--pos:{pos}">{inner}</div>'
+
+
+def wx_at(x, y, w, inner, cls="", tag="div", fs=None, lh=None, st="", attrs=""):
+    v = f"--x:{x - WX0:g};--y:{y:g};--w:{w:g}" + (f";--fs:{fs:g}" if fs else "") + (f";--lh:{lh:g}" if lh else "") + (";" + st if st else "")
+    return f'<{tag} class="wx-at {cls}" style="{v}"{attrs}>{inner}</{tag}>'
+
+
+def wx_black(x, y, w, inner, fs, lh, tag="p", st=""):
+    return wx_at(x, y, w, inner, "wx-t wx-black", tag, fs, lh, st)
+
+
+def wx_hero(h, m, pos, boxes, cls=""):
+    return f'<section class="wx-hero wx-fix {cls}" style="--sh:{h}">{wx_bg(m, pos, eager=True)}<div class="stage">{boxes}</div></section>'
+
+
+def wx_photo(h, m, pos="50% 50%"):
+    return f'<section class="wx-photo wx-fix" style="--sh:{h}">{wx_bg(m, pos)}</section>'
+
+
+def wx_strip(color, top, bottom, inner, cls, fs, lh):
+    return (f'<section class="wx-strip" style="--bg:{color};--pt:{top};--pb:{bottom}"><div class="stage">'
+            f'<div class="wx-col wx-txt {cls}" style="--fs:{fs:g};--lh:{lh:g}">{inner}</div></div></section>')
+
+
+def wx_links(h, m, pos, title_y, btns, title_x=599):
+    """btns : (x, y, largeur, libellé, lien, « btn » rectangle violet ou « pill » pilule rose)"""
+    b = "".join(wx_at(x, y, w, E(l), f"wx-{k}", "a", attrs=f' href="{u}"' + (' rel="noopener"' if u.startswith("http") else ""))
+                for x, y, w, l, u, k in btns)
+    return (f'<section class="wx-links wx-fix" style="--sh:{h}">{wx_bg(m, pos)}<div class="stage">'
+            f'{wx_at(title_x, title_y, 450, "Liens", "wx-liens", "h2")}{b}</div></section>')
+
+
+def wx_dates(s, big=True, title=True, bg="#110633", tri=True):
+    rows = "".join(f'<li><span class="wx-d">{E(label)}</span><span class="wx-p">{E(place)}</span><span class="wx-s">{E(s["title"])}</span></li>'
+                   for iso, label, place in sorted(s["dates"], key=lambda d: d[0], reverse=True))
+    cls = ("" if big else " small") + ("" if title else " notitle")
+    return (f'<section class="wx-dates{cls}" style="--bg:{bg}"><div class="stage">{"<h2>Dates</h2>" if title else ""}'
+            f'<ul class="wx-list">{rows}</ul></div>{dv("br", "#202020", 400, 1) if tri else ""}</section>')
+
+
+def ps(*paras):
+    return "".join(f"<p>{p}</p>" for p in paras)
+
+
+def page_cupd(s):
+    """« Comme un point désarticulé »"""
+    b = s["body"]
+    return f"""<main class="wx">
+{wx_hero(766, s["hero"], "50% 100%",
+         wx_black(887, 34, 383, 'Comme un<br class="wx-br"> point<br class="wx-br"> désarticulé', 45, 63, "h1", "color:#202020;text-align:right;letter-spacing:normal")
+         + wx_at(1004, 237, 310, E(HOME_TAG["commeunpoint"]), "wx-tag", "p"), "light")}
+<section class="wx-band"><p style="--fs:20">Spectacle de rue tout public</p><p style="--fs:20">Cirque - Théâtre - 45 minutes - Tout public</p><p style="--fs:19">{E(s["by"])}</p></section>
+{wx_strip("#324158", 18, 15, ps(b[0].replace(" par Ella", ' par <br class="wx-br">Ella')), "wx-arial center", 16, 22.4)}
+{wx_photo(360, "4d47d3_5cdf0d14077a4961b01f991d5ed284b2~mv2.jpg")}
+{wx_strip("#324158", 23, 24, ps(*b[1:]), "wx-arial justify", 16, 22.4)}
+{wx_links(308, "4d47d3_110859d8bd9a4be3b6473e6fdfdaedb6~mv2.jpg", "50% 50%", 62, [(732, 184, 183, l, u, "btn") for l, u in s["links"][:1]])}
+{wx_dates(s)}
+</main>"""
+
+
+def page_edmd(s):
+    """« L'Équilibre de mon déséquilibre »"""
+    b = s["body"]
+    btns = [(732, 213, 183, "Dossier", u, "btn") for l, u in s["links"][:1]]
+    return f"""<main class="wx">
+{wx_hero(683, s["hero"], "50% 0%",
+         wx_black(386, 51, 875, f'L\'Équilibre De Mon Déséquilibre<br><span class="wx-sub">{E(s["subtitle"])}</span>', 41, 49.2, "h1")
+         + wx_black(526, 559, 595, "Par Ella Beerli", 28, 33.6)
+         + wx_black(526, 618, 595, "Equilibrisme - Cirque intimiste - Tout public", 20, 24))}
+{wx_strip("#281467", 39, 37, f"<p><strong>{b[0]}</strong></p><p>{b[1]}</p>", "wx-slab", 21, 30.8)}
+{wx_photo(354, "4d47d3_79f5ee7ede604fd7bb3959e7148de3a8~mv2.jpg", "50% 100%")}
+{wx_strip("#281467", 31, 31, f'<p>{b[2]}</p><p class="wx-note">{b[3]}</p>', "wx-slab", 22, 30.8)}
+{wx_links(308, "4d47d3_1ebc7333493b478e8e729ab088fd639f~mv2.jpg", "50% 50%", 62, btns)}
+{wx_dates(s, big=False, title=False, bg="#202020", tri=False)}
+</main>"""
+
+
+def page_cabaret(s):
+    """« Le Cabaret Origamique »"""
+    vid = "vid:4d47d3_15e461de7cd64c0d960b2db55be1136c|4d47d3_15e461de7cd64c0d960b2db55be1136cf000.jpg"
+    txt = ("<p>Que dire de plus que “Formule Adaptable”</p>"
+           "<p><strong>Un souffle de cirque, un grain de folie</strong></p>"
+           "<p>Le Cabaret Origamique, c’est un cabaret de rue… et d’ailleurs. Un moment suspendu, un assemblage délicat de numéros aux couleurs variées, comme un origami vivant déployé sous vos yeux. Dans cet univers drôle et burlesque, les artistes partagent leurs petites histoires de scène, tissent des liens entre prouesse et poésie : jongleries, danses virevoltantes, acrobaties au sol et aériennes… et bien d'autres surprises encore.</p>"
+           "<p><strong>Modulable et caméléon</strong></p>"
+           "<p>Ce cabaret s’adapte à tous les lieux, de la petite place de village au grand espace en plein air, et à tous les publics : enfants émerveillés l’après-midi, spectateurs curieux et complices lors d’un cabaret de soirée.</p>"
+           "<p>C’est un cirque vivant, joyeux, généreux. Un moment de rencontre, d’énergie et de rires, où l’art circassien se dévoile sous toutes ses formes.</p>")
+    btns = [(652, 146, 252, "Infos technique et tarifs", u, "pill") for l, u in s["links"][:1]]
+    return f"""<main class="wx">
+{wx_hero(514, vid, "50% 50%",
+         wx_black(386, 51, 875, E(s["title"]), 60, 72, "h1")
+         + wx_black(526, 468, 595, "Cirque - Tout public", 20, 24))}
+{wx_strip("#281467", 38, 38, txt, "wx-barlow justify", 17, 23.8)}
+{wx_links(423, "4d47d3_cca3cf8dbad340fe92529cd9b9e00595~mv2.jpg", "50% 50%", 41, btns, title_x=553)}
+</main>"""
+
+
+def page_vouivre(s):
+    """« La Vouivre » : l'affiche du spectacle sert de fond aux trois bandes (haut, milieu, bas)."""
+    affiche = "4d47d3_fd2ff304786e4225984f074f846ee05f~mv2.jpg"
+    b = s["body"]
+    left = ('<span class="s20">Avec</span>Kaly Lemieux<br>Laura Perez<br>Fernando Isola<br>Ella Beerli<br>Sévane Gurunlian<br>'
+            '<br><span class="s22">Regard extérieur</span>Mathieu Fernandez-V')
+    right = ('<span class="s22">Marionnette de la Vouivre</span>Christophe Kiss<br>Michel Québatte<br>Samantha Kiss<br>'
+             '<br><span class="s22">Création musicale</span>Sévane Gurunlian')
+    news = f"""<section class="wx-news" style="--sh:764"><span class="h-block-bg" aria-hidden="true">{bgvid(BG_BLOCK)}</span><div class="stage">
+{wx_at(410, 30, 827, "Newsletter", "wx-open", "h2", 68, 95.2)}<span class="wx-at wx-rule" style="--x:{733 - WX0:g};--y:144;--w:180" aria-hidden="true"></span>
+{wx_at(595, 190, 457, "Nous donnons de temps en temps des infos sur nos avancées, nouvelles dates et créations.<br>Cette newsletter qui n'arrive pas tous les deux jours, promis, permet de garder l'œil ouvert sur nos travaux.", "wx-t wx-slab center", "p", 23, 32.2)}
+<form class="wx-at wx-nform" name="newsletter" method="POST" data-netlify="true" netlify-honeypot="bot-field" style="--x:{546 - WX0:g};--y:413;--w:555">
+<h3>S'abonner</h3><input type="hidden" name="form-name" value="newsletter"><p hidden><label>Ne pas remplir <input name="bot-field"></label></p>
+<label class="sr" for="n-prenom">Prénom</label><input id="n-prenom" name="prénom" placeholder="Prénom" autocomplete="given-name">
+<label class="sr" for="n-email">E-mail</label><input id="n-email" type="email" name="email" placeholder="E-mail" required autocomplete="email">
+<button type="submit">Envoyer</button><p class="form-note" hidden></p></form>
+</div></section>"""
+    return f"""<main class="wx">
+{wx_hero(594, affiche, "50% 0%",
+         '<h1 class="sr">La Vouivre</h1>'
+         + wx_black(938, 529, 595, "Cirque - Théâtre physique - Marionnette<br>45 minutes - Tout public", 20, 24, st="color:#000"), "light")}
+<section class="wx-strip wx-cast" style="--bg:#324158;--sh:421"><div class="stage">
+{wx_at(334, 30, 346, left, "wx-t wx-black wx-names", "p", 28, 33.6)}
+{wx_at(1017, 30, 297, right, "wx-t wx-black wx-names", "p", 28, 33.6)}
+{wx_black(461, 360, 725, "En remerciant également :<br>Nicolas Parraguez Castro, Elvis Pesto, Satya Apert, Lilas Morin, Céline, Bhör", 15, 18)}
+</div></section>
+{wx_photo(360, affiche, "50% 50%")}
+{wx_strip("#324158", 31, 23, f'<p class="tight">{E(s["quote"])}</p><p>{b[0]}</p><p>{b[1]}</p>', "wx-slab center", 23, 32.2)}
+{wx_photo(308, affiche, "50% 100%")}
+{news}
+</main>"""
+
+
+def page_contes(s):
+    """« Le Petit Cirque des contes »"""
+    b = s["body"]
+    fiche = "https://drive.google.com/file/d/1kvYrO9AMpVJjPqmvitutZMuZZi_xF3DZ/view?usp=sharing"  # « Le Petit Cirque des contes - Fiche Technique rue.pdf »
+    return f"""<main class="wx">
+{wx_hero(836, s["hero"], "50% 100%",
+         wx_at(334, 51, 980, E(s["title"]), "wx-t wx-inknut", "h1", 61, 85.4)
+         + wx_black(526, 582, 595, "Avec Kaly Lemieux, Eli Podrome,<br>Ella Beerli, Sévane Gurunlian", 28, 33.6)
+         + wx_black(526, 693, 595, "Cirque - Théâtre - 45 minutes - Tout public", 20, 24)
+         + wx_black(526, 739, 595, "Spectacle de rue dès 2 ans", 20, 24))}
+{wx_strip("#324158", 39, 37, f"<p><strong>{b[0]}</strong></p><p>{b[1]}</p>", "wx-slab", 22, 30.8)}
+{wx_photo(360, "4d47d3_428459a0011f40d3ab3721547c5ed8ad~mv2.jpg")}
+{wx_strip("#324158", 31, 32, f'<p>“ {E(s["quote"])} “</p><p>{b[2]}</p>', "wx-slab", 22, 30.8)}
+{wx_links(308, "4d47d3_50ee313b0f6f49d9a1896610f6e39b31~mv2.jpg", "50% 50%", 62, [(920, 207, 183, "Fiche technique", fiche, "btn")])}
+{wx_dates(s)}
+</main>"""
+
+
+WX_PAGES = {"commeunpoint": page_cupd, "edmd": page_edmd, "caborigamique": page_cabaret,
+            "la-vouivre": page_vouivre, "lepetitcirquedescontes": page_contes}
+
+
+CT_STAR = "M176.842 0l54.634 110.714 122.208 17.77-88.432 86.194 20.877 121.692-109.287-57.449L67.535 336.37l20.876-121.692L0 128.484l122.189-17.77L176.842 0z"
+
+
+def page_contact():
+    """Page Contact, calquée sur l'originale : formulaire dans un grand cercle, deux étoiles."""
+    def star(x, y, w):
+        return (f'<svg class="wx-at ct-star" style="--x:{x - WX0:g};--y:{y};--w:{w}" viewBox="0 0 353.7 336.4" aria-hidden="true">'
+                f'<path fill="#ECECEC" d="{CT_STAR}"/></svg>')
+    addr = "<br>".join(E(a) for a in SITE["address"])
+    mail = SITE["email"]
+    return f"""<main class="wx ct">
+<section class="ct-sec" style="--sh:1047"><span class="wx-vbg" aria-hidden="true">{bgvid(BG_BLOCK)}</span><div class="stage">
+{star(126, 42, 151)}{star(1359, 824, 105)}
+<div class="wx-at ct-circle" style="--x:{383 - WX0:g};--y:119;--w:881" aria-hidden="true"></div>
+<a class="wx-at ct-logo" href="index.html" style="--x:{569 - WX0:g};--y:195;--w:456"><img src="{LOGO_SRC}" alt="Compagnie Origami" width="456" height="82"></a>
+{wx_at(672, 276, 320, "Nous contacter", "ct-title", "h1")}
+<form class="ct-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+<input type="hidden" name="form-name" value="contact"><p hidden><label>Ne pas remplir <input name="bot-field"></label></p>
+{wx_at(502, 364, 387, "E-mail *", "ct-lab", "label", attrs=' for="c-email"')}
+<input class="wx-at ct-in" style="--x:{502 - WX0:g};--y:382;--w:387" id="c-email" type="email" name="email" required autocomplete="email" placeholder="Votre adresse e-mail...">
+{wx_at(502, 446, 643, "Rédigez un message", "ct-lab", "label", attrs=' for="c-msg"')}
+<textarea class="wx-at ct-in ct-msg" style="--x:{502 - WX0:g};--y:464;--w:643" id="c-msg" name="message" required placeholder="Rédigez votre message ici..."></textarea>
+<button class="wx-at ct-send" style="--x:{998 - WX0:g};--y:655;--w:147" type="submit">Envoyer</button>
+<p class="wx-at form-note ct-note" style="--x:{502 - WX0:g};--y:652;--w:480" hidden></p></form>
+{wx_at(559, 702, 250, addr, "ct-txt", "p")}
+{wx_at(872, 701, 290, f'<a href="mailto:{mail}">{mail}</a><br><br>Contact permanent :<br>{E(SITE["phone_name"])} : <span class="sel">{E(SITE["phone"])}</span>', "ct-txt", "p")}
+<ul class="wx-at ct-social" style="--x:{791 - WX0:g};--y:875;--w:81"><li><a href="{SITE['facebook']}" rel="noopener" aria-label="Facebook">{FB_ICON}</a></li><li><a href="{SITE['instagram']}" rel="noopener" aria-label="Instagram">{IG_ICON}</a></li></ul>
+</div></section></main>"""
+
+
+def _a(name, url):
+    return f'<a href="{url}" rel="noopener">{E(name)}</a>' if url else E(name)
+
+
+def page_collabs():
+    """Page Collaborations, calquée sur l'originale : titre encadré, grande carte blanche à vagues lavande, deux colonnes."""
+    C = dict((n, u) for _, items in COLLABS for n, u, _ in items)
+    S = dict(SUPPORTERS)
+    d = lambda mid, x, y, w: f'<span class="co-draw" style="--x:{x - WX0:g};--y:{y};--w:{w}" aria-hidden="true">{pic(mid, "", 400)}</span>'
+    def blk(title, body, mh=0, extra=""):
+        return f'<div class="co-blk" style="--mh:{mh}">{extra}<h2>{title}</h2>{body}</div>'
+    it = lambda name, url, kind, merci: f'<p>{_a(name, url)}{(" - " + kind) if kind else ""}<br>{merci}</p>'
+    ul = lambda *li: "<ul>" + "".join(f"<li>{x}</li>" for x in li) + "</ul>"
+    articule = _a("Cie L'Articule", C["Cie L'Articule"])
+    left = (
+        blk("Des écoles de cirque",
+            it("Le Théâtre-Cirqule", C["Le Théâtre-Cirqule"], "école de cirque de Genève", "Merci pour le soutien et l'accueil en résidence.")
+            + it("Cirquenbulle Genève", C["Cirquenbulle Genève"], "", "Merci pour le soutien en diffusion à Genève."), 235)
+        + blk("Des espaces qui ouvrent leurs portes",
+              it("Le Théâtricul", C["Le Théâtricul"], "<em>Petit théâtre insolite à Chêne-Bourg</em>", "Merci pour le soutien et l'accueil en résidence et l'accueil de spectacle.")
+              + it("Les ZartiCirque", C["Les ZartiCirque"], "<em>école de Cirque de Sainte-Croix</em>", "Merci pour l'accueil en résidence du spectacle Comme un point désarticulé.")
+              + it("La Ferme de L'Amarante", C["La Ferme de l'Amarante"], "<em>Ferme maraîchère bio</em>", "Merci pour l'accueil en résidence et les six premières de La Petite Fille dans la poubelle.")
+              + it("Analya Création", C["Analya Création"], "<em>Le Manège de Colombier</em>", "Merci pour l'accueil en résidence du spectacle La Vouivre.")
+              + "<p>(...)</p>", 433,
+              d(PARTNER_LOGOS[3], 706, 755, 152))
+        + blk("Des artistes lors des spectacles et créations",
+              "<p>Comme un point désarticulé</p>" + ul("<em>Ella Beerli &amp; Julie Levrat</em>")
+              + "<p>La Petite Fille dans la poubelle</p>" + ul("<em>Ella Beerli &amp; Sévane Gurunlian (Regard extérieur : Nico Fernandez-V, Delphine Combes, Lilas Morin)</em>")
+              + "<p>Le Petit Cirque des contes</p>" + ul("<em>Kaly Lemieux, Fernando Isola, Eli Martin, Mathieu Fernandez-V., Nicolas Parraguez Castro, Ella Beerli et Sévane Gurunlian.</em>")
+              + "<p>Le Cabaret Origamique</p>" + ul("<em>Teddy Marguerat, Anouk Simon, Fernando Isola, Nicolas Parraguez Castro, Julie Levrat et Cristobal Bascur.</em>")
+              + "<p>La Vouivre</p>" + ul("<em>Kaly Lemieux, Fernando Isola, Laura Perez, Sévane Gurunlian et Ella Beerli. (Regard extérieur : Mathieu Fernandez-V)</em>")
+              + "<p>OUPS, j'ai percuté une vache !</p>" + ul("<em>Solo de Sévane Gurunlian (regard extérieur : Nico Fernandez-V, Théo Rossier) (Avec la voix de Maya Bringhen)</em>")
+              + "<p>L'Équilibre de mon déséquilibre</p>" + ul("<em>Solo de Ella Beerli</em>")))
+    right = (
+        blk("Des organisations amies",
+            it("Le Festival L'Escalier", C["Festival L'Escalier"], "<em>Festival d'arts émergents</em>", "Merci pour l'accueil des spectacles, et tous les bons moments passés.")
+            + it("Point d'interrogation", C["Point d'interrogation"], "<em>Organisateurs et facilitateurs</em>", "Merci pour tout l'accueil lors de leurs évènements, Cabarepics, La Petite Fille dans la poubelle..."), 235,
+            d(PARTNER_LOGOS[0], 1095, 34, 174))
+        + blk("Des artistes avec qui nous collaborons",
+              it("Aline Zandona - Photographie", C["Aline Zandona – Photographie"], "", "C'est elle qui a réalisé une grande partie des photographies pour nos spectacles. Outre la mise en image des spectacles, elle a également réalisé ces œuvres photographiques avec des artistes de la compagnie.")
+              + it("Samuel Goldstein - Muss Illustration", C["Samuel Goldstein – Muss Illustration"], "", "C'est lui qui a dessiné les multiples illustrations du spectacle La Petite Fille dans la Poubelle.")
+              + "<p>Des musiciens ! Pour certaines de nos créations la musique a été composée en collaboration avec des musiciens extérieurs, les voici :</p>"
+              + "<p>La Petite Fille dans la poubelle</p>" + ul(_a("Théo Fornerone - Jahmo", C["Théo Fornerone – Jahmo"]), "Maya Beerli")
+              + "<p>La Vouivre</p>" + ul("Satya Apert De Sela", "Lilas Morin", "Elvis Pesto"), 604,
+              d(PARTNER_LOGOS[1], 1083, 860, 180))
+        + blk("Des projets",
+              f'<p>{_a("Cie Non Sin Tri", C["Cie Non Sin Tri – Ça-Turne"])} -<br>{_a("Spectacle Ça-Turne", C["Cie Non Sin Tri – Ça-Turne"])}<br><em>Un collectif de portés en monocycle, Sévane en fait partie, sortie du projet en novembre 2025.</em></p>'
+              f'<p>{articule}<br>Spectacle Comme suspendu et PV-2.<br><em>Des spectacles théâtre et marionnettes,<br>Ella en fait partie.</em></p>', 276)
+        + '<div class="co-blk co-sup"><h2 class="co-big">Nous ont soutenu :</h2>'
+        + d(PARTNER_LOGOS[2], 1116, 1324, 185)
+        + "<p>" + "<br>".join(_a(n, u) + (f" - <em>{k}</em>" if k else "") for n, u, k in [
+            ("La commune d'Anières", S["Commune d'Anières"], ""),
+            ("La commune de Chêne-Bourg", S["Commune de Chêne-Bourg"], ""),
+            ("La SSA société Suisse des Auteurs", S["SSA – Société Suisse des Auteurs"], ""),
+            ("ProCirque", S["ProCirque"], ""),
+            ("La FARS", S["FARS – Fédération des arts de la rue suisses"], "Fédération des arts de rue Suisse"),
+            ("Les SIG", S["SIG – Services industriels de Genève"], "Services industriels de Genève")]) + "</p></div>")
+    return f"""<main class="qui co">
+<section class="q-title co-top"><span class="h-hero-bg" aria-hidden="true"></span>{shape("br", "#281467", 90, 1, wave=False)}
+<div class="stage"><div class="q-frame co-frame"><h1>Collaborations</h1><span class="q-vline" aria-hidden="true"></span>
+<p class="q-intro">Nous tenons à remercier ici un maximum de personnes et d’organisations qui rendent nos projets possibles. Cela inclut également nos amis qui partagent nos aventures artistiques. Il est difficile de tous les nommer, mais nous souhaitons aussi saluer les petites mains, celles et ceux qui apportent leur magie, déplacent du matériel, montent les décors et participent à rendre nos projets vivants.</p></div></div></section>
+<section class="q-body co-body"><span class="h-hero-bg" aria-hidden="true"></span>{shape("tl", "#9781FF", 86, .26, wave=False)}
+<div class="co-card">{shape("tr", "#9781FF", 304, .15)}{shape("bl", "#9781FF", 142, .21)}
+<div class="co-in"><p class="co-big co-merci">Merci à vous :</p>
+<div class="co-colL">{left}</div><div class="co-colR">{right}</div></div></div></section></main>"""
 
 
 def page_agenda():
@@ -615,49 +880,6 @@ def page_souvenir(d):
 <div><h2>Contact</h2><p>Pour toute question : <span class="sel">{SITE['email']}</span> · <span class="sel">{SITE['phone']}</span></p></div>
 </div></section>{gal}
 <section class="bg-grey band dates-sec"><div class="wrap narrow"><h2>{E(d['dates_title'])}</h2>{dates}</div></section></main>"""
-
-
-def page_collabs():
-    groups = ""
-    for gi, (title, items) in enumerate(COLLABS):
-        li = "".join(f"""<li><h3>{('<a href="' + u + '" rel="noopener">' + E(n) + '</a>') if u else E(n)}</h3><p>{E(t)}</p></li>""" for n, u, t in items)
-        deco = f'<span class="c-deco" aria-hidden="true">{pic(PARTNER_LOGOS[gi], "", 400)}</span>' if gi < len(PARTNER_LOGOS) else ""
-        groups += f'<div class="c-group{" has-deco" if deco else ""}">{deco}<h2>{E(title)}</h2><ul class="c-list">{li}</ul></div>'
-    crew = "".join(f"<li><strong>{E(s['title'])}</strong><span class='muted'>{E(s['credits'])}</span></li>" for s in SHOWS)
-    sup = "".join(f'<li><a href="{u}" rel="noopener">{E(n)}</a></li>' for n, u in SUPPORTERS)
-    return f"""<main><section class="bg-hero page-top"><span class="fx" aria-hidden="true"></span><div class="wrap"><div class="frame title-frame">
-<h1 class="t-serif">Collaborations</h1>
-<p class="intro">Nous tenons à remercier ici un maximum de personnes et d'organisations qui rendent nos projets possibles, nos amis qui partagent nos aventures artistiques, et les petites mains qui apportent leur magie, déplacent du matériel, montent les décors et rendent nos projets vivants.</p></div></div></section>
-{STAR}
-<section class="band"><div class="wrap"><h2 class="sec-title">Merci à vous :</h2>{groups}</div></section>
-<section class="bg-violet slant-both"><div class="wrap"><h2 class="sec-title">Nous ont soutenus</h2><ul class="supporters">{sup}</ul></div></section>
-<section class="band"><div class="wrap narrow"><h2 class="sec-title">Des artistes lors des spectacles et créations</h2><ul class="crew">{crew}</ul></div></section></main>"""
-
-
-def page_contact():
-    addr = "<br>".join(E(a) for a in SITE["address"])
-    opts = "".join(f"<option>{E(s['title'])}</option>" for s in SHOWS if s["status"] != "Répertoire")
-    return f"""<main class="bg-blue"><section class="band"><div class="wrap contact-grid">
-<div class="contact-info"><img class="contact-logo" src="{LOGO_SRC}" alt="Compagnie Origami" width="313" height="56">
-<h1 class="t-serif">Nous contacter</h1>
-<p style="margin-top:1rem">{addr}</p>
-<h2>E-mail</h2><p class="sel">{SITE['email']}</p><button class="copy" type="button" data-copy="{SITE['email']}">Copier l'adresse</button>
-<h2>Contact permanent</h2><p>{SITE['phone_name']} : <span class="sel">{SITE['phone']}</span></p>
-<h2>Nous suivre</h2><p><a href="{SITE['facebook']}" rel="noopener">Facebook</a> · <a href="{SITE['instagram']}" rel="noopener">Instagram</a></p></div>
-<form class="contact-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-<h2>Rédigez un message</h2>
-<input type="hidden" name="form-name" value="contact"><p hidden><label>Ne pas remplir <input name="bot-field"></label></p>
-<div class="field"><label for="c-name">Nom</label><input id="c-name" name="nom" required autocomplete="name"></div>
-<div class="field"><label for="c-email">E-mail</label><input id="c-email" type="email" name="email" required autocomplete="email"></div>
-<div class="field"><label for="c-show">Spectacle concerné – facultatif</label><select id="c-show" name="spectacle"><option value="">—</option>{opts}<option>Autre</option></select></div>
-<div class="field"><label for="c-msg">Message</label><textarea id="c-msg" name="message" rows="6" required></textarea></div>
-<div><button class="pill" type="submit">Envoyer</button></div><p class="form-note" hidden></p></form>
-</div></section><section class="band"><div class="wrap narrow"><form class="news" name="newsletter" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-<h2 class="sec-title" style="flex-basis:100%;margin:0">Newsletter</h2><p class="small" style="flex-basis:100%;margin:0">Nous donnons de temps en temps des infos sur nos avancées, nouvelles dates et créations. Cette newsletter qui n'arrive pas tous les deux jours, promis, permet de garder l'œil ouvert sur nos travaux.</p>
-<input type="hidden" name="form-name" value="newsletter"><p hidden><label>Ne pas remplir <input name="bot-field"></label></p>
-<label class="sr" for="news-email">Votre e-mail</label><input id="news-email" type="email" name="email" placeholder="Votre e-mail" required>
-<button class="pill" type="submit">S'abonner</button><p class="form-note" hidden></p></form>
-</div></section></main>"""
 
 
 def page_404():
