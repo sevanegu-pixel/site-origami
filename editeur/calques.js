@@ -18,15 +18,16 @@ function tetes() {                    // les grandes zones de la page, dans l'or
   return r;
 }
 const masquee = e => { const s = cles.get(e), it = s && P.el[s]; return !!(it && (it[appareil] || {}).hide); };
-function enfants(e) {                 // du dessus vers le fond : les ajouts, puis le contenu dans l'ordre de lecture, puis les fonds
+function enfants(e) {                 // du dessus vers le fond : les ajouts, puis le contenu dans l'ordre de lecture, puis les séparateurs, puis les fonds
   if (e === doc.body) return [];
-  const r = (ajoutsPar.get(e) || []).slice().reverse(), fonds = [];
+  if (estGroupeSep(e) && couchesDe(e).length < 2) return [];      // un séparateur du site d'une seule couche : rien à déplier
+  const aj = (ajoutsPar.get(e) || []).slice().reverse(), r = aj.filter(x => !estSepAjout(x)), seps = aj.filter(estSepAjout), fonds = [];
   if (e.tagName !== "MEP-A" && !estFeuille(e)) [...e.children].forEach(x => {
     if (bruit(x) || x.tagName === "MEP-A") return;
     if (win.getComputedStyle(x).display === "none" && !masquee(x)) return;
-    (estFond(x) ? fonds : r).push(x);
+    (estFond(x) ? fonds : estGroupeSep(x) ? seps : r).push(x);
   });
-  return r.concat(fonds);
+  return r.concat(seps, fonds);
 }
 function ouvert(e, niv) {
   if (autos.has(e)) return true;
@@ -47,9 +48,10 @@ function replieTout() {               // tout refermer : il ne reste que la list
 function icone(e, niv) {
   if (e === doc.body) return "▤";
   if (e.tagName === "MEP-S") return e.parentElement && e.parentElement.tagName === "MEP-F" ? "❐" : "▬";
-  if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
+  if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰", separateur: "◣" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
   if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
   if (e.tagName === "VIDEO") return "▶";
+  if (estSepSite(e)) return "◣";
   if (/^svg$/i.test(e.tagName)) return "✎";
   if (e.tagName === "A" || e.tagName === "BUTTON") return "▭";
   if (texteDirect(e)) return "T";
@@ -59,6 +61,9 @@ function icone(e, niv) {
 function nomCalque(e, it, niv) {
   if (it && it.alias) return it.alias;
   if (e === doc.body) return "Toute la page";
+  if (estGroupeSep(e)) return "Séparateur · " + (coinSep(e)[0] === "b" ? "en bas" : "en haut");
+  if (estCoucheSep(e)) return "Couche " + (1 + couchesDe(e.parentElement).indexOf(e));
+  if (estSepAjout(e)) { const a = ajoutDe(selecteur(e)), d = (a && a.data) || {}; return (SEPARATEURS[d.forme] || SEPARATEURS.angle)[0] + " · " + (d.bord === "b" ? "en bas" : "en haut"); }      // un séparateur ajouté porte le nom de sa forme
   let n = etiquette(e);
   if (!estFeuille(e)) {
     const h = e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit
@@ -118,7 +123,7 @@ function peintCalques() {
 function montre(e) {                  // amène l'objet sous les yeux s'il est hors de l'écran
   if (e === doc.body) return;
   const c = win.getComputedStyle(e).position === "fixed" ? sectionDe(e) : e, r = c.getBoundingClientRect();
-  if (r.bottom < 40 || r.top > win.innerHeight - 40) c.scrollIntoView({ block: r.height > win.innerHeight ? "start" : "center" });
+  if (r.bottom < 40 || r.top > win.innerHeight - 40) amene(c, r.height > win.innerHeight ? "start" : "center");
 }
 const ligneDe = ev => { const lg = ev.target.closest ? ev.target.closest(".lg") : null, e = lg ? lignes[+lg.dataset.i] : null; return e && e.isConnected ? { lg, e } : null; };
 volet.addEventListener("click", ev => {
@@ -220,8 +225,10 @@ function peintAjouter() {
   const trait = (d, plus) => `<svg viewBox="0 0 100 40" width="70" height="28"><path d="${d}" fill="none" stroke="#9781ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" ${plus || ""}/></svg>`;
   Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="3 9"'), ligneVerticale: trait("M50 3L50 37") });
   mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
+  Object.keys(SEPARATEURS).forEach(k => { mini["sep:" + k] = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="74" height="30" style="border-bottom:1.5px solid #9781ff">${traceSeparateur({ forme: k, bord: "b", couleur: "#9781ff" })}</svg>`; });      // les séparateurs : leur forme, posée sur un bord
   const groupes = [
     ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
+    ["Séparateurs", Object.keys(SEPARATEURS).map(k => ["sep:" + k, SEPARATEURS[k][0], "separation diviseur bord frontiere bas haut de section biais"])],
     ["Fenêtres surgissantes", [["fen", "Fenêtre vide", "popup lightbox pop-up"]].concat(Object.keys(FENS_FAITES).map(k => ["fen:" + k, FENS_FAITES[k].nom, FENS_FAITES[k].mots]))],
     ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
     ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
@@ -230,11 +237,11 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];
-  const tout = groupes.slice(0, 5).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(5), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const tout = groupes.slice(0, 6).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(6), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
   const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter">`
     + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section data-fam="${esc(t)}"${familleOuverte(t) ? "" : ' class="plie"'}><h2 title="Déplier ou replier cette famille">${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
-    + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
+    + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Un séparateur se colle au bas de la section visible (au haut, si le bas en a déjà un). Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
     const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();

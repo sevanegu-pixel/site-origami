@@ -693,9 +693,9 @@ range();
       calqueAJour();
       const k = document.querySelector("#calque .boite:not(.survol)"), q = k.getBoundingClientRect(), f = frame.getBoundingClientRect();
       b = B.getBoundingClientRect();
-      verifie(sel === selecteur(imF) && mediaDeFond(imF) && nomDe(imF) === "Image de fond" && k.classList.contains("coupe") && !k.querySelector(".poignee")
+      verifie(sel === selecteur(imF) && mediaDeFond(imF) && nomDe(imF) === "Image de fond" && k.classList.contains("coupe") && k.querySelectorAll(".poignee").length === 1
         && Math.abs(q.left - (f.left + b.left * zoom)) < 2.5 && Math.abs(q.top - (f.top + b.top * zoom)) < 2.5 && Math.abs(q.width - b.width * zoom) < 2.5 && Math.abs(q.height - b.height * zoom) < 2.5,
-        "une image fixée à l'écran se choisit d'un clic : son cadre, en tirets et sans poignées, entoure la bande où on la voit (" + [q.left - f.left, q.top - f.top, q.width, q.height].map(Math.round) + " pour " + [b.left * zoom, b.top * zoom, b.width * zoom, b.height * zoom].map(Math.round) + ")");
+        "une image fixée à l'écran se choisit d'un clic : son cadre, en tirets, entoure la bande où on la voit et n'a qu'une poignée, celle de la hauteur de la bande (" + [q.left - f.left, q.top - f.top, q.width, q.height].map(Math.round) + " pour " + [b.left * zoom, b.top * zoom, b.width * zoom, b.height * zoom].map(Math.round) + ")");
       verifie(rubOn() === "contenu" && vus() === "image" && panneau.querySelector('[data-act="photo"]').offsetParent, "le volet s'ouvre sur « Image » : changer l'image, la cadrer");
       const geo0 = JSON.stringify(geoDe(sel) || {});
       souris("mousedown", x0, y0, imF); souris("mousemove", x0 + 20, y0 + 15, imF); souris("mousemove", x0 + 40, y0 + 30, imF); souris("mouseup", x0 + 40, y0 + 30, imF);
@@ -718,6 +718,73 @@ range();
     Object.keys(OPT).forEach(k => delete OPT[k]); Object.assign(OPT, JSON.parse(OPT0));
     if (opt0 === null) localStorage.removeItem("mep-options"); else localStorage.setItem("mep-options", opt0);
     peintAjouter(); choisit(null); peint();
+  }
+}
+// 25. les séparateurs de forme (ceux du site et ceux qu'on pose) et la hauteur des bandes d'image
+{
+  if (page !== "index.html") {          // de retour sur l'accueil
+    const sp = document.querySelector("#page"); sp.value = "index.html"; sp.dispatchEvent(new Event("change", { bubbles: true }));
+    await attends(() => page === "index.html" && doc && doc.readyState === "complete" && doc.querySelector("#mep-css") && !doc.querySelector("#mep-page") && doc.querySelector("h1"), "l'accueil rouvert pour les séparateurs");
+    await new Promise(f => setTimeout(f, 500));
+  }
+  choisit(null);
+  const n25 = pile.length, sales25 = [...sales].sort().join(), aj25 = P.aj.length, pres25 = (a, b, t) => Math.abs(a - b) <= (t == null ? 1 : t);
+  try {
+    const hero25 = doc.querySelector("section.h-hero"), S3 = doc.querySelector("main.home>section:nth-of-type(3)"), S4 = doc.querySelector("main.home>section:nth-of-type(4)");
+    const u25 = (() => { const i = doc.createElement("i"); i.style.cssText = "position:absolute;visibility:hidden;height:0;width:calc(1000 * var(--u))"; doc.body.appendChild(i); const u = i.getBoundingClientRect().width / 1000; i.remove(); return u; })();
+    const css25 = () => doc.querySelector("#mep-css").textContent;
+    const amene25 = e => { const q = e.getBoundingClientRect(); win.scrollTo({ top: Math.max(0, win.scrollY + q.top + q.height / 2 - win.innerHeight / 2), behavior: "instant" }); };
+    // les séparateurs du site : repérés, réglables, retournés d'un coin à l'autre
+    const site25 = sepsDe(hero25).filter(x => estSepSite(x.e));
+    verifie(u25 > 0.5 && site25.length === 2 && site25.every(x => cadreSep(x.e)) && site25.some(x => x.bas) && site25.some(x => !x.bas), "la section du haut a ses deux séparateurs du site, un en haut, un en bas");
+    const bas25 = site25.find(x => x.bas).e, haut25 = site25.find(x => !x.bas).e, h25 = couchesDe(bas25)[0].getBoundingClientRect().height;
+    choisit(bas25, false, true);
+    verifie(sel === selecteur(bas25) && ["s.coin", "s.h", "s.couleur", "s.op"].every(k => panneau.querySelector(`[data-k="${k}"]`)), "choisi, un séparateur du site a sa rubrique : coin, hauteur, couleur, opacité");
+    ecritSep("h", 300); rendu(); valide();
+    verifie(pres25(couchesDe(bas25)[0].getBoundingClientRect().height, 300), "sa hauteur réglée à 300 px se voit sur la page (" + couchesDe(bas25)[0].getBoundingClientRect().height.toFixed(1) + " px, unité du gabarit " + u25.toFixed(3) + ")");
+    choisit(haut25, false, true); const coin25 = coinSep(haut25), autre25 = coin25[0] + (coin25[1] === "g" ? "d" : "g");
+    ecritSep("coin", autre25); rendu(); valide();
+    const ech25 = win.getComputedStyle(couchesDe(haut25)[0]).scale.split(" ").map(Number);
+    verifie(coinSep(haut25) === autre25 && ech25[0] === -1 && (ech25.length < 2 || ech25[1] === 1), "changé de coin, il est retourné de gauche à droite (" + coin25 + " puis " + coinSep(haut25) + ", échelle " + ech25.join(" ") + ")");
+    // un séparateur posé : place, niveau, tracé, poignée
+    ajouteSeparateur("vague", { bord: "b", hote: S3 });
+    const s25 = sel, e25 = () => trouve(s25);
+    await new Promise(f => setTimeout(f, 250));
+    amene25(e25());
+    const q25 = e25().getBoundingClientRect(), z25 = S3.getBoundingClientRect();
+    verifie(P.aj.length === aj25 + 1 && e25().parentElement === S3 && e25().querySelectorAll("path").length === 1 && pres25(q25.left, z25.left + S3.clientLeft) && pres25(q25.width, S3.clientWidth) && pres25(q25.bottom, z25.bottom) && pres25(q25.height, Math.min(150, Math.max(24, Math.round(z25.height * 0.3)))),
+      "un séparateur « Vagues » posé en bas d'une section : d'un bord à l'autre, collé en bas (" + [q25.left, q25.width, q25.height].map(Math.round).join(", ") + ")");
+    const st25 = sondeStructure(S3);
+    verifie(geo().z === 2 && win.getComputedStyle(e25()).zIndex === "2" && !css25().includes("isolation:isolate") && st25[2].vus > 0 && st25[2].dessous === 0 && !S3.style.isolation && !doc.querySelector("mep-t"),
+      "l'appli lui choisit le niveau 2 : aucun contenu de la section ne passe derrière (" + st25[2].vus + " contenus sondés), et la sonde ne laisse rien dans la page");
+    let peint25 = 0, vide25 = 0;
+    for (let j = 1; j < 10; j++) for (let i = 1; i < 12; i++) { const x = q25.left + q25.width * i / 12, y = q25.top + q25.height * j / 10; if (y < 2 || y > win.innerHeight - 2) continue; if (doc.elementsFromPoint(x, y).some(t => e25().contains(t))) peint25++; else vide25++; }
+    verifie(peint25 > 5 && vide25 > 5 && win.getComputedStyle(e25()).pointerEvents === "none", "seul son tracé prend la souris, pas le vide de son cadre (" + peint25 + " points sur le tracé, " + vide25 + " à côté)");
+    verifie(document.querySelectorAll("#calque i.poignee").length === 1, "son cadre n'a qu'une poignée, celle de sa hauteur");
+    const traces25 = Object.keys(SEPARATEURS).map(f => { ajout().data.forme = f; rendu(); return e25().querySelector("path").getAttribute("d") || ""; });
+    verifie(traces25.length === 14 && traces25.every(d => d.length > 20) && new Set(traces25).size === 14, "ses 14 formes se tracent, toutes différentes");
+    ajout().data.forme = "vague"; rendu(); valide();
+    ecrire("g.z", -1); rendu(); valide();
+    verifie(win.getComputedStyle(e25()).zIndex === "-1" && win.getComputedStyle(S3).isolation === "isolate", "niveau −1 à la main : la section garde son empilement pour elle, le séparateur passe derrière tout son contenu");
+    ecrire("g.z", undefined); rendu(); valide();
+    verifie(geo().z === 2 && win.getComputedStyle(S3).isolation !== "isolate", "la case « Niveau » vidée, l'appli lui rend le niveau 2");
+    FAITS_SEP.sepAutre();
+    await new Promise(f => setTimeout(f, 250));
+    const d25 = trouve(sel), qd25 = d25.getBoundingClientRect(), zd25 = S3.getBoundingClientRect();
+    verifie(P.aj.length === aj25 + 2 && sel !== s25 && !ajout().data.bord && pres25(qd25.top, zd25.top + S3.clientTop) && pres25(qd25.width, S3.clientWidth), "« Le même sur l'autre bord » en pose un second, collé en haut de la même section");
+    // la hauteur d'une bande d'image
+    let apres25 = S4.nextElementSibling; while (apres25 && (apres25.tagName === "MEP-A" || !apres25.offsetHeight)) apres25 = apres25.nextElementSibling;      // la section visible qui suit la bande
+    const hautPage25 = e => e.getBoundingClientRect().top + win.scrollY, hb25 = S4.getBoundingClientRect().height, suite25 = hautPage25(apres25);
+    poseHauteurBande(S4, 520); rendu(); valide();
+    const hb26 = S4.getBoundingClientRect().height;
+    verifie(pres25(hb26, 520, 1.5) && pres25(hautPage25(apres25) - suite25, hb26 - hb25, 1.5), "la bande d'image réglée à 520 : elle prend cette hauteur et la suite de la page se décale d'autant (" + hb25.toFixed(0) + " puis " + hb26.toFixed(0) + " px, suite décalée de " + (hautPage25(apres25) - suite25).toFixed(0) + ")");
+    bilan.separateurs = "du site : " + coin25 + " retourné en " + autre25 + ", hauteur 300 ; posé : niveau 2, " + peint25 + " points sur le tracé ; bande d'image " + hb25.toFixed(0) + " puis " + hb26.toFixed(0) + " px";
+    while (pile.length > n25) recule(pile, avenir);
+    choisit(null);
+    verifie(P.aj.length === aj25 && pres25(couchesDe(bas25)[0].getBoundingClientRect().height, h25) && coinSep(haut25) === coin25 && pres25(S4.getBoundingClientRect().height, hb25) && [...sales].sort().join() === sales25, "tout annulé : la page est comme avant, rien de plus à enregistrer");
+  } finally {
+    while (pile.length > n25) recule(pile, avenir);
+    choisit(null); peint();
   }
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
