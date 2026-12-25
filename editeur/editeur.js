@@ -11,7 +11,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   NAV: "Menu", UL: "Liste", OL: "Liste", LI: "Ligne", VIDEO: "Vidéo", FIGURE: "Cadre d'image", FIGCAPTION: "Légende", SPAN: "Morceau", DIV: "Zone", MAIN: "Page", svg: "Dessin", FORM: "Formulaire", BODY: "Toute la page",
   ARTICLE: "Article", ASIDE: "Encart", DETAILS: "Volet", SUMMARY: "Bouton du volet", INPUT: "Champ", TEXTAREA: "Champ", SELECT: "Liste de choix", LABEL: "Libellé", IFRAME: "Cadre intégré", BLOCKQUOTE: "Citation",
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
-const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée" };
+const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
 const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
@@ -83,6 +83,12 @@ function etat(msg) {
   $("#annuler").disabled = !(pile.length || pileJ.length) || !!jadis; $("#retablir").disabled = !(avenir.length || avenirJ.length) || !!jadis;
 }
 function dit(msg, duree) { clearTimeout(minuteur); motTenu = msg; etat(msg); minuteur = setTimeout(() => { motTenu = ""; etat(); }, duree || 5000); }   // un mot dans la barre et au bas de la page, pour quelques secondes
+function amene(e, bloc) {             // amène un élément de la page sous les yeux. scrollIntoView fait aussi défiler les boîtes qui découpent ce qui dépasse (overflow:hidden), ce qu'aucun visiteur ne peut faire : leur contenu se décalerait dans l'appli seulement
+  const gardes = [];
+  for (let p = e.parentElement; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) { const cs = win.getComputedStyle(p), y = /hidden|clip/.test(cs.overflowY), x = /hidden|clip/.test(cs.overflowX); if (x || y) gardes.push([p, y ? p.scrollTop : null, x ? p.scrollLeft : null]); }
+  e.scrollIntoView({ block: bloc });
+  gardes.forEach(([p, t, l]) => { if (t != null && p.scrollTop !== t) p.scrollTop = t; if (l != null && p.scrollLeft !== l) p.scrollLeft = l; });
+}
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
   const out = compile(P.el, P.aj, P.ord, P.sec);
@@ -174,6 +180,7 @@ function partVue(el, r) {             // ce qu'on voit d'un élément que sa sec
   return part < 0.98 && (fixe || (part < 0.5 && mediaDeFond(el))) ? { left: l, top: t, width: d - l, height: b - t } : null;      // tout autre objet que sa section découpe garde son cadre entier et ses poignées
 }
 function estObjet(e) {                // un objet « au bout » : texte, image, bouton, ajout… (pas une zone, pas un morceau de texte)
+  if (estSep(e)) return false;        // un séparateur tient au bord de sa section : ni le cadre de sélection ni les repères aimantés ne le prennent (separateurs.js)
   if (e.tagName === "MEP-A") return true;
   if (bruit(e) || e.ownerSVGElement || e.closest("mep-a") || !estFeuille(e)) return false;
   for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (texteDirect(p)) return false;
@@ -183,6 +190,7 @@ function estObjet(e) {                // un objet « au bout » : texte, image, 
 function nomDe(el) {
   if (el.tagName === "MEP-A") return TYPES[el.getAttribute("data-type")] || "Ajout";
   if (el.tagName === "MEP-S" && el.parentElement && el.parentElement.tagName === "MEP-F") return "Fenêtre surgissante";
+  if (estSepSite(el)) return estGroupeSep(el) ? "Séparateur" : "Couche de séparateur";
   if (el !== doc.body && el.tagName !== "IMG" && el.tagName !== "VIDEO" && estFond(el)) return "Fond";
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
@@ -259,6 +267,8 @@ function repere(el) {                 // centre, taille, angle et échelle d'un 
   const ang = (m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate), ech = (m ? Math.hypot(m.a, m.b) : 1) * Math.abs(parseFloat(cs.scale) || 1);
   let w = el.offsetWidth, h = el.offsetHeight;
   if (w == null || (!w && !h)) { w = r.width / ech; h = r.height / ech; }
+  const q = estSepSite(el) ? cadreSep(el) : null;      // un séparateur du site : le cadre entoure ses couches (sa boîte, elle, couvre toute la section)
+  if (q) return { cx: f.left - s.left + (q.left + q.width / 2) * zoom, cy: f.top - s.top + (q.top + q.height / 2) * zoom, w: q.width, h: q.height, ang: 0, ech: 1, rien: false, coupe: 1, sep: 1 };
   const vu = el.tagName !== "MEP-A" && el.tagName !== "MEP-S" && el !== doc.body && Math.abs(ang) < 1e-3 && r.width && r.height ? partVue(el, r) : null;
   if (vu) return { cx: f.left - s.left + (vu.left + vu.width / 2) * zoom, cy: f.top - s.top + (vu.top + vu.height / 2) * zoom, w: vu.width / ech, h: vu.height / ech, ang: 0, ech, rien: false, coupe: 1 };      // un fond fixé à l'écran, ou bien plus grand que sa bande : le cadre entoure ce qu'on en voit
   return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech, rien: !r.width && !r.height };
@@ -303,13 +313,23 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   if (bulle) { const t = document.createElement("div"); t.className = "bulle"; t.textContent = bulle.t; t.style.cssText = `left:${bulle.x + 14}px;top:${bulle.y + 16}px`; calque.appendChild(t); }
   if (!p || p.rien) return;
   const b = boite(p, verrou(sel) ? "verrou" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e))), k = p.ech * zoom;
-  if (enTexte || verrou(sel) || e === doc.body || p.coupe) return;      // un fond dont on ne voit qu'une part : pas de poignées (il se cadre en le glissant, ou dans le volet)
+  if (enTexte || verrou(sel) || e === doc.body) return;
+  const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
+  if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
+  if (p.coupe) {                        // un fond dont on ne voit qu'une part : il se cadre en le glissant, ou dans le volet ; la poignée du bas règle la hauteur de sa bande
+    if (bandeDe(e)) poignee("s", 50, 100, "Hauteur de la bande", ev => tireBande(ev, e));
+    return;
+  }
   if (e.tagName === "MEP-S") {          // une section ajoutée : seule sa hauteur se règle à la main ; une fenêtre surgissante : sa hauteur et sa largeur
-    const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
     if (!fenDe(sel)) { poignee("s", 50, 100, "Hauteur de la section", ev => tireSection(ev, e)); return; }
     const f = FIXES[g.fp] || "mc";      // la poignée est du côté qui bouge : en face du bord de l'écran où la fenêtre est rangée
     if (g.hv == null) poignee(f[0] === "b" ? "n" : "s", 50, f[0] === "b" ? 0 : 100, "Hauteur de la fenêtre", ev => tireFen(ev, e, "h"));
     if (!g.lp) poignee(f[1] === "d" ? "w" : "e", f[1] === "d" ? 0 : 100, 50, "Largeur de la fenêtre", ev => tireFen(ev, e, "w"));
+    return;
+  }
+  if (a && a.type === "separateur" && g.acc === "e" && !g.rot) {      // un séparateur ajouté, à son bord : comme ceux du site, une seule poignée, du côté libre, règle sa hauteur
+    const bas = a.data.bord === "b";
+    poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tire(0, bas ? -1 : 1)(ev, e, p));
     return;
   }
   POIGNEES.forEach(([c, hx, hy]) => {
@@ -404,6 +424,7 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
       if (coin && (garde(el, a) !== e.shiftKey)) { if (Math.abs(lx) * ratio >= Math.abs(ly)) h = w * ratio; else w = h / (ratio || 1); }
       if (hx) g.w = Math.round(w);
       if (hy && !hautAuto(a)) g.h = Math.round(h);        // un élément qui prend la hauteur de son contenu ne se règle qu'en largeur
+      if (g.hp) { g.h = Math.round(h); g.hl = Math.round(w); }      // sa hauteur suit sa largeur (un séparateur) : elle se note pour la largeur qu'il a maintenant
     }
     g.x = x0; g.y = y0; rendu();
     const q = pointDe(repere(el), -hx, -hy);              // le bord d'en face ne doit pas bouger : on rattrape l'écart mesuré
@@ -454,7 +475,8 @@ function zoneAccroche(s) {            // la section qui porte un objet ajouté (
 function decalAccroche(s) {           // de combien le point d'accroche est loin du coin haut gauche de la section : le volet montre toujours la place comptée depuis ce coin
   const S = zoneAccroche(s), g = S && P.el[s][appareil]; if (!S) return [0, 0];
   const r = S.getBoundingClientRect();
-  return [g.acc === "c" ? Math.round(r.width / 2 - S.clientLeft) : g.acc === "d" ? Math.round(r.width - S.clientLeft) : 0, g.accy === "m" ? Math.round(r.height / 2 - S.clientTop) : g.accy === "b" ? Math.round(r.height - S.clientTop) : 0];
+  const pied = g.pied ? Math.round((trouve(s) || {}).offsetHeight || 0) : 0;      // posé sur son pied (un séparateur du bas) : sa place se compte depuis son bord du bas
+  return [g.acc === "c" ? Math.round(r.width / 2 - S.clientLeft) : g.acc === "d" ? Math.round(r.width - S.clientLeft) : 0, (g.accy === "m" ? Math.round(r.height / 2 - S.clientTop) : g.accy === "b" ? Math.round(r.height - S.clientTop) : 0) - pied];
 }
 function rebase(s) {                  // un objet étiré : sa largeur est notée pour une largeur de section ; avant d'y toucher, on la ramène à la largeur de maintenant (rien ne change à l'écran)
   const S = zoneAccroche(s), g = S && P.el[s][appareil];
@@ -630,7 +652,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
 const cible = e => {
   let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
   if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
-  return t.closest("mep-a") || t.ownerSVGElement || t;
+  return viseSep(e, t.closest("mep-a") || t.ownerSVGElement || t);      // les séparateurs : voir separateurs.js
 };
 function glisse(e) {                  // la souris bouge, bouton enfoncé, dans la page
   const d = depart; d.vu = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
@@ -648,9 +670,10 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
       const k = !nw || !nh ? 0 : fit === "cover" ? Math.max(bw / nw, bh / nh) : fit === "contain" ? Math.min(bw / nw, bh / nh) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, bw / nw, bh / nh) : 0;
       d.cadrage = { c, x: lu(c.posx, 0), y: lu(c.posy, 1), jx: k ? bw - nw * k : nw && nh ? 0 : -bw / 2, jy: k ? bh - nh * k : nw && nh ? 0 : -bh / 2 };
     } else {
-      d.items = cs_.map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0 }; });
+      d.items = cs_.filter(s => !estSepSite(trouve(s))).map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0, droit: sepTendu(s) }; });      // un séparateur du site reste dans son coin
+      d.fige = d.items.length < cs_.length;
       const es = d.items.map(i => trouve(i.s));
-      d.r0 = union(es.map(rectPage)); prepareAimants(es);
+      if (es.length) { d.r0 = union(es.map(rectPage)); prepareAimants(es); }
     }
   }
   if (d.cadrage) {
@@ -659,13 +682,20 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
     bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: libre ? `cadrage ${q.c.posx} % ; ${q.c.posy} %` : "ce fond remplit déjà sa bande : rien à recadrer" };
     return;
   }
-  if (!d.items.length) return;
-  if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Maj : tout droit
+  if (!d.items.length) {
+    if (d.fige) { const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: "ce séparateur tient à son coin : sa poignée règle sa hauteur" }; }
+    return;
+  }
+  const droit = d.items.every(i => i.droit);      // un séparateur tendu d'un bord à l'autre ne glisse que de haut en bas
+  if (droit) dx = 0;
+  else if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Maj : tout droit
   guides = [];
-  if (!(e.metaKey || e.ctrlKey)) { const m = aimante({ l: d.r0.l + dx, t: d.r0.t + dy, r: d.r0.r + dx, b: d.r0.b + dy }); dx += m.dx; dy += m.dy; guides = m.lignes; }
+  if (!(e.metaKey || e.ctrlKey)) { const m = aimante({ l: d.r0.l + dx, t: d.r0.t + dy, r: d.r0.r + dx, b: d.r0.b + dy }, droit ? { x: [], y: ["t", "b"] } : undefined); dx += m.dx; dy += m.dy; guides = m.lignes; }
+  if (droit) dx = 0;
   d.items.forEach(i => {
     const fixe = FIXES[i.g.fixe] ? 1 : 0;      // un objet épinglé à l'écran ne suit pas le défilement de la page
-    i.g.x = Math.round(i.x + dx - fixe * (win.scrollX - d.sx)); i.g.y = Math.round(i.y + dy - fixe * (win.scrollY - d.sy));
+    if (!i.droit) i.g.x = Math.round(i.x + dx - fixe * (win.scrollX - d.sx));
+    i.g.y = Math.round(i.y + dy - fixe * (win.scrollY - d.sy));
     if (!i.g.x) delete i.g.x; if (!i.g.y) delete i.g.y;
   });
   rendu(); champs();
@@ -720,6 +750,7 @@ function brancheCadre() {
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
     + "html.mep-edit #mep-page:empty::before{content:'Page vide : y ajouter une section ou un objet (volet « Ajouter »)';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
+    + CSS_EDITION_SEP                   // les séparateurs se cliquent là où ils sont peints (separateurs.js)
     + CSS_EDITION_FEN;                  // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
@@ -838,7 +869,13 @@ function touche(e) {
   if (cmd && e.key === "ArrowDown") return fait(() => plan(e.shiftKey ? "arriere" : "derriere"));
   if (cmd) return;
   const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
-  if (f) fait(() => { cibles().forEach(s => { const g = geoDe(s, true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; }); rendu(); if (accroches(cibles())) rendu(); valide(); champs(); });
+  if (f) fait(() => {
+    cibles().forEach(s => {
+      const droit = sepTendu(s) || estSepSite(trouve(s)); if (droit && !f[1]) return;      // un séparateur va d'un bord à l'autre : les flèches ne le poussent que vers le haut ou le bas
+      const g = geoDe(s, true); if (!droit) g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; if (!g.x) delete g.x; if (!g.y) delete g.y;
+    });
+    rendu(); if (accroches(cibles())) rendu(); valide(); champs();
+  });
   else if (e.key === "Backspace" || e.key === "Delete") fait(supprimer);
 }
 window.addEventListener("keydown", touche);
@@ -873,28 +910,32 @@ function fiche(s) {                   // un objet choisi, prêt à être reposé
   const a = ajoutDe(s), e = trouve(s);
   if (a) return { a: copie(a), it: copie(P.el[s]) };
   if (secDe(s)) return ficheSection(s);
+  if (e && estSepSite(e)) return ficheSepSite(e);      // un séparateur du site : son pareil en séparateur ajouté (separateurs.js)
   const x = e && enAjout(e); if (!x) return null;
   const hote = sectionDe(e), r = e.getBoundingClientRect(), o = hote.getBoundingClientRect(), g = Object.assign({ x: Math.round(r.left - o.left - o.width / 2), y: Math.round(r.top - o.top - hote.clientTop), acc: "c" }, x.g);
   return { a: { id: "", dans: selecteur(hote), type: x.type, data: x.data }, it: { d: copie(g), m: copie(g), c: copie(x.c), nom: TYPES[x.type] } };
 }
 function pose(fiches, dx, dy, ici) {  // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine
   const neufs = [], libres = [], hote = ici ? section() : null, prises = new Set(fiches.filter(f => f.sec).map(f => cleSection(f.sec)));
-  const F = fenBoite(), cleF = F ? selecteur(F) : null;
+  const F = fenBoite(), cleF = F ? selecteur(F) : null, choisie = sectionChoisie();
   fiches.forEach(f => {
     if (f.sec) { const n = poseSection(f, ici); if (n) neufs.push(n); return; }
     if (prises.has(f.a.dans)) return;      // déjà reposé avec sa section
     const id = nouvelId(), s = `mep-a[data-id="${id}"]`, a = Object.assign(copie(f.a), { id }), it = copie(f.it);
     delete it.partout; delete a.partout; delete it.grp;
     const ailleurs = F ? a.dans !== cleF : !!fenDe(a.dans);      // une fenêtre surgissante est ouverte : tout se colle dedans ; elle est fermée : rien ne s'y colle, l'objet va dans la page
-    if (hote || ailleurs || !trouve(a.dans)) {
-      const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; });
-      if (ici || ailleurs) { const r = h.getBoundingClientRect(); delete it[appareil].accy; it[appareil].y = Math.round(Math.max(20, (F ? r.height / 2 : win.innerHeight / 2 - r.top) - 60)); }
+    const sep = a.type === "separateur" && (it[appareil] || {}).acc === "e";      // un séparateur reste collé à son bord : il ne se décale pas
+    const origine = sep ? trouve((it[appareil] || {}).ancre || a.dans) : null, vers = sep && !hote && !ailleurs && choisie && origine && choisie !== origine ? choisie : null;      // un séparateur collé alors qu'une autre section est choisie : il va sur celle-là, au même bord
+    if (hote || ailleurs || !trouve(a.dans) || vers) {
+      const h = vers || hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; });
+      if ((ici || ailleurs) && !sep) { const r = h.getBoundingClientRect(); delete it[appareil].accy; it[appareil].y = Math.round(Math.max(20, (F ? r.height / 2 : win.innerHeight / 2 - r.top) - 60)); }
       if (F) entreFen(a, it, cleF);      // dans la fenêtre : pour de bon, au milieu de sa largeur (fenetres.js)
     }
-    ["d", "m"].forEach(q => { it[q].x = (it[q].x || 0) + dx; it[q].y = (it[q].y || 0) + dy; });
+    if (sep) { if (!hote && !ailleurs && !vers) autreBordSep(a, it); }      // dupliqué dans sa section : il arrive sur l'autre bord
+    else ["d", "m"].forEach(q => { it[q].x = (it[q].x || 0) + dx; it[q].y = (it[q].y || 0) + dy; });
     P.aj.push(a); P.el[s] = it; neufs.push(s); libres.push(s); suitPartage(s);
   });
-  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (accroches(libres)) rendu(); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }
+  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (accroches(libres)) rendu(); neufs.forEach(s => { if ((ajoutDe(s) || {}).type === "separateur") regleNiveauSep(s); }); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }      // un séparateur recopié choisit son niveau là où il arrive
   return neufs.length;
 }
 function copier() {
@@ -937,7 +978,7 @@ function supprimer() {                // un ajout disparaît ; un objet du site 
 const retireAjout = supprimer;
 function toutChoisir() {              // tous les objets de la section sous les yeux
   const z = section(), pris = [];
-  P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && !verrou(s) && z.contains(trouve((P.el[s] || {})[appareil] && P.el[s][appareil].ancre || a.dans))) pris.push(s); });
+  P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && a.type !== "separateur" && !verrou(s) && z.contains(trouve((P.el[s] || {})[appareil] && P.el[s][appareil].ancre || a.dans))) pris.push(s); });
   z.querySelectorAll("*").forEach(e => { if (estObjet(e) && e.tagName !== "MEP-A") { const s = selecteur(e); if (!verrou(s)) pris.push(s); } });
   sels = pris; sel = pris[pris.length - 1] || null; peint();
 }
@@ -1017,7 +1058,7 @@ function ordre(sens) {                // monter ou descendre l'objet parmi ses v
   const fr = mepEnfants(e.parentElement).filter(x => x === e || (!bruit(x) && win.getComputedStyle(x).display !== "none")), v = fr[fr.indexOf(e) + sens];
   if (!v) { dit(sens < 0 ? "C'est déjà le premier" : "C'est déjà le dernier"); return; }
   reordonne(e, v, sens < 0);
-  const n = trouve(sel); if (n) n.scrollIntoView({ block: "center" });
+  const n = trouve(sel); if (n) amene(n, "center");
 }
 
 /* ---------- menu du clic droit ---------- */
@@ -1237,7 +1278,7 @@ function ajoute(type, data, w, h, plus) {
   const a = { id, dans: selecteur(hote), type, data };
   const grand = Object.assign({ x: milieu(w, appareil === "d"), y, w, h, acc: "c" }, copie(plus.g));
   const mobile = Object.assign({ x: milieu(petit, appareil === "m"), y, w: petit, h: hp, acc: "c" }, copie(plus.g));
-  const moi = appareil === "d" ? grand : mobile, gauche = r.width / 2 + moi.x, decor = /^(forme|ligne)$/;
+  const moi = appareil === "d" ? grand : mobile, gauche = r.width / 2 + moi.x, decor = /^(forme|ligne|separateur)$/;
   const voisins = [...(fenBoite() || doc).querySelectorAll("mep-a")].filter(n => (decor.test(type) || !decor.test(n.getAttribute("data-type"))) && win.getComputedStyle(n).position !== "fixed")      // tous les objets ajoutés, ceux qui peuvent dépasser compris ;
     .map(n => n.getBoundingClientRect()).filter(b => b.width && b.height);      // une bande ou une ligne ne gêne que ses pareilles : un texte se pose volontiers dessus
   for (let yy = y, tour = 0; tour < 20; tour++) {      // la place est prise par un autre objet ajouté : le nouveau arrive dessous, tant que la section a de la place

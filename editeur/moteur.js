@@ -93,6 +93,105 @@ const FORMES = {
   dechire: ["Papier déchiré", "polygon(0 4%,9% 0,21% 5%,33% 1%,47% 6%,58% 2%,71% 6%,84% 1%,100% 5%,98% 30%,100% 55%,97% 78%,100% 96%,87% 100%,74% 95%,61% 100%,49% 94%,36% 99%,22% 95%,10% 100%,0 95%,3% 70%,0 48%,2% 24%)"],
 };
 
+/* ---------- les séparateurs de section ---------- */
+/* Un séparateur (ajout « separateur ») borde le haut ou le bas de sa section, d'un bord à l'autre : une forme pleine collée à ce bord,
+   dont le profil dit, de gauche à droite, quelle part de la hauteur de la boîte elle prend (de 0 à 1).
+   data : bord (b : le bas de la section ; rien : le haut), forme (voir SEPARATEURS), miroir (gauche-droite), inverse (pleins et creux
+   échangés), n (répétitions du motif ; pour les formes tirées au hasard : le nombre de bosses), dx (décalage ↔, en % d'un motif),
+   pos (place du sommet, en %), large (largeur de la flèche, en %), amp et graine (tremblé, tirage), couleur, couches, ecart (part de la
+   hauteur entre deux couches, en %), decal (décalage ↔ d'une couche à la suivante, en %), para (couches parallèles au lieu d'un éventail),
+   leger (toutes les couches de la même force : la forme n'est jamais pleine). */
+const lisseSep = (f, k) => { const r = []; k = Math.max(4, Math.round(k || 24)); for (let i = 0; i <= k; i++) r.push([i / k, f(i / k)]); return r; };
+const pasSep = (n, k) => Math.max(6, Math.min(k || 24, Math.round(240 / (n || 1))));      // au plus 240 points sur la largeur, quel que soit le nombre de répétitions
+const posSep = d => Math.max(0, Math.min(1, (d.pos == null ? 50 : +d.pos || 0) / 100));
+function passeSep(p, k) {             // une courbe douce qui passe par les points (Catmull-Rom), k pas entre deux points
+  const r = [];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+    for (let j = 0; j < k; j++) { const t = j / k, t2 = t * t, t3 = t2 * t; r.push([b[0] + (c[0] - b[0]) * t, 0.5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - e[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + e[1]) * t3)]); }
+  }
+  r.push(p[p.length - 1].slice());
+  return r;
+}
+/* Chaque forme : [nom, profil d'un motif (t et hauteur de 0 à 1), répétitions d'origine, « seul » : le profil couvre déjà toute la largeur
+   (n règle alors le nombre de bosses, pas des répétitions)]. */
+const SEPARATEURS = {
+  angle: ["Angle", () => [[0, 1], [1, 0]], 1],
+  pointe: ["Pointe", d => { const p = posSep(d); return [[0, 0], [p, 1], [1, 0]]; }, 1],
+  courbe: ["Courbe", (d, n) => { const p = posSep(d); return lisseSep(t => Math.sin(Math.PI * (t < p ? t / (2 * p || 1) : 0.5 + (t - p) / (2 * (1 - p) || 1))), pasSep(n)); }, 1],
+  vague: ["Vagues", (d, n) => lisseSep(t => 0.5 - 0.5 * Math.cos(2 * Math.PI * t), pasSep(n, 32)), 3],
+  pente: ["Pente douce", (d, n) => lisseSep(t => 0.5 + 0.5 * Math.cos(Math.PI * t), pasSep(n)), 1],
+  arrondi: ["Arrondi", (d, n) => lisseSep(t => Math.sqrt(Math.max(0, 1 - t * t)), pasSep(n, 32)), 1],
+  dents: ["Dents de scie", () => [[0, 0], [0.5, 1], [1, 0]], 12],
+  creneaux: ["Créneaux", () => [[0, 1], [0.5, 1], [0.5, 0], [1, 0]], 8],
+  escalier: ["Escalier", d => { const k = Math.max(2, Math.min(24, Math.round(d.n || 5))), r = []; for (let i = 0; i < k; i++) r.push([i / k, 1 - i / k], [(i + 1) / k, 1 - i / k]); return r; }, 5, 1],
+  fleche: ["Flèche", d => { const p = posSep(d), w = Math.max(0.005, Math.min(1, (d.large == null ? 12 : +d.large || 0) / 100) / 2); return [[0, 0], [Math.max(0, p - w), 0], [p, 1], [Math.min(1, p + w), 0], [1, 0]]; }, 1, 1],
+  nuages: ["Nuages", d => {
+    const k = Math.max(2, Math.min(24, Math.round(d.n || 5))), h = alea(d.graine || 9), b = [];
+    for (let i = 0; i < k; i++) b.push([(i + 0.5 + (h() - 0.5) * 0.5) / k, (0.62 + 0.5 * h()) / k, 0.55 + 0.45 * h()]);
+    return lisseSep(t => Math.min(1, 0.22 + 0.78 * Math.max(0, ...b.map(x => Math.sqrt(Math.max(0, 1 - ((t - x[0]) / x[1]) ** 2)) * x[2]))), Math.min(240, k * 16));
+  }, 5, 1],
+  montagnes: ["Montagnes", d => {
+    const k = Math.max(1, Math.min(24, Math.round(d.n || 4))), h = alea(d.graine || 5), r = [[0, 0.12 + 0.2 * h()]];
+    for (let i = 0; i < k; i++) { r.push([(i + 0.5 + (h() - 0.5) * 0.5) / k, 0.55 + 0.45 * h()]); if (i < k - 1) r.push([(i + 1 + (h() - 0.5) * 0.3) / k, 0.1 + 0.3 * h()]); }
+    r.push([1, 0.12 + 0.2 * h()]);
+    return r;
+  }, 4, 1],
+  main: ["À main levée", d => {
+    const k = Math.max(2, Math.min(24, Math.round(d.n || 6))), h = alea(d.graine || 7), p = [];
+    for (let i = 0; i <= k; i++) p.push([i === 0 ? 0 : i === k ? 1 : (i + (h() - 0.5) * 0.6) / k, 0.3 + 0.7 * h()]);
+    return passeSep(p, 8).map(x => [x[0], Math.max(0, Math.min(1, x[1]))]);
+  }, 6, 1],
+  dechire: ["Déchiré", d => {
+    const k = Math.max(4, Math.min(120, Math.round((d.n || 9) * 4))), h = alea(d.graine || 3), r = [];
+    for (let i = 0; i <= k; i++) r.push([i === 0 ? 0 : i === k ? 1 : (i + (h() - 0.5) * 0.7) / k, Math.max(0.1, Math.min(1, (i % 2 ? 0.86 : 0.58) + (h() - 0.5) * 0.5))]);
+    return r;
+  }, 9, 1],
+};
+function profilSep(d, glisse) {       // le profil d'un séparateur sur toute sa largeur : [[t, hauteur], …], t de 0 à 1 ; glisse : décalage ↔ de la couche, en part de la largeur
+  const F = SEPARATEURS[d.forme] || SEPARATEURS.angle, seul = !!F[3], n = seul ? 1 : Math.max(1, Math.min(60, Math.round(d.n || F[2] || 1)));
+  let motif = F[1](d, n).map(p => [Math.max(0, Math.min(1, p[0])), Math.max(0, Math.min(1, p[1]))]);
+  if (d.amp > 0) {                     // tremblé : chaque trait est refendu en petits bouts, qui bougent chacun un peu
+    const h = alea((d.graine || 1) * 7 + 13), pas = Math.max(0.025, n * (motif.length - 1) / 240), a = Math.min(100, +d.amp) / 100, r = [motif[0]];      // des bouts d'un quarantième de motif, moins fins quand le motif se répète beaucoup
+    for (let i = 1; i < motif.length; i++) {
+      const p = motif[i - 1], q = motif[i], k = Math.max(1, Math.ceil(Math.abs(q[0] - p[0]) / pas));
+      for (let j = 1; j <= k; j++) r.push([p[0] + (q[0] - p[0]) * j / k, p[1] + (q[1] - p[1]) * j / k]);
+    }
+    motif = r.map(p => [p[0], Math.max(0, Math.min(1, p[1] + (h() - 0.5) * a))]);
+  }
+  if (d.inverse) motif = motif.map(p => [p[0], 1 - p[1]]);
+  let dec = ((seul ? 0 : (+d.dx || 0) / 100 / n) + (glisse || 0)) % (1 / n); if (dec < 0) dec += 1 / n;      // le motif glisse vers la droite ; ce qui sort revient de l'autre côté
+  const tout = [];
+  for (let i = dec > 1e-9 ? -1 : 0; i < n; i++) {      // un motif seul qui glisse se répète retourné, pour que les deux bouts se rejoignent
+    const m = seul && i < 0 ? motif.map(p => [1 - p[0], p[1]]).reverse() : motif;
+    m.forEach(p => tout.push([(i + p[0]) / n + dec, p[1]]));
+  }
+  const r = [];                        // ne garder que ce qui tient entre 0 et 1
+  for (let i = 0; i < tout.length; i++) {
+    const p = tout[i], q = tout[i + 1];
+    if (p[0] >= 0 && p[0] <= 1) r.push(p);
+    if (q && ((p[0] < 0 && q[0] > 0) || (p[0] < 1 && q[0] > 1))) { const x = p[0] < 0 ? 0 : 1; r.push([x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])]); }
+  }
+  if (!r.length) return [[0, 0], [1, 0]];
+  if (r[0][0] > 0) r.unshift([0, r[0][1]]);
+  if (r[r.length - 1][0] < 1) r.push([1, r[r.length - 1][1]]);
+  return d.miroir ? r.map(p => [1 - p[0], p[1]]).reverse() : r;      // miroir : tout le séparateur est retourné de gauche à droite, décalage compris
+}
+function couchesSep(d) {              // les couches d'un séparateur, de la plus étendue (la plus légère) à la forme elle-même : [{ pts, op }, …]
+  const L = Math.max(1, Math.min(8, Math.round(d.couches || 1))), e = L > 1 ? Math.max(0, Math.min(0.9 / (L - 1), (d.ecart == null ? 12 : +d.ecart || 0) / 100)) : 0, s = (+d.decal || 0) / 100, r = [];
+  for (let j = 0; j < L; j++) {
+    const loin = L - 1 - j, base = 1 - (L - 1) * e;      // loin : de combien de crans la couche dépasse de la forme
+    const pts = profilSep(d, loin * s).map(p => [p[0], Math.max(0, Math.min(1, d.para ? p[1] * base + loin * e : p[1] * (base + loin * e)))]);
+    r.push({ pts, op: d.leger ? 1 / L : 1 / (loin + 1) });      // l'une sur l'autre, les couches s'additionnent : du plus léger, au large, à la couleur pleine
+  }
+  return r;
+}
+function traceSeparateur(d) {         // le dessin d'un séparateur : un tracé plein par couche (repère 1000 × 100, étiré à la boîte)
+  const bas = d.bord === "b", f = v => +v.toFixed(2), c = esc(d.couleur || "#9781ff"), coul = /^#[0-9a-f]{3,8}$/i.test(c) ? `fill="${c}"` : `style="fill:${c}"`;
+  return couchesSep(d).map(k => `<path d="M0 ${bas ? 100 : 0}${k.pts.map(p => `L${f(p[0] * 1000)} ${f(bas ? 100 - p[1] * 100 : p[1] * 100)}`).join("")}L1000 ${bas ? 100 : 0}Z" ${coul}${k.op < 1 ? ` fill-opacity="${f(k.op)}"` : ""}/>`).join("");
+}
+const htmlSeparateur = d => `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${traceSeparateur(d)}</svg>`;
+
 /* ---------- des réglages au CSS ---------- */
 const I = "!important;";
 function echelles(g) { const s = g.sc == null ? 1 : g.sc; return [s * (g.mh ? -1 : 1), s * (g.mv ? -1 : 1)]; }
@@ -108,10 +207,13 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (place) r += `translate:${place}` + I;
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
-  if (g.incx || g.incy) r += `transform:skew(${g.incx || 0}deg,${g.incy || 0}deg)` + I;
+  const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
+  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}` + I;
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
   else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
-  if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
+  const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
+  if (hl > 0) r += `height:auto!important;aspect-ratio:${hl} / ${g.h}!important;max-height:${g.hp === "t" ? "none" : g.h + "px"}` + I;
+  else if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
   if (g.minh != null) r += `min-height:${g.minh}px` + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
@@ -122,6 +224,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   [["mt", "margin-top"], ["mb", "margin-bottom"], ["ml", "margin-left"], ["mr", "margin-right"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
   if (g.pad != null) r += `padding:${g.pad}px` + I;
   [["pt", "padding-top"], ["pr", "padding-right"], ["pb", "padding-bottom"], ["pl", "padding-left"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
+  if (g.vars) Object.keys(g.vars).forEach(k => { const v = g.vars[k]; if (/^--[a-zA-Z][\w-]*$/.test(k) && v != null && v !== "") r += `${k}:${propreCss(v)}` + I; });      // une variable que le gabarit donne à cet élément (la hauteur d'un séparateur du site, par exemple) : elle garde l'échelle du gabarit
   const cp = g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);
   if (cp) r += `-webkit-clip-path:${cp}!important;clip-path:${cp}` + I;
   return r;
@@ -180,7 +283,8 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.cols) r += `column-count:${c.cols}` + I + (c.colg != null ? `column-gap:${c.colg}px` + I : "");
   if (c.ombt && (c.ombt.x || c.ombt.y || c.ombt.f)) r += `text-shadow:${ombre(c.ombt, true)}` + I;
   if (c.contour && c.contour.e) r += `-webkit-text-stroke:${c.contour.e}px ${c.contour.c || "currentColor"}!important;paint-order:stroke fill` + I;
-  if (c.op != null && c.op !== 1) r += `opacity:${c.op}` + I;
+  if (c.op != null && (c.op !== 1 || c.opf)) r += `opacity:${c.op}` + I;      // opf : une opacité de 1 qui doit quand même s'écrire (l'élément en a une plus faible d'origine)
+  if (c.bordv === "h" || c.bordv === "b") r += (c.bordv === "h" ? "top:0!important;bottom:auto" : "top:auto!important;bottom:0") + I;      // une pièce d'un séparateur du site passée sur l'autre bord de sa section (son retournement : g.mh, g.mv)
   if (c.rond) r += "border-radius:50%" + I;
   else if (c.rayons && c.rayons.some(v => v != null)) r += `border-radius:${[0, 1, 2, 3].map(i => (c.rayons[i] == null ? c.rayon || 0 : c.rayons[i]) + "px").join(" ")}` + I;
   else if (c.rayon != null) r += `border-radius:${c.rayon}px` + I;
@@ -236,6 +340,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
     const c = esc(d.couleur || "#9781ff"), bout = d.bouts === "rond" || !d.bouts ? "round" : d.bouts;
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${bout === "round" ? "round" : "miter"}"/></svg>`;
   }
+  if (a.type === "separateur") return htmlSeparateur(d);
   return "<div></div>";
 }
 /* Un ajout posé dans une section ajoutée : sa place se dit en CSS (son point d'accroche en pourcentage de la section), sans script.
@@ -342,6 +447,7 @@ function compile(el, aj, ord, sec) {
   });
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
+  const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
@@ -358,6 +464,11 @@ function compile(el, aj, ord, sec) {
         [g, libre] = separeAnim(g); if (libre) grand += `${fort}${s}{${libre}}`;
         [p, libre] = separeAnim(p); if (libre) petit += `${fort}${s}{${libre}}`;
       }
+    }
+    if (seps[s]) {
+      a += "pointer-events:none;";
+      const garde = q => q && q.z < 0 && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
+      grand += garde(it.d); petit += garde(it.m);
     }
     if (a) commun += `${s}{${a}}`;
     if (img && estAjout(s)) commun += `${s} img{${img}}`;
