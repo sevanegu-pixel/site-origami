@@ -862,7 +862,7 @@ range();
     document.querySelector("#rail-fichiers").click();
     await attends(() => tuiles().length > 60, "les fichiers du site dans l'explorateur");
     const f27 = document.querySelector(".xp-fen").getBoundingClientRect();
-    await arrive(() => X(".xp-t img"), "la vignette de la première image");
+    await arrive(() => X(".xp-t img"), "la vignette de la première image").catch(e => { throw new Error(e.message + " (" + (X(".xp-t .xp-v") || {}).outerHTML + ")"); });
     verifie(f27.width > 470 && f27.left >= 0 && f27.right <= innerWidth && getComputedStyle(X()).display === "grid", "« Fichiers » ouvre l'explorateur dans sa fenêtre, avec les vignettes (" + tuiles().length + " fichiers, " + Math.round(f27.width) + "×" + Math.round(f27.height) + ")");
     const cherche = X(".xp-cherche input"); cherche.value = "VOUIVRE"; cherche.dispatchEvent(new Event("input", { bubbles: true }));
     await attends(() => tuiles().length && tuiles().length < 40, "la recherche");

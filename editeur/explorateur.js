@@ -25,7 +25,7 @@ const { xpMonte, xpOuvre } = (() => {
   const minutes = s => s ? Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0") : "";
   const compte = (n, un, des) => `${n.toLocaleString("fr")} ${n > 1 ? des || un + "s" : un}`;
   const comparable = (a, b) => a.localeCompare(b, "fr", { numeric: true, sensitivity: "base" });
-  const DEBUT = /^(https?:|blob:|data:image\/)/i;
+  const DEBUT = new RegExp(`^(https?:|blob:|data:image/|${location.protocol})`, "i");      // les seules adresses qu'on écrit dans la fenêtre (l'essai Mac sert le site par une adresse à lui)
   const src = u => DEBUT.test(u || "") ? esc(u) : "";
   const convient = (m, sorte) => sorte === "pdf" ? m.ext === "pdf" : sorte === "fichier" ? m.d === "fichiers" : m.sorte === sorte;
   const heure = t => { const d = new Date(t), j = new Date(), demain = new Date(+j + 864e5); return (d.toDateString() === j.toDateString() ? "aujourd'hui" : d.toDateString() === demain.toDateString() ? "demain" : d.toLocaleDateString("fr", { weekday: "long" })) + " à " + d.toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" }); };
@@ -539,7 +539,10 @@ const { xpMonte, xpOuvre } = (() => {
       const b = /^banque:/.test(lieu) ? lieu.slice(7) : "";
       if (b && !K.pret(b)) return clePixabay();
       if (B.q && Object.values(B.etats).some(e => e.etat === "cherche")) return `<div class="xp-rien"><p>Recherche de « ${esc(B.q)} »…</p></div>`;
-      if (B.q) { const e = Object.values(B.etats).filter(x => x.etat === "erreur"); return `<div class="xp-rien">${ic("loupe")}<p>${e.length && e.length === Object.keys(B.etats).length ? `${e.length > 1 ? "Ces banques n'ont pas répondu" : "Cette banque n'a pas répondu"} : ${esc(e[0].erreur)}${e[0].jusque ? `. Elle revient ${esc(heure(e[0].jusque))}` : ""}.` : `Rien trouvé pour « ${esc(B.q)} ». Essayer un mot plus simple, ou son équivalent anglais.`}</p><button data-f="anglais">Donner le mot anglais</button>${b === "openverse" || (e[0] && e[0].jusque) ? `<button data-f="openverse">Accès gratuit à Openverse…</button>` : ""}</div>`; }
+      if (B.q) {
+        const e = Object.values(B.etats).filter(x => x.etat === "erreur"), muettes = e.length > 0 && e.length === Object.keys(B.etats).length;
+        return `<div class="xp-rien">${ic("loupe")}<p>${muettes ? `${e.length > 1 ? "Ces banques n'ont pas répondu" : "Cette banque n'a pas répondu"} : ${esc(e[0].erreur)}${e[0].jusque ? `. Elle revient ${esc(heure(e[0].jusque))}` : ""}.` : `Rien trouvé pour « ${esc(B.q)} ». Essayer un mot plus simple, ou son équivalent anglais.`}</p>${muettes ? "" : `<button data-f="anglais">Donner le mot anglais</button>`}${b === "openverse" || (e[0] && e[0].jusque) ? `<button data-f="openverse">Accès gratuit à Openverse…</button>` : ""}</div>`;
+      }
       const n = b ? K.BANQUES[b] : null;
       return `<div class="xp-rien xp-bienvenue">${ic("globe")}<h4>${n ? esc(n.nom) : "Images, vidéos et sons libres de droits"}</h4><p>${n ? esc(n.mot) : "Une seule recherche dans toutes les banques. Ce qu'on choisit est copié sur le site, avec son crédit."}</p><p class="xp-idees">${IDEES.map(x => `<button data-idee="${x}">${x}</button>`).join("")}</p>${!b && !K.pret("pixabay") ? `<p class="xp-petit">Pixabay s'ajoute avec une clé gratuite : <button data-lieu="banque:pixabay">l'activer</button></p>` : ""}${b === "openverse" ? accesOpenverse() : b === "pixabay" ? `<p class="xp-petit">Clé en place. <button data-f="sansPixabay">La retirer</button></p>` : ""}</div>`;
     }
