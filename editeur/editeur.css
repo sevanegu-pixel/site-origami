@@ -181,15 +181,13 @@ dialog p,dialog li{color:#cfcbe2;user-select:text;-webkit-user-select:text}
 dialog .pied{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 dialog input[type=password],dialog input[type=text]{width:100%;padding:7px}
 dialog a{color:var(--lav)}
-.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:55vh;overflow:auto}
-.photos img,.photos video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;cursor:pointer;border:2px solid transparent}
-.photos.films img,.photos.films video{aspect-ratio:16/9}
-.photos img:hover,.photos video:hover{border-color:var(--lav)}
 .touches{width:100%;border-collapse:collapse}
 .touches td{padding:4px 6px;border-bottom:1px solid var(--trait)}
 .touches td:last-child{color:var(--lav);text-align:right;white-space:nowrap}
-/* éléments tout faits : catalogue, listes à ranger, choix de plusieurs photos, choix d'un fichier */
+/* éléments tout faits : catalogue, listes à ranger */
 #cherche{display:block;width:calc(100% - 16px);margin:8px 8px 0;padding:6px 9px;background:var(--fond);border:1px solid var(--trait);border-radius:6px}
+#ajouter .entrees{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 8px 10px}
+#ajouter .entrees button{padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ajouter section[hidden],#ajouter [data-n][hidden]{display:none}
 #ajouter .pg{font:600 17px/1 system-ui,sans-serif;color:var(--lav);white-space:nowrap;letter-spacing:.02em}
 #ajouter .cat.serre{grid-template-columns:repeat(6,1fr);gap:4px}
@@ -217,13 +215,6 @@ dialog a{color:var(--lav)}
 .alerte{color:#ffb38a}
 .coches2{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin:2px 0 8px}
 .coches2 label{display:flex;align-items:center;gap:5px}
-.photos.multi img.on{border-color:var(--lav);box-shadow:0 0 0 2px var(--lav)}
-.fichiers{display:flex;flex-direction:column;gap:5px;max-height:55vh;overflow:auto;min-width:min(520px,80vw)}
-.fichiers>div{display:flex;gap:8px;align-items:center}
-.fichiers button{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;padding:7px 10px}
-.fichiers button b{flex:none;font-size:10.5px;padding:2px 6px;border-radius:4px;background:var(--lav);color:#0b0a10}
-.fichiers button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fichiers a{color:var(--lav);font-size:12px}
 dialog button.fort{background:var(--lav);color:#0b0a10;border-color:var(--lav);font-weight:600}
 dialog button.fort:disabled{opacity:.45}
 /* épingler à l'écran : neuf cases, comme les neuf endroits de l'écran */

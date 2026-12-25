@@ -333,7 +333,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
   if (a.type === "texte") return `<div>${d.html || ""}</div>`;
   if (a.type === "bouton") return `<a href="${esc(d.href || "#")}"${lien}>${d.html || ""}</a>`;
   if (a.type === "image") {
-    if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(s.base)}-${s.t[s.t.length - 1]}.webp"` : ""}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}>`; }
+    if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(s.base)}-${s.t[s.t.length - 1]}${s.ext}"` : ""}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}>`; }
     const i = `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`; return d.href ? `<a href="${esc(d.href)}"${lien} style="display:block;width:100%;height:100%">${i}</a>` : i;
   }
   if (a.type === "ligne") {

@@ -840,6 +840,82 @@ range();
     choisit(null); peint();
   }
 }
+// 27. l'explorateur de fichiers : la bibliothèque du site, la recherche, une image posée sur la page, un choix pour un réglage, puis un import complet (ici un faux GitHub, dans la page)
+{
+  choisit(null);
+  const n27 = pile.length, sales27 = [...sales].sort().join(), aj27 = P.aj.length, jeton27 = jeton, gardes27 = ["mep-rangement", "mep-recents", "mep-explorateur"].map(k => [k, localStorage.getItem(k)]);
+  const vraiFetch = window.fetch, VraiXhr = window.XMLHttpRequest, racine = "https://api.github.com/repos/" + site.depot, envois = [], arbres = [];
+  const X = s => document.querySelector(".xp" + (s ? " " + s : "")), tuiles = () => [...document.querySelectorAll(".xp .xp-t")], arrive = (i, quoi) => attends(() => i().complete && i().naturalWidth > 0, quoi), suppose = n => new Promise(f => setTimeout(f, n));
+  window.fetch = async (u, o) => {
+    u = String(u); if (u.indexOf(racine) !== 0) return vraiFetch(u, o);
+    const chemin = u.slice(racine.length).split("?")[0], rep = (code, corps) => new Response(JSON.stringify(corps), { status: code, headers: { "Content-Type": "application/json" } });
+    if (/^\/git\/ref\//.test(chemin)) return rep(200, { object: { sha: "t".repeat(40) } });
+    if (chemin === "/git/trees") { arbres.push(JSON.parse(o.body)); return rep(201, { sha: "a".repeat(40) }); }
+    if (chemin === "/git/commits" || /^\/git\/(commits|refs)\//.test(chemin)) return rep(200, { sha: "c".repeat(40), tree: { sha: "a".repeat(40) } });
+    return rep(404, { message: "Not Found" });
+  };
+  window.XMLHttpRequest = function () {      // l'envoi d'un fichier, avec sa progression
+    const x = { upload: {}, open() {}, setRequestHeader() {}, getResponseHeader: () => null, send(corps) { envois.push(corps.length); setTimeout(() => { if (x.upload.onprogress) x.upload.onprogress({ lengthComputable: true, loaded: 1, total: 1 }); x.status = 201; x.responseText = JSON.stringify({ sha: "b".repeat(39) + envois.length }); x.onload(); }, 5); } };
+    return x;
+  };
+  try {
+    document.querySelector("#rail-fichiers").click();
+    await attends(() => tuiles().length > 60, "les fichiers du site dans l'explorateur");
+    const f27 = document.querySelector(".xp-fen").getBoundingClientRect();
+    await arrive(() => X(".xp-t img"), "la vignette de la première image").catch(e => { throw new Error(e.message + " (" + (X(".xp-t .xp-v") || {}).outerHTML + ")"); });
+    verifie(f27.width > 470 && f27.left >= 0 && f27.right <= innerWidth && getComputedStyle(X()).display === "grid", "« Fichiers » ouvre l'explorateur dans sa fenêtre, avec les vignettes (" + tuiles().length + " fichiers, " + Math.round(f27.width) + "×" + Math.round(f27.height) + ")");
+    const cherche = X(".xp-cherche input"); cherche.value = "VOUIVRE"; cherche.dispatchEvent(new Event("input", { bubbles: true }));
+    await attends(() => tuiles().length && tuiles().length < 40, "la recherche");
+    verifie(tuiles().every(t => xpMedias.media(t.dataset.cl.slice(2)).cherche.includes("vouivre")), "chercher un mot, sans souci de majuscules, ne garde que ce qui s'y rapporte (" + tuiles().length + ")");
+    tuiles().find(t => xpMedias.media(t.dataset.cl.slice(2)).sorte === "image").click();
+    await arrive(() => X(".xp-fiche img"), "l'aperçu de l'image choisie");
+    const r27 = X(".xp-fiche img").naturalWidth / X(".xp-fiche img").naturalHeight;
+    X('.xp-fiche [data-f="poser"]').click();
+    await attends(() => P.aj.length === aj27 + 1 && trouve(sel).querySelector("img").naturalWidth > 0, "l'image de l'explorateur sur la page");
+    verifie(ajout().type === "image" && /^\.\.\/photos\//.test(ajout().data.src) && Math.abs(geo().w / geo().h - r27) < 0.03 && pile.length === n27 + 1, "« Ajouter à la page » pose l'image à ses proportions, en un seul geste (" + Math.round(geo().w) + "×" + Math.round(geo().h) + ")");
+    let choix27 = null; choisirVideo(s => { choix27 = s; });
+    await attends(() => X() && X().classList.contains("choisir") && tuiles().length, "le choix d'une vidéo");
+    verifie(document.querySelector(".xp-voile") && tuiles().every(t => xpMedias.media(t.dataset.cl.slice(2)).sorte === "video"), "un réglage qui demande une vidéo n'en montre que des vidéos, la page attend sous un voile (" + tuiles().length + ")");
+    tuiles()[0].click(); await suppose(60); X('[data-f="choisit"]').click();
+    await attends(() => choix27, "l'adresse de la vidéo choisie");
+    verifie(/^\.\.\/videos\/.+\.(mp4|m4v|mov|webm)$/.test(choix27) && !document.querySelector(".xp-voile") && !X().classList.contains("choisir"), "le choix rend l'adresse, puis la fenêtre redevient l'explorateur");
+    // importer : une grande photo, une image à trous, une vidéo, un fichier refusé
+    jeton = "essai";
+    const dessine = async (w, h, type, trous) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#9781ff"; g.fillRect(trous ? w / 4 : 0, 0, w / 2, h); if (!trous) { g.fillStyle = "#0b0a10"; g.fillRect(w / 2, 0, w / 2, h); } return new Promise(f => c.toBlob(f, type, 0.9)); };
+    const film = await (await vraiFetch(choix27)).blob(), i27 = xpOuvre.instance();
+    const faux = [new File([await dessine(2400, 1600, "image/jpeg")], "Été à la Bâtie.jpg", { type: "image/jpeg" }), new File([await dessine(640, 640, "image/png", true)], "Découpe.png", { type: "image/png" }), new File([film], "Extrait." + choix27.split(".").pop(), { type: film.type || "video/mp4" }), new File(["<script>alert(1)</script>"], "page.html", { type: "text/html" })];
+    const ms = await i27.convertit(faux.map(f => i27.duFichier(f)), "");
+    await attends(() => X(".xp-dial"), "le mot sur le fichier refusé");
+    const refus27 = X(".xp-dial").textContent; X(".xp-dial .fort").click();
+    verifie(ms && ms.length === 3 && /page\.html/.test(refus27) && /\.html ne peuvent pas aller/.test(refus27), "importer quatre fichiers : trois arrivent, la page web est refusée avec sa raison");
+    const [photo, trous, video] = ms;
+    verifie(["500", "900", "1800"].every(l => photo.tailles[l]) && /^\.\.\/photos\/ajout-ete-a-la-batie-\w+-1800\.jpg$/.test(photo.src) && photo.f.dim.join("×") === "1800×1200" && photo.titre === "Été à la Bâtie", "une photo part en trois tailles, au nom propre, sans perdre son vrai nom (" + photo.nomf + ")");
+    const pixel = async m => { const i = new Image(); i.src = m.url; await i.decode(); const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext("2d").drawImage(i, 0, 0); return [...c.getContext("2d").getImageData(2, 2, 1, 1).data]; };
+    const p27 = await pixel(trous);
+    verifie(/\.(png|webp)$/.test(trous.src) && p27[3] === 0, "une image à trous garde sa transparence (en ." + trous.ext + ")");
+    const attente = new Image(); if (video.affiche) { attente.src = video.mini; await attente.decode(); }
+    verifie(video.affiche && attente.naturalWidth > 60 && video.f.duree > 0, "une vidéo reçoit son image d'attente et sa durée (" + (video.f.dim || []).join("×") + ", " + video.f.duree + " s)");
+    verifie(arbres.length === 1 && envois.length === arbres[0].tree.length - 1 && arbres[0].tree.some(x => x.path === "mediatheque.json" && /Été à la Bâtie/.test(x.content)), "tout part en un seul enregistrement, avec son rangement (" + envois.length + " fichiers envoyés)");
+    const posees = P.aj.length; cherche.value = "bâtie"; cherche.dispatchEvent(new Event("input", { bubbles: true }));
+    await attends(() => tuiles().length === 1, "la photo importée dans la liste"); tuiles()[0].click(); await suppose(80); X('.xp-fiche [data-f="poser"]').click();
+    await attends(() => P.aj.length === posees + 1 && trouve(sel).querySelector("img").naturalWidth > 0, "la photo importée sur la page");
+    verifie(/^blob:/.test(trouve(sel).querySelector("img").src) && /^\.\.\/photos\/ajout-ete/.test(ajout().data.src) && !/blob:/.test(JSON.stringify(P)), "une photo importée se voit sur la page avant la mise en ligne, et s'enregistre avec sa vraie adresse");
+    X().dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    await attends(() => X(".xp-vis img") && X(".xp-vis img").naturalWidth > 0, "la grande vue");
+    X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    verifie(!X(".xp-vis"), "la barre d'espace montre l'image en grand, Échap la referme");
+    document.querySelector(".xp-fen > header button").click();
+    verifie(!X() && !document.querySelector(".xp-fen"), "la croix ferme la fenêtre");
+    while (pile.length > n27) recule(pile, avenir);
+    choisit(null);
+    verifie(P.aj.length === aj27 && [...sales].sort().join() === sales27, "tout annulé : rien de plus à enregistrer sur la page");
+  } finally {
+    window.fetch = vraiFetch; window.XMLHttpRequest = VraiXhr; jeton = jeton27; xpOuvre.ferme();
+    gardes27.forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
+    while (pile.length > n27) recule(pile, avenir);
+    choisit(null); peint();
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

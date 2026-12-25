@@ -3,7 +3,7 @@
    se duplique et se déplie élément par élément. */
 "use strict";
 const ouverts = {};                   // l'élément déplié de chaque liste, par objet
-const apercu = v => { const n = String(v || "").split("/").pop(), s = tailles(v); return imports[n] || (s ? `${s.base}-${s.t[0]}.webp` : adresse(v)); };
+const apercu = v => { const n = String(v || "").split("/").pop(), s = tailles(v); return imports[n] || (s ? `${s.base}-${s.t[0]}${s.ext}` : adresse(v)); };
 const nomFichier = v => esc(decodeURIComponent(String(v || "").split("/").pop().split("#")[0]));
 
 /* ---------- cases en plus de celles du volet ---------- */
@@ -31,11 +31,11 @@ const GRAISSES = [["", "Demi-grasse"], ["400", "Normale"], ["700", "Grasse"]], T
 /* ---------- le volet de chaque sorte : neuf(chemin) donne un nouvel élément de liste, volet(d, a) les groupes de réglages ---------- */
 const REGLAGES = {
   galerie: {
-    ajoute(a) { choisirPhoto(srcs => { srcs.forEach(src => a.data.items.push({ src })); finListe(); }, true); return true; },
+    ajoute(a) { choisirPhoto((srcs, ms) => { srcs.forEach((src, i) => a.data.items.push(avecAlt({ src }, ms[i]))); finListe(); }, true); return true; },
     volet(d) {
       const defile = /^(diapo|bande)$/.test(d.mode), items = d.items || (d.items = []);
       return groupe("w-images", `Images (${items.length})`, liste("items", items, {
-          nom: x => x.legende || x.alt || nomFichier(x.src).replace(/-\d+\.webp$/, ""), vignette: x => x.src,
+          nom: x => x.legende || x.alt || nomFichier(x.src).replace(/(-\d+)?\.\w+$/, ""), vignette: x => x.src,
           corps: (b, x) => image("Image", b + ".src", x.src) + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
@@ -343,7 +343,7 @@ const FAITS_ELEMENTS = {
 
 /* ---------- les nouveaux objets du catalogue « Ajouter » ---------- */
 const dansUnMois = () => { const d = new Date(Date.now() + 30 * 864e5); d.setHours(20, 0, 0, 0); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T20:00`; };
-const galerieNeuve = (plus, w, h, nom) => () => choisirPhoto(srcs => ajoute("galerie", Object.assign({ items: srcs.map(src => ({ src })), mode: "grille", cols: 3, colsm: 2, gap: 8, ratio: "1/1", fit: "cover", clic: "agrandir", survol: "zoom" }, plus), w, h, { nom }), true);
+const galerieNeuve = (plus, w, h, nom) => () => choisirPhoto((srcs, ms) => ajoute("galerie", Object.assign({ items: srcs.map((src, i) => avecAlt({ src }, ms[i])), mode: "grille", cols: 3, colsm: 2, gap: 8, ratio: "1/1", fit: "cover", clic: "agrandir", survol: "zoom" }, plus), w, h, { nom }), true);
 const SYMBOLES = ["★", "✦", "✧", "❖", "●", "◆", "▲", "♥", "☀", "☾", "☁", "♪", "♫", "✂", "✎", "✉", "☎", "⚑", "⌂", "✓", "✕", "➜", "←", "→", "↑", "↓", "↗", "∞", "§", "¶", "❝", "❞", "✿", "❀", "☂", "⚓", "⏱", "⌖", "☰", "＋"];
 Object.keys(ELEMENTS).forEach(k => { TYPES[k] = ELEMENTS[k].nom; });
 Object.assign(NOUVEAUX, {
@@ -351,8 +351,8 @@ Object.assign(NOUVEAUX, {
   galerieMosaique: galerieNeuve({ mode: "mosaique" }, 640, 430, "Mosaïque"),
   galerieDiapo: galerieNeuve({ mode: "diapo", clic: "", survol: "", fit: "cover", auto: true, duree: 4, fleches: true, points: true }, 640, 400, "Diaporama"),
   galerieBande: galerieNeuve({ mode: "bande", vis: 3, vism: 1, gap: 10, survol: "", auto: true, duree: 3, fleches: true, points: false }, 900, 240, "Bande d'images"),
-  imageZoom: () => choisirPhoto(src => ajoute("image", { src, clic: "agrandir" }, 380, 270, { nom: "Image qui s'agrandit" })),
-  film: () => choisirVideo(src => ajoute("film", { source: "fichier", src, commandes: true, fit: "contain" }, 640, 360)),
+  imageZoom: () => choisirPhoto((src, m) => ajoute("image", avecAlt({ src, clic: "agrandir" }, m), 380, 270, { nom: "Image qui s'agrandit" })),
+  film: () => choisirVideo((src, m) => ajoute("film", Object.assign({ source: "fichier", src, commandes: true, fit: "contain" }, m.affiche ? { poster: "../" + m.affiche } : {}), 640, 360)),
   filmYoutube: () => ajoute("film", { source: "youtube", url: "", commandes: true }, 640, 360, { nom: "Vidéo YouTube" }),
   filmVimeo: () => ajoute("film", { source: "vimeo", url: "", commandes: true }, 640, 360, { nom: "Vidéo Vimeo" }),
   son: () => ajoute("son", { src: "", titre: "" }, 360, 80),
@@ -374,7 +374,7 @@ Object.assign(NOUVEAUX, {
   tableau: () => ajoute("tableau", { lignes: "Date | Lieu | Heure\n12 mars | Genève | 20h\n13 mars | Lausanne | 19h", entete: true, traits: "h" }, 520, 160),
   code: () => ajoute("code", { html: "" }, 480, 300),
   codeSite: () => ajoute("code", { sorte: "site", url: "" }, 640, 420, { nom: "Page intégrée" }),
-  pdf: () => choisirFichier(src => ajoute("code", { sorte: "site", url: src, titre: "Document", lien: true, lienTexte: "Ouvrir le document" }, 560, 720, { nom: "Document PDF" }), "pdf"),
+  pdf: () => choisirFichier((src, m) => ajoute("code", { sorte: "site", url: src, titre: m.titre, lien: true, lienTexte: "Ouvrir le document" }, 560, 720, { nom: "Document PDF" }), "pdf"),
   telecharger: () => choisirFichier(src => ajoute("bouton", { html: "Télécharger le document", href: src, cible: true }, 280, 54, { nom: "Bouton de téléchargement", c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } })),
   citation: () => ajoute("texte", { html: "« Une phrase à mettre en avant. »" }, 460, 90, { nom: "Citation", g: { fs: 30, lh: 1.25, pl: 22 }, c: { ital: "italic", font: policeDe("h1,h2"), bd: { e: 4, c: "#9781ff", h: false, d: false, b: false } } }),
   listePuces: () => ajoute("texte", { html: "<ul><li>Premier point</li><li>Deuxième point</li><li>Troisième point</li></ul>" }, 340, 110, { nom: "Liste à puces", g: { fs: 18, lh: 1.5 }, c: { font: policeDe("main p,p") } }),

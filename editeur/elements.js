@@ -26,15 +26,15 @@ function propre(html) {               // un texte écrit dans la page, sans ce q
   return t.innerHTML;
 }
 function tailles(src) {               // les largeurs d'une photo du site (500, 900, 1800), si elles existent
-  const m = /^(.*\/)?([^/]+)-(?:500|900|1800)\.webp$/.exec(src || "");
+  const m = /^(.*\/)?([^/]+)-(?:500|900|1800)(\.(?:webp|jpe?g|png))$/.exec(src || "");
   if (!m || typeof site === "undefined" || !site || !site.photos) return null;
-  const t = [500, 900, 1800].filter(w => site.photos.includes(`${m[2]}-${w}.webp`));
-  return t.length > 1 ? { base: (m[1] || "") + m[2], t } : null;
+  const t = [500, 900, 1800].filter(w => site.photos.includes(`${m[2]}-${w}${m[3]}`));
+  return t.length > 1 ? { base: (m[1] || "") + m[2], ext: m[3], t } : null;
 }
 function img(src, alt, largeurs, plus) {      // largeurs : [largeur affichée sur ordinateur, sur téléphone], pour que le navigateur prenne le bon fichier
   const s = tailles(src), a = ` alt="${esc(alt || "")}" loading="lazy"${plus || ""}`;
   if (!s) return `<img src="${esc(adresse(src))}"${a}>`;
-  const l = largeurs || [600, 300], f = w => `${esc(s.base)}-${w}.webp`;
+  const l = largeurs || [600, 300], f = w => `${esc(s.base)}-${w}${s.ext}`;
   return `<img src="${f(s.t.includes(900) ? 900 : s.t[0])}" srcset="${s.t.map(w => `${f(w)} ${w}w`).join(", ")}" sizes="(max-width:760px) ${Math.max(1, Math.round(l[1]))}px, ${Math.max(1, Math.round(l[0]))}px" data-grand="${f(s.t[s.t.length - 1])}"${a}>`;
 }
 function filmAdresse(d, lance) {      // l'adresse du lecteur de YouTube ou de Vimeo ; lance : la vidéo démarre tout de suite (après un clic)
