@@ -241,7 +241,7 @@ const sAcc = sel, zAcc = () => trouve(geoDe(sAcc).ancre || ajoutDe(sAcc).dans).g
 verifie(/^[gcd]$/.test(geoDe(sAcc).acc) && Math.abs(lire("g.x", sAcc) - (bAcc().left - zAcc().left)) <= 1.5, "un nouvel objet a son accroche, et le volet montre sa distance au bord gauche de sa section (" + geoDe(sAcc).acc + ")");
 bilan.accroche = geoDe(sAcc).acc + (geoDe(sAcc).accy || "h");
 const place0 = bAcc(), enPlace = () => Math.abs(bAcc().left - place0.left) <= 1 && Math.abs(bAcc().top - place0.top) <= 1;
-const elargit = n => { cadre.style.width = parseFloat(cadre0) + n + "px"; rendu(); }, accrocheA = v => panneau.querySelector('[data-act="accx"][data-v="' + v + '"]').click();
+const elargit = n => { cadre.style.width = parseFloat(cadre0) + n + "px"; previentPage(); rendu(); }, accrocheA = v => panneau.querySelector('[data-act="accx"][data-v="' + v + '"]').click();
 accrocheA("d");
 verifie(geoDe(sAcc).acc === "d" && geoDe(sAcc).accf === "x" && enPlace() && panneau.querySelector('[data-act="accx"][data-v="d"]').classList.contains("on"), "accroche au bord droit choisie dans le volet : l'objet ne bouge pas");
 const aDroite = zAcc().right - bAcc().right;

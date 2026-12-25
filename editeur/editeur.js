@@ -380,6 +380,9 @@ function rebase(s) {                  // un objet étiré : sa largeur est noté
    (à côté d'un menu calé à droite, il se cale à droite ; sous un titre centré, il suit le milieu). */
 let sonde = null;
 function signeSite() { return JSON.stringify([cle(), appareil, cadre.style.width, cadre.style.height, doc.documentElement.scrollHeight, P.ord, Object.keys(P.el).filter(s => !estAjout(s)).sort().map(s => [s, P.el[s]])]); }
+function previentPage() {             // le cadre vient de changer de taille dans la même tâche : une page qui se règle par script à chaque changement
+  try { void doc.documentElement.offsetWidth; win.dispatchEvent(new win.Event("resize")); } catch (err) {}      // (sa largeur notée dans une variable CSS, par exemple) le fait tout de suite, sans attendre l'événement du navigateur
+}
 function sondeSite(S) {
   if (!doc || !doc.body) return null;
   const signe = signeSite();
@@ -401,12 +404,12 @@ function sondeSite(S) {
   let ici = null, large = null, haut = null;
   try {
     ici = prend();
-    const essai = (w, h) => { cadre.style.width = w + "px"; cadre.style.height = h + "px"; return prend(); };
+    const essai = (w, h) => { cadre.style.width = w + "px"; cadre.style.height = h + "px"; previentPage(); return prend(); };
     large = essai(W + (appareil === "m" ? 40 : 300), H);      // vers les écrans plus larges que la largeur de travail : c'est là que sont les visiteurs
     const vrai = Math.round(W * (appareil === "m" ? 1.75 : 0.56));      // la hauteur d'un vrai écran de cette largeur : le cadre de l'appli, réduit pour tenir à l'écran, montre bien plus haut
     haut = essai(W, Math.abs(H - vrai) > 120 ? vrai : H + 200);
   } catch (err) {}
-  cadre.style.width = w0; cadre.style.height = h0; void doc.documentElement.offsetWidth; calme.remove();
+  cadre.style.width = w0; cadre.style.height = h0; previentPage(); calme.remove();
   if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" });
   sonde = { doc, signe: signeSite(), els, zones, ici, large, haut, ok: !!(haut && Math.abs(large.W - ici.W) > 2) };
   return sonde.ok ? sonde : null;
@@ -477,9 +480,9 @@ function accrocheAnciens() {          // les objets ajoutés avant les accroches
   const vieux = P.aj.map(cleAjout).filter(s => { const g = (P.el[s] || {})[appareil]; return g && g.acc == null && zoneAccroche(s) && trouve(s); });
   if (!vieux.length) return;
   const l0 = cadre.style.width, h0 = cadre.style.height, sx = win.scrollX, sy = win.scrollY, c = cadrage(1200);      // ils ont été posés dans un cadre large de 1200 px (la largeur de travail d'alors) : on les accroche là où ils étaient à ce moment-là
-  if (c.l !== l0) { cadre.style.width = c.l; cadre.style.height = c.h; rendu(); }
+  if (c.l !== l0) { cadre.style.width = c.l; cadre.style.height = c.h; previentPage(); rendu(); }
   const n = accroches(vieux);
-  if (c.l !== l0) { cadre.style.width = l0; cadre.style.height = h0; void doc.documentElement.offsetWidth; if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" }); }
+  if (c.l !== l0) { cadre.style.width = l0; cadre.style.height = h0; previentPage(); if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" }); }
   rendu(); if (!n) return;
   valide(); peint();
   dit("Les objets ajoutés suivent maintenant leur section sur tous les écrans (réglage « Accroche »)");
@@ -1024,14 +1027,14 @@ function boitesOrdi(S, liste) {       // la place de chaque objet dans sa sectio
   calme.textContent = "*,*::before,*::after{transition:none!important}"; doc.head.appendChild(calme);
   let B = null;
   try {
-    cadre.style.width = LARGE + "px";
+    cadre.style.width = LARGE + "px"; previentPage();
     const R = S.getBoundingClientRect();
     B = liste.map(x => {
       const b = trouve(x.k).getBoundingClientRect(), g = P.el[x.k].d || {};
       return b.width || b.height ? { l: b.left - R.left, t: b.top - R.top, r: b.right - R.left, b: b.bottom - R.top } : { l: x.px, t: x.py, r: x.px + (g.w || 0), b: x.py + (g.h || 0) };      // masqué sur ordinateur : la place qu'il y aurait
     });
   } catch (err) { B = null; }
-  cadre.style.width = w0; void doc.documentElement.offsetWidth; calme.remove();
+  cadre.style.width = w0; previentPage(); calme.remove();
   if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" });
   return B;
 }
@@ -1082,12 +1085,13 @@ function tireSection(ev, el) {        // la poignée du bas d'une section ajout�
   });
 }
 const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36);
+const largePage = () => doc.documentElement.getBoundingClientRect().width || doc.documentElement.clientWidth;      // la largeur où la page se met en page : sans la barre de défilement, ni la gouttière qu'un gabarit lui réserve (scrollbar-gutter)
 function ajoute(type, data, w, h, plus) {
   plus = plus || {};
   let hote = section();
   if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
   const r = hote.getBoundingClientRect(), id = nouvelId(), s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300), hp = Math.round(h * petit / w);
-  const milieu = (l, ici) => Math.round((ici ? win.innerWidth / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
+  const milieu = (l, ici) => Math.round((ici ? largePage() / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
   const vu = (Math.max(r.top, 0) + Math.min(r.bottom, win.innerHeight)) / 2;      // le milieu de ce qu'on voit de la section (le milieu de l'écran, si elle le couvre)
   let y = Math.round(Math.min(Math.max(vu - r.top - h / 2, 0), Math.max(0, r.height - h)));
   const a = { id, dans: selecteur(hote), type, data };
