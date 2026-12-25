@@ -707,12 +707,14 @@ async function enregistre() {
   } catch (e) { etat(); alert("Pas enregistré : " + e.message + ". Vos modifications restent gardées sur cet ordinateur."); return false; }
 }
 function relier(pourEnregistrer) {
+  const [proprio, depot] = site.depot.split("/");   // la page de GitHub arrive préremplie : nom, compte, durée d'un an, permission d'écrire les fichiers
+  const lien = "https://github.com/settings/personal-access-tokens/new?name=Origami+Atelier&description=" + encodeURIComponent("Enregistrer la mise en page du site depuis l'appli Origami Atelier")
+    + "&target_name=" + encodeURIComponent(proprio) + "&expires_in=366&contents=write";
   dlg.innerHTML = `<h3>Relier l'appli au site</h3>
-    <p>Pour enregistrer dans le site, l'appli a besoin d'une clé GitHub, à créer une seule fois. Elle reste sur cet ordinateur.</p>
-    <ol><li>Ouvrir <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">la page de création de clé</a>, connectée au compte GitHub du site (<b>${esc(site.depot.split("/")[0])}</b>).</li>
-    <li>Nom : Origami Atelier. Expiration : au choix. « Repository access » : <b>Only select repositories</b>, puis <b>${esc(site.depot.split("/")[1])}</b>.</li>
-    <li>« Permissions », « Repository permissions » : <b>Contents</b> sur <b>Read and write</b>.</li>
-    <li>« Generate token », copier la clé (elle commence par github_pat_) et la coller ici.</li></ol>
+    <p>Pour enregistrer dans le site, l'appli a besoin d'une clé GitHub, à créer une fois par an. Elle reste sur cet ordinateur.</p>
+    <ol><li>Ouvrir <a href="${esc(lien)}" target="_blank" rel="noopener">la page de création de clé</a>, connectée au compte GitHub du site (<b>${esc(proprio)}</b>). Le nom, la durée et la permission (« Contents » en écriture) y sont déjà remplis.</li>
+    <li>Sous « Repository access », choisir <b>Only select repositories</b>, puis <b>${esc(depot)}</b>.</li>
+    <li>Tout en bas, « Generate token », puis copier la clé (elle commence par github_pat_) et la coller ici.</li></ol>
     <input type="password" placeholder="github_pat_…" value="${esc(jeton)}" autocomplete="off">
     <div class="pied">${pourEnregistrer ? `<button data-f style="margin-right:auto">Plutôt télécharger le fichier</button>` : ""}${jeton ? `<button data-o>Oublier la clé</button>` : ""}<button data-x>Annuler</button><button class="fort" data-ok>Relier</button></div>`;
   $("[data-x]", dlg).onclick = fermeDlg;
