@@ -50,7 +50,7 @@ def ecrit(dest, out, versions):
             ici = f"{v}/{p}"
             t = re.search(r"<title>(.*?)</title>", s, re.S) if p.endswith(".html") else None
             if t:
-                pages[ici] = re.split(r"\s+[·|–—]\s+", _texte(t.group(1)))[0]
+                pages[ici] = "Accueil" if p == "index.html" else re.split(r"\s+[·|–—]\s+", _texte(t.group(1)))[0]      # comme dans l'éditeur
             for m in CHEMIN.finditer(s):
                 k = media(*m.groups())
                 if k in fiches:
