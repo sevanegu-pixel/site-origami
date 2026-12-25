@@ -1,0 +1,323 @@
+/* Origami Atelier : volet de droite. Il change selon l'objet choisi : chaque groupe de réglages
+   ne paraît que s'il a un sens pour cet objet. Les cases portent data-k = le chemin du réglage
+   (g. : place et taille de l'appareil · c. : allure · a. : contenu d'un ajout · b. : le bord tordu choisi). */
+"use strict";
+let perdus = [], masques = [], plage = null;
+const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
+const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
+const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t)$/;      // réglages qui changent la liste des cases
+
+function racine(ou, s, creer) {
+  if (ou === "g") return geoDe(s, creer) || {};
+  if (ou === "c") { const it = itemDe(s, creer); return it ? it.c : {}; }
+  if (ou === "a") { const a = ajoutDe(s); return a ? a.data : {}; }
+  if (ou === "b") { const g = geoDe(s, creer) || {}; if (!creer) return (g.bords || {})[cote] || {}; g.bords = g.bords || {}; return g.bords[cote] = g.bords[cote] || {}; }
+  return {};
+}
+function lire(chemin, s) {
+  const p = chemin.split("."); let o = racine(p[0], s || sel, false);
+  if (chemin === "g.x" || chemin === "g.y") {      // un objet ajouté : sa place se lit depuis le coin haut gauche de sa section, quelle que soit son accroche
+    const d = decalAccroche(s || sel)[chemin === "g.x" ? 0 : 1], v = o[p[1]];
+    return d ? (v || 0) + d : v;
+  }
+  if (chemin === "g.w" && etire(o)) { const S = zoneAccroche(s || sel); return S ? o.w + S.clientWidth - o.wl : o.w; }      // étiré : sa largeur d'aujourd'hui
+  for (let i = 1; i < p.length - 1 && o; i++) o = o[p[i]];
+  return o ? o[p[p.length - 1]] : undefined;
+}
+function ecrire(chemin, v) {          // les réglages de place et d'allure valent pour tous les objets choisis
+  if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
+  const p = chemin.split("."), k = p[p.length - 1];
+  (p[0] === "g" || p[0] === "c" ? (sels.length ? sels : [sel]) : [sel]).forEach(s => {
+    if (!s) return;
+    let o = racine(p[0], s, true); const pile = [];
+    if (chemin === "g.x" || chemin === "g.y") { const d = decalAccroche(s)[chemin === "g.x" ? 0 : 1]; if (d) { o[k] = Math.round((v || 0) - d); if (!o[k]) delete o[k]; return; } }
+    if (chemin === "g.w") rebase(s);
+    for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
+    if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
+    if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
+      const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
+      if (E && E.regle) E.regle(a, itemDe(s, true), k);
+      if (e && k === "ouvert") delete e.__mwEtat;
+      return;
+    }
+    for (let i = pile.length - 1; i >= 0; i--) if (!plein(pile[i][0][pile[i][1]])) delete pile[i][0][pile[i][1]];      // un groupe vidé disparaît
+    if (p[0] === "b" && k === "type" && v === "libre" && !(o.pts && o.pts.length)) o.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
+  });
+}
+
+/* ---------- les cases ---------- */
+function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
+const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
+const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
+const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
+const cocheAct = (act, oui, texte) => `<div class="rang seul"><label><input type="checkbox" data-act="${act}"${oui ? " checked" : ""}> ${texte}</label></div>`;
+const champ = (label, k, ph, liste, re) => rang(label, `<input type="text" data-k="${k}" placeholder="${esc(ph || "")}"${liste ? ` list="${liste}"` : ""}${re ? RE : ""}>`);
+const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o => `<button data-k="${k}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}"${re ? RE : ""}>${o[1]}</button>`).join("")}</div>`);
+const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
+const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
+const sous = t => `<h3>${t}</h3>`;
+const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${texte}</button>`;
+function groupe(id, titre, corps, ouvert) {
+  const o = id in plisG ? plisG[id] : !!ouvert;
+  return `<section class="grp${o ? "" : " plie"}" data-g="${id}"><h2 data-plieg>${titre}</h2><div class="bloc">${corps}</div></section>`;
+}
+function genre(e, a) {                // de quelle sorte d'objet s'agit-il ? (décide des groupes montrés)
+  if (a) return a.type;
+  if (e === doc.body) return "page";
+  if (e.tagName === "IMG" || e.tagName === "PICTURE") return "image";
+  if (e.tagName === "VIDEO") return "video";
+  if (/^svg$/i.test(e.tagName)) return "dessin";
+  if (e.tagName === "A" || e.tagName === "BUTTON") return "lien";
+  if (texteDirect(e)) return "texte";
+  return sectionDe(e) === e ? "section" : "zone";
+}
+
+function reglagesAccroche() {         // un objet ajouté : ce qu'il suit quand l'écran est plus large ou plus étroit que celui-ci
+  const seg = (axe, opts) => `<div class="segs">${opts.map(o => `<button data-act="acc${axe}" data-acc="${axe}" data-v="${o[0]}" title="${esc(o[2])}">${o[1]}</button>`).join("")}</div>`;
+  return rang("Accroche ↔", seg("x", [["", "Auto", "Choisie toute seule, selon l'endroit où l'objet est posé"], ["g", "⇤", "Le bord gauche de sa section"], ["c", "↔", "Le milieu de sa section : il suit le contenu centré du site"], ["d", "⇥", "Le bord droit de sa section"], ["e", "⟷", "Étiré : ses marges à gauche et à droite ne changent pas, sa largeur suit celle de l'écran"]]), "Ce que l'objet suit quand l'écran est plus large ou plus étroit")
+    + rang("Accroche ↕", seg("y", [["", "Auto", "Choisie toute seule, selon l'endroit où l'objet est posé"], ["h", "⤒", "Le haut de sa section"], ["m", "↕", "Le milieu de sa section (une section haute comme l'écran)"], ["b", "⤓", "Le bas de sa section : une séparation reste sur sa frontière"]]), "Ce que l'objet suit quand sa section est plus haute ou plus basse")
+    + `<p class="petit" data-accdit></p>`;
+}
+const DIT_ACC = { g: "garde sa distance au bord gauche de sa section", c: "suit le milieu de sa section, comme le contenu du site", d: "garde sa distance au bord droit de sa section", e: "s'étire : ses marges à gauche et à droite ne changent pas", h: "le haut", m: "le milieu", b: "le bas" };
+function champsAccroche() {           // montre l'accroche de l'objet choisi : en plein, celle choisie à la main ; soulignée, celle que « Auto » a prise
+  const g = zoneAccroche(sel) ? geo() : null;
+  panneau.querySelectorAll("[data-acc]").forEach(b => {
+    const axe = b.dataset.acc, main = g && (g.accf || "").includes(axe), ici = g ? (axe === "x" ? g.acc || "g" : g.accy || "h") : "";
+    b.classList.toggle("on", !!g && (main ? b.dataset.v === ici : b.dataset.v === ""));
+    b.classList.toggle("choisi", !!g && !main && b.dataset.v === ici);
+  });
+  const p = panneau.querySelector("[data-accdit]");
+  if (p) p.textContent = g ? `Sur un écran plus large ou plus étroit, il ${DIT_ACC[g.acc || "g"]}. De haut en bas, il suit ${DIT_ACC[g.accy || "h"]} de sa section.` : "";
+}
+
+/* ---------- le volet ---------- */
+function peint() {
+  etat(); signature = "";
+  peintCalques(); sousMenus();
+  if (!doc) { panneau.innerHTML = ""; return; }
+  const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone", n = sels.length;
+  masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
+  perdus = Object.keys(P.el).filter(s => !estAjout(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
+  const caches = masques.length ? groupe("masques", `Masqués sur ${ou}`, `<div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].alias || P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'objet, puis décocher « Masquer ». L'œil des calques fait la même chose.</p>`, true) : "";
+  const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
+  if (!e) {
+    panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>
+      <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
+      <p><b>Déplacer</b> : glisser. Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
+      <p><b>Taille et rotation</b> : les 8 poignées blanches, la poignée ronde. Le coin d'un texte grossit le texte.</p>
+      <p><b>Écrire</b> : double-clic sur un texte.</p>
+      <p><b>Zones</b> : une zone qui contient d'autres objets se choisit d'un clic, puis se glisse. Échap remonte à la zone qui contient l'objet.</p>
+      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("raccourcis", "Raccourcis clavier")}</div></div>` + caches + alerte;
+    branchePanneau(); return;
+  }
+  const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1;
+  for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) fil.unshift(x);
+  const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
+  const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
+  const pages = (site.versions.find(v => v.nom === version) || { pages: [] }).pages;
+  let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
+    <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
+    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || !un ? "🗑" : "◌", ` title="${a || !un ? "Supprimer" : "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (a ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a ? " disabled" : ""))}</div>`}</div>`;
+  if (n > 1) h += groupe("plusieurs", "Ranger ensemble", actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]])
+    + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) + `<div class="outils">${bouton("grouper", "Grouper (⌘G)")}${bouton("degrouper", "Dégrouper")}</div><p class="petit">Les réglages ci-dessous s'appliquent à tous les objets choisis.</p>`, true);
+  if (!corps) h += groupe("place", "Place et taille", `<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${n > 1 ? "de la sélection" : "de sa zone"}">${x[1]}</button>`).join("")}</div>
+    ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de sa section" : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de sa section" : "Décalage depuis sa place d'origine" })}
+    ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
+    ${a && zoneAccroche(sel) ? reglagesAccroche() : ""}
+    ${num("Rotation", "g.rot", { min: -180, max: 180, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.1, max: 4, pas: 0.01 })}
+    <div class="rang"><label>Miroir</label><div class="duo"><label><input type="checkbox" data-k="g.mh"> ↔ gauche-droite</label><label><input type="checkbox" data-k="g.mv"> ↕ haut-bas</label></div></div>
+    ${num("Inclinaison ↔", "g.incx", { min: -60, max: 60, u: "°" })}${num("Inclinaison ↕", "g.incy", { min: -60, max: 60, u: "°" })}
+    ${actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])}
+    ${num("Niveau", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex, aide: "Plus le nombre est grand, plus l'objet passe devant" })}
+    ${!a && un ? actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant son voisin du dessus"], ["1", "▼ Descendre", "Passer après son voisin du dessous"]]) : ""}`, true);
+  if (a && a.type === "ligne") h += groupe("ligne", "Ligne", `${couleur("Couleur", "a.couleur")}${num("Épaisseur", "a.ep", { min: 1, max: 60 })}${num("Tremblé", "a.tremble", { min: 0, max: 20, pas: 0.5 })}
+    ${num("Pointillés", "a.tirets", { min: 0, max: 60, aide: "Longueur des traits ; 0 : ligne pleine" })}${num("Espaces", "a.vides", { min: 0.2, max: 6, pas: 0.1, aide: "Longueur des vides, comparée aux traits" })}
+    ${choix("Bouts", "a.bouts", [["", "Ronds"], ["butt", "Coupés net"], ["square", "Carrés"]])}${coche("a.courbe", "Arrondir les angles")}
+    <div class="outils">${bouton("pointLigne", "Ajouter un point")}${bouton("graineLigne", "Autre tremblé")}</div><p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>`, true);
+  h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
+  if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}</div>
+    ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
+    ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
+    ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
+      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
+    <p class="petit">Couleurs, flou, noir et blanc : groupe « Effets ». Forme et bords : « Bords tordus et forme ».</p>`, true);
+  if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
+    ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}`, true);
+  if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")}
+    ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
+    <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true);
+  if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (enTexte ? `<div class="riche">
+      <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
+      <button data-riche="insertUnorderedList" title="Liste à puces">•</button><button data-riche="insertOrderedList" title="Liste numérotée">1.</button><button data-riche="superscript" title="Exposant">x²</button><button data-riche="subscript" title="Indice">x₂</button>
+      <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
+      <div class="riche-lien" hidden><input type="text" placeholder="Adresse du lien (vide : retirer le lien)" list="mep-pages"><button>OK</button></div>
+      <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici.</p>` : "")
+    + `${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p]), [["Georgia,serif", "Georgia"], ["'Times New Roman',serif", "Times"], ["'Helvetica Neue',Arial,sans-serif", "Helvetica"], ["'Courier New',monospace", "Courier"], ["Impact,sans-serif", "Impact"]]))}
+    ${num("Taille", "g.fs", { min: 6, max: 220, u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}
+    ${choix("Graisse", "c.gras", [["", "D'origine"], ["100", "Ultra-fin"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["500", "Moyen"], ["600", "Demi-gras"], ["700", "Gras"], ["800", "Très gras"], ["900", "Noir"]])}
+    ${segs("Style", "c.ital", [["italic", "<i>Italique</i>"], ["normal", "Droit"]])}
+    ${segs("Trait", "c.deco", [["underline", "<u>S</u>", "Souligné"], ["line-through", "<s>B</s>", "Barré"], ["overline", "‾", "Trait au-dessus"], ["none", "∅", "Aucun trait"]])}
+    ${segs("Casse", "c.maj", [["uppercase", "AB", "Tout en majuscules"], ["lowercase", "ab", "Tout en minuscules"], ["capitalize", "Ab", "Initiales en majuscules"], ["none", "∅", "Telle qu'écrite"]])}
+    ${segs("Alignement", "c.align", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"], ["justify", "≡", "Justifié"]])}
+    ${num("Interligne", "g.lh", { min: 0.7, max: 3, pas: 0.05 })}${num("Entre les lettres", "c.ls", { min: -5, max: 40, pas: 0.1, u: "px" })}${num("Entre les mots", "c.ws", { min: -5, max: 60, pas: 0.5, u: "px" })}
+    ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
+    ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
+    ${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}
+    ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${num("Entre colonnes", "c.colg", { u: "px" })}
+    ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
+  h += groupe("fond", "Fond", `${couleur("Couleur", "c.bg")}
+    ${sous("Dégradé")}${c.deg && c.deg.c1 ? `${choix("Sorte", "c.deg.t", [["", "En ligne"], ["rad", "En rond"], ["con", "En éventail"]])}${c.deg.t === "rad" ? "" : num("Angle", "c.deg.a", { min: 0, max: 360, u: "°" })}
+      ${c.deg.t ? num("Centre ↔", "c.deg.x", { min: 0, max: 100, u: "%" }) + num("Centre ↕", "c.deg.y", { min: 0, max: 100, u: "%" }) : ""}
+      ${couleur("Couleur 1", "c.deg.c1")}${num("Place 1", "c.deg.p1", { min: 0, max: 100, u: "%" })}${couleur("Couleur 2", "c.deg.c2")}${num("Place 2", "c.deg.p2", { min: 0, max: 100, u: "%" })}${couleur("Couleur 3", "c.deg.c3")}${num("Place 3", "c.deg.p3", { min: 0, max: 100, u: "%" })}
+      <div class="outils">${bouton("degretire", "Retirer le dégradé")}</div>` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`}
+    ${sous("Image de fond")}<div class="outils">${bouton("bgphoto", c.bgi ? "Changer l'image…" : "Choisir une image…")}${c.bgi ? bouton("bgretire", "Retirer") : ""}</div>
+    ${c.bgi ? `${choix("Taille", "c.bgs", [["", "Remplir (rogne)"], ["contain", "Entière"], ["auto", "Taille réelle"], ["taille", "Largeur choisie"]])}${c.bgs === "taille" ? num("Largeur", "c.bgsv", { min: 5, max: 300, u: "%" }) : ""}
+      ${num("Cadrage ↔", "c.bgx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.bgy", { min: 0, max: 100, u: "%" })}
+      ${choix("Répétition", "c.bgr", [["", "Une seule fois"], ["repeat", "En mosaïque"], ["repeat-x", "En frise horizontale"], ["repeat-y", "En frise verticale"]])}
+      ${choix("Au défilement", "c.bga", [["", "Suit la page"], ["fixed", "Reste fixe (la page glisse dessus)"]])}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
+    ${coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme");
+  h += groupe("bordure", "Bordure", `${num("Épaisseur", "c.bd.e", { min: 0, max: 40, u: "px" })}${choix("Trait", "c.bd.s", [["", "Plein"], ["dashed", "Tirets"], ["dotted", "Points"], ["double", "Double"], ["groove", "En creux"], ["ridge", "En relief"]])}${couleur("Couleur", "c.bd.c")}
+    <div class="rang"><label>Côtés</label><div class="duo cotes4">${[["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(x => `<label><input type="checkbox" data-k="c.bd.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>`);
+  h += groupe("coins", "Coins", `${num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px" })}${quatre("Coin par coin", ["c.rayons.0", "c.rayons.1", "c.rayons.2", "c.rayons.3"], ["↖", "↗", "↘", "↙"])}${coche("c.rond", "Tout rond (cercle ou ovale)")}`);
+  h += groupe("ombre", "Ombre", `${num("Décalage →", "c.omb.x", { min: -80, max: 80, u: "px" })}${num("Décalage ↓", "c.omb.y", { min: -80, max: 80, u: "px" })}${num("Flou", "c.omb.f", { min: 0, max: 120, u: "px" })}${num("Étendue", "c.omb.e", { min: -40, max: 80, u: "px" })}${couleur("Couleur", "c.omb.c")}
+    ${coche("c.omb.int", "Ombre à l'intérieur")}${coche("c.omb.forme", "Suivre la découpe (bords tordus, formes, images détourées)")}`);
+  h += groupe("effets", "Effets", `${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}
+    ${choix("Mélange avec le dessous", "c.mel", [["", "Normal"], ["multiply", "Produit (fonce)"], ["screen", "Écran (éclaircit)"], ["overlay", "Incrustation"], ["darken", "Obscurcir"], ["lighten", "Éclaircir"], ["color-dodge", "Densité −"], ["color-burn", "Densité +"], ["hard-light", "Lumière crue"], ["soft-light", "Lumière douce"], ["difference", "Différence"], ["exclusion", "Exclusion"], ["hue", "Teinte"], ["saturation", "Saturation"], ["color", "Couleur"], ["luminosity", "Luminosité"]])}
+    ${sous("Filtres")}${num("Luminosité", "c.fil.lum", { min: 0, max: 200, u: "%" })}${num("Contraste", "c.fil.con", { min: 0, max: 200, u: "%" })}${num("Saturation", "c.fil.sat", { min: 0, max: 300, u: "%" })}
+    ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
+    ${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
+  if (!corps) h += groupe("survol", "Au survol de la souris", `<p class="petit">Ce qui change quand la souris passe sur l'objet. À voir en mode « Naviguer ».</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
+    ${num("Opacité", "c.sv.op", { min: 0, max: 1, pas: 0.05 })}${num("Grossit", "c.sv.sc", { min: 0.5, max: 2, pas: 0.01 })}${num("Glisse →", "c.sv.dx", { min: -60, max: 60, u: "px" })}${num("Glisse ↓", "c.sv.dy", { min: -60, max: 60, u: "px" })}${num("Tourne", "c.sv.rot", { min: -45, max: 45, u: "°" })}
+    ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
+    ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
+    ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]])}`);
+  if (!corps) h += groupe("anim", "Animation", groupeAnim(it));
+  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
+    ${g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
+    ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
+    ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
+    ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
+    ${b.type === "main" ? bouton("graine", "Autre tracé au hasard") : ""}
+    ${b.type === "libre" ? bouton("point", "Ajouter un point") + `<p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}`}`, G === "section" || G === "forme");
+  if (!a && !corps) h += groupe("marges", "Marges", `${quatre("Autour (dehors)", ["g.mt", "g.mr", "g.mb", "g.ml"], [parseInt(cs.marginTop) || 0, parseInt(cs.marginRight) || 0, parseInt(cs.marginBottom) || 0, parseInt(cs.marginLeft) || 0])}
+    ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
+    ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
+  else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
+  h += groupe("affichage", "Affichage", `${corps ? "" : coche("g.hide", "Masquer sur " + ou)}
+    ${a ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
+    ${un ? cocheAct("partout", it.partout, "Valable sur toutes les pages (menu, pied de page…)") : ""}
+    ${un && !corps ? reglagesFixe(g, ou) : ""}
+    ${choix("Ce qui dépasse", "c.dep", [["", "D'origine"], ["visible", "Reste visible"], ["hidden", "Est coupé"], ["auto", "Défile dans le cadre"]])}
+    ${choix("Curseur", "c.curseur", [["", "D'origine"], ["pointer", "Main (cliquable)"], ["default", "Flèche"], ["zoom-in", "Loupe"], ["grab", "Main ouverte"], ["crosshair", "Croix"], ["not-allowed", "Interdit"], ["none", "Aucun"]])}`);
+  h += groupe("avance", "Avancé", `<div class="rang seul"><label>CSS libre pour cet objet</label></div><textarea data-k="c.css" rows="3" spellcheck="false" placeholder="letter-spacing: .2em; text-wrap: balance;"></textarea>
+    <p class="petit">Pour Claude ou les curieux : n'importe quelle règle CSS, séparées par des points-virgules.</p><p class="petit repere" title="Le repère de cet objet dans la page">${esc(sel)}</p>`);
+  h += `<datalist id="mep-pages">${pages.map(p => `<option value="${esc(p)}">`).join("")}</datalist>` + caches + alerte;
+  const haut = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = haut;
+  branchePanneau(); champs();
+}
+function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
+  const defaut = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
+  panneau.querySelectorAll("[data-k]").forEach(i => {
+    if (i.tagName === "I" || i === document.activeElement) return;
+    const v = lire(i.dataset.k);
+    if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
+    else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
+    else if (i.type === "color") i.value = /^#[0-9a-f]{6}/i.test(v || "") ? v.slice(0, 7) : "#9781ff";
+    else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : parseFloat(i.nextElementSibling && i.nextElementSibling.placeholder) || 0) : v;
+    else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
+  });
+  panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; const v = lire(i.dataset.alpha) || ""; i.value = /^#[0-9a-f]{8}$/i.test(v) ? Math.round(parseInt(v.slice(7), 16) / 2.55) : ""; });
+  champsAccroche();
+}
+function branchePanneau() {
+  const q = s => panneau.querySelectorAll(s), pour = sel;      // une case de l'ancien volet qui se valide après coup (elle avait encore la main) ne règle pas le nouvel objet choisi
+  q("[data-k]").forEach(i => {
+    const k = i.dataset.k;
+    if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
+    if (i.tagName === "BUTTON") { i.onclick = () => { const v = lire(k); ecrire(k, v != null && String(v) === i.dataset.v ? undefined : i.dataset.v); rendu(); valide(); if (i.dataset.re) peint(); else champs(); }; return; }
+    const valeur = () => {
+      if (i.type === "checkbox") return i.dataset.faux ? (i.checked ? undefined : false) : i.checked || undefined;
+      if (i.type === "color") { const v = lire(k) || ""; return i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
+      return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
+    };
+    const pose = () => { ecrire(k, valeur()); rendu(); };
+    i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
+    i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k)) champs(); };
+  });
+  q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
+    const k = i.dataset.alpha, pose = () => {
+      const v = lire(k); if (!/^#[0-9a-f]{6}/i.test(v || "")) return;
+      const a = i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value));
+      ecrire(k, v.slice(0, 7) + (a < 100 ? Math.round(a * 2.55).toString(16).padStart(2, "0") : "")); rendu();
+    };
+    i.oninput = () => { if (sel === pour) pose(); }; i.onchange = () => { if (sel === pour) { pose(); valide(); } };
+  });
+  q("[data-plieg]").forEach(t => t.onclick = () => { const s = t.parentElement; plisG[s.dataset.g] = s.classList.toggle("plie") === false; try { localStorage.setItem("mep-groupes", JSON.stringify(plisG)); } catch (e) {} });
+  q("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) f.unshift(x); choisit(f[+b.dataset.fil], false, true); });
+  q("[data-cote]").forEach(b => b.onclick = () => { cote = b.dataset.cote; peint(); });
+  q("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; sels = [sel]; cote = "haut"; plisG.affichage = true; peint(); });
+  q("[data-oublie]").forEach(b => b.onclick = () => { delete P.el[perdus[+b.dataset.oublie]]; valide(); peint(); });
+  q("[data-rattache]").forEach(b => b.onclick = () => {   // les réglages perdus passent à l'objet choisi
+    const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);
+    if (!it || !e) return;
+    delete P.el[vieux]; delete P.el[sel]; rendu();          // l'objet retrouve d'abord son état d'origine, pour le mesurer
+    drapeaux(it, e); P.el[sel] = it; rendu(); valide(); peint();
+  });
+  const fait = {
+    corps: () => choisit(doc.body), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
+    parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
+    zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
+    aligne: ev => aligne(ev.currentTarget.dataset.v), plan: ev => plan(ev.currentTarget.dataset.v), ordre: ev => ordre(+ev.currentTarget.dataset.v),
+    repartit: ev => repartit(ev.currentTarget.dataset.v), meme: ev => memeTaille(ev.currentTarget.dataset.v),
+    accx: ev => regleAccroche("x", ev.currentTarget.dataset.v), accy: ev => regleAccroche("y", ev.currentTarget.dataset.v),
+    partout: ev => { const it = item(true), a = ajout(); if (ev.target.checked) { it.partout = true; if (a) a.partout = true; } else { delete it.partout; if (a) delete a.partout; } valide(); peintCalques(); },
+    libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
+      const a = ajout(), it = item(true);
+      if (ev.target.checked) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
+      else { a.dans = it[appareil].ancre || a.dans; delete a.libre; delete it.d.ancre; delete it.m.ancre; }
+      rendu(); valide(); peint();
+    },
+    graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },
+    point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
+    pointLigne: () => { const p = ajout().data.pts; let m = -1, k = 1; for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d > m) { m = d; k = i; } } p.splice(k, 0, [+((p[k][0] + p[k - 1][0]) / 2).toFixed(1), +((p[k][1] + p[k - 1][1]) / 2 + 12).toFixed(1)]); rendu(); valide(); },
+    graineLigne: () => { ajout().data.graine = 1 + Math.floor(Math.random() * 9999); rendu(); valide(); },
+    photo: () => choisirPhoto(src => { const a = ajout(); if (a) a.data.src = src; else item(true).c.src = src; rendu(); valide(); }),
+    video: () => choisirVideo(src => { item(true).c.src = src; rendu(); valide(); }),
+    bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
+    bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
+    degrade: () => { ecrire("c.deg.c1", "#9781ff"); ecrire("c.deg.c2", "#ed11ff"); rendu(); valide(); peint(); },
+    degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
+  };
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM);
+  q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
+  // mise en forme d'un passage du texte en cours d'écriture
+  const garde = () => { const s = win.getSelection(); plage = s.rangeCount && enTexte && enTexte.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : plage; };
+  const reprend = () => { if (!enTexte) return false; enTexte.focus(); if (plage) { const s = win.getSelection(); s.removeAllRanges(); s.addRange(plage); } return true; };
+  q("[data-riche]").forEach(b => { b.onmousedown = ev => ev.preventDefault(); b.onclick = () => { if (reprendSiBesoin()) doc.execCommand(b.dataset.riche, false, null); }; });
+  function reprendSiBesoin() { if (!enTexte) return false; if (doc.activeElement !== enTexte) return reprend(); return true; }
+  const teinte = panneau.querySelector("[data-riche-couleur]"), lien = panneau.querySelector("[data-riche-lien]"), boite = panneau.querySelector(".riche-lien");
+  if (teinte) { teinte.onmousedown = garde; teinte.onchange = () => { if (reprend()) { doc.execCommand("styleWithCSS", false, true); doc.execCommand("foreColor", false, teinte.value); } }; }
+  if (lien && boite) {
+    const champLien = boite.querySelector("input"), ok = boite.querySelector("button");
+    lien.onmousedown = ev => { ev.preventDefault(); garde(); };
+    lien.onclick = () => { boite.hidden = !boite.hidden; if (!boite.hidden) { const a = plage && (plage.commonAncestorContainer.nodeType === 1 ? plage.commonAncestorContainer : plage.commonAncestorContainer.parentElement).closest("a"); champLien.value = a ? a.getAttribute("href") || "" : ""; champLien.focus(); } };
+    const pose = () => { if (reprend()) { if (champLien.value.trim()) doc.execCommand("createLink", false, champLien.value.trim()); else doc.execCommand("unlink", false, null); } boite.hidden = true; };
+    ok.onclick = pose; champLien.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); pose(); } };
+  }
+}
+// Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
+document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target); if (enTexte && !tientTexte) finTexte(); }, true);
+function raccourcis() {
+  const L = [["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
+    ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
+    ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"],
+    ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"]];
+  dlg.innerHTML = `<h3>Raccourcis</h3><table class="touches">${L.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table><div class="pied"><button data-x>Fermer</button></div>`;
+  $("[data-x]", dlg).onclick = fermeDlg; ouvreDlg();
+}
+demarre();

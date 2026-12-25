@@ -9,65 +9,270 @@ const attends = (ok, quoi) => new Promise((oui, non) => {
     if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi); };
-const souris = (type, x, y, cible) => cible.dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }));
+const faits = [];
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
+const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
+// Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
+const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
+const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > doc.documentElement.clientWidth + 0.5 && win.getComputedStyle(e).position !== "fixed"; })
+  .slice(0, 5).map(e => e.tagName.toLowerCase() + (e.classList[0] ? "." + e.classList[0] : "") + (e.getAttribute("data-type") ? "[" + e.getAttribute("data-type") + "]" : "") + ":" + Math.round(e.getBoundingClientRect().right));
+const barres0 = barres();
+bilan.barres = barres0.join("×") + " px, page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + (depasse().length ? ", dépassent : " + depasse() : "");
 
-// 1. choisir un titre, le tourner par le panneau
+// 1. les trois volets : calques à gauche, catalogue d'ajouts, réglages à droite
+bilan.calques = document.querySelectorAll("#calques .lg").length;
+verifie(bilan.calques > 20, "les calques de la page sont listés (" + bilan.calques + ")");
+verifie(document.querySelectorAll("#ajouter [data-n]").length > 20, "le catalogue d'ajouts est rempli");
+
+// 2. choisir un titre, le tourner par le volet de droite
 const titre = doc.querySelector("h1");
+titre.scrollIntoView({ block: "center" });
 souris("mousedown", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre);
 souris("mouseup", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre);
-verifie(sel === selecteur(titre), "le clic choisit le titre");
-const rot = panneau.querySelector('input[type=number][data-k="g.rot"]');
-rot.value = "-5"; rot.dispatchEvent(new Event("input", { bubbles: true })); rot.dispatchEvent(new Event("change", { bubbles: true }));
+verifie(sel === selecteur(titre) && sels.length === 1, "le clic choisit le titre");
+verifie(document.querySelector("#calques .lg.on"), "le calque du titre est marqué dans la liste");
+pose("g.rot", "-5");
 verifie(win.getComputedStyle(titre).rotate === "-5deg", "la rotation s'applique (" + win.getComputedStyle(titre).rotate + ")");
 
-// 2. glisser un paragraphe à la souris
+// 3. glisser un paragraphe à la souris : librement (touche ⌘), puis avec les repères automatiques
 const para = doc.querySelector("main p");
-const r = para.getBoundingClientRect();
+para.scrollIntoView({ block: "center" });
+let r = para.getBoundingClientRect();
 souris("mousedown", r.left + 10, r.top + 5, para);
-souris("mousemove", r.left + 40, r.top + 25, para);
-souris("mousemove", r.left + 70, r.top + 45, para);
+souris("mousemove", r.left + 40, r.top + 25, para, { metaKey: true });
+souris("mousemove", r.left + 70, r.top + 45, para, { metaKey: true });
 souris("mouseup", r.left + 70, r.top + 45, para);
 const reglage = P.el[selecteur(para)];
 verifie(reglage && reglage.d.x === 60 && reglage.d.y === 40, "le glisser déplace de 60 × 40 (" + JSON.stringify(reglage && reglage.d) + ")");
 verifie(win.getComputedStyle(para).translate === "60px 40px", "le déplacement s'applique (" + win.getComputedStyle(para).translate + ")");
+r = para.getBoundingClientRect();
+souris("mousedown", r.left + 10, r.top + 5, para);
+souris("mousemove", r.left - 20, r.top - 10, para);
+souris("mousemove", r.left - 48, r.top - 33, para);          // presque revenu à sa place : le bord doit se coller à celui de ses voisins
+const bords = (() => { const b = para.getBoundingClientRect(); return [b.left + win.scrollX, b.left + b.width / 2 + win.scrollX, b.right + win.scrollX]; })();
+const traits = guides.filter(g => g.x != null && !g.ecart).map(g => g.x);
+bilan.reperes = guides.length;
+verifie(traits.some(x => bords.some(b => Math.abs(x - b) < 0.8)), "un repère automatique paraît et le paragraphe s'y colle (" + JSON.stringify({ traits, bords }) + ")");
+calqueAJour();
+verifie(document.querySelectorAll("#calque .guide").length > 0, "le repère est dessiné");
+souris("mouseup", r.left - 48, r.top - 33, para);
+verifie(guides.length === 0, "les repères s'effacent au lâcher");
 
-// 3. tordre le bas d'une section
+// 4. tordre le bas d'une section
 const zone = doc.querySelector("main section");
 choisit(zone); cote = "bas"; ecrire("b.type", "main"); ecrire("b.amp", 50); rendu(); valide();
 bilan.decoupe = win.getComputedStyle(zone).clipPath.slice(0, 60);
 verifie(/^polygon/.test(win.getComputedStyle(zone).clipPath), "le bord tordu s'applique (" + bilan.decoupe + ")");
 
-// 4. ajouter une ligne tordue, une bande, un bouton
+// 5. les calques : atteindre un fond, le masquer, le faire revenir
+const rangFond = lignes.findIndex(e => e !== doc.body && estFond(e));
+verifie(rangFond > 0, "un fond est dans la liste des calques");
+const fond = lignes[rangFond];
+document.querySelector(`#calques .lg[data-i="${rangFond}"] .lb`).click();
+verifie(sel === selecteur(fond), "le clic sur le calque choisit le fond");
+const montre0 = win.getComputedStyle(fond).display;
+document.querySelector("#calques .lg.on [data-oeil]").click();
+verifie(win.getComputedStyle(fond).display === "none", "l'œil masque le fond");
+document.querySelector("#calques .lg.on [data-oeil]").click();
+verifie(win.getComputedStyle(fond).display === montre0, "l'œil le fait revenir");
+
+// 6. ajouter une ligne tordue, une bande, un bouton
+const avantAjouts = doc.querySelectorAll("mep-a").length;
 NOUVEAUX.ligne(); NOUVEAUX.forme(); NOUVEAUX.bouton();
-verifie(doc.querySelectorAll("mep-a").length === 3, "trois ajouts dans la page");
-const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]');
-verifie(ligne.parentElement.tagName === "MEP-C" && bouton.parentElement.tagName !== "MEP-C", "la ligne est dans le calque de la page, le bouton dans sa section");
+verifie(doc.querySelectorAll("mep-a").length === avantAjouts + 3, "trois ajouts dans la page");
+const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]'), bande = doc.querySelector('mep-a[data-type="forme"]');
+verifie(ligne.parentElement.tagName === "MEP-C", "la ligne est dans le calque posé sur la page");
 const ancre = trouve(P.el[selecteur(ligne)].d.ancre).getBoundingClientRect(), rl = ligne.getBoundingClientRect();
-verifie(Math.abs(rl.left - ancre.left - P.el[selecteur(ligne)].d.x) < 1.5 && Math.abs(rl.top - ancre.top - P.el[selecteur(ligne)].d.y) < 1.5, "la ligne est posée par rapport à sa section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
+verifie(Math.abs(rl.left - ancre.left - lire("g.x", selecteur(ligne))) < 1.5 && Math.abs(rl.top - ancre.top - lire("g.y", selecteur(ligne))) < 1.5, "la ligne est posée par rapport à sa section, et le volet donne sa place depuis le coin de cette section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
 verifie(win.getComputedStyle(ligne).visibility === "visible", "la ligne est visible");
 verifie(doc.querySelector('mep-a[data-type="ligne"] path').getBoundingClientRect().width > 300, "la ligne est dessinée");
-verifie(win.getComputedStyle(doc.querySelector('mep-a[data-type="forme"]')).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
+verifie(win.getComputedStyle(bande).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
 
-// 5. annuler puis rétablir, comme le font les menus de l'appli
+// 7. plusieurs objets : choisir, aligner, grouper, copier-coller
+choisit(bande); choisit(bouton, true); calqueAJour();
+verifie(sels.length === 2 && document.querySelectorAll("#calque .boite").length >= 2, "deux objets choisis, deux cadres");
+aligne("g");
+verifie(Math.abs(bande.getBoundingClientRect().left - bouton.getBoundingClientRect().left) < 1.5, "aligner à gauche met les deux bords au même endroit");
+grouper(); choisit(null); choisit(bande);
+verifie(sels.length === 2, "un objet groupé emmène son groupe");
+degrouper(); choisit(bouton); copier(); coller();
+verifie(doc.querySelectorAll('mep-a[data-type="bouton"]').length === 2 && sel !== selecteur(bouton), "copier puis coller donne un deuxième bouton, choisi");
+supprimer();
+verifie(doc.querySelectorAll('mep-a[data-type="bouton"]').length === 1, "supprimer retire le bouton collé");
+
+// 8. le clic droit ouvre le menu de l'objet
+titre.scrollIntoView({ block: "center" });
+souris("contextmenu", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre, { button: 2 });
+verifie(!menu.hidden && menu.querySelectorAll("button").length > 8, "le clic droit ouvre le menu (" + menu.querySelectorAll("button").length + " lignes)");
+fermeMenu();
+
+// 9. changer l'ordre des sections : la section descend vraiment, ses réglages la suivent
+const sections = tetes().filter(e => e.tagName === "SECTION");
+const s2 = sections[1];
+choisit(s2); ecrire("c.op", 0.5); rendu(); valide();
+const haut0 = s2.getBoundingClientRect().top + win.scrollY;
+ordre(1);
+verifie(trouve(sel) === s2 && Object.keys(P.ord).length === 1 && win.getComputedStyle(s2).opacity === "0.5" && s2.previousElementSibling === sections[2], "descendre une section : elle passe sous la suivante avec son réglage (" + JSON.stringify(P.ord).slice(0, 50) + ")");
+ordre(-1);
+verifie(!Object.keys(P.ord).length && Math.abs(s2.getBoundingClientRect().top + win.scrollY - haut0) < 1.5 && win.getComputedStyle(s2).opacity === "0.5", "la remonter : retour à l'ordre d'origine");
+
+// 10. annuler puis rétablir, comme le font les menus de l'appli
 const avant = JSON.stringify(P);
 verifie(typeof window.enregistre === "function" && typeof window.publie === "function" && window.atelier, "les menus de l'appli trouvent l'éditeur");
-atelier.annuler(); verifie(doc.querySelectorAll("mep-a").length === 2, "annuler retire le dernier ajout");
-atelier.retablir(); verifie(JSON.stringify(P) === avant, "rétablir le remet");
+atelier.annuler(); verifie(Object.keys(P.ord).length === 1 && s2.previousElementSibling === sections[2], "annuler revient d'un pas (la section redescend)");
+atelier.retablir(); verifie(JSON.stringify(P) === avant && s2.nextElementSibling === sections[2], "rétablir le remet");
 
-// 6. la fenêtre « Relier l'appli au site » s'ouvre et se ferme
+// 11. la fenêtre « Relier l'appli au site » s'ouvre et se ferme
 relier(false); verifie(dlg.hasAttribute("open"), "la fenêtre de réglage s'ouvre");
 dlg.querySelector("[data-x]").click(); verifie(!dlg.hasAttribute("open"), "elle se ferme");
 
-// 7. le fichier à enregistrer est complet
+// 12. les éléments tout faits : dessinés par leur feuille de style, sages pendant qu'on édite, vivants en promenade
+const clique = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; souris("mousedown", x, y, el); souris("mouseup", x, y, el); el.click(); };
+const hote = id => doc.querySelector(`mep-a[data-id="${id}"]`);
+const style = (e, q) => win.getComputedStyle(q ? e.querySelector(q) : e);
+const grandes = site.photos.filter(n => /-1800\.webp$/.test(n)).slice(0, 4).map(n => "../photos/" + n);
+verifie(grandes.length === 4, "le site donne ses photos à l'appli");
+ajoute("galerie", { items: grandes.map((src, i) => ({ src, legende: "Légende " + (i + 1) })), mode: "grille", cols: 3, colsm: 2, gap: 8, ratio: "1/1", clic: "agrandir" }, 640, 430);
+const idGalerie = ajout().id, colonnes = () => style(hote(idGalerie), ".mepw-piste").gridTemplateColumns.split(" ").length;
+r = hote(idGalerie).querySelector(".mepw-cadre").getBoundingClientRect();
+verifie(colonnes() === 3 && r.width > 150 && Math.abs(r.width - r.height) < 1.5, "la galerie range des images carrées sur 3 colonnes (" + [colonnes(), Math.round(r.width), Math.round(r.height)] + ")");
+pose("a.cols", "4");
+verifie(colonnes() === 4 && ajout().data.cols === 4, "le réglage « Colonnes » du volet de droite en fait 4 (" + colonnes() + ")");
+NOUVEAUX.onglets();
+const idOnglets = ajout().id;
+clique(hote(idOnglets).querySelectorAll(".mepw-ong-t button")[1]);
+verifie(sel === selecteur(hote(idOnglets)) && hote(idOnglets).querySelectorAll(".mepw-ong-c")[1].classList.contains("on") && style(hote(idOnglets).querySelectorAll(".mepw-ong-c")[0]).display === "none", "un clic sur le deuxième onglet d'un objet choisi montre son texte");
+NOUVEAUX.accordeon();
+const idAccordeon = ajout().id, volets = () => [...hote(idAccordeon).querySelectorAll("details")];
+clique(volets()[1].querySelector("summary"));
+await attends(() => volets()[1].open && !volets()[0].open && String((trouve(sel).__mwEtat || {}).o) === "1", "le deuxième volet de l'accordéon s'ouvre, le premier se referme");
+verifie(volets()[1].querySelector(".mepw-acc-c").getBoundingClientRect().height > 10, "un clic sur un titre de l'accordéon ouvre son volet et referme l'autre");
+NOUVEAUX.menu();
+const idMenu = ajout().id, parent = ajout().data.items.findIndex(x => x.sous && x.sous.length);
+verifie(hote(idMenu).parentElement.tagName === "MEP-C" && ajout().data.items.length >= 3 && parent >= 0, "le menu reprend les liens du site et leurs sous-menus (" + ajout().data.items.map(x => x.l + (x.sous ? " (" + x.sous.length + ")" : "")).join(", ") + ")");
+verifie(style(hote(idMenu), ".mepw-sous").display === "none" && hote(idMenu).offsetHeight < 70, "le menu tient sur une ligne, sous-menus repliés (" + hote(idMenu).offsetHeight + " px)");
+ouverts[sel + "|items"] = parent; peint();
+verifie(style(hote(idMenu), ".mepw-ouvert > .mepw-sous").display === "block", "déplier un lien dans le volet de droite montre son sous-menu sur la page");
+NOUVEAUX.rebours();
+const idRebours = ajout().id, cases = [...hote(idRebours).querySelectorAll("[data-u]")].map(c => c.textContent);
+verifie(cases.length === 4 && cases.every(c => /^\d+$/.test(c)) && hote(idRebours).offsetHeight < 140, "le compte à rebours affiche ses chiffres sur une ligne (" + cases.join(" : ") + ")");
+NOUVEAUX.formulaire();
+const idForm = ajout().id, champs = hote(idForm).querySelectorAll("input:not([type=hidden]):not([name=_miel]), textarea").length;
+verifie(champs === 3 && hote(idForm).offsetHeight > 250 && !/@/.test(hote(idForm).innerHTML.replace(/placeholder="[^"]*"/g, "")), "le formulaire a ses trois champs, sans adresse en clair (" + champs + ", " + hote(idForm).offsetHeight + " px)");
+NOUVEAUX.defilant();
+const idDefilant = ajout().id;
+verifie(hote(idDefilant).querySelectorAll(".mepw-def-p > *").length >= 4, "le bandeau défilant répète son texte sur toute sa largeur");
+choisit(hote(idGalerie)); clique(hote(idGalerie).querySelectorAll(".mepw-cadre")[1]);
+verifie(!doc.querySelector("mep-o") && sel === selecteur(hote(idGalerie)), "pendant qu'on édite, un clic sur une photo la choisit sans l'ouvrir en grand");
+document.querySelector('#mode [data-v="nav"]').click();
+verifie(mode === "nav" && !doc.documentElement.classList.contains("mep-edit"), "le mode « Naviguer » se met en route");
+verifie(win.matchMedia("(prefers-reduced-motion: reduce)").matches || (style(hote(idDefilant), ".mepw-def-p").animationName === "mepw-def" && style(hote(idDefilant), ".mepw-def-p").animationPlayState === "running"), "le bandeau défile (" + style(hote(idDefilant), ".mepw-def-p").animationName + ")");
+hote(idGalerie).querySelectorAll(".mepw-cadre")[1].click();
+const grand = doc.querySelector("mep-o.mepw-vis");
+verifie(grand && /-1800\.webp$/.test(grand.querySelector("img").src) && grand.querySelector("p").textContent === "Légende 2" && grand.querySelector(".n").textContent === "2 / 4" && style(grand).position === "fixed", "un clic sur une photo de la galerie l'ouvre en grand, avec sa légende");
+doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+verifie(grand.querySelector(".n").textContent === "3 / 4", "la flèche du clavier passe à la photo suivante");
+doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+verifie(!doc.querySelector("mep-o") && doc.documentElement.style.overflow === "", "Échap referme la photo");
+document.querySelector('#mode [data-v="edit"]').click();
+verifie(mode === "edit" && doc.documentElement.classList.contains("mep-edit"), "retour au mode « Éditer »");
+
+// 13. les animations : rien ne bouge pendant qu'on édite, tout joue en promenade
+const calme = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pageHaut = e => e.getBoundingClientRect().top + win.scrollY;
+titre.scrollIntoView({ block: "center" });
+choisit(titre); plisG.anim = true; peint();
+verifie(panneau.querySelectorAll('[data-g="anim"] select[data-k="c.an.e.t"] option').length === 15 && panneau.querySelectorAll('[data-g="anim"] select[data-k="c.an.b.t"] option').length === 10, "le volet de droite propose les apparitions et les mouvements en boucle");
+pose("c.an.e.t", "tourne"); pose("c.an.e.dur", "0.5");
+verifie(P.el[sel].c.an.e.dur === 0.5 && panneau.querySelector('input[type=number][data-k="c.an.e.a"]').placeholder === "-20", "choisir l'apparition « Tourne » montre ses réglages, avec les valeurs du modèle");
+verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1" && !doc.documentElement.classList.contains("mep-anim"), "pendant qu'on édite, le titre animé reste à sa place, visible");
+choisit(bouton); peint(); pose("c.an.b.t", "pulse"); pose("c.an.b.dur", "1");
+verifie(P.el[sel].c.an.b.t === "pulse" && !/^mepb/.test(style(bouton).animationName), "un mouvement en boucle ne joue pas pendant qu'on édite");
+choisit(bande); peint(); pose("c.an.s.py", "200");
+const chezElle = pageHaut(bande), hautBande = (() => { let y = 0; for (let x = bande; x; x = x.offsetParent) y += x.offsetTop + (x === bande ? 0 : x.clientTop || 0); return y; })();
+NOUVEAUX.retourHaut();
+const idPin = ajout().id;
+plisG.affichage = true; peint();
+panneau.querySelector('.grille9 button[data-v="bd"]').click();
+const r2 = hote(idPin).getBoundingClientRect(), coin = [doc.documentElement.clientWidth - 24, doc.documentElement.clientHeight - 24];      // le coin de ce qu'on voit de la page, barres de défilement déduites
+verifie(style(hote(idPin)).position === "fixed" && Math.abs(r2.right - coin[0]) < 1.5 && Math.abs(r2.bottom - coin[1]) < 1.5 && panneau.querySelector('.grille9 button.on[data-v="bd"]'), "épingler un objet en bas à droite de l'écran : il va s'y ranger (" + [r2.right, coin[0], r2.bottom, coin[1]].map(Math.round) + " ; barres " + barres() + ")");
+verifie(barres()[1] <= barres0[1], "les objets ajoutés ne font pas apparaître de barre de défilement horizontale (barres au départ " + barres0 + ", maintenant " + barres() + " ; page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + " ; dépassent : " + depasse() + ")");
+win.scrollBy(0, 120);
+verifie(Math.abs(hote(idPin).getBoundingClientRect().top - r2.top) < 1.5, "la page défile, l'objet épinglé reste au même endroit de l'écran");
+titre.scrollIntoView({ block: "center" });
+const chezLui = pageHaut(titre);
+document.querySelector('#mode [data-v="nav"]').click();
+if (calme) {
+  verifie(!doc.documentElement.classList.contains("mep-anim") && style(titre).opacity === "1", "ce Mac demande moins de mouvement : rien ne s'anime, tout reste visible");
+  bilan.animations = "non jouées : ce Mac demande moins de mouvement";
+} else {
+  verifie(doc.documentElement.classList.contains("mep-anim") && style(titre).opacity === "0", "en promenade, le titre attend d'abord dans son état de départ (" + style(titre).opacity + ")");
+  await attends(() => titre.classList.contains("mepe-fait"), "l'apparition du titre se joue jusqu'au bout (fenêtre : " + document.visibilityState + ")");
+  verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1" && Math.abs(pageHaut(titre) - chezLui) < 1.5, "le titre apparaît en tournant, puis reste à sa place, penché comme réglé (" + style(titre).rotate + ")");
+  const largeurs = new Set();
+  await attends(() => { largeurs.add(Math.round(bouton.getBoundingClientRect().width)); return largeurs.size >= 3; }, "le bouton change de taille en boucle");
+  verifie(/^mepb/.test(style(bouton).animationName) && style(bouton).rotate === "-2deg", "le bouton bat en boucle sans perdre son inclinaison (" + style(bouton).animationName + ")");
+  // la bande, sortie par le haut de l'écran : sa traversée est finie, elle a glissé d'autant par rapport à la page
+  const H = win.innerHeight, hB = bande.offsetHeight, p0 = hautBande < H ? (H - hautBande) / (H + hB) : 0.5, attendu = Math.min(1, 1.5 - p0);
+  win.scrollTo(0, hautBande + hB + 5);
+  await attends(() => Math.abs(+bande.style.getPropertyValue("--mw-p") - attendu) < 0.02, "le défilement règle la traversée de la bande (" + bande.style.getPropertyValue("--mw-p") + " pour " + attendu.toFixed(2) + ")");
+  verifie(Math.abs(pageHaut(bande) - chezElle - (attendu - 0.5) * 200) < 2, "au défilement, la bande glisse par rapport à la page (" + Math.round(pageHaut(bande) - chezElle) + " px)");
+  bilan.animations = "jouées";
+}
+document.querySelector('#mode [data-v="edit"]').click();
+verifie(!doc.documentElement.classList.contains("mep-anim") && !/mepe/.test(titre.className) && !/^mepb/.test(style(bouton).animationName) && bande.style.getPropertyValue("--mw-p") === "" && style(titre).opacity === "1" && Math.abs(pageHaut(bande) - chezElle) < 1.5, "retour au mode « Éditer » : plus rien ne bouge, tout a repris sa place");
+titre.scrollIntoView({ block: "center" });
+choisit(titre); peint();
+panneau.querySelector('[data-act="anVoir"]').click();
+verifie(titre.getAnimations().length >= 1 && mode === "edit", "« Voir » joue l'apparition sans quitter le mode « Éditer »");
+await attends(() => !titre.getAnimations().length, "l'aperçu de l'animation se termine");
+verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1", "après l'aperçu, le titre est de nouveau à sa place");
+
+// 14. l'accroche des objets ajoutés : ce qu'ils suivent quand l'écran du visiteur est plus large (ici, on élargit le cadre de la page)
+win.scrollTo(0, 0);
+const cadre0 = cadre.style.width, large0 = doc.documentElement.clientWidth, sondage = sondeSite(doc.body);
+verifie(sondage && sondage.large.W - sondage.ici.W > 30 && sondage.haut.H !== sondage.ici.H && cadre.style.width === cadre0 && doc.documentElement.clientWidth === large0, "la sonde mesure la page sur un écran plus large, puis remet le cadre à sa taille (" + (sondage ? [sondage.ici.W, sondage.large.W, sondage.ici.H, sondage.haut.H] : "pas de sonde") + ")");
+NOUVEAUX.bouton();
+const sAcc = sel, zAcc = () => trouve(geoDe(sAcc).ancre || ajoutDe(sAcc).dans).getBoundingClientRect(), bAcc = () => trouve(sAcc).getBoundingClientRect();
+verifie(/^[gcd]$/.test(geoDe(sAcc).acc) && Math.abs(lire("g.x", sAcc) - (bAcc().left - zAcc().left)) <= 1.5, "un nouvel objet a son accroche, et le volet montre sa distance au bord gauche de sa section (" + geoDe(sAcc).acc + ")");
+bilan.accroche = geoDe(sAcc).acc + (geoDe(sAcc).accy || "h");
+const place0 = bAcc(), enPlace = () => Math.abs(bAcc().left - place0.left) <= 1 && Math.abs(bAcc().top - place0.top) <= 1;
+const elargit = n => { cadre.style.width = parseFloat(cadre0) + n + "px"; rendu(); }, accrocheA = v => panneau.querySelector('[data-act="accx"][data-v="' + v + '"]').click();
+accrocheA("d");
+verifie(geoDe(sAcc).acc === "d" && geoDe(sAcc).accf === "x" && enPlace() && panneau.querySelector('[data-act="accx"][data-v="d"]').classList.contains("on"), "accroche au bord droit choisie dans le volet : l'objet ne bouge pas");
+const aDroite = zAcc().right - bAcc().right;
+elargit(200);
+verifie(doc.documentElement.clientWidth === large0 + 200 && Math.abs(zAcc().right - bAcc().right - aDroite) <= 1, "sur un écran plus large de 200 px, il garde sa distance au bord droit (" + Math.round(zAcc().right - bAcc().right) + " pour " + Math.round(aDroite) + ")");
+elargit(0); accrocheA("c");
+const auMilieu = bAcc().left - zAcc().left - zAcc().width / 2;
+elargit(200);
+verifie(enPlace() === false && Math.abs(bAcc().left - zAcc().left - zAcc().width / 2 - auMilieu) <= 1, "accroché au milieu, il garde sa distance au milieu de sa section");
+elargit(0); accrocheA("e");
+const marges = [bAcc().left - zAcc().left, zAcc().right - bAcc().right];
+verifie(enPlace() && geoDe(sAcc).wl === trouve(geoDe(sAcc).ancre || ajoutDe(sAcc).dans).clientWidth, "étiré : il ne bouge pas, sa largeur est notée pour la largeur de sa section");
+elargit(200);
+verifie(Math.abs(bAcc().left - zAcc().left - marges[0]) <= 1 && Math.abs(zAcc().right - bAcc().right - marges[1]) <= 1 && trouve(sAcc).style.getPropertyValue("--mw-l") !== "", "étiré, il garde ses deux marges sur un écran plus large : sa largeur suit celle de la page");
+elargit(0); accrocheA("");
+verifie(!geoDe(sAcc).accf && geoDe(sAcc).wl == null && enPlace(), "« Auto » reprend la main : l'objet est toujours à sa place, à sa largeur");
+{ const g = geoDe(sAcc, true), z = zAcc(), b = bAcc(); delete g.acc; delete g.accy; g.x = Math.round(b.left - z.left); g.y = Math.round(b.top - z.top); rendu(); }
+{ const o = compile(P.el, P.aj, P.ord).ajouts.find(x => cleAjout(x) === sAcc); verifie(!o.acc || o.acc.d === "gh", "un objet d'avant, sans accroche notée, reste compté depuis le coin haut gauche de sa section"); }
+accrocheAnciens();
+verifie(/^[gcd]$/.test(geoDe(sAcc).acc || "") && cadre.style.width === cadre0, "à l'ouverture d'une page, les objets d'avant reçoivent leur accroche (" + geoDe(sAcc).acc + ")");
+sels = [sAcc]; sel = sAcc; supprimer();
+
+// 15. le fichier à enregistrer est complet
 range();
 const fiche = store.pages[cle()];
-verifie(fiche && fiche.out && fiche.out.ajouts.length === 3 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer");
+verifie(fiche && fiche.out && fiche.out.ajouts.length === 11 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");
+verifie(fiche.out.anim.length === 2 && /@media \(prefers-reduced-motion:no-preference\)\{/.test(fiche.out.css) && /@keyframes mepe/.test(fiche.out.css) && /@keyframes mepb/.test(fiche.out.css), "elle emporte les animations, réservées aux visiteurs qui n'ont pas demandé moins de mouvement (" + fiche.out.anim.length + ")");
+verifie(/mep-a \.mepw-gal/.test(fiche.out.css) && /mep-a \.mepw-menu/.test(fiche.out.css) && !/mep-a \.mepw-tab/.test(fiche.out.css) && fiche.out.ajouts.some(x => /class="mepw mepw-gal/.test(x.html)), "elle emporte le dessin des éléments utilisés, et seulement ceux-là");
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
+bilan.verifications = faits.length;
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);

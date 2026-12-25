@@ -20,6 +20,7 @@
   <button disabled title="Bientôt">▣<span>Médias</span></button>
 </nav>
 <header id="barre">
+  <button id="replier" title="Montrer ou cacher le volet des calques">☰</button>
   <select id="version" title="Version du site"></select>
   <select id="page" title="Page"></select>
   <div class="groupe" id="appareil">
@@ -32,19 +33,40 @@
   </div>
   <button id="annuler" title="Annuler (⌘Z)">↶</button>
   <button id="retablir" title="Rétablir (⇧⌘Z)">↷</button>
+  <select id="zoom" title="Zoom (⌘+, ⌘−, ⌘0)">
+    <option value="0">Ajusté</option><option value="0.25">25 %</option><option value="0.33">33 %</option><option value="0.5">50 %</option><option value="0.67">67 %</option><option value="0.75">75 %</option>
+    <option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option>
+  </select>
   <span id="etat"></span>
   <button id="reglages" title="Connexion au site">⚙</button>
   <button id="enregistrer" class="fort">Enregistrer</button>
   <button id="publier" title="Passer l'aperçu sur le vrai site">Publier</button>
 </header>
+<aside id="gauche">
+  <div class="groupe onglets" id="onglets">
+    <button data-v="calques" class="on" title="Tous les objets de la page, section par section">Calques</button>
+    <button data-v="ajouter" title="Ajouter un texte, une image, une forme…">Ajouter</button>
+  </div>
+  <div id="calques"></div>
+  <div id="ajouter" hidden></div>
+</aside>
 <main id="scene">
-  <div id="cadre"><iframe id="frame" title="Page en cours"></iframe></div>
+  <div id="vue"><div id="cadre"><iframe id="frame" title="Page en cours"></iframe></div></div>
   <div id="calque"></div>
   <div id="bouclier" hidden></div>
 </main>
 <aside id="panneau"></aside>
+<div id="menu" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="applique.js"></script>
+<script src="vivant.js"></script>
+<script src="moteur.js"></script>
+<script src="elements.js"></script>
+<script src="animations.js"></script>
 <script src="editeur.js"></script>
+<script src="guides.js"></script>
+<script src="calques.js"></script>
+<script src="elements-reglages.js"></script>
+<script src="panneau.js"></script>
 </body>
 </html>

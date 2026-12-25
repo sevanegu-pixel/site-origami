@@ -1,6 +1,7 @@
 name: Appli Mac
-# Fabrique « Origami Atelier.app » (dossier appli-mac/), l'essaie avec l'éditeur de ce commit,
-# puis range l'appli (zip et image disque) dans un brouillon de version du dépôt.
+# Fabrique « Origami Atelier.app » (dossier appli-mac/) et l'essaie avec l'éditeur de ce commit (appli-mac/essai.js).
+# Le résultat de l'essai est écrit en annotation de la fabrication. Si les sources de l'appli elle-même ont changé
+# (ou si on lance la fabrication à la main), l'appli est rangée en zip et en image disque dans un brouillon de version.
 on:
   push:
     paths: ['appli-mac/**', '.github/workflows/appli-mac.yml']
@@ -9,13 +10,30 @@ permissions:
   contents: write
 jobs:
   fabrique:
-    runs-on: macos-latest
+    # Un Mac Intel de GitHub : le 25.12.2026, les Mac Apple Silicon (macos-latest) n'étaient pas disponibles (trois fabrications annulées
+    # faute de machine). L'appli est fabriquée pour les deux familles de Mac de toute façon (voir fabrique.sh), et l'essai porte sur WebKit.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: L'appli elle-même a-t-elle changé ?
+        id: quoi
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AVANT: ${{ github.event.before }}
+        run: |
+          APPLI=oui
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$AVANT" ] && [ "$AVANT" != "0000000000000000000000000000000000000000" ]; then
+            if FICHIERS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$AVANT...$GITHUB_SHA" --jq '.files[].filename'); then
+              echo "$FICHIERS" | grep -Eq '^appli-mac/(Atelier\.swift|Info\.plist|fabrique\.sh|icone-1024\.png)$' || APPLI=non
+            fi
+          fi
+          echo "appli=$APPLI" >> "$GITHUB_OUTPUT"
+          echo "Sources de l'appli changées : $APPLI"
       - name: Fabriquer l'appli
         shell: bash
         run: |
@@ -41,8 +59,21 @@ jobs:
           set -o pipefail
           ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
             "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai-en-ligne.log"
+      - name: Résultat des essais, en annotations
+        if: always()
+        shell: bash
+        run: |
+          for f in essai essai-en-ligne; do
+            [ -f "$RUNNER_TEMP/$f.log" ] || continue
+            { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 2 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
+              case "$ligne" in
+                *réussi*) echo "::notice title=$f::$ligne" ;;
+                *) if [ "$f" = "essai" ]; then echo "::error title=$f::$ligne"; else echo "::warning title=$f::$ligne"; fi ;;
+              esac
+            done
+          done
       - name: Zip et image disque
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.quoi.outputs.appli == 'oui' }}
         shell: bash
         run: |
           cd "$RUNNER_TEMP/build"
@@ -54,7 +85,7 @@ jobs:
           done
           ls -l "$RUNNER_TEMP"/Origami-Atelier.*
       - name: Ranger dans un brouillon de version
-        if: always()
+        if: ${{ always() && steps.quoi.outputs.appli == 'oui' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
