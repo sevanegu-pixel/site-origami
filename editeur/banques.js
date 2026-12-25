@@ -1,18 +1,20 @@
 /* Origami Atelier : les banques d'images libres de droits, cherchées toutes ensemble depuis l'explorateur (explorateur.js).
    Chaque banque sait chercher et rend ses trouvailles sous la même forme : { banque, id, sorte (image, video, son), titre, auteur, page,
-   licence, lienLicence, citer (auteur à citer), mini, moyen, fichiers: [adresses, la meilleure d'abord], w, h, duree, poids }.
+   licence, lienLicence, citer (auteur à citer), mini, moyen, film, survol (la vidéo, et sa petite version), fichiers: [adresses à copier,
+   la meilleure d'abord], w, h, duree, poids }.
    Ne sont demandées que des œuvres qu'on a le droit de modifier et d'employer pour une compagnie qui vend ses spectacles ; les images
    signalées comme faites par une IA sont écartées. Une trouvaille ne va sur le site qu'en copie (rapatrie), jamais par un lien vers la banque.
    Pour ajouter une banque : une entrée de BANQUES, rien d'autre.
    Les clés d'accès restent sur cet ordinateur (localStorage "mep-banques"), jamais dans le site ni dans le dépôt. */
 "use strict";
 const xpBanques = (() => {
-  const REGLAGES = "mep-banques", JOUR = 864e5;
+  const REGLAGES = "mep-banques", JOUR = 864e5, LOURD = 38e6;      // LOURD : une vidéo ou un son de plus ne partirait pas vers le site
   let regl = (() => { try { return JSON.parse(localStorage.getItem(REGLAGES)) || {}; } catch (e) { return {}; } })();
   const garde = () => { try { localStorage.setItem(REGLAGES, JSON.stringify(regl)); } catch (e) {} };
   const sain = u => { u = String(u || "").trim().replace(/^http:/i, "https:"); return /^https:\/\/[^\s"'<>\\]+$/i.test(u) ? u : ""; };      // tout ce qui vient d'une banque est suspect : seulement des adresses https entières
   const texte = h => { const t = document.createElement("template"); t.innerHTML = String(h == null ? "" : h); t.content.querySelectorAll("style,script").forEach(e => e.remove()); return t.content.textContent.replace(/\s+/g, " ").trim().slice(0, 400); };      // sans balises
   const IA = /\b(ai|ia|artificial intelligence)[\s_-]*(generated|art|artwork|images?|photos?|creations?)\b|\b(generated|created|made|images?|art) (by|with|using|from) (an? )?(ai|artificial intelligence|generative)\b(?! weiwei)|(intelligence artificielle|\bpar (une )?ia\b)|\b(midjourney|dall[\s·_-]?e|stable[\s_-]?diffusion|text[\s-]to[\s-]image|generative[\s_-]ai|aiart|adobe firefly|craiyon)\b/i;
+  const RESERVE = /©|\bcopyright|\ball rights reserved|\bused (with|by) permission|\blicen[sc]ed (to|from|by|and)\b/i;      // une œuvre de quelqu'un d'autre, glissée dans un fonds public
   const nu = xpMedias.nu;
 
   /* ---------- les réponses gardées une journée : revenir sur une recherche ne la redemande pas (Pixabay l'exige, Openverse compte chaque demande) ---------- */
@@ -39,7 +41,7 @@ const xpBanques = (() => {
   }
   const licenceCC = (l, v) => l === "cc0" ? "CC0" : l === "pdm" ? "Domaine public" : "CC " + l.toUpperCase() + (v ? " " + v : "");
   const mots = q => String(q || "").replace(/[|()"~*+\\/:<>[\]{}!^]+/g, " ").replace(/(^|\s)-+/g, "$1").replace(/\s+/g, " ").trim().slice(0, 90);      // ce qu'on tape, sans les signes qui ont un sens pour les moteurs
-  const enUrl = u => { try { return encodeURI(decodeURI(u)); } catch (e) { return u; } };
+  const enUrl = u => { try { return encodeURI(decodeURI(u)).replace(/'/g, "%27"); } catch (e) { return u; } };
   const sens = (w, h) => !w || !h ? "" : w > h * 1.15 ? "paysage" : h > w * 1.15 ? "portrait" : "carre";
 
   /* ---------- Openverse ---------- */
@@ -79,7 +81,7 @@ const xpBanques = (() => {
         const items = (j.hits || []).map(x => {
           const commun = { banque: "pixabay", id: String(x.id), auteur: texte(x.user), page: sain(x.pageURL), licence: "Licence Pixabay", lienLicence: "https://pixabay.com/service/license-summary/", citer: false, titre: titrePixabay(x), ia: x.isAiGenerated || IA.test(x.tags || "") };
           if (film) {
-            const v = x.videos || {}, l = ["medium", "large", "small", "tiny"].map(k => v[k]).filter(y => y && y.url && (!y.size || y.size < 38e6)), g = l[0] || {}, petit = v.tiny && v.tiny.url ? v.tiny : v.small || g;
+            const v = x.videos || {}, l = ["medium", "large", "small", "tiny"].map(k => v[k]).filter(y => y && y.url && (!y.size || y.size < LOURD)), g = l[0] || {}, petit = v.tiny && v.tiny.url ? v.tiny : v.small || g;
             return Object.assign(commun, { sorte: "video", mini: sain((v.small || g).thumbnail || (v.medium || g).thumbnail), moyen: sain((v.medium || g).thumbnail), film: sain((v.small && v.small.url ? v.small : g).url), survol: sain(petit.url), fichiers: l.map(y => sain(y.url)), w: g.width, h: g.height, poids: g.size, duree: x.duration });
           }
           const grande = sain(x.largeImageURL), apercu = sain(x.previewURL);
@@ -130,7 +132,7 @@ const xpBanques = (() => {
           if (film || son) {
             const deriv = (i.derivatives || []).filter(y => y.src && y.transcodekey), prend = r => deriv.find(y => r.test(y.transcodekey)), url0 = sain(i.url);
             if (son) { const mp3 = prend(/mp3/), f = [mp3 && sain(mp3.src), url0].filter(Boolean); items.push(Object.assign(commun, { sorte: "son", film: f[0], fichiers: f, duree: Math.round(i.duration || 0), w: 0, h: 0 })); return; }
-            const f = [prend(/^720p\.vp9/), prend(/^480p\.vp9/), prend(/^360p\.vp9/), prend(/^1080p\.vp9/)].filter(Boolean).map(y => sain(y.src)); if (/webm|mp4/.test(i.mime) && i.size < 38e6) f.push(url0);
+            const f = [prend(/^720p\.vp9/), prend(/^480p\.vp9/), prend(/^360p\.vp9/), prend(/^1080p\.vp9/)].filter(Boolean).map(y => sain(y.src)); if (/webm|mp4/.test(i.mime) && i.size < LOURD) f.push(url0);
             if (!f.length) return;
             const petit = prend(/^(360|240)p\.vp9/); items.push(Object.assign(commun, { sorte: "video", mini: sain(i.thumburl), moyen: sain(i.thumburl), film: f.find(u => /480p/.test(u)) || f[0], survol: petit ? sain(petit.src) : "", fichiers: f, duree: Math.round(i.duration || 0), poids: 0 })); return;
           }
@@ -143,17 +145,25 @@ const xpBanques = (() => {
       },
     },
     nasa: {
-      nom: "NASA", mot: "L'espace, la Terre vue d'en haut, les fusées et ceux qui les font voler.", site: "https://images.nasa.gov", genres: ["images", "photo"],
+      nom: "NASA", mot: "L'espace, la Terre vue d'en haut, les fusées et ceux qui les font voler.", site: "https://images.nasa.gov", genres: ["images", "photo", "video"],
+      // Ses serveurs gardent leur première réponse pour tout le monde : une image déjà montrée quelque part revient sans l'autorisation d'être copiée. La même adresse
+      // écrite autrement (~ ou %7E, c'est pareil) redemande l'image, et l'autorisation avec. On montre donc la première écriture et on copie par la seconde.
+      copie: u => [u.replace(/~/g, "%7E"), u.replace(/~/g, "%7e"), u],
       async cherche(d) {
-        const p = new URLSearchParams({ q: mots(d.en || d.q), media_type: "image", page_size: "40", page: String(d.page || 1) }), url = "https://images-api.nasa.gov/search?" + p;
+        const film = d.genre === "video", p = new URLSearchParams({ q: mots(d.en || d.q), media_type: film ? "video" : "image", page_size: "40", page: String(d.page || 1) }), url = "https://images-api.nasa.gov/search?" + p;
         const j = await demande(url, { signal: d.signal, garde: url }), c = j.collection || {}, items = [];
         (c.items || []).forEach(x => {
           const i = (x.data || [])[0] || {}, l = (x.links || []).filter(y => y.render === "image" && y.href).map(y => ({ u: sain(enUrl(y.href)), w: y.width || 0, h: y.height || 0, r: y.rel })).filter(y => y.u);
-          if (!l.length) return;
+          if (!l.length || RESERVE.test([i.title, i.photographer, i.description].join(" "))) return;
           const vus = l.filter(y => y.r !== "preview" && /\.(jpe?g|png)$/i.test(y.u)).sort((a, b) => a.w - b.w), bon = vus.filter(y => y.w <= 2600).pop() || vus[0] || l[0], g = vus[vus.length - 1] || bon, moyen = vus.find(y => y.w >= 900) || bon;
+          const commun = { banque: "nasa", id: String(i.nasa_id || ""), titre: texte(i.title), auteur: texte(i.photographer || i.secondary_creator) || "NASA" + (i.center ? " · " + texte(i.center) : ""), page: sain("https://images.nasa.gov/details/" + encodeURIComponent(i.nasa_id || "")), licence: "Domaine public", lienLicence: "https://www.nasa.gov/nasa-brand-center/images-and-media/", citer: false, conseil: "La NASA demande qu'on la cite, et que l'image ne laisse pas croire qu'elle soutient le spectacle.",
+            mini: (l.find(y => y.r === "preview") || l[0]).u, moyen: moyen.u, w: g.w, h: g.h, ia: IA.test([i.title, (i.keywords || []).join(" ")].join(" ")) };
+          if (film) {       // ses films ont tous les mêmes tailles, à côté de leur vignette : medium (1280 × 720), small (640 × 360), preview (480 × 270) ; les plus vieux n'ont que orig et preview
+            const base = /^https:\/\/images-assets\.nasa\.gov\/video\/[^~]+(?=~)/.exec(moyen.u), t = k => `${base[0]}~${k}.mp4`; if (!base) return;
+            items.push(Object.assign(commun, { sorte: "video", film: t("medium"), survol: t("preview"), fichiers: ["medium", "small", "orig", "preview"].map(t) })); return;
+          }
           if (d.sens && sens(g.w, g.h) !== d.sens) return;
-          items.push({ banque: "nasa", id: String(i.nasa_id || ""), sorte: "image", titre: texte(i.title), auteur: texte(i.photographer || i.secondary_creator) || "NASA" + (i.center ? " · " + texte(i.center) : ""), page: sain("https://images.nasa.gov/details/" + encodeURIComponent(i.nasa_id || "")), licence: "Domaine public", lienLicence: "https://www.nasa.gov/nasa-brand-center/images-and-media/", citer: false, conseil: "La NASA demande qu'on la cite, et que l'image ne laisse pas croire qu'elle soutient le spectacle.",
-            mini: (l.find(y => y.r === "preview") || l[0]).u, moyen: moyen.u, fichiers: [bon.u].concat(vus.filter(y => y !== bon && y.w && y.w < bon.w).reverse().map(y => y.u)), w: g.w, h: g.h, ia: IA.test([i.title, (i.keywords || []).join(" ")].join(" ")) });
+          items.push(Object.assign(commun, { sorte: "image", fichiers: [bon.u].concat(vus.filter(y => y !== bon && y.w && y.w < bon.w).reverse().map(y => y.u)) }));
         });
         const t = ((c.metadata || {}).total_hits) || 0;
         return { items, total: t, suite: (d.page || 1) * 40 < Math.min(t, 10000) };
@@ -204,19 +214,21 @@ const xpBanques = (() => {
     return r;
   }
   async function rapatrie(x, suivi) { // copie le fichier d'une trouvaille sur cet ordinateur : { fichier: File, fiche }
-    let der = null;
-    for (const u of x.fichiers.filter(Boolean)) {
+    const max = x.sorte === "image" ? 60e6 : LOURD, ecritures = BANQUES[x.banque].copie || (u => [u]); let der = null, lourd = 0;
+    for (const f of x.fichiers.filter(Boolean)) for (const u of ecritures(f)) {
       const c = new AbortController(); let t = setTimeout(() => c.abort(), 30000);
       try {
-        const r = await fetch(u, { signal: c.signal, credentials: "omit" }); if (!r.ok) throw new Error("erreur " + r.status);
-        const total = +r.headers.get("content-length") || x.poids || 0, morceaux = [], type = (r.headers.get("content-type") || "").split(";")[0]; let lu = 0;
+        const r = await fetch(u, { signal: c.signal, credentials: "omit" }); if (!r.ok) throw Object.assign(new Error("erreur " + r.status), { suivant: true });
+        const annonce = +r.headers.get("content-length") || 0, total = annonce || x.poids || 0, morceaux = [], type = (r.headers.get("content-type") || "").split(";")[0]; let lu = 0;
         if (/^(text|application\/(json|xml))/.test(type)) throw new Error("réponse inattendue");
-        if (r.body && r.body.getReader) { const l = r.body.getReader(); for (;;) { const { done, value } = await l.read(); if (done) break; clearTimeout(t); t = setTimeout(() => c.abort(), 30000); morceaux.push(value); lu += value.length; if (lu > 60e6) { c.abort(); throw new Error("trop lourd"); } if (suivi && total) suivi(Math.min(1, lu / total)); } } else morceaux.push(await r.blob());
+        if (annonce > max) throw Object.assign(new Error("trop lourd"), { lourd: annonce });
+        if (r.body && r.body.getReader) { const l = r.body.getReader(); for (;;) { const { done, value } = await l.read(); if (done) break; clearTimeout(t); t = setTimeout(() => c.abort(), 30000); morceaux.push(value); lu += value.length; if (lu > max) throw Object.assign(new Error("trop lourd"), { lourd: lu }); if (suivi && total) suivi(Math.min(1, lu / total)); } } else morceaux.push(await r.blob());
         const b = new Blob(morceaux, { type }), ext = (/\.(jpe?g|png|webp|gif|svg|mp4|webm|mov|mp3|ogg|oga|opus|wav|flac|m4a)(?:$|\?)/i.exec(u) || [])[1] || { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav", "audio/flac": "flac" }[type] || { image: "jpg", video: "mp4", son: "mp3" }[x.sorte];
         if (!b.size) throw new Error("fichier vide");
         return { fichier: new File([b], (x.titre || BANQUES[x.banque].nom).slice(0, 80).replace(/[\\/:]+/g, " ") + "." + ext.toLowerCase(), { type: type || "" }), fiche: { nom: (x.titre || "Image").slice(0, 120), credit: credit(x) } };
-      } catch (e) { der = e; } finally { clearTimeout(t); }
+      } catch (e) { der = e; c.abort(); if (e.lourd) lourd = Math.min(lourd || Infinity, e.lourd); if (e.lourd || e.suivant) break; } finally { clearTimeout(t); }      // trop lourd ou absent : la taille d'en dessous
     }
+    if (lourd) throw new Error(`${x.sorte === "image" ? "cette image" : x.sorte === "video" ? "cette vidéo" : "ce son"} pèse ${Math.round(lourd / 1e6)} Mo dans sa plus petite taille, et le site accepte 40 Mo par fichier`);
     throw Object.assign(new Error("cette banque ne laisse pas copier ce fichier d'ici"), { page: x.page, detail: der && der.message });
   }
   const credit = x => { const c = { titre: x.titre, auteur: x.auteur, lienAuteur: x.lienAuteur, licence: x.licence, lienLicence: x.lienLicence, page: x.page, banque: BANQUES[x.banque].nom + (x.source && !/openverse/i.test(x.source) ? ` (${x.source})` : ""), citer: x.citer || undefined }; for (const k in c) if (!c[k]) delete c[k]; return c; };

@@ -904,6 +904,13 @@ range();
     await attends(() => X(".xp-vis img") && X(".xp-vis img").naturalWidth > 0, "la grande vue");
     X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     verifie(!X(".xp-vis"), "la barre d'espace montre l'image en grand, Échap la referme");
+    // la NASA ne laisse copier qu'une adresse écrite autrement (~ en %7E) : le moteur doit garder cette écriture ; et un film trop lourd vient dans la taille d'en dessous
+    const demandees = [], faux27 = window.fetch;
+    window.fetch = async u => { demandees.push(new Request(u).url); return new Response(new Blob([new Uint8Array(60)], { type: /mp4$/.test(u) ? "video/mp4" : "image/jpeg" }), { headers: /medium/.test(u) ? { "Content-Length": "90000000" } : {} }); };
+    const nasa = (sorte, titre, fichiers) => xpBanques.rapatrie({ banque: "nasa", sorte, titre, page: "https://images.nasa.gov/details/a", fichiers: fichiers.map(f => "https://images-assets.nasa.gov/" + f) });
+    const lune = await nasa("image", "Lune", ["image/a/a~orig.jpg"]), fusee = await nasa("video", "Fusée", ["video/a/a~medium.mp4", "video/a/a~small.mp4"]);
+    window.fetch = faux27;
+    verifie(demandees.map(u => u.split("/").pop()).join() === "a%7Eorig.jpg,a%7Emedium.mp4,a%7Esmall.mp4" && lune.fichier.name === "Lune.jpg" && fusee.fichier.name === "Fusée.mp4" && fusee.fichier.size === 60 && lune.fiche.credit.banque === "NASA", "une image et un film de la NASA se copient, le film dans la taille qui passe (" + demandees.map(u => u.split("/").pop()).join(", ") + ")");
     document.querySelector(".xp-fen > header button").click();
     verifie(!X() && !document.querySelector(".xp-fen"), "la croix ferme la fenêtre");
     while (pile.length > n27) recule(pile, avenir);
