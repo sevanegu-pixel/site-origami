@@ -1,0 +1,66 @@
+name: Appli Mac
+# Fabrique « Origami Atelier.app » (dossier appli-mac/), l'essaie avec l'éditeur de ce commit,
+# puis range l'appli (zip et image disque) dans un brouillon de version du dépôt.
+on:
+  push:
+    paths: ['appli-mac/**', '.github/workflows/appli-mac.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fabrique:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Fabriquer l'appli
+        shell: bash
+        run: |
+          set -o pipefail
+          sw_vers | tee "$RUNNER_TEMP/fabrique.log"
+          swiftc --version 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
+          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
+          lipo -info "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" | tee -a "$RUNNER_TEMP/fabrique.log"
+      - name: Essayer l'appli avec l'éditeur de ce commit
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
+          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
+          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
+            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
+      # Le même essai avec l'éditeur en ligne, à la vraie adresse de l'appli. Pour information :
+      # il ne peut réussir qu'une fois cet éditeur publié sur main.
+      - name: Essayer l'appli avec l'éditeur en ligne
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
+            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai-en-ligne.log"
+      - name: Zip et image disque
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/build"
+          ditto -c -k --keepParent "Origami Atelier.app" "$RUNNER_TEMP/Origami-Atelier.zip"
+          mkdir dmg && cp -R "Origami Atelier.app" dmg/ && ln -s /Applications dmg/Applications
+          for essai in 1 2 3; do
+            hdiutil create -volname "Origami Atelier" -srcfolder dmg -ov -format UDZO "$RUNNER_TEMP/Origami-Atelier.dmg" && break
+            sleep 5
+          done
+          ls -l "$RUNNER_TEMP"/Origami-Atelier.*
+      - name: Ranger dans un brouillon de version
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          FICHIERS=""
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai.png essai.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS
