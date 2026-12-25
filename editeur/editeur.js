@@ -31,7 +31,7 @@ let jeton = localStorage.getItem(JETON) || "";
    repli : dans les calques, ce que la sélection a ouvert se referme quand on choisit ailleurs. */
 const OPT = (() => { let o = null; try { o = JSON.parse(localStorage.getItem("mep-options") || "{}"); } catch (e) {} return Object.assign({ repli: 1 }, o && typeof o === "object" ? o : {}); })();
 function regleOption(k, v) { OPT[k] = v; try { localStorage.setItem("mep-options", JSON.stringify(OPT)); } catch (e) {} }
-const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
+const imports = {};                   // fichiers tout juste importés (mediatheque.js) : leur adresse provisoire, en attendant que l'aperçu en ligne les ait
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
 const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
 
@@ -91,7 +91,7 @@ function amene(e, bloc) {             // amène un élément de la page sous les
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
-  const out = compile(P.el, P.aj, P.ord, P.sec);
+  const out = provisoire(compile(P.el, P.aj, P.ord, P.sec));
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
   $("#mep-css", doc).textContent = site.css + out.css;
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
@@ -102,8 +102,14 @@ function rendu() {                    // repose toute la mise en page sur la pag
   for (const s in out.attrs) { const e = trouve(s); if (e) e.__mepSel = s; }
   mepApplique(doc, out, enTexte);
   fenAJour();                          // la fenêtre surgissante qu'on compose reste ouverte dans la page (fenetres.js)
-  doc.querySelectorAll("img").forEach(i => { const n = (i.getAttribute("src") || "").split("/").pop(); if (imports[n] && i.src !== imports[n]) i.src = imports[n]; });
 }
+function provisoire(out) {            // un fichier tout juste importé n'est pas encore dans l'aperçu en ligne : la page de l'éditeur (elle seule) le prend à son adresse provisoire
+  if (!Object.keys(imports).length) return out;
+  const f = t => typeof t === "string" ? t.replace(/\.\.\/(?:photos|videos|fichiers)\/([^"')\s,?#]+)/g, (tout, n) => imports[n] || tout) : t, tous = o => { for (const k in o) o[k] = f(o[k]); };
+  out.css = f(out.css); tous(out.textes); out.ajouts.forEach(x => { x.html = f(x.html); }); for (const s in out.attrs) tous(out.attrs[s]);
+  return out;
+}
+const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   const j = JSON.stringify(P);
   if (j === dernier) return;
@@ -897,7 +903,7 @@ function zoome(sens) {
 const enHex = v => { const m = /^rgba?\(\s*(\d+)[, ]+(\d+)[, ]+(\d+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(v || ""); if (!m) return v; const h = n => (+n).toString(16).padStart(2, "0"), a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : +m[4]; return "#" + h(m[1]) + h(m[2]) + h(m[3]) + (a < 1 ? h(Math.round(a * 255)) : ""); };
 function enAjout(e) {                 // l'équivalent « ajouté » d'un objet du site, pour le copier ou le dupliquer
   const cs = win.getComputedStyle(e), w = Math.round(e.offsetWidth || e.getBoundingClientRect().width), h = Math.round(e.offsetHeight || e.getBoundingClientRect().height);
-  if (e.tagName === "IMG") return { type: "image", data: { src: e.getAttribute("src") || "", alt: e.getAttribute("alt") || "" }, g: { w, h }, c: { fit: cs.objectFit === "fill" ? "" : cs.objectFit, rayon: parseFloat(cs.borderTopLeftRadius) || undefined } };
+  if (e.tagName === "IMG") return { type: "image", data: { src: adresseSite(e.getAttribute("src")) || "", alt: e.getAttribute("alt") || "" }, g: { w, h }, c: { fit: cs.objectFit === "fill" ? "" : cs.objectFit, rayon: parseFloat(cs.borderTopLeftRadius) || undefined } };
   if (MEDIA.test(e.tagName) || !texteDirect(e)) return null;
   const lien = e.tagName === "A" || e.tagName === "BUTTON", fond = enHex(cs.backgroundColor);
   const c = { color: enHex(cs.color), font: cs.fontFamily, gras: cs.fontWeight, align: /center|right|justify/.test(cs.textAlign) ? cs.textAlign : undefined, ital: cs.fontStyle === "italic" ? "italic" : undefined,
@@ -1302,6 +1308,7 @@ const policeDe = q => {                // la police des titres ou des textes de 
   const e = [].find.call(doc.querySelectorAll(q), x => !x.closest("mep-a"));
   return e ? win.getComputedStyle(e).fontFamily : /h1/.test(q) && doc.querySelector("#mep-page") && [...doc.fonts].some(f => /Bodoni Moda/.test(f.family)) ? '"Bodoni Moda"' : undefined;
 };
+const avecAlt = (o, m) => m && m.f.alt ? Object.assign(o, { alt: m.f.alt }) : o;      // la description donnée à une image dans l'explorateur la suit sur la page
 const LIGNE = [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]];
 const NOUVEAUX = {
   section: () => ajouteSection(),
@@ -1312,9 +1319,9 @@ const NOUVEAUX = {
   boutonContour: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { nom: "Bouton en contour", c: { color: "#ffffff", gras: "600", bd: { e: 2, c: "#ffffff" } } }),
   boutonRond: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { nom: "Bouton arrondi", c: { bg: "#ffffff", color: "#0b0a10", gras: "600", rayon: 40 } }),
   boutonTexte: () => ajoute("bouton", { html: "En savoir plus →", href: "#" }, 200, 40, { nom: "Lien ajouté", c: { color: "#9781ff", gras: "600", deco: "underline" } }),
-  image: () => choisirPhoto(src => ajoute("image", { src }, 380, 270, { g: { rot: 2, bords: { haut: { type: "penche", inc: 14 }, bas: { type: "penche", inc: -18 } } } })),
-  imageDroite: () => choisirPhoto(src => ajoute("image", { src }, 380, 270, { nom: "Image ajoutée" })),
-  imageRonde: () => choisirPhoto(src => ajoute("image", { src }, 280, 280, { nom: "Image ronde", c: { rond: true } })),
+  image: () => choisirPhoto((src, m) => ajoute("image", avecAlt({ src }, m), 380, 270, { g: { rot: 2, bords: { haut: { type: "penche", inc: 14 }, bas: { type: "penche", inc: -18 } } } })),
+  imageDroite: () => choisirPhoto((src, m) => ajoute("image", avecAlt({ src }, m), 380, 270, { nom: "Image ajoutée" })),
+  imageRonde: () => choisirPhoto((src, m) => ajoute("image", avecAlt({ src }, m), 280, 280, { nom: "Image ronde", c: { rond: true } })),
   forme: () => ajoute("forme", {}, 700, 110, { libre: true, nom: "Bande tordue", g: { rot: -3, bords: { haut: { type: "main", amp: 18, n: 7, graine: 11 }, bas: { type: "main", amp: 22, n: 6, graine: 4 } } }, c: { bg: "#9781ff" } }),
   rectangle: () => ajoute("forme", {}, 300, 200, { libre: true, nom: "Rectangle", c: { bg: "#9781ff" } }),
   cadre: () => ajoute("forme", {}, 300, 200, { libre: true, nom: "Cadre vide", c: { bd: { e: 3, c: "#9781ff" } } }),
@@ -1325,78 +1332,6 @@ const NOUVEAUX = {
   ligneVerticale: () => ajoute("ligne", { pts: [[50, 0], [50, 100]], couleur: "#9781ff", ep: 3 }, 20, 300, { libre: true, nom: "Ligne verticale" }),
 };
 Object.keys(FORMES).forEach(k => { NOUVEAUX["forme:" + k] = () => ajoute("forme", {}, /fleche|chevron|parallelogramme|trapeze|bulle|dechire/.test(k) ? 320 : 220, 220, { libre: true, nom: FORMES[k][0], g: { forme: k }, c: { bg: "#9781ff" } }); });
-
-/* ---------- photos et vidéos ---------- */
-async function reduit(f) {            // une photo de l'ordinateur, ramenée à 1800 px au plus
-  let img;
-  try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) { img = await createImageBitmap(f); }
-  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.86);
-}
-const nomPropre = n => n.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 40) || "fichier";
-function choisirPhoto(suite, plusieurs) {   // plusieurs : on coche des images puis « Ajouter » ; suite reçoit alors la liste des images cochées
-  const vignettes = site.photos.filter(n => /-500\.webp$/.test(n)), autres = site.photos.filter(n => !/-(500|900|1800)\.webp$/.test(n)), choisies = [];
-  dlg.innerHTML = `<h3>${plusieurs ? "Choisir des images" : "Choisir une image"}</h3><div class="photos${plusieurs ? " multi" : ""}">${autres.map(n => `<img loading="lazy" src="${imports[n] || "../photos/" + esc(n)}" data-src="../photos/${esc(n)}">`).join("")}${vignettes.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n.replace("-500.", "-1800."))}">`).join("")}</div>
-    <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="image/*"${plusieurs ? " multiple" : ""}></label>${plusieurs ? `<button data-ok class="fort" disabled>Ajouter</button>` : ""}<button data-x>Fermer</button></div>`;
-  const ok = $("[data-ok]", dlg), compte = () => { ok.disabled = !choisies.length; ok.textContent = choisies.length ? `Ajouter ${choisies.length} image${choisies.length > 1 ? "s" : ""}` : "Ajouter"; };
-  const branche = i => i.onclick = () => {
-    if (!plusieurs) { fermeDlg(); suite(i.dataset.src); return; }
-    const k = choisies.indexOf(i.dataset.src);
-    if (k < 0) choisies.push(i.dataset.src); else choisies.splice(k, 1);
-    i.classList.toggle("on", k < 0); compte();
-  };
-  dlg.querySelectorAll(".photos img").forEach(branche);
-  if (ok) ok.onclick = () => { fermeDlg(); suite(choisies.slice()); };
-  $("[data-x]", dlg).onclick = fermeDlg;
-  $("input[type=file]", dlg).onchange = async ev => {
-    const fs = [...ev.target.files]; if (!fs.length) return;
-    if (!jeton) { alert("Pour importer une image, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
-    try {
-      for (const f of fs) {
-        const url = await reduit(f), nom = "ajout-" + nomPropre(f.name) + "-" + Date.now().toString(36) + ".jpg";
-        etat("Envoi de l'image…");
-        await gh("/contents/photos/" + nom, { method: "PUT", body: JSON.stringify({ message: "Image ajoutée depuis l'éditeur", content: url.split(",")[1], branch: site.branche }) });
-        imports[nom] = url; site.photos.push(nom);
-        if (!plusieurs) { fermeDlg(); suite("../photos/" + nom); etat(); return; }
-        const i = document.createElement("img"); i.src = url; i.dataset.src = "../photos/" + nom; i.className = "on";      // en choix multiple : elle arrive en tête, déjà cochée
-        $(".photos", dlg).prepend(i); branche(i); choisies.push(i.dataset.src); compte();
-      }
-      etat();
-    } catch (e) { alert("L'image n'a pas pu être envoyée : " + e.message); etat(); }
-  };
-  ouvreDlg();
-}
-function choisirFichier(suite, sorte) {     // un fichier du dossier « fichiers » du site · sorte : "son", "pdf", ou rien pour tous
-  const filtre = sorte === "son" ? /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i : sorte === "pdf" ? /\.pdf$/i : /./, liste = (site.fichiers || []).filter(n => filtre.test(n));
-  dlg.innerHTML = `<h3>Choisir un ${sorte === "son" ? "fichier son" : sorte === "pdf" ? "PDF" : "fichier"}</h3><div class="fichiers">${liste.map(n => `<div><button data-src="../fichiers/${esc(n)}"><b>${esc(n.split(".").pop().toUpperCase())}</b><span>${esc(n)}</span></button><a href="../fichiers/${esc(n)}" target="_blank" rel="noopener" title="Ouvrir ce fichier pour le vérifier">voir</a></div>`).join("") || `<p class="petit">Aucun fichier de cette sorte dans le dossier « fichiers » du site pour l'instant.</p>`}</div>
-    <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="${sorte === "son" ? "audio/*" : sorte === "pdf" ? "application/pdf" : ""}"></label><button data-x>Fermer</button></div>`;
-  dlg.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { fermeDlg(); suite(b.dataset.src); });
-  $("[data-x]", dlg).onclick = fermeDlg;
-  $("input[type=file]", dlg).onchange = async ev => {
-    const f = ev.target.files[0]; if (!f) return;
-    if (!jeton) { alert("Pour importer un fichier, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
-    if (f.size > 25e6) { alert("Ce fichier dépasse 25 Mo : il est trop lourd pour partir d'ici. Le demander à Claude."); return; }
-    try {
-      const nom = nomPropre(f.name) + "-" + Date.now().toString(36) + ((f.name.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase());
-      etat("Envoi du fichier…");
-      const o = new Uint8Array(await f.arrayBuffer()); let r = "";
-      for (let i = 0; i < o.length; i += 0x8000) r += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000));
-      await gh("/contents/fichiers/" + nom, { method: "PUT", body: JSON.stringify({ message: "Fichier ajouté depuis l'éditeur", content: btoa(r), branch: site.branche }) });
-      (site.fichiers = site.fichiers || []).push(nom); fermeDlg(); suite("../fichiers/" + nom);
-      dit("Fichier envoyé : il sera en ligne dans une minute ou deux");
-    } catch (e) { alert("Le fichier n'a pas pu être envoyé : " + e.message); etat(); }
-  };
-  ouvreDlg();
-}
-function choisirVideo(suite) {
-  const films = (site.videos || []).filter(n => /\.(mp4|webm|mov)$/i.test(n));
-  dlg.innerHTML = `<h3>Choisir une vidéo</h3><div class="photos films">${films.map(n => { const img = n.replace(/\.\w+$/, ".jpg"); return (site.videos || []).includes(img) ? `<img loading="lazy" src="../videos/${esc(img)}" data-src="../videos/${esc(n)}" title="${esc(n)}">` : `<video muted preload="metadata" src="../videos/${esc(n)}#t=1" data-src="../videos/${esc(n)}" title="${esc(n)}"></video>`; }).join("")}</div>
-    <p class="petit">Les vidéos du dossier « videos » du site. Pour en ajouter une, la demander à Claude.</p><div class="pied"><button data-x>Fermer</button></div>`;
-  dlg.querySelectorAll(".photos [data-src]").forEach(i => i.onclick = () => { fermeDlg(); suite(i.dataset.src); });
-  $("[data-x]", dlg).onclick = fermeDlg;
-  ouvreDlg();
-}
 
 /* ---------- enregistrer, publier ---------- */
 const b64 = s => { const o = new TextEncoder().encode(s); let r = ""; for (let i = 0; i < o.length; i += 0x8000) r += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000)); return btoa(r); };
@@ -1476,6 +1411,7 @@ async function demarre() {
     store = await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
   } catch (e) { $("#etat").textContent = "L'éditeur n'a pas pu se charger : vérifier la connexion, puis recharger."; return; }
   if (jeton) try { store = (await distant()).d; } catch (e) {}
+  xpMedias.recents();
   for (const k in store.pages) base[k] = JSON.stringify(store.pages[k]);
   try { const b = JSON.parse(localStorage.getItem(BROUILLON) || "{}"); for (const k in b) { if (b[k]) store.pages[k] = b[k]; else delete store.pages[k]; sales.add(k); } } catch (e) {}
   const q = new URLSearchParams(location.search);

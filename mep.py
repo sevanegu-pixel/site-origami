@@ -291,3 +291,5 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
     open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
     json.dump(site, open(os.path.join(dest, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"pages": charge()}, open(os.path.join(dest, "mise-en-page.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    import mediatheque      # les fichiers du site : leur nom lisible, les pages qui s'en servent, leur rangement (pour l'explorateur)
+    mediatheque.ecrit(dest, out, versions)
