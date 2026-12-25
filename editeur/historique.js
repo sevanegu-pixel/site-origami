@@ -14,7 +14,7 @@ const NOMS_JADIS = "mep-versions", PAR_PAGE_JADIS = 30;
 // jadis (déclaré dans editeur.js) : { v, d, store, mode, pile, avenir, page, version, occupe }
 let reprises = [];                    // l'état d'avant chaque reprise pas encore enregistrée : { pages, sales, de }
 let histoire = null;                  // ce qu'on a lu chez GitHub : { liste: [{ sha, quand, msg, qui }], page, fini, enLigne, publies }
-let filtreJadis = "", tourJadis = 0;
+let filtreJadis = "", tourJadis = 0, tourVoir = 0;
 
 /* ---------- lire chez GitHub ---------- */
 async function ghLit(chemin) {        // avec la clé s'il y en a une ; sans elle, ou si elle ne passe pas, comme n'importe quel visiteur du dépôt
@@ -106,10 +106,10 @@ async function fenetreHistoire(garde) {      // garde : la liste déjà lue suff
   peintHistoire();
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }
-function peintHistoire(haut) {        // haut : où en était la liste (elle ne remonte pas quand on la complète ou qu'on nomme une version)
+function peintHistoire(haut) {        // haut : où en était la liste (elle ne remonte pas quand on la complète)
   const noms = nomsJadis(), H = histoire, R = reprises[reprises.length - 1];
   const vus = H.liste.map((v, i) => ({ v, i, p: pastilleJadis(v, i), nom: noms[v.sha] || "" })).filter(x => filtreJadis === "nom" ? x.nom : filtreJadis === "pub" ? x.p : true);
-  const ligne = x => `<div class="pg hv${jadis && jadis.v.sha === x.v.sha ? " on" : ""}" data-sha="${x.v.sha}"><div><b>${esc(x.nom || quandJadis(x.v.quand))}</b><small>${x.nom ? esc(quandJadis(x.v.quand)) + " · " : ""}${esc(quoiJadis(x.v))}</small>
+  const ligne = x => `<div class="pg hv${jadis && jadis.v.sha === x.v.sha ? " on" : ""}" data-sha="${esc(x.v.sha)}"><div><b>${esc(x.nom || quandJadis(x.v.quand))}</b><small>${x.nom ? esc(quandJadis(x.v.quand)) + " · " : ""}${esc(quoiJadis(x.v))}</small>
     ${x.i === 0 || x.p ? `<span class="psts">${x.i === 0 ? `<i class="pst">dernier enregistrement</i>` : ""}${x.p ? `<i class="pst${x.p.en ? " en" : ""}">${esc(x.p.t)}</i>` : ""}</span>` : ""}</div>
     <button data-a="nommer" title="Donner un nom à cette version, pour la retrouver (il reste sur cet ordinateur)">✎</button><button data-a="voir" title="Montrer cette version dans l'appli, sans rien modifier">Voir</button></div>`;
   dlg.innerHTML = `<h3 data-histoire>Historique des enregistrements</h3>
@@ -135,13 +135,17 @@ function peintHistoire(haut) {        // haut : où en était la liste (elle ne 
   });
 }
 function nommeJadis(l, v) {           // le nom d'une version s'écrit dans sa ligne ; vide, elle redevient sa date
-  const noms = nomsJadis(), b = l.querySelector("b"), y = $(".hist", dlg).scrollTop;
+  const noms = nomsJadis(), b = l.querySelector("b");
   b.innerHTML = `<input type="text" maxlength="60" placeholder="Nom de cette version (vide : sans nom)" value="${esc(noms[v.sha] || "")}">`;
   const c = b.firstChild; let fini = false;
   const garde = oui => {
     if (fini) return; fini = true;
     if (oui) { const n = c.value.trim(); if (n) noms[v.sha] = n; else delete noms[v.sha]; try { localStorage.setItem(NOMS_JADIS, JSON.stringify(noms)); } catch (e) {} }
-    if ($("[data-histoire]", dlg)) peintHistoire(y);
+    const nom = nomsJadis()[v.sha] || "";
+    if (l.isConnected) {      // la ligne se remet en place sans repeindre la fenêtre : un clic en cours sur un autre bouton (« Voir », « Fermer ») n'est pas perdu
+      b.textContent = nom || quandJadis(v.quand); l.querySelector("small").textContent = (nom ? quandJadis(v.quand) + " · " : "") + quoiJadis(v);
+      if (filtreJadis === "nom" && !nom) { l.remove(); if (!$(".hv", dlg)) peintHistoire(); }
+    }
     if (jadis && jadis.v.sha === v.sha) { habilleJadis(); peint(); }
   };
   c.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); garde(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); garde(false); } };
@@ -161,11 +165,14 @@ function habilleJadis() {             // l'appli montre qu'on regarde le passé 
 }
 async function voirJadis(v, bouton) { // montre un enregistrement dans l'appli ; bouton : celui de la liste, qui patiente pendant la lecture
   if (jadis && jadis.occupe) return;
+  const tour = ++tourVoir;
   if (bouton) { bouton.disabled = true; bouton.textContent = "Lecture…"; }
-  if (jadis) jadis.occupe = true; else etat("Lecture de la version…");
+  if (jadis) jadis.occupe = true;
+  etat("Lecture de la version…");
   let d;
   try { d = await fichierDu(v.sha); }
-  catch (e) { if (jadis) jadis.occupe = false; etat(); if (bouton && bouton.isConnected) { bouton.disabled = false; bouton.textContent = "Voir"; } alert("Cette version n'a pas pu être lue : " + e.message + "."); return; }
+  catch (e) { if (tour !== tourVoir) return; if (jadis) jadis.occupe = false; etat(); if (bouton && bouton.isConnected) { bouton.disabled = false; bouton.textContent = "Voir"; } alert("Cette version n'a pas pu être lue : " + e.message + "."); return; }
+  if (tour !== tourVoir) return;      // entre-temps, on est revenu à maintenant ou on a demandé une autre version : cette lecture ne compte plus
   if (jadis) jadis.occupe = false;
   if (bouton && (!bouton.isConnected || !dlg.hasAttribute("open"))) { etat(); return; }      // la fenêtre a été refermée ou a changé pendant la lecture
   if (dlg.hasAttribute("open")) fermeDlg();
@@ -179,7 +186,7 @@ async function voirJadis(v, bouton) { // montre un enregistrement dans l'appli ;
 }
 function quitteJadis() {              // retour à aujourd'hui, sur la page qu'on regardait : passer de l'une à l'autre compare les deux
   if (!jadis) return;
-  const j = jadis; jadis = null;
+  const j = jadis; jadis = null; tourVoir++;
   store = j.store; mode = j.mode; habilleJadis();
   if (!pagesVersion().includes(page)) page = "index.html";
   const meme = page === j.page && version === j.version;
@@ -255,7 +262,7 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
   if (!jadis) return;
   const j = jadis, vieux = j.d.pages, n = nomsJadis()[j.v.sha], de = (n ? "« " + n + " », " : "") + dateJadis(j.v.quand);
   const quoi = cles.length === 1 && cles[0] === cle() ? `la page « ${nomPage(page)} »` : compteJadis(cles);
-  jadis = null; store = j.store; mode = j.mode; habilleJadis();
+  jadis = null; tourVoir++; store = j.store; mode = j.mode; habilleJadis();
   reprises.push({ pages: copie(store.pages), sales: [...sales], de });
   cles.forEach(k => {
     if (!vieux[k]) { delete store.pages[k]; return; }
