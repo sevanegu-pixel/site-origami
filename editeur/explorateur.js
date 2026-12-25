@@ -15,7 +15,7 @@ const { xpMonte, xpOuvre } = (() => {
     tous: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01", video: "M3 6h12v12H3zM15 10.5l6-3.5v10l-6-3.5", son: "M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
     coeur: "M12 20s-7.5-4.8-7.5-10.4A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.4C19.500 15.200 12 20 12 20z", vrac: "M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z", corbeille: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", dossier: "M3 6h6l2 2h10v11H3z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.500 3.500 3.500 14.500 0 18M12 3c-3.500 3.500-3.500 14.500 0 18",
     ordi: "M5 5h14v10H5zM2.500 19h19", loupe: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 20 20", liste: "M4 6h16M4 12h16M4 18h16", plus: "M12 5v14M5 12h14", importe: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4", telecharge: "M12 4v12M7 11l5 5 5-5M4 20h16", ferme: "M6 6l12 12M18 6 6 18", oeil: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z",
-    gauche: "M15 5l-7 7 7 7", droite: "M9 5l7 7-7 7", volet: "M4 5h16v14H4zM9.500 5v14", points: "M5.500 12h.01M12 12h.01M18.500 12h.01", lien: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5", coche: "M5 12.500l4.500 4.500L19 7.500", fleche: "M12 5v14M6 13l6 6 6-6", page: "M4 4h16v16H4zM4 9h16M9 9v11",
+    gauche: "M15 5l-7 7 7 7", droite: "M9 5l7 7-7 7", grand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7", volet: "M4 5h16v14H4zM9.500 5v14", points: "M5.500 12h.01M12 12h.01M18.500 12h.01", lien: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5", coche: "M5 12.500l4.500 4.500L19 7.500", fleche: "M12 5v14M6 13l6 6 6-6", page: "M4 4h16v16H4zM4 9h16M9 9v11",
     retouche: "M7 3v14h14M3 7h14v14", montage: "M6 6.500a2.500 2.500 0 1 0 0 .1M6 17.500a2.500 2.500 0 1 0 0 .1M8 8l12 9M8 16l12-9",
   };
   const ic = n => `<svg class="xp-ic${n === "points" ? " gros" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[n] || TRACES.doc}"/></svg>`;
@@ -336,7 +336,8 @@ const { xpMonte, xpOuvre } = (() => {
       const s = sorteDe_(o), x = o.m || o.r;
       if (s === "dossier") return `<div class="xp-grand xp-nue">${ic("dossier")}</div>`;
       if (s === "image") return `<button class="xp-grand" data-f="voir" title="Voir en grand (barre d'espace)">${x ? `<img src="${src(x.moyen)}" alt="" data-dim${src(o.m ? o.m.url : o.r.fichiers[0]) ? ` data-grande="${src(o.m ? o.m.url : o.r.fichiers[0])}"` : ""}>` : `<img data-noeud alt="" data-dim>`}</button>`;
-      if (s === "video") return x && src(o.r ? o.r.film : o.m.url) ? `<div class="xp-grand"><video controls preload="metadata" playsinline src="${src(o.r ? o.r.film : o.m.url)}"${src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video></div>` : `<div class="xp-grand"><video controls preload="metadata" playsinline data-noeud></video></div>`;
+      const agrandir = `<button class="xp-agrandir" data-f="voir" title="Voir en grand (double-clic, ou barre d'espace)" aria-label="Voir en grand">${ic("grand")}</button>`;
+      if (s === "video") return x && src(o.r ? o.r.film : o.m.url) ? `<div class="xp-grand"><video controls controlslist="nofullscreen" preload="metadata" playsinline src="${src(o.r ? o.r.film : o.m.url)}${src(x.mini) ? "" : "#t=0.1"}"${src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video>${agrandir}</div>` : `<div class="xp-grand"><video controls controlslist="nofullscreen" preload="metadata" playsinline data-noeud></video>${agrandir}</div>`;
       if (s === "son") return `<div class="xp-grand xp-nue">${ic("son")}<audio controls preload="none"${x ? ` src="${src(o.r ? o.r.film : o.m.url)}"` : " data-noeud"}></audio></div>`;
       return `<button class="xp-grand xp-nue" data-f="voir" title="Voir (barre d'espace)">${ic("doc")}<b>${esc((o.m || o.n).ext.toUpperCase())}</b></button>`;
     }
@@ -444,8 +445,10 @@ const { xpMonte, xpOuvre } = (() => {
     function ouvreVis(cl) {
       fermeVis(); const l = affiches.filter(o => sorteDe_(o) !== "dossier"), v = D.createElement("div"); if (!l.some(o => o.cl === cl)) return;
       v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="atelier"></button><button data-v="page">Ajouter à la page</button><button data-v="dehors" title="Ouvrir à part" aria-label="Ouvrir à part">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
-      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), atelier: () => { const o = vis.l[vis.i]; fermeVis(); atelierOuvre(atelierDe([o]), [sourceDe(o)]); }, dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
-      peintVis();
+      const f = q(".xp-fiche video,.xp-fiche audio"), ou = f ? { src: f.currentSrc.split("#")[0], t: f.currentTime } : null; if (f) f.pause();      // ce qui jouait dans l'aperçu continue en grand, sans jouer deux fois
+      v.addEventListener("click", ev => { if (ev.detail > 1 && vis && Date.now() - vis.ne < 900) { ev.preventDefault(); ev.stopPropagation(); } }, true);      // un double-clic sur l'aperçu : son second clic tombe ici, il n'y fait rien
+      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), ne: Date.now(), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), atelier: () => { const o = vis.l[vis.i]; fermeVis(); atelierOuvre(atelierDe([o]), [sourceDe(o)]); }, dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
+      vis.ou = ou; peintVis();
     }
     const valideUn = o => { if (!choix.plusieurs) { choisitObjets([o.cl], o.cl); fermeVis(); valideChoix(); } else { if (!choisis.includes(o.cl)) choisitObjets(choisis.concat(o.cl), o.cl); peintVis(); } };
     function tourneVis(d) { if (!vis || !vis.l[vis.i + d]) return; vis.i += d; peintVis(); if (!panier()) { choisitObjets([vis.l[vis.i].cl], vis.l[vis.i].cl); montreTuile(vis.l[vis.i].cl); } }
@@ -467,10 +470,14 @@ const { xpMonte, xpOuvre } = (() => {
       else if (s === "son") S.innerHTML = `<div class="xp-nue">${ic("son")}<audio controls autoplay src="${src(u)}"></audio></div>`;
       else {
         const e = (o.m || o.n).ext;
-        if (e === "pdf") S.innerHTML = `<iframe title="${esc(nomDe_(o))}" src="${src(u)}"></iframe>`;
+        if (e === "pdf") {
+          S.innerHTML = `<iframe title="${esc(nomDe_(o))}" src="${src(u)}"></iframe>`; const f = S.firstChild;
+          f.style.pointerEvents = "none"; setTimeout(() => { f.style.pointerEvents = ""; }, 900);      // le second clic d'un double-clic y tomberait, et le lecteur de pdf garderait le clavier : Échap ne refermerait plus
+        }
         else if (/^(txt|md|csv|json|srt|vtt|ics|vcf|gpx|rtf)$/.test(e)) { const t = await fetch(u).then(r => r.text()).catch(() => null); if (vis !== moi || moi.l[moi.i] !== o) return; S.innerHTML = "<pre></pre>"; S.firstChild.textContent = t == null ? "Ce fichier ne se lit pas." : t.slice(0, 200000); }
         else S.innerHTML = `<div class="xp-nue">${ic("doc")}<b>${esc(e.toUpperCase())}</b><p>Ce format ne s'affiche pas ici.</p><button data-v="dehors">${o.n ? "L'enregistrer" : "L'ouvrir à part"}</button></div>`;
       }
+      const lit = S.querySelector("video,audio"), ou = vis.ou; vis.ou = null; if (lit && ou && ou.t > 0.3) lit.addEventListener("loadedmetadata", () => { if (lit.currentSrc === ou.src && ou.t < lit.duration - 0.3) lit.currentTime = ou.t; }, { once: true });
     }
     async function dehors(o) { const u = o.r ? o.r.page : o.m ? o.m.url : await adresseNoeud(o.n); if (o.n) telecharge(u, o.n.nom); else window.open(u, "_blank", "noopener"); }
     async function telecharge(u, nom) {      // une adresse blob garde le nom choisi, même pour un fichier d'un autre site
@@ -751,8 +758,9 @@ const { xpMonte, xpOuvre } = (() => {
         return;
       }
       if (e.closest(".xp-vis,.xp-menu,.xp-dial,.xp-mot")) return;
-      const t = e.closest(".xp-t"); if (t) { clicTuile(t.dataset.cl, ev); L.focus({ preventScroll: true }); } else if (e.closest(".xp-liste") && !panier() && choisis.length) choisitObjets([], null);
+      const t = e.closest(".xp-t"); if (t) { clicTuile(t.dataset.cl, ev); L.focus({ preventScroll: true }); } else if (e.closest(".xp-fiche .xp-grand")) L.focus({ preventScroll: true }); else if (e.closest(".xp-liste") && !panier() && choisis.length) choisitObjets([], null);
     });
+    R.addEventListener("dblclick", ev => { if (vis || !ev.target.closest(".xp-fiche .xp-grand") || ev.target.closest(".xp-agrandir")) return; ev.preventDefault(); ev.stopPropagation(); FAITS.voir(); }, true);      // sur l'aperçu, à droite : comme sur la vignette. Avant le lecteur ; « nofullscreen », plus haut : sans cela Chrome passerait la petite vidéo en plein écran
     R.addEventListener("dblclick", ev => { const t = ev.target.closest(".xp-t"); if (t && connus.has(t.dataset.cl)) ouvreObjet(connus.get(t.dataset.cl)); });
     R.addEventListener("contextmenu", ev => {
       if (ev.target.closest("input,textarea")) return; ev.preventDefault();
@@ -787,7 +795,7 @@ const { xpMonte, xpOuvre } = (() => {
       if (cmd && k.toLowerCase() === "a" && !vis && !(choix && !choix.plusieurs)) return fait(() => choisitObjets(affiches.filter(o => !panier() || valable(o)).map(o => o.cl)));
       if (vis) { if (k === "Escape" || k === " ") fait(fermeVis); else if (k === "ArrowLeft") fait(() => tourneVis(-1)); else if (k === "ArrowRight") fait(() => tourneVis(1)); else if (k === "+" || k === "=") fait(() => vis.loupe.zoome(1.5, null, null, true)); else if (k === "-") fait(() => vis.loupe.zoome(1 / 1.5, null, null, true)); else if (k === "0") fait(() => vis.loupe.remet(true)); return; }
       if (k === "Escape") return fait(() => { if (menuX) fermeMenuX(); else if (choisis.length && !panier()) choisitObjets([], null); else if (cherche) { cherche = saisie.value = ""; peintListe("haut"); } else if (choix) renonce(); });
-      if (ev.target.closest("button,a,summary,video,audio") && (k === "Enter" || k === " ")) return;
+      if (ev.target.closest("button,a,summary") && (k === "Enter" || k === " ")) return;
       const o = connus.get(ancre) || unSeul();
       if (k === " " && o) return fait(() => ouvreVis(o.cl));
       if (k === "Enter" && o) return fait(() => (choix && choix.plusieurs ? valideChoix() : ouvreObjet(o)));
