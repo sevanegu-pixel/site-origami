@@ -8,11 +8,19 @@ Les ajouts (textes, boutons, images, bandes, lignes) sont des balises <mep-a>, p
 editeur/applique.js soit dans leur section, soit dans un calque <mep-c> par-dessus la page.
 Les éléments sont repérés par leur place dans la page : si un gabarit change, les réglages
 qui ne retrouvent plus leur élément sont listés dans l'éditeur (« Réglages perdus »).
+
+Créer un site depuis zéro : l'éditeur ajoute des sections (<mep-s>) et des pages. Une page créée dans l'éditeur
+porte « page » : { cree, nom, titre, desc, image, cache } dans son entrée ; cree_pages() écrit son fichier, soit vierge
+(COQUE), soit avec l'en-tête et le pied de page de sa version (la page d'accueil de la version, vidée de son contenu).
+Une page du gabarit peut porter la même fiche, sans « cree » ni « nom » ; regle_page() pose le tout dans l'en-tête de la page.
+Sur une page vierge, les sections ajoutées et leurs objets sont écrits dans le fichier (ecrit_sections) :
+la page se lit sans script. Ailleurs, c'est editeur/applique.js qui les pose au chargement.
 """
-import json, os
+import html as _html, json, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FICHIER = os.path.join(HERE, "mise-en-page.json")
+ADRESSE = ""        # l'adresse du site (https://…), donnée par build.py : pour l'image de partage d'une page
 BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5;visibility:hidden}"
             "mep-a>*{display:block;width:100%;height:100%;box-sizing:border-box}"
             "mep-a svg{overflow:visible}mep-a img{object-fit:cover}"
@@ -20,7 +28,43 @@ BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:borde
             'mep-a[data-type="texte"] a{color:inherit;text-decoration:underline}'
             'mep-a[data-type="texte"] ul{list-style:disc;margin:.3em 0;padding-left:1.3em}mep-a[data-type="texte"] ol{list-style:decimal;margin:.3em 0;padding-left:1.5em}'
             'mep-a[data-type="forme"],mep-a[data-type="ligne"]{pointer-events:none}'
-            "mep-c{position:absolute;left:0;top:0;width:100%;height:0;display:block;overflow-x:clip}")
+            "mep-c{position:absolute;left:0;top:0;width:100%;height:0;display:block;overflow-x:clip}"
+            "mep-s{display:block;position:relative;box-sizing:border-box;width:100%;min-height:40px;overflow-x:clip}mep-s>mep-a{visibility:visible}")
+
+
+def _reduit():
+    """Une section ajoutée est dessinée dans l'éditeur pour un écran de 1280 px (ordinateur) ou de 390 px (téléphone). Sur un écran entre les
+    deux (tablette, petit portable : 761 à 1279 px), elle se montre comme sur ordinateur, réduite pour tenir dans la largeur, par paliers de
+    40 px ; pareil sur un téléphone de moins de 360 px. « --mep-z » dit la réduction à ce qui se compte en hauteur d'écran (voir declGeo)."""
+    bornes = [761] + list(range(800, 1280, 40))
+    r = ""
+    for i, b in enumerate(bornes):
+        fin = bornes[i + 1] - 0.02 if i + 1 < len(bornes) else 1279.98
+        z = int(b / 1280 * 10000) / 10000      # arrondi vers le bas : la section garde au moins ses 1280 px
+        r += f"@media (min-width:{b}px) and (max-width:{fin}px){{mep-s{{zoom:{z};--mep-z:{z}}}}}"
+    return r + "@media (max-width:359.98px){mep-s{zoom:.8889;--mep-z:.8889}}"
+
+
+BASE_CSS += _reduit()
+
+
+# La page vierge : rien que le nécessaire. Fond noir et polices de la compagnie par défaut ; tout se change dans l'éditeur.
+POLICES_COQUE = "https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Bodoni+Moda:ital,wght@0,400..900;1,400..900&display=swap"
+COQUE = ("""<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nouvelle page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="POLICES_COQUE">
+<style>html{-webkit-text-size-adjust:100%}*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#0b0a10;color:#fff;font:400 18px/1.5 Barlow,system-ui,sans-serif}
+img,video{max-width:100%}a{color:inherit}#mep-page{display:block;min-height:100vh}</style>
+</head><body><main id="mep-page"></main></body></html>
+""").replace("POLICES_COQUE", POLICES_COQUE.replace("&", "&amp;"))
+VIERGE, GABARIT = "_vierge.html", "_gabarit.html"      # les deux pages de départ que l'éditeur ouvre pour une page pas encore fabriquée
+
+
+def E(s):
+    return _html.escape(str(s or ""), quote=True)
 
 
 def charge():
@@ -29,12 +73,139 @@ def charge():
     return json.load(open(FICHIER, encoding="utf-8")).get("pages", {})
 
 
+def coque(dossier):
+    """La page vierge d'une version, avec son icône d'onglet si la version en a une."""
+    if os.path.exists(os.path.join(dossier, "favicon.svg")):
+        return COQUE.replace("<title>", '<link rel="icon" href="favicon.svg" type="image/svg+xml"><title>', 1)
+    return COQUE
+
+
+def gabarit(accueil):
+    """La page d'accueil d'une version, vidée de son contenu : l'en-tête et le pied de page restent. Rien si la page n'a pas de <main>."""
+    m = re.search(r"<main\b([^>]*)>.*</main>", accueil, flags=re.S)
+    if not m:
+        return None
+    page = accueil[:m.start()] + '<main id="mep-page"></main>' + accueil[m.end():]      # la zone où l'éditeur pose les sections de la page
+    page = re.sub(r'<link rel="canonical"[^>]*>\n?', "", page)      # l'adresse de l'accueil n'est pas celle de la nouvelle page
+    return re.sub(r"<title>.*?</title>", "<title>Nouvelle page</title>", page, count=1, flags=re.S)
+
+
+def cree_pages(dossier, version, pages=None, coques=True):
+    """Écrit les pages créées dans l'éditeur, et (coques) les deux pages de départ dont l'éditeur se sert. Rend la liste des pages créées."""
+    pages = charge() if pages is None else pages
+    accueil = os.path.join(dossier, "index.html")
+    avec = gabarit(open(accueil, encoding="utf-8").read()) if os.path.exists(accueil) else None
+    if avec and '<main id="mep-page"></main>' in open(accueil, encoding="utf-8").read():
+        avec = None      # une version vierge : sa page d'accueil est déjà la page vierge
+    vide = coque(dossier)
+    if coques:
+        open(os.path.join(dossier, VIERGE), "w", encoding="utf-8").write(vide)
+        if avec:
+            open(os.path.join(dossier, GABARIT), "w", encoding="utf-8").write(avec)
+    faites = []
+    for cle in sorted(pages):
+        v, _, f = cle.partition("/")
+        fiche = (pages[cle] or {}).get("page") or {}
+        if v != version or not fiche.get("cree") or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}\.html", f):
+            continue
+        chemin = os.path.join(dossier, f)
+        if os.path.exists(chemin):      # une page du gabarit porte déjà ce nom : on n'y touche pas
+            continue
+        open(chemin, "w", encoding="utf-8").write(avec if fiche["cree"] == "gabarit" and avec else vide)
+        faites.append(f)
+    cachees = {c.partition("/")[2] for c in pages if c.startswith(version + "/") and ((pages[c] or {}).get("page") or {}).get("cache")}
+    plan = os.path.join(dossier, "sitemap.xml")
+    if (faites or cachees) and os.path.exists(plan):      # le plan du site : les pages créées y entrent, celles qu'on ne montre pas à Google en sortent
+        x = open(plan, encoding="utf-8").read()
+        m = re.search(r"<loc>(https?://[^/<]+)", x)
+        if m:
+            for f in cachees:
+                x = re.sub(r"<url><loc>%s/%s(\.html)?</loc>.*?</url>" % (re.escape(m.group(1)), re.escape("" if f == "index.html" else f[:-5])), "", x, flags=re.S)
+            x = x.replace("</urlset>", "".join(f"<url><loc>{m.group(1)}/{f[:-5]}</loc></url>" for f in faites if f not in cachees) + "</urlset>")
+            open(plan, "w", encoding="utf-8").write(x)
+    return faites
+
+
+def _meta(html, attr, nom, valeur):
+    """Pose ou remplace <meta attr="nom" content="valeur"> dans l'en-tête de la page."""
+    balise = f'<meta {attr}="{nom}" content="{E(valeur)}">'
+    motif = re.compile(r'<meta %s="%s" content="[^"]*"\s*/?>' % (attr, re.escape(nom)))
+    if motif.search(html):
+        return motif.sub(lambda m: balise, html, count=1)
+    return html.replace("</title>", "</title>" + balise, 1)
+
+
+def regle_page(html, fiches):
+    """Ce que l'éditeur règle pour la page elle-même (fiches : celle de toutes les pages, puis celle de la page) : son titre, sa description,
+    son image de partage, « ne pas montrer dans Google », et les polices ajoutées au site."""
+    titre = desc = image = None
+    cache = False
+    polices = []
+    for f in fiches:
+        if not f:
+            continue
+        titre = f.get("titre") or (f.get("nom") if f.get("cree") else None) or titre
+        desc = f.get("desc") or desc
+        image = f.get("image") or image
+        cache = cache or bool(f.get("cache"))
+        polices += [p for p in f.get("polices") or [] if p.get("n")]
+    if titre:
+        html = re.sub(r"<title>.*?</title>", lambda m: f"<title>{E(titre)}</title>", html, count=1, flags=re.S)
+        if 'property="og:type"' not in html:
+            html = _meta(html, "property", "og:type", "website")
+        html = _meta(html, "property", "og:title", titre)
+    if desc:
+        html = _meta(_meta(html, "property", "og:description", desc), "name", "description", desc)
+    if image:
+        if not re.match(r"https?://", image):      # une image du site : son adresse complète, comme l'attendent les réseaux
+            image = ADRESSE.rstrip("/") + "/" + re.sub(r"^(\.\./|/)+", "", image)
+        html = _meta(html, "property", "og:image", image)
+        if 'name="twitter:card"' not in html:
+            html = _meta(html, "name", "twitter:card", "summary_large_image")
+    if cache:
+        html = _meta(html, "name", "robots", "noindex")
+    liens = "".join(f'<link rel="stylesheet" href="{E(adresse_police(p))}" data-mep-police>' for p in polices)      # une feuille par police : une police refusée par Google ne prive pas des autres
+    return html.replace("</head>", liens + "</head>", 1) if liens else html
+
+
+def adresse_police(p):
+    """L'adresse Google Fonts d'une police choisie dans l'éditeur : { n : son nom, q : ses graisses (« ital,wght@… »), facultatif }."""
+    nom = re.sub(r"[^A-Za-z0-9 ]", "", p["n"]).strip().replace(" ", "+")
+    q = re.sub(r"[^a-z0-9,;@.]", "", p.get("q") or "")
+    return f"https://fonts.googleapis.com/css2?family={nom}{':' + q if q else ''}&display=swap"
+
+
+def ecrit_sections(html, data):
+    """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
+    Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
+    secs = data["sections"]
+    if '<main id="mep-page"></main>' not in html or not secs or any(x.get("dans") != "#mep-page" for x in secs):
+        return None
+    par_id = {x["id"]: x for x in secs}
+    milieu = []
+    for v in (data.get("ordre") or {}).get("#mep-page") or []:
+        x = par_id.get(v[2:]) if isinstance(v, str) and v.startswith("s:") else None
+        if x and not x.get("place") and x not in milieu:
+            milieu.append(x)
+    suite = ([x for x in secs if x.get("place") == "haut"] + milieu
+             + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
+    corps = ""
+    for x in suite:
+        cle = f'mep-s[data-id="{x["id"]}"]'
+        dedans = "".join(f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}</mep-a>'
+                         for a in data["ajouts"] if a.get("dans") == cle and not a.get("libre"))
+        corps += f'<mep-s data-id="{E(x["id"])}">{dedans}</mep-s>'
+    return html.replace('<main id="mep-page"></main>', f'<main id="mep-page">{corps}</main>', 1)
+
+
 def pose(html, version, page, pages=None):
     """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas)."""
     pages = charge() if pages is None else pages
-    outs = [p["out"] for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p and p.get("out")]
-    if not outs:
-        return html
+    entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
+    html = regle_page(html, [p.get("page") for p in entrees])
+    outs = [p["out"] for p in entrees if p.get("out")]
+    if not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre")):
+        return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:
@@ -42,12 +213,18 @@ def pose(html, version, page, pages=None):
         data["attrs"].update(o.get("attrs", {}))
         data["ajouts"] += o.get("ajouts", [])
         data["anim"] += o.get("anim", [])
+        if o.get("sections"):
+            data.setdefault("sections", []).extend(o["sections"])
         if o.get("ordre"):
             data.setdefault("ordre", {}).update(o["ordre"])
+    ecrite = ecrit_sections(html, data) if data.get("sections") else None
+    if ecrite:
+        html = ecrite
     attente = media = ""
-    if data.get("ordre"):
-        # L'ordre des sections a été changé : c'est le script de la page qui les déplace, et les réglages sont notés dans cet ordre-là.
-        # La page ne se montre donc qu'une fois remise en ordre ; sans JavaScript, elle s'affiche telle que le gabarit l'a faite.
+    if (data.get("sections") and not ecrite) or any(k != "#mep-page" or not ecrite for k in data.get("ordre") or {}):
+        # L'ordre des sections a été changé, ou des sections ont été ajoutées parmi celles du gabarit : c'est le script de la page qui les
+        # déplace et les pose, et les réglages sont notés dans cet ordre-là. La page ne se montre donc qu'une fois remise en ordre ;
+        # sans JavaScript, elle s'affiche telle que le gabarit l'a faite.
         media = ' media="not all"'
         attente = ('<script>document.documentElement.classList.add("mep-ordre");document.getElementById("mep-css").media="all"</script>'
                    "<style>html.mep-ordre body{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
@@ -68,7 +245,7 @@ def pose(html, version, page, pages=None):
 def pose_dossier(dossier, version, pages=None):
     pages = charge() if pages is None else pages
     for f in os.listdir(dossier):
-        if f.endswith(".html"):
+        if f.endswith(".html") and not f.startswith("_"):      # les pages de départ de l'éditeur restent telles quelles
             p = os.path.join(dossier, f)
             s = open(p, encoding="utf-8").read()
             open(p, "w", encoding="utf-8").write(pose(s, version, f, pages))
@@ -81,7 +258,9 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
     shutil.copytree(os.path.join(HERE, "editeur"), dest)
     site = {
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
-        "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html"))} for v, t in versions],
+        "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),
+                      "creees": sorted(k.split("/", 1)[1] for k, p in charge().items() if k.startswith(v + "/") and ((p or {}).get("page") or {}).get("cree")),
+                      "gabarit": os.path.exists(os.path.join(out, v, GABARIT))} for v, t in versions],
         "photos": sorted(os.listdir(os.path.join(HERE, "photos"))),
         "videos": sorted(os.listdir(os.path.join(HERE, "videos"))) if os.path.isdir(os.path.join(HERE, "videos")) else [],
         "fichiers": sorted(os.listdir(os.path.join(HERE, "fichiers"))) if os.path.isdir(os.path.join(HERE, "fichiers")) else [],

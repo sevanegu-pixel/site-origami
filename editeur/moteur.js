@@ -6,6 +6,8 @@ const copie = o => JSON.parse(JSON.stringify(o || {}));
 const COTES = ["haut", "droite", "bas", "gauche"];
 const estAjout = s => /^mep-a/.test(s);
 const cleAjout = a => `mep-a[data-id="${a.id}"]`;
+const estSection = s => /^mep-s\[/.test(s || "");      // une section ajoutée dans l'éditeur
+const cleSection = x => `mep-s[data-id="${x.id}"]`;
 // une valeur compte-t-elle comme un réglage ? (vide, faux, objet sans rien dedans : non)
 const plein = v => v != null && v !== "" && v !== false && (typeof v !== "object" || (Array.isArray(v) ? v.some(x => plein(x)) : Object.keys(v).some(k => plein(v[k]))));
 
@@ -110,6 +112,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
   else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
   if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
+  if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
   if (g.minh != null) r += `min-height:${g.minh}px` + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
   r += declFixe(g);
@@ -233,7 +236,16 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
   }
   return "<div></div>";
 }
-function compile(el, aj, ord) {
+/* Un ajout posé dans une section ajoutée : sa place se dit en CSS (son point d'accroche en pourcentage de la section), sans script.
+   C'est ce qui permet à mep.py d'écrire une page créée de zéro toute faite dans son fichier. */
+function declAccroche(g) {
+  g = g || {};
+  if (FIXES[g.fixe]) return "";
+  const h = g.acc === "c" ? "50%" : g.acc === "d" ? "100%" : "0", v = g.accy === "m" ? "50%" : g.accy === "b" ? "100%" : "0";
+  const au = (k, p) => `${k}:${p}` + I + (p === "50%" ? `${k}:round(50%,1px)` + I : "");      // sur un pixel entier quand le navigateur sait arrondir
+  return au("left", h) + au("top", v) + (etire(g) ? `width:calc(100% ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)` + I : "");
+}
+function compile(el, aj, ord, sec) {
   let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "";
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
@@ -244,9 +256,12 @@ function compile(el, aj, ord) {
     if (acc("d") !== "gh" || acc("m") !== "gh") o.acc = { d: acc("d"), m: acc("m") };
     return o;
   });
+  const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
+    if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
     if (animeObjet(it)) {               // apparition, boucle, défilement, objet épinglé qui attend (animations.js)
       const A = animCompile(s, it);
       g += A.grand.decl; p += A.petit.decl; animC += A.commun; animG += A.grand.anim; animP += A.petit.anim;
@@ -276,6 +291,7 @@ function compile(el, aj, ord) {
     if (c.bulle != null) attr(s, "title", c.bulle);
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
   }
+  if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   out.css = cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   if (anim.length) out.anim = anim;

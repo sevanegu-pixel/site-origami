@@ -270,6 +270,90 @@ const fiche = store.pages[cle()];
 verifie(fiche && fiche.out && fiche.out.ajouts.length === 11 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");
 verifie(fiche.out.anim.length === 2 && /@media \(prefers-reduced-motion:no-preference\)\{/.test(fiche.out.css) && /@keyframes mepe/.test(fiche.out.css) && /@keyframes mepb/.test(fiche.out.css), "elle emporte les animations, réservées aux visiteurs qui n'ont pas demandé moins de mouvement (" + fiche.out.anim.length + ")");
 verifie(/mep-a \.mepw-gal/.test(fiche.out.css) && /mep-a \.mepw-menu/.test(fiche.out.css) && !/mep-a \.mepw-tab/.test(fiche.out.css) && fiche.out.ajouts.some(x => /class="mepw mepw-gal/.test(x.html)), "elle emporte le dessin des éléments utilisés, et seulement ceux-là");
+
+// 16. une section ajoutée parmi celles de la page, et un objet posé dedans
+const dansZone = (e, z) => { const b = e.getBoundingClientRect(), r = z.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.left >= r.left - 2 && b.right <= r.right + 2 && b.top >= r.top - 2 && b.bottom <= r.bottom + 2; };
+const aLEcran = e => { const b = e.getBoundingClientRect(); return b.bottom > 80 && b.top < win.innerHeight - 80; };
+const objetsDe = s => enfantsSection(s).map(a => trouve(cleAjout(a)));
+doc.querySelector("main p").scrollIntoView({ block: "center" });
+sel = null; sels = [];
+const sNeuve = ajouteSection(), SN = sNeuve && trouve(sNeuve);
+verifie(SN && SN.tagName === "MEP-S" && P.sec.length === 1 && sel === sNeuve && Math.abs(SN.getBoundingClientRect().width - doc.documentElement.clientWidth) < 1.5 && Math.abs(SN.getBoundingClientRect().height - 520) < 1.5, "« ＋ Section » pose une section vide dans la page, sur toute la largeur (" + (SN ? [SN.getBoundingClientRect().width, SN.getBoundingClientRect().height].map(Math.round) : "pas de section") + ")");
+await attends(() => aLEcran(SN), "la nouvelle section vient sous les yeux");
+NOUVEAUX.bouton();
+const sDans = sel;
+verifie(sDans !== sNeuve && ajoutDe(sDans).dans === sNeuve && trouve(sDans).parentElement === SN && dansZone(trouve(sDans), SN), "un objet ajouté quand la section est choisie se pose dedans");
+
+// 17. sur une tablette, le site montre une section ajoutée réduite pour qu'elle tienne dans l'écran (règle « zoom » de mep.py) : la même règle, posée ici à la main.
+//     Tout se mesure depuis ce qui n'est pas réduit : la section d'avant, la longueur de la page, et ce qu'on trouve à un point donné de l'écran.
+{
+  const g = geoDe(sDans, true); Object.assign(g, { acc: "c", x: 100, y: 100, w: 160 }); delete g.accy; delete g.accf; delete g.wl; rendu();
+  win.scrollTo(0, pageHaut(SN) - 30);
+  const W = doc.documentElement.clientWidth, B = trouve(sDans), avant = SN.previousElementSibling, ecart = SN.getBoundingClientRect().top - avant.getBoundingClientRect().bottom, longue = doc.documentElement.scrollHeight;
+  const haut = () => avant.getBoundingClientRect().bottom + ecart, touche = (x, y, e) => doc.elementsFromPoint(x, y).some(n => n === e || e.contains(n));
+  const vu = z => ({ objet: touche(W / 2 + 180 * z, haut() + 110 * z, B), bord: touche(W - 4, haut() + 10, SN), dedans: touche(W / 2 - 200, haut() + 520 * z - 6, SN), dessous: touche(W / 2 - 200, haut() + 520 * z + 6, SN), page: longue - doc.documentElement.scrollHeight, large: doc.documentElement.scrollWidth - W });
+  const v1 = vu(1);
+  verifie(v1.objet && v1.bord && v1.dedans && !v1.dessous, "les points de mesure sont bons : l'objet, le bord droit et le bas de la section sont où on les attend (" + JSON.stringify(v1) + ")");
+  const regle = doc.createElement("style"); regle.textContent = "mep-s{zoom:.5;--mep-z:.5}"; doc.head.appendChild(regle);
+  const v2 = vu(0.5), parti = !touche(W / 2 + 180, haut() + 110, B);
+  bilan.reduction = JSON.stringify(v2);
+  verifie(v2.objet && parti && v2.bord && v2.dedans && !v2.dessous && Math.abs(v2.page - 260) < 2 && v2.large <= 1, "réduite de moitié, la section garde toute la largeur, perd la moitié de sa hauteur, et son contenu la suit (" + JSON.stringify(v2) + ")");
+  P.el[sNeuve].d.hv = 40; rendu();
+  const part = Math.round(win.innerHeight * 0.4), v3 = [touche(W / 2 - 200, haut() + part - 6, SN), touche(W / 2 - 200, haut() + part + 6, SN)];
+  verifie(v3[0] && !v3[1], "réduite, une section réglée à 40 % de la hauteur de l'écran fait toujours 40 % de l'écran (" + v3 + " ; écran de " + win.innerHeight + " px)");
+  delete P.el[sNeuve].d.hv; regle.remove(); rendu();
+  verifie(Math.abs(SN.getBoundingClientRect().height - 520) < 1.5 && vu(1).objet, "la règle retirée, la section et son contenu reprennent leur taille");
+}
+
+// 18. une section toute faite ; puis, sur téléphone, « Empiler ses objets » les range dans l'ordre où on les lit sur ordinateur
+win.scrollTo(0, pageHaut(SN) - 30);
+sel = sNeuve; sels = [sNeuve];
+sectionFaite("contact");
+const sContact = sel, SC = trouve(sContact);
+verifie(sContact !== sNeuve && (P.el[sContact] || {}).alias === "Contact" && SC.previousElementSibling === SN && objetsDe(sContact).length === 4 && objetsDe(sContact).every(e => dansZone(e, SC)), "la section toute faite « Contact » arrive sous la section choisie, ses quatre objets dedans (" + objetsDe(sContact).length + ")");
+const places = () => objetsDe(sContact).map(e => { const b = e.getBoundingClientRect(), z = SC.getBoundingClientRect(); return [b.left - z.left, b.top - z.top, b.width, b.height].map(Math.round).join(); }).join(" ");
+const surOrdi = places(), largeOrdi = doc.documentElement.clientWidth;
+document.querySelector('#appareil [data-v="m"]').click();
+await attends(() => doc.documentElement.clientWidth <= 400 && Math.abs(SC.getBoundingClientRect().height - 780) < 2, "le cadre prend la largeur d'un téléphone");
+await new Promise(f => setTimeout(f, 500));
+verifie(objetsDe(sContact).every(e => dansZone(e, SC)), "sur téléphone, les objets de la section toute faite tiennent dedans (" + places() + ")");
+enfantsSection(sContact).forEach((a, i) => { const g = P.el[cleAjout(a)].m; g.x = -165 + i * 5; g.y = 300 - i * 70; });      // en tas, à l'envers : le formulaire en haut, le titre en bas
+rendu(); choisit(SC); peint();
+const largeTel = cadre.style.width;
+panneau.querySelector('[data-act="empile"]').click();
+{
+  const z = SC.getBoundingClientRect(), pile = enfantsSection(sContact).map(a => ({ t: a.type, b: trouve(cleAjout(a)).getBoundingClientRect() })).sort((p, q) => p.b.top - q.b.top);
+  verifie(pile.map(x => x.t).join() === "texte,texte,reseaux,formulaire" && pile.every((x, i) => !i || x.b.top >= pile[i - 1].b.bottom + 10) && pile.every(x => Math.abs(x.b.left + x.b.width / 2 - z.left - z.width / 2) <= 1.5) && pile[3].b.bottom <= z.bottom && cadre.style.width === largeTel,
+    "« Empiler ses objets » : l'un sous l'autre, centrés, la colonne de gauche puis celle de droite, et la section prend leur hauteur (" + pile.map(x => x.t + " " + Math.round(x.b.top - z.top)).join(", ") + ")");
+}
+document.querySelector('#appareil [data-v="d"]').click();
+await attends(() => doc.documentElement.clientWidth === largeOrdi && Math.abs(SC.getBoundingClientRect().height - 620) < 2, "le cadre reprend la largeur d'un ordinateur");
+await new Promise(f => setTimeout(f, 500));
+verifie(places() === surOrdi, "de retour sur ordinateur, rien n'a bougé : chaque appareil a sa mise en page (" + places() + " pour " + surOrdi + ")");
+range();
+{
+  const f = store.pages[cle()];
+  verifie(f.sec.length === 2 && f.out.sections.length === 2 && f.out.ajouts.length === 16 && /mep-s\[data-id=/.test(f.out.css) && f.out.ordre, "la mise en page emporte les deux sections ajoutées, leur place dans la page et leurs objets (" + [f.sec.length, f.out.ajouts.length] + ")");
+}
+
+// 19. la fenêtre « Pages » : une page vierge créée ici, puis une section toute faite posée dedans
+fenetrePages();
+verifie(dlg.hasAttribute("open") && dlg.querySelectorAll(".pg").length >= 10 && dlg.querySelector("[data-police]").options.length > 40, "la fenêtre « Pages » liste les pages du site et les polices à ajouter (" + dlg.querySelectorAll(".pg").length + " pages)");
+dlg.querySelector("[data-neuve]").click();
+{ const n = dlg.querySelector("[data-nom]"); n.value = "Essai d'atelier"; n.dispatchEvent(new Event("input", { bubbles: true })); }
+verifie(dlg.querySelector("[data-adresse]").textContent === "essai-d-atelier.html", "le nom d'une nouvelle page donne son adresse (" + dlg.querySelector("[data-adresse]").textContent + ")");
+dlg.querySelector("[data-ok]").click();
+await attends(() => page === "essai-d-atelier.html" && doc && doc.readyState === "complete" && doc.querySelector("#mep-page") && doc.querySelector("#mep-css") && !dlg.hasAttribute("open"), "la page vierge s'ouvre dans le cadre");
+await new Promise(f => setTimeout(f, 400));
+verifie(!P.aj.length && !P.sec.length && fichePage(page).cree === "vide" && !doc.querySelector("mep-s, mep-a"), "la nouvelle page est vide, et notée comme créée ici");
+sectionFaite("bandeau");
+const sBandeau = sel, SB = trouve(sBandeau);
+verifie(SB && SB.parentElement.id === "mep-page" && objetsDe(sBandeau).length === 3 && objetsDe(sBandeau).every(e => dansZone(e, SB)) && Math.abs(SB.getBoundingClientRect().width - doc.documentElement.clientWidth) < 1.5, "sur la page vierge, la section toute faite « Bandeau » se pose dans la page, ses trois objets dedans");
+range();
+{
+  const f = store.pages[version + "/" + page];
+  verifie(f && f.page.cree === "vide" && f.page.nom === "Essai d'atelier" && f.out.sections.length === 1 && f.out.ajouts.length === 3 && sales.has(version + "/" + page), "la page créée est prête à enregistrer, avec sa section et ses objets");
+}
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");

@@ -5,7 +5,7 @@ function mepApplique(doc, out, sauf) {
   var win = doc.defaultView;
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
-  mepOrdonne(doc, out.ordre);          // d'abord l'ordre des sections : tous les repères sont notés dans cet ordre-là
+  mepOrdonne(doc, out.ordre, out.sections);      // d'abord les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
   for (s in out.textes || {}) {
     e = q(s);
     if (!e || e === sauf) continue;
@@ -40,6 +40,7 @@ function mepApplique(doc, out, sauf) {
       hote.appendChild(n);
     }
     if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
+    if (n.__mepHtml === undefined && n.hasAttribute("data-pose")) n.__mepHtml = x.html;      // déjà écrit dans la page par mep.py : on n'y retouche pas
     if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { n.innerHTML = x.html; n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
     n.__mepAcc = x.acc || null;
@@ -57,9 +58,34 @@ function mepApplique(doc, out, sauf) {
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
 }
-/* Change l'ordre d'éléments voisins (les sections d'une page, par exemple). ordre : { repère du parent : [rangs d'origine, dans l'ordre voulu] }.
-   Un parent qui n'y est plus retrouve son ordre d'origine ; si la page a changé (pas le même nombre d'enfants), on ne touche à rien. */
+/* Les sections ajoutées dans l'éditeur : des balises <mep-s data-id>, posées dans la page parmi les sections du gabarit
+   (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour une section
+   commune à toutes les pages) }]. Une page fabriquée peut les contenir déjà (mep.py) : on garde alors celles qui y sont. */
+function mepSections(doc, sections) {
+  var garde = {};
+  (sections || []).forEach(function (x) {
+    var p = null, n = null;
+    try { p = doc.querySelector(x.dans); } catch (err) {}
+    doc.querySelectorAll("mep-s").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
+    if (!p) { if (n) n.remove(); return; }
+    if (!n || n.parentNode !== p) {
+      if (n) n.remove();
+      n = doc.createElement("mep-s"); n.setAttribute("data-id", x.id); p.appendChild(n);
+    }
+    garde[x.id] = 1;
+  });
+  doc.querySelectorAll("mep-s").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
+}
+/* Change l'ordre d'éléments voisins (les sections d'une page, par exemple). ordre : { repère du parent : [dans l'ordre voulu, le rang
+   d'origine de chaque élément du gabarit, ou "s:<id>" pour une section ajoutée] }.
+   Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
+   leur ordre et les sections ajoutées vont à la fin. Les sections communes vont tout en haut ou tout en bas. */
 function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C"; }); }
+function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
+  var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S"; });
+  enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
+  return enf.sort(function (x, y) { return x.__mepRang - y.__mepRang; });
+}
 function mepPlace(p, voulu) {          // met les enfants de p dans l'ordre voulu, en ne déplaçant que ceux qui ne sont pas à leur place
   var enf = mepEnfants(p), i = 0;
   voulu.forEach(function (c) {
@@ -68,22 +94,35 @@ function mepPlace(p, voulu) {          // met les enfants de p dans l'ordre voul
     enf.splice(enf.indexOf(c), 1); enf.splice(i, 0, c); i++;
   });
 }
-function mepOrdonne(doc, ordre) {
-  var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [];
-  var range = function (p, liste) {
-    var enf = mepEnfants(p);
-    enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
-    var origine = enf.slice().sort(function (x, y) { return x.__mepRang - y.__mepRang; });
-    var voulu = liste && liste.length === origine.length ? liste.map(function (i) { return origine[i]; }) : origine;
-    if (voulu.some(function (c) { return !c; })) voulu = origine;
-    mepPlace(p, voulu);
+function mepOrdonne(doc, ordre, sections) {
+  mepSections(doc, sections);
+  var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [], parents = {};
+  (sections || []).forEach(function (x) { (parents[x.dans] = parents[x.dans] || []).push(x); });
+  Object.keys(ordre || {}).forEach(function (s) { parents[s] = parents[s] || []; });
+  var range = function (p, liste, secs) {
+    var origine = mepOrigine(p), noeud = {}, place = {}, vu = {};
+    mepEnfants(p).forEach(function (c) { if (c.tagName === "MEP-S") noeud[c.getAttribute("data-id")] = c; });
+    (secs || []).forEach(function (x) { if (x.place) place[x.id] = x.place; });
+    var nums = (liste || []).filter(function (x) { return typeof x === "number"; });
+    var bon = !!liste && nums.length === origine.length && nums.every(function (i) { if (!origine[i] || vu[i]) return false; vu[i] = 1; return true; });
+    var milieu = [];
+    if (bon) liste.forEach(function (x) {
+      var c = typeof x === "number" ? origine[x] : place[String(x).slice(2)] ? null : noeud[String(x).slice(2)];
+      if (c && milieu.indexOf(c) < 0) milieu.push(c);
+    }); else milieu = origine.slice();
+    var haut = [], bas = [], reste = [];
+    (secs || []).forEach(function (x) {
+      var n = noeud[x.id]; if (!n) return;
+      if (x.place === "haut") haut.push(n); else if (x.place === "bas") bas.push(n); else if (milieu.indexOf(n) < 0) reste.push(n);
+    });
+    mepPlace(p, haut.concat(milieu, reste, bas));
   };
-  Object.keys(ordre || {}).sort(function (x, y) { return x.split(">").length - y.split(">").length; }).forEach(function (s) {
+  Object.keys(parents).sort(function (x, y) { return x.split(">").length - y.split(">").length; }).forEach(function (s) {
     var p = null; try { p = doc.querySelector(s); } catch (err) {}
     if (!p) return;
-    range(p, ordre[s]); faits.push(p); if (vus.indexOf(p) < 0) vus.push(p);
+    range(p, (ordre || {})[s], parents[s]); faits.push(p); if (vus.indexOf(p) < 0) vus.push(p);
   });
-  vus.forEach(function (p) { if (faits.indexOf(p) < 0 && p.isConnected) range(p, null); });
+  vus.forEach(function (p) { if (faits.indexOf(p) < 0 && p.isConnected) range(p, null, null); });
   doc.documentElement.classList.remove("mep-ordre");
 }
 /* Place chaque ajout sur son point d'accroche (le décalage choisi dans l'éditeur s'y ajoute en CSS).
