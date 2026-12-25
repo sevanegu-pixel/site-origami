@@ -51,7 +51,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
 function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
 const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
 const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
-const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
+const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
 const cocheAct = (act, oui, texte) => `<div class="rang seul"><label><input type="checkbox" data-act="${act}"${oui ? " checked" : ""}> ${texte}</label></div>`;
@@ -166,7 +166,8 @@ function peint() {
       <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
       <div class="riche-lien" hidden><input type="text" placeholder="Adresse du lien (vide : retirer le lien)" list="mep-pages"><button>OK</button></div>
       <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici.</p>` : "")
-    + `${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p]), [["Georgia,serif", "Georgia"], ["'Times New Roman',serif", "Times"], ["'Helvetica Neue',Arial,sans-serif", "Helvetica"], ["'Courier New',monospace", "Courier"], ["Impact,sans-serif", "Impact"]]))}
+    + `${rang("Style du site", `<select data-style-site title="Un style de texte du thème du site (bouton « Thème… ») : le changer là-bas change tous les textes qui le portent">${[["", "Aucun"]].concat(stylesTheme().map(x => [x.id, x.nom || x.id]), styleDe(sel) && !stylesTheme().some(x => x.id === styleDe(sel)) ? [[styleDe(sel), "(style retiré du thème)"]] : []).map(o => `<option value="${esc(o[0])}"${o[0] === styleDe(sel) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`)}
+    ${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p]), [["Georgia,serif", "Georgia"], ["'Times New Roman',serif", "Times"], ["'Helvetica Neue',Arial,sans-serif", "Helvetica"], ["'Courier New',monospace", "Courier"], ["Impact,sans-serif", "Impact"]]))}
     ${num("Taille", "g.fs", { min: 6, max: 220, u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}
     ${choix("Graisse", "c.gras", [["", "D'origine"], ["100", "Ultra-fin"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["500", "Moyen"], ["600", "Demi-gras"], ["700", "Gras"], ["800", "Très gras"], ["900", "Noir"]])}
     ${segs("Style", "c.ital", [["italic", "<i>Italique</i>"], ["normal", "Droit"]])}
@@ -232,15 +233,16 @@ function peint() {
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
   const defaut = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
   panneau.querySelectorAll("[data-k]").forEach(i => {
-    if (i.tagName === "I" || i === document.activeElement) return;
+    if (i === document.activeElement) return;
     const v = lire(i.dataset.k);
+    if (i.tagName === "I") { if (i.classList.contains("liee")) { const l = couleurLiee(v), m = couleurLiee(i.dataset.c); i.classList.toggle("on", !!l && l.id === m.id); } return; }
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
-    else if (i.type === "color") i.value = /^#[0-9a-f]{6}/i.test(v || "") ? v.slice(0, 7) : "#9781ff";
+    else if (i.type === "color") i.value = hexCouleur(v) || "#9781ff";
     else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : parseFloat(i.nextElementSibling && i.nextElementSibling.placeholder) || 0) : v;
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
-  panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; const v = lire(i.dataset.alpha) || ""; i.value = /^#[0-9a-f]{8}$/i.test(v) ? Math.round(parseInt(v.slice(7), 16) / 2.55) : ""; });
+  panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
   champsAccroche();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
@@ -249,11 +251,18 @@ function branchePanneau() {
   const q = s => panneau.querySelectorAll(s), pour = sel;      // une case de l'ancien volet qui se valide après coup (elle avait encore la main) ne règle pas le nouvel objet choisi
   q("[data-k]").forEach(i => {
     const k = i.dataset.k;
-    if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
+    if (i.tagName === "I") {
+      i.onclick = () => {
+        const lie = i.classList.contains("liee"), a = lie ? alphaCouleur(lire(k)) : "";      // une couleur du thème : elle suivra le thème ; l'opacité déjà choisie est gardée
+        if (lie) fixeTheme();
+        ecrire(k, lie && a !== "" ? avecAlpha(i.dataset.c, a) : i.dataset.c); rendu(); valide(); champs();
+      };
+      return;
+    }
     if (i.tagName === "BUTTON") { i.onclick = () => { const v = lire(k); ecrire(k, v != null && String(v) === i.dataset.v ? undefined : i.dataset.v); rendu(); valide(); if (i.dataset.re) peint(); else champs(); }; return; }
     const valeur = () => {
       if (i.type === "checkbox") return i.dataset.faux ? (i.checked ? undefined : false) : i.checked || undefined;
-      if (i.type === "color") { const v = lire(k) || ""; return i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
+      if (i.type === "color") { const v = lire(k) || "", l = couleurLiee(v); return l && l.a != null ? avecAlpha(i.value, l.a) : i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
@@ -262,9 +271,8 @@ function branchePanneau() {
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
     const k = i.dataset.alpha, pose = () => {
-      const v = lire(k); if (!/^#[0-9a-f]{6}/i.test(v || "")) return;
-      const a = i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value));
-      ecrire(k, v.slice(0, 7) + (a < 100 ? Math.round(a * 2.55).toString(16).padStart(2, "0") : "")); rendu();
+      const neuf = avecAlpha(lire(k), i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value))); if (neuf == null) return;
+      ecrire(k, neuf); rendu();
     };
     i.oninput = () => { if (sel === pour) pose(); }; i.onchange = () => { if (sel === pour) { pose(); valide(); } };
   });
@@ -309,11 +317,12 @@ function branchePanneau() {
     video: () => choisirVideo(src => { item(true).c.src = src; rendu(); valide(); }),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
-    degrade: () => { ecrire("c.deg.c1", "#9781ff"); ecrire("c.deg.c2", "#ed11ff"); rendu(); valide(); peint(); },
+    degrade: () => { const d = accentsTheme({ c1: "#9781ff", c2: "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); },
     degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM);
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
+  q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
   // mise en forme d'un passage du texte en cours d'écriture
   const garde = () => { const s = win.getSelection(); plage = s.rangeCount && enTexte && enTexte.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : plage; };
   const reprend = () => { if (!enTexte) return false; enTexte.focus(); if (plage) { const s = win.getSelection(); s.removeAllRanges(); s.addRange(plage); } return true; };

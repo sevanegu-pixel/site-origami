@@ -160,9 +160,11 @@ function declFiltre(c) {
   const r = listeFiltres(c);
   return r.length ? `-webkit-filter:${r.join(" ")}!important;filter:${r.join(" ")}` + I : "";
 }
+const declStyle = id => [["font-family", "f"], ["font-size", "s"], ["font-weight", "g"], ["font-style", "i"], ["text-transform", "m"], ["letter-spacing", "e"], ["line-height", "l"], ["color", "c"]].map(x => `${x[0]}:var(--mep-${id}-${x[1]})` + I).join("");
 function declCommun(c) {              // l'allure, la même sur tous les appareils
   if (!c) return "";
   let r = "";
+  if (/^t\d+$/.test(c.st || "")) r += declStyle(c.st);      // un style de texte du thème du site (theme.js) : des variables que chaque page reçoit ; un réglage fait à la main, écrit plus loin, passe devant
   if (c.color) r += `color:${c.color}` + I;
   r += declFond(c);
   if (c.font) r += `font-family:${c.font}` + I;
@@ -232,7 +234,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
   }
   if (a.type === "ligne") {
     const c = esc(d.couleur || "#9781ff"), bout = d.bouts === "rond" || !d.bouts ? "round" : d.bouts;
-    return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" stroke="${c}" stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${bout === "round" ? "round" : "miter"}"/></svg>`;
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${bout === "round" ? "round" : "miter"}"/></svg>`;
   }
   return "<div></div>";
 }

@@ -135,15 +135,21 @@ def _meta(html, attr, nom, valeur):
     return html.replace("</title>", "</title>" + balise, 1)
 
 
+_VARS = r"\{(?:--mep-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
+THEME = re.compile(r":root%s(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème
+
+
 def regle_page(html, fiches):
     """Ce que l'éditeur règle pour la page elle-même (fiches : celle de toutes les pages, puis celle de la page) : son titre, sa description,
-    son image de partage, « ne pas montrer dans Google », et les polices ajoutées au site."""
+    son image de partage, « ne pas montrer dans Google », les polices ajoutées au site et son thème (couleurs et styles de texte)."""
     titre = desc = image = None
     cache = False
     polices = []
+    theme = ""
     for f in fiches:
         if not f:
             continue
+        theme = (f.get("theme") or {}).get("css") or theme
         titre = f.get("titre") or (f.get("nom") if f.get("cree") else None) or titre
         desc = f.get("desc") or desc
         image = f.get("image") or image
@@ -165,6 +171,10 @@ def regle_page(html, fiches):
     if cache:
         html = _meta(html, "name", "robots", "noindex")
     liens = "".join(f'<link rel="stylesheet" href="{E(adresse_police(p))}" data-mep-police>' for p in polices)      # une feuille par police : une police refusée par Google ne prive pas des autres
+    if theme and THEME.fullmatch(theme):       # le thème du site : rien que des variables (couleurs, styles de texte), écrites par l'éditeur (cssTheme dans theme.js)
+        liens += "<style data-mep-theme>" + theme + "</style>"
+    elif theme:
+        print("  thème ignoré : sa feuille n'a pas la forme attendue (des variables --mep-… dans :root)")
     return html.replace("</head>", liens + "</head>", 1) if liens else html
 
 

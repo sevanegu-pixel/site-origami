@@ -645,7 +645,7 @@ function brancheCadre() {
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   doc.querySelectorAll("mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
-  posePolices();
+  posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
   rendu();
   win.addEventListener("load", () => setTimeout(accrocheAnciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
   if (doc.readyState === "complete") setTimeout(accrocheAnciens, 300);
@@ -1144,6 +1144,8 @@ function ajoute(type, data, w, h, plus) {
   P.aj.push(a);
   P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] };
   if (plus.nom) P.el[s].alias = plus.nom;
+  if (doc.querySelector("#mep-page")) fixeTheme();      // une page composée ici : le site a son thème dès le premier objet
+  accentsTheme(a.data); accentsTheme(P.el[s].c);        // avec un thème, ses couleurs d'accent suivent celles du thème (theme.js)
   suitPartage(s);
   sel = s; sels = [s]; rendu(); if (accroche(s)) rendu(); valide(); peint();      // plus large que sa section : il s'accroche à ses bords
 }
@@ -1342,7 +1344,7 @@ async function demarre() {
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };
   $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
-  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages;
+  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme();
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();
 }

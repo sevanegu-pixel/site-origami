@@ -364,6 +364,37 @@ range();
   const f = store.pages[version + "/" + page];
   verifie(f && f.page.cree === "vide" && f.page.nom === "Essai d'atelier" && f.out.sections.length === 1 && f.out.ajouts.length === 3 && sales.has(version + "/" + page), "la page créée est prête à enregistrer, avec sa section et ses objets");
 }
+
+// 20. le thème du site : la section toute faite l'a créé et s'en sert ; le changer change la page sans la retoucher
+{
+  const allure = (e, k) => win.getComputedStyle(e)[k], T = objetsDe(sBandeau).filter(e => e.getAttribute("data-type") === "texte"), B = objetsDe(sBandeau).find(e => e.getAttribute("data-type") === "bouton");
+  const tape = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  verifie(themeSite() && doc.querySelectorAll("style[data-mep-theme]").length === 1 && sales.has(version + "/*") && P.el[selecteur(T[0])].c.st === "t1" && P.el[selecteur(B)].c.bg === "var(--mep-c3,#9781ff)" && P.el[sBandeau].c.bg === "var(--mep-c4,#281467)",
+    "le site a son thème depuis la première section toute faite ; le bandeau porte le style « Titre 1 », la lavande et le violet du thème");
+  verifie(allure(T[0], "fontSize") === "76px" && allure(T[0], "fontWeight") === "700" && allure(T[1], "fontSize") === "22px" && allure(B, "backgroundColor") === "rgb(151, 129, 255)" && allure(SB, "backgroundColor") === "rgb(40, 20, 103)",
+    "les variables du thème donnent la taille des textes et les couleurs (" + [allure(T[0], "fontSize"), allure(T[1], "fontSize"), allure(B, "backgroundColor"), allure(SB, "backgroundColor")].join(" ; ") + ")");
+  const avant = JSON.stringify(P);
+  fenetreTheme("t1");
+  verifie(dlg.hasAttribute("open") && dlg.querySelectorAll(".tc").length === 5 && dlg.querySelectorAll(".ts").length === 5 && dlg.querySelector('.ts[data-id="t1"]').open, "la fenêtre « Thème » montre les cinq couleurs et les cinq styles du site");
+  tape(dlg.querySelector('.ts[data-id="t1"] [data-s="fs"]'), "60");
+  tape(dlg.querySelector('.tc[data-id="c4"] input[type=color]'), "#1f7a6d");
+  verifie(allure(T[0], "fontSize") === "60px" && allure(SB, "backgroundColor") === "rgb(31, 122, 109)" && JSON.stringify(P) === avant && dlg.hasAttribute("open"),
+    "« Titre 1 » à 60 px et le violet changé dans le thème : le titre et la bande suivent, la page n'est pas retouchée (" + [allure(T[0], "fontSize"), allure(SB, "backgroundColor")].join(" ; ") + ")");
+  dlg.querySelector("[data-x]").click();
+  choisit(B); plisG.fond = true; peint();
+  panneau.querySelectorAll('.pastilles i.liee[data-k="c.bg"]')[3].click();
+  tape(panneau.querySelector('[data-alpha="c.bg"]'), "50");
+  const fond = allure(B, "backgroundColor"), opaque = /^rgb\(31, 122, 109\)$/.test(fond);
+  verifie(P.el[sel].c.bg === "color-mix(in srgb,var(--mep-c4,#1f7a6d) 50%,transparent)" && !opaque && /0\.5\)$/.test(fond) && panneau.querySelectorAll('.pastilles i.liee.on[data-k="c.bg"]').length === 1,
+    "une couleur du thème à 50 % d'opacité pour le fond du bouton : elle reste liée au thème (" + fond + ")");
+  texteDuTheme("t2");
+  verifie(P.el[sel].c.st === "t2" && allure(trouve(sel), "fontSize") === "44px" && dansZone(trouve(sel), trouve(ajout().dans)), "le catalogue pose un texte qui porte le style « Titre 2 » (" + allure(trouve(sel), "fontSize") + ")");
+  range();
+  const t = store.pages[version + "/*"].page.theme;
+  verifie(/^:root\{--mep-c1:#[0-9a-f]{6};/.test(t.css) && /--mep-t1-s:60px/.test(t.css) && /@media \(max-width:760px\)\{:root\{--mep-t1-s:40px/.test(t.css) && /font-size:var\(--mep-t1-s\)!important/.test(store.pages[version + "/" + page].out.css),
+    "à enregistrer : le thème dans la fiche du site (rien que des variables), et des variables dans la page");
+}
+bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
