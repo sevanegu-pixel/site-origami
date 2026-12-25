@@ -9,65 +9,128 @@ const attends = (ok, quoi) => new Promise((oui, non) => {
     if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi); };
-const souris = (type, x, y, cible) => cible.dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }));
+const faits = [];
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
+const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 
-// 1. choisir un titre, le tourner par le panneau
+// 1. les trois volets : calques à gauche, catalogue d'ajouts, réglages à droite
+bilan.calques = document.querySelectorAll("#calques .lg").length;
+verifie(bilan.calques > 20, "les calques de la page sont listés (" + bilan.calques + ")");
+verifie(document.querySelectorAll("#ajouter [data-n]").length > 20, "le catalogue d'ajouts est rempli");
+
+// 2. choisir un titre, le tourner par le volet de droite
 const titre = doc.querySelector("h1");
+titre.scrollIntoView({ block: "center" });
 souris("mousedown", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre);
 souris("mouseup", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre);
-verifie(sel === selecteur(titre), "le clic choisit le titre");
-const rot = panneau.querySelector('input[type=number][data-k="g.rot"]');
-rot.value = "-5"; rot.dispatchEvent(new Event("input", { bubbles: true })); rot.dispatchEvent(new Event("change", { bubbles: true }));
+verifie(sel === selecteur(titre) && sels.length === 1, "le clic choisit le titre");
+verifie(document.querySelector("#calques .lg.on"), "le calque du titre est marqué dans la liste");
+pose("g.rot", "-5");
 verifie(win.getComputedStyle(titre).rotate === "-5deg", "la rotation s'applique (" + win.getComputedStyle(titre).rotate + ")");
 
-// 2. glisser un paragraphe à la souris
+// 3. glisser un paragraphe à la souris : librement (touche ⌘), puis avec les repères automatiques
 const para = doc.querySelector("main p");
-const r = para.getBoundingClientRect();
+para.scrollIntoView({ block: "center" });
+let r = para.getBoundingClientRect();
 souris("mousedown", r.left + 10, r.top + 5, para);
-souris("mousemove", r.left + 40, r.top + 25, para);
-souris("mousemove", r.left + 70, r.top + 45, para);
+souris("mousemove", r.left + 40, r.top + 25, para, { metaKey: true });
+souris("mousemove", r.left + 70, r.top + 45, para, { metaKey: true });
 souris("mouseup", r.left + 70, r.top + 45, para);
 const reglage = P.el[selecteur(para)];
 verifie(reglage && reglage.d.x === 60 && reglage.d.y === 40, "le glisser déplace de 60 × 40 (" + JSON.stringify(reglage && reglage.d) + ")");
 verifie(win.getComputedStyle(para).translate === "60px 40px", "le déplacement s'applique (" + win.getComputedStyle(para).translate + ")");
+r = para.getBoundingClientRect();
+souris("mousedown", r.left + 10, r.top + 5, para);
+souris("mousemove", r.left - 20, r.top - 10, para);
+souris("mousemove", r.left - 48, r.top - 33, para);          // presque revenu à sa place : le bord doit se coller à celui de ses voisins
+const bords = (() => { const b = para.getBoundingClientRect(); return [b.left + win.scrollX, b.left + b.width / 2 + win.scrollX, b.right + win.scrollX]; })();
+const traits = guides.filter(g => g.x != null && !g.ecart).map(g => g.x);
+bilan.reperes = guides.length;
+verifie(traits.some(x => bords.some(b => Math.abs(x - b) < 0.8)), "un repère automatique paraît et le paragraphe s'y colle (" + JSON.stringify({ traits, bords }) + ")");
+calqueAJour();
+verifie(document.querySelectorAll("#calque .guide").length > 0, "le repère est dessiné");
+souris("mouseup", r.left - 48, r.top - 33, para);
+verifie(guides.length === 0, "les repères s'effacent au lâcher");
 
-// 3. tordre le bas d'une section
+// 4. tordre le bas d'une section
 const zone = doc.querySelector("main section");
 choisit(zone); cote = "bas"; ecrire("b.type", "main"); ecrire("b.amp", 50); rendu(); valide();
 bilan.decoupe = win.getComputedStyle(zone).clipPath.slice(0, 60);
 verifie(/^polygon/.test(win.getComputedStyle(zone).clipPath), "le bord tordu s'applique (" + bilan.decoupe + ")");
 
-// 4. ajouter une ligne tordue, une bande, un bouton
+// 5. les calques : atteindre un fond, le masquer, le faire revenir
+const rangFond = lignes.findIndex(e => e !== doc.body && estFond(e));
+verifie(rangFond > 0, "un fond est dans la liste des calques");
+const fond = lignes[rangFond];
+document.querySelector(`#calques .lg[data-i="${rangFond}"] .lb`).click();
+verifie(sel === selecteur(fond), "le clic sur le calque choisit le fond");
+const montre0 = win.getComputedStyle(fond).display;
+document.querySelector("#calques .lg.on [data-oeil]").click();
+verifie(win.getComputedStyle(fond).display === "none", "l'œil masque le fond");
+document.querySelector("#calques .lg.on [data-oeil]").click();
+verifie(win.getComputedStyle(fond).display === montre0, "l'œil le fait revenir");
+
+// 6. ajouter une ligne tordue, une bande, un bouton
+const avantAjouts = doc.querySelectorAll("mep-a").length;
 NOUVEAUX.ligne(); NOUVEAUX.forme(); NOUVEAUX.bouton();
-verifie(doc.querySelectorAll("mep-a").length === 3, "trois ajouts dans la page");
-const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]');
-verifie(ligne.parentElement.tagName === "MEP-C" && bouton.parentElement.tagName !== "MEP-C", "la ligne est dans le calque de la page, le bouton dans sa section");
+verifie(doc.querySelectorAll("mep-a").length === avantAjouts + 3, "trois ajouts dans la page");
+const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]'), bande = doc.querySelector('mep-a[data-type="forme"]');
+verifie(ligne.parentElement.tagName === "MEP-C", "la ligne est dans le calque posé sur la page");
 const ancre = trouve(P.el[selecteur(ligne)].d.ancre).getBoundingClientRect(), rl = ligne.getBoundingClientRect();
 verifie(Math.abs(rl.left - ancre.left - P.el[selecteur(ligne)].d.x) < 1.5 && Math.abs(rl.top - ancre.top - P.el[selecteur(ligne)].d.y) < 1.5, "la ligne est posée par rapport à sa section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
 verifie(win.getComputedStyle(ligne).visibility === "visible", "la ligne est visible");
 verifie(doc.querySelector('mep-a[data-type="ligne"] path').getBoundingClientRect().width > 300, "la ligne est dessinée");
-verifie(win.getComputedStyle(doc.querySelector('mep-a[data-type="forme"]')).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
+verifie(win.getComputedStyle(bande).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
 
-// 5. annuler puis rétablir, comme le font les menus de l'appli
+// 7. plusieurs objets : choisir, aligner, grouper, copier-coller
+choisit(bande); choisit(bouton, true); calqueAJour();
+verifie(sels.length === 2 && document.querySelectorAll("#calque .boite").length >= 2, "deux objets choisis, deux cadres");
+aligne("g");
+verifie(Math.abs(bande.getBoundingClientRect().left - bouton.getBoundingClientRect().left) < 1.5, "aligner à gauche met les deux bords au même endroit");
+grouper(); choisit(null); choisit(bande);
+verifie(sels.length === 2, "un objet groupé emmène son groupe");
+degrouper(); choisit(bouton); copier(); coller();
+verifie(doc.querySelectorAll('mep-a[data-type="bouton"]').length === 2 && sel !== selecteur(bouton), "copier puis coller donne un deuxième bouton, choisi");
+supprimer();
+verifie(doc.querySelectorAll('mep-a[data-type="bouton"]').length === 1, "supprimer retire le bouton collé");
+
+// 8. le clic droit ouvre le menu de l'objet
+titre.scrollIntoView({ block: "center" });
+souris("contextmenu", titre.getBoundingClientRect().left + 5, titre.getBoundingClientRect().top + 5, titre, { button: 2 });
+verifie(!menu.hidden && menu.querySelectorAll("button").length > 8, "le clic droit ouvre le menu (" + menu.querySelectorAll("button").length + " lignes)");
+fermeMenu();
+
+// 9. changer l'ordre des sections : la section descend vraiment, ses réglages la suivent
+const sections = tetes().filter(e => e.tagName === "SECTION");
+const s2 = sections[1];
+choisit(s2); ecrire("c.op", 0.5); rendu(); valide();
+const haut0 = s2.getBoundingClientRect().top + win.scrollY;
+ordre(1);
+verifie(trouve(sel) === s2 && Object.keys(P.ord).length === 1 && win.getComputedStyle(s2).opacity === "0.5" && s2.previousElementSibling === sections[2], "descendre une section : elle passe sous la suivante avec son réglage (" + JSON.stringify(P.ord).slice(0, 50) + ")");
+ordre(-1);
+verifie(!Object.keys(P.ord).length && Math.abs(s2.getBoundingClientRect().top + win.scrollY - haut0) < 1.5 && win.getComputedStyle(s2).opacity === "0.5", "la remonter : retour à l'ordre d'origine");
+
+// 10. annuler puis rétablir, comme le font les menus de l'appli
 const avant = JSON.stringify(P);
 verifie(typeof window.enregistre === "function" && typeof window.publie === "function" && window.atelier, "les menus de l'appli trouvent l'éditeur");
-atelier.annuler(); verifie(doc.querySelectorAll("mep-a").length === 2, "annuler retire le dernier ajout");
-atelier.retablir(); verifie(JSON.stringify(P) === avant, "rétablir le remet");
+atelier.annuler(); verifie(Object.keys(P.ord).length === 1 && s2.previousElementSibling === sections[2], "annuler revient d'un pas (la section redescend)");
+atelier.retablir(); verifie(JSON.stringify(P) === avant && s2.nextElementSibling === sections[2], "rétablir le remet");
 
-// 6. la fenêtre « Relier l'appli au site » s'ouvre et se ferme
+// 11. la fenêtre « Relier l'appli au site » s'ouvre et se ferme
 relier(false); verifie(dlg.hasAttribute("open"), "la fenêtre de réglage s'ouvre");
 dlg.querySelector("[data-x]").click(); verifie(!dlg.hasAttribute("open"), "elle se ferme");
 
-// 7. le fichier à enregistrer est complet
+// 12. le fichier à enregistrer est complet
 range();
 const fiche = store.pages[cle()];
 verifie(fiche && fiche.out && fiche.out.ajouts.length === 3 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer");
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
+bilan.verifications = faits.length;
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);

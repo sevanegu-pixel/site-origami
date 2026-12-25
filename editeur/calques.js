@@ -46,7 +46,8 @@ function nomCalque(e, it, niv) {
   if (e === doc.body) return "Toute la page";
   let n = etiquette(e);
   if (!estFeuille(e)) {
-    const h = niv === 0 ? e.querySelector("h1,h2,h3,h4") : null, t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
+    const h = e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit
+    const t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
     if (t) n += " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t);
     else if (c && !/^Fond/.test(n)) n += " (" + c + ")";
   }

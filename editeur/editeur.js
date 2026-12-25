@@ -16,7 +16,7 @@ const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
 const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
-let site, store = { pages: {} }, sales = new Set();
+let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
 let version, page, appareil = "d", mode = "edit", zoom = 1, zoomVoulu = 0;
 let P = { el: {}, aj: [], ord: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; ord : ordre changé des sections
 let sel = null, sels = [];           // la sélection : sel = l'objet principal, sels = tous les objets choisis
@@ -55,9 +55,8 @@ function range() {                    // de la page ouverte vers le fichier (et 
   P.aj.forEach(a => { const c = copie(a); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
   if (Object.keys(P.ord || {}).length) moi.ord = copie(P.ord);
   [[cle(), moi], [clePartout(), tous]].forEach(([k, v]) => {
-    const avant = JSON.stringify(store.pages[k] || null);
     if (Object.keys(v.el).length || v.aj.length || v.ord) { v.out = compile(v.el, v.aj, v.ord); store.pages[k] = v; } else delete store.pages[k];
-    if (JSON.stringify(store.pages[k] || null) !== avant) sales.add(k);
+    if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k);   // revenu à ce qui est enregistré : plus rien à enregistrer
   });
   const b = {}; sales.forEach(k => b[k] = store.pages[k] || null);
   try { sales.size ? localStorage.setItem(BROUILLON, JSON.stringify(b)) : localStorage.removeItem(BROUILLON); } catch (e) {}
@@ -664,12 +663,15 @@ function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voi
   const reps = new Map(), note = s => { if (s && !reps.has(s)) { const x = trouve(s); if (x) reps.set(s, x); } };
   Object.keys(P.el).forEach(s => { if (!P.el[s].partout) note(s); ["d", "m"].forEach(q => note((P.el[s][q] || {}).ancre)); });
   P.aj.forEach(a => note(a.dans)); Object.keys(P.ord).forEach(note); sels.forEach(note);
+  const copies = presse && presse.cle === cle() ? presse.fiches || [] : [];          // ce qui est copié garde aussi sa section
+  copies.forEach(f => { note(f.a.dans); ["d", "m"].forEach(q => note((f.it[q] || {}).ancre)); });
   mepPlace(p, suite);
   const neuf = s => reps.has(s) ? selecteur(reps.get(s)) : s, el = {}, ord = {};
   for (const s in P.el) el[neuf(s)] = P.el[s];
   P.el = el;
   for (const s in P.el) ["d", "m"].forEach(q => { const g = P.el[s][q]; if (g && g.ancre) g.ancre = neuf(g.ancre); });
   P.aj.forEach(a => { a.dans = neuf(a.dans); });
+  copies.forEach(f => { f.a.dans = neuf(f.a.dans); ["d", "m"].forEach(q => { if (f.it[q] && f.it[q].ancre) f.it[q].ancre = neuf(f.it[q].ancre); }); });
   for (const s in P.ord) ord[neuf(s)] = P.ord[s];
   P.ord = ord; sels = sels.map(neuf); sel = sel ? neuf(sel) : null;
   const rangs = suite.map(c => c.__mepRang);
@@ -826,6 +828,7 @@ async function enregistre() {
     const r = await distant();
     sales.forEach(k => { if (store.pages[k]) r.d.pages[k] = store.pages[k]; else delete r.d.pages[k]; });
     await gh("/contents/mise-en-page.json", { method: "PUT", body: JSON.stringify({ message: "Mise en page : " + [...sales].join(", "), content: b64(JSON.stringify(r.d, null, 1) + "\n"), sha: r.sha, branch: site.branche }) });
+    sales.forEach(k => { if (store.pages[k]) base[k] = JSON.stringify(store.pages[k]); else delete base[k]; });
     sales.clear(); localStorage.removeItem(BROUILLON); etat("Enregistré. L'aperçu en ligne se met à jour d'ici deux minutes.");
     return true;
   } catch (e) { etat(); alert("Pas enregistré : " + e.message + ". Vos modifications restent gardées sur cet ordinateur."); return false; }
@@ -877,6 +880,7 @@ async function demarre() {
     store = await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
   } catch (e) { $("#etat").textContent = "L'éditeur n'a pas pu se charger : vérifier la connexion, puis recharger."; return; }
   if (jeton) try { store = (await distant()).d; } catch (e) {}
+  for (const k in store.pages) base[k] = JSON.stringify(store.pages[k]);
   try { const b = JSON.parse(localStorage.getItem(BROUILLON) || "{}"); for (const k in b) { if (b[k]) store.pages[k] = b[k]; else delete store.pages[k]; sales.add(k); } } catch (e) {}
   const q = new URLSearchParams(location.search);
   version = q.get("version") || localStorage.getItem("mep-version") || site.public; if (!site.versions.some(v => v.nom === version)) version = site.public;
