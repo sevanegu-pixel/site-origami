@@ -247,6 +247,88 @@ function declAccroche(g) {
   const au = (k, p) => `${k}:${p}` + I + (p === "50%" ? `${k}:round(50%,1px)` + I : "");      // sur un pixel entier quand le navigateur sait arrondir
   return au("left", h) + au("top", v) + (etire(g) ? `width:calc(100% ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)` + I : "");
 }
+/* ---------- les fenêtres surgissantes ---------- */
+/* Une fenêtre surgissante est une section ajoutée (sec[].fen) dont la boîte <mep-s> vit dans un voile <mep-f> posé sur l'écran
+   (applique.js : mepFenetre) ; elle se garnit d'objets comme une section. Ses réglages sont ceux d'une zone (taille, fond, bords…),
+   plus, par appareil : fp (le bord ou le coin de l'écran où elle se range : hg, hc… bd comme un objet épinglé ; rien : le centre),
+   lp (toute la largeur), x et y (décalage) ; et, dans c.fen : ouv (ce qui l'ouvre : rien = un lien seulement, arrivee, defile, sortie,
+   repos), delai, pct, freq (rien = une fois par session, toujours, jour, semaine, une, ferme), croix, xc, xf, xt, xp (la croix : faux pour
+   s'en passer, sa couleur, sa pastille, sa taille, sa place), dehors et echap (faux : un clic à côté, la touche Échap ne la ferment pas),
+   auto (elle se ferme seule, en secondes), fond et flou (le voile), libre (pas de voile : la page reste utilisable), marge (au bord de
+   l'écran), anim et dur (son apparition). Un lien vers #mep-fen-<id> l'ouvre, un lien vers #mep-ferme la ferme (vivant.js). */
+const FEN_VOILE = "#0b0a10b8", FEN_L = { d: 560, m: 340 }, FEN_ANIMS = { zoom: 1, haut: 1, bas: 1, gauche: 1, droite: 1 };
+const FEN_ECRAN = { d: 1280, m: 390 };      // l'écran pour lequel une fenêtre est dessinée dans l'éditeur : le plus étroit des ordinateurs, le téléphone
+/* Le voile est posé au bout du corps de la page : ses règles de place sont « !important », pour qu'aucune règle du site
+   (« body > * », par exemple) ne le déplace ni ne le montre. */
+const CSS_FENETRE = "mep-f{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;z-index:2147483550!important;box-sizing:border-box!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;border:0!important;transform:none!important;float:none!important;overflow:auto!important;overscroll-behavior:contain;opacity:1;visibility:visible}"
+  + "mep-f:not([data-ouvert]){display:none!important}mep-f[data-ouvert]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important}"
+  + "mep-f>mep-s{flex:none!important;margin:auto;overflow:visible;float:none!important}mep-f>mep-s:focus{outline:none}"
+  + "mep-f[data-libre]{pointer-events:none;z-index:2147483540!important}mep-f[data-libre]>mep-s{pointer-events:auto}"      // sans voile : sous les fenêtres qui prennent la main
+  + "mep-f .mepf-x{all:unset;box-sizing:border-box;position:absolute;z-index:50;top:8px;right:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font:400 26px/1 system-ui,-apple-system,sans-serif;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}"
+  + "mep-f .mepf-x:hover{opacity:.7}mep-f .mepf-x:focus-visible{outline:2px solid currentColor;outline-offset:2px}"
+  + "@keyframes mepf-voile{from{opacity:0}}@keyframes mepf-part{to{opacity:0}}@keyframes mepf-zoom{from{transform:scale(.86)}}"
+  + "@keyframes mepf-haut{from{transform:translateY(-60px)}}@keyframes mepf-bas{from{transform:translateY(60px)}}@keyframes mepf-gauche{from{transform:translateX(-80px)}}@keyframes mepf-droite{from{transform:translateX(80px)}}"
+  + "@media (prefers-reduced-motion:no-preference){mep-f[data-ferme]{animation:mepf-part .18s ease forwards!important;pointer-events:none}}";
+const propreCss = v => String(v).replace(/[{}<>;\\]/g, "");
+const margeFen = it => { const f = ((it || {}).c || {}).fen || {}; return Math.max(0, f.marge == null ? 16 : +f.marge || 0); };      // ce qu'une fenêtre laisse libre au bord de l'écran
+/* Sa largeur : jamais plus que cet écran, marges comprises. Dans l'éditeur, une fenêtre n'est donc jamais réduite (voir ajusteFen) :
+   ses mesures y restent celles qu'on règle, et le cadre de sélection, qui ne connaît pas « zoom », reste juste. */
+const largeFen = (g, q, marge) => Math.max(40, Math.min((g || {}).w == null ? FEN_L[q] : +g.w || FEN_L[q], FEN_ECRAN[q] - 2 * marge));
+function declFenGeo(g, q, marge) {    // la boîte d'une fenêtre dans l'écran, par appareil : le bord ou le coin où elle se range, et sa largeur
+  g = g || {};
+  const p = FIXES[g.fp] || "mc", m = libre => libre ? "auto" : "0";
+  let r = `margin:${m(p[0] !== "h")} ${m(p[1] !== "d")} ${m(p[0] !== "b")} ${m(p[1] !== "g")}` + I;
+  if (g.lp) r += "width:100%!important;max-width:none" + I;
+  else r += `width:${largeFen(g, q, marge)}px` + I;      // écrite après la largeur réglée (declGeo) : c'est elle qui compte
+  return r;
+}
+function ajusteFen(b, g, q, marge) {  // sur un écran plus étroit qu'elle (une tablette, un petit téléphone), une fenêtre est réduite pour y tenir, par paliers (zoom et --mep-z, comme une section ajoutée sur tablette) ; sinon elle garde sa taille
+  g = g || {};
+  if (g.lp) return "";                 // toute la largeur : elle suit la réduction des sections ajoutées (mep.py, _reduit)
+  const w = largeFen(g, q, marge), W = w + 2 * marge, z = v => Math.max(0.2, Math.floor((v - 2 * marge) / w * 10000) / 10000);
+  const regle = (de, a, v) => `@media ${de ? `(min-width:${de}px) and ` : ""}(max-width:${+a.toFixed(2)}px){${b}{zoom:${v};--mep-z:${v}}}`;
+  let r = "";
+  if (q === "d") {
+    r += regle(761, 1279.98, 1);
+    for (let v = 760; v < 1280 && v < W; v += 40) r += regle(Math.max(v, 761), Math.min(v + 40, W) - 0.02, z(Math.max(v, 761)));
+  } else {
+    r += regle(0, 359.98, 1);
+    for (let v = 280; v <= 740 && v < W; v += 20) r += regle(v > 280 ? v : 0, Math.min(v + 20, W) - 0.02, z(v));
+  }
+  return r;
+}
+function cssFenetre(x, it) {          // le voile d'une fenêtre, sa croix, son apparition, sa réduction sur les petits écrans
+  const f = (it.c || {}).fen || {}, k = `mep-f[data-id="${x.id}"]`, b = k + ">mep-s", marge = margeFen(it);
+  let r = `${k}{padding:${marge}px!important;` + (f.libre ? "background:none!important;" : `background:${propreCss(f.fond || FEN_VOILE)}!important;` + (f.flou > 0 ? `-webkit-backdrop-filter:blur(${+f.flou}px);backdrop-filter:blur(${+f.flou}px);` : "")) + "}";
+  if (f.croix !== false) {
+    const t = Math.max(16, +f.xt || 36);
+    let d = (f.xt ? `width:${t}px;height:${t}px;font-size:${Math.round(t * 0.72)}px;` : "") + (f.xc ? `color:${propreCss(f.xc)};` : "") + (f.xf ? `background:${propreCss(f.xf)};` : "");
+    if (f.xp === "g") d += "right:auto;left:8px;";
+    else if (f.xp === "coin") d += `top:${-Math.round(t / 2)}px;right:${-Math.round(t / 2)}px;`;      // à cheval sur le coin
+    else if (f.xp === "dehors") d += `top:${-(t + 6)}px;right:0;`;      // au-dessus de la fenêtre
+    if (d) r += `${k} .mepf-x{${d}}`;
+  }
+  const dur = f.dur == null ? 300 : Math.max(0, +f.dur || 0);
+  if (f.anim !== "aucune" && dur) r += `@media (prefers-reduced-motion:no-preference){${k}[data-ouvert]{animation:mepf-voile ${dur}ms ease both}` + (FEN_ANIMS[f.anim] ? `${k}[data-ouvert]>mep-s{animation:mepf-${f.anim} ${dur}ms cubic-bezier(.2,.8,.2,1) both}` : "") + "}";
+  return r + ajusteFen(b, it.d, "d", marge) + ajusteFen(b, it.m, "m", marge);
+}
+function donneesFen(it) {             // ce que le script de la page doit savoir d'une fenêtre (vivant.js) ; tout le reste est dans la feuille de style
+  const f = (it.c || {}).fen || {}, o = { n: it.alias || "Fenêtre" }, ouv = { arrivee: "a", defile: "d", sortie: "s", repos: "r" }[f.ouv];
+  if (ouv) {
+    o.o = ouv;
+    if (ouv === "a" && f.delai > 0) o.t = +f.delai;
+    if (ouv === "r") o.t = f.delai > 0 ? +f.delai : 20;
+    if (ouv === "d") o.p = f.pct == null ? 50 : Math.max(0, Math.min(100, +f.pct || 0));
+    const fr = { toujours: "t", jour: "j", semaine: "s", une: "u", ferme: "f" }[f.freq];
+    if (fr) o.f = fr;
+  }
+  if (f.croix === false) o.x = 0;
+  if (f.dehors === false) o.v = 0;
+  if (f.echap === false) o.e = 0;
+  if (f.auto > 0) o.a = +f.auto;
+  if (f.libre) o.l = 1;
+  return o;
+}
 function compile(el, aj, ord, sec) {
   let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "";
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
@@ -259,12 +341,14 @@ function compile(el, aj, ord, sec) {
     return o;
   });
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
+  const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
     if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
+    if (fens[s]) { const mf = margeFen(it); g += declFenGeo(it.d, "d", mf); p += declFenGeo(it.m, "m", mf); }
     if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
-    if (animeObjet(it)) {               // apparition, boucle, défilement, objet épinglé qui attend (animations.js)
+    if (animeObjet(it) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js) ; une fenêtre surgissante a sa propre apparition
       const A = animCompile(s, it);
       g += A.grand.decl; p += A.petit.decl; animC += A.commun; animG += A.grand.anim; animP += A.petit.anim;
       if (A.donnee) anim.push(A.donnee);
@@ -293,9 +377,10 @@ function compile(el, aj, ord, sec) {
     if (c.bulle != null) attr(s, "title", c.bulle);
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
   }
-  if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; return o; });      // les sections ajoutées (voir mepSections dans applique.js)
+  if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
-  out.css = cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
+  const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
+  out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   if (anim.length) out.anim = anim;
   if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
   return out;
