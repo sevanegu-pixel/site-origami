@@ -49,6 +49,8 @@ select,input[type=text],input[type=number],input[type=password]{background:var(-
 .rang input[type=range]{flex:1;min-width:0;accent-color:var(--lav)}
 .rang input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--trait);border-radius:5px;background:none}
 .rang select,.rang input[type=text]{width:100%}
+.rang.seul{grid-template-columns:1fr}.rang.seul label{color:var(--txt)}
+.perdu{display:flex;gap:5px;align-items:center;margin:5px 0}.perdu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.perdu button{padding:2px 7px;font-size:11.5px}
 .pastilles{display:flex;gap:3px;flex-wrap:wrap}
 .pastilles i{width:16px;height:16px;border-radius:50%;border:1px solid #fff3;cursor:pointer}
 .fil{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}

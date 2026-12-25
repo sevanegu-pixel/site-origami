@@ -1,10 +1,10 @@
 /* Pose la mise en page (textes, images, liens, ajouts) faite dans l'éditeur sur une page du site.
-   Sert au site lui-même (collé dans chaque page par mep.py) et à l'éditeur. */
+   Sert au site lui-même (collé dans chaque page par mep.py) et à l'éditeur.
+   On peut la relancer autant de fois qu'on veut : elle ne refait que ce qui a changé. */
 function mepApplique(doc, out, sauf) {
-  var q = function (s) { try { return doc.querySelector(s); } catch (e) { return null; } };
-  doc.querySelectorAll("mep-a").forEach(function (n) { n.remove(); });
-  doc.querySelectorAll("[data-mep-hote]").forEach(function (n) { n.removeAttribute("data-mep-hote"); });
-  var s, e;
+  var win = doc.defaultView;
+  var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
+  var s, e, a;
   for (s in out.textes || {}) {
     e = q(s);
     if (!e || e === sauf) continue;
@@ -15,22 +15,71 @@ function mepApplique(doc, out, sauf) {
     e = q(s);
     if (!e) continue;
     if (!e.__mepAttrs) e.__mepAttrs = {};
-    for (var a in out.attrs[s]) {
+    for (a in out.attrs[s]) {
       if (!(a in e.__mepAttrs)) e.__mepAttrs[a] = e.getAttribute(a);
-      e.setAttribute(a, out.attrs[s][a]);
-      if (a === "src") e.removeAttribute("srcset");
+      if (e.getAttribute(a) !== out.attrs[s][a]) e.setAttribute(a, out.attrs[s][a]);
+      if (a === "src" && e.hasAttribute("srcset")) e.removeAttribute("srcset");
     }
   }
-  (out.ajouts || []).forEach(function (a) {
-    var h = q(a.dans) || doc.body;
-    if (doc.defaultView.getComputedStyle(h).position === "static") h.setAttribute("data-mep-hote", "");
-    var n = doc.createElement("mep-a");
-    n.setAttribute("data-id", a.id);
-    n.setAttribute("data-type", a.type);
-    n.innerHTML = a.html;
-    h.appendChild(n);
+  // Les ajouts. « libre » : dans un calque posé sur toute la page (il peut dépasser de sa section) ;
+  // sinon : dans sa section (découpé et empilé avec elle). Dans les deux cas, mepCale le place.
+  var garde = {}, calque = doc.querySelector("mep-c");
+  (out.ajouts || []).forEach(function (x) {
+    var hote;
+    if (x.libre) {
+      if (!calque) { calque = doc.createElement("mep-c"); doc.body.appendChild(calque); }
+      hote = calque;
+    } else hote = q(x.dans) || doc.body;
+    var n = null;
+    doc.querySelectorAll("mep-a").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
+    if (!n || n.parentNode !== hote) {
+      if (n) n.remove();
+      n = doc.createElement("mep-a");
+      n.setAttribute("data-id", x.id);
+      hote.appendChild(n);
+    }
+    if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
+    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { n.innerHTML = x.html; n.__mepHtml = x.html; }
+    n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
+    garde[x.id] = 1;
+  });
+  doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
+  mepCale(doc);
+  if (!doc.__mepSuivi) {   // les ajouts suivent leur section quand la page change de taille
+    doc.__mepSuivi = 1;
+    var suit = function () { mepCale(doc); };
+    win.addEventListener("resize", suit);
+    win.addEventListener("load", suit);
+    if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
+  }
+}
+/* Place chaque ajout au coin haut gauche de sa section (le décalage choisi dans l'éditeur s'y ajoute en CSS). */
+function mepCale(doc) {
+  var win = doc.defaultView, petit = win.matchMedia("(max-width:760px)").matches;
+  doc.querySelectorAll("mep-a").forEach(function (n) {
+    var s = n.__mepAncre && n.__mepAncre[petit ? "m" : "d"], e = null, p = n.offsetParent, x = 0, y = 0;
+    try { e = s ? doc.querySelector(s) : null; } catch (err) {}
+    if (e && p) {
+      var r = e.getBoundingClientRect();
+      if (r.width || r.height) {
+        var fixe = win.getComputedStyle(p).position === "static";   // pas d'ancêtre placé : on compte depuis le coin de la page
+        var o = fixe ? { left: -win.pageXOffset, top: -win.pageYOffset } : p.getBoundingClientRect();
+        x = r.left + e.clientLeft - o.left - (fixe ? 0 : p.clientLeft);
+        y = r.top + e.clientTop - o.top - (fixe ? 0 : p.clientTop);
+      }
+    }
+    x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
+    if (n.__mepX !== x) { n.style.left = x + "px"; n.__mepX = x; }
+    if (n.__mepY !== y) { n.style.top = y + "px"; n.__mepY = y; }
+    if (n.style.visibility !== "visible") n.style.visibility = "visible";
   });
 }
 if (typeof window !== "undefined" && document.getElementById("mep-data") && !/[?&]edition/.test(location.search)) {
-  mepApplique(document, JSON.parse(document.getElementById("mep-data").textContent));
+  (function () {
+    var out = JSON.parse(document.getElementById("mep-data").textContent);
+    var pose = function () { mepApplique(document, out); };
+    pose();   // tout de suite, puis après les scripts de la page, qui peuvent encore la retoucher
+    document.addEventListener("DOMContentLoaded", pose);
+    window.addEventListener("load", pose);
+  })();
 }

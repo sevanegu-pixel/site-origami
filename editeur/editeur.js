@@ -3,21 +3,27 @@
 "use strict";
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const frame = $("#frame"), cadre = $("#cadre"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg");
+const copie = o => JSON.parse(JSON.stringify(o || {}));
+const frame = $("#frame"), cadre = $("#cadre"), calque = $("#calque"), panneau = $("#panneau"), bouclier = $("#bouclier"), dlg = $("#dlg"), scene = $("#scene");
 const BROUILLON = "mep-brouillon", JETON = "mep-jeton";
 const COULEURS = ["#000000", "#ffffff", "#9781ff", "#ed11ff", "#041354", "#ffe0d9", "#d8436f", "#e9a91e", "#1f7a6d", "#3257a8", "#e0662b", "#7b4fa0"];
 const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", P: "Texte", IMG: "Image", A: "Lien", BUTTON: "Bouton", SECTION: "Section", HEADER: "En-tête", FOOTER: "Pied de page",
   NAV: "Menu", UL: "Liste", OL: "Liste", LI: "Ligne", VIDEO: "Vidéo", FIGURE: "Cadre d'image", SPAN: "Morceau", DIV: "Zone", MAIN: "Page", svg: "Dessin", FORM: "Formulaire", BODY: "Toute la page" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Bande ajoutée", ligne: "Ligne tordue" };
 const COTES = ["haut", "droite", "bas", "gauche"];
+const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
+const estAjout = s => /^mep-a/.test(s);
+const cleAjout = a => `mep-a[data-id="${a.id}"]`;
 
 let site, store = { pages: {} }, sales = new Set();
 let version, page, appareil = "d", mode = "edit", zoom = 1;
 let P = { el: {}, aj: [] };          // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true)
-let sel = null, cote = "haut", doc = null, win = null, enTexte = null, survol = null;
-let pile = [], avenir = [], dernier = "";
+let sel = null, cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
+let pile = [], avenir = [], dernier = "", signature = "", compteur = 0;
 let jeton = localStorage.getItem(JETON) || "";
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
+const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
+const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
 
 /* ---------- géométrie des bords tordus ---------- */
 function alea(g) { let a = (g >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -28,11 +34,11 @@ function decalages(b) {               // [[t de 0 à 1, retrait en px], …] le 
   if (b.type === "vague") for (let i = 0; i <= 40; i++) { const t = i / 40; r.push([t, base(t) + amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * n * t))]); }
   if (b.type === "zigzag") for (let i = 0; i <= 2 * n; i++) { const t = i / (2 * n); r.push([t, base(t) + (i % 2 ? amp : 0)]); }
   if (b.type === "main") { const h = alea(b.graine || 7); for (let i = 0; i <= n; i++) { const t = i === 0 ? 0 : i === n ? 1 : (i + (h() - 0.5) * 0.7) / n; r.push([t, base(t) + amp * h()]); } }
-  if (b.type === "libre") {
+  if (b.type === "libre") {           // les points se placent à la main : pas de pente en plus
     const pts = (b.pts || []).slice().sort((p, q) => p[0] - q[0]);
     if (!pts.length || pts[0][0] > 0) pts.unshift([0, pts.length ? pts[0][1] : 0]);
     if (pts[pts.length - 1][0] < 1) pts.push([1, pts[pts.length - 1][1]]);
-    pts.forEach(p => r.push([p[0], base(p[0]) + p[1]]));
+    pts.forEach(p => r.push([p[0], p[1]]));
   }
   return r.map(p => [p[0], Math.max(0, p[1])]);
 }
@@ -101,7 +107,7 @@ function declCommun(c) {
   if (!c) return "";
   let r = "";
   if (c.color) r += `color:${c.color}!important;`;
-  if (c.bg) r += `background-color:${c.bg}!important;`;
+  if (c.bg) r += `background:${c.bg}!important;`;
   if (c.font) r += `font-family:${c.font}!important;`;
   if (c.gras) r += `font-weight:${c.gras}!important;`;
   if (c.align) r += `text-align:${c.align}!important;`;
@@ -126,15 +132,20 @@ function htmlAjout(a) {
 }
 function compile(el, aj) {
   let commun = "", grand = "", petit = "";
-  const out = { textes: {}, attrs: {}, ajouts: aj.map(a => ({ id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a) })) };
+  const out = { textes: {}, attrs: {} };
+  out.ajouts = aj.map(a => {
+    const o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a) }, it = el[cleAjout(a)] || {};
+    if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; }
+    return o;
+  });
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c);
-    const a = declCommun(c) + (/^mep-a/.test(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    const a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
     if (a) commun += `${s}{${a}}`;
-    if (img && /^mep-a/.test(s)) commun += `${s} img{${img}}`;
+    if (img && estAjout(s)) commun += `${s} img{${img}}`;
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;
-    if (/^mep-a/.test(s)) continue;
+    if (estAjout(s)) continue;
     if (c.html != null) out.textes[s] = c.html;
     if (c.src) (out.attrs[s] = out.attrs[s] || {}).src = c.src;
     if (c.href != null) (out.attrs[s] = out.attrs[s] || {}).href = c.href;
@@ -148,26 +159,26 @@ const cle = () => `${version}/${page}`, clePartout = () => `${version}/*`;
 function ouvre() {
   const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {};
   P = { el: {}, aj: [] };
-  for (const s in b.el || {}) P.el[s] = Object.assign(JSON.parse(JSON.stringify(b.el[s])), { partout: true });
-  for (const s in a.el || {}) P.el[s] = JSON.parse(JSON.stringify(a.el[s]));
-  (b.aj || []).forEach(x => P.aj.push(Object.assign(JSON.parse(JSON.stringify(x)), { partout: true })));
-  (a.aj || []).forEach(x => P.aj.push(JSON.parse(JSON.stringify(x))));
-  sel = null; pile = []; avenir = []; dernier = JSON.stringify(P);
+  for (const s in b.el || {}) P.el[s] = Object.assign(copie(b.el[s]), { partout: true });
+  for (const s in a.el || {}) P.el[s] = copie(a.el[s]);
+  (b.aj || []).forEach(x => P.aj.push(Object.assign(copie(x), { partout: true })));
+  (a.aj || []).forEach(x => P.aj.push(copie(x)));
+  sel = null; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P);
   frame.src = `../${version}/${page}?edition=1`;
 }
 function vide(it) {
-  const v = o => !o || !Object.keys(o).some(k => k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : o[k] != null && o[k] !== "" && o[k] !== false);
+  const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : o[k] != null && o[k] !== "" && o[k] !== false);
   return v(it.d) && v(it.m) && v(it.c);
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
-    const it = P.el[s], ajout = /^mep-a/.test(s);
-    if (!ajout && vide(it)) continue;
-    const copie = JSON.parse(JSON.stringify(it)); delete copie.partout;
-    (it.partout ? tous : moi).el[s] = copie;
+    const it = P.el[s];
+    if (!estAjout(s) && vide(it)) continue;
+    const c = copie(it); delete c.partout;
+    (it.partout ? tous : moi).el[s] = c;
   }
-  P.aj.forEach(a => { const c = JSON.parse(JSON.stringify(a)); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
+  P.aj.forEach(a => { const c = copie(a); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
   [[cle(), moi], [clePartout(), tous]].forEach(([k, v]) => {
     const avant = JSON.stringify(store.pages[k] || null);
     if (Object.keys(v.el).length || v.aj.length) { v.out = compile(v.el, v.aj); store.pages[k] = v; } else delete store.pages[k];
@@ -186,14 +197,14 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (!doc) return;
   const out = compile(P.el, P.aj);
   $("#mep-css", doc).textContent = site.css + out.css;
-  doc.querySelectorAll("*").forEach(e => {
-    if (e.__mepOrig !== undefined && e !== enTexte) { const s = e.__mepSel; if (!(s in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; } }
-    if (e.__mepAttrs) { const s = e.__mepSel, v = out.attrs[s] || {}; for (const a in e.__mepAttrs) if (!(a in v)) { e.__mepAttrs[a] == null ? e.removeAttribute(a) : e.setAttribute(a, e.__mepAttrs[a]); delete e.__mepAttrs[a]; } }
+  doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
+    if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
+    if (e.__mepAttrs) { const v = out.attrs[e.__mepSel] || {}; for (const a in e.__mepAttrs) if (!(a in v)) { e.__mepAttrs[a] == null ? e.removeAttribute(a) : e.setAttribute(a, e.__mepAttrs[a]); delete e.__mepAttrs[a]; } }
   });
   for (const s in out.textes) { const e = trouve(s); if (e) e.__mepSel = s; }
   for (const s in out.attrs) { const e = trouve(s); if (e) e.__mepSel = s; }
   mepApplique(doc, out, enTexte);
-  doc.querySelectorAll("img").forEach(i => { const n = (i.getAttribute("src") || "").split("/").pop(); if (imports[n]) i.src = imports[n]; });
+  doc.querySelectorAll("img").forEach(i => { const n = (i.getAttribute("src") || "").split("/").pop(); if (imports[n] && i.src !== imports[n]) i.src = imports[n]; });
 }
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   const j = JSON.stringify(P);
@@ -203,21 +214,22 @@ function valide() {                   // une modification est finie : on la gard
 }
 function recule(de, vers) {
   if (!de.length) return;
+  finTexte();
   vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier);
-  if (sel && !P.el[sel] && /^mep-a/.test(sel)) sel = null;
+  if (sel && !P.el[sel] && estAjout(sel)) sel = null;
   rendu(); range(); peint();
 }
 
 /* ---------- repérer les éléments ---------- */
-function trouve(s) { try { return doc.querySelector(s); } catch (e) { return null; } }
+function trouve(s) { try { return s && doc ? doc.querySelector(s) : null; } catch (e) { return null; } }
 function selecteur(el) {
-  if (el.tagName === "MEP-A") return `mep-a[data-id="${el.dataset.id}"]`;
+  if (el.tagName === "MEP-A") return `mep-a[data-id="${el.getAttribute("data-id")}"]`;
   const parts = [];
   while (el && el !== doc.body && el.nodeType === 1) {
     const tag = el.tagName.toLowerCase();
     if (el.id && doc.querySelectorAll("#" + CSS.escape(el.id)).length === 1) { parts.unshift("#" + CSS.escape(el.id)); return parts.join(">"); }
     const c = el.classList && el.classList[0];
-    if (c && !/^(is-|on$|in$|vu$|visible|active|open)/.test(c)) { const s = tag + "." + CSS.escape(c); if (doc.querySelectorAll(s).length === 1) { parts.unshift(s); return parts.join(">"); } }
+    if (c && !/^(is-|on$|in$|vu$|visible|active|open|mep-)/.test(c)) { const s = tag + "." + CSS.escape(c); if (doc.querySelectorAll(s).length === 1) { parts.unshift(s); return parts.join(">"); } }
     let i = 1, f = el; while ((f = f.previousElementSibling)) if (f.tagName === el.tagName) i++;
     parts.unshift(`${tag}:nth-of-type(${i})`);
     el = el.parentElement;
@@ -226,24 +238,30 @@ function selecteur(el) {
   return parts.join(">");
 }
 function nomDe(el) {
-  if (el.tagName === "MEP-A") return TYPES[el.dataset.type] || "Ajout";
+  if (el.tagName === "MEP-A") return TYPES[el.getAttribute("data-type")] || "Ajout";
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
   return n;
 }
+function etiquette(el) {              // un nom lisible, gardé avec les réglages (pour les retrouver si la page change)
+  const t = (el.tagName === "IMG" ? el.getAttribute("alt") || "" : el.textContent || "").replace(/\s+/g, " ").trim();
+  return nomDe(el) + (t ? " · " + (t.length > 36 ? t.slice(0, 36) + "…" : t) : "");
+}
+function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pour que les réglages prennent
+  const cs = e ? win.getComputedStyle(e) : null;
+  delete it.ib; delete it.zp;
+  if (cs && cs.display === "inline") it.ib = 1;
+  if (cs && cs.position === "static") it.zp = 1;
+  if (e) it.nom = etiquette(e);
+}
 function item(creer) {
   if (!sel) return null;
-  if (!P.el[sel] && creer) {
-    const e = trouve(sel), cs = e ? win.getComputedStyle(e) : null;
-    P.el[sel] = { d: {}, m: {}, c: {} };
-    if (cs && cs.display === "inline") P.el[sel].ib = 1;
-    if (cs && cs.position === "static") P.el[sel].zp = 1;
-  }
+  if (!P.el[sel] && creer) { P.el[sel] = { d: {}, m: {}, c: {} }; drapeaux(P.el[sel], trouve(sel)); }
   const it = P.el[sel];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
   return it;
 }
-const ajout = () => sel && /^mep-a/.test(sel) ? P.aj.find(a => sel === `mep-a[data-id="${a.id}"]`) : null;
+const ajout = () => sel && estAjout(sel) ? P.aj.find(a => sel === cleAjout(a)) : null;
 const geo = creer => { const it = item(creer); return it ? it[appareil] : {}; };
 function choisit(el) {
   finTexte();
@@ -254,53 +272,61 @@ function choisit(el) {
 
 /* ---------- la scène : cadre, zoom, calque de sélection ---------- */
 function taille() {
-  const W = $("#scene").clientWidth, H = $("#scene").clientHeight;
+  const W = scene.clientWidth, H = scene.clientHeight;
   const large = appareil === "m" ? 390 : Math.max(W, 1200);
   zoom = appareil === "m" ? 1 : Math.min(1, W / large);
   cadre.style.width = large + "px"; cadre.style.height = H / zoom + "px";
   cadre.style.transform = `scale(${zoom})`; cadre.style.left = appareil === "m" ? Math.max(0, (W - 390) / 2) + "px" : "0";
 }
-function repere(el) {                 // centre, taille, angle et échelle d'un élément, dans la scène
-  const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect(), s = $("#scene").getBoundingClientRect();
-  const cs = win.getComputedStyle(el), m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null;
-  const it = P.el[selecteur(el)], g = it && it[appareil] || {};
-  const ang = (m ? Math.atan2(m.b, m.a) : 0) + (g.rot || 0) * Math.PI / 180, ech = (m ? Math.hypot(m.a, m.b) : 1) * (g.sc == null ? 1 : g.sc);
-  let w = el.offsetWidth, h = el.offsetHeight;
-  if (!w && !h) { w = r.width; h = r.height; }
-  return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech };
+function angleDe(v) {
+  const m = /(-?[\d.]+(?:e-?\d+)?)(deg|rad|turn|grad)\s*$/.exec(v || "");
+  if (!m) return 0;
+  const n = parseFloat(m[1]);
+  return m[2] === "deg" ? n * Math.PI / 180 : m[2] === "rad" ? n : m[2] === "turn" ? n * 2 * Math.PI : n * Math.PI / 200;
 }
-function boite(el, classe, nom) {
-  const p = repere(el), b = document.createElement("div"), k = p.ech * zoom;
+function repere(el) {                 // centre, taille, angle et échelle d'un élément, dans la scène
+  const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
+  const cs = win.getComputedStyle(el), m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null;
+  const ang = (m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate), ech = (m ? Math.hypot(m.a, m.b) : 1) * (parseFloat(cs.scale) || 1);
+  let w = el.offsetWidth, h = el.offsetHeight;
+  if (!w && !h) { w = r.width / ech; h = r.height / ech; }
+  return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech, rien: !r.width && !r.height };
+}
+function boite(p, classe, nom) {
+  const b = document.createElement("div"), k = p.ech * zoom;
   b.className = "boite " + classe;
   b.style.cssText = `left:${p.cx - p.w * k / 2}px;top:${p.cy - p.h * k / 2}px;width:${p.w * k}px;height:${p.h * k}px;transform:rotate(${p.ang}rad)`;
   if (nom) b.innerHTML = `<span class="nom">${esc(nom)}</span>`;
   calque.appendChild(b);
-  return { b, p, k };
+  return b;
 }
-function calqueAJour() {
-  calque.textContent = "";
-  if (!doc || mode !== "edit") return;
-  const e = sel && trouve(sel);
-  if (survol && survol !== e && survol.isConnected) boite(survol, "survol");
-  if (!e) return;
-  const { b, p, k } = boite(e, "", nomDe(e));
+function calqueAJour() {              // redessine le cadre de sélection quand quelque chose a bougé
+  if (!doc || mode !== "edit") { if (signature) { calque.textContent = ""; signature = ""; } return; }
+  const e = sel && trouve(sel), a = ajout(), g = geo();
+  const ps = survol && survol !== e && survol.isConnected ? repere(survol) : null, p = e ? repere(e) : null;
+  const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" ? g.bords[cote] : null;
+  const sig = JSON.stringify([ps, p, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? a.data.pts : 0, bd ? bd.pts : 0]);
+  if (sig === signature) return;
+  signature = sig; calque.textContent = "";
+  if (ps && !ps.rien) boite(ps, "survol");
+  if (!p || p.rien) return;
+  const b = boite(p, "", nomDe(e)), k = p.ech * zoom;
   if (enTexte) return;
   [["e", tire("w")], ["s", tire("h")], ["se", tire("wh")], ["rot", tourne]].forEach(([c, fn]) => {
     const h = document.createElement("i"); h.className = "poignee " + c; h.addEventListener("mousedown", ev => fn(ev, e, p)); b.appendChild(h);
   });
-  const a = ajout(), g = geo();
-  const pose = (x, y, fn, titre) => { const h = document.createElement("i"); h.className = "point"; h.title = titre; h.style.left = x * k + "px"; h.style.top = y * k + "px"; h.addEventListener("mousedown", ev => fn(ev, p, h)); b.appendChild(h); };
-  if (a && a.type === "ligne") a.data.pts.forEach((pt, i) => pose(pt[0] / 100 * p.w, pt[1] / 100 * p.h, (ev, p) => glissePoint(ev, p, (lx, ly) => { pt[0] = +(lx / p.w * 100).toFixed(1); pt[1] = +(ly / p.h * 100).toFixed(1); }, () => { if (a.data.pts.length > 2) a.data.pts.splice(i, 1); }), "Glisser. Double-clic : retirer ce point"));
-  const bd = g.bords && g.bords[cote];
-  if (bd && bd.type === "libre") (bd.pts || []).forEach((pt, i) => {
+  const pose = (x, y, fn) => { const h = document.createElement("i"); h.className = "point"; h.title = "Glisser. Double-clic : retirer ce point"; h.style.left = x * k + "px"; h.style.top = y * k + "px"; h.addEventListener("mousedown", ev => fn(ev)); b.appendChild(h); };
+  if (a && a.type === "ligne") a.data.pts.forEach((pt, i) => pose(pt[0] / 100 * p.w, pt[1] / 100 * p.h, ev => glissePoint(ev, p,
+    (lx, ly) => { pt[0] = +(lx / p.w * 100).toFixed(1); pt[1] = +(ly / p.h * 100).toFixed(1); }, () => { if (a.data.pts.length > 2) a.data.pts.splice(i, 1); })));
+  if (bd) (bd.pts || []).forEach((pt, i) => {
     const [x, y] = { haut: [pt[0] * p.w, pt[1]], bas: [pt[0] * p.w, p.h - pt[1]], gauche: [pt[1], pt[0] * p.h], droite: [p.w - pt[1], pt[0] * p.h] }[cote];
-    pose(x, y, (ev, p) => glissePoint(ev, p, (lx, ly) => {
+    pose(x, y, ev => glissePoint(ev, p, (lx, ly) => {
       const t = cote === "haut" || cote === "bas" ? lx / p.w : ly / p.h, o = { haut: ly, bas: p.h - ly, gauche: lx, droite: p.w - lx }[cote];
       pt[0] = +Math.min(1, Math.max(0, t)).toFixed(3); pt[1] = Math.round(Math.max(0, o));
-    }, () => { bd.pts.splice(i, 1); }), "Glisser. Double-clic : retirer ce point");
+    }, () => { bd.pts.splice(i, 1); }));
   });
 }
-(function boucle() { calqueAJour(); requestAnimationFrame(boucle); })();
+(function boucle() { try { calqueAJour(); } catch (e) {} requestAnimationFrame(boucle); })();
 
 /* ---------- gestes ---------- */
 function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, où qu'elle aille
@@ -314,17 +340,17 @@ function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, o
   window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
 }
 const tire = quoi => (ev, el, p) => {
-  const g = geo(true), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
+  const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
   geste(ev, (dx, dy) => {
     const lx = (dx * c - dy * s) / k, ly = (dx * s + dy * c) / k;
     if (quoi !== "h") g.w = Math.max(10, Math.round(w0 + lx));
     if (quoi === "h") g.h = Math.max(10, Math.round(h0 + ly));
-    if (quoi === "wh" && (g.h != null || ajout())) g.h = Math.max(10, Math.round(g.w * ratio));
+    if (quoi === "wh" && (g.h != null || (a && a.type !== "texte"))) g.h = Math.max(10, Math.round(g.w * ratio));
     rendu(); champs();
   });
 };
 function tourne(ev, el, p) {
-  const g = geo(true), s = $("#scene").getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
+  const g = geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
   geste(ev, (dx, dy, e) => {
     let a = r0 + (Math.atan2(e.clientY - s.top - p.cy, e.clientX - s.left - p.cx) - a0) * 180 / Math.PI;
     if (e.shiftKey) a = Math.round(a / 15) * 15;
@@ -332,55 +358,85 @@ function tourne(ev, el, p) {
   });
 }
 function glissePoint(ev, p, pose, retire) {
-  if (ev.detail === 2) { retire(); rendu(); valide(); peint(); ev.preventDefault(); return; }
-  const s = $("#scene").getBoundingClientRect(), c = Math.cos(-p.ang), n = Math.sin(-p.ang), k = p.ech * zoom;
+  if (ev.detail === 2) { ev.preventDefault(); retire(); rendu(); valide(); peint(); return; }
+  const s = scene.getBoundingClientRect(), c = Math.cos(-p.ang), n = Math.sin(-p.ang), k = p.ech * zoom;
   geste(ev, (dx, dy, e) => {
     const x = e.clientX - s.left - p.cx, y = e.clientY - s.top - p.cy;
     pose((x * c - y * n) / k + p.w / 2, (x * n + y * c) / k + p.h / 2); rendu();
   });
 }
+function reancre() {                  // un ajout libre s'accroche à la section sur laquelle on le lâche
+  const a = ajout(), n = sel && trouve(sel);
+  if (!a || !a.libre || !n) return;
+  const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
+  const dessous = doc.elementsFromPoint(cx, cy).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement);
+  const g = geo(true), vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
+  if (!vieux || !cible || cible === vieux || cible === doc.body) return;
+  const o = vieux.getBoundingClientRect(), c = cible.getBoundingClientRect();
+  g.x = Math.round((g.x || 0) + o.left + vieux.clientLeft - c.left - cible.clientLeft);
+  g.y = Math.round((g.y || 0) + o.top + vieux.clientTop - c.top - cible.clientTop);
+  g.ancre = selecteur(cible);
+}
 function finTexte() {
   if (!enTexte) return;
   const e = enTexte, a = e.closest("mep-a");
   e.removeAttribute("contenteditable"); enTexte = null;
-  if (a) { const x = P.aj.find(q => q.id === a.dataset.id); if (x) x.data.html = e.innerHTML; }
-  else { const s = selecteur(e); sel = s; const it = item(true); if (e.__mepOrig === undefined) { e.__mepOrig = e.__mepAvant; } e.__mepSel = s; if (e.innerHTML !== e.__mepOrig) it.c.html = e.innerHTML; else delete it.c.html; }
+  if (a) { const x = P.aj.find(q => q.id === a.getAttribute("data-id")); if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x); } }
+  else {
+    const s = selecteur(e); sel = s; const it = item(true);
+    if (e.__mepOrig === undefined) e.__mepOrig = e.__mepAvant;
+    e.__mepSel = s;
+    if (e.innerHTML !== e.__mepOrig) it.c.html = e.innerHTML; else delete it.c.html;
+    it.nom = etiquette(e);
+  }
   rendu(); valide(); peint();
 }
 function texte(el) {
-  if (el.tagName === "MEP-A") { if (!/texte|bouton/.test(el.dataset.type)) return; el = el.firstElementChild; }
+  if (el.tagName === "MEP-A") { if (!/texte|bouton/.test(el.getAttribute("data-type"))) return; el = el.firstElementChild; }
   else if (![].some.call(el.childNodes, n => n.nodeType === 3 && n.textContent.trim())) return;
   finTexte();
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", "true"); el.focus();
   el.addEventListener("blur", finTexte, { once: true });
 }
+function lache() {
+  if (!depart) return;
+  const d = depart; depart = null;
+  if (d.bouge) { reancre(); rendu(); valide(); peint(); } else if (d.t !== d.cible) choisit(d.t);
+}
+window.addEventListener("mouseup", lache);
 function brancheCadre() {
-  doc = frame.contentDocument; win = frame.contentWindow; survol = null; enTexte = null;
-  const p = win.location.pathname.split("/").filter(Boolean), pg = p.pop() || "index.html", v = p.pop();
+  let d = null;
+  try { d = frame.contentDocument; } catch (e) {}
+  if (!d || !d.body || !frame.contentWindow.location.host) { doc = null; survol = null; peint(); if (d === null) etat("Cette page ne peut pas s'afficher ici : choisir une page dans la liste."); return; }
+  win = frame.contentWindow; survol = null; enTexte = null; depart = null;
+  const chemin = win.location.pathname, seg = chemin.split("/").filter(Boolean), pg = chemin.endsWith("/") ? "index.html" : seg.pop(), v = seg.pop();
   if (!/[?&]edition/.test(win.location.search) || v !== version || pg !== page) {   // on a suivi un lien en mode « Naviguer »
+    doc = null;
     if (site.versions.some(x => x.nom === v)) { version = v; page = /\.html$/.test(pg) ? pg : "index.html"; listes(); ouvre(); }
     return;
   }
+  doc = d;
   const vieux = $("#mep-css", doc); if (vieux) vieux.remove();
   const st = doc.createElement("style"); st.id = "mep-css"; doc.head.appendChild(st);
   const ed = doc.createElement("style");
-  ed.textContent = "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit *{cursor:default!important}html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}";
+  ed.textContent = "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
+    + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}";
   doc.head.appendChild(ed);
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   rendu();
-  let depart = null;
   doc.addEventListener("mousedown", e => {
     if (mode !== "edit" || e.button) return;
     if (enTexte && enTexte.contains(e.target)) return;
     e.preventDefault(); finTexte();
-    let t = e.target.closest("mep-a") || e.target;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
+    const t = e.target.closest("mep-a") || e.target;
     if (t === doc.documentElement || t === doc.body) { choisit(null); return; }
     const courant = sel && trouve(sel), dedans = courant && courant.contains(t);
     if (!dedans) choisit(t);
-    const cible = dedans ? courant : t;
     const g = geo(true);
-    depart = { x: e.clientX, y: e.clientY, gx: g.x || 0, gy: g.y || 0, g, t, cible, bouge: false };
+    depart = { x: e.clientX, y: e.clientY, gx: g.x || 0, gy: g.y || 0, g, t, cible: dedans ? courant : t, bouge: false };
   }, true);
   doc.addEventListener("mousemove", e => {
     if (mode !== "edit") return;
@@ -390,27 +446,34 @@ function brancheCadre() {
     depart.bouge = true; depart.g.x = Math.round(depart.gx + dx); depart.g.y = Math.round(depart.gy + dy);
     rendu(); champs();
   }, true);
-  const lache = () => {
-    if (!depart) return;
-    const d = depart; depart = null;
-    if (d.bouge) { valide(); peint(); } else if (d.t !== d.cible) choisit(d.t);
-  };
-  doc.addEventListener("mouseup", lache, true); window.addEventListener("mouseup", lache);
+  doc.addEventListener("mouseup", lache, true);
   doc.addEventListener("mouseleave", () => { survol = null; });
-  doc.addEventListener("click", e => { if (mode === "edit" && !(enTexte && enTexte.contains(e.target))) { e.preventDefault(); e.stopPropagation(); } }, true);
+  doc.addEventListener("click", e => {
+    if (mode === "edit") { if (!(enTexte && enTexte.contains(e.target))) { e.preventDefault(); e.stopPropagation(); } return; }
+    const a = e.target.closest ? e.target.closest("a[href]") : null;   // en promenade, un lien vers l'extérieur s'ouvre à part
+    if (a && /^https?:$/.test(a.protocol) && (a.origin !== win.location.origin || a.target === "_blank")) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
+  }, true);
   doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = e.target.closest("mep-a") || e.target; choisit(t); texte(t); }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true);
   peint();
 }
 frame.addEventListener("load", brancheCadre);
+// Les menus Annuler et Rétablir de l'appli Mac (appli-mac/Atelier.swift) : même effet que les raccourcis clavier.
+function defaire(refaire) {
+  const d = enTexte ? doc : document, actif = d.activeElement;
+  if (enTexte || (actif && /INPUT|TEXTAREA/.test(actif.tagName))) d.execCommand(refaire ? "redo" : "undo");
+  else if (!dlg.hasAttribute("open")) refaire ? recule(avenir, pile) : recule(pile, avenir);
+}
+window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) };
+
 function touche(e) {
-  if (enTexte) { if (e.key === "Escape") { enTexte.blur(); } return; }
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || dlg.open) return;
-  const cmd = e.metaKey || e.ctrlKey;
-  if (cmd && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? recule(avenir, pile) : recule(pile, avenir); return; }
-  if (cmd && e.key.toLowerCase() === "s") { e.preventDefault(); enregistre(); return; }
-  if (mode !== "edit" || !sel) return;
+  if (enTexte) { if (e.key === "Escape") enTexte.blur(); return; }
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || dlg.hasAttribute("open")) return;
+  const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase();
+  if (cmd && k === "z") { e.preventDefault(); e.shiftKey ? recule(avenir, pile) : recule(pile, avenir); return; }
+  if (cmd && k === "s") { e.preventDefault(); enregistre(); return; }
+  if (mode !== "edit" || !sel || !doc || cmd) return;
   const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
   if (f) { e.preventDefault(); const g = geo(true); g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; rendu(); valide(); champs(); }
   else if (e.key === "Escape") { const el = trouve(sel); choisit(el && el.parentElement !== doc.body ? el.parentElement : null); }
@@ -420,22 +483,30 @@ window.addEventListener("keydown", touche);
 window.addEventListener("resize", taille);
 
 /* ---------- ajouts ---------- */
-function section() {                  // la grande zone au milieu de l'écran (ou celle de la sélection)
-  let e = sel && trouve(sel);
-  if (e && e.tagName === "MEP-A") e = e.parentElement;
-  if (!e) e = doc.elementFromPoint(win.innerWidth / 2, win.innerHeight / 2) || doc.body;
-  while (e !== doc.body && !/^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/.test(e.tagName) && e.parentElement && e.parentElement !== doc.body && e.parentElement.tagName !== "MAIN") e = e.parentElement;
+function sectionDe(e) {               // la grande zone (section, en-tête, pied…) qui contient un élément
+  if (!e || e === doc.documentElement) return doc.body;
+  while (e !== doc.body && !SECTIONS.test(e.tagName) && e.parentElement && e.parentElement !== doc.body && e.parentElement.tagName !== "MAIN") e = e.parentElement;
   return e;
 }
+function section() {                  // celle de la sélection, sinon celle du milieu de l'écran
+  let e = sel && trouve(sel);
+  if (e && e.tagName === "MEP-A") e = trouve(geo().ancre || (ajout() || {}).dans);
+  if (!e) e = doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C");
+  return sectionDe(e);
+}
+const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36);
 function ajoute(type, data, w, h, plus) {
-  const hote = section(), r = hote.getBoundingClientRect(), id = "a" + Date.now().toString(36);
-  const x = Math.round(win.innerWidth / 2 - r.left - w / 2), y = Math.round(Math.min(Math.max(win.innerHeight / 2 - r.top - h / 2, 0), Math.max(0, r.height - h)));
-  const s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300);
-  P.aj.push({ id, dans: selecteur(hote), type, data });
-  const autre = { x: 20, y, w: petit, h: Math.round(h * petit / w) };
-  P.el[s] = { d: Object.assign({ x, y, w, h }, plus && plus.g), m: Object.assign(autre, plus && plus.g), c: Object.assign({}, plus && plus.c) };
-  if (appareil === "m") { P.el[s].m.x = Math.max(0, Math.round(195 - r.left - petit / 2)); P.el[s].d.x = 40; }
-  if (type === "texte") { delete P.el[s].d.h; delete P.el[s].m.h; }
+  plus = plus || {};
+  const hote = section(), r = hote.getBoundingClientRect(), id = nouvelId(), s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300), hp = Math.round(h * petit / w);
+  const milieu = l => Math.round(win.innerWidth / 2 - r.left - hote.clientLeft - l / 2);
+  const y = Math.round(Math.min(Math.max(win.innerHeight / 2 - r.top - h / 2, 0), Math.max(0, r.height - h)));
+  const a = { id, dans: selecteur(hote), type, data };
+  const grand = Object.assign({ x: appareil === "d" ? milieu(w) : 40, y, w, h }, copie(plus.g));
+  const mobile = Object.assign({ x: appareil === "m" ? milieu(petit) : 20, y, w: petit, h: hp }, copie(plus.g));
+  if (type === "texte") { delete grand.h; delete mobile.h; }
+  if (plus.libre) { a.libre = true; grand.ancre = mobile.ancre = a.dans; }
+  P.aj.push(a);
+  P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: TYPES[type] };
   sel = s; rendu(); valide(); peint();
 }
 function retireAjout() {
@@ -444,23 +515,27 @@ function retireAjout() {
 }
 const NOUVEAUX = {
   texte: () => ajoute("texte", { html: "Nouveau texte" }, 320, 60, { g: { fs: 28 }, c: { color: "#ffffff" } }),
-  bouton: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { g: { rot: -2 }, c: { bg: "#9781ff", color: "#0b0a10" } }),
+  bouton: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { g: { rot: -2 }, c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } }),
   image: () => choisirPhoto(src => ajoute("image", { src }, 380, 270, { g: { rot: 2, bords: { haut: { type: "penche", inc: 14 }, bas: { type: "penche", inc: -18 } } } })),
-  forme: () => ajoute("forme", {}, 700, 110, { g: { rot: -3, bords: { haut: { type: "main", amp: 18, n: 7, graine: 11 }, bas: { type: "main", amp: 22, n: 6, graine: 4 } } }, c: { bg: "#9781ff" } }),
-  ligne: () => ajoute("ligne", { pts: [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]], couleur: "#9781ff", ep: 4, tremble: 3, graine: 5 }, 640, 90),
+  forme: () => ajoute("forme", {}, 700, 110, { libre: true, g: { rot: -3, bords: { haut: { type: "main", amp: 18, n: 7, graine: 11 }, bas: { type: "main", amp: 22, n: 6, graine: 4 } } }, c: { bg: "#9781ff" } }),
+  ligne: () => ajoute("ligne", { pts: [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]], couleur: "#9781ff", ep: 4, tremble: 3, graine: 5 }, 640, 90, { libre: true }),
 };
 
 /* ---------- le panneau ---------- */
 function lire(chemin) {
-  const [ou, k, k2, k3] = chemin.split(".");
-  const a = ajout(), base = ou === "g" ? geo() : ou === "c" ? (item() || {}).c || {} : ou === "a" ? (a ? a.data : {}) : {};
-  if (ou === "b") { const b = (geo().bords || {})[cote] || {}; return b[k]; }
-  return k3 ? ((base[k] || {})[k2] || {})[k3] : k2 ? (base[k] || {})[k2] : base[k];
+  const [ou, k] = chemin.split("."), a = ajout();
+  if (ou === "b") return ((geo().bords || {})[cote] || {})[k];
+  return (ou === "g" ? geo() : ou === "c" ? (item() || {}).c || {} : a ? a.data : {})[k];
 }
 function ecrire(chemin, v) {
   const [ou, k] = chemin.split(".");
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
-  if (ou === "b") { const g = geo(true); g.bords = g.bords || {}; const b = g.bords[cote] = g.bords[cote] || {}; if (v === undefined) delete b[k]; else b[k] = v; if (k === "type" && v === "libre" && !(b.pts && b.pts.length)) b.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]]; return; }
+  if (ou === "b") {
+    const g = geo(true); g.bords = g.bords || {}; const b = g.bords[cote] = g.bords[cote] || {};
+    if (v === undefined) delete b[k]; else b[k] = v;
+    if (k === "type" && v === "libre" && !(b.pts && b.pts.length)) b.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
+    return;
+  }
   const cible = ou === "g" ? geo(true) : ou === "c" ? item(true).c : ajout().data;
   if (v === undefined) delete cible[k]; else cible[k] = v;
 }
@@ -468,45 +543,49 @@ function rang(label, corps) { return `<div class="rang"><label>${label}</label><
 const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}">` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : "")); };
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><div class="pastilles">${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine" style="background:none;border-style:dashed"></i></div>`);
 const choix = (label, k, opts) => rang(label, `<select data-k="${k}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
+const coche = (attr, texte) => `<div class="rang seul"><label><input type="checkbox" ${attr}> ${texte}</label></div>`;
+let perdus = [], masques = [];
 function peint() {
-  etat();
+  etat(); signature = "";
   if (!doc) { panneau.innerHTML = ""; return; }
-  const e = sel && trouve(sel), a = ajout();
+  const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone";
   const outils = `<h2>Ajouter dans la page</h2><div class="bloc"><div class="outils trois">
     <button data-n="texte">Texte</button><button data-n="bouton">Bouton</button><button data-n="image">Image</button>
     <button data-n="forme">Bande</button><button data-n="ligne" style="grid-column:span 2">Ligne tordue</button></div></div>`;
-  const perdus = Object.keys(P.el).filter(s => !/^mep-a/.test(s) && !trouve(s));
-  const alerte = perdus.length ? `<h2>Réglages perdus</h2><div class="bloc"><p>${perdus.length} réglage(s) ne retrouvent plus leur élément (la page a changé).</p><button data-act="oublier">Les retirer</button></div>` : "";
+  masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
+  perdus = Object.keys(P.el).filter(s => !estAjout(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
+  const caches = masques.length ? `<h2>Masqués sur ${ou}</h2><div class="bloc"><div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'élément et le faire réapparaître.</p></div>` : "";
+  const alerte = perdus.length ? `<h2>Réglages perdus</h2><div class="bloc"><p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'élément choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}</div>` : "";
   if (!e) {
-    panneau.innerHTML = `<h2>Mode d'emploi</h2><div class="bloc"><p>Cliquer sur un élément de la page pour le choisir, le glisser pour le déplacer.</p><p>Double-clic sur un texte pour le réécrire.</p><p>Poignées blanches : taille. Poignée ronde : rotation. Flèches du clavier : déplacer finement.</p><p>« Zone parente » remonte vers la section entière, pour en tordre les bords.</p></div>` + outils + alerte;
+    panneau.innerHTML = `<h2>Mode d'emploi</h2><div class="bloc"><p>Cliquer sur un élément de la page pour le choisir, le glisser pour le déplacer.</p><p>Double-clic sur un texte pour le réécrire.</p><p>Poignées blanches : taille. Poignée ronde : rotation. Flèches du clavier : déplacer finement.</p><p>« Zone parente » remonte vers la section entière, pour en tordre les bords.</p></div>` + outils + caches + alerte;
     branchePanneau(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, fil = [];
-  for (let x = e; x && x !== doc.documentElement; x = x.parentElement) fil.unshift(x);
+  for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) fil.unshift(x);
   const estImg = e.tagName === "IMG" || (a && a.type === "image"), estLien = e.tagName === "A" || (a && a.type === "bouton");
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
-  const bords = geo().bords || {}, b = bords[cote] || {}, ou = appareil === "d" ? "ordinateur" : "téléphone";
+  const bords = geo().bords || {}, b = bords[cote] || {};
   let h = `<h2>${esc(nomDe(e))} · ${ou}</h2><div class="bloc">
     <div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>
-    <div class="outils"><button data-act="parent">Zone parente</button><button data-act="zero">Remettre d'origine</button>
-    ${a ? `<button data-act="suppr">Supprimer</button><button data-act="double">Dupliquer</button>` : ""}</div>
-    <div class="rang" style="grid-template-columns:1fr"><label><input type="checkbox" data-k="g.hide"> Masquer sur ${ou}</label></div>
-    <div class="rang" style="grid-template-columns:1fr"><label><input type="checkbox" data-act="partout" ${it.partout ? "checked" : ""}> Valable sur toutes les pages (menu, pied de page…)</label></div></div>
+    <div class="outils">${a ? `<button data-act="suppr">Supprimer</button><button data-act="double">Dupliquer</button>` : `<button data-act="parent">Zone parente</button><button data-act="zero">Remettre d'origine</button>`}</div>
+    ${coche('data-k="g.hide"', "Masquer sur " + ou)}
+    ${a ? coche(`data-act="libre"${a.libre ? " checked" : ""}`, "Peut dépasser de sa section et passer par-dessus") : ""}
+    ${coche(`data-act="partout"${it.partout ? " checked" : ""}`, "Valable sur toutes les pages (menu, pied de page…)")}</div>
   <h2>Place et taille</h2><div class="bloc">
     ${num("Décalage →", "g.x", { u: "px" })}${num("Décalage ↓", "g.y", { u: "px" })}
     ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
     ${num("Rotation", "g.rot", { min: -45, max: 45, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.2, max: 3, pas: 0.01 })}
-    ${num("Devant / derrière", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex })}${num("Espace au-dessus", "g.mt", { u: "px", ph: parseInt(cs.marginTop) })}
+    ${num("Devant / derrière", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex })}${a ? "" : num("Espace au-dessus", "g.mt", { u: "px", ph: parseInt(cs.marginTop) || 0 })}
     ${num("Marge intérieure", "g.pad", { u: "px" })}</div>
   <h2>Bords tordus</h2><div class="bloc">
     <div class="cotes">${COTES.map(c => `<button data-cote="${c}" class="${c === cote ? "on" : ""} ${bords[c] && bords[c].type && bords[c].type !== "droit" ? "plein" : ""}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
-    ${b.type ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
+    ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
     ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
     ${b.type === "main" ? `<button data-act="graine">Autre tracé au hasard</button>` : ""}
     ${b.type === "libre" ? `<button data-act="point">Ajouter un point</button><p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}</div>`;
   if (a && a.type === "ligne") h += `<h2>Ligne</h2><div class="bloc">${couleur("Couleur", "a.couleur")}${num("Épaisseur", "a.ep", { min: 1, max: 40 })}${num("Tremblé", "a.tremble", { min: 0, max: 20, pas: 0.5 })}${num("Pointillés", "a.tirets", { min: 0, max: 40 })}
-    <div class="rang" style="grid-template-columns:1fr"><label><input type="checkbox" data-k="a.courbe"> Arrondir les angles</label></div>
+    ${coche('data-k="a.courbe"', "Arrondir les angles")}
     <div class="outils"><button data-act="pointLigne">Ajouter un point</button><button data-act="graineLigne">Autre tremblé</button></div></div>`;
   if (estImg) h += `<h2>Image</h2><div class="bloc"><button data-act="photo">Changer l'image…</button>
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre"], ["contain", "Entière dans le cadre"]])}
@@ -517,67 +596,86 @@ function peint() {
     ${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p])))}
     ${choix("Graisse", "c.gras", [["", "D'origine"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["600", "Demi-gras"], ["700", "Gras"]])}
     ${choix("Alignement", "c.align", [["", "D'origine"], ["left", "Gauche"], ["center", "Centre"], ["right", "Droite"]])}</div>`;
-  h += `<h2>Fond</h2><div class="bloc">${couleur("Couleur de fond", "c.bg")}${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}${num("Coins arrondis", "c.rayon", { u: "px" })}</div>` + outils + alerte;
+  h += `<h2>Fond</h2><div class="bloc">${couleur("Couleur de fond", "c.bg")}${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}${num("Coins arrondis", "c.rayon", { u: "px" })}</div>` + outils + caches + alerte;
   const haut = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = haut;
   branchePanneau(); champs();
 }
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le panneau
+  const defaut = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50 };
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i.tagName === "I" || i === document.activeElement) return;
     const v = lire(i.dataset.k);
     if (i.type === "checkbox") i.checked = !!v;
     else if (i.type === "color") i.value = /^#[0-9a-f]{6}$/i.test(v || "") ? v : "#9781ff";
-    else if (i.type === "range") i.value = v == null ? (i.dataset.k === "g.sc" || i.dataset.k === "c.op" ? 1 : i.dataset.k === "c.posx" || i.dataset.k === "c.posy" ? 50 : 0) : v;
+    else if (i.type === "range") i.value = v == null ? defaut[i.dataset.k] || 0 : v;
     else i.value = v == null ? "" : v;
   });
 }
 function branchePanneau() {
   panneau.querySelectorAll("[data-k]").forEach(i => {
-    const k = i.dataset.k, refaire = k === "b.type";
+    const k = i.dataset.k;
     if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
     const pose = () => { ecrire(k, i.type === "checkbox" ? i.checked || undefined : i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.value); rendu(); };
     i.oninput = () => { pose(); const j = panneau.querySelector(`[data-k="${k}"]:not([type=${i.type}])`); if (j && j.tagName !== "I") j.value = i.value; };
-    i.onchange = () => { pose(); valide(); if (refaire) peint(); };
+    i.onchange = () => { pose(); valide(); if (k === "b.type" || k === "g.hide") peint(); };
   });
   panneau.querySelectorAll("[data-n]:not([data-k])").forEach(b => b.onclick = () => NOUVEAUX[b.dataset.n]());
-  panneau.querySelectorAll("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement; x = x.parentElement) f.unshift(x); choisit(f[+b.dataset.fil]); });
+  panneau.querySelectorAll("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) f.unshift(x); choisit(f[+b.dataset.fil]); });
   panneau.querySelectorAll("[data-cote]").forEach(b => b.onclick = () => { cote = b.dataset.cote; peint(); });
+  panneau.querySelectorAll("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; cote = "haut"; peint(); });
+  panneau.querySelectorAll("[data-oublie]").forEach(b => b.onclick = () => { delete P.el[perdus[+b.dataset.oublie]]; valide(); peint(); });
+  panneau.querySelectorAll("[data-rattache]").forEach(b => b.onclick = () => {   // les réglages perdus passent à l'élément choisi
+    const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);
+    if (!it || !e) return;
+    delete P.el[vieux]; delete P.el[sel]; rendu();          // l'élément retrouve d'abord son état d'origine, pour le mesurer
+    drapeaux(it, e); P.el[sel] = it; rendu(); valide(); peint();
+  });
   const actes = {
     parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
-    zero: () => { const a = ajout(); if (a) return; delete P.el[sel]; rendu(); valide(); peint(); },
+    zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
     suppr: retireAjout,
-    double: () => { const a = ajout(), id = "a" + Date.now().toString(36), s = `mep-a[data-id="${id}"]`; P.aj.push(Object.assign(JSON.parse(JSON.stringify(a)), { id })); P.el[s] = JSON.parse(JSON.stringify(P.el[sel])); ["d", "m"].forEach(q => { P.el[s][q].x = (P.el[s][q].x || 0) + 30; P.el[s][q].y = (P.el[s][q].y || 0) + 30; }); sel = s; rendu(); valide(); peint(); },
+    double: () => { const a = ajout(), id = nouvelId(), s = `mep-a[data-id="${id}"]`; P.aj.push(Object.assign(copie(a), { id })); P.el[s] = copie(P.el[sel]); ["d", "m"].forEach(q => { P.el[s][q].x = (P.el[s][q].x || 0) + 30; P.el[s][q].y = (P.el[s][q].y || 0) + 30; }); sel = s; rendu(); valide(); peint(); },
     partout: ev => { const it = item(true), a = ajout(); if (ev.target.checked) { it.partout = true; if (a) a.partout = true; } else { delete it.partout; if (a) delete a.partout; } valide(); },
+    libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
+      const a = ajout(), it = item(true);
+      if (ev.target.checked) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
+      else { a.dans = it[appareil].ancre || a.dans; delete a.libre; delete it.d.ancre; delete it.m.ancre; }
+      rendu(); valide(); peint();
+    },
     graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },
     point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
-    pointLigne: () => { const p = ajout().data.pts; let m = -1, k = 1; for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d > m) { m = d; k = i; } } p.splice(k, 0, [(p[k][0] + p[k - 1][0]) / 2, (p[k][1] + p[k - 1][1]) / 2 + 12]); rendu(); valide(); },
+    pointLigne: () => { const p = ajout().data.pts; let m = -1, k = 1; for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d > m) { m = d; k = i; } } p.splice(k, 0, [+((p[k][0] + p[k - 1][0]) / 2).toFixed(1), +((p[k][1] + p[k - 1][1]) / 2 + 12).toFixed(1)]); rendu(); valide(); },
     graineLigne: () => { ajout().data.graine = 1 + Math.floor(Math.random() * 9999); rendu(); valide(); },
     photo: () => choisirPhoto(src => { const a = ajout(); if (a) a.data.src = src; else item(true).c.src = src; rendu(); valide(); }),
-    oublier: () => { Object.keys(P.el).forEach(s => { if (!/^mep-a/.test(s) && !trouve(s)) delete P.el[s]; }); valide(); peint(); },
   };
   panneau.querySelectorAll("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => actes[b.dataset.act](ev));
 }
 
 /* ---------- photos ---------- */
+async function reduit(f) {            // une photo de l'ordinateur, ramenée à 1800 px au plus
+  let img;
+  try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) { img = await createImageBitmap(f); }
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.86);
+}
 function choisirPhoto(suite) {
   const vignettes = site.photos.filter(n => /-500\.webp$/.test(n)), autres = site.photos.filter(n => !/-(500|900|1800)\.webp$/.test(n));
-  dlg.innerHTML = `<h3>Choisir une image</h3><div class="photos">${vignettes.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n.replace("-500.", "-1800."))}">`).join("")}${autres.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n)}">`).join("")}</div>
+  dlg.innerHTML = `<h3>Choisir une image</h3><div class="photos">${autres.map(n => `<img loading="lazy" src="${imports[n] || "../photos/" + esc(n)}" data-src="../photos/${esc(n)}">`).join("")}${vignettes.map(n => `<img loading="lazy" src="../photos/${esc(n)}" data-src="../photos/${esc(n.replace("-500.", "-1800."))}">`).join("")}</div>
     <div class="pied"><label class="petit" style="margin-right:auto">Importer depuis l'ordinateur : <input type="file" accept="image/*"></label><button data-x>Fermer</button></div>`;
-  dlg.querySelectorAll(".photos img").forEach(i => i.onclick = () => { dlg.close(); suite(i.dataset.src); });
-  $("[data-x]", dlg).onclick = () => dlg.close();
+  dlg.querySelectorAll(".photos img").forEach(i => i.onclick = () => { fermeDlg(); suite(i.dataset.src); });
+  $("[data-x]", dlg).onclick = fermeDlg;
   $("input[type=file]", dlg).onchange = async ev => {
     const f = ev.target.files[0]; if (!f) return;
     if (!jeton) { alert("Pour importer une image, il faut d'abord relier l'appli au site (bouton ⚙)."); return; }
     try {
-      const img = await createImageBitmap(f), k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      const url = c.toDataURL("image/jpeg", 0.86), nom = "ajout-" + f.name.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase().slice(0, 40) + "-" + Date.now().toString(36) + ".jpg";
+      const url = await reduit(f), nom = "ajout-" + f.name.replace(/\.[^.]+$/, "").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase().slice(0, 40) + "-" + Date.now().toString(36) + ".jpg";
       etat("Envoi de l'image…");
       await gh("/contents/photos/" + nom, { method: "PUT", body: JSON.stringify({ message: "Image ajoutée depuis l'éditeur", content: url.split(",")[1], branch: site.branche }) });
-      imports[nom] = url; site.photos.push(nom); dlg.close(); suite("../photos/" + nom); etat();
+      imports[nom] = url; site.photos.push(nom); fermeDlg(); suite("../photos/" + nom); etat();
     } catch (e) { alert("L'image n'a pas pu être envoyée : " + e.message); etat(); }
   };
-  dlg.showModal();
+  ouvreDlg();
 }
 
 /* ---------- enregistrer, publier ---------- */
@@ -585,12 +683,18 @@ const b64 = s => { const o = new TextEncoder().encode(s); let r = ""; for (let i
 const deb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
 async function gh(chemin, o) {
   const r = await fetch("https://api.github.com/repos/" + site.depot + chemin, Object.assign({}, o, { headers: { Authorization: "Bearer " + jeton, Accept: "application/vnd.github+json" }, cache: "no-store" }));
-  if (!r.ok) throw new Error(r.status === 401 ? "la clé n'est plus valable" : r.status === 403 || r.status === 404 ? "la clé n'a pas le droit d'écrire dans le site" : "erreur " + r.status);
+  if (!r.ok) throw new Error(r.status === 401 ? "la clé n'est plus valable" : r.status === 403 || r.status === 404 ? "la clé n'a pas le droit d'écrire dans le site" : r.status === 409 ? "le fichier vient de changer, réessayer" : "erreur " + r.status);
   return r.json();
 }
-async function distant() { const j = await gh("/contents/mise-en-page.json?ref=" + site.branche); const d = JSON.parse(deb64(j.content)); d.pages = d.pages || {}; return { sha: j.sha, d }; }
+async function distant() {
+  let j = await gh("/contents/mise-en-page.json?ref=" + site.branche);
+  const sha = j.sha;
+  if (!j.content) j = await gh("/git/blobs/" + sha);   // au-delà d'1 Mo, GitHub donne le contenu à part
+  const d = JSON.parse(deb64(j.content)); d.pages = d.pages || {};
+  return { sha, d };
+}
 async function enregistre() {
-  finTexte(); range();
+  finTexte(); if (doc) range();
   if (!sales.size) { etat("Tout est déjà enregistré"); return true; }
   if (!jeton) { relier(true); return false; }
   try {
@@ -611,15 +715,15 @@ function relier(pourEnregistrer) {
     <li>« Generate token », copier la clé (elle commence par github_pat_) et la coller ici.</li></ol>
     <input type="password" placeholder="github_pat_…" value="${esc(jeton)}" autocomplete="off">
     <div class="pied">${pourEnregistrer ? `<button data-f style="margin-right:auto">Plutôt télécharger le fichier</button>` : ""}${jeton ? `<button data-o>Oublier la clé</button>` : ""}<button data-x>Annuler</button><button class="fort" data-ok>Relier</button></div>`;
-  $("[data-x]", dlg).onclick = () => dlg.close();
-  if ($("[data-o]", dlg)) $("[data-o]", dlg).onclick = () => { jeton = ""; localStorage.removeItem(JETON); dlg.close(); };
-  if ($("[data-f]", dlg)) $("[data-f]", dlg).onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type: "application/json" })); a.download = "mise-en-page.json"; a.click(); dlg.close(); };
+  $("[data-x]", dlg).onclick = fermeDlg;
+  if ($("[data-o]", dlg)) $("[data-o]", dlg).onclick = () => { jeton = ""; localStorage.removeItem(JETON); fermeDlg(); };
+  if ($("[data-f]", dlg)) $("[data-f]", dlg).onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type: "application/json" })); a.download = "mise-en-page.json"; document.body.appendChild(a); a.click(); a.remove(); fermeDlg(); };
   $("[data-ok]", dlg).onclick = async () => {
     const v = $("input", dlg).value.trim(), ancien = jeton; jeton = v;
-    try { await distant(); localStorage.setItem(JETON, v); dlg.close(); if (pourEnregistrer) enregistre(); else etat("Appli reliée au site"); }
+    try { await distant(); localStorage.setItem(JETON, v); fermeDlg(); if (pourEnregistrer) enregistre(); else etat("Appli reliée au site"); }
     catch (e) { jeton = ancien; alert("Cette clé ne marche pas : " + e.message + "."); }
   };
-  dlg.showModal();
+  ouvreDlg();
 }
 async function publie() {
   if (!jeton) { relier(false); return; }
@@ -642,20 +746,22 @@ function listes() {
 }
 function groupe(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 async function demarre() {
-  site = await (await fetch("site.json", { cache: "no-store" })).json();
-  store = await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
+  try {
+    site = await (await fetch("site.json", { cache: "no-store" })).json();
+    store = await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
+  } catch (e) { $("#etat").textContent = "L'éditeur n'a pas pu se charger : vérifier la connexion, puis recharger."; return; }
   if (jeton) try { store = (await distant()).d; } catch (e) {}
   try { const b = JSON.parse(localStorage.getItem(BROUILLON) || "{}"); for (const k in b) { if (b[k]) store.pages[k] = b[k]; else delete store.pages[k]; sales.add(k); } } catch (e) {}
   const q = new URLSearchParams(location.search);
   version = q.get("version") || localStorage.getItem("mep-version") || site.public; if (!site.versions.some(v => v.nom === version)) version = site.public;
   page = q.get("page") || "index.html";
   listes(); taille(); ouvre();
-  $("#version").onchange = e => { range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
-  $("#page").onchange = e => { range(); page = e.target.value; ouvre(); };
-  groupe("#appareil", v => { appareil = v; taille(); setTimeout(peint, 60); });
-  groupe("#mode", v => { finTexte(); mode = v; if (doc) doc.documentElement.classList.toggle("mep-edit", v === "edit"); peint(); });
+  $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
+  $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
+  groupe("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
+  groupe("#mode", v => { finTexte(); mode = v; survol = null; if (doc) doc.documentElement.classList.toggle("mep-edit", v === "edit"); peint(); });
   $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
   $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false);
-  window.addEventListener("beforeunload", () => { finTexte(); range(); });
+  window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
 }
 demarre();

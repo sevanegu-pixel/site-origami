@@ -13,3 +13,5 @@
 - Les éléments sont repérés par leur place dans la page (sélecteurs CSS). Quand on modifie un gabarit, garder autant que possible l'ordre et les premières classes des éléments déjà réglés, sinon leurs réglages apparaissent dans l'appli comme « Réglages perdus ».
 - Un texte réécrit dans l'appli passe devant celui de `content.py` : pour le changer ensuite, le faire dans l'appli ou retirer son entrée de `mise-en-page.json`.
 - « Publier » dans l'appli fait la même chose que `./publier.sh`.
+- Les ajouts qui « peuvent dépasser » (bandes, lignes tordues) vivent dans un calque de la page (`<mep-c>`) et sont calés sur leur section par `editeur/applique.js` : ils passent par-dessus les sections voisines sans être coupés.
+- L'appli Mac (`appli-mac/`) est une fenêtre native autour de cet éditeur en ligne : l'éditeur se met à jour sans refabriquer l'appli. Un push qui touche `appli-mac/` la refabrique et l'essaie sur un Mac de GitHub (workflow « Appli Mac ») ; elle sort en zip et en image disque dans un brouillon de version du dépôt.

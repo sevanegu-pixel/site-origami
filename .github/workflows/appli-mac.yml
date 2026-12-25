@@ -29,11 +29,20 @@ jobs:
         run: |
           set -o pipefail
           python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
-          (cd "$RUNNER_TEMP/site" && exec python3 -m http.server 8765 > /dev/null 2>&1) &
-          sleep 2
-          ATELIER_ADRESSE="http://localhost:8765/apercu/editeur/" ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
+          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
+          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
             "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
+      # Le même essai avec l'éditeur en ligne, à la vraie adresse de l'appli. Pour information :
+      # il ne peut réussir qu'une fois cet éditeur publié sur main.
+      - name: Essayer l'appli avec l'éditeur en ligne
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
+            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai-en-ligne.log"
       - name: Zip et image disque
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           cd "$RUNNER_TEMP/build"
@@ -52,6 +61,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           FICHIERS=""
-          for f in Origami-Atelier.dmg Origami-Atelier.zip essai.png essai.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai.png essai.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
           gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS

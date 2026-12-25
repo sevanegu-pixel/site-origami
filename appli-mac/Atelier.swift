@@ -19,14 +19,24 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     let env = ProcessInfo.processInfo.environment
     var telechargements: [ObjectIdentifier: URL] = [:]
     var essaiFait = false
+    var tentatives = 0
+    let debut = Date()
 
-    // Pour les essais : ATELIER_ADRESSE change l'adresse ouverte ; ATELIER_ESSAI=<image.png> lance
-    // le script ATELIER_ESSAI_JS dans l'éditeur, photographie la fenêtre et quitte.
+    // Pour les essais : ATELIER_ADRESSE change l'adresse ouverte ; ATELIER_DOSSIER=<site fabriqué> sert ce dossier
+    // à l'adresse atelier://site/ sans passer par le réseau ; ATELIER_ESSAI=<image.png> lance le script
+    // ATELIER_ESSAI_JS dans l'éditeur, photographie la fenêtre et quitte.
     var depart: URL {
         if let a = env["ATELIER_ADRESSE"], let u = URL(string: a) { return u }
         return ADRESSE
     }
     var enEssai: Bool { env["ATELIER_ESSAI"] != nil }
+    func trace(_ texte: String) {
+        if enEssai { print(String(format: "ESSAI %5.1f s : ", Date().timeIntervalSince(debut)) + texte) }
+    }
+    func charge() {
+        tentatives += 1
+        web.load(URLRequest(url: depart, cachePolicy: .useProtocolCachePolicy, timeoutInterval: enEssai ? 25 : 60))
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
         menus()
@@ -36,6 +46,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let espion = "window.__erreurs=[];window.addEventListener('error',function(e){__erreurs.push(String(e.message)+' @'+e.filename+':'+e.lineno)});window.addEventListener('unhandledrejection',function(e){__erreurs.push('rejet : '+e.reason)});"
             c.userContentController.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        if let d = env["ATELIER_DOSSIER"] { c.setURLSchemeHandler(Dossier(d), forURLScheme: "atelier") }
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900), configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -70,9 +81,10 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         }
         fenetre.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        web.load(URLRequest(url: depart))
+        charge()
         if enEssai {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 120) { print("ESSAI : trop long, abandon"); exit(2) }
+            trace("ouverture de \(depart.absoluteString)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 170) { print("ESSAI : trop long, abandon"); exit(2) }
         }
     }
 
@@ -109,8 +121,8 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         ligne(f, "Fermer la fenêtre", #selector(NSWindow.performClose(_:)), "w")
 
         let e = sousMenu("Édition")
-        ligne(e, "Annuler", Selector(("undo:")), "z")
-        ligne(e, "Rétablir", Selector(("redo:")), "z", [.command, .shift])
+        ligne(e, "Annuler", #selector(annuler(_:)), "z", moi: true)
+        ligne(e, "Rétablir", #selector(retablir(_:)), "z", [.command, .shift], moi: true)
         e.addItem(.separator())
         ligne(e, "Couper", #selector(NSText.cut(_:)), "x")
         ligne(e, "Copier", #selector(NSText.copy(_:)), "c")
@@ -137,9 +149,19 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }
     @objc func enregistrer(_ s: Any?) { js("if(window.enregistre)void enregistre()") }
     @objc func publier(_ s: Any?) { js("if(window.publie)void publie()") }
-    @objc func accueil(_ s: Any?) { web.load(URLRequest(url: depart)) }
+    @objc func accueil(_ s: Any?) { charge() }
     @objc func recharger(_ s: Any?) {
-        if let u = web.url, u.host != nil { web.reload() } else { web.load(URLRequest(url: depart)) }
+        if let u = web.url, u.host != nil { web.reload() } else { charge() }
+    }
+    // Annuler et Rétablir : dans la page, c'est l'éditeur qui sait quoi défaire ; ailleurs (une question de l'appli), le champ de texte.
+    @objc func annuler(_ s: Any?) { defaire("undo:", "annuler") }
+    @objc func retablir(_ s: Any?) { defaire("redo:", "retablir") }
+    func defaire(_ action: String, _ quoi: String) {
+        if let v = NSApp.keyWindow?.firstResponder as? NSView, v.isDescendant(of: web) {
+            js("if(window.atelier)atelier.\(quoi)()")
+        } else {
+            NSApp.sendAction(Selector((action)), to: nil, from: self)
+        }
     }
     @objc func zoomNormal(_ s: Any?) { zoom(1) }
     @objc func zoomPlus(_ s: Any?) { zoom(web.pageZoom + 0.1) }
@@ -184,13 +206,21 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { echec(error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { echec(error) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { trace("la page s'est arrêtée, rechargement"); webView.reload() }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { trace("demande de \(webView.url?.absoluteString ?? "?")") }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { trace("renvoi vers \(webView.url?.absoluteString ?? "?")") }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { trace("réponse de \(webView.url?.absoluteString ?? "?")") }
 
     func echec(_ erreur: Error) {
         let n = erreur as NSError
         if n.domain == NSURLErrorDomain && n.code == NSURLErrorCancelled { return }
         if n.domain == "WebKitErrorDomain" && (n.code == 102 || n.code == 204) { return }   // navigation reprise par l'appli (téléchargement, lien externe)
-        if enEssai { print("ESSAI : la page ne s'ouvre pas : \(n.domain) \(n.code) \(n.localizedDescription)"); exit(3) }
+        if enEssai {
+            trace("la page ne s'ouvre pas (tentative \(tentatives)) : \(n.domain) \(n.code) \(n.localizedDescription)")
+            if tentatives >= 3 { exit(3) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.charge() }
+            return
+        }
         let texte = n.localizedDescription.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
         let html = """
         <!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0a10;color:#eceaf6;font:15px -apple-system,sans-serif;text-align:center">
@@ -211,16 +241,16 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             switch resultat {
             case .success(let v):
                 bon = true
-                print("ESSAI : \(v)")
+                self.trace("réussi : \(v)")
             case .failure(let e):
-                print("ESSAI : le script a échoué : \(e)")
+                self.trace("le script a échoué : \(e)")
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 webView.takeSnapshot(with: nil) { image, _ in
                     if let t = image?.tiffRepresentation, let b = NSBitmapImageRep(data: t), let png = b.representation(using: .png, properties: [:]) {
                         try? png.write(to: URL(fileURLWithPath: sortie))
                     } else {
-                        print("ESSAI : pas de photo de la fenêtre")
+                        self.trace("pas de photo de la fenêtre")
                     }
                     exit(bon ? 0 : 4)
                 }
@@ -235,7 +265,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        if enEssai { print("ESSAI : alerte : \(message)"); completionHandler(); return }
+        if enEssai { trace("alerte : \(message)"); completionHandler(); return }
         let a = NSAlert()
         a.messageText = NOM
         a.informativeText = message
@@ -244,7 +274,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        if enEssai { print("ESSAI : question : \(message)"); completionHandler(false); return }
+        if enEssai { trace("question : \(message)"); completionHandler(false); return }
         let a = NSAlert()
         a.messageText = NOM
         a.informativeText = message
@@ -301,6 +331,40 @@ extension Atelier: WKDownloadDelegate {
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         telechargements.removeValue(forKey: ObjectIdentifier(download))
     }
+}
+
+// Pour les essais : sert le dossier du site fabriqué à l'adresse atelier://site/, sans passer par le réseau.
+final class Dossier: NSObject, WKURLSchemeHandler {
+    let racine: String
+    let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
+                 "json": "application/json; charset=utf-8", "webmanifest": "application/manifest+json", "svg": "image/svg+xml",
+                 "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif",
+                 "ico": "image/x-icon", "woff2": "font/woff2", "mp4": "video/mp4", "pdf": "application/pdf"]
+
+    init(_ chemin: String) { racine = URL(fileURLWithPath: chemin).standardizedFileURL.path }
+
+    func webView(_ webView: WKWebView, start tache: WKURLSchemeTask) {
+        guard let u = tache.request.url else { tache.didFailWithError(URLError(.badURL)); return }
+        var chemin = u.path
+        if chemin.hasSuffix("/") { chemin.removeLast() }
+        if chemin.isEmpty || u.hasDirectoryPath { chemin += "/index.html" }
+        let fichier = URL(fileURLWithPath: racine + chemin).standardizedFileURL
+        var code = 200
+        var type = types[fichier.pathExtension.lowercased()] ?? "application/octet-stream"
+        var donnees = Data("introuvable".utf8)
+        if fichier.path.hasPrefix(racine + "/"), let d = try? Data(contentsOf: fichier) {
+            donnees = d
+        } else {
+            code = 404
+            type = "text/plain; charset=utf-8"
+        }
+        let entetes = ["Content-Type": type, "Content-Length": String(donnees.count), "Cache-Control": "no-store"]
+        tache.didReceive(HTTPURLResponse(url: u, statusCode: code, httpVersion: "HTTP/1.1", headerFields: entetes)!)
+        tache.didReceive(donnees)
+        tache.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop tache: WKURLSchemeTask) {}
 }
 
 @main

@@ -4,6 +4,8 @@
 L'éditeur enregistre tout dans mise-en-page.json : pour chaque page d'une version, les réglages
 (« el », « aj ») et leur traduction prête à poser (« out » : CSS, textes, images, ajouts).
 La clé « <version>/* » vaut pour toutes les pages de la version (menu, pied de page…).
+Les ajouts (textes, boutons, images, bandes, lignes) sont des balises <mep-a>, posées par
+editeur/applique.js soit dans leur section, soit dans un calque <mep-c> par-dessus la page.
 Les éléments sont repérés par leur place dans la page : si un gabarit change, les réglages
 qui ne retrouvent plus leur élément sont listés dans l'éditeur (« Réglages perdus »).
 """
@@ -11,11 +13,12 @@ import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FICHIER = os.path.join(HERE, "mise-en-page.json")
-BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5}"
+BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5;visibility:hidden}"
             "mep-a>*{display:block;width:100%;height:100%;box-sizing:border-box}"
             "mep-a svg{overflow:visible}mep-a img{object-fit:cover}"
             "mep-a a{display:flex;align-items:center;justify-content:center;text-decoration:none!important;color:inherit!important;font:inherit}"
-            "[data-mep-hote]{position:relative}")
+            'mep-a[data-type="forme"],mep-a[data-type="ligne"]{pointer-events:none}'
+            "mep-c{position:absolute;left:0;top:0;width:100%;height:0;display:block;overflow-x:clip}")
 
 
 def charge():

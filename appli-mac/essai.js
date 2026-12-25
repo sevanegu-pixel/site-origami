@@ -44,13 +44,19 @@ verifie(/^polygon/.test(win.getComputedStyle(zone).clipPath), "le bord tordu s'a
 // 4. ajouter une ligne tordue, une bande, un bouton
 NOUVEAUX.ligne(); NOUVEAUX.forme(); NOUVEAUX.bouton();
 verifie(doc.querySelectorAll("mep-a").length === 3, "trois ajouts dans la page");
+const ligne = doc.querySelector('mep-a[data-type="ligne"]'), bouton = doc.querySelector('mep-a[data-type="bouton"]');
+verifie(ligne.parentElement.tagName === "MEP-C" && bouton.parentElement.tagName !== "MEP-C", "la ligne est dans le calque de la page, le bouton dans sa section");
+const ancre = trouve(P.el[selecteur(ligne)].d.ancre).getBoundingClientRect(), rl = ligne.getBoundingClientRect();
+verifie(Math.abs(rl.left - ancre.left - P.el[selecteur(ligne)].d.x) < 1.5 && Math.abs(rl.top - ancre.top - P.el[selecteur(ligne)].d.y) < 1.5, "la ligne est posée par rapport à sa section (" + [rl.left, ancre.left, rl.top, ancre.top].map(Math.round) + ")");
+verifie(win.getComputedStyle(ligne).visibility === "visible", "la ligne est visible");
 verifie(doc.querySelector('mep-a[data-type="ligne"] path').getBoundingClientRect().width > 300, "la ligne est dessinée");
 verifie(win.getComputedStyle(doc.querySelector('mep-a[data-type="forme"]')).backgroundColor === "rgb(151, 129, 255)", "la bande a sa couleur");
 
-// 5. annuler puis rétablir
+// 5. annuler puis rétablir, comme le font les menus de l'appli
 const avant = JSON.stringify(P);
-recule(pile, avenir); verifie(doc.querySelectorAll("mep-a").length === 2, "annuler retire le dernier ajout");
-recule(avenir, pile); verifie(JSON.stringify(P) === avant, "rétablir le remet");
+verifie(typeof window.enregistre === "function" && typeof window.publie === "function" && window.atelier, "les menus de l'appli trouvent l'éditeur");
+atelier.annuler(); verifie(doc.querySelectorAll("mep-a").length === 2, "annuler retire le dernier ajout");
+atelier.retablir(); verifie(JSON.stringify(P) === avant, "rétablir le remet");
 
 // 6. la fenêtre « Relier l'appli au site » s'ouvre et se ferme
 relier(false); verifie(dlg.hasAttribute("open"), "la fenêtre de réglage s'ouvre");
