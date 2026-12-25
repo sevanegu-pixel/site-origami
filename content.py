@@ -48,6 +48,7 @@ SHOWS = [
         "links": [("Fiche technique", "https://drive.google.com/file/d/1kvYrO9AMpVJjPqmvitutZMuZZi_xF3DZ/view?usp=sharing")],
         "gallery": ["4d47d3_110859d8bd9a4be3b6473e6fdfdaedb6~mv2.jpg", "4d47d3_9b1dd66c824c463398f0243d13a7f170~mv2.jpg", "4d47d3_7064c3185f7a4317acdd4545694f817f~mv2.jpg", "4d47d3_54aff8fd388b49e7b3c34faba9c975ea~mv2.jpg", "4d47d3_146138bea4f64625bd13dfad3911df64~mv2.jpg", "4d47d3_50c4a4d59f3f43b694def81ab4f8d6b5~mv2.jpg", "4d47d3_591a784ed1b7410a84979bfbbc689e99~mv2.jpg", "4d47d3_725768fd411544058942c7e32542ccdd~mv2.jpg"],
         "dates": [
+            ("2026-10-17", "17 octobre 2026", "Le bois de la Bâtie (GE)"),
             ("2026-05-17", "17 mai 2026", "Place de la Côte-d'Or – Anières (GE) – Première"),
             ("2025-08-30", "30–31 août 2025", "Sortie de résidence – Théâtre-Cirqule (GE)"),
             ("2025-04-26", "26 avril et 2 mai 2025", "Sortie de résidence – Festival L'Escalier (GE)"),
