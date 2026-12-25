@@ -10,7 +10,9 @@ permissions:
   contents: write
 jobs:
   fabrique:
-    runs-on: macos-latest
+    # Un Mac Intel de GitHub : le 25.12.2026, les Mac Apple Silicon (macos-latest) n'étaient pas disponibles (trois fabrications annulées
+    # faute de machine). L'appli est fabriquée pour les deux familles de Mac de toute façon (voir fabrique.sh), et l'essai porte sur WebKit.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
