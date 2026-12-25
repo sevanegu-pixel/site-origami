@@ -2,7 +2,7 @@
    ne paraît que s'il a un sens pour cet objet. Les cases portent data-k = le chemin du réglage
    (g. : place et taille de l'appareil · c. : allure · a. : contenu d'un ajout · b. : le bord tordu choisi). */
 "use strict";
-let perdus = [], masques = [], plage = null;
+let perdus = [], masques = [], plage = null, fondsVus = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
 const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t)$/;      // réglages qui changent la liste des cases
@@ -61,9 +61,45 @@ const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o 
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
 const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${texte}</button>`;
+/* Les rubriques : chaque groupe de réglages est rangé sous une icône, en tête du volet ; un clic sur l'icône, et seule sa rubrique
+   s'affiche dessous. L'icône « Tout » remet la liste entière, groupe après groupe (OPT.volet = "tout"). La rubrique choisie est
+   retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
+const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
+  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres"],
+  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
+const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
+  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", anim: "anim", survol: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
+const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
+const rubChoisie = {};
+let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
 function groupe(id, titre, corps, ouvert) {
-  const o = id in plisG ? plisG[id] : !!ouvert;
-  return `<section class="grp${o ? "" : " plie"}" data-g="${id}"><h2 data-plieg>${titre}</h2><div class="bloc">${corps}</div></section>`;
+  const r = rubriqueDe(id), o = r && OPT.volet !== "tout" ? true : id in plisG ? plisG[id] : !!ouvert;      // sous une icône, la rubrique montrée est dépliée
+  return `<section class="grp${o ? "" : " plie"}" data-g="${id}"${r ? ` data-r="${r}"` : ""}><h2 data-plieg>${titre}</h2><div class="bloc">${corps}</div></section>`;
+}
+function barreRubriques(h, contenu) { // les icônes des rubriques que ce volet contient (aucune barre s'il n'y en a qu'une)
+  const vues = RUBRIQUES.filter(r => h.includes(` data-r="${r[0]}"`));
+  if (vues.length < 2) return "";
+  return `<div class="rubriques">${vues.map(r => { const x = r[0] === "contenu" && contenu ? [r[0], contenu[0], contenu[1], contenu[1] + " : ce qui est propre à cet objet"] : r; return `<button data-rub="${x[0]}" title="${esc(x[3])}"><i>${esc(x[1])}</i><span>${esc(x[2])}</span></button>`; }).join("")}`
+    + `<button data-rub="tout" title="Tous les réglages à la suite, dans une seule liste à dérouler"><i>☰</i><span>Tout</span></button></div>`;
+}
+function rangeRubriques(haut) {       // ne montre que la rubrique choisie ; « haut » : on vient de changer de rubrique, elle se lit depuis son début
+  const barre = panneau.querySelector(".rubriques"), boutons = barre ? [...barre.querySelectorAll("[data-rub]")] : [], tout = OPT.volet === "tout";
+  panneau.classList.toggle("par-rubrique", boutons.length > 0 && !tout);
+  const dispo = boutons.map(b => b.dataset.rub).filter(r => r !== "tout");
+  if (enTexte && !ecrivait && dispo.includes("texte")) { avantEcrire = { g: genreVu, r: rubChoisie[genreVu] }; rubChoisie[genreVu] = "texte"; }      // on se met à écrire : la mise en forme du passage est sous « Texte »…
+  else if (!enTexte && avantEcrire) {      // … et, l'écriture finie, on retrouve la rubrique d'avant (sauf si on en a choisi une autre entre-temps)
+    if (avantEcrire.r) rubChoisie[avantEcrire.g] = avantEcrire.r; else delete rubChoisie[avantEcrire.g];
+    avantEcrire = null;
+  }
+  ecrivait = !!enTexte;
+  if (!boutons.length) return;
+  if (rubVoulue && dispo.includes(rubVoulue)) rubChoisie[genreVu] = rubVoulue;
+  rubVoulue = "";
+  let r = rubChoisie[genreVu];
+  if (!dispo.includes(r)) r = genreVu === "plusieurs" && dispo.includes("place") ? "place" : dispo.includes("contenu") ? "contenu" : /^(texte|lien|bouton)$/.test(genreVu) && dispo.includes("texte") ? "texte" : /^(forme|page)$/.test(genreVu) && dispo.includes("fond") ? "fond" : dispo[0];
+  boutons.forEach(b => { const oui = b.dataset.rub === (tout ? "tout" : r); b.classList.toggle("on", oui); b.setAttribute("aria-pressed", oui ? "true" : "false"); });
+  panneau.querySelectorAll(".grp[data-r]").forEach(s => { s.hidden = !tout && s.dataset.r !== r; });
+  if (haut) panneau.scrollTop = Math.min(panneau.scrollTop, barre.offsetTop);
 }
 function genre(e, a) {                // de quelle sorte d'objet s'agit-il ? (décide des groupes montrés)
   if (a) return a.type;
@@ -116,17 +152,21 @@ function peint() {
       <p><b>Taille et rotation</b> : les 8 poignées blanches, la poignée ronde. Le coin d'un texte grossit le texte.</p>
       <p><b>Écrire</b> : double-clic sur un texte.</p>
       <p><b>Zones</b> : une zone qui contient d'autres objets se choisit d'un clic, puis se glisse. Échap remonte à la zone qui contient l'objet.</p>
+      <p><b>Fonds</b> : une image de fond se choisit d'un clic et se recadre en la glissant. Quand une section ou une zone est choisie, ses fonds (image, vidéo) sont proposés en haut de ce volet.</p>
+      <p><b>Réglages</b> : les icônes en haut de ce volet rangent les réglages par rubrique ; « Tout » les montre à la suite.</p>
       <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("raccourcis", "Raccourcis clavier")}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
     branchePanneau(); brancheRegles(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") fil.unshift(x);      // le voile d'une fenêtre surgissante ne se choisit pas : c'est sa fenêtre qu'on règle
   const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
+  fondsVus = un && !a && !corps && /^(section|zone)$/.test(G) ? fondsDe(sectionDe(e)).filter(x => x !== e) : [];      // une section ou une zone est choisie : ses fonds (image, vidéo) s'atteignent d'ici
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const pages = pagesVersion();
   let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
-    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (a || S ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div>`;
+    ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière le contenu de cette section : un clic pour en choisir une et la régler"><span>Fond de la section</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
+    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (a || S ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div><!--rubriques-->`;
   if (n > 1) h += groupe("plusieurs", "Ranger ensemble", actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]])
     + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) + `<div class="outils">${bouton("grouper", "Grouper (⌘G)")}${bouton("degrouper", "Dégrouper")}</div><p class="petit">Les réglages ci-dessous s'appliquent à tous les objets choisis.</p>`, true);
   if (S && S.fen) h += groupesFen(e, it, g, ou);      // une fenêtre surgissante : sa place dans l'écran, ce qui l'ouvre et la ferme, son voile (fenetres.js)
@@ -157,12 +197,14 @@ function peint() {
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
     ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
+    ${!a && mediaDeFond(e) ? `<p class="petit">Image de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
       + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : groupe « Effets ». Forme et bords : « Bords tordus et forme ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}`, true);
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
+    ${!a && mediaDeFond(e) ? `<p class="petit">Vidéo de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}`, true);
   if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")}
     ${choixLienFen(a ? "a.href" : "c.href")}
     ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
@@ -234,7 +276,10 @@ function peint() {
   h += groupe("avance", "Avancé", `<div class="rang seul"><label>CSS libre pour cet objet</label></div><textarea data-k="c.css" rows="3" spellcheck="false" placeholder="letter-spacing: .2em; text-wrap: balance;"></textarea>
     <p class="petit">Pour Claude ou les curieux : n'importe quelle règle CSS, séparées par des points-virgules.</p><p class="petit repere" title="Le repère de cet objet dans la page">${esc(sel)}</p>`);
   h += `<datalist id="mep-pages">${pages.map(p => `<option value="${esc(p)}">`).join("")}${optionsLiensFen()}</datalist>` + caches + alerte;
-  const haut = panneau.scrollTop; panneau.innerHTML = h; panneau.scrollTop = haut;
+  const E = a && ELEMENTS[a.type];
+  h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : a && a.type === "ligne" ? ["〰", "Ligne"] : ["🔗", "Lien"]));
+  genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
+  const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
   branchePanneau(); champs();
 }
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
@@ -283,10 +328,21 @@ function branchePanneau() {
     };
     i.oninput = () => { if (sel === pour) pose(); }; i.onchange = () => { if (sel === pour) { pose(); valide(); } };
   });
-  q("[data-plieg]").forEach(t => t.onclick = () => { const s = t.parentElement; plisG[s.dataset.g] = s.classList.toggle("plie") === false; try { localStorage.setItem("mep-groupes", JSON.stringify(plisG)); } catch (e) {} });
+  q("[data-plieg]").forEach(t => t.onclick = () => {
+    const s = t.parentElement, ferme = s.classList.toggle("plie");
+    if (s.dataset.r && OPT.volet !== "tout") return;      // sous une icône : replié pour le moment seulement
+    plisG[s.dataset.g] = !ferme; try { localStorage.setItem("mep-groupes", JSON.stringify(plisG)); } catch (e) {}
+  });
+  q("[data-rub]").forEach(b => b.onclick = () => {      // une icône de rubrique : seule cette rubrique s'affiche ; « Tout » : la liste entière
+    const r = b.dataset.rub, etait = OPT.volet === "tout";
+    if (r === "tout") { if (!etait) { regleOption("volet", "tout"); peint(); } return; }
+    rubChoisie[genreVu] = r; avantEcrire = null;
+    if (etait) { regleOption("volet", ""); peint(); } else rangeRubriques(true);
+  });
   q("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") f.unshift(x); choisit(f[+b.dataset.fil], false, true); });
+  q("[data-fond]").forEach(b => b.onclick = () => { const x = fondsVus[+b.dataset.fond]; if (x && x.isConnected) { choisit(x, false, true); montre(x); } });
   q("[data-cote]").forEach(b => b.onclick = () => { cote = b.dataset.cote; peint(); });
-  q("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; sels = [sel]; cote = "haut"; plisG.affichage = true; peint(); });
+  q("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; sels = [sel]; cote = "haut"; plisG.affichage = true; rubVoulue = "plus"; peint(); });
   q("[data-oublie]").forEach(b => b.onclick = () => { delete P.el[perdus[+b.dataset.oublie]]; valide(); peint(); });
   q("[data-rattache]").forEach(b => b.onclick = () => {   // les réglages perdus passent à l'objet choisi
     const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);

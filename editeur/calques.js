@@ -2,8 +2,11 @@
    et le catalogue des objets à ajouter. */
 "use strict";
 const volet = $("#calques"), voletAjouter = $("#ajouter");
-let lignes = [], cles = new Map(), ajoutsPar = new Map(), dernierChoix = "", porte = null;
-const plis = new WeakMap();           // ce que la personne a ouvert ou fermé à la main
+let lignes = [], cles = new Map(), ajoutsPar = new Map(), dernierChoix = "", porte = null, deListe = false;
+/* Ce qui est déplié. Trois sources, dans cet ordre : « autos », ce que la sélection a ouvert (le chemin jusqu'à l'objet choisi sur la
+   page ; il se referme quand on choisit ailleurs) ; « plis », ce que la personne a ouvert ou fermé elle-même avec la flèche (cela reste) ;
+   sinon l'état de départ : les sections fermées, et dans une section ouverte ses zones principales dépliées. */
+let plis = new WeakMap(), autos = new WeakSet();
 
 function tetes() {                    // les grandes zones de la page, dans l'ordre : en-tête, sections, pied…
   const r = [];
@@ -26,10 +29,20 @@ function enfants(e) {                 // du dessus vers le fond : les ajouts, pu
   return r.concat(fonds);
 }
 function ouvert(e, niv) {
+  if (autos.has(e)) return true;
   if (plis.has(e)) return plis.get(e);
   if (e.parentElement && e.parentElement.tagName === "MEP-F") return e.getAttribute("data-id") === fenId;      // une fenêtre surgissante : dépliée quand elle est ouverte dans la page
-  if (niv === 0) return true;
   return niv === 1 && !estFond(e) && win.getComputedStyle(e).pointerEvents !== "none";
+}
+function cheminCalque(e) {            // les lignes à déplier pour voir celle d'un objet : sa section, puis les zones qui le contiennent
+  const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(((P.el[selecteur(e)] || {})[appareil] || {}).ancre || a.dans) : e.parentElement, r = [];
+  for (let p = a ? depuis && sectionDe(depuis) : depuis; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) r.push(p);
+  return r;
+}
+function replieTout() {               // tout refermer : il ne reste que la liste des sections
+  plis = new WeakMap(); autos = new WeakSet();
+  if (fenId) fensPage().forEach(x => { const e = trouve(cleSection(x)); if (e) plis.set(e, false); });      // la fenêtre surgissante ouverte dans la page se referme aussi dans la liste
+  peintCalques();
 }
 function icone(e, niv) {
   if (e === doc.body) return "▤";
@@ -50,7 +63,9 @@ function nomCalque(e, it, niv) {
   if (!estFeuille(e)) {
     const h = e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit
     const t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
+    const m = t ? null : [].find.call(e.querySelectorAll("img,video"), x => !x.closest("mep-a")), alt = m && m.tagName === "IMG" ? (m.getAttribute("alt") || "").replace(/\s+/g, " ").trim() : "";      // une zone sans texte : l'image ou la vidéo qu'elle montre
     if (t) n += " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t);
+    else if (m && !/^Fond/.test(n)) n += " · " + (m.tagName === "VIDEO" ? "vidéo" : "image") + (alt ? " " + (alt.length > 22 ? alt.slice(0, 22) + "…" : alt) : "");
     else if (c && !/^Fond/.test(n)) n += " (" + c + ")";
   }
   return n;
@@ -63,19 +78,26 @@ function peintCalques() {
     const s = cleAjout(a), n = trouve(s), anc = trouve(((P.el[s] || {})[appareil] || {}).ancre || a.dans), z = anc ? sectionDe(anc) : doc.body;
     if (n) { if (!ajoutsPar.has(z)) ajoutsPar.set(z, []); ajoutsPar.get(z).push(n); }
   });
-  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|");
+  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|"), autour = new Set();
+  choisis.forEach(e => cheminCalque(e).forEach(p => autour.add(p)));
   if (choix !== dernierChoix) {       // la sélection a changé : on ouvre le chemin jusqu'à elle
     dernierChoix = choix;
-    choisis.forEach(e => {
-      const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(((P.el[selecteur(e)] || {})[appareil] || {}).ancre || a.dans) : e.parentElement;
-      for (let p = a ? depuis && sectionDe(depuis) : depuis; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) plis.set(p, true);
-    });
+    if (!OPT.repli) autour.forEach(p => plis.set(p, true));      // sans le repli automatique : ce que la sélection ouvre reste ouvert
+    else if (autour.size || [...choisis].some(e => tetes().includes(e))) {      // rien de choisi, toute la page, ou une enveloppe qui n'a pas de ligne (<main>) : la liste reste comme elle est
+      /* Avec le repli : ce que la sélection précédente avait ouvert se referme, sauf quand le choix vient de la liste elle-même
+         (les lignes ne doivent pas bouger sous la souris) ; tous les objets d'une sélection multiple gardent leur chemin ouvert. */
+      const neufs = deListe ? autos : new WeakSet();
+      autour.forEach(p => neufs.add(p));
+      if (!deListe) choisis.forEach(e => { if (!plis.has(e)) neufs.add(e); });      // une zone choisie sur la page : on voit ce qu'elle contient
+      autos = neufs;
+    }
   }
-  lignes = []; let h = "";
+  lignes = []; let h = `<div class="outils-calques"><button data-replie-tout title="Referme toutes les sections et toutes les zones de la liste">⊟ Tout replier</button>`
+    + `<button data-repli class="${OPT.repli ? "on" : ""}" aria-pressed="${OPT.repli ? "true" : "false"}" title="${OPT.repli ? "Repli automatique : en marche. La liste suit la sélection : elle ouvre la section de l'objet choisi sur la page et referme celles qu'elle avait ouvertes. Ce qu'on ouvre soi-même avec la flèche reste ouvert. Un clic pour l'arrêter." : "Repli automatique : à l'arrêt. Tout ce qui s'ouvre reste ouvert. Un clic pour le remettre."}">Repli auto</button></div>`;
   const rang = (e, niv) => {
     const s = cles.get(e), it = s ? P.el[s] : null, cache = masquee(e), enf = enfants(e), o = enf.length > 0 && ouvert(e, niv), i = lignes.push(e) - 1;
-    h += `<div class="lg${choisis.has(e) ? " on" : ""}${cache ? " cache" : ""}${niv === 0 ? " tete" : ""}" data-i="${i}" data-o="${o ? 1 : 0}" style="--n:${niv}" draggable="true">`
-      + `<i class="plie"${enf.length ? " data-plie" : ""}>${enf.length ? (o ? "▾" : "▸") : ""}</i><span class="ic">${icone(e, niv)}</span><span class="lb">${esc(nomCalque(e, it, niv))}</span>`
+    h += `<div class="lg${choisis.has(e) ? " on" : ""}${cache ? " cache" : ""}${niv === 0 ? " tete" : ""}${!o && autour.has(e) ? " dedans" : ""}" data-i="${i}" data-o="${o ? 1 : 0}" style="--n:${niv}" draggable="true"${!o && autour.has(e) ? ' title="L\'objet choisi est dans cette zone repliée"' : ""}>`
+      + `<i class="plie"${enf.length ? ` data-plie title="${o ? "Replier" : "Déplier"} (avec la touche ⌥ : tout ce qu'il y a dedans aussi)"` : ""}>${enf.length ? (o ? "▾" : "▸") : ""}</i><span class="ic">${icone(e, niv)}</span><span class="lb">${esc(nomCalque(e, it, niv))}</span>`
       + (it && it.partout ? '<i class="marque" title="Sur toutes les pages">∞</i>' : "") + (it && it.grp ? '<i class="marque" title="Dans un groupe">⧉</i>' : "")
       + (e === doc.body ? "" : `<i class="ver${it && it.ver ? " oui" : ""}" data-ver title="${it && it.ver ? "Déverrouiller" : "Verrouiller"}">${it && it.ver ? "🔒" : "🔓"}</i><i class="oeil" data-oeil title="${cache ? "Afficher" : "Masquer"}">${cache ? "◌" : "●"}</i>`) + "</div>";
     if (o) enf.forEach(x => rang(x, niv + 1));
@@ -100,14 +122,26 @@ function montre(e) {                  // amène l'objet sous les yeux s'il est h
 }
 const ligneDe = ev => { const lg = ev.target.closest ? ev.target.closest(".lg") : null, e = lg ? lignes[+lg.dataset.i] : null; return e && e.isConnected ? { lg, e } : null; };
 volet.addEventListener("click", ev => {
+  if (ev.target.hasAttribute("data-replie-tout")) { replieTout(); return; }
+  if (ev.target.hasAttribute("data-repli")) {
+    regleOption("repli", OPT.repli ? 0 : 1); peintCalques();
+    dit(OPT.repli ? "Repli automatique : la liste suit la sélection et referme ce qu'elle avait ouvert" : "Repli automatique arrêté : tout ce qui s'ouvre reste ouvert", 3200); return;
+  }
   const x = ligneDe(ev); if (!x || ev.target.tagName === "INPUT") return;
-  if (ev.target.hasAttribute("data-plie")) { plis.set(x.e, x.lg.dataset.o !== "1"); peintCalques(); return; }
+  if (ev.target.hasAttribute("data-plie")) {      // la flèche : ouvrir ou fermer soi-même, et cela reste ; avec ⌥, toutes les zones qu'il y a dedans aussi
+    const o = x.lg.dataset.o !== "1", pose = e => { plis.set(e, o); if (!o) autos.delete(e); };
+    pose(x.e);
+    if (ev.altKey) { const tout = e => enfants(e).forEach(k => { if (enfants(k).length) { pose(k); tout(k); } }); tout(x.e); }
+    peintCalques(); return;
+  }
   const s = selecteur(x.e);
   if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else g.hide = true; rendu(); valide(); peint(); return; }
   if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;
-  if (plus || sels.length !== 1 || sel !== s) choisit(x.e, plus, true);      // déjà choisi : on ne redessine pas la liste (le double-clic doit retrouver sa ligne)
+  deListe = true;
+  try { if (plus || sels.length !== 1 || sel !== s) choisit(x.e, plus, true); }      // déjà choisi : on ne redessine pas la liste (le double-clic doit retrouver sa ligne)
+  finally { deListe = false; }
   montre(x.e);
 });
 volet.addEventListener("dblclick", ev => {       // double-clic sur le nom : renommer le calque
@@ -123,7 +157,8 @@ volet.addEventListener("mouseleave", () => { survol = null; });
 volet.addEventListener("contextmenu", ev => {
   const x = ligneDe(ev); if (!x || mode !== "edit") return;
   ev.preventDefault();
-  if (!sels.includes(selecteur(x.e))) choisit(x.e, false, true);
+  deListe = true;
+  try { if (!sels.includes(selecteur(x.e))) choisit(x.e, false, true); } finally { deListe = false; }
   menuObjet(ev.clientX, ev.clientY, []);
 });
 /* Glisser un calque : changer l'ordre des sections ou des objets voisins, mettre un ajout devant ou derrière un autre,
@@ -142,7 +177,8 @@ volet.addEventListener("drop", ev => {
   if (!e || !x || x.e === e) return;
   ev.preventDefault();
   const r = x.lg.getBoundingClientRect();
-  deplaceCalque(e, x.e, ev.clientY < r.top + r.height / 2);
+  deListe = true;
+  try { deplaceCalque(e, x.e, ev.clientY < r.top + r.height / 2); } finally { deListe = false; }
 });
 function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de « vers » dans la liste
   const s = selecteur(e), a = ajoutDe(s);
@@ -167,6 +203,15 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
 }
 
 /* ---------- le catalogue « Ajouter » ---------- */
+/* Chaque famille (Texte, Images, Formes…) se déplie d'un clic sur son titre ; celles qu'on a ouvertes le restent (OPT.familles). */
+const familleOuverte = t => !!(OPT.familles || {})[t];
+voletAjouter.addEventListener("click", ev => {
+  const t = ev.target.closest ? ev.target.closest("h2") : null, s = t && t.parentElement;
+  if (!s || !s.dataset.fam) return;
+  const o = Object.assign({}, OPT.familles);
+  if (s.classList.toggle("plie")) delete o[s.dataset.fam]; else o[s.dataset.fam] = 1;
+  regleOption("familles", o);
+});
 function peintAjouter() {
   const mini = { titre: '<b style="font:700 19px Georgia,serif">Titre</b>', soustitre: '<b style="font:600 14px Georgia,serif">Sous-titre</b>', texte: '<span style="font-size:10.5px;line-height:1.25;text-align:left">Un paragraphe de texte courant.</span>',
     bouton: '<i class="pb" style="background:#9781ff;color:#0b0a10;rotate:-3deg">Bouton</i>', boutonContour: '<i class="pb" style="border:1.5px solid #fff">Bouton</i>', boutonRond: '<i class="pb" style="background:#fff;color:#0b0a10;border-radius:20px">Bouton</i>', boutonTexte: '<i class="pb" style="color:#9781ff;text-decoration:underline">Lien →</i>',
@@ -188,11 +233,12 @@ function peintAjouter() {
   const tout = groupes.slice(0, 5).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(5), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
   const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter">`
-    + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section><h2>${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
-    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
+    + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section data-fam="${esc(t)}"${familleOuverte(t) ? "" : ' class="plie"'}><h2 title="Déplier ou replier cette famille">${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
+    + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
     const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    voletAjouter.classList.toggle("cherche", !!q);      // pendant qu'on cherche, tout ce qui correspond se voit, famille repliée ou non
     voletAjouter.querySelectorAll("section").forEach(s => { let vu = 0; s.querySelectorAll("[data-n]").forEach(b => { const oui = !q || b.dataset.mots.includes(q); b.hidden = !oui; if (oui) vu++; }); s.hidden = !vu; });
   };
   peintTextesTheme();                  // les textes du thème du site (theme.js) : repeints quand le thème ou la page change

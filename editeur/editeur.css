@@ -45,9 +45,19 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .lg .ver,.lg .oeil{cursor:pointer;opacity:0}
 .lg:hover .ver,.lg:hover .oeil,.lg .ver.oui,.lg.cache .oeil{opacity:1}
 .lg .oeil{font-size:9px}
+.lg.dedans{box-shadow:inset 3px 0 0 var(--lav)}
+.lg.dedans .plie{color:var(--lav)}
+.outils-calques{position:sticky;top:0;z-index:2;display:flex;gap:6px;padding:0 8px 8px;background:#0f0d16}
+.outils-calques button{flex:1;min-width:0;padding:3px 6px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outils-calques button.on{border-color:var(--lav);color:var(--lav)}
 .lg.depot-haut{border-top-color:var(--rose)}
 .lg.depot-bas{border-bottom-color:var(--rose)}
-#ajouter h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--doux);margin:0;padding:10px 10px 6px}
+#ajouter h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--doux);margin:0;padding:9px 10px 8px;border-top:1px solid var(--trait);cursor:pointer;display:flex;justify-content:space-between}
+#ajouter h2::after{content:"▾";font-size:10px}
+#ajouter section.plie h2::after{content:"▸"}
+#ajouter h2:hover{color:var(--txt)}
+#ajouter:not(.cherche) section.plie .cat{display:none}
+#ajouter section:not(.plie) .cat,#ajouter.cherche .cat{padding-bottom:10px}
 #ajouter .cat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8px}
 #ajouter .cat button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:68px;padding:6px 2px;font-size:10.5px;color:var(--doux);overflow:hidden}
 #ajouter .cat button>:first-child{flex:1;display:grid;place-items:center;color:var(--txt);font-style:normal}
@@ -87,6 +97,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .lasso{position:absolute;border:1px solid var(--lav);background:rgba(151,129,255,.15);pointer-events:none}
 .bulle{position:absolute;background:#0b0a10;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;border:1px solid var(--trait);white-space:nowrap;pointer-events:none}
 
+.boite.coupe{border-style:dashed}
 /* volet de droite */
 #panneau{grid-area:panneau;border-left:1px solid var(--trait);background:#0f0d16;overflow:auto;padding:0 0 40px;min-width:0}
 #panneau .entete{display:flex;gap:9px;align-items:center;padding:10px 12px 8px}
@@ -98,6 +109,15 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #panneau .grp.plie h2::after{content:"▸"}
 #panneau .grp.plie .bloc{display:none}
 #panneau h2:hover{color:var(--txt)}
+#panneau .rubriques{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:6px 10px 8px;background:#0f0d16;border-top:1px solid var(--trait);border-bottom:1px solid var(--trait)}
+#panneau .rubriques button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:5px 1px 4px;border-color:transparent;background:none;border-radius:7px}
+#panneau .rubriques button i{font-style:normal;font-size:15px;line-height:18px;color:var(--lav)}
+#panneau .rubriques button span{max-width:100%;font-size:9.5px;line-height:1.2;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panneau .rubriques button:hover{background:var(--fond)}
+#panneau .rubriques button.on{background:#2a2247;border-color:var(--lav)}
+#panneau .rubriques button.on span{color:var(--txt)}
+#panneau.par-rubrique .grp[data-r] h2::after{content:none}
+#panneau.par-rubrique .rubriques+.grp[data-r] h2,#panneau.par-rubrique .grp[data-r][hidden]+.grp[data-r]:not([hidden]) h2{border-top:0}
 #panneau h3{font-size:11.5px;font-weight:600;color:var(--txt);margin:10px 0 2px;padding-top:8px;border-top:1px dashed var(--trait)}
 #panneau .bloc{padding:0 12px 10px}
 #panneau p{margin:5px 0;color:var(--doux)}
