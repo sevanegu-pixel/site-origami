@@ -225,7 +225,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (g.pad != null) r += `padding:${g.pad}px` + I;
   [["pt", "padding-top"], ["pr", "padding-right"], ["pb", "padding-bottom"], ["pl", "padding-left"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
   if (g.vars) Object.keys(g.vars).forEach(k => { const v = g.vars[k]; if (/^--[a-zA-Z][\w-]*$/.test(k) && v != null && v !== "") r += `${k}:${propreCss(v)}` + I; });      // une variable que le gabarit donne à cet élément (la hauteur d'un séparateur du site, par exemple) : elle garde l'échelle du gabarit
-  const cp = g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);
+  const cp = g.forme === "sans" ? "none" : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // « sans » : la découpe que le gabarit donnait à l'élément s'en va
   if (cp) r += `-webkit-clip-path:${cp}!important;clip-path:${cp}` + I;
   return r;
 }
@@ -237,6 +237,17 @@ function degrade(d) {
 }
 const ombre = (o, px) => `${o.x || 0}px ${o.y || 0}px ${o.f || 0}px${px ? "" : ` ${o.e || 0}px`} ${o.c || "#00000080"}`;
 const aOmbre = o => o && (o.x || o.y || o.f || o.e);
+const sansRien = (o, ks) => !!o && [...ks].some(k => o[k] === 0) && ![...ks].some(k => o[k]);      // des zéros écrits exprès : ce que le gabarit dessinait là doit partir
+function declDecor(d) {               // un décor du gabarit (::before, ::after) : masqué, recoloré, plus ou moins opaque
+  if (!d) return "";
+  if (d.hide) return "display:none" + I;
+  let r = "";
+  if (d.bg) r += `background:${d.bg}` + I;
+  if (d.bdc) r += `border-color:${d.bdc}` + I;
+  if (d.color) r += `color:${d.color}` + I;
+  if (d.op != null) r += `opacity:${d.op}` + I;
+  return r;
+}
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };
@@ -261,7 +272,8 @@ function listeFiltres(c) {
 }
 function declFiltre(c) {
   const r = listeFiltres(c);
-  return r.length ? `-webkit-filter:${r.join(" ")}!important;filter:${r.join(" ")}` + I : "";
+  if (!r.length) return c.fil && Object.keys(c.fil).some(k => c.fil[k] != null) ? "-webkit-filter:none!important;filter:none" + I : "";      // des filtres tous remis à zéro : ceux du gabarit s'en vont
+  return `-webkit-filter:${r.join(" ")}!important;filter:${r.join(" ")}` + I;
 }
 const declStyle = id => [["font-family", "f"], ["font-size", "s"], ["font-weight", "g"], ["font-style", "i"], ["text-transform", "m"], ["letter-spacing", "e"], ["line-height", "l"], ["color", "c"]].map(x => `${x[0]}:var(--mep-${id}-${x[1]})` + I).join("");
 function declCommun(c) {              // l'allure, la même sur tous les appareils
@@ -282,20 +294,26 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.blanc) r += `white-space:${c.blanc}` + I;
   if (c.cols) r += `column-count:${c.cols}` + I + (c.colg != null ? `column-gap:${c.colg}px` + I : "");
   if (c.ombt && (c.ombt.x || c.ombt.y || c.ombt.f)) r += `text-shadow:${ombre(c.ombt, true)}` + I;
+  else if (sansRien(c.ombt, "xyf")) r += "text-shadow:none" + I;
   if (c.contour && c.contour.e) r += `-webkit-text-stroke:${c.contour.e}px ${c.contour.c || "currentColor"}!important;paint-order:stroke fill` + I;
+  else if (c.contour && c.contour.e === 0) r += "-webkit-text-stroke:0" + I;
   if (c.op != null && (c.op !== 1 || c.opf)) r += `opacity:${c.op}` + I;      // opf : une opacité de 1 qui doit quand même s'écrire (l'élément en a une plus faible d'origine)
   if (c.bordv === "h" || c.bordv === "b") r += (c.bordv === "h" ? "top:0!important;bottom:auto" : "top:auto!important;bottom:0") + I;      // une pièce d'un séparateur du site passée sur l'autre bord de sa section (son retournement : g.mh, g.mv)
   if (c.rond) r += "border-radius:50%" + I;
   else if (c.rayons && c.rayons.some(v => v != null)) r += `border-radius:${[0, 1, 2, 3].map(i => (c.rayons[i] == null ? c.rayon || 0 : c.rayons[i]) + "px").join(" ")}` + I;
   else if (c.rayon != null) r += `border-radius:${c.rayon}px` + I;
-  if (c.bd && c.bd.e) {
+  if (c.bd && c.bd.e === 0) r += "border-width:0" + I;      // une bordure mise à 0 : celle que le gabarit dessinait s'en va
+  else if (c.bd && c.bd.e) {
     const b = c.bd, v = `${b.e}px ${b.s || "solid"} ${b.c || "currentColor"}`, k = [["h", "top"], ["d", "right"], ["b", "bottom"], ["g", "left"]];
     r += k.every(x => b[x[0]] !== false) ? `border:${v}` + I : k.map(x => `border-${x[1]}:${b[x[0]] === false ? "0 none" : v}` + I).join("");
   }
   if (aOmbre(c.omb) && !c.omb.forme) r += `box-shadow:${c.omb.int ? "inset " : ""}${ombre(c.omb)}` + I;
+  else if (c.omb && (aOmbre(c.omb) || sansRien(c.omb, "xyfe"))) r += "box-shadow:none" + I;      // une ombre mise à zéro, ou qui suit la découpe (elle passe alors par les filtres) : celle du gabarit s'en va
   r += declFiltre(c);
   if (c.bflou) r += `-webkit-backdrop-filter:blur(${c.bflou}px)!important;backdrop-filter:blur(${c.bflou}px)` + I;
+  else if (c.bflou === 0) r += "-webkit-backdrop-filter:none!important;backdrop-filter:none" + I;
   if (c.mel) r += `mix-blend-mode:${c.mel}` + I;
+  if (c.sansmasque) r += "-webkit-mask-image:none!important;mask-image:none" + I;      // le masque que le gabarit posait sur l'élément
   if (c.dep) r += `overflow:${c.dep}` + I;
   if (c.curseur) r += `cursor:${c.curseur}` + I;
   if (c.sv && plein(c.sv)) r += `transition:all ${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"}` + I;
@@ -496,7 +514,9 @@ function compile(el, aj, ord, sec) {
       const garde = q => q && q.z < 0 && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
       grand += garde(it.d); petit += garde(it.m);
     }
+    if (c.sansanim && !estAjout(s) && !(animeObjet(it) && !fens[s])) a += "animation:none" + I;      // l'animation que le gabarit donnait à l'élément (une animation choisie ici la remplace de toute façon)
     if (a) commun += `${s}{${a}}`;
+    if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`; }      // les décors du gabarit (origine.js)
     if (img && estAjout(s)) commun += `${s} img{${img}}`;
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;

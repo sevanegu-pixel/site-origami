@@ -959,6 +959,81 @@ range();
     }
   }
 }
+// 29. ce que le gabarit dessine : le volet montre ses valeurs, les change en partant d'elles, et les enlève vraiment.
+{
+  const F29 = doc.querySelector(".h-frame.f2"), n29 = pile.length, sales29 = [...sales].sort().join(), P29 = JSON.stringify(P);
+  if (F29) {
+    try {
+      const case29 = k => panneau.querySelector('input[type=number][data-k="' + k + '"]'), cs29 = (e, q) => win.getComputedStyle(e, q || null);
+      const traits29 = e => ["Top", "Right", "Bottom", "Left"].map(N => cs29(e)["border" + N + "Width"]).join(" ");
+      choisit(F29);
+      const s29 = sel, css29 = doc.querySelector("#mep-css").textContent;
+      verifie(traits29(F29) === "1px 1px 1px 1px" && case29("c.bd.e") && case29("c.bd.e").value === "" && case29("c.bd.e").placeholder === "1" && lire("c.bd.e") == null && !P.el[s29], "le cadre de « Nos projets » vient du gabarit : la case « Épaisseur » montre 1 en gris, sans réglage (" + traits29(F29) + ", « " + (case29("c.bd.e") || {}).placeholder + " »)");
+      verifie(JSON.stringify(P) === P29 && pile.length === n29 && doc.querySelector("#mep-css").textContent === css29, "lire les valeurs du gabarit ne change ni les réglages, ni la page, ni « Annuler »");
+      ecrire("c.bd.e", 0); rendu(); valide();
+      verifie(traits29(F29) === "0px 0px 0px 0px" && lire("c.bd.e") === 0 && /^#ffffff/i.test(lire("c.bd.c") || ""), "épaisseur 0 : le cadre du gabarit disparaît, sa couleur est gardée dans le réglage (" + traits29(F29) + ")");
+      ecrire("c.bd.e", 3); rendu(); valide();
+      verifie(traits29(F29) === "3px 3px 3px 3px" && cs29(F29).borderTopStyle === "solid" && /rgba\(255, 255, 255, 0\.72\d*\)/.test(cs29(F29).borderTopColor), "épaisseur 3 : le même cadre, plus épais (" + cs29(F29).borderTopColor + ")");
+      ecrire("c.bd.e", undefined); rendu(); valide(); peint();
+      verifie(traits29(F29) === "1px 1px 1px 1px" && lire("c.bd.e") === 1 && case29("c.bd.e").value === "1", "case vidée : retour à l'épaisseur du gabarit, montrée dans la case");
+      const b29 = panneau.querySelector('[data-act="dorigine"][data-v="bd"]');
+      verifie(b29 && !b29.disabled, "« ↺ Bordure du gabarit » est proposé");
+      b29.click();
+      verifie(!(P.el[s29] && P.el[s29].c && P.el[s29].c.bd) && traits29(F29) === "1px 1px 1px 1px" && case29("c.bd.e").value === "" && case29("c.bd.e").placeholder === "1", "« ↺ Bordure du gabarit » : plus de réglage, le cadre du gabarit est là");
+      const t29 = doc.querySelector(".h-hero h1, main h1, h1");
+      if (t29) {
+        choisit(t29);
+        const fs29 = Math.round(parseFloat(cs29(t29).fontSize)), c29 = panneau.querySelector('input[type=color][data-k="c.color"]');
+        verifie(case29("g.fs") && case29("g.fs").placeholder === String(fs29) && c29 && (c29.dataset.or || "").slice(0, 7).toLowerCase() === enHex(cs29(t29).color).slice(0, 7).toLowerCase() && !panneau.querySelector('.grp[data-g="decors"]'), "un titre : sa taille et sa couleur d'origine dans le volet, pas de décor inventé (" + fs29 + " px, « " + (case29("g.fs") || {}).placeholder + " »)");
+      }
+      const i29 = [...doc.querySelectorAll("main img")].find(e => /saturate\(0\.9\)/.test(cs29(e).filter));
+      if (i29) {
+        choisit(i29);
+        verifie(case29("c.fil.sat") && case29("c.fil.sat").placeholder === "90", "une image que le gabarit désature : « Saturation » montre 90 en gris");
+        ecrire("c.fil.sat", 100); rendu(); valide();
+        verifie(cs29(i29).filter === "none", "saturation remise à 100 : le filtre du gabarit s'en va (" + cs29(i29).filter + ")");
+      }
+      const p29 = [...doc.querySelectorAll(".h-bullets a")].find(e => { const q = cs29(e, "::before"); return q.display !== "none" && !/^(none|normal|)$/.test(q.content || ""); });
+      if (p29) {
+        choisit(p29);
+        verifie(panneau.querySelector('.grp[data-g="decors"]') && panneau.querySelector('input[data-k="c.av.hide"]'), "un lien à puce : le volet propose « Décors du gabarit »");
+        ecrire("c.av.hide", true); rendu(); valide();
+        verifie(cs29(p29, "::before").display === "none", "« Masquer ce décor » : la puce du gabarit n'est plus dessinée");
+      }
+      const h29 = doc.querySelector("section.h-hero");
+      if (h29 && enHex(cs29(h29).backgroundColor) && !/00$/.test(enHex(cs29(h29).backgroundColor).slice(7) || "ff")) {
+        choisit(h29);
+        const f29 = panneau.querySelector('[data-act="sansfond"]');
+        verifie(!!f29, "une section à fond de couleur : « Retirer le fond du gabarit » est proposé");
+        f29.click();
+        verifie(/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(cs29(h29).backgroundColor), "« Retirer le fond du gabarit » : la section n'a plus de fond (" + cs29(h29).backgroundColor + ")");
+      }
+      const e29 = doc.querySelector(".h-star-svg"), joue29 = e29 && e29.getAnimations && e29.getAnimations().some(a => a.playState === "running");
+      if (joue29) {                   // seulement là où les animations jouent (pas sur un Mac qui demande moins de mouvement)
+        choisit(e29);
+        verifie(origineDe(sel) && origineDe(sel).anim === "twinkle" && !origineDe(sel).fil && panneau.querySelector('input[data-k="c.sansanim"]'), "une étoile que le gabarit fait scintiller : aucune valeur de départ pour son filtre, qui varie sans cesse, et « Arrêter l'animation du gabarit » est proposé");
+        ecrire("c.sansanim", true); rendu(); valide();
+        verifie(cs29(e29).animationName === "none", "« Arrêter l'animation du gabarit » : l'étoile ne scintille plus");
+      }
+      if (t29) {                      // la page bouge juste après le choix (un bloc qui se révèle) : le volet suit de lui-même
+        choisit(null); choisit(t29);
+        const avant29 = JSON.stringify(P), pas29 = pile.length;
+        t29.style.opacity = "0.4";
+        await new Promise(f => setTimeout(f, 800));
+        const o29 = case29("c.op") && case29("c.op").placeholder;
+        t29.style.opacity = "";
+        verifie(o29 === "0.4" && JSON.stringify(P) === avant29 && pile.length === pas29, "la page change juste après le choix : la case « Opacité » se met à jour toute seule, sans réglage ni pas dans « Annuler » (« " + o29 + " »)");
+      }
+      bilan.origine = "cadre " + traits29(F29).split(" ")[0] + (i29 ? ", filtre" : "") + (p29 ? ", décor" : "") + (h29 ? ", fond" : "") + (joue29 ? ", animation" : "") + (t29 ? ", relecture" : "");
+      while (pile.length > n29) recule(pile, avenir);
+      choisit(null);
+      verifie(JSON.stringify(P) === P29 && traits29(F29) === "1px 1px 1px 1px" && [...sales].sort().join() === sales29, "tout annulé : le gabarit dessine comme avant, rien de plus à enregistrer");
+    } finally {
+      while (pile.length > n29) recule(pile, avenir);
+      choisit(null); peint();
+    }
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

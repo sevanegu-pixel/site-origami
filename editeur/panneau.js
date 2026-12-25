@@ -32,6 +32,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
   const p = chemin.split("."), k = p[p.length - 1];
   if (p[0] === "s") { ecritSep(k, v); return; }
+  if (p[0] === "c" && p.length === 3 && PRIS[p[1]]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecritPris(s, p, v); }); return; }      // bordure, ombre, filtres… : origine.js
   (p[0] === "g" || p[0] === "c" ? (sels.length ? sels : [sel]) : [sel]).forEach(s => {
     if (!s) return;
     let o = racine(p[0], s, true); const pile = [];
@@ -48,6 +49,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (chemin === "c.op") { const O = origineDe(s); if (v === 1 && O && O.op != null) o.opf = 1; else delete o.opf; }      // une opacité de 1 ne s'écrit que si le gabarit en donnait une plus faible
     if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
       const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
       if (E && E.regle) E.regle(a, itemDe(s, true), k);
@@ -87,10 +89,10 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    s'affiche dessous. L'icône « Tout » remet la liste entière, groupe après groupe (OPT.volet = "tout"). La rubrique choisie est
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
-  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres"],
+  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres"],
   ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
-  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", anim: "anim", survol: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
+  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", anim: "anim", survol: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
 let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
@@ -186,6 +188,7 @@ function peint() {
   fondsVus = un && !a && !corps && /^(section|zone)$/.test(G) ? fondsDe(sectionDe(e)).filter(x => x !== e) : [];      // une section ou une zone est choisie : ses fonds (image, vidéo) s'atteignent d'ici
   sepsVus = un && !a && !corps && G === "section" && !(S && S.fen) ? sepsDe(e) : null;      // une section est choisie : ses séparateurs aussi, et de quoi en poser un
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
+  const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion();
   let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
@@ -257,10 +260,11 @@ function peint() {
     ${num("Interligne", "g.lh", { min: 0.7, max: 3, pas: 0.05 })}${num("Entre les lettres", "c.ls", { min: -5, max: 40, pas: 0.1, u: "px" })}${num("Entre les mots", "c.ws", { min: -5, max: 60, pas: 0.5, u: "px" })}
     ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
-    ${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}
+    ${retour("ombt", "Ombre des lettres")}${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}${retour("contour", "Contour")}
     ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${num("Entre colonnes", "c.colg", { u: "px" })}
     ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
   h += groupe("fond", "Fond", `${couleur("Couleur", "c.bg")}
+    ${O && (O.bgi || O.bg) && !c.bg && !c.bgi && !(c.deg && c.deg.c1) ? `<p class="petit">Le gabarit pose ici ${O.bgi === "img" ? "une image de fond" : O.bgi ? "un dégradé" : "cette couleur"}. Une couleur, un dégradé ou une image choisis ici le remplacent.</p><div class="outils">${bouton("sansfond", "Retirer le fond du gabarit")}</div>` : ""}
     ${sous("Dégradé")}${c.deg && c.deg.c1 ? `${choix("Sorte", "c.deg.t", [["", "En ligne"], ["rad", "En rond"], ["con", "En éventail"]])}${c.deg.t === "rad" ? "" : num("Angle", "c.deg.a", { min: 0, max: 360, u: "°" })}
       ${c.deg.t ? num("Centre ↔", "c.deg.x", { min: 0, max: 100, u: "%" }) + num("Centre ↕", "c.deg.y", { min: 0, max: 100, u: "%" }) : ""}
       ${couleur("Couleur 1", "c.deg.c1")}${num("Place 1", "c.deg.p1", { min: 0, max: 100, u: "%" })}${couleur("Couleur 2", "c.deg.c2")}${num("Place 2", "c.deg.p2", { min: 0, max: 100, u: "%" })}${couleur("Couleur 3", "c.deg.c3")}${num("Place 3", "c.deg.p3", { min: 0, max: 100, u: "%" })}
@@ -272,23 +276,27 @@ function peint() {
       ${choix("Au défilement", "c.bga", [["", "Suit la page"], ["fixed", "Reste fixe (la page glisse dessus)"]])}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
     ${coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme");
   h += groupe("bordure", "Bordure", `${num("Épaisseur", "c.bd.e", { min: 0, max: 40, u: "px" })}${choix("Trait", "c.bd.s", [["", "Plein"], ["dashed", "Tirets"], ["dotted", "Points"], ["double", "Double"], ["groove", "En creux"], ["ridge", "En relief"]])}${couleur("Couleur", "c.bd.c")}
-    <div class="rang"><label>Côtés</label><div class="duo cotes4">${[["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(x => `<label><input type="checkbox" data-k="c.bd.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>`);
+    <div class="rang"><label>Côtés</label><div class="duo cotes4">${[["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(x => `<label><input type="checkbox" data-k="c.bd.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
+    ${O && O.bd ? `<p class="petit">Le gabarit dessine ici une bordure : épaisseur 0 l'enlève.</p>` : ""}${retour("bd", "Bordure")}`);
   h += groupe("coins", "Coins", `${num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px" })}${quatre("Coin par coin", ["c.rayons.0", "c.rayons.1", "c.rayons.2", "c.rayons.3"], ["↖", "↗", "↘", "↙"])}${coche("c.rond", "Tout rond (cercle ou ovale)")}`);
   h += groupe("ombre", "Ombre", `${num("Décalage →", "c.omb.x", { min: -80, max: 80, u: "px" })}${num("Décalage ↓", "c.omb.y", { min: -80, max: 80, u: "px" })}${num("Flou", "c.omb.f", { min: 0, max: 120, u: "px" })}${num("Étendue", "c.omb.e", { min: -40, max: 80, u: "px" })}${couleur("Couleur", "c.omb.c")}
-    ${coche("c.omb.int", "Ombre à l'intérieur")}${coche("c.omb.forme", "Suivre la découpe (bords tordus, formes, images détourées)")}`);
+    ${coche("c.omb.int", "Ombre à l'intérieur")}${coche("c.omb.forme", "Suivre la découpe (bords tordus, formes, images détourées)")}
+    ${O && O.omb ? `<p class="petit">Le gabarit dessine ici une ombre : tout à 0 l'enlève.</p>` : ""}${retour("omb", "Ombre")}`);
   h += groupe("effets", "Effets", `${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}
-    ${choix("Mélange avec le dessous", "c.mel", [["", "Normal"], ["multiply", "Produit (fonce)"], ["screen", "Écran (éclaircit)"], ["overlay", "Incrustation"], ["darken", "Obscurcir"], ["lighten", "Éclaircir"], ["color-dodge", "Densité −"], ["color-burn", "Densité +"], ["hard-light", "Lumière crue"], ["soft-light", "Lumière douce"], ["difference", "Différence"], ["exclusion", "Exclusion"], ["hue", "Teinte"], ["saturation", "Saturation"], ["color", "Couleur"], ["luminosity", "Luminosité"]])}
+    ${choix("Mélange avec le dessous", "c.mel", [["", "Normal"]].concat(O && O.mel ? [["normal", "Normal (sans le mélange du gabarit)"]] : [], [["multiply", "Produit (fonce)"], ["screen", "Écran (éclaircit)"], ["overlay", "Incrustation"], ["darken", "Obscurcir"], ["lighten", "Éclaircir"], ["color-dodge", "Densité −"], ["color-burn", "Densité +"], ["hard-light", "Lumière crue"], ["soft-light", "Lumière douce"], ["difference", "Différence"], ["exclusion", "Exclusion"], ["hue", "Teinte"], ["saturation", "Saturation"], ["color", "Couleur"], ["luminosity", "Luminosité"]]))}
+    ${O && O.masque ? coche("c.sansmasque", "Retirer le masque du gabarit (le fondu ou la découpe posés sur l'objet)") : ""}
     ${sous("Filtres")}${num("Luminosité", "c.fil.lum", { min: 0, max: 200, u: "%" })}${num("Contraste", "c.fil.con", { min: 0, max: 200, u: "%" })}${num("Saturation", "c.fil.sat", { min: 0, max: 300, u: "%" })}
     ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
-    ${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
+    ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
+  h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
   if (!corps) h += groupe("survol", "Au survol de la souris", `<p class="petit">Ce qui change quand la souris passe sur l'objet. À voir en mode « Naviguer ».</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
     ${num("Opacité", "c.sv.op", { min: 0, max: 1, pas: 0.05 })}${num("Grossit", "c.sv.sc", { min: 0.5, max: 2, pas: 0.01 })}${num("Glisse →", "c.sv.dx", { min: -60, max: 60, u: "px" })}${num("Glisse ↓", "c.sv.dy", { min: -60, max: 60, u: "px" })}${num("Tourne", "c.sv.rot", { min: -45, max: 45, u: "°" })}
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
     ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]])}`);
-  if (!corps && !(S && S.fen)) h += groupe("anim", "Animation", groupeAnim(it));      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
-  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
-    ${g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
+  if (!corps && !(S && S.fen)) h += groupe("anim", "Animation", (O && O.anim ? coche("c.sansanim", `Arrêter l'animation du gabarit (« ${esc(O.anim)} »)`) : "") + groupeAnim(it));      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
+  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
+    ${g.forme === "sans" ? `<p class="petit">La découpe que le gabarit donnait à cet objet est retirée, sur ${ou}. Pour la retrouver, remettre « Aucune ».</p>` : g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
     ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
     ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
@@ -316,18 +324,20 @@ function peint() {
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const DEPART = { "c.zoom": 100, "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
 function departCase(i) {              // i : une case à chiffre du volet, ou son curseur
-  if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
   const c = i.type === "range" ? i.nextElementSibling : i;
+  if (c && c.dataset && c.dataset.or != null && !isNaN(+c.dataset.or)) return +c.dataset.or;      // la valeur que le gabarit donne à cet élément (origine.js)
+  if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
   return parseFloat(c && c.placeholder) || 0;
 }
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
+  poseOrigines();                      // d'abord ce que le gabarit dessine : les cases vides le montrent (origine.js)
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
     const v = lire(i.dataset.k);
     if (i.tagName === "I") { if (i.classList.contains("liee")) { const l = couleurLiee(v), m = couleurLiee(i.dataset.c); i.classList.toggle("on", !!l && l.id === m.id); } return; }
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
-    else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
-    else if (i.type === "color") i.value = hexCouleur(v) || "#9781ff";
+    else if (i.type === "checkbox") i.checked = i.dataset.faux ? (v == null && i.dataset.or != null ? i.dataset.or === "1" : v !== false) : !!v;
+    else if (i.type === "color") i.value = hexCouleur(v) || (i.dataset.or || "").slice(0, 7) || "#9781ff";
     else if (i.type === "range") i.value = v == null ? departCase(i) : v;
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
@@ -351,16 +361,17 @@ function branchePanneau() {
     if (i.tagName === "BUTTON") { i.onclick = () => { const v = lire(k); ecrire(k, v != null && String(v) === i.dataset.v ? undefined : i.dataset.v); rendu(); valide(); if (i.dataset.re) peint(); else champs(); }; return; }
     const valeur = () => {
       if (i.type === "checkbox") return i.dataset.faux ? (i.checked ? undefined : false) : i.checked || undefined;
-      if (i.type === "color") { const v = lire(k) || "", l = couleurLiee(v); return l && l.a != null ? avecAlpha(i.value, l.a) : i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
+      if (i.type === "color") { const v = lire(k) || i.dataset.or || "", l = couleurLiee(v); return l && l.a != null ? avecAlpha(i.value, l.a) : i.value + (/^#[0-9a-f]{8}$/i.test(v) ? v.slice(7) : ""); }   // garde l'opacité déjà choisie
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
-    i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k)) champs(); };
+    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
+    i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k) || adopte) champs();
+      adopte = false; if (i.dataset.n && i.type === "number" && i.value === "") { const v = lire(k); if (v != null) i.value = v; } };      // une case vidée qui est revenue à la valeur du gabarit la montre
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
     const k = i.dataset.alpha, pose = () => {
-      const neuf = avecAlpha(lire(k), i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value))); if (neuf == null) return;
+      const or = panneau.querySelector(`input[type=color][data-k="${k}"]`), neuf = avecAlpha(lire(k) || (or && or.dataset.or) || "", i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value))); if (neuf == null) return;      // sans réglage encore : l'opacité se pose sur la couleur du gabarit
       ecrire(k, neuf); rendu();
     };
     i.oninput = () => { if (sel === pour) pose(); }; i.onchange = () => { if (sel === pour) { pose(); valide(); } };
@@ -420,6 +431,8 @@ function branchePanneau() {
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     degrade: () => { const d = accentsTheme({ c1: "#9781ff", c2: "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); },
     degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
+    sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
+    dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP);
   brancheFen(pour); brancheSep();
