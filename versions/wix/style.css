@@ -1060,7 +1060,7 @@ p{margin:0 0 1.35em}
 .ct-circle{aspect-ratio:881/859;border-radius:50%;background:rgba(151,129,255,.3);border:1px solid rgba(255,255,255,.14);box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .ct-logo{line-height:0}
 .ct-logo img{width:100%;height:auto;display:block}
-.ct-title{font:400 calc(58 * var(--u))/1.2 "Inspiration","Brush Script MT",cursive;color:#ECECEC;text-align:center;white-space:nowrap}
+.ct-title{font:400 calc(62 * var(--u))/1.2 "Inspiration","Brush Script MT",cursive;color:#ECECEC;text-align:center;white-space:nowrap}
 .ct-lab{font:400 calc(14 * var(--u))/1 Jost,Futura,"Century Gothic",sans-serif;color:#fff}
 .ct-in{height:calc(44 * var(--u));border:0;border-bottom:2px solid #fff;border-radius:calc(25 * var(--u));background:rgba(255,255,255,.43);padding:calc(3 * var(--u)) calc(12 * var(--u));font:400 calc(18 * var(--u))/1.4 Jost,Futura,"Century Gothic",sans-serif;color:#000}
 .ct-in::placeholder{color:#000;opacity:.9}

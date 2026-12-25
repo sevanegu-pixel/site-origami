@@ -614,8 +614,8 @@ def page_contact():
 <section class="ct-sec" style="--sh:1047"><span class="wx-vbg" aria-hidden="true">{bgvid(BG_BLOCK)}</span><div class="stage">
 {star(126, 42, 151)}{star(1359, 824, 105)}
 <div class="wx-at ct-circle" style="--x:{383 - WX0:g};--y:119;--w:881" aria-hidden="true"></div>
-<a class="wx-at ct-logo" href="index.html" style="--x:{569 - WX0:g};--y:195;--w:456"><img src="{LOGO_SRC}" alt="Compagnie Origami" width="456" height="82"></a>
-{wx_at(672, 276, 320, "Nous contacter", "ct-title", "h1")}
+<a class="wx-at ct-logo" href="index.html" style="--x:{619 - WX0:g};--y:206;--w:366"><img src="{LOGO_SRC}" alt="Compagnie Origami" width="366" height="66"></a>
+{wx_at(672, 286, 320, "Nous contacter", "ct-title", "h1")}
 <form class="ct-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
 <input type="hidden" name="form-name" value="contact"><p hidden><label>Ne pas remplir <input name="bot-field"></label></p>
 {wx_at(502, 364, 387, "E-mail *", "ct-lab", "label", attrs=' for="c-email"')}
