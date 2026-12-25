@@ -923,6 +923,42 @@ range();
     choisit(null); peint();
   }
 }
+// 28. les images de fond : zoom, « Quand la page défile » (reste fixe, suit la page, parallaxe), couleur derrière.
+{
+  const B28 = doc.querySelector(".h-wide-img"), n28 = pile.length, sales28 = [...sales].sort().join();
+  if (B28 && B28.querySelector("img,video")) {
+    try {
+      const e28 = B28.querySelector("img,video"), S28 = B28.parentElement, pres28 = (a, b, t) => Math.abs(a - b) <= (t || 1.5), r28 = () => [B28.getBoundingClientRect(), S28.getBoundingClientRect()];
+      choisit(e28);
+      await new Promise(f => setTimeout(f, 200));
+      verifie(mediaDeFond(e28) && lire("s.defil") === "fixe" && win.getComputedStyle(B28).position === "fixed" && panneau.querySelector('select[data-k="s.defil"]') && panneau.querySelector('input[type=number][data-k="c.zoom"]'), "une image de fond fixée par le gabarit : le volet propose « Zoom » et « Quand la page défile », réglé sur « Reste fixe »");
+      ecrire("c.zoom", 150); rendu(); valide();
+      verifie(/^matrix\(1\.5, 0, 0, 1\.5, 0, 0\)$/.test(win.getComputedStyle(e28).transform), "zoom 150 % : l'image est grossie une fois et demie (" + win.getComputedStyle(e28).transform + ")");
+      ecrire("s.defil", "suit"); rendu(); valide();
+      let [b28, s28] = r28();
+      verifie(win.getComputedStyle(B28).position === "absolute" && pres28(b28.top, s28.top) && pres28(b28.height, s28.height) && pres28(b28.width, s28.width) && mediaDeFond(e28), "« Suit la page » : la boîte du fond n'est plus fixée, elle couvre sa bande et l'image reste une image de fond");
+      ecrire("s.defil", "para"); rendu(); valide(); peint();
+      [b28, s28] = r28();
+      verifie(panneau.querySelector('input[data-k="s.defilf"]') && pres28(b28.top - s28.top, -0.2 * s28.height, 2) && pres28(b28.height, 1.4 * s28.height, 2.5), "« Parallaxe » : la case « Force » paraît, le fond dépasse de 20 % en haut et en bas (" + (b28.top - s28.top).toFixed(0) + " px, " + b28.height.toFixed(0) + " pour " + s28.height.toFixed(0) + ")");
+      B28.style.setProperty("--mw-p", "1");
+      const bas28 = B28.getBoundingClientRect();
+      B28.style.removeProperty("--mw-p");
+      verifie(pres28(bas28.top - s28.top, 0, 2.5) && pres28(bas28.bottom - s28.bottom, 0.4 * s28.height, 3), "au bout du défilement, le fond est descendu de 20 % de la bande et la couvre encore (" + (bas28.top - s28.top).toFixed(1) + " px du haut)");
+      verifie((compile(P.el, P.aj, P.ord, P.sec).anim || []).some(a => a.s === selecteur(B28) && a.d), "le script du site est prévenu qu'il doit suivre le défilement de cette bande");
+      ecrire("s.defil", "fixe"); rendu(); valide(); peint();
+      verifie(win.getComputedStyle(B28).position === "fixed" && !P.el[selecteur(B28)], "« Reste fixe » : comme dans le gabarit, plus rien de noté sur la boîte du fond");
+      ecrire("s.derriere", "#112233"); ecrire("c.op", 0.5); rendu(); valide();
+      verifie(win.getComputedStyle(S28).backgroundColor === "rgb(17, 34, 51)" && win.getComputedStyle(e28).opacity === "0.5" && lire("s.derriere") === "#112233", "la couleur derrière le fond et son opacité");
+      bilan.fondsDefile = "zoom 150 %, suit la page, parallaxe 20 %, couleur derrière";
+      while (pile.length > n28) recule(pile, avenir);
+      choisit(null);
+      verifie(win.getComputedStyle(B28).position === "fixed" && win.getComputedStyle(e28).transform === "none" && [...sales].sort().join() === sales28, "tout annulé : la bande est comme avant, rien de plus à enregistrer");
+    } finally {
+      while (pile.length > n28) recule(pile, avenir);
+      choisit(null); peint();
+    }
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

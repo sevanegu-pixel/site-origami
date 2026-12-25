@@ -73,6 +73,15 @@ const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o
 const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
+const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit le fond dans sa bande, autour du point de cadrage. Les cases « Cadrage » le promènent ensuite dans les deux sens" });
+function reglagesFond(e) {            // une image ou une vidéo de fond : ce qu'elle fait quand la page défile, ce qu'on voit derrière elle
+  const m = modeFond(e), bande = bandeDe(e);
+  return sous("Quand la page défile")
+    + choix("Le fond", "s.defil", [["fixe", "Reste fixe : la page défile par-dessus"], ["suit", "Suit la page"], ["para", "Parallaxe : défile plus lentement"]], true)
+    + (m.t === "para" ? num("Force", "s.defilf", { min: 5, max: 60, pas: 5, u: "%", ph: 20, aide: "Le chemin que le fond parcourt dans sa bande pendant qu'elle traverse l'écran, en part de la hauteur de la bande. Le fond dépasse d'autant en haut et en bas : il est donc un peu grossi" }) : "")
+    + `<p class="petit">${m.t === "fixe" ? "Le fond tient à l'écran, sa bande est une fenêtre ouverte dessus : le cadrage se compte dans tout l'écran." : m.t === "para" ? "La parallaxe ne bouge pas pendant qu'on édite : le mode « Naviguer » la montre comme sur le site." : "D'autres effets liés au défilement (taille, fondu, flou) : rubrique « Animation »."}${m.t !== m.de ? ` Dans le gabarit, ce fond ${m.de === "fixe" ? "reste fixe" : "suit la page"}.` : ""}</p>`
+    + (bande ? sous("Derrière le fond") + couleur("Couleur", "s.derriere") + num("Opacité du fond", "c.op", { min: 0, max: 1, pas: 0.05 }) + `<p class="petit">Baisser l'opacité laisse voir cette couleur à travers le fond : c'est le voile de couleur de Wix.</p>` : "");
+}
 const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${texte}</button>`;
 /* Les rubriques : chaque groupe de réglages est rangé sous une icône, en tête du volet ; un clic sur l'icône, et seule sa rubrique
    s'affiche dessous. L'icône « Tout » remet la liste entière, groupe après groupe (OPT.volet = "tout"). La rubrique choisie est
@@ -214,17 +223,19 @@ function peint() {
   if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}</div>
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette image est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
     ${!a && mediaDeFond(e) ? `<p class="petit">Image de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
+    ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
       + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : groupe « Effets ». Forme et bords : « Bords tordus et forme ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette vidéo est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
-    ${!a && mediaDeFond(e) ? `<p class="petit">Vidéo de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}`, true);
+    ${!a && mediaDeFond(e) ? `<p class="petit">Vidéo de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
+    ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}`, true);
   if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")}
     ${choixLienFen(a ? "a.href" : "c.href")}
     ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
@@ -303,7 +314,7 @@ function peint() {
   branchePanneau(); champs();
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
-const DEPART = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
+const DEPART = { "c.zoom": 100, "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
 function departCase(i) {              // i : une case à chiffre du volet, ou son curseur
   if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
   const c = i.type === "range" ? i.nextElementSibling : i;

@@ -674,7 +674,8 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
          qui couvre sa bande). Une image dont on ne sait pas encore la taille (vidéo pas chargée) se cadre comme si elle débordait d'une demi-boîte. */
       const nw = seul.naturalWidth || seul.videoWidth || 0, nh = seul.naturalHeight || seul.videoHeight || 0, bw = seul.clientWidth, bh = seul.clientHeight, fit = win.getComputedStyle(seul).objectFit;
       const k = !nw || !nh ? 0 : fit === "cover" ? Math.max(bw / nw, bh / nh) : fit === "contain" ? Math.min(bw / nw, bh / nh) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, bw / nw, bh / nh) : 0;
-      d.cadrage = { c, x: lu(c.posx, 0), y: lu(c.posy, 1), jx: k ? bw - nw * k : nw && nh ? 0 : -bw / 2, jy: k ? bh - nh * k : nw && nh ? 0 : -bh / 2 };
+      const z = zoomImage(c) || 1, lw = k ? nw * k : bw, lh = k ? nh * k : bh;      // l'image dessinée, que le zoom grossit autour du point de cadrage
+      d.cadrage = { c, x: lu(c.posx, 0), y: lu(c.posy, 1), jx: nw && nh ? bw - lw * z : -bw / 2, jy: nw && nh ? bh - lh * z : -bh / 2 };
     } else {
       d.items = cs_.filter(s => !estSepSite(trouve(s))).map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0, droit: sepTendu(s) }; });      // un séparateur du site reste dans son coin
       d.fige = d.items.length < cs_.length;

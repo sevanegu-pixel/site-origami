@@ -208,7 +208,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
   const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
-  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}` + I;
+  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${zoomImage(it.c) ? ` scale(${zoomImage(it.c)})` : ""}` + I;
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
   else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
@@ -323,6 +323,27 @@ function declImage(c) {
   let r = "";
   if (c.fit) r += `object-fit:${c.fit}` + I;
   if (c.posx != null || c.posy != null) r += `object-position:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%` + I;
+  const z = zoomImage(c);              // le zoom grossit l'image autour du point de cadrage : « Cadrage » la promène alors dans les deux sens
+  if (z) r += `transform-origin:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%!important;transform:scale(${z})` + I;
+  return r;
+}
+const zoomImage = c => c && c.zoom > 0 && +c.zoom !== 100 ? +(c.zoom / 100).toFixed(4) : 0;      // 1,5 pour 150 % ; 0 : pas de zoom
+/* Un fond (image ou vidéo) et le défilement de la page : c.defil, noté sur la boîte qui porte le fond (celle que le gabarit fixe à l'écran ou
+   étale derrière le contenu ; porteurFond, dans separateurs.js). t : "fixe" (il reste en place et la page défile par-dessus : sa bande est une
+   fenêtre), "suit" (il défile avec sa bande), "para" (il défile plus lentement ; f : la force, en % de la hauteur de la bande, dont le fond
+   dépasse d'autant en haut et en bas) ; de : ce que fait le gabarit, pour le volet ; rel, clip : la boîte autour devient le repère du fond,
+   ou le découpe. Pour la parallaxe, --mw-p (le passage de la bande à l'écran, de 0 à 1) vient de vivant.js. */
+function declFondDefile(s, d) {
+  const autour = `:has(> :is(${s}))`, r = { decl: "", autour: "", donnee: null };
+  if (d.t === "fixe") r.decl = "position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;margin:0" + I;
+  else if (d.t === "suit") r.decl = "position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0" + I;
+  else if (d.t === "para") {
+    const f = Math.max(2, Math.min(60, +d.f || 20)) / 100;
+    r.decl = `position:absolute!important;inset:${nb(-f * 100)}% 0 auto 0!important;width:100%!important;height:${nb(100 + 200 * f)}%!important;margin:0!important;translate:0 calc((var(--mw-p,.5) - .5)*${nb(200 * f / (1 + 2 * f))}%)` + I;
+    r.donnee = { s, d: { py: 0, zone: 0, sortie: 0, q: 0 } };
+  } else return r;
+  if (d.rel && d.t !== "fixe") r.autour += `${autour}{position:relative!important}`;
+  if (d.clip) r.autour += `${autour}{clip-path:inset(0)!important}`;
   return r;
 }
 
@@ -464,6 +485,11 @@ function compile(el, aj, ord, sec) {
         [g, libre] = separeAnim(g); if (libre) grand += `${fort}${s}{${libre}}`;
         [p, libre] = separeAnim(p); if (libre) petit += `${fort}${s}{${libre}}`;
       }
+    }
+    if (c.defil && !estAjout(s)) {     // un fond et le défilement de la page
+      const F = declFondDefile(s, c.defil), deja = F.donnee && anim.find(x => x.s === s);
+      a += F.decl; commun += F.autour;
+      if (deja) deja.d = deja.d || F.donnee.d; else if (F.donnee) anim.push(F.donnee);
     }
     if (seps[s]) {
       a += "pointer-events:none;";
