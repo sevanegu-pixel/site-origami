@@ -101,6 +101,7 @@ function peint() {
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
+  if (jadis) { peintJadis(); return; }      // un enregistrement d'avant : le volet dit lequel, ce qui diffère d'aujourd'hui, et propose de le reprendre (historique.js)
   const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone", n = sels.length;
   masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
   perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
