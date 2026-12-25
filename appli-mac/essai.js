@@ -175,10 +175,61 @@ verifie(!doc.querySelector("mep-o") && doc.documentElement.style.overflow === ""
 document.querySelector('#mode [data-v="edit"]').click();
 verifie(mode === "edit" && doc.documentElement.classList.contains("mep-edit"), "retour au mode « Éditer »");
 
-// 13. le fichier à enregistrer est complet
+// 13. les animations : rien ne bouge pendant qu'on édite, tout joue en promenade
+const calme = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pageHaut = e => e.getBoundingClientRect().top + win.scrollY;
+titre.scrollIntoView({ block: "center" });
+choisit(titre); plisG.anim = true; peint();
+verifie(panneau.querySelectorAll('[data-g="anim"] select[data-k="c.an.e.t"] option').length === 15 && panneau.querySelectorAll('[data-g="anim"] select[data-k="c.an.b.t"] option').length === 10, "le volet de droite propose les apparitions et les mouvements en boucle");
+pose("c.an.e.t", "tourne"); pose("c.an.e.dur", "0.5");
+verifie(P.el[sel].c.an.e.dur === 0.5 && panneau.querySelector('input[type=number][data-k="c.an.e.a"]').placeholder === "-20", "choisir l'apparition « Tourne » montre ses réglages, avec les valeurs du modèle");
+verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1" && !doc.documentElement.classList.contains("mep-anim"), "pendant qu'on édite, le titre animé reste à sa place, visible");
+choisit(bouton); peint(); pose("c.an.b.t", "pulse"); pose("c.an.b.dur", "1");
+verifie(P.el[sel].c.an.b.t === "pulse" && !/^mepb/.test(style(bouton).animationName), "un mouvement en boucle ne joue pas pendant qu'on édite");
+choisit(bande); peint(); pose("c.an.s.py", "200");
+const chezElle = pageHaut(bande), hautBande = (() => { let y = 0; for (let x = bande; x; x = x.offsetParent) y += x.offsetTop + (x === bande ? 0 : x.clientTop || 0); return y; })();
+NOUVEAUX.retourHaut();
+const idPin = ajout().id;
+plisG.affichage = true; peint();
+panneau.querySelector('.grille9 button[data-v="bd"]').click();
+const r2 = hote(idPin).getBoundingClientRect(), coin = [doc.documentElement.clientWidth - 24, win.innerHeight - 24];
+verifie(style(hote(idPin)).position === "fixed" && Math.abs(r2.right - coin[0]) < 1.5 && Math.abs(r2.bottom - coin[1]) < 1.5 && panneau.querySelector('.grille9 button.on[data-v="bd"]'), "épingler un objet en bas à droite de l'écran : il va s'y ranger (" + [r2.right, coin[0], r2.bottom, coin[1]].map(Math.round) + ")");
+win.scrollBy(0, 120);
+verifie(Math.abs(hote(idPin).getBoundingClientRect().top - r2.top) < 1.5, "la page défile, l'objet épinglé reste au même endroit de l'écran");
+titre.scrollIntoView({ block: "center" });
+const chezLui = pageHaut(titre);
+document.querySelector('#mode [data-v="nav"]').click();
+if (calme) {
+  verifie(!doc.documentElement.classList.contains("mep-anim") && style(titre).opacity === "1", "ce Mac demande moins de mouvement : rien ne s'anime, tout reste visible");
+  bilan.animations = "non jouées : ce Mac demande moins de mouvement";
+} else {
+  verifie(doc.documentElement.classList.contains("mep-anim") && style(titre).opacity === "0", "en promenade, le titre attend d'abord dans son état de départ (" + style(titre).opacity + ")");
+  await attends(() => titre.classList.contains("mepe-fait"), "l'apparition du titre se joue jusqu'au bout (fenêtre : " + document.visibilityState + ")");
+  verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1" && Math.abs(pageHaut(titre) - chezLui) < 1.5, "le titre apparaît en tournant, puis reste à sa place, penché comme réglé (" + style(titre).rotate + ")");
+  const largeurs = new Set();
+  await attends(() => { largeurs.add(Math.round(bouton.getBoundingClientRect().width)); return largeurs.size >= 3; }, "le bouton change de taille en boucle");
+  verifie(/^mepb/.test(style(bouton).animationName) && style(bouton).rotate === "-2deg", "le bouton bat en boucle sans perdre son inclinaison (" + style(bouton).animationName + ")");
+  // la bande, sortie par le haut de l'écran : sa traversée est finie, elle a glissé d'autant par rapport à la page
+  const H = win.innerHeight, hB = bande.offsetHeight, p0 = hautBande < H ? (H - hautBande) / (H + hB) : 0.5, attendu = Math.min(1, 1.5 - p0);
+  win.scrollTo(0, hautBande + hB + 5);
+  await attends(() => Math.abs(+bande.style.getPropertyValue("--mw-p") - attendu) < 0.02, "le défilement règle la traversée de la bande (" + bande.style.getPropertyValue("--mw-p") + " pour " + attendu.toFixed(2) + ")");
+  verifie(Math.abs(pageHaut(bande) - chezElle - (attendu - 0.5) * 200) < 2, "au défilement, la bande glisse par rapport à la page (" + Math.round(pageHaut(bande) - chezElle) + " px)");
+  bilan.animations = "jouées";
+}
+document.querySelector('#mode [data-v="edit"]').click();
+verifie(!doc.documentElement.classList.contains("mep-anim") && !/mepe/.test(titre.className) && !/^mepb/.test(style(bouton).animationName) && bande.style.getPropertyValue("--mw-p") === "" && style(titre).opacity === "1" && Math.abs(pageHaut(bande) - chezElle) < 1.5, "retour au mode « Éditer » : plus rien ne bouge, tout a repris sa place");
+titre.scrollIntoView({ block: "center" });
+choisit(titre); peint();
+panneau.querySelector('[data-act="anVoir"]').click();
+verifie(titre.getAnimations().length >= 1 && mode === "edit", "« Voir » joue l'apparition sans quitter le mode « Éditer »");
+await attends(() => !titre.getAnimations().length, "l'aperçu de l'animation se termine");
+verifie(style(titre).rotate === "-5deg" && style(titre).opacity === "1", "après l'aperçu, le titre est de nouveau à sa place");
+
+// 14. le fichier à enregistrer est complet
 range();
 const fiche = store.pages[cle()];
-verifie(fiche && fiche.out && fiche.out.ajouts.length === 10 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");
+verifie(fiche && fiche.out && fiche.out.ajouts.length === 11 && /@media \(min-width:761px\)/.test(fiche.out.css), "la mise en page est prête à enregistrer (" + (fiche && fiche.out && fiche.out.ajouts.length) + " ajouts)");
+verifie(fiche.out.anim.length === 2 && /@media \(prefers-reduced-motion:no-preference\)\{/.test(fiche.out.css) && /@keyframes mepe/.test(fiche.out.css) && /@keyframes mepb/.test(fiche.out.css), "elle emporte les animations, réservées aux visiteurs qui n'ont pas demandé moins de mouvement (" + fiche.out.anim.length + ")");
 verifie(/mep-a \.mepw-gal/.test(fiche.out.css) && /mep-a \.mepw-menu/.test(fiche.out.css) && !/mep-a \.mepw-tab/.test(fiche.out.css) && fiche.out.ajouts.some(x => /class="mepw mepw-gal/.test(x.html)), "elle emporte le dessin des éléments utilisés, et seulement ceux-là");
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

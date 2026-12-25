@@ -36,11 +36,12 @@ def pose(html, version, page, pages=None):
     if not outs:
         return html
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
-    data = {"textes": {}, "attrs": {}, "ajouts": []}
+    data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:
         data["textes"].update(o.get("textes", {}))
         data["attrs"].update(o.get("attrs", {}))
         data["ajouts"] += o.get("ajouts", [])
+        data["anim"] += o.get("anim", [])
         if o.get("ordre"):
             data.setdefault("ordre", {}).update(o["ordre"])
     attente = media = ""
@@ -50,9 +51,14 @@ def pose(html, version, page, pages=None):
         media = ' media="not all"'
         attente = ('<script>document.documentElement.classList.add("mep-ordre");document.getElementById("mep-css").media="all"</script>'
                    "<style>html.mep-ordre body{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
+    if any(a.get("e") for a in data["anim"]):
+        # Des objets qui apparaissent en arrivant à l'écran : ils attendent dans leur état de départ dès le premier affichage.
+        # Sans JavaScript ils sont simplement là ; si le script de la page ne démarre pas, ils se montrent au bout de 4 secondes.
+        attente += ('<script>document.documentElement.classList.add("mep-anim");'
+                    'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
-    if any('class="mepw' in a.get("html", "") for a in data["ajouts"]):
-        # Des éléments qui vivent (diaporama, menu, onglets, formulaire…) : leur script vient avant, applique.js l'appelle.
+    if data["anim"] or any('class="mepw' in a.get("html", "") for a in data["ajouts"]):
+        # Des éléments qui vivent (diaporama, menu, onglets, formulaire…) ou des animations : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)

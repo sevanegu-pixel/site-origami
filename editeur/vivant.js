@@ -280,6 +280,134 @@ function mepVit(doc) {
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
   }
 
+  /* ----- animations : apparition à l'écran, effets liés au défilement, objets épinglés qui attendent qu'on ait fait défiler -----
+     La liste vient de la mise en page (doc.__mepAnim). Pendant qu'on édite, tout est défait : les objets restent à leur place, visibles. */
+  function animations() {
+    var liste = doc.__mepAnim || [], E = doc.__mepE || (doc.__mepE = { cle: "", defait: [] });
+    var calme = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    var cle = (edition() ? "e" : "n") + JSON.stringify(liste);
+    if (cle === E.cle) return;
+    E.cle = cle;
+    E.defait.forEach(function (f) { try { f(); } catch (e) {} }); E.defait = [];
+    if (edition() || !liste.length) return;
+    var q = function (sel) { try { return doc.querySelector(sel); } catch (e) { return null; } };
+    var petit = function () { return win.matchMedia("(max-width:760px)").matches; };
+    var hauteur = function (el, r) { return el.offsetHeight || r.height; };
+
+    // apparition : la feuille de style tient l'objet dans son état de départ tant que la page porte « mep-anim » ;
+    // ici on le fait jouer (.mepe-j) quand il est assez visible, puis on le libère (.mepe-fait)
+    var entrees = liste.filter(function (a) { return a.e; });
+    if (entrees.length && !calme) {
+      doc.documentElement.classList.add("mep-anim"); win.__mepAnim = 1;
+      E.defait.push(function () { doc.documentElement.classList.remove("mep-anim"); });
+      var guets = [], vus = false, pret = false;
+      // L'objet est-il à l'écran ? On le compte à sa place d'arrivée : son départ peut être hors de l'écran
+      // (« Tombe » en haut de page) ou coupé par sa section, et il ne se lancerait jamais.
+      var vue = function (o) {
+        var el = o.el, r = el.getBoundingClientRect(), attend = !el.classList.contains("mepe-fait");
+        if (!r.width && !r.height && !el.getClientRects().length) return null;      // pas affiché du tout
+        var w = Math.max(1, el.offsetWidth || r.width), h = Math.max(1, el.offsetHeight || r.height), H = win.innerHeight, L = doc.documentElement.clientWidth;
+        var x = r.left + r.width / 2 - w / 2 - (attend ? o.e.dx || 0 : 0), y = r.top + r.height / 2 - h / 2 - (attend ? o.e.dy || 0 : 0);
+        var vw = Math.min(x + w, L) - Math.max(x, 0), vh = Math.min(y + h, H) - Math.max(y, 0);
+        return { dedans: vw > 0 && vh > 0, part: Math.max(0, vw) * Math.max(0, vh) / (w * h), plein: Math.min(w, L) * Math.min(h, H) / (w * h) };
+      };
+      var chargee = function (o) {            // une image attend d'être arrivée pour faire son entrée
+        var im = o.el.tagName === "IMG" ? o.el : o.el.getAttribute("data-type") === "image" ? o.el.querySelector("img") : null;
+        if (!im || im.complete) return true;
+        if (!o.ecoute) { o.ecoute = 1; im.addEventListener("load", demandeE); im.addEventListener("error", demandeE); }
+        return false;
+      };
+      var regarde = function () {
+        vus = false;
+        if (!pret) return;
+        guets.forEach(function (o) {
+          var el = o.el;
+          if (o.fini || el.classList.contains("mepe-j")) return;      // lancé une fois pour toutes, ou en train de jouer
+          var v = vue(o);
+          if (v && v.dedans && v.part >= Math.min(o.e.seuil || 0, 0.9 * v.plein)) {      // un objet plus grand que l'écran doit pouvoir se lancer
+            if (el.classList.contains("mepe-fait") || !chargee(o)) return;
+            el.classList.add("mepe-j");
+            if (!o.e.fois) o.fini = true;
+          } else if (o.e.fois && !(v && v.dedans)) el.classList.remove("mepe-fait");      // « à chaque passage » : sorti de l'écran, il reprend son départ
+        });
+      };
+      var demandeE = function () { if (!vus) { vus = true; (win.requestAnimationFrame || win.setTimeout)(regarde); } };
+      entrees.forEach(function (a) {
+        var el = q(a.s);
+        if (!el) return;
+        var fin = function (ev) { if (ev.target === el && /^mepe/.test(ev.animationName)) { el.classList.add("mepe-fait"); el.classList.remove("mepe-j"); demandeE(); } };
+        el.addEventListener("animationend", fin);
+        guets.push({ el: el, e: a.e, fini: false });
+        E.defait.push(function () { el.removeEventListener("animationend", fin); el.classList.remove("mepe-j"); el.classList.remove("mepe-fait"); });
+      });
+      // ce qui peut faire entrer un objet à l'écran : le défilement, la taille de la fenêtre, une page qui s'allonge, un volet qui s'ouvre
+      var io = win.IntersectionObserver ? new win.IntersectionObserver(demandeE, { threshold: [0, 0.25, 0.5, 0.75, 1] }) : null;
+      var ro = win.ResizeObserver ? new win.ResizeObserver(demandeE) : null;
+      if (io) guets.forEach(function (o) { io.observe(o.el); });
+      if (ro && doc.body) ro.observe(doc.body);
+      win.addEventListener("scroll", demandeE, { passive: true }); win.addEventListener("resize", demandeE); win.addEventListener("load", demandeE);
+      // on attend les polices de la page (1,2 s au plus) : un titre ne fait pas son entrée avant d'avoir ses lettres
+      var lance = function () { if (!pret) { pret = true; demandeE(); } };
+      var minuteur = win.setTimeout(lance, 1200);
+      if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) { void doc.documentElement.offsetHeight; doc.fonts.ready.then(lance, lance); } else lance();      // la mise en page d'abord : c'est elle qui réclame les polices
+      E.defait.push(function () {
+        pret = true; guets.length = 0; win.clearTimeout(minuteur);
+        if (io) io.disconnect(); if (ro) ro.disconnect();
+        win.removeEventListener("scroll", demandeE); win.removeEventListener("resize", demandeE); win.removeEventListener("load", demandeE);
+      });
+    } else doc.documentElement.classList.remove("mep-anim");
+
+    // défilement : --mw-p suit le passage de l'objet à l'écran (0,5 : à sa place), --mw-q sa présence (1 : entièrement là)
+    var suivis = [];
+    liste.forEach(function (a) {
+      var el = (a.d || a.f) && q(a.s);
+      if (!el) return;
+      var o = { el: el, d: calme ? null : a.d, f: a.f, p: -1, q: -1, dy: 0, p0: 0.5, debut: false };
+      if (o.f) el.classList.add("mepe-pin");
+      suivis.push(o);
+      E.defait.push(function () { el.style.removeProperty("--mw-p"); el.style.removeProperty("--mw-q"); el.classList.remove("mepe-pin"); el.classList.remove("mepe-attend"); });
+    });
+    if (!suivis.length) return;
+    var hautPage = function (o) {             // le haut de l'objet dans la page, sans ses déplacements (qui fausseraient la mesure)
+      var e = o.el, y = 0;
+      if (e.offsetParent) { for (; e; e = e.offsetParent) y += e.offsetTop + (e === o.el ? 0 : e.clientTop || 0); return y; }
+      var r = o.el.getBoundingClientRect();
+      return r.top + r.height / 2 - hauteur(o.el, r) / 2 + win.pageYOffset - o.dy;
+    };
+    var passage = function (o, haut) {        // 0 quand le haut de l'objet touche le bas de l'écran, 1 quand son bas a quitté le haut
+      var H = win.innerHeight, h = hauteur(o.el, o.el.getBoundingClientRect());
+      return borne((H - haut) / (H + h), 0, 1);
+    };
+    var mesure = function () {                // ce qui se voit en ouvrant la page reste exactement là où on l'a posé
+      suivis.forEach(function (o) {
+        if (!o.d) return;
+        var haut = hautPage(o);
+        o.debut = haut < win.innerHeight;
+        o.p0 = o.debut ? passage(o, haut) : 0.5;
+      });
+    };
+    var attente = false;
+    var maj = function () {
+      attente = false;
+      var y = win.pageYOffset, tel = petit();
+      suivis.forEach(function (o) {
+        if (o.f) o.el.classList.toggle("mepe-attend", y < (tel ? o.f.m : o.f.d));
+        if (!o.d || !o.el.isConnected) return;
+        var p = passage(o, hautPage(o) - y), v = borne(p - o.p0 + 0.5, 0, 1);
+        if (v !== o.p) { o.p = v; o.el.style.setProperty("--mw-p", v.toFixed(4)); o.dy = (v - 0.5) * (o.d.py || 0); }
+        if (o.d.q) {
+          var zone = o.d.zone || 0, qe = o.debut || !zone ? 1 : borne(p / zone, 0, 1), qs = o.d.sortie && zone ? borne((1 - p) / zone, 0, 1) : 1, pres = Math.min(qe, qs);
+          if (pres !== o.q) { o.q = pres; o.el.style.setProperty("--mw-q", pres.toFixed(4)); }
+        }
+      });
+    };
+    var demande = function () { if (!attente) { attente = true; (win.requestAnimationFrame || win.setTimeout)(maj); } };
+    var taille = function () { mesure(); demande(); };
+    win.addEventListener("scroll", demande, { passive: true }); win.addEventListener("resize", taille); win.addEventListener("load", taille);
+    E.defait.push(function () { win.removeEventListener("scroll", demande); win.removeEventListener("resize", taille); win.removeEventListener("load", taille); });
+    mesure(); maj();
+  }
+
   var sortes = [["mepw-gal", galerie], ["mepw-film", film], ["mepw-menu", menu], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
@@ -290,6 +418,7 @@ function mepVit(doc) {
     if (im.__mw) return; im.__mw = 1;
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "" }], 0, null); });
   });
+  animations();
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}

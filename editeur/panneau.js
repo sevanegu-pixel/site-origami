@@ -4,7 +4,7 @@
 "use strict";
 let perdus = [], masques = [], plage = null;
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
-const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -25,6 +25,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     if (!s) return;
     let o = racine(p[0], s, true); const pile = [];
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
+    if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
     if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
       const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
@@ -168,6 +169,7 @@ function peint() {
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
     ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]])}`);
+  if (!corps) h += groupe("anim", "Animation", groupeAnim(it));
   if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
     ${g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
@@ -182,6 +184,7 @@ function peint() {
   h += groupe("affichage", "Affichage", `${corps ? "" : coche("g.hide", "Masquer sur " + ou)}
     ${a ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
     ${un ? cocheAct("partout", it.partout, "Valable sur toutes les pages (menu, pied de page…)") : ""}
+    ${un && !corps ? reglagesFixe(g, ou) : ""}
     ${choix("Ce qui dépasse", "c.dep", [["", "D'origine"], ["visible", "Reste visible"], ["hidden", "Est coupé"], ["auto", "Défile dans le cadre"]])}
     ${choix("Curseur", "c.curseur", [["", "D'origine"], ["pointer", "Main (cliquable)"], ["default", "Flèche"], ["zoom-in", "Loupe"], ["grab", "Main ouverte"], ["crosshair", "Croix"], ["not-allowed", "Interdit"], ["none", "Aucun"]])}`);
   h += groupe("avance", "Avancé", `<div class="rang seul"><label>CSS libre pour cet objet</label></div><textarea data-k="c.css" rows="3" spellcheck="false" placeholder="letter-spacing: .2em; text-wrap: balance;"></textarea>
@@ -198,13 +201,13 @@ function champs() {                   // remet les valeurs dans les cases sans r
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
     else if (i.type === "color") i.value = /^#[0-9a-f]{6}/i.test(v || "") ? v.slice(0, 7) : "#9781ff";
-    else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : 0) : v;
+    else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : parseFloat(i.nextElementSibling && i.nextElementSibling.placeholder) || 0) : v;
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; const v = lire(i.dataset.alpha) || ""; i.value = /^#[0-9a-f]{8}$/i.test(v) ? Math.round(parseInt(v.slice(7), 16) / 2.55) : ""; });
 }
 function branchePanneau() {
-  const q = s => panneau.querySelectorAll(s);
+  const q = s => panneau.querySelectorAll(s), pour = sel;      // une case de l'ancien volet qui se valide après coup (elle avait encore la main) ne règle pas le nouvel objet choisi
   q("[data-k]").forEach(i => {
     const k = i.dataset.k;
     if (i.tagName === "I") { i.onclick = () => { ecrire(k, i.dataset.c); rendu(); valide(); champs(); }; return; }
@@ -215,8 +218,8 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
-    i.onchange = () => { pose(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); };
+    i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
+    i.onchange = () => { if (sel !== pour) return; pose(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); };
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
     const k = i.dataset.alpha, pose = () => {
@@ -224,7 +227,7 @@ function branchePanneau() {
       const a = i.value === "" ? 100 : Math.max(0, Math.min(100, +i.value));
       ecrire(k, v.slice(0, 7) + (a < 100 ? Math.round(a * 2.55).toString(16).padStart(2, "0") : "")); rendu();
     };
-    i.oninput = pose; i.onchange = () => { pose(); valide(); };
+    i.oninput = () => { if (sel === pour) pose(); }; i.onchange = () => { if (sel === pour) { pose(); valide(); } };
   });
   q("[data-plieg]").forEach(t => t.onclick = () => { const s = t.parentElement; plisG[s.dataset.g] = s.classList.toggle("plie") === false; try { localStorage.setItem("mep-groupes", JSON.stringify(plisG)); } catch (e) {} });
   q("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) f.unshift(x); choisit(f[+b.dataset.fil], false, true); });
@@ -261,7 +264,7 @@ function branchePanneau() {
     degrade: () => { ecrire("c.deg.c1", "#9781ff"); ecrire("c.deg.c2", "#ed11ff"); rendu(); valide(); peint(); },
     degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
   };
-  Object.assign(fait, FAITS_ELEMENTS);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM);
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   // mise en forme d'un passage du texte en cours d'écriture
   const garde = () => { const s = win.getSelection(); plage = s.rangeCount && enTexte && enTexte.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : plage; };

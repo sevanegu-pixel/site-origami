@@ -336,7 +336,7 @@ function reancre() {                  // un ajout s'accroche à la section sur l
     if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
     const dessous = doc.elementsFromPoint(cx, cy).find(e => !e.closest("mep-a") && e.tagName !== "MEP-C" && e !== doc.documentElement);
     const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
-    if (!vieux || !cible || cible === vieux || cible === doc.body) return;
+    if (!vieux || !cible || cible === vieux || cible === doc.body || FIXES[g.fixe]) return;      // épinglé à l'écran : sa place ne dépend d'aucune section
     const o = vieux.getBoundingClientRect(), c = cible.getBoundingClientRect();
     if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }   // il change de section : il passe dans le calque de la page
     g.x = Math.round((g.x || 0) + o.left + vieux.clientLeft - c.left - cible.clientLeft);
@@ -400,7 +400,11 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Maj : tout droit
   guides = [];
   if (!(e.metaKey || e.ctrlKey)) { const m = aimante({ l: d.r0.l + dx, t: d.r0.t + dy, r: d.r0.r + dx, b: d.r0.b + dy }); dx += m.dx; dy += m.dy; guides = m.lignes; }
-  d.items.forEach(i => { i.g.x = Math.round(i.x + dx); i.g.y = Math.round(i.y + dy); if (!i.g.x) delete i.g.x; if (!i.g.y) delete i.g.y; });
+  d.items.forEach(i => {
+    const fixe = FIXES[i.g.fixe] ? 1 : 0;      // un objet épinglé à l'écran ne suit pas le défilement de la page
+    i.g.x = Math.round(i.x + dx - fixe * (win.scrollX - d.sx)); i.g.y = Math.round(i.y + dy - fixe * (win.scrollY - d.sy));
+    if (!i.g.x) delete i.g.x; if (!i.g.y) delete i.g.y;
+  });
   rendu(); champs();
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), g = d.items[0].g;
   bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${g.x || 0} ; ${g.y || 0}` };
@@ -411,7 +415,7 @@ function lache() {
   const d = depart; depart = null; guides = []; bulle = null;
   clicNet = !d.bouge && !d.cadre && !!d.deja;
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
-  if (d.bouge) { reancre(); rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
+  if (d.bouge) { reancre(); ancreFixes((d.items || []).map(i => i.s)); rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
   const c = cadreSel; if (!c) return;
@@ -744,11 +748,12 @@ function sectionDe(e) {               // la grande zone (section, en-tête, pied
   while (e !== doc.body && !SECTIONS.test(e.tagName) && e.parentElement && e.parentElement !== doc.body && e.parentElement.tagName !== "MAIN") e = e.parentElement;
   return e;
 }
-function section() {                  // celle de la sélection, sinon celle du milieu de l'écran
+function section() {                  // celle de la sélection si elle est à l'écran, sinon celle du milieu de l'écran : ce qu'on ajoute doit se voir
   let e = sel && trouve(sel);
   if (e && e.tagName === "MEP-A") e = trouve(geo().ancre || (ajout() || {}).dans);
-  if (!e || e === doc.body) e = doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C");
-  return sectionDe(e);
+  let z = e && e !== doc.body ? sectionDe(e) : null;
+  if (z && z !== doc.body) { const r = z.getBoundingClientRect(); if (r.bottom < 60 || r.top > win.innerHeight - 60) z = null; }
+  return z && z !== doc.body ? z : sectionDe(doc.elementsFromPoint(win.innerWidth / 2, win.innerHeight / 2).find(x => !x.closest("mep-a") && x.tagName !== "MEP-C"));
 }
 const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36);
 function ajoute(type, data, w, h, plus) {
@@ -951,7 +956,7 @@ async function demarre() {
   boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); }, 80); });
   boutons("#mode", v => {
     finTexte(); mode = v; survol = null;
-    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.documentElement.style.overflow = ""; }   // rien ne reste ouvert par-dessus la page
+    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
     peint();
   });
   boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });

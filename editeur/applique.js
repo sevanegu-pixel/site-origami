@@ -46,7 +46,8 @@ function mepApplique(doc, out, sauf) {
   });
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
   mepCale(doc);
-  if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus… (vivant.js, présent seulement si la page en a)
+  doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
+  if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus, animations… (vivant.js, présent seulement si la page en a)
   if (!doc.__mepSuivi) {   // les ajouts suivent leur section quand la page change de taille
     doc.__mepSuivi = 1;
     var suit = function () { mepCale(doc); };

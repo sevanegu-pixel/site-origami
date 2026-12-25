@@ -101,14 +101,16 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   const [sx, sy] = echelles(g);
   const bouge = g.x || g.y || g.rot || sx !== 1 || sy !== 1 || g.w != null || g.h != null || g.incx || g.incy;
   if (bouge && it.ib) r += "display:inline-block" + I;
-  if (g.x || g.y) r += `translate:${g.x || 0}px ${g.y || 0}px` + I;
+  const place = placeAnim(g);          // animations.js : tient compte d'un objet épinglé au milieu de l'écran
+  if (place) r += `translate:${place}` + I;
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
   if (g.incx || g.incy) r += `transform:skew(${g.incx || 0}deg,${g.incy || 0}deg)` + I;
   if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
   if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
   if (g.minh != null) r += `min-height:${g.minh}px` + I;
-  if (g.z != null) r += `z-index:${g.z}` + I + (it.zp ? "position:relative" + I : "");
+  if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
+  r += declFixe(g);
   if (g.fs != null) r += `font-size:${g.fs}px` + I;
   if (g.lh != null) r += `line-height:${g.lh}` + I;
   if (g.al) r += `text-align:${g.al}` + I;
@@ -142,11 +144,15 @@ function declFond(c) {
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
-function declFiltre(c) {
+function listeFiltres(c) {
   const f = c.fil || {}, r = [];
   [["lum", "brightness", "%", 100], ["con", "contrast", "%", 100], ["sat", "saturate", "%", 100], ["gris", "grayscale", "%", 0], ["sep", "sepia", "%", 0], ["inv", "invert", "%", 0], ["teinte", "hue-rotate", "deg", 0], ["flou", "blur", "px", 0]]
     .forEach(([k, n, u, d]) => { if (f[k] != null && f[k] !== d) r.push(`${n}(${f[k]}${u})`); });
   if (c.omb && c.omb.forme && aOmbre(c.omb)) r.push(`drop-shadow(${ombre(c.omb, true)})`);
+  return r;
+}
+function declFiltre(c) {
+  const r = listeFiltres(c);
   return r.length ? `-webkit-filter:${r.join(" ")}!important;filter:${r.join(" ")}` + I : "";
 }
 function declCommun(c) {              // l'allure, la même sur tous les appareils
@@ -226,8 +232,8 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
   return "<div></div>";
 }
 function compile(el, aj, ord) {
-  let commun = "", grand = "", petit = "";
-  const out = { textes: {}, attrs: {} };
+  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "";
+  const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
@@ -236,7 +242,18 @@ function compile(el, aj, ord) {
   });
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
-    const a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    if (animeObjet(it)) {               // apparition, boucle, défilement, objet épinglé qui attend (animations.js)
+      const A = animCompile(s, it);
+      g += A.grand.decl; p += A.petit.decl; animC += A.commun; animG += A.grand.anim; animP += A.petit.anim;
+      if (A.donnee) anim.push(A.donnee);
+      if (aEntree(c.an) || aBoucle(c.an)) {      // ce qu'une animation fait bouger ne peut pas rester « !important »
+        let libre;
+        [a, libre] = separeAnim(a); if (libre) commun += `${fort}${s}{${libre}}`;
+        [g, libre] = separeAnim(g); if (libre) grand += `${fort}${s}{${libre}}`;
+        [p, libre] = separeAnim(p); if (libre) petit += `${fort}${s}{${libre}}`;
+      }
+    }
     if (a) commun += `${s}{${a}}`;
     if (img && estAjout(s)) commun += `${s} img{${img}}`;
     if (g) grand += `${s}{${g}}`;
@@ -257,5 +274,7 @@ function compile(el, aj, ord) {
   }
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   out.css = cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
+  if (anim.length) out.anim = anim;
+  if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
   return out;
 }
