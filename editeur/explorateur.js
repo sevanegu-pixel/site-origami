@@ -19,6 +19,7 @@ const { xpMonte, xpOuvre } = (() => {
   };
   const ic = n => `<svg class="xp-ic${n === "points" ? " gros" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[n] || TRACES.doc}"/></svg>`;
   const SORTES = { image: "Images", video: "Vidéos", son: "Sons", doc: "Documents" }, UNE = { image: "Image", video: "Vidéo", son: "Son", doc: "Document" };
+  const COTES = [84, 420];            // la plus petite et la plus grande des vignettes
   const TRIS = { recent: "Les plus récents", nom: "Nom, de A à Z", nomz: "Nom, de Z à A", poids: "Les plus lourds", sorte: "Par sorte" };
   const GENRES = { images: "Images", photo: "Photos", dessin: "Dessins", video: "Vidéos", son: "Sons" };
   const IDEES = ["cirque", "funambule", "masque", "rideau rouge", "affiche ancienne", "fumée", "papier plié", "engrenages", "toits la nuit", "ciel étoilé"];
@@ -173,8 +174,10 @@ const { xpMonte, xpOuvre } = (() => {
         <button data-f="importe" class="fort" title="Mettre sur le site des fichiers de cet ordinateur">${ic("importe")}<span>Importer</span></button>
       </header>
       <nav class="xp-lieux" aria-label="Où chercher"></nav>
-      <section class="xp-milieu"><div class="xp-outils"></div><div class="xp-liste" role="listbox" aria-multiselectable="true" tabindex="0" aria-label="Fichiers"></div><div class="xp-envoi" hidden></div></section>
+      <div class="xp-outils"></div>
+      <div class="xp-liste" role="listbox" aria-multiselectable="true" tabindex="0" aria-label="Fichiers"></div>
       <aside class="xp-fiche" aria-label="Le fichier choisi"></aside>
+      <div class="xp-envoi" hidden></div>
       <footer class="xp-pied"></footer>
       <div class="xp-mot" role="status" hidden></div>
       <input type="file" multiple hidden data-fichiers>`;
@@ -258,10 +261,12 @@ const { xpMonte, xpOuvre } = (() => {
     const nomDe_ = o => o.m ? o.m.titre : o.r ? o.r.titre : o.d ? o.d.nom : o.n.nom;
     const sorteDe_ = o => o.m ? o.m.sorte : o.r ? o.r.sorte : o.n && !o.n.dossier ? o.n.sorte : "dossier";
     const sinon = (u, v) => src(u) && u !== v ? ` data-sinon="${src(u)}"` : "";      // l'adresse à essayer si la première ne vient pas
+    const vignetteDe = x => gouts.cote > 190 && src(x.moyen) ? x.moyen : x.mini;      // en grand, la petite image serait floue
     function vue(o, liste) {          // l'image d'une tuile
       const x = o.m || o.r || o.n || o.d, s = sorteDe_(o), dure = o.r ? o.r.duree : o.m ? o.m.f.duree : 0;
       if (s === "dossier") return `<span class="xp-v xp-dos">${ic("dossier")}</span>`;
-      const img = o.n ? (s === "image" ? `<img data-vig="${o.n.id}" alt="">` : "") : src(x.mini) ? `<img src="${src(x.mini)}" alt="" loading="lazy" decoding="async"${o.r ? sinon(o.r.moyen, x.mini) : ""} draggable="false">` : "";
+      const v = o.n || liste ? x.mini : vignetteDe(x);
+      const img = o.n ? (s === "image" ? `<img data-vig="${o.n.id}" alt="">` : "") : src(v) ? `<img src="${src(v)}" alt="" loading="lazy" decoding="async"${o.r ? sinon(v === x.mini ? x.moyen : x.mini, v) : ""} draggable="false">` : "";
       return `<span class="xp-v${img ? "" : " xp-nue"}">${img || ic(s)}${!img && !liste ? `<b>${esc((x.ext || "").toUpperCase())}</b>` : ""}${s === "video" && img ? `<i class="xp-lit">▶${dure ? " " + minutes(dure) : ""}</i>` : s === "son" && dure ? `<i class="xp-lit">${minutes(dure)}</i>` : ""}</span>`;
     }
     function tuile(o) {
@@ -329,7 +334,7 @@ const { xpMonte, xpOuvre } = (() => {
     function apercu(o) {
       const s = sorteDe_(o), x = o.m || o.r;
       if (s === "dossier") return `<div class="xp-grand xp-nue">${ic("dossier")}</div>`;
-      if (s === "image") return `<button class="xp-grand" data-f="voir" title="Voir en grand (barre d'espace)">${x ? `<img src="${src(o.m ? (o.m.tailles[900] ? new URL("../photos/" + o.m.tailles[900], location.href).href : o.m.url) : o.r.moyen)}" alt="" data-dim>` : `<img data-noeud alt="" data-dim>`}</button>`;
+      if (s === "image") return `<button class="xp-grand" data-f="voir" title="Voir en grand (barre d'espace)">${x ? `<img src="${src(x.moyen)}" alt="" data-dim${src(o.m ? o.m.url : o.r.fichiers[0]) ? ` data-grande="${src(o.m ? o.m.url : o.r.fichiers[0])}"` : ""}>` : `<img data-noeud alt="" data-dim>`}</button>`;
       if (s === "video") return x && src(o.r ? o.r.film : o.m.url) ? `<div class="xp-grand"><video controls preload="metadata" playsinline src="${src(o.r ? o.r.film : o.m.url)}"${src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video></div>` : `<div class="xp-grand"><video controls preload="metadata" playsinline data-noeud></video></div>`;
       if (s === "son") return `<div class="xp-grand xp-nue">${ic("son")}<audio controls preload="none"${x ? ` src="${src(o.r ? o.r.film : o.m.url)}"` : " data-noeud"}></audio></div>`;
       return `<button class="xp-grand xp-nue" data-f="voir" title="Voir (barre d'espace)">${ic("doc")}<b>${esc((o.m || o.n).ext.toUpperCase())}</b></button>`;
@@ -374,15 +379,16 @@ const { xpMonte, xpOuvre } = (() => {
         <h5>Utilisé dans</h5>${l.length ? `<p class="xp-pages">${ici.map(x => x.p === "*" ? `<span>${esc(x.titre)}</span>` : `<button data-page="${esc(x.p)}" title="Ouvrir cette page">${esc(x.titre)}</button>`).join("")}${ailleurs_ ? `<span class="xp-petit">${ici.length ? "et " : ""}${compte(ailleurs_, "autre version", "autres versions")} du site</span>` : ""}</p>` : `<p class="xp-petit">Aucune page pour l'instant.</p>`}
         <dl>${ligneInfo("Sorte", UNE[m.sorte] + " " + esc(m.ext.toUpperCase()))}${ligneInfo("Dimensions", m.sorte === "image" || m.f.dim ? `<span data-dimensions>${m.f.dim ? m.f.dim.join(" × ") : ""}</span>` : "")}${ligneInfo("Durée", minutes(m.f.duree))}${ligneInfo("Poids", m.poids ? M.taille(m.poids) : "")}${ligneInfo("Ajouté", m.date ? new Date(m.date).toLocaleDateString("fr", { dateStyle: "long" }) : "")}${ligneInfo("Fichier", `<code>${esc(m.nomf)}</code>`)}</dl>`;
     }
+    const laFiche = () => (choisis.length ? `<button class="xp-x" data-f="refermeFiche" title="Refermer (Échap)" aria-label="Refermer la fiche">${ic("ferme")}</button>` : "") + htmlFiche();
     function peintFiche() {
       if (fini) return;
       const o = unSeul(), m = o && o.m; R.classList.toggle("avec-fiche", !!choisis.length);
-      if (!ecris(F, htmlFiche())) return;
-      F.scrollTop = 0; observe();
+      if (!ecris(F, laFiche())) return;
+      F.scrollTop = 0; observe(); const g = F.querySelector(".xp-grand"); if (g && g.querySelector("img,video")) xpLoupe(g);
       const e = F.querySelector("[data-noeud]"); if (e && o) (o.n.sorte === "image" ? vignette(o.n).then(v => v || adresseNoeud(o.n)) : adresseNoeud(o.n)).then(u => { e.src = u; }, () => {});
       const d = F.querySelector("[data-dimensions]"); if (d && !d.textContent && (m || (o && o.n && o.n.sorte === "image"))) { const i = new Image(); i.onload = () => { d.textContent = `${i.naturalWidth} × ${i.naturalHeight}`; }; if (m) i.src = m.url; else adresseNoeud(o.n).then(u => { i.src = u; }, () => {}); }
     }
-    function saisie_(f) { deFiche = true; try { f(); } finally { deFiche = false; } vus.set(F, htmlFiche()); }      // un champ de la fiche vient de changer : elle le montre déjà, pas question de la repeindre sous les doigts
+    function saisie_(f) { deFiche = true; try { f(); } finally { deFiche = false; } vus.set(F, laFiche()); }      // un champ de la fiche vient de changer : elle le montre déjà, pas question de la repeindre sous les doigts
 
     /* ---------- le bas : ce qu'on voit, l'état du rangement, ou le choix à valider ---------- */
     function peintPied() {
@@ -394,7 +400,7 @@ const { xpMonte, xpOuvre } = (() => {
       }
       const ms = affiches.filter(o => o.m), po = ms.reduce((s, o) => s + o.m.poids, 0), e = M.etat(); P_.className = "xp-pied";
       const rang_ = e.part ? "Rangement : enregistrement…" : e.erreur && e.attend ? `Rangement pas encore enregistré (${e.erreur}), gardé sur cet ordinateur` : e.attend ? (e.clef ? "Rangement : enregistrement…" : "Rangement gardé sur cet ordinateur") : e.clef ? "Rangement enregistré" : "";
-      ecris(P_, `<span>${estBanque() ? (B.items.length ? compte(affiches.length, "trouvaille") : "") : estOrdi() && !ORDI.racines.length ? "" : compte(affiches.length, "élément") + (po ? " · " + M.taille(po) : "")}</span><span class="xp-etat">${esc(rang_)}${!e.clef ? ` <button data-f="relie">Relier l'appli au site…</button>` : ""}</span>${estBanque() ? "" : `<input type="range" min="84" max="260" step="4" value="${gouts.cote}" data-cote title="Taille des images" aria-label="Taille des images"${gouts.vue === "liste" ? " hidden" : ""}>`}<button data-f="credits" title="Les auteurs à citer pour les images du site">Crédits</button>`);
+      ecris(P_, `<span>${estBanque() ? (B.items.length ? compte(affiches.length, "trouvaille") : "") : estOrdi() && !ORDI.racines.length ? "" : compte(affiches.length, "élément") + (po ? " · " + M.taille(po) : "")}</span><span class="xp-etat">${esc(rang_)}${!e.clef ? ` <button data-f="relie">Relier l'appli au site…</button>` : ""}</span><input type="range" min="${COTES[0]}" max="${COTES[1]}" value="${gouts.cote}" data-cote title="Taille des images (ou deux doigts écartés sur le trackpad)" aria-label="Taille des images"${gouts.vue === "liste" && !estBanque() ? " hidden" : ""}><button data-f="credits" title="Les auteurs à citer pour les images du site">Crédits</button>`);
     }
     const panier = () => choix && choix.plusieurs;
     const valable = o => o.r ? true : o.n ? !o.n.dossier : !!o.m;
@@ -426,14 +432,14 @@ const { xpMonte, xpOuvre } = (() => {
     function ouvreVis(cl) {
       fermeVis(); const l = affiches.filter(o => sorteDe_(o) !== "dossier"), v = D.createElement("div"); if (!l.some(o => o.cl === cl)) return;
       v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="page">Ajouter à la page</button><button data-v="dehors" title="Ouvrir à part" aria-label="Ouvrir à part">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
-      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), zoom: 0 }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
+      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
       peintVis();
     }
     const valideUn = o => { if (!choix.plusieurs) { choisitObjets([o.cl], o.cl); fermeVis(); valideChoix(); } else { if (!choisis.includes(o.cl)) choisitObjets(choisis.concat(o.cl), o.cl); peintVis(); } };
     function tourneVis(d) { if (!vis || !vis.l[vis.i + d]) return; vis.i += d; peintVis(); if (!panier()) { choisitObjets([vis.l[vis.i].cl], vis.l[vis.i].cl); montreTuile(vis.l[vis.i].cl); } }
     function fermeVis() { if (!vis) return; vis.v.remove(); vis = null; R.focus({ preventScroll: true }); }
     async function peintVis() {
-      const o = vis.l[vis.i], S = vis.v.querySelector(".xp-scene"), s = sorteDe_(o), x = o.m || o.r, moi = vis; vis.zoom = 0;
+      const o = vis.l[vis.i], S = vis.v.querySelector(".xp-scene"), s = sorteDe_(o), x = o.m || o.r, moi = vis;
       vis.v.querySelector("b").textContent = nomDe_(o); vis.v.querySelector("small").textContent = `${vis.i + 1} / ${vis.l.length}` + (o.r ? ` · ${o.r.auteur || K.BANQUES[o.r.banque].nom} · ${o.r.licence}` : "");
       const b = vis.v.querySelector('[data-v="page"]'); b.textContent = choix ? (choix.plusieurs ? (choisis.includes(o.cl) ? "Cochée" : "Cocher") : "Choisir") : "Ajouter à la page"; b.className = "fort";
       vis.v.querySelector('[data-v="avant"]').disabled = !vis.i; vis.v.querySelector('[data-v="apres"]').disabled = vis.i === vis.l.length - 1;
@@ -444,8 +450,6 @@ const { xpMonte, xpOuvre } = (() => {
         S.innerHTML = `<img alt="" src="${src(u)}">`; const i = S.firstChild;
         i.onerror = () => { S.innerHTML = `<p>Cette image ne s'affiche pas ici.</p>`; };
         if (o.r) { const g = o.r.fichiers[0], n = new Image(); n.onload = () => { if (i.isConnected) i.src = g; }; n.src = g; }      // la vraie taille arrive par-dessus l'aperçu
-        i.onclick = ev => { ev.stopPropagation(); if (i.dataset.glisse) { delete i.dataset.glisse; return; } const r = i.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height; moi.zoom = moi.zoom ? 0 : 1; S.classList.toggle("grand", !!moi.zoom); i.style.width = moi.zoom ? Math.max(i.naturalWidth, r.width * 2) + "px" : ""; if (moi.zoom) { S.scrollLeft = fx * S.scrollWidth - S.clientWidth / 2; S.scrollTop = fy * S.scrollHeight - S.clientHeight / 2; } };
-        i.onpointerdown = ev => { if (!moi.zoom) return; ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY, l0 = S.scrollLeft, t0 = S.scrollTop; i.setPointerCapture(ev.pointerId); i.onpointermove = e => { S.scrollLeft = l0 + x0 - e.clientX; S.scrollTop = t0 + y0 - e.clientY; if (Math.hypot(e.clientX - x0, e.clientY - y0) > 4) i.dataset.glisse = 1; }; i.onpointerup = () => { i.onpointermove = null; }; };
       } else if (s === "video") S.innerHTML = `<video controls autoplay playsinline src="${src(u)}"${x && src(x.mini) ? ` poster="${src(o.r ? o.r.moyen : x.mini)}"` : ""}${o.r ? sinon(o.r.survol, o.r.film) : ""}></video>`;
       else if (s === "son") S.innerHTML = `<div class="xp-nue">${ic("son")}<audio controls autoplay src="${src(u)}"></audio></div>`;
       else {
@@ -667,6 +671,7 @@ const { xpMonte, xpOuvre } = (() => {
 
     /* ---------- les gestes ---------- */
     const FAITS = {
+      refermeFiche: () => { if (panier()) R.classList.remove("avec-fiche"); else choisitObjets([], null); L.focus({ preventScroll: true }); },      // pendant un choix de plusieurs fichiers, la sélection reste
       volet: () => { if (R.classList.contains("etroit")) R.classList.toggle("volet-dessus"); else { gouts.volet = gouts.volet ? 0 : 1; noteGouts(); R.classList.toggle("sans-volet", !gouts.volet); } },
       affichage: (b) => { const r = b.getBoundingClientRect(), t = (k, v, l) => ({ l, coche: gouts[k] === v, f: () => { gouts[k] = v; noteGouts(); peintListe("haut"); } }), u = (v, l) => ({ l, coche: filtres.usage === v, f: () => { filtres.usage = v; peintListe("haut"); } }); menuA(r.left, r.bottom + 4, [{ t: "Montrer" }, t("vue", "tuiles", "En tuiles"), t("vue", "liste", "En liste")].concat(estOrdi() ? [] : [{ t: "Trier" }], estOrdi() ? [] : Object.keys(TRIS).map(k => t("tri", k, TRIS[k])), estOrdi() ? [] : [{ t: "Filtrer" }, u("", "Tout"), u("oui", "Utilisés sur une page"), u("non", "Utilisés nulle part"), { l: "Auteur à citer", coche: filtres.citer, f: () => { filtres.citer = !filtres.citer; peintListe("haut"); } }])); },
       importe: () => choisitFichiers(async l => { if (estBanque() || estOrdi() || lieu === "corbeille") va("tous"); const ms = await depose(l.map(duFichier)); if (ms && choix && !choix.plusieurs && ms.length === 1) valideChoix(); }),
@@ -692,6 +697,26 @@ const { xpMonte, xpOuvre } = (() => {
       openverse: async () => { const r = await demande({ titre: "Accès gratuit à Openverse", ok: "Demander", corps: `<p>Openverse envoie un message à cette adresse : cliquer le lien qu'il contient lève la limite d'une quinzaine de recherches par jour. L'adresse n'est donnée qu'à Openverse, et l'accès reste sur cet ordinateur.</p><input type="email" data-c="mail" placeholder="nom@exemple.ch" required aria-label="Adresse mail">`, verifie: async v => { if (!/^\S+@\S+\.\S+$/.test(v.mail)) throw new Error("Cette adresse n'a pas l'air complète."); try { await K.demandeOpenverse(v.mail); } catch (e) { throw new Error("Openverse n'a pas accepté la demande : " + e.message + "."); } } }); if (r) { mot("Demande envoyée : il reste à cliquer le lien du message d'Openverse", null, null, 12000); if (B.q) lance(B.q); else peintListe(); } },
       sansOpenverse: () => { K.oublieOpenverse(); peintListe(); }, sansPixabay: () => { K.reglePixabay(""); peintLieux(); peintListe(); }, choisit: valideChoix, renonce,
     };
+
+    /* La taille des vignettes : le curseur du bas, ou deux doigts sur le trackpad. Ce qui est sous le pointeur y reste. */
+    let prise = null, note_ = 0;
+    function taille(v, x, y, debut) {
+      if (gouts.vue === "liste" && !estBanque()) return;
+      const b = L.getBoundingClientRect(), petite = gouts.cote <= 190; if (y == null) { x = b.left + b.width / 2; y = b.top + b.height / 2; debut = true; }
+      if (debut || !prise || !prise.t.isConnected) {
+        const loin = t => { const r = t.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, x - r.right, 0), Math.max(r.top - y, y - r.bottom, 0)); }, t = qa(".xp-liste .xp-t").map(t => [loin(t), t]).sort((p, q) => p[0] - q[0])[0];
+        prise = t ? { t: t[1], f: (y - t[1].getBoundingClientRect().top) / t[1].offsetHeight } : null;
+      }
+      gouts.cote = Math.max(COTES[0], Math.min(COTES[1], v)); L.style.setProperty("--cote", gouts.cote + "px");
+      if (prise) { const r = prise.t.getBoundingClientRect(); L.scrollTop += r.top + prise.f * r.height - y; }
+      const c = P_.querySelector("[data-cote]"); if (c && D.activeElement !== c) c.value = gouts.cote;
+      if (petite !== gouts.cote <= 190) {      // assez grandes pour une image plus nette, ou de nouveau petites
+        qa(".xp-liste .xp-t").forEach(e => { const o = connus.get(e.dataset.cl), i = e.querySelector(".xp-v img"), z = o && (o.m || o.r); if (!z || !i) return; const u = vignetteDe(z); if (o.r) i.dataset.sinon = u === z.mini ? z.moyen : z.mini; if (i.getAttribute("src") !== u) i.src = u; });
+        vus.set(L, releve());
+      }
+      clearTimeout(note_); note_ = setTimeout(() => { gouts.cote = Math.round(gouts.cote); noteGouts(); pres(); }, 400);
+    }
+    xpPince(L, (k, x, y, debut) => taille(gouts.cote * k, x, y, debut), "GestureEvent" in (D.defaultView || window));
 
     /* ---------- écouteurs, tous sur la racine ---------- */
     R.addEventListener("click", ev => {
@@ -728,11 +753,10 @@ const { xpMonte, xpOuvre } = (() => {
     });
     R.addEventListener("input", ev => {
       if (ev.target === saisie && !estBanque()) { cherche = saisie.value; clearTimeout(saisie.__t); saisie.__t = setTimeout(() => peintListe("haut"), 120); }
-      if (ev.target.dataset.cote != null) { gouts.cote = +ev.target.value; L.style.setProperty("--cote", gouts.cote + "px"); }
+      if (ev.target.dataset.cote != null) taille(+ev.target.value);
     });
     R.addEventListener("change", ev => {
       const e = ev.target, d = e.dataset, o = unSeul(); if (e.closest(".xp-dial")) return;
-      if (d.cote != null) noteGouts();
       if (d.sens != null) { gouts.sens = e.value; noteGouts(); lance(B.q); }
       if (d.libre != null) { gouts.libre = e.checked ? 1 : 0; noteGouts(); lance(B.q); }
       if (d.dosnom != null && o && o.d && e.value.trim()) saisie_(() => M.change({ dossiers: { [o.d.id]: { nom: e.value.trim() } } }));
@@ -746,7 +770,7 @@ const { xpMonte, xpOuvre } = (() => {
       if (champ) { if (k === "Escape") fait(() => { if (ev.target === saisie && saisie.value && !estBanque()) { cherche = saisie.value = ""; peintListe("haut"); } L.focus(); }); else if (k === "Enter" && ev.target.matches("[data-m]:not([data-m=alt]),[data-dosnom]")) fait(() => { ev.target.blur(); L.focus(); }); else if (k === "ArrowDown" && ev.target === saisie && affiches[0]) fait(() => { L.focus(); choisitObjets(panier() ? choisis : [affiches[0].cl], affiches[0].cl); }); return; }
       if (cmd && k.toLowerCase() === "z") return fait(() => { if (ev.shiftKey ? M.refait() : M.annule()) mot(ev.shiftKey ? "Refait" : "Annulé"); });
       if (cmd && k.toLowerCase() === "a" && !vis && !(choix && !choix.plusieurs)) return fait(() => choisitObjets(affiches.filter(o => !panier() || valable(o)).map(o => o.cl)));
-      if (vis) { if (k === "Escape" || k === " ") fait(fermeVis); else if (k === "ArrowLeft") fait(() => tourneVis(-1)); else if (k === "ArrowRight") fait(() => tourneVis(1)); return; }
+      if (vis) { if (k === "Escape" || k === " ") fait(fermeVis); else if (k === "ArrowLeft") fait(() => tourneVis(-1)); else if (k === "ArrowRight") fait(() => tourneVis(1)); else if (k === "+" || k === "=") fait(() => vis.loupe.zoome(1.5, null, null, true)); else if (k === "-") fait(() => vis.loupe.zoome(1 / 1.5, null, null, true)); else if (k === "0") fait(() => vis.loupe.remet(true)); return; }
       if (k === "Escape") return fait(() => { if (menuX) fermeMenuX(); else if (choisis.length && !panier()) choisitObjets([], null); else if (cherche) { cherche = saisie.value = ""; peintListe("haut"); } else if (choix) renonce(); });
       if (ev.target.closest("button,a,summary,video,audio") && (k === "Enter" || k === " ")) return;
       const o = connus.get(ancre) || unSeul();
@@ -809,7 +833,7 @@ const { xpMonte, xpOuvre } = (() => {
       choisis = choisis.filter(c => connus.has(c)); peintLieux(); if (!estBanque() && !estOrdi()) peintListe(panier() ? "garde" : undefined); else peintPied();
       if (!deFiche && !(F.contains(D.activeElement) && /^(INPUT|TEXTAREA)$/.test(D.activeElement.tagName))) peintFiche();
     });
-    const largeurs = () => { const l = R.clientWidth; R.classList.toggle("etroit", l < 760); R.classList.toggle("moyen", l < 980); };
+    const largeurs = () => { const l = R.clientWidth, e = l < 760; R.classList.toggle("etroit", e); R.classList.toggle("moyen", !e && l < 980); if (!e) R.classList.remove("volet-dessus"); if (vis) vis.loupe.pose(); };
     const RO = (D.defaultView || window).ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
     R.addEventListener("pointerenter", () => { const o = unSeul(), g = F.querySelector(".xp-gestes"); if (o && o.m && g && !choix && !F.contains(D.activeElement)) { const r = recoit(o.m), b = g.querySelector('[data-f="remplacer"]'); if ((r ? r.mot : "") !== (b ? b.textContent : "")) peintFiche(); } });      // l'objet choisi sur la page a pu changer depuis
     const moi = {
@@ -826,7 +850,7 @@ const { xpMonte, xpOuvre } = (() => {
   let instance = null, voile = null, secours = null, passage = false;      // passage : la fenêtre ne s'est ouverte que pour un choix ou un envoi
   function panneauFlottant(titre, l, h, cache) {      // tant que l'appli ne sait pas ouvrir de fenêtre : un panneau qui se déplace et se redimensionne par-dessus l'éditeur. cache : il ne se montre que s'il a une question à poser
     const f = document.createElement("section"), g = gouts.fen || [], W = innerWidth, H = innerHeight, tient = (v, a, b) => Math.max(a, Math.min(b, v));
-    l = tient(g[2] || l, 480, W - 40); h = tient(g[3] || h, 340, H - 40);
+    l = tient(g[2] || l, 480, W - 40); h = tient(g[3] || h, 420, H - 40);
     f.className = "xp-fen"; f.setAttribute("role", "dialog"); f.setAttribute("aria-label", titre); f.innerHTML = `<header><b>${esc(titre)}</b><button title="Fermer" aria-label="Fermer">${ic("ferme")}</button></header><div class="xp-racine"></div><i></i>`;
     const pose_ = (x, y, w, z) => { f.style.cssText = `left:${tient(x, 60 - w, W_() - 60)}px;top:${tient(y, 0, H_() - 40)}px;width:${w}px;height:${z}px`; }, W_ = () => innerWidth, H_ = () => innerHeight;
     pose_(g[0] == null ? Math.max(20, (W - l) / 2) : g[0], g[1] == null ? Math.max(20, (H - h) / 2) : g[1], l, h);
@@ -836,7 +860,7 @@ const { xpMonte, xpOuvre } = (() => {
       poignee.addEventListener("pointermove", bouge); poignee.addEventListener("pointerup", fin); poignee.addEventListener("pointercancel", fin);
     });
     tire(f.querySelector("header"), (r, dx, dy) => pose_(r.left + dx, r.top + dy, r.width, r.height));
-    tire(f.querySelector("i:last-child"), (r, dx, dy) => pose_(r.left, r.top, tient(r.width + dx, 480, innerWidth - r.left), tient(r.height + dy, 340, innerHeight - r.top)));
+    tire(f.querySelector("i:last-child"), (r, dx, dy) => pose_(r.left, r.top, tient(r.width + dx, 480, innerWidth - r.left), tient(r.height + dy, 420, innerHeight - r.top)));
     document.body.appendChild(f);
     const racine = f.querySelector(".xp-racine"); f.querySelector("header button").onclick = () => { racine.dispatchEvent(new CustomEvent("atelier-ferme")); f.remove(); secours = null; };
     ["keydown", "keyup"].forEach(n => f.addEventListener(n, ev => ev.stopPropagation()));

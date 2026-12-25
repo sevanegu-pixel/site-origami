@@ -870,6 +870,23 @@ range();
     tuiles().find(t => xpMedias.media(t.dataset.cl.slice(2)).sorte === "image").click();
     await arrive(() => X(".xp-fiche img"), "l'aperçu de l'image choisie");
     const r27 = X(".xp-fiche img").naturalWidth / X(".xp-fiche img").naturalHeight;
+    // la fenêtre rétrécie, un fichier choisi : la liste garde sa place à côté de la fiche, et la croix de la fiche rend toute la largeur
+    const fen27 = document.querySelector(".xp-fen"), large27 = fen27.style.width; fen27.style.width = "557px";
+    await attends(() => X().classList.contains("etroit"), "la fenêtre étroite");
+    const bL = X(".xp-liste").getBoundingClientRect(), bF = X(".xp-fiche").getBoundingClientRect(), bX = X().getBoundingClientRect();
+    verifie(bL.width > 300 && bL.height > 120 && Math.abs(bL.left - bX.left) < 2 && Math.abs(bL.right - bF.left) < 2 && Math.abs(bF.right - bX.right) < 2, "dans une fenêtre étroite, la liste et la fiche se partagent toute la largeur (" + Math.round(bL.width) + " + " + Math.round(bF.width) + " px)");
+    fen27.style.width = large27; await attends(() => !X().classList.contains("etroit"), "la fenêtre large");
+    // deux doigts écartés sur le trackpad : ici, les événements que le moteur de Safari envoie pour ce geste
+    const doigts = (e, echelles, fx, fy) => { const r = e.getBoundingClientRect(), dis = (t, k) => { const ev = new Event(t, { bubbles: true, cancelable: true }); Object.defineProperties(ev, { scale: { value: k }, clientX: { value: r.left + r.width * (fx || 0.5) }, clientY: { value: r.top + r.height * (fy || 0.5) } }); e.dispatchEvent(ev); return ev.defaultPrevented; }; dis("gesturestart", 1); const p = echelles.map(k => dis("gesturechange", k)); dis("gestureend", echelles[echelles.length - 1]); return p.every(Boolean); };
+    const grossi = e => new DOMMatrix(getComputedStyle(e).transform).a, im27 = X(".xp-grand img");
+    const pris = doigts(im27, [1.4, 2, 2.6], 0.3, 0.4), g27 = grossi(im27); doigts(X(".xp-grand img"), [0.5, 0.2]);
+    verifie((/Chrome/.test(navigator.userAgent) || "GestureEvent" in window) && pris && Math.abs(g27 - 2.6) < 0.01 && grossi(X(".xp-grand img")) === 1, "écarter deux doigts sur l'aperçu le grossit (" + g27.toFixed(1) + " fois), les rapprocher le remet");
+    X(".xp-grand").click(); await arrive(() => X(".xp-scene img"), "l'image en grand");
+    const vise = X(".xp-scene img").getBoundingClientRect(), px27 = vise.left + vise.width * 0.7; doigts(X(".xp-scene img"), [1.5, 2.2], 0.7, 0.3); const loin27 = X(".xp-scene img").getBoundingClientRect();
+    verifie(Math.abs(loin27.left + loin27.width * 0.7 - px27) < 2 && Math.abs(loin27.width / vise.width - 2.2) < 0.02, "en grand aussi, et ce qui est sous les doigts ne bouge pas");
+    X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const cote27 = tuiles()[0].getBoundingClientRect().width; doigts(tuiles()[0], [1.3, 1.9]); const cote28 = tuiles()[0].getBoundingClientRect().width; doigts(tuiles()[0], [0.6]);
+    verifie(cote28 > cote27 * 1.3, "sur la liste, les vignettes grandissent (de " + Math.round(cote27) + " à " + Math.round(cote28) + " px)");
     X('.xp-fiche [data-f="poser"]').click();
     await attends(() => P.aj.length === aj27 + 1 && trouve(sel).querySelector("img").naturalWidth > 0, "l'image de l'explorateur sur la page");
     verifie(ajout().type === "image" && /^\.\.\/photos\//.test(ajout().data.src) && Math.abs(geo().w / geo().h - r27) < 0.03 && pile.length === n27 + 1, "« Ajouter à la page » pose l'image à ses proportions, en un seul geste (" + Math.round(geo().w) + "×" + Math.round(geo().h) + ")");
