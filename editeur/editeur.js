@@ -27,6 +27,10 @@ let fenId = null;                     // la fenêtre surgissante ouverte dans la
 let jadis = null;                     // l'enregistrement d'avant qu'on regarde (historique.js), ou rien : tant qu'il est là, rien ne s'écrit
 let jalonSel = null, pileJ = [], avenirJ = [];      // le repère posé qui est choisi : { k, axe, i } ; ce qu'étaient les repères avant chaque geste, pour « Annuler » et « Rétablir » (regles.js)
 let jeton = localStorage.getItem(JETON) || "";
+/* Les options de travail : comment l'appli se comporte (rien du site). Gardées sur cet ordinateur (localStorage "mep-options").
+   repli : dans les calques, ce que la sélection a ouvert se referme quand on choisit ailleurs. */
+const OPT = (() => { let o = null; try { o = JSON.parse(localStorage.getItem("mep-options") || "{}"); } catch (e) {} return Object.assign({ repli: 1 }, o && typeof o === "object" ? o : {}); })();
+function regleOption(k, v) { OPT[k] = v; try { localStorage.setItem("mep-options", JSON.stringify(OPT)); } catch (e) {} }
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
 const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); };
@@ -135,6 +139,40 @@ const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contain
 const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
+function mediaDeFond(e) {             // une image ou une vidéo posée en fond de sa section : dans une boîte « fond » du gabarit, fixée à l'écran, ou étalée derrière tout le contenu
+  if (e.tagName !== "IMG" && e.tagName !== "VIDEO") return false;
+  const S = sectionDe(e); if (!S || S === doc.body || S === e) return false;
+  const rs = S.getBoundingClientRect(), re = e.getBoundingClientRect();
+  const grand = (re.width >= rs.width * 0.6 && re.height >= rs.height * 0.6) || (re.width >= win.innerWidth * 0.6 && re.height >= win.innerHeight * 0.6);      // un fond est grand : il couvre l'essentiel de sa section, ou de l'écran s'il y est fixé (un aperçu ou un logo fixés à l'écran n'en sont pas)
+  for (let x = e; x && x !== S; x = x.parentElement) {
+    if (x.tagName === "MEP-A") return false;
+    if (x !== e && estFond(x)) return true;
+    if (!grand) continue;
+    const cs = win.getComputedStyle(x);
+    if (cs.position === "fixed") return true;
+    if (cs.position === "absolute" && (cs.pointerEvents === "none" || !(parseInt(cs.zIndex) > 0))) { const r = x.getBoundingClientRect(); if (r.width >= rs.width * 0.9 && r.height >= rs.height * 0.9) return true; }
+  }
+  return false;
+}
+function fondsDe(S) {                 // les images et vidéos de fond d'une section, sinon ses boîtes « fond » : pour les atteindre d'un clic depuis le volet de droite
+  if (!S || S === doc.body) return [];
+  const r = [].filter.call(S.querySelectorAll("img,video"), mediaDeFond);
+  if (!r.length) S.querySelectorAll("*").forEach(x => { if (!x.closest("mep-a") && !bruit(x) && estFond(x) && win.getComputedStyle(x).display !== "none") r.push(x); });
+  return r.slice(0, 4);
+}
+function partVue(el, r) {             // ce qu'on voit d'un élément que sa section découpe (image fixée à l'écran, fond bien plus grand que sa bande) ; rien s'il se voit en entier ou presque
+  let l = r.left, t = r.top, d = r.right, b = r.bottom, fixe = false;
+  const S = sectionDe(el);
+  for (let x = el; x && x !== doc.body && x !== doc.documentElement; x = x.parentElement) {
+    const cs = win.getComputedStyle(x);
+    if (cs.position === "fixed") fixe = true;
+    if (x !== el && (cs.overflowX !== "visible" || cs.overflowY !== "visible" || cs.clipPath !== "none")) { const q = x.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); d = Math.min(d, q.right); b = Math.min(b, q.bottom); }
+    if (x === S) break;
+  }
+  if (d - l < 2 || b - t < 2) return null;
+  const part = (d - l) * (b - t) / Math.max(1, r.width * r.height);
+  return part < 0.98 && (fixe || (part < 0.5 && mediaDeFond(el))) ? { left: l, top: t, width: d - l, height: b - t } : null;      // tout autre objet que sa section découpe garde son cadre entier et ses poignées
+}
 function estObjet(e) {                // un objet « au bout » : texte, image, bouton, ajout… (pas une zone, pas un morceau de texte)
   if (e.tagName === "MEP-A") return true;
   if (bruit(e) || e.ownerSVGElement || e.closest("mep-a") || !estFeuille(e)) return false;
@@ -148,7 +186,7 @@ function nomDe(el) {
   if (el !== doc.body && el.tagName !== "IMG" && el.tagName !== "VIDEO" && estFond(el)) return "Fond";
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
-  if ((el.tagName === "IMG" || el.tagName === "VIDEO") && el.parentElement && estFond(el.parentElement)) n += " de fond";
+  if ((el.tagName === "IMG" || el.tagName === "VIDEO") && mediaDeFond(el)) n += " de fond";
   return n;
 }
 function etiquette(el) {              // un nom lisible, gardé avec les réglages (pour les retrouver si la page change)
@@ -221,6 +259,8 @@ function repere(el) {                 // centre, taille, angle et échelle d'un 
   const ang = (m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate), ech = (m ? Math.hypot(m.a, m.b) : 1) * Math.abs(parseFloat(cs.scale) || 1);
   let w = el.offsetWidth, h = el.offsetHeight;
   if (w == null || (!w && !h)) { w = r.width / ech; h = r.height / ech; }
+  const vu = el.tagName !== "MEP-A" && el.tagName !== "MEP-S" && el !== doc.body && Math.abs(ang) < 1e-3 && r.width && r.height ? partVue(el, r) : null;
+  if (vu) return { cx: f.left - s.left + (vu.left + vu.width / 2) * zoom, cy: f.top - s.top + (vu.top + vu.height / 2) * zoom, w: vu.width / ech, h: vu.height / ech, ang: 0, ech, rien: false, coupe: 1 };      // un fond fixé à l'écran, ou bien plus grand que sa bande : le cadre entoure ce qu'on en voit
   return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech, rien: !r.width && !r.height };
 }
 function pointDe(p, ux, uy) {         // un point du cadre d'un élément (ux, uy de -1 à 1 depuis son centre), dans la scène
@@ -230,7 +270,7 @@ function pointDe(p, ux, uy) {         // un point du cadre d'un élément (ux, u
 const versScene = (x, y) => { const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); return { x: f.left - s.left + (x - win.scrollX) * zoom, y: f.top - s.top + (y - win.scrollY) * zoom }; };   // d'un point de la page à la scène
 function boite(p, classe, nom) {
   const b = document.createElement("div"), k = p.ech * zoom;
-  b.className = "boite " + classe;
+  b.className = "boite " + classe + (p.coupe ? " coupe" : "");
   b.style.cssText = `left:${p.cx - p.w * k / 2}px;top:${p.cy - p.h * k / 2}px;width:${p.w * k}px;height:${p.h * k}px;transform:rotate(${p.ang}rad)`;
   if (nom) b.innerHTML = `<span class="nom">${esc(nom)}</span>`;
   calque.appendChild(b);
@@ -263,7 +303,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   if (bulle) { const t = document.createElement("div"); t.className = "bulle"; t.textContent = bulle.t; t.style.cssText = `left:${bulle.x + 14}px;top:${bulle.y + 16}px`; calque.appendChild(t); }
   if (!p || p.rien) return;
   const b = boite(p, verrou(sel) ? "verrou" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e))), k = p.ech * zoom;
-  if (enTexte || verrou(sel) || e === doc.body) return;
+  if (enTexte || verrou(sel) || e === doc.body || p.coupe) return;      // un fond dont on ne voit qu'une part : pas de poignées (il se cadre en le glissant, ou dans le volet)
   if (e.tagName === "MEP-S") {          // une section ajoutée : seule sa hauteur se règle à la main ; une fenêtre surgissante : sa hauteur et sa largeur
     const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
     if (!fenDe(sel)) { poignee("s", 50, 100, "Hauteur de la section", ev => tireSection(ev, e)); return; }
@@ -599,9 +639,25 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   if (d.cadre) { d.bouge = true; cadreSel = { x0: d.x + d.sx, y0: d.y + d.sy, x1: e.clientX + win.scrollX, y1: e.clientY + win.scrollY }; return; }
   if (!d.bouge) {
     d.bouge = true;
-    d.items = cibles().map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0 }; });
-    const es = d.items.map(i => trouve(i.s));
-    d.r0 = union(es.map(rectPage)); prepareAimants(es);
+    const cs_ = cibles(), seul = cs_.length === 1 ? trouve(cs_[0]) : null;
+    if (seul && mediaDeFond(seul)) {    // une image ou une vidéo de fond ne se déplace pas : la glisser la recadre dans sa bande
+      const c = itemDe(cs_[0], true).c, pos = win.getComputedStyle(seul).objectPosition.split(" ").map(parseFloat), lu = (v, i) => v == null ? (isNaN(pos[i]) ? 50 : pos[i]) : v;
+      /* jx, jy : le jeu de l'image dans sa boîte (largeur de la boîte moins celle de l'image dessinée ; négatif quand l'image déborde, le cas d'un fond
+         qui couvre sa bande). Une image dont on ne sait pas encore la taille (vidéo pas chargée) se cadre comme si elle débordait d'une demi-boîte. */
+      const nw = seul.naturalWidth || seul.videoWidth || 0, nh = seul.naturalHeight || seul.videoHeight || 0, bw = seul.clientWidth, bh = seul.clientHeight, fit = win.getComputedStyle(seul).objectFit;
+      const k = !nw || !nh ? 0 : fit === "cover" ? Math.max(bw / nw, bh / nh) : fit === "contain" ? Math.min(bw / nw, bh / nh) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, bw / nw, bh / nh) : 0;
+      d.cadrage = { c, x: lu(c.posx, 0), y: lu(c.posy, 1), jx: k ? bw - nw * k : nw && nh ? 0 : -bw / 2, jy: k ? bh - nh * k : nw && nh ? 0 : -bh / 2 };
+    } else {
+      d.items = cs_.map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0 }; });
+      const es = d.items.map(i => trouve(i.s));
+      d.r0 = union(es.map(rectPage)); prepareAimants(es);
+    }
+  }
+  if (d.cadrage) {
+    const q = d.cadrage, borne = v => Math.max(0, Math.min(100, Math.round(v))), f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), libre = Math.abs(q.jx) > 1 || Math.abs(q.jy) > 1;
+    if (libre) { q.c.posx = Math.abs(q.jx) > 1 ? borne(q.x + dx / q.jx * 100) : borne(q.x); q.c.posy = Math.abs(q.jy) > 1 ? borne(q.y + dy / q.jy * 100) : borne(q.y); rendu(); champs(); }
+    bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: libre ? `cadrage ${q.c.posx} % ; ${q.c.posy} %` : "ce fond remplit déjà sa bande : rien à recadrer" };
+    return;
   }
   if (!d.items.length) return;
   if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Maj : tout droit
@@ -621,8 +677,9 @@ let clicNet = false;                  // le dernier appui était un simple clic 
 function lache() {
   if (!depart) return;
   const d = depart; depart = null; guides = []; bulle = null;
-  clicNet = !d.bouge && !d.cadre && !!d.deja;
+  clicNet = !d.bouge && !d.cadre && !!d.deja && !d.sous;
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
+  if (d.cadrage) { valide(); peint(); return; }
   if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
@@ -683,12 +740,16 @@ function brancheCadre() {
     if (e.target.nodeType === 1 && e.target.tagName === "MEP-F") { if (!e.shiftKey) choisit(t); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }      // le voile d'une fenêtre surgissante : un clic choisit la fenêtre, glisser trace un cadre de sélection
     if (e.metaKey || e.ctrlKey) t = ici.t = derriere(e, t);        // ⌘-clic : l'objet juste derrière
     if (e.shiftKey) { choisit(t, true); depart = Object.assign(ici, { cadre: true, ajoute: true }); return; }
-    const courant = sels.map(trouve).find(c => c && c.contains(t));
+    let courant = sels.map(trouve).find(c => c && c.contains(t)), sous = false;
+    if (!courant && sels.length === 1 && !estFeuille(t)) {      // une image ou une vidéo de fond déjà choisie, sous le contenu : appuyer dans le vide de sa bande (sur une zone, pas sur un objet) et glisser la recadre ; un simple clic choisit la zone, comme d'habitude
+      const F = trouve(sel), q = F && mediaDeFond(F) && !verrou(sel) ? F.getBoundingClientRect() : null, v = q && (partVue(F, q) || q);
+      if (v && e.clientX >= v.left && e.clientX <= v.left + v.width && e.clientY >= v.top && e.clientY <= v.top + v.height) { courant = F; sous = true; }
+    }
     if (!courant) {
       choisit(t);
       if (!estFeuille(t) || verrou(sel)) { depart = Object.assign(ici, { cadre: true }); return; }   // une zone : un clic la choisit ; glisser trace un cadre de sélection
     }
-    depart = Object.assign(ici, { cible: courant || t, deja: !!courant });
+    depart = Object.assign(ici, { cible: courant || t, deja: !!courant, sous });
   }, true);
   doc.addEventListener("mousemove", e => {
     if (mode !== "edit") return;

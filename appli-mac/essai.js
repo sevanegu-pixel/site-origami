@@ -78,7 +78,8 @@ choisit(zone); cote = "bas"; ecrire("b.type", "main"); ecrire("b.amp", 50); rend
 bilan.decoupe = win.getComputedStyle(zone).clipPath.slice(0, 60);
 verifie(/^polygon/.test(win.getComputedStyle(zone).clipPath), "le bord tordu s'applique (" + bilan.decoupe + ")");
 
-// 5. les calques : atteindre un fond, le masquer, le faire revenir
+// 5. les calques : atteindre un fond (au besoin en dépliant sa section avec sa flèche), le masquer, le faire revenir
+if (!lignes.some(e => e !== doc.body && estFond(e))) document.querySelector(`#calques .lg[data-i="${lignes.indexOf(tetes().find(s => enfants(s).some(estFond)))}"] [data-plie]`).click();
 const rangFond = lignes.findIndex(e => e !== doc.body && estFond(e));
 verifie(rangFond > 0, "un fond est dans la liste des calques");
 const fond = lignes[rangFond];
@@ -612,6 +613,111 @@ range();
     Object.keys(RG).forEach(k => delete RG[k]); Object.assign(RG, JSON.parse(etat0));
     if (rg0 === null) localStorage.removeItem("mep-regles"); else localStorage.setItem("mep-regles", rg0);
     jalonSel = null; pileJ = []; avenirJ = []; dernierJ = photoJalons(); habilleRegles(); peint();
+  }
+}
+// 24. les volets et les fonds : calques qui se replient, réglages rangés sous des icônes, catalogue dépliant, images et vidéos de fond
+{
+  const opt0 = localStorage.getItem("mep-options"), OPT0 = JSON.stringify(OPT);
+  try {
+    if (page !== "index.html") {        // de retour sur l'accueil
+      const sp = document.querySelector("#page"); sp.value = "index.html"; sp.dispatchEvent(new Event("change", { bubbles: true }));
+      await attends(() => page === "index.html" && doc && doc.readyState === "complete" && doc.querySelector("#mep-css") && !doc.querySelector("#mep-page") && doc.querySelector("h1"), "l'accueil rouvert dans le cadre");
+      await new Promise(f => setTimeout(f, 500));
+    }
+    regleOption("repli", 1); regleOption("volet", ""); regleOption("familles", {}); peintAjouter(); choisit(null);
+    const sales24 = [...sales].sort().join();
+    // les calques
+    const ouvertes = () => [...document.querySelectorAll('#calques .lg.tete[data-o="1"]')].map(l => lignes[+l.dataset.i]);
+    const teteDe = e => tetes().find(s => s.contains(e));
+    const clicPage = (e, plus) => { e.scrollIntoView({ block: "center" }); const q = e.getBoundingClientRect(); souris("mousedown", q.left + 5, q.top + 5, e, plus); souris("mouseup", q.left + 5, q.top + 5, e, plus); };
+    document.querySelector("#calques [data-replie-tout]").click();
+    const nTetes = document.querySelectorAll("#calques .lg.tete").length;
+    verifie(!ouvertes().length && nTetes > 5 && !document.querySelector("#calques .lg:not(.tete)"), "« Tout replier » ne laisse dans les calques que la liste des sections (" + nTetes + ")");
+    const T1 = doc.querySelector("h1"), T2 = [...doc.querySelectorAll("main h2")].find(e => teteDe(e) && teteDe(e) !== teteDe(T1) && estObjet(e) && texteDirect(e) && e.getBoundingClientRect().width > 40);
+    clicPage(T1);
+    verifie(sel === selecteur(T1) && ouvertes().length === 1 && ouvertes()[0] === teteDe(T1) && document.querySelector("#calques .lg.on"), "un titre choisi sur la page ouvre sa section dans les calques, et elle seule");
+    clicPage(T2);
+    verifie(sel === selecteur(T2) && ouvertes().length === 1 && ouvertes()[0] === teteDe(T2), "un titre choisi dans une autre section : la première se replie, la nouvelle s'ouvre");
+    clicPage(T1, { shiftKey: true });
+    verifie(sels.length === 2 && ouvertes().length === 2, "Maj-clic sur le premier titre : les deux sections restent ouvertes");
+    verifie(genreVu === "plusieurs" && panneau.querySelector(".rubriques button.on").dataset.rub === "place" && panneau.querySelector('[data-act="aligne"]').offsetParent, "plusieurs objets choisis : le volet de droite s'ouvre sur « Place », où l'on range ensemble");
+    choisit(null);
+    const S3 = tetes().find(s => s !== teteDe(T1) && s !== teteDe(T2) && enfants(s).length && lignes.includes(s));
+    document.querySelector(`#calques .lg[data-i="${lignes.indexOf(S3)}"] [data-plie]`).click();
+    verifie(ouvertes().includes(S3) && ouvertes().length === 3, "rien de choisi : la liste ne bouge pas ; la flèche d'une section l'ouvre");
+    clicPage(T2);
+    verifie(ouvertes().length === 2 && ouvertes().includes(S3) && ouvertes().includes(teteDe(T2)), "la sélection suivante replie ce que la précédente avait ouvert ; la section ouverte à la main reste");
+    // les rubriques du volet de droite
+    const rubOn = () => [...panneau.querySelectorAll(".rubriques button.on")].map(b => b.dataset.rub).join();
+    const vus = () => [...panneau.querySelectorAll(".grp[data-r]")].filter(g => g.offsetParent).map(g => g.dataset.g).join();
+    const rub = r => panneau.querySelector(`.rubriques [data-rub="${r}"]`).click();
+    verifie(panneau.classList.contains("par-rubrique") && rubOn() === "texte" && vus() === "texte" && panneau.querySelectorAll(".rubriques button").length >= 8, "un titre choisi : ses réglages sont rangés sous des icônes, « Texte » ouverte et seule affichée (" + vus() + ")");
+    rub("place");
+    verifie(rubOn() === "place" && vus() === "place" && panneau.querySelector('input[type=number][data-k="g.rot"]').offsetParent && !panneau.querySelector('[data-k="c.font"]').offsetParent, "l'icône « Place » montre la place et la taille, et range le reste (" + vus() + ")");
+    texte(T2);
+    verifie(enTexte === T2 && rubOn() === "texte" && panneau.querySelector(".riche") && panneau.querySelector(".riche").offsetParent, "quand on se met à écrire, « Texte » s'ouvre, avec la mise en forme du passage");
+    finTexte();
+    verifie(!enTexte && rubOn() === "place" && vus() === "place", "l'écriture finie, le volet revient à la rubrique d'avant (" + rubOn() + ")");
+    rub("tout");
+    verifie(OPT.volet === "tout" && rubOn() === "tout" && !panneau.classList.contains("par-rubrique") && [...panneau.querySelectorAll(".grp[data-r]")].every(g => g.offsetParent), "« Tout » remet la liste entière des réglages");
+    panneau.scrollTop = 400;
+    {
+      const b = panneau.querySelector(".rubriques").getBoundingClientRect(), q = panneau.getBoundingClientRect();
+      verifie(panneau.scrollTop > 100 && Math.abs(b.top - q.top) < 2, "les icônes restent en haut du volet quand on le fait défiler (" + Math.round(b.top - q.top) + " px)");
+    }
+    rub("texte");
+    verifie(!OPT.volet && panneau.classList.contains("par-rubrique") && rubOn() === "texte" && vus() === "texte", "une icône de rubrique fait revenir au rangement par rubrique");
+    // le catalogue « Ajouter »
+    document.querySelector('#onglets [data-v="ajouter"]').click();
+    const fam = n => voletAjouter.querySelector(`section[data-fam="${n}"]`), familles = [...voletAjouter.querySelectorAll("section:not([hidden])")];
+    verifie(familles.length >= 15 && familles.every(s => s.classList.contains("plie")) && ![...voletAjouter.querySelectorAll("[data-n]")].some(b => b.offsetParent), "le catalogue « Ajouter » s'ouvre sur ses familles, repliées (" + familles.length + ")");
+    fam("Formes").querySelector("h2").click();
+    verifie(!fam("Formes").classList.contains("plie") && fam("Formes").querySelector("[data-n]").offsetParent && OPT.familles.Formes === 1 && !fam("Texte").querySelector("[data-n]").offsetParent, "un clic sur un titre déplie sa famille, et elle seule");
+    const cherche = q => { const c = document.querySelector("#cherche"); c.value = q; c.dispatchEvent(new Event("input", { bubbles: true })); };
+    cherche("galer");
+    verifie(voletAjouter.querySelector('[data-n="galerie"]').offsetParent && !voletAjouter.querySelector('[data-n="rectangle"]').offsetParent, "chercher montre ce qui correspond, même dans une famille repliée");
+    cherche("");
+    fam("Formes").querySelector("h2").click();
+    verifie(fam("Formes").classList.contains("plie") && !fam("Formes").querySelector("[data-n]").offsetParent && !OPT.familles.Formes, "la recherche vidée, un second clic replie la famille");
+    document.querySelector('#onglets [data-v="calques"]').click();
+    // les images et vidéos de fond (celles de la version « wix »)
+    const imF = doc.querySelector("section.h-wide img"), hero = doc.querySelector("section.h-hero");
+    if (imF && hero && hero.querySelector("video")) {
+      await attends(() => imF.naturalWidth > 0, "l'image de fond chargée");
+      const B = imF.closest("section");
+      B.scrollIntoView({ block: "center" });
+      await new Promise(f => setTimeout(f, 300));
+      let b = B.getBoundingClientRect();
+      const x0 = b.left + b.width * 0.3, y0 = b.top + b.height / 2;
+      souris("mousedown", x0, y0, imF); souris("mouseup", x0, y0, imF);
+      calqueAJour();
+      const k = document.querySelector("#calque .boite:not(.survol)"), q = k.getBoundingClientRect(), f = frame.getBoundingClientRect();
+      b = B.getBoundingClientRect();
+      verifie(sel === selecteur(imF) && mediaDeFond(imF) && nomDe(imF) === "Image de fond" && k.classList.contains("coupe") && !k.querySelector(".poignee")
+        && Math.abs(q.left - (f.left + b.left * zoom)) < 2.5 && Math.abs(q.top - (f.top + b.top * zoom)) < 2.5 && Math.abs(q.width - b.width * zoom) < 2.5 && Math.abs(q.height - b.height * zoom) < 2.5,
+        "une image fixée à l'écran se choisit d'un clic : son cadre, en tirets et sans poignées, entoure la bande où on la voit (" + [q.left - f.left, q.top - f.top, q.width, q.height].map(Math.round) + " pour " + [b.left * zoom, b.top * zoom, b.width * zoom, b.height * zoom].map(Math.round) + ")");
+      verifie(rubOn() === "contenu" && vus() === "image" && panneau.querySelector('[data-act="photo"]').offsetParent, "le volet s'ouvre sur « Image » : changer l'image, la cadrer");
+      const geo0 = JSON.stringify(geoDe(sel) || {});
+      souris("mousedown", x0, y0, imF); souris("mousemove", x0 + 20, y0 + 15, imF); souris("mousemove", x0 + 40, y0 + 30, imF); souris("mouseup", x0 + 40, y0 + 30, imF);
+      const c24 = (P.el[sel] || {}).c || {};
+      verifie(c24.posx <= 50 && c24.posy <= 50 && c24.posx + c24.posy < 100 && win.getComputedStyle(imF).objectPosition === c24.posx + "% " + c24.posy + "%" && JSON.stringify(geoDe(sel) || {}) === geo0 && win.getComputedStyle(imF).translate === "none",
+        "la glisser la recadre dans sa bande, sans la déplacer (" + win.getComputedStyle(imF).objectPosition + ")");
+      recule(pile, avenir);
+      verifie(win.getComputedStyle(imF).objectPosition === "50% 50%", "annuler rend le cadrage d'avant");
+      choisit(hero);
+      const bf = panneau.querySelector("[data-fond]");
+      verifie(bf && /Vidéo de fond/.test(bf.textContent), "la section du haut de la page choisie : le volet propose son fond, « Vidéo de fond »");
+      bf.click();
+      verifie(trouve(sel).tagName === "VIDEO" && rubOn() === "contenu" && vus() === "video" && panneau.querySelector('[data-act="video"]').offsetParent, "un clic dessus choisit la vidéo de fond : « Changer la vidéo… » est sous les yeux");
+      bilan.fonds = "cadre de l'image de fond " + Math.round(q.width) + "×" + Math.round(q.height) + ", cadrage essayé " + c24.posx + " % ; " + c24.posy + " %";
+    }
+    choisit(null);
+    verifie([...sales].sort().join() === sales24, "rien de plus à enregistrer après ces essais des volets");
+    bilan.volets = nTetes + " sections dans les calques, " + familles.length + " familles dans « Ajouter »";
+  } finally {
+    Object.keys(OPT).forEach(k => delete OPT[k]); Object.assign(OPT, JSON.parse(OPT0));
+    if (opt0 === null) localStorage.removeItem("mep-options"); else localStorage.setItem("mep-options", opt0);
+    peintAjouter(); choisit(null); peint();
   }
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
