@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Origami Atelier</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<meta name="theme-color" content="#0b0a10">
+<link rel="stylesheet" href="editeur.css">
+</head>
+<body>
+<nav id="rail" aria-label="Applications">
+  <div class="logo" title="Origami Atelier">O</div>
+  <button class="on" title="Édition du site">✎<span>Édition</span></button>
+  <button disabled title="Bientôt">▦<span>Agenda</span></button>
+  <button disabled title="Bientôt">✉<span>Réserv.</span></button>
+  <button disabled title="Bientôt">▣<span>Médias</span></button>
+</nav>
+<header id="barre">
+  <select id="version" title="Version du site"></select>
+  <select id="page" title="Page"></select>
+  <div class="groupe" id="appareil">
+    <button data-v="d" class="on" title="Mise en page sur ordinateur">Ordinateur</button>
+    <button data-v="m" title="Mise en page sur téléphone">Téléphone</button>
+  </div>
+  <div class="groupe" id="mode">
+    <button data-v="edit" class="on" title="Cliquer pour choisir, glisser pour déplacer">Éditer</button>
+    <button data-v="nav" title="Se promener dans le site comme un visiteur">Naviguer</button>
+  </div>
+  <button id="annuler" title="Annuler (⌘Z)">↶</button>
+  <button id="retablir" title="Rétablir (⇧⌘Z)">↷</button>
+  <span id="etat"></span>
+  <button id="reglages" title="Connexion au site">⚙</button>
+  <button id="enregistrer" class="fort">Enregistrer</button>
+  <button id="publier" title="Passer l'aperçu sur le vrai site">Publier</button>
+</header>
+<main id="scene">
+  <div id="cadre"><iframe id="frame" title="Page en cours"></iframe></div>
+  <div id="calque"></div>
+  <div id="bouclier" hidden></div>
+</main>
+<aside id="panneau"></aside>
+<dialog id="dlg"></dialog>
+<script src="applique.js"></script>
+<script src="editeur.js"></script>
+</body>
+</html>

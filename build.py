@@ -12,6 +12,7 @@ Pour en supprimer une : retirer sa ligne de VERSIONS et son dossier.
 import importlib.util, json, os, re, shutil, sys
 
 from content import SITE, REDIRECTS
+import mep
 
 # (dossier, nom affiché)
 VERSIONS = [
@@ -70,6 +71,7 @@ def build_version(name):
     spec.loader.exec_module(mod)
     mod.DIST = os.path.join(DIST, name)
     mod.build()
+    mep.pose_dossier(mod.DIST, name)  # la mise en page faite dans l'éditeur
     for f in os.listdir(mod.DIST):
         if f.endswith(".html"):
             p = os.path.join(mod.DIST, f)
@@ -119,6 +121,7 @@ def build_apercu(out):
         build_version(name)
         edit(os.path.join(out, name), lambda s, f: s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1) if f.endswith(".html") else s)
     copy_medias(out)
+    mep.copie_editeur(out, VERSIONS, PUBLIC)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
 
@@ -132,6 +135,7 @@ def build_public(out, base="/"):
     mod.DIST = out
     mod.build()
     os.remove(os.path.join(out, "_redirects"))
+    mep.pose_dossier(out, PUBLIC)
 
     def fix(s, f):
         for d in MEDIAS:
