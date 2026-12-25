@@ -107,15 +107,17 @@ function peint() {
   perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
   const caches = masques.length ? groupe("masques", `Masqués sur ${ou}`, `<div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].alias || P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'objet, puis décocher « Masquer ». L'œil des calques fait la même chose.</p>`, true) : "";
   const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
+  if (!e && mode === "edit" && jalonChoisi()) { peintJalon(); return; }      // un repère posé est choisi : sa place, ce qu'il suit, le retirer (regles.js)
   if (!e) {
     panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>
       <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
       <p><b>Déplacer</b> : glisser. Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
+      <p><b>Règles et repères</b> : le bouton 📏, en haut, ou Maj+R. Un repère se tire d'une règle ; les objets s'y aimantent.</p>
       <p><b>Taille et rotation</b> : les 8 poignées blanches, la poignée ronde. Le coin d'un texte grossit le texte.</p>
       <p><b>Écrire</b> : double-clic sur un texte.</p>
       <p><b>Zones</b> : une zone qui contient d'autres objets se choisit d'un clic, puis se glisse. Échap remonte à la zone qui contient l'objet.</p>
-      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("raccourcis", "Raccourcis clavier")}</div></div>` + caches + alerte;
-    branchePanneau(); return;
+      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("raccourcis", "Raccourcis clavier")}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
+    branchePanneau(); brancheRegles(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") fil.unshift(x);      // le voile d'une fenêtre surgissante ne se choisit pas : c'est sa fenêtre qu'on règle
@@ -351,7 +353,8 @@ function raccourcis() {
   const L = [["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"],
-    ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"]];
+    ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
+    ["Règles et repères", "Maj+R"], ["Grille de colonnes", "Maj+G"], ["Repère choisi : le déplacer, le retirer", "Flèches (Maj : par 10), ⌫"]];
   dlg.innerHTML = `<h3>Raccourcis</h3><table class="touches">${L.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table><div class="pied"><button data-x>Fermer</button></div>`;
   $("[data-x]", dlg).onclick = fermeDlg; ouvreDlg();
 }
