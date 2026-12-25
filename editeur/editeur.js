@@ -21,9 +21,10 @@ let version, page, appareil = "d", mode = "edit", zoom = 1, zoomVoulu = 0;
 let P = { el: {}, aj: [], sec: [], ord: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; sec : sections ajoutées ; ord : ordre changé des sections
 let sel = null, sels = [];           // la sélection : sel = l'objet principal, sels = tous les objets choisis
 let cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
-let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0;
+let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0, motTenu = "";
 let guides = [], bulle = null, cadreSel = null;   // repères, étiquette de mesure et cadre de sélection en cours
 let fenId = null;                     // la fenêtre surgissante ouverte dans la page pour qu'on la compose (fenetres.js), ou rien
+let jadis = null;                     // l'enregistrement d'avant qu'on regarde (historique.js), ou rien : tant qu'il est là, rien ne s'écrit
 let jeton = localStorage.getItem(JETON) || "";
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
@@ -48,6 +49,7 @@ function vide(it) {
   return v(it.d) && v(it.m) && v(it.c) && !it.ver && !it.alias && !it.grp;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
+  if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
     const it = P.el[s];
@@ -67,11 +69,14 @@ function range() {                    // de la page ouverte vers le fichier (et 
   noteBrouillon();
 }
 function etat(msg) {
-  $("#etat").textContent = msg || (sales.size ? "Modifications pas encore enregistrées" : "Tout est enregistré");
-  $("#enregistrer").classList.toggle("fort", sales.size > 0);
-  $("#annuler").disabled = !pile.length; $("#retablir").disabled = !avenir.length;
+  if (!msg) msg = motTenu; else if (msg !== motTenu) { motTenu = ""; clearTimeout(minuteur); }      // un mot de dit() tient son temps, même si la page se recharge ou se repeint entre-temps ; un autre message le remplace
+  const long = jadis ? "Vous regardez une version d'avant : rien n'est modifié" : sales.size ? "Des modifications ne sont pas encore enregistrées" : "Tout est enregistré";
+  $("#etat").textContent = msg || (jadis ? "Historique" : sales.size ? "À enregistrer" : "Enregistré"); $("#etat").title = msg || long;      // dans la barre, la place est comptée : l'état tient en un mot
+  const m = $("#mot"); m.textContent = msg || ""; m.hidden = !msg;      // un message se lit en entier au bas de la page
+  $("#enregistrer").classList.toggle("fort", sales.size > 0 && !jadis);
+  $("#annuler").disabled = !pile.length || !!jadis; $("#retablir").disabled = !avenir.length || !!jadis;
 }
-function dit(msg) { clearTimeout(minuteur); etat(msg); minuteur = setTimeout(() => etat(), 5000); }   // un mot dans la barre, pour quelques secondes
+function dit(msg, duree) { clearTimeout(minuteur); motTenu = msg; etat(msg); minuteur = setTimeout(() => { motTenu = ""; etat(); }, duree || 5000); }   // un mot dans la barre et au bas de la page, pour quelques secondes
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
   const out = compile(P.el, P.aj, P.ord, P.sec);
@@ -1295,6 +1300,7 @@ async function distant() {
   return { sha, d };
 }
 async function enregistre() {
+  if (jadis) { dit("Vous regardez une version d'avant : « Revenir à maintenant » ou « Reprendre… » d'abord"); return false; }
   finTexte(); if (doc) range();
   if (!sales.size) { etat("Tout est déjà enregistré"); return true; }
   if (!jeton) { relier(true); return false; }
@@ -1302,9 +1308,10 @@ async function enregistre() {
     etat("Enregistrement…");
     const r = await distant();
     sales.forEach(k => { if (store.pages[k]) r.d.pages[k] = store.pages[k]; else delete r.d.pages[k]; });
-    await gh("/contents/mise-en-page.json", { method: "PUT", body: JSON.stringify({ message: "Mise en page : " + [...sales].join(", "), content: b64(JSON.stringify(r.d, null, 1) + "\n"), sha: r.sha, branch: site.branche }) });
+    await gh("/contents/mise-en-page.json", { method: "PUT", body: JSON.stringify({ message: "Mise en page : " + [...sales].join(", ") + noteReprise(), content: b64(JSON.stringify(r.d, null, 1) + "\n"), sha: r.sha, branch: site.branche }) });
     sales.forEach(k => { if (store.pages[k]) base[k] = JSON.stringify(store.pages[k]); else delete base[k]; });
-    sales.clear(); localStorage.removeItem(BROUILLON); etat("Enregistré. L'aperçu en ligne se met à jour d'ici deux minutes.");
+    sales.clear(); localStorage.removeItem(BROUILLON); reprises = []; histoire = null;      // une reprise enregistrée ne s'annule plus : elle est dans l'historique, comme ce qu'il y avait avant elle
+    etat("Enregistré. L'aperçu en ligne se met à jour d'ici deux minutes.");
     return true;
   } catch (e) { etat(); alert("Pas enregistré : " + e.message + ". Vos modifications restent gardées sur cet ordinateur."); return false; }
 }
@@ -1330,6 +1337,7 @@ function relier(pourEnregistrer) {
   ouvreDlg();
 }
 async function publie() {
+  if (jadis) { dit("Vous regardez une version d'avant : « Revenir à maintenant » d'abord"); return; }
   if (!jeton) { relier(false); return; }
   if (sales.size && !confirm("Des modifications ne sont pas enregistrées. Les enregistrer puis publier ?")) return;
   if (sales.size && !(await enregistre())) return;
@@ -1374,7 +1382,7 @@ async function demarre() {
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };
   $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
-  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme();
+  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme(); $("#historique").onclick = () => fenetreHistoire(!!jadis);
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();
 }

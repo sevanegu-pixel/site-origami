@@ -457,6 +457,69 @@ range();
     "à enregistrer : la fenêtre parmi les sections de la page, ce que le script doit en savoir, et ses règles dans la feuille de style");
   bilan.fenetre = "voile de " + largeVoile + " px, " + objetsDe(sF).length + " objets";
 }
+// 22. l'historique des enregistrements : la liste lue chez GitHub (ici un faux GitHub, dans la page), voir un enregistrement d'avant sans rien modifier, le reprendre, annuler la reprise
+{
+  const pleine = () => doc && doc.querySelector("#mep-css") && doc.readyState === "complete";
+  choisit(null);
+  NOUVEAUX.texte();
+  const sT = sel; range();
+  const hier = new Date(); hier.setDate(hier.getDate() - 1); hier.setHours(9, 15, 0, 0);
+  const commits = [{ sha: "2".repeat(40), contenu: JSON.stringify({ pages: store.pages }), msg: "Mise en page : " + cle(), quand: hier.toISOString(), qui: "Sévane" },      // hier : la page d'aujourd'hui, avec un texte de plus
+    { sha: "1".repeat(40), contenu: JSON.stringify({ pages: {} }), msg: "Premier fichier", quand: new Date(hier.getTime() - 2 * 864e5).toISOString(), qui: "Claude" }];
+  P.aj.splice(P.aj.indexOf(ajoutDe(sT)), 1); delete P.el[sT]; choisit(null); rendu(); valide(); peint();
+  const brouillon0 = localStorage.getItem("mep-brouillon"), sales0 = [...sales].sort().join(), demandes = [];
+  const vraiFetch = window.fetch, vraiConfirm = window.confirm, racine = "https://api.github.com/repos/" + site.depot;
+  window.confirm = () => true;
+  window.fetch = async (u, o) => {
+    u = String(u); if (u.indexOf(racine) !== 0) return vraiFetch(u, o);
+    const url = new URL(u), chemin = url.pathname.slice(new URL(racine).pathname.length), q = url.searchParams, m = (o && o.method) || "GET";
+    const rep = (code, corps) => new Response(JSON.stringify(corps), { status: code, headers: { "Content-Type": "application/json" } });
+    demandes.push(m + " " + chemin + (((o || {}).headers || {}).Authorization ? " (clé)" : ""));
+    if (m === "GET" && chemin === "/commits") return rep(200, q.get("path") === "PUBLIE" ? [] : commits.map(c => ({ sha: c.sha, commit: { message: c.msg, author: { name: c.qui, date: c.quand }, committer: { name: c.qui, date: c.quand } } })));
+    const c = commits.find(x => x.sha === q.get("ref"));
+    if (m === "GET" && chemin === "/contents/mise-en-page.json" && c) return rep(200, { sha: "b" + c.sha.slice(1), content: b64(c.contenu), encoding: "base64" });
+    return rep(404, { message: "Not Found" });
+  };
+  const ligne = i => dlg.querySelectorAll(".hv")[i];
+  try {
+    document.querySelector("#historique").click();
+    await attends(() => dlg.querySelectorAll(".hv").length === 2, "la liste des enregistrements");
+    verifie(dlg.hasAttribute("open") && ligne(0).querySelector("b").textContent === "hier à 09:15" && ligne(0).querySelector("small").textContent === nomCle(cle()) && ligne(0).querySelector(".pst").textContent === "dernier enregistrement" && /^hors de l'appli, par Claude : Premier fichier$/.test(ligne(1).querySelector("small").textContent),
+      "la fenêtre « Historique » liste les enregistrements : leur date, les pages touchées (" + ligne(0).querySelector("b").textContent + " · " + ligne(0).querySelector("small").textContent + ")");
+    verifie(demandes.length >= 3 && demandes.every(d => /^GET /.test(d) && !/clé/.test(d)), "sans clé, l'historique se lit chez GitHub comme le ferait un visiteur du dépôt (" + demandes.length + " lectures)");
+    ligne(0).querySelector('[data-a="voir"]').click();
+    await attends(() => jadis && !dlg.hasAttribute("open") && pleine() && trouve(sT), "l'enregistrement d'hier dans la page");
+    const pastille = document.querySelector("#hist-barre"), rp = pastille.getBoundingClientRect(), rs = scene.getBoundingClientRect();
+    verifie(mode === "nav" && document.body.classList.contains("jadis") && !pastille.hidden && /Enregistrement d'hier à 09:15$/.test(pastille.firstElementChild.textContent) && rp.width > 200 && rp.left >= rs.left && rp.right <= rs.right && rp.bottom <= rs.bottom && rp.top > rs.top + rs.height / 2,
+      "« Voir » montre l'enregistrement d'hier, avec son texte en plus ; une pastille le dit, au bas de la page (" + pastille.firstElementChild.textContent + ")");
+    verifie(["#pages", "#theme", "#reglages", "#enregistrer", "#publier", "#annuler"].every(s => document.querySelector(s).disabled) && [...document.querySelectorAll("#mode button")].every(b => b.disabled) && !doc.documentElement.classList.contains("mep-edit") && !calque.firstChild
+      && win.getComputedStyle(document.querySelector("#gauche")).pointerEvents === "none", "pendant la visite, ce qui modifie est éteint : les calques, Pages, Thème, Enregistrer, Publier, le mode « Éditer »");
+    verifie((await enregistre()) === false && localStorage.getItem("mep-brouillon") === brouillon0 && [...sales].sort().join() === sales0 && !demandes.some(d => !/^GET /.test(d)), "rien ne s'écrit : ni le brouillon, ni les pages à enregistrer, ni le fichier chez GitHub");
+    verifie(/hier à 09:15/.test(panneau.querySelector(".entete").textContent) && panneau.querySelector('.fil [data-page="' + page + '"].on') && !panneau.querySelector('[data-h="reprendre"]').disabled && panneau.querySelector('[data-h="apres"]').disabled && !panneau.querySelector('[data-h="avant"]').disabled,
+      "le volet de droite dit ce qui diffère de maintenant, et propose de reprendre ou de revenir");
+    pastille.querySelector('[data-h="retour"]').click();
+    await attends(() => !jadis && pleine() && doc.documentElement.classList.contains("mep-edit"), "le retour à maintenant");
+    verifie(mode === "edit" && !trouve(sT) && !document.body.classList.contains("jadis") && pastille.hidden && !document.querySelector("#enregistrer").disabled && !document.querySelector('#mode [data-v="edit"]').disabled && localStorage.getItem("mep-brouillon") === brouillon0 && [...sales].sort().join() === sales0,
+      "« Revenir à maintenant » : la page d'aujourd'hui, sans le texte d'hier, et l'appli se rallume");
+    document.querySelector("#historique").click();
+    await attends(() => dlg.querySelectorAll(".hv").length === 2, "la liste, une deuxième fois");
+    ligne(0).querySelector('[data-a="voir"]').click();
+    await attends(() => jadis && pleine() && trouve(sT), "l'enregistrement d'hier, une deuxième fois");
+    panneau.querySelector('[data-h="reprendre"]').click();
+    verifie(dlg.hasAttribute("open") && dlg.querySelector('.choix-reprise [data-g="ici"]').checked && !dlg.querySelector("[data-ok]").disabled && /Que faut-il reprendre/.test(dlg.textContent), "« Reprendre… » demande quoi reprendre : la page ouverte est cochée");
+    dlg.querySelector("[data-ok]").click();
+    await attends(() => !jadis && pleine() && trouve(sT) && doc.documentElement.classList.contains("mep-edit"), "la page reprise");
+    const mot = document.querySelector("#mot"), rm = mot.getBoundingClientRect();
+    verifie(reprises.length === 1 && P.aj.some(a => cleAjout(a) === sT) && sales.has(cle()) && mode === "edit" && !mot.hidden && /reprise : la page « .* »\. « Enregistrer » la garde/.test(mot.textContent) && rm.width > 200 && rm.left >= rs.left && rm.right <= rs.right && rm.bottom <= rs.bottom,
+      "la page reprend son état d'hier, comme une modification à enregistrer ; un mot le dit au bas de la page (" + Math.round(rm.width) + " px)");
+    document.querySelector("#historique").click();
+    await attends(() => dlg.querySelector(".avis [data-sans-reprise]"), "la fenêtre rappelle la reprise");
+    dlg.querySelector(".avis [data-sans-reprise]").click();
+    await attends(() => !reprises.length && pleine() && !trouve(sT), "la reprise annulée");
+    verifie(!dlg.hasAttribute("open") && !P.aj.some(a => cleAjout(a) === sT) && localStorage.getItem("mep-brouillon") === brouillon0 && [...sales].sort().join() === sales0, "« Annuler la reprise » : tout redevient comme juste avant, au brouillon près");
+    bilan.historique = commits.length + " enregistrements, " + demandes.length + " lectures";
+  } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

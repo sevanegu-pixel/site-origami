@@ -35,11 +35,13 @@ function coquePage(f) {               // la page de départ dans laquelle une pa
   return p && p.cree ? (p.cree === "gabarit" && versionOuverte().gabarit ? "_gabarit.html" : "_vierge.html") : null;
 }
 function noteBrouillon() {            // garde sur cet ordinateur ce qui n'est pas encore enregistré
+  if (jadis) return;                  // rien ne s'écrit pendant qu'on regarde un enregistrement d'avant (historique.js)
   const b = {}; sales.forEach(k => b[k] = store.pages[k] || null);
   try { sales.size ? localStorage.setItem(BROUILLON, JSON.stringify(b)) : localStorage.removeItem(BROUILLON); } catch (e) {}
   etat();
 }
 function marque(k) {                  // l'entrée k vient de changer hors de la page ouverte : à enregistrer (ou plus, si elle est revenue à ce qui est enregistré)
+  if (jadis) return;
   if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k);
   noteBrouillon();
 }

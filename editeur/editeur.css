@@ -17,7 +17,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #rail button{width:48px;padding:6px 0;border:0;background:none;font-size:17px;display:flex;flex-direction:column;align-items:center;border-radius:8px}
 #rail button span{font-size:9.5px;color:var(--doux)}
 #rail button.on{background:var(--fond)}
-#barre{grid-area:barre;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--trait);background:#0f0d16}
+#barre{grid-area:barre;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--trait);background:#0f0d16}
 #barre select{max-width:170px}
 #etat{flex:1;color:var(--doux);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .groupe{display:flex}
@@ -216,11 +216,11 @@ dialog button.fort:disabled{opacity:.45}
 .pied-calques{padding:10px 12px 16px;display:flex;gap:6px}.pied-calques button{flex:1;min-width:0}
 .titre-calques{margin:12px 12px 4px;padding-top:10px;border-top:1px solid var(--trait);color:var(--doux);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 /* une fenêtre surgissante est ouverte dans la page : la barre qui le dit, en haut de la scène */
-#fen-barre{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;max-width:calc(100% - 40px);padding:6px 6px 6px 14px;border:1px solid var(--lav);border-radius:999px;background:rgba(21,19,29,.94);box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:12.5px;white-space:nowrap}
-#fen-barre[hidden]{display:none}
+#fen-barre,#hist-barre{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;max-width:calc(100% - 40px);padding:6px 6px 6px 14px;border:1px solid var(--lav);border-radius:999px;background:rgba(21,19,29,.94);box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:12.5px;white-space:nowrap}
+#fen-barre[hidden],#hist-barre[hidden]{display:none}
 #fen-barre.bas{top:auto;bottom:14px}
-#fen-barre span{overflow:hidden;text-overflow:ellipsis}
-#fen-barre button{flex:none;border-radius:999px;padding:4px 12px}
+#fen-barre span,#hist-barre span{overflow:hidden;text-overflow:ellipsis}
+#fen-barre button,#hist-barre button{flex:none;border-radius:999px;padding:4px 12px}
 .pages{display:flex;flex-direction:column;gap:4px;max-height:42vh;overflow:auto;margin:8px 0}
 .pg{display:flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--trait);border-radius:6px}
 .pg.on{border-color:var(--lav)}.pg>div{flex:1;min-width:0;display:flex;flex-direction:column}.pg b{font-weight:600}.pg small{color:var(--doux);font-size:11.5px}.pg button{flex:none}
@@ -244,3 +244,22 @@ dialog textarea{width:100%;padding:7px;resize:vertical}dialog select{padding:6px
 .theme-textes .u{color:var(--doux);font-size:11px;margin:0 4px 0 -2px}
 #ajouter .cat button .pt{max-width:100%;line-height:1.15;white-space:nowrap;overflow:hidden}
 .fil button .pastille{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--trait)}
+/* l'historique des enregistrements (historique.js) : la liste, la pastille « on regarde le passé », le mot du bas */
+#hist-barre{top:auto;bottom:14px;gap:8px;border-color:var(--rose)}
+#hist-barre span{margin-right:4px}
+body.jadis #barre{box-shadow:inset 0 -2px 0 var(--rose)}
+body.jadis #gauche{opacity:.4;pointer-events:none}
+#mot{position:absolute;left:14px;bottom:14px;z-index:7;max-width:min(620px,calc(100% - 28px));padding:7px 12px;border:1px solid var(--trait);border-radius:9px;background:rgba(21,19,29,.96);box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:12.5px;line-height:1.4;pointer-events:none}
+#mot[hidden]{display:none}
+body.jadis #mot,#fen-barre.bas:not([hidden])~#mot{bottom:60px}
+.hist{max-height:44vh}
+.hv b input{width:100%;padding:4px 6px;font-weight:400}
+.psts{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.pst{font-style:normal;font-weight:500;font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--trait);color:var(--doux);white-space:nowrap}
+.pst.en{background:var(--lav);border-color:var(--lav);color:#0b0a10}
+.filtre{margin:0 0 4px}.filtre button{padding:3px 12px;font-size:12px}
+.suite{margin:6px 0 0}
+.avis{display:flex;gap:10px;align-items:center;padding:8px 10px;margin:0 0 10px;border:1px solid var(--lav);border-radius:8px}.avis span{flex:1}.avis button{flex:none}
+.choix-reprise{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
+.choix-reprise label{display:flex;gap:9px;align-items:flex-start;padding:7px 9px;border:1px solid var(--trait);border-radius:7px;cursor:pointer}
+.choix-reprise input{margin-top:2px;accent-color:var(--lav);flex:none}
