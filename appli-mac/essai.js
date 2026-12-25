@@ -14,7 +14,25 @@ const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
-await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
+// La première attente dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
+const erreursJs = [];
+window.addEventListener("error", e => erreursJs.push((e.message || "erreur") + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
+window.addEventListener("unhandledrejection", e => erreursJs.push("promesse refusée : " + ((e.reason && e.reason.message) || e.reason)));
+const ouEnEst = () => {
+  const vu = [], f = document.querySelector("#frame");
+  let d = null;
+  try { d = f && f.contentDocument; } catch (e) { vu.push("cadre illisible : " + e.message); }
+  vu.push("appli " + (typeof site !== "undefined" && site ? "démarrée" : "pas démarrée") + ", état « " + ((document.querySelector("#etat") || {}).textContent || "") + " »");
+  vu.push("cadre " + (f ? f.getAttribute("src") || "sans adresse" : "absent") + (d ? ", page " + d.readyState + (d.location ? " à " + d.location.href : "") : ""));
+  if (d && d.readyState !== "complete") {
+    const lent = [].concat([].filter.call(d.querySelectorAll('link[rel~="stylesheet"]'), l => !l.sheet).map(l => l.href),
+      [].filter.call(d.images, i => !i.complete && i.loading !== "lazy").map(i => i.currentSrc || i.src), [].map.call(d.querySelectorAll("iframe[src],script[src]"), x => x.src));
+    vu.push("peut-être encore en chargement : " + (lent.slice(0, 6).join(", ") || "rien de visible") + (lent.length > 6 ? " et " + (lent.length - 6) + " autres" : ""));
+  }
+  if (erreursJs.length) vu.push("erreurs : " + erreursJs.slice(0, 4).join(" ; "));
+  return vu.join(" ; ");
+};
+await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre").catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
