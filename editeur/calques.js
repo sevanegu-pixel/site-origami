@@ -27,12 +27,13 @@ function enfants(e) {                 // du dessus vers le fond : les ajouts, pu
 }
 function ouvert(e, niv) {
   if (plis.has(e)) return plis.get(e);
+  if (e.parentElement && e.parentElement.tagName === "MEP-F") return e.getAttribute("data-id") === fenId;      // une fenêtre surgissante : dépliée quand elle est ouverte dans la page
   if (niv === 0) return true;
   return niv === 1 && !estFond(e) && win.getComputedStyle(e).pointerEvents !== "none";
 }
 function icone(e, niv) {
   if (e === doc.body) return "▤";
-  if (e.tagName === "MEP-S") return "▬";
+  if (e.tagName === "MEP-S") return e.parentElement && e.parentElement.tagName === "MEP-F" ? "❐" : "▬";
   if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
   if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
   if (e.tagName === "VIDEO") return "▶";
@@ -82,9 +83,12 @@ function peintCalques() {
   rang(doc.body, 0);
   (ajoutsPar.get(doc.body) || []).slice().reverse().forEach(n => rang(n, 0));
   tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e)) rang(e, 0); });
-  h += `<div class="pied-calques"><button data-plus-section title="Une section vide, après celle qu'on a sous les yeux">＋ Section</button></div>`;
+  const fens = fensPage().map(x => trouve(cleSection(x))).filter(Boolean);      // les fenêtres surgissantes : cachées dans la page, toujours dans la liste ; un clic les ouvre
+  if (fens.length) { h += `<div class="titre-calques" title="Un clic sur une fenêtre l'ouvre dans la page, pour la composer">Fenêtres surgissantes</div>`; fens.forEach(e => rang(e, 0)); }
+  h += `<div class="pied-calques"><button data-plus-section title="Une section vide, après celle qu'on a sous les yeux">＋ Section</button><button data-plus-fen title="Une fenêtre surgissante (popup), à composer comme une section : elle s'ouvre par un lien, à l'arrivée sur la page, au défilement…">＋ Fenêtre</button></div>`;
   const haut = volet.scrollTop; volet.innerHTML = h; volet.scrollTop = haut;
   volet.querySelector("[data-plus-section]").onclick = () => { if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter une section"); return; } ajouteSection(); };
+  volet.querySelector("[data-plus-fen]").onclick = () => ajouteFen();
   const vu = volet.querySelector(".lg.on");
   if (vu && choix && choix !== volet.dataset.vu) { const r = vu.getBoundingClientRect(), v = volet.getBoundingClientRect(); if (r.top < v.top || r.bottom > v.bottom) vu.scrollIntoView({ block: "center" }); }
   volet.dataset.vu = choix;
@@ -142,6 +146,7 @@ volet.addEventListener("drop", ev => {
 });
 function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de « vers » dans la liste
   const s = selecteur(e), a = ajoutDe(s);
+  if (fenDe(s)) { dit("Une fenêtre surgissante ne se range pas parmi les sections : elle s'ouvre par-dessus la page."); return; }
   if (a) {
     if (vers.tagName === "MEP-A") {               // devant ou derrière un autre ajout (la liste va du dessus vers le fond)
       const g = geoDe(s, true), z = parseInt(win.getComputedStyle(vers).zIndex) || 0;
@@ -172,6 +177,7 @@ function peintAjouter() {
   mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
   const groupes = [
     ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
+    ["Fenêtres surgissantes", [["fen", "Fenêtre vide", "popup lightbox pop-up"]].concat(Object.keys(FENS_FAITES).map(k => ["fen:" + k, FENS_FAITES[k].nom, FENS_FAITES[k].mots]))],
     ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
     ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
     ["Images", [["image", "Penchée"], ["imageDroite", "Droite"], ["imageRonde", "Ronde"]]],
@@ -179,11 +185,11 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];
-  const tout = groupes.slice(0, 4).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(4), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
-  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
+  const tout = groupes.slice(0, 5).concat(CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(5), CATALOGUE_ELEMENTS.slice(-1));      // les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter">`
     + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section><h2>${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
-    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages.</p>`;
+    + `<p class="petit">L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
     const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();

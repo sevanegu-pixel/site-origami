@@ -394,6 +394,69 @@ range();
   verifie(/^:root\{--mep-c1:#[0-9a-f]{6};/.test(t.css) && /--mep-t1-s:60px/.test(t.css) && /@media \(max-width:760px\)\{:root\{--mep-t1-s:40px/.test(t.css) && /font-size:var\(--mep-t1-s\)!important/.test(store.pages[version + "/" + page].out.css),
     "à enregistrer : le thème dans la fiche du site (rien que des variables), et des variables dans la page");
 }
+// 21. une fenêtre surgissante : composée comme une section dans son voile, ouverte par un lien ou à l'arrivée, fermée par sa croix ou par Échap
+{
+  const allure = (e, k) => win.getComputedStyle(e)[k], pres = (a, b) => Math.abs(a - b) < 1.5;
+  const BP = objetsDe(sBandeau).find(e => e.getAttribute("data-type") === "bouton");      // le bouton du bandeau, sur la page
+  fenFaite("annonce");
+  const sF = sel, BF = trouve(sF), VF = BF && BF.parentElement, xF = fenDe(sF), W = () => doc.documentElement.clientWidth, H = () => doc.documentElement.clientHeight;
+  verifie(xF && fenId === xF.id && VF.tagName === "MEP-F" && VF.parentElement === doc.body && VF.hasAttribute("data-ouvert") && allure(VF, "display") === "flex" && allure(VF, "position") === "fixed" && !barreFen.hidden && (P.el[sF].c.fen || {}).ouv === "arrivee",
+    "la fenêtre toute faite « Annonce » est posée dans un voile au bout de la page, et ouverte pour être composée");
+  {
+    const b = BF.getBoundingClientRect(), v = VF.getBoundingClientRect(), x = VF.querySelector(".mepf-x").getBoundingClientRect();
+    verifie(pres(v.left, 0) && pres(v.top, 0) && pres(v.width, W()) && pres(v.height, H()) && /^rgba\(11, 10, 16, 0\.72\d*\)$/.test(allure(VF, "backgroundColor")), "son voile couvre tout l'écran (" + [v.left, v.top, v.width, v.height].map(Math.round) + " pour " + [W(), H()] + " ; " + allure(VF, "backgroundColor") + ")");
+    verifie(pres(b.width, 560) && pres(b.height, 380) && pres(b.left + b.width / 2, W() / 2) && pres(b.top + b.height / 2, H() / 2) && objetsDe(sF).length === 3 && objetsDe(sF).every(e => dansZone(e, BF)), "la fenêtre (560 × 380) est au milieu de l'écran, ses trois objets dedans (" + [b.left, b.top, b.width, b.height].map(Math.round) + ")");
+    verifie(pres(b.right - x.right, 8) && pres(x.top - b.top, 8) && pres(x.width, 36) && pres(x.height, 36), "sa croix est dans le coin, en haut à droite (" + [b.right - x.right, x.top - b.top, x.width, x.height].map(Math.round) + ")");
+  }
+  verifie(document.querySelector("#calques .titre-calques") && panneau.querySelector('[data-g="fenouv"]') && panneau.querySelector('[data-g="fenferme"]') && !panneau.querySelector('[data-g="section"]') && !panneau.querySelector('[data-g="anim"]'), "les calques la rangent sous « Fenêtres surgissantes » ; le volet de droite montre ses réglages d'ouverture et de fermeture");
+  NOUVEAUX.bouton();
+  const sBF = sel;
+  verifie(ajout().dans === sF && dansZone(trouve(sBF), BF) && fenId === xF.id, "un bouton ajouté pendant qu'elle est ouverte arrive dans la fenêtre");
+  P.aj.splice(P.aj.indexOf(ajout()), 1); delete P.el[sBF]; choisit(BF); rendu(); peint();
+  panneau.querySelector('[data-act="fenPlace"][data-v="bd"]').click();
+  { const b = BF.getBoundingClientRect(), v = VF.getBoundingClientRect(); verifie(P.el[sF].d.fp === "bd" && pres(v.right - b.right, 16) && pres(v.bottom - b.bottom, 16), "la grille de place la range en bas à droite de l'écran, à 16 px des bords (" + [v.right - b.right, v.bottom - b.bottom].map(Math.round) + ")"); }
+  panneau.querySelector('[data-act="fenPlace"][data-v="mc"]').click();
+  verifie(P.el[sF].d.fp == null && pres(BF.getBoundingClientRect().left + 280, W() / 2), "puis de nouveau au milieu");
+  // sur téléphone : sa largeur de téléphone ; réglée plus large que l'écran, elle s'arrête à l'écran moins ses marges
+  const largeOrdi2 = W();
+  document.querySelector('#appareil [data-v="m"]').click();
+  await attends(() => W() <= 400 && fenBoite() && pres(BF.getBoundingClientRect().width, 340), "le cadre prend la largeur d'un téléphone, la fenêtre sa largeur de téléphone");
+  await new Promise(f => setTimeout(f, 400));
+  verifie(objetsDe(sF).every(e => dansZone(e, BF)) && pres(BF.getBoundingClientRect().left + 170, W() / 2), "sur téléphone, la fenêtre fait 340 px, au milieu, ses objets dedans");
+  P.el[sF].m.w = 500; rendu();
+  { const b = BF.getBoundingClientRect(); verifie(pres(b.width, 358) && pres(b.left + b.width / 2, W() / 2) && objetsDe(sF).every(e => dansZone(e, BF)), "réglée à 500 px sur un écran de " + W() + " px, elle s'arrête à l'écran moins ses marges (" + Math.round(b.width) + " px), au milieu, ses objets dedans"); }
+  P.el[sF].m.w = 340; rendu();
+  document.querySelector('#appareil [data-v="d"]').click();
+  await attends(() => W() === largeOrdi2 && pres(BF.getBoundingClientRect().width, 560), "le cadre reprend la largeur d'un ordinateur");
+  await new Promise(f => setTimeout(f, 400));
+  // un lien de la page l'ouvre
+  fermeFen();
+  verifie(fenId === null && !VF.hasAttribute("data-ouvert") && allure(VF, "display") === "none" && barreFen.hidden, "« Revenir à la page » la referme : elle reste dans les calques, cachée dans la page");
+  choisit(BP); plisG.lien = true; peint();
+  { const c = panneau.querySelector('[data-fen-lien="a.href"]'); verifie(c && [...c.options].some(o => o.value === lienFen(xF) && /Annonce/.test(o.textContent)), "le groupe « Lien » d'un bouton de la page propose d'ouvrir la fenêtre"); c.value = lienFen(xF); c.dispatchEvent(new Event("change", { bubbles: true })); }
+  verifie(ajoutDe(selecteur(BP)).data.href === "#mep-fen-" + xF.id && trouve(selecteur(BP)).querySelector("a").getAttribute("href") === "#mep-fen-" + xF.id && fenId === null, "le choisir écrit l'adresse de la fenêtre dans le lien du bouton");
+  choisit(null);
+  document.querySelector('#mode [data-v="nav"]').click();
+  verifie(mode === "nav" && !VF.hasAttribute("data-ouvert"), "en mode « Naviguer », la fenêtre attend");
+  await attends(() => VF.hasAttribute("data-ouvert"), "la fenêtre s'ouvre toute seule une seconde après l'arrivée");
+  verifie(allure(VF, "display") === "flex" && doc.documentElement.style.overflow === "hidden" && VF.contains(doc.activeElement) && pres(VF.getBoundingClientRect().width, W()), "ouverte comme chez le visiteur : la page ne défile plus derrière, le clavier est dans la fenêtre");
+  const largeVoile = Math.round(VF.getBoundingClientRect().width);
+  VF.querySelector(".mepf-x").click();
+  await attends(() => !VF.hasAttribute("data-ouvert") && !VF.hasAttribute("data-ferme"), "la croix ferme la fenêtre");
+  verifie(doc.documentElement.style.overflow === "" && allure(VF, "display") === "none", "fermée, elle rend la page");
+  trouve(selecteur(BP)).querySelector("a").click();
+  verifie(VF.hasAttribute("data-ouvert") && doc.documentElement.style.overflow === "hidden", "un clic sur le bouton de la page la rouvre");
+  doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await attends(() => !VF.hasAttribute("data-ouvert"), "Échap ferme la fenêtre");
+  { const cles = []; for (let i = 0; i < win.localStorage.length; i++) cles.push(win.localStorage.key(i)); for (let i = 0; i < win.sessionStorage.length; i++) cles.push(win.sessionStorage.key(i)); verifie(!cles.some(k => /^mep-fen:/.test(k)), "dans l'appli, rien n'est retenu de ces essais (la fréquence ne compte que chez les visiteurs)"); }
+  document.querySelector('#mode [data-v="edit"]').click();
+  verifie(mode === "edit" && !VF.hasAttribute("data-ouvert") && doc.documentElement.style.overflow === "", "de retour en « Éditer », rien ne reste ouvert");
+  range();
+  const f = store.pages[version + "/" + page], o = f.out.sections.find(x => x.fen);
+  verifie(f.sec.some(x => x.id === xF.id && x.fen === 1 && x.dans === "body") && o && o.fen.n === "Annonce" && o.fen.o === "a" && o.fen.t === 1 && /mep-f\{position:fixed!important/.test(f.out.css) && f.out.css.includes('mep-f[data-id="' + xF.id + '"]{padding:16px!important'),
+    "à enregistrer : la fenêtre parmi les sections de la page, ce que le script doit en savoir, et ses règles dans la feuille de style");
+  bilan.fenetre = "voile de " + largeVoile + " px, " + objetsDe(sF).length + " objets";
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

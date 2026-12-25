@@ -15,6 +15,8 @@ porte « page » : { cree, nom, titre, desc, image, cache } dans son entrée ; c
 Une page du gabarit peut porter la même fiche, sans « cree » ni « nom » ; regle_page() pose le tout dans l'en-tête de la page.
 Sur une page vierge, les sections ajoutées et leurs objets sont écrits dans le fichier (ecrit_sections) :
 la page se lit sans script. Ailleurs, c'est editeur/applique.js qui les pose au chargement.
+Une fenêtre surgissante est une section ajoutée marquée « fen » : sa boîte <mep-s> vit dans un voile <mep-f>, posé par
+editeur/applique.js et ouvert par editeur/vivant.js (elle n'existe donc qu'avec JavaScript).
 """
 import html as _html, json, os, re
 
@@ -188,7 +190,7 @@ def adresse_police(p):
 def ecrit_sections(html, data):
     """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
     Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
-    secs = data["sections"]
+    secs = [x for x in data["sections"] if not x.get("fen")]      # une fenêtre surgissante n'est pas dans le fil de la page : c'est le script de la page qui la pose
     if '<main id="mep-page"></main>' not in html or not secs or any(x.get("dans") != "#mep-page" for x in secs):
         return None
     par_id = {x["id"]: x for x in secs}
@@ -227,11 +229,12 @@ def pose(html, version, page, pages=None):
             data.setdefault("sections", []).extend(o["sections"])
         if o.get("ordre"):
             data.setdefault("ordre", {}).update(o["ordre"])
-    ecrite = ecrit_sections(html, data) if data.get("sections") else None
+    fil = [x for x in data.get("sections") or [] if not x.get("fen")]      # les sections du fil de la page (les fenêtres surgissantes restent cachées jusqu'à leur ouverture)
+    ecrite = ecrit_sections(html, data) if fil else None
     if ecrite:
         html = ecrite
     attente = media = ""
-    if (data.get("sections") and not ecrite) or any(k != "#mep-page" or not ecrite for k in data.get("ordre") or {}):
+    if (fil and not ecrite) or any(k != "#mep-page" or not ecrite for k in data.get("ordre") or {}):
         # L'ordre des sections a été changé, ou des sections ont été ajoutées parmi celles du gabarit : c'est le script de la page qui les
         # déplace et les pose, et les réglages sont notés dans cet ordre-là. La page ne se montre donc qu'une fois remise en ordre ;
         # sans JavaScript, elle s'affiche telle que le gabarit l'a faite.
@@ -244,8 +247,8 @@ def pose(html, version, page, pages=None):
         attente += ('<script>document.documentElement.classList.add("mep-anim");'
                     'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
-    if data["anim"] or any('class="mepw' in a.get("html", "") for a in data["ajouts"]):
-        # Des éléments qui vivent (diaporama, menu, onglets, formulaire…) ou des animations : leur script vient avant, applique.js l'appelle.
+    if data["anim"] or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]):
+        # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)

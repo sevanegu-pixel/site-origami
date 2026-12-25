@@ -1,5 +1,5 @@
 /* Fait vivre les éléments ajoutés dans l'éditeur (diaporama, agrandissement des photos, menu de téléphone, onglets,
-   accordéon, compte à rebours, formulaire, bandeau défilant, partage…).
+   accordéon, compte à rebours, formulaire, bandeau défilant, partage…), les animations et les fenêtres surgissantes.
    Sert au site (collé par mep.py dans les pages qui en ont besoin) et à l'éditeur. mepApplique l'appelle après avoir posé
    les ajouts ; on peut la relancer autant de fois qu'on veut : un élément déjà en marche n'est pas refait.
    Dans l'éditeur (html.mep-edit), rien ne part tout seul et rien ne s'ouvre par-dessus la page. */
@@ -110,6 +110,7 @@ function mepVit(doc) {
       f.src = b.getAttribute("data-src"); f.title = b.getAttribute("aria-label") || "Vidéo";
       f.setAttribute("allow", "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen");
       f.setAttribute("allowfullscreen", ""); f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+      f.__mepAffiche = b;                // pour arrêter le film : l'image de départ reprend sa place (une fenêtre surgissante qu'on ferme)
       r.replaceChild(f, b);
     });
   }
@@ -408,6 +409,142 @@ function mepVit(doc) {
     mesure(); maj();
   }
 
+  /* ----- fenêtres surgissantes : ce qui les ouvre (un lien, l'arrivée sur la page, le défilement, la souris qui s'en va, l'inactivité)
+     et ce qui les ferme (la croix, un clic à côté, Échap, un lien vers #mep-ferme, un délai) -----
+     La liste vient de la mise en page (doc.__mepFen, posée par mepApplique) : { id, fen: { n son nom, o ce qui l'ouvre toute seule
+     (a arrivée, d défilement, s sortie, r repos), t secondes, p part de la page, f fréquence (rien : une fois par session, t toujours,
+     j par jour, s par semaine, u une seule fois, f jusqu'à ce qu'on la ferme), x 0 sans croix, v 0 le voile ne ferme pas,
+     e 0 Échap ne ferme pas, a fermeture seule (secondes), l 1 sans voile (la page reste utilisable) } }.
+     Une seule fenêtre à voile est ouverte à la fois : celle qui s'ouvre toute seule attend que l'autre soit fermée, celle qu'un lien
+     ouvre la remplace. Les fenêtres sans voile (un bandeau en bas de l'écran) vivent à côté, autant qu'on veut.
+     Pendant qu'on édite, rien ne s'ouvre : l'éditeur montre lui-même la fenêtre qu'on compose. */
+  function fenetres() {
+    var liste = doc.__mepFen || [], F = doc.__mepF || (doc.__mepF = { cle: "", defait: [] });
+    var cle = (edition() ? "e" : "n") + JSON.stringify(liste);
+    if (cle === F.cle) return;
+    F.cle = cle;
+    F.defait.forEach(function (f) { try { f(); } catch (e) {} }); F.defait = [];
+    if (edition() || !liste.length) return;
+    var calme = !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    var essai = /[?&]edition/.test(win.location.search);      // dans l'éditeur, en mode « Naviguer » : rien n'est retenu, chaque essai repart de zéro
+    var parId = {}, ouvertes = [], enAttente = [], vues = {}, appui = null;      // ouvertes : dans l'ordre où elles se sont ouvertes
+    liste.forEach(function (x) { parId[x.id] = x; });
+    var voile = function (x) { var r = null; tous(doc, "mep-f").forEach(function (m) { if (m.getAttribute("data-id") === x.id) r = m; }); return r; };
+    var lit = function (zone, k) { try { return win[zone].getItem(k); } catch (e) { return null; } };
+    var ecrit = function (zone, k, v) { try { win[zone].setItem(k, v); } catch (e) {} };
+    var etatDe = function (x) { for (var i = 0; i < ouvertes.length; i++) if (ouvertes[i].x === x) return ouvertes[i]; return null; };
+    var devant = function () { for (var i = ouvertes.length - 1; i >= 0; i--) if (!ouvertes[i].x.fen.l) return ouvertes[i]; return null; };      // celle qui a pris la main (une seule à la fois) ; les fenêtres « sans voile » vivent à côté
+    var peut = function (x) {            // la fréquence choisie permet-elle de l'ouvrir toute seule ?
+      var f = x.fen.f || "", k = "mep-fen:" + x.id;
+      if (vues[x.id]) return false;      // déjà ouverte toute seule depuis l'arrivée sur cette page
+      if (essai || f === "t") return true;
+      if (f === "f") return lit("localStorage", k + ":f") == null;
+      if (!f) return lit("sessionStorage", k) == null;
+      var t = +lit("localStorage", k) || 0;
+      return f === "u" ? !t : Date.now() - t > (f === "j" ? 1 : 7) * 86400000;
+    };
+    var ferme = function (E, visiteur, vite) {      // visiteur : c'est lui qui la ferme (croix, clic à côté, Échap, lien) ; vite : sans attendre la fin du fondu
+      var i = ouvertes.indexOf(E); if (i < 0) return;
+      ouvertes.splice(i, 1); win.clearTimeout(E.min);
+      if (visiteur && !essai && E.x.fen.f === "f") ecrit("localStorage", "mep-fen:" + E.x.id + ":f", "1");
+      if (E.defile != null) doc.documentElement.style.overflow = E.defile;
+      tous(E.el, "video,audio").forEach(function (m) { try { m.pause(); } catch (e) {} });      // rien ne continue de jouer dans une fenêtre fermée
+      tous(E.el, "iframe").forEach(function (f) { if (f.__mepAffiche && f.parentNode) f.parentNode.replaceChild(f.__mepAffiche, f); });
+      var fin = function () { if (etatDe(E.x)) return; E.el.removeAttribute("data-ouvert"); E.el.removeAttribute("data-ferme"); };      // rouverte entre-temps : elle reste
+      if (calme || vite) fin(); else { E.el.setAttribute("data-ferme", ""); win.setTimeout(fin, 200); }
+      if (!E.x.fen.l && E.avant && E.avant !== doc.body && E.avant.focus && doc.documentElement.contains(E.avant)) { try { E.avant.focus({ preventScroll: true }); } catch (e) {} }
+      if (!E.x.fen.l && enAttente.length && !vite) { var s = enAttente.shift(); win.setTimeout(function () { if (!devant() && peut(s)) ouvre(s, true); }, 400); }
+    };
+    var ouvre = function (x, seule) {    // seule : ouverte par la page (et non par un lien) ; rend vrai si elle s'est ouverte
+      var el = voile(x), boite = el && el.querySelector("mep-s");
+      if (!el || !boite || etatDe(x)) return false;
+      if (win.getComputedStyle(boite).display === "none") return false;      // masquée sur cet appareil
+      var D = x.fen.l ? null : devant();
+      if (D) { if (seule) { if (enAttente.indexOf(x) < 0) enAttente.push(x); return false; } ferme(D, false, true); }      // une seule prend la main à la fois : celle qui s'ouvre toute seule attend son tour, celle qu'un lien ouvre remplace l'autre
+      var E = { x: x, el: el, avant: doc.activeElement, defile: null, min: 0 };
+      ouvertes.push(E);
+      el.removeAttribute("data-ferme"); el.setAttribute("data-ouvert", "");
+      el.scrollTop = 0;
+      tous(el, "video[autoplay]").forEach(function (m) { try { var j = m.play(); if (j && j.catch) j.catch(function () {}); } catch (e) {} });      // une vidéo réglée pour partir seule repart à chaque ouverture
+      if (!x.fen.l) {                    // elle prend la main : la page ne défile plus derrière elle, le clavier reste dedans
+        E.defile = doc.documentElement.style.overflow; doc.documentElement.style.overflow = "hidden";
+        boite.setAttribute("tabindex", "-1"); try { boite.focus({ preventScroll: true }); } catch (e) { try { boite.focus(); } catch (e2) {} }
+      }
+      if (x.fen.a) E.min = win.setTimeout(function () { ferme(E, false); }, x.fen.a * 1000);
+      if (seule) { vues[x.id] = 1; if (!essai) { ecrit("sessionStorage", "mep-fen:" + x.id, "1"); ecrit("localStorage", "mep-fen:" + x.id, String(Date.now())); } }
+      return true;
+    };
+    var atteints = function (el) {
+      return tous(el, "a[href],button,input,select,textarea,iframe,audio[controls],video[controls],[tabindex]").filter(function (n) { return n.tabIndex >= 0 && !n.disabled && n.getClientRects().length; });
+    };
+    var touche = function (ev) {
+      if (!ouvertes.length || doc.querySelector("mep-o")) return;      // une image agrandie par-dessus la fenêtre : c'est elle qui a la main
+      var D = devant();
+      if (ev.key === "Escape" || ev.key === "Esc") {      // Échap ferme celle qui a la main ; sinon la dernière ouverte « sans voile »
+        var E = D || ouvertes[ouvertes.length - 1];
+        if (E.x.fen.e !== 0) { ev.preventDefault(); ferme(E, true); }
+        return;
+      }
+      if (ev.key !== "Tab" || !D) return;
+      var f = atteints(D.el), a = doc.activeElement, dedans = D.el.contains(a) && a !== D.el.querySelector("mep-s");
+      if (!f.length) { ev.preventDefault(); return; }
+      if (ev.shiftKey && (!dedans || a === f[0])) { ev.preventDefault(); f[f.length - 1].focus(); }
+      else if (!ev.shiftKey && (!dedans || a === f[f.length - 1])) { ev.preventDefault(); f[0].focus(); }
+    };
+    var presse = function (ev) { appui = ev.target; };
+    var clic = function (ev) {
+      var t = ev.target, depart = appui; appui = null;
+      if (!t || !t.closest) return;
+      var v = t.closest("mep-f"), E = null;      // la fenêtre où le clic a lieu
+      if (v) ouvertes.forEach(function (o) { if (o.el === v) E = o; });
+      if (E) {
+        if (t.closest(".mepf-x")) { ev.preventDefault(); ferme(E, true); return; }
+        if (t === E.el && depart === t && E.x.fen.v !== 0) { ferme(E, true); return; }      // un clic sur le voile, commencé sur le voile
+      }
+      if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+      var a = t.closest("a[href]"); if (!a) return;
+      var h = a.getAttribute("href") || "", i = h.indexOf("#"); if (i < 0) return;
+      if (i > 0 && (a.host !== win.location.host || chemin(a) !== chemin(win.location))) return;      // un lien vers une autre page : la fenêtre s'ouvrira là-bas, à l'arrivée
+      var nom = h.slice(i + 1), x = /^mep-fen-/.test(nom) ? parId[nom.slice(8)] : null;
+      if (nom === "mep-ferme") { ev.preventDefault(); E = E || devant() || ouvertes[ouvertes.length - 1]; if (E) ferme(E, true); }      // la fenêtre où se trouve le lien ; depuis la page : celle qui a la main
+      else if (x) { ev.preventDefault(); ouvre(x, false); }
+    };
+    doc.addEventListener("keydown", touche, true); doc.addEventListener("mousedown", presse, true); doc.addEventListener("click", clic);
+    F.defait.push(function () {
+      doc.removeEventListener("keydown", touche, true); doc.removeEventListener("mousedown", presse, true); doc.removeEventListener("click", clic);
+      enAttente.length = 0; ouvertes.slice().forEach(function (E) { ferme(E, false, true); });
+    });
+    // ce qui ouvre une fenêtre toute seule
+    liste.forEach(function (x) {
+      var o = x.fen.o; if (!o || !peut(x)) return;
+      var lance = function () { if (peut(x)) ouvre(x, true); };
+      if (o === "a") {
+        var m = win.setTimeout(lance, (x.fen.t || 0) * 1000);
+        F.defait.push(function () { win.clearTimeout(m); });
+      } else if (o === "d") {              // la page a défilé d'une certaine part de sa hauteur
+        var suit = function () {
+          var max = doc.documentElement.scrollHeight - win.innerHeight;
+          if (max > 0 && win.pageYOffset >= max * (x.fen.p || 0) / 100 - 1 && win.pageYOffset > 0) { win.removeEventListener("scroll", suit); lance(); }
+        };
+        win.addEventListener("scroll", suit, { passive: true });
+        F.defait.push(function () { win.removeEventListener("scroll", suit); });
+      } else if (o === "s") {              // la souris quitte la page par le haut (vers la barre d'adresse ou les onglets) : ordinateur seulement
+        var t0 = Date.now(), sort = function (ev) { if (ev.clientY <= 0 && !ev.relatedTarget && Date.now() - t0 > 1500) lance(); };
+        doc.documentElement.addEventListener("mouseleave", sort);
+        F.defait.push(function () { doc.documentElement.removeEventListener("mouseleave", sort); });
+      } else if (o === "r") {              // un moment sans rien faire
+        var r = 0, noms = ["mousemove", "keydown", "scroll", "touchstart", "click"];
+        var arme = function () { win.clearTimeout(r); if (!vues[x.id]) r = win.setTimeout(lance, (x.fen.t || 20) * 1000); };
+        noms.forEach(function (n) { win.addEventListener(n, arme, { passive: true }); });
+        arme();
+        F.defait.push(function () { win.clearTimeout(r); noms.forEach(function (n) { win.removeEventListener(n, arme); }); });
+      }
+    });
+    // une adresse qui finit par #mep-fen-<id> : la fenêtre s'ouvre à l'arrivée
+    var vise = /^#mep-fen-(.+)$/.exec(win.location.hash || "");
+    if (vise && parId[vise[1]] && !doc.__mepFenVise) { doc.__mepFenVise = 1; ouvre(parId[vise[1]], false); }
+  }
+
   var sortes = [["mepw-gal", galerie], ["mepw-film", film], ["mepw-menu", menu], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
@@ -419,6 +556,7 @@ function mepVit(doc) {
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "" }], 0, null); });
   });
   animations();
+  fenetres();
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}

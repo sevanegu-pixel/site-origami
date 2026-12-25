@@ -10,9 +10,10 @@ function prepareAimants(exclus) {     // relève, au début d'un geste, ce à qu
     if (r.width < 6 || r.height < 6 || r.bottom < -H || r.top > 2 * H) return;
     rects.push({ l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY, zone });
   };
-  doc.querySelectorAll("body *").forEach(e => { if (!dedans(e) && estObjet(e)) prend(e, false); });
+  const F = fenBoite();               // une fenêtre surgissante est ouverte : on ne s'aligne qu'à ce qu'elle contient, pas à la page qui est derrière
+  (F || doc.body).querySelectorAll("*").forEach(e => { if (!dedans(e) && estObjet(e)) prend(e, false); });
   exclus.forEach(x => {               // les zones qui contiennent l'objet : leurs bords et leur milieu
-    for (let p = zoneDe(x); p && p !== doc.documentElement; p = p.parentElement) if (!vus.has(p) && p.tagName !== "MEP-C") { vus.add(p); prend(p, true); }
+    for (let p = zoneDe(x); p && p !== doc.documentElement && !(F && p === doc.body); p = p.parentElement) if (!vus.has(p) && p.tagName !== "MEP-C") { vus.add(p); prend(p, true); }
   });
   aimants = { rects };
 }

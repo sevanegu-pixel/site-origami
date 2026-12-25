@@ -49,6 +49,7 @@ function mepApplique(doc, out, sauf) {
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
   mepCale(doc);
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
+  doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
   if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus, animations… (vivant.js, présent seulement si la page en a)
   if (!doc.__mepSuivi) {   // les ajouts suivent leur section quand la page change de taille
     doc.__mepSuivi = 1;
@@ -60,27 +61,49 @@ function mepApplique(doc, out, sauf) {
 }
 /* Les sections ajoutées dans l'éditeur : des balises <mep-s data-id>, posées dans la page parmi les sections du gabarit
    (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour une section
-   commune à toutes les pages) }]. Une page fabriquée peut les contenir déjà (mep.py) : on garde alors celles qui y sont. */
+   commune à toutes les pages), fen (une fenêtre surgissante : voir mepFenetre) }]. Une page fabriquée peut les contenir déjà (mep.py) :
+   on garde alors celles qui y sont. */
 function mepSections(doc, sections) {
-  var garde = {};
+  var garde = {}, gardeF = {};
   (sections || []).forEach(function (x) {
     var p = null, n = null;
-    try { p = doc.querySelector(x.dans); } catch (err) {}
+    if (x.fen) { p = mepFenetre(doc, x); gardeF[x.id] = 1; }
+    else try { p = doc.querySelector(x.dans); } catch (err) {}
     doc.querySelectorAll("mep-s").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
     if (!p) { if (n) n.remove(); return; }
     if (!n || n.parentNode !== p) {
       if (n) n.remove();
       n = doc.createElement("mep-s"); n.setAttribute("data-id", x.id); p.appendChild(n);
     }
+    if (x.fen) mepCroix(doc, n, x.fen);
     garde[x.id] = 1;
   });
   doc.querySelectorAll("mep-s").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
+  doc.querySelectorAll("mep-f").forEach(function (m) { if (!gardeF[m.getAttribute("data-id")]) m.remove(); });
+}
+/* Une fenêtre surgissante : sa boîte est une section ajoutée comme les autres (<mep-s>, avec ses objets), posée dans un voile
+   <mep-f data-id> qui couvre l'écran et reste caché tant que la fenêtre n'est pas ouverte. C'est vivant.js qui l'ouvre et la ferme
+   (un lien vers #mep-fen-<id>, l'arrivée sur la page, le défilement…) ; x.fen porte ce qu'il doit en savoir. */
+function mepFenetre(doc, x) {
+  var f = null, fen = x.fen || {};
+  doc.querySelectorAll("mep-f").forEach(function (m) { if (m.getAttribute("data-id") === x.id) f = m; });
+  if (!f) { f = doc.createElement("mep-f"); f.setAttribute("data-id", x.id); doc.body.appendChild(f); }
+  var attr = function (k, v) { if (v == null) { if (f.hasAttribute(k)) f.removeAttribute(k); } else if (f.getAttribute(k) !== v) f.setAttribute(k, v); };
+  attr("role", "dialog"); attr("aria-modal", fen.l ? null : "true"); attr("aria-label", fen.n || "Fenêtre");
+  attr("data-libre", fen.l ? "" : null);      // sans voile : la page reste utilisable autour de la fenêtre
+  return f;
+}
+function mepCroix(doc, boite, fen) {   // la croix qui ferme la fenêtre, dans le coin de sa boîte
+  var b = null;
+  [].forEach.call(boite.children, function (c) { if (c.className === "mepf-x") b = c; });
+  if (fen.x === 0) { if (b) b.remove(); return; }
+  if (!b) { b = doc.createElement("button"); b.type = "button"; b.className = "mepf-x"; b.setAttribute("aria-label", "Fermer"); b.textContent = "\u00d7"; boite.appendChild(b); }
 }
 /* Change l'ordre d'éléments voisins (les sections d'une page, par exemple). ordre : { repère du parent : [dans l'ordre voulu, le rang
    d'origine de chaque élément du gabarit, ou "s:<id>" pour une section ajoutée] }.
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
    leur ordre et les sections ajoutées vont à la fin. Les sections communes vont tout en haut ou tout en bas. */
-function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C"; }); }
+function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
   var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S"; });
   enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
@@ -97,7 +120,7 @@ function mepPlace(p, voulu) {          // met les enfants de p dans l'ordre voul
 function mepOrdonne(doc, ordre, sections) {
   mepSections(doc, sections);
   var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [], parents = {};
-  (sections || []).forEach(function (x) { (parents[x.dans] = parents[x.dans] || []).push(x); });
+  (sections || []).forEach(function (x) { if (!x.fen) (parents[x.dans] = parents[x.dans] || []).push(x); });      // une fenêtre surgissante n'est pas dans le fil de la page
   Object.keys(ordre || {}).forEach(function (s) { parents[s] = parents[s] || []; });
   var range = function (p, liste, secs) {
     var origine = mepOrigine(p), noeud = {}, place = {}, vu = {};

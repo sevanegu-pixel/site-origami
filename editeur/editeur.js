@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -23,6 +23,7 @@ let sel = null, sels = [];           // la sélection : sel = l'objet principal,
 let cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
 let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0;
 let guides = [], bulle = null, cadreSel = null;   // repères, étiquette de mesure et cadre de sélection en cours
+let fenId = null;                     // la fenêtre surgissante ouverte dans la page pour qu'on la compose (fenetres.js), ou rien
 let jeton = localStorage.getItem(JETON) || "";
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
@@ -39,7 +40,7 @@ function ouvre() {
   (a.aj || []).forEach(x => P.aj.push(copie(x)));
   (b.sec || []).forEach(x => P.sec.push(Object.assign(copie(x), { partout: true })));
   (a.sec || []).forEach(x => P.sec.push(copie(x)));
-  sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P);
+  sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P); fenId = null;
   frame.src = `../${version}/${coquePage(page) || page}?edition=1`;      // une page créée ici s'ouvre dans sa page de départ (voir pages.js)
 }
 function vide(it) {
@@ -83,6 +84,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   for (const s in out.textes) { const e = trouve(s); if (e) e.__mepSel = s; }
   for (const s in out.attrs) { const e = trouve(s); if (e) e.__mepSel = s; }
   mepApplique(doc, out, enTexte);
+  fenAJour();                          // la fenêtre surgissante qu'on compose reste ouverte dans la page (fenetres.js)
   doc.querySelectorAll("img").forEach(i => { const n = (i.getAttribute("src") || "").split("/").pop(); if (imports[n] && i.src !== imports[n]) i.src = imports[n]; });
 }
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
@@ -96,6 +98,7 @@ function recule(de, vers) {
   finTexte();
   const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
   vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || [];
+  if (fenId && !P.sec.some(x => x.fen && x.id === fenId)) fenId = null;      // la fenêtre surgissante ouverte n'existe plus
   rendu();
   const nom = e => e && e.isConnected ? selecteur(e) : null;
   sels = tenus.map(nom).filter(Boolean); sel = nom(tenu) || sels[sels.length - 1] || null;
@@ -120,7 +123,7 @@ function selecteur(el) {
   parts.unshift("body");
   return parts.join(">");
 }
-const bruit = e => BRUIT.test(e.tagName) || (e.classList && e.classList.contains("vbar"));
+const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
 const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
@@ -133,6 +136,7 @@ function estObjet(e) {                // un objet « au bout » : texte, image, 
 }
 function nomDe(el) {
   if (el.tagName === "MEP-A") return TYPES[el.getAttribute("data-type")] || "Ajout";
+  if (el.tagName === "MEP-S" && el.parentElement && el.parentElement.tagName === "MEP-F") return "Fenêtre surgissante";
   if (el !== doc.body && el.tagName !== "IMG" && el.tagName !== "VIDEO" && estFond(el)) return "Fond";
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
@@ -251,9 +255,12 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   if (!p || p.rien) return;
   const b = boite(p, verrou(sel) ? "verrou" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e))), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body) return;
-  if (e.tagName === "MEP-S") {          // une section ajoutée : seule sa hauteur se règle à la main
-    const h = document.createElement("i"); h.className = "poignee s"; h.style.left = "50%"; h.style.top = "100%"; h.title = "Hauteur de la section";
-    h.addEventListener("mousedown", ev => tireSection(ev, e)); b.appendChild(h);
+  if (e.tagName === "MEP-S") {          // une section ajoutée : seule sa hauteur se règle à la main ; une fenêtre surgissante : sa hauteur et sa largeur
+    const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
+    if (!fenDe(sel)) { poignee("s", 50, 100, "Hauteur de la section", ev => tireSection(ev, e)); return; }
+    const f = FIXES[g.fp] || "mc";      // la poignée est du côté qui bouge : en face du bord de l'écran où la fenêtre est rangée
+    if (g.hv == null) poignee(f[0] === "b" ? "n" : "s", 50, f[0] === "b" ? 0 : 100, "Hauteur de la fenêtre", ev => tireFen(ev, e, "h"));
+    if (!g.lp) poignee(f[1] === "d" ? "w" : "e", f[1] === "d" ? 0 : 100, 50, "Largeur de la fenêtre", ev => tireFen(ev, e, "w"));
     return;
   }
   POIGNEES.forEach(([c, hx, hy]) => {
@@ -521,7 +528,7 @@ function accrocheAnciens() {          // les objets ajoutés avant les accroches
 function reancre() {                  // un ajout s'accroche à la section sur laquelle on le lâche
   sels.forEach(s => {
     const a = ajoutDe(s), n = trouve(s);
-    if (!a || !n) return;
+    if (!a || !n || fenDe(a.dans)) return;      // un objet d'une fenêtre surgissante y reste
     const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
     const dessous = dessousDe(cx, cy);
@@ -571,7 +578,11 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   el.addEventListener("blur", quitte, { once: true });
   peint();
 }
-const cible = e => { let t = e.target; if (t.nodeType !== 1) t = t.parentElement; return t.closest("mep-a") || t.ownerSVGElement || t; };
+const cible = e => {
+  let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
+  if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
+  return t.closest("mep-a") || t.ownerSVGElement || t;
+};
 function glisse(e) {                  // la souris bouge, bouton enfoncé, dans la page
   const d = depart; d.vu = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
   let dx = e.clientX - d.x + win.scrollX - d.sx, dy = e.clientY - d.y + win.scrollY - d.sy;
@@ -608,8 +619,9 @@ function lache() {
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
   const c = cadreSel; if (!c) return;
   const l = Math.min(c.x0, c.x1), r = Math.max(c.x0, c.x1), t = Math.min(c.y0, c.y1), b = Math.max(c.y0, c.y1), pris = d.ajoute ? sels.slice() : [];
+  const F = fenBoite();
   doc.querySelectorAll("body *").forEach(e => {
-    if (!estObjet(e)) return;
+    if (!estObjet(e) || (F && !F.contains(e))) return;      // une fenêtre surgissante est ouverte : seulement ses objets
     const q = rectPage(e);
     if (q.r - q.l < 3 || q.b - q.t < 3 || q.r < l || q.l > r || q.b < t || q.t > b) return;
     if (q.l <= l && q.r >= r && q.t <= t && q.b >= b) return;      // le cadre est tracé dedans : c'est un fond
@@ -641,10 +653,11 @@ function brancheCadre() {
     + "html.mep-edit mep-s{outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une section ajoutée se voit même vide
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
     + "html.mep-edit #mep-page:empty::before{content:'Page vide : y ajouter une section ou un objet (volet « Ajouter »)';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
-    + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}";
+    + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
+    + CSS_EDITION_FEN;                  // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
-  doc.querySelectorAll("mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
+  doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
   rendu();
   win.addEventListener("load", () => setTimeout(accrocheAnciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
@@ -658,6 +671,7 @@ function brancheCadre() {
     let t = cible(e);
     const ici = { x: e.clientX, y: e.clientY, sx: win.scrollX, sy: win.scrollY, t, bouge: false };
     if (t === doc.documentElement || t === doc.body) { if (!e.shiftKey) choisit(null); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }
+    if (e.target.nodeType === 1 && e.target.tagName === "MEP-F") { if (!e.shiftKey) choisit(t); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }      // le voile d'une fenêtre surgissante : un clic choisit la fenêtre, glisser trace un cadre de sélection
     if (e.metaKey || e.ctrlKey) t = ici.t = derriere(e, t);        // ⌘-clic : l'objet juste derrière
     if (e.shiftKey) { choisit(t, true); depart = Object.assign(ici, { cadre: true, ajoute: true }); return; }
     const courant = sels.map(trouve).find(c => c && c.contains(t));
@@ -700,7 +714,7 @@ function brancheCadre() {
 frame.addEventListener("load", brancheCadre);
 function sousLePointeur(x, y) {       // tous les objets empilés sous un point de la page, du dessus vers le fond
   const haut = doc.elementFromPoint(x, y), zone = haut ? sectionDe(haut.closest("mep-a") ? trouve((ajoutDe(selecteur(haut.closest("mep-a"))) || {}).dans) || haut : haut) : doc.body, r = [];
-  doc.querySelectorAll("mep-a").forEach(e => r.push(e));
+  (fenBoite() || doc).querySelectorAll("mep-a").forEach(e => r.push(e));      // une fenêtre surgissante ouverte : seulement ses objets
   zone.querySelectorAll("*").forEach(e => { if (!e.closest("mep-a")) r.push(e); });
   if (zone !== doc.body) r.push(zone);
   return r.filter(e => {
@@ -733,7 +747,12 @@ function touche(e) {
   if (cmd && k === "-") return fait(() => zoome(-1));
   if (cmd && k === "0") return fait(() => zoome(0));
   if (mode !== "edit" || !doc) return;
-  if (e.key === "Escape") { fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; } const el = sel && trouve(sel); choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" ? el.parentElement : null); return; }
+  if (e.key === "Escape") {
+    fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
+    const el = sel && trouve(sel);
+    if (!el && fenId) { fermeFen(); return; }      // rien de choisi, une fenêtre surgissante ouverte : on revient à la page
+    choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
+  }
   if (cmd && k === "v") return fait(() => e.altKey ? collerStyle() : coller());
   if (cmd && k === "a") return fait(toutChoisir);
   if (!sel) return;
@@ -787,12 +806,18 @@ function fiche(s) {                   // un objet choisi, prêt à être reposé
 }
 function pose(fiches, dx, dy, ici) {  // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine
   const neufs = [], libres = [], hote = ici ? section() : null, prises = new Set(fiches.filter(f => f.sec).map(f => cleSection(f.sec)));
+  const F = fenBoite(), cleF = F ? selecteur(F) : null;
   fiches.forEach(f => {
     if (f.sec) { const n = poseSection(f, ici); if (n) neufs.push(n); return; }
     if (prises.has(f.a.dans)) return;      // déjà reposé avec sa section
     const id = nouvelId(), s = `mep-a[data-id="${id}"]`, a = Object.assign(copie(f.a), { id }), it = copie(f.it);
     delete it.partout; delete a.partout; delete it.grp;
-    if (hote || !trouve(a.dans)) { const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; }); if (ici) { const r = h.getBoundingClientRect(); delete it[appareil].accy; it[appareil].y = Math.round(Math.max(20, win.innerHeight / 2 - r.top - 60)); } }
+    const ailleurs = F ? a.dans !== cleF : !!fenDe(a.dans);      // une fenêtre surgissante est ouverte : tout se colle dedans ; elle est fermée : rien ne s'y colle, l'objet va dans la page
+    if (hote || ailleurs || !trouve(a.dans)) {
+      const h = hote || section(); a.dans = selecteur(h); ["d", "m"].forEach(q => { if (it[q].ancre) it[q].ancre = a.dans; });
+      if (ici || ailleurs) { const r = h.getBoundingClientRect(); delete it[appareil].accy; it[appareil].y = Math.round(Math.max(20, (F ? r.height / 2 : win.innerHeight / 2 - r.top) - 60)); }
+      if (F) entreFen(a, it, cleF);      // dans la fenêtre : pour de bon, au milieu de sa largeur (fenetres.js)
+    }
     ["d", "m"].forEach(q => { it[q].x = (it[q].x || 0) + dx; it[q].y = (it[q].y || 0) + dy; });
     P.aj.push(a); P.el[s] = it; neufs.push(s); libres.push(s); suitPartage(s);
   });
@@ -825,15 +850,15 @@ function collerStyle() {
   rendu(); valide(); peint();
 }
 function supprimer() {                // un ajout disparaît ; un objet du site est masqué (il revient par l'œil des calques)
-  let masques = 0, sections = 0, partis = 0;
+  let masques = 0, sections = 0, partis = 0, fens = 0;
   sels.slice().forEach(s => {
     const a = ajoutDe(s), x = secDe(s);
     if (a) { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[s]; }
-    else if (x) { partis += retireSection(x); sections++; }
+    else if (x) { partis += retireSection(x); sections++; if (x.fen) fens++; }
     else if (s !== "body" && trouve(s)) { geoDe(s, true).hide = true; masques++; }
   });
   sel = null; sels = []; rendu(); valide(); peint();
-  if (sections) dit(`Section supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}. ⌘Z la fait revenir.`);
+  if (sections) dit(`${fens ? "Fenêtre" : "Section"} supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}. ⌘Z la fait revenir.`);
   else if (masques) dit("Masqué sur " + (appareil === "d" ? "ordinateur" : "téléphone") + " : l'œil, dans les calques, le fait revenir.");
 }
 const retireAjout = supprimer;
@@ -910,7 +935,7 @@ function noteOrdre(p) {               // note l'ordre des enfants de p tel qu'il
   mepOrigine(p);
   const k = selecteur(p), communes = new Set(P.sec.filter(x => x.partout).map(x => x.id));
   const liste = mepEnfants(p).filter(c => !(c.tagName === "MEP-S" && communes.has(c.getAttribute("data-id")))).map(c => c.tagName === "MEP-S" ? "s:" + c.getAttribute("data-id") : c.__mepRang);
-  const nums = liste.filter(v => typeof v === "number"), propres = P.sec.filter(x => !x.partout && x.dans === k).map(x => "s:" + x.id);
+  const nums = liste.filter(v => typeof v === "number"), propres = P.sec.filter(x => !x.partout && !x.fen && x.dans === k).map(x => "s:" + x.id);
   // va de soi : les éléments du gabarit dans leur ordre, puis les sections ajoutées dans l'ordre où elles ont été créées
   if (nums.every((v, i) => v === i) && liste.slice(nums.length).every((v, i) => v === propres[i])) delete P.ord[k]; else P.ord[k] = liste;
 }
@@ -936,7 +961,7 @@ function menuObjet(x, y, dessous) {
   const e = sel && trouve(sel), a = ajout(), n = sels.length, ou = appareil === "d" ? "ordinateur" : "téléphone", groupe = sels.some(s => (P.el[s] || {}).grp), L = [];
   if (e) {
     L.push({ l: "Copier", k: "⌘C", f: copier }, { l: "Couper", k: "⌘X", f: couper }, { l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) }, { l: "Dupliquer", k: "⌘D", f: dupliquer },
-      { l: a || n > 1 ? "Supprimer" : secDe(sel) ? "Supprimer la section" : "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
+      { l: a || n > 1 ? "Supprimer" : fenDe(sel) ? "Supprimer la fenêtre" : secDe(sel) ? "Supprimer la section" : "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
       { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, "-",
       { l: "Mettre au premier plan", k: "⇧⌘↑", f: () => plan("avant") }, { l: "Avancer d'un cran", k: "⌘↑", f: () => plan("devant") }, { l: "Reculer d'un cran", k: "⌘↓", f: () => plan("derriere") }, { l: "Mettre à l'arrière-plan", k: "⇧⌘↓", f: () => plan("arriere") }, "-");
     if (n > 1) L.push({ l: "Grouper", k: "⌘G", f: grouper });
@@ -944,7 +969,8 @@ function menuObjet(x, y, dessous) {
     L.push({ l: sels.every(verrou) ? "Déverrouiller" : "Verrouiller", k: "⌘L", f: verrouille });
     if (n === 1 && e !== doc.body) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
-      if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });
+      if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
+      else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });
       else if (!a) L.push({ l: "Choisir la zone qui le contient", k: "Échap", f: () => choisit(e.parentElement) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
     }
   } else L.push({ l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) });
@@ -956,10 +982,11 @@ function menuObjet(x, y, dessous) {
 /* ---------- ajouts ---------- */
 function sectionDe(e) {               // la grande zone (section, en-tête, pied…) qui contient un élément
   if (!e || e === doc.documentElement) return doc.body;
-  while (e !== doc.body && !SECTIONS.test(e.tagName) && e.parentElement && e.parentElement !== doc.body && e.parentElement.tagName !== "MAIN") e = e.parentElement;
+  while (e !== doc.body && e.tagName !== "MEP-S" && !SECTIONS.test(e.tagName) && e.parentElement && e.parentElement !== doc.body && e.parentElement.tagName !== "MAIN") e = e.parentElement;      // une section ajoutée en est une où qu'elle soit (la boîte d'une fenêtre surgissante aussi)
   return e;
 }
 function section() {                  // celle de la sélection si elle est à l'écran, sinon celle du milieu de l'écran : ce qu'on ajoute doit se voir
+  const F = fenBoite(); if (F) return F;      // une fenêtre surgissante est ouverte : c'est elle qu'on compose
   let e = sel && trouve(sel);
   if (e && e.tagName === "MEP-A") e = trouve(geo().ancre || (ajout() || {}).dans);
   let z = e && e !== doc.body ? sectionDe(e) : null;
@@ -978,6 +1005,7 @@ function dessousDe(x, y) {            // ce que la page montre à cet endroit de
 const secDe = s => estSection(s) ? P.sec.find(x => cleSection(x) === s) || null : null;
 const enfantsSection = s => P.aj.filter(a => a.dans === s);
 function creeSection(it, ref, plus) { // pose une section après la zone « ref » (celle qu'on a sous les yeux, par défaut) et rend son repère
+  if (fenId) { fenId = null; fenAJour(); if (ref && ref.closest("mep-f")) ref = null; }      // une fenêtre surgissante était ouverte : on revient à la page
   ref = ref || section();
   const compose = doc.querySelector("#mep-page");      // une page composée ici : ses sections vont dans sa zone, pas à côté de l'en-tête ou du pied de page de la version
   let p, apres = null, debut = false;
@@ -1017,7 +1045,7 @@ function ficheSection(s) {            // une section et ce qu'elle contient, pr�
 function poseSection(f, ici) {        // dupliquée : juste après l'originale ; collée sur une autre page : après la section qu'on a sous les yeux
   const vieux = cleSection(f.sec), orig = ici ? null : trouve(vieux), it = copie(f.it);
   delete it.partout; delete it.grp;
-  const s = creeSection(it, orig || section());
+  const s = f.sec.fen ? creeFen(it) : creeSection(it, orig || section());      // une fenêtre surgissante : une autre fenêtre
   if (!trouve(s)) return null;
   f.enfants.forEach(x => {
     const id = nouvelId(), k = `mep-a[data-id="${id}"]`, a = Object.assign(copie(x.a), { id, dans: s }), o = copie(x.it);
@@ -1044,11 +1072,13 @@ function partageSection(s, oui) {     // une section commune à toutes les pages
 }
 function versSection(s, zone) {       // l'ajout s passe dans une autre section : dans une section ajoutée, il y entre pour de bon ; ailleurs, il passe dans le calque de la page (rien ne le coupe)
   const a = ajoutDe(s), it = itemDe(s, true), g = it[appareil], k = selecteur(zone);
+  if (fenDe(k)) { entreFen(a, it, k); suitPartage(s); return; }      // dans une fenêtre surgissante : il y entre pour de bon, même s'il pouvait dépasser de sa section
   if (zone.tagName === "MEP-S" && !a.libre) {
     const q = appareil === "d" ? "m" : "d", go = it[q], hs = ((P.el[k] || {})[q] || {}).h;
     a.dans = k;
     if (hs && !go.accy) { go.y = Math.max(0, Math.min(go.y || 0, hs - (go.h || 60))); if (!go.y) delete go.y; }      // sur l'autre appareil, il reste dans la hauteur de sa nouvelle section
   } else {
+    if (fenDe(a.dans)) { a.dans = k; a.libre = true; it.d.ancre = it.m.ancre = k; }      // il sort d'une fenêtre surgissante : sur les deux appareils (elle est cachée, rien ne peut s'y accrocher)
     if (!a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
     g.ancre = k;
   }
@@ -1130,7 +1160,7 @@ function ajoute(type, data, w, h, plus) {
   const grand = Object.assign({ x: milieu(w, appareil === "d"), y, w, h, acc: "c" }, copie(plus.g));
   const mobile = Object.assign({ x: milieu(petit, appareil === "m"), y, w: petit, h: hp, acc: "c" }, copie(plus.g));
   const moi = appareil === "d" ? grand : mobile, gauche = r.width / 2 + moi.x, decor = /^(forme|ligne)$/;
-  const voisins = [...doc.querySelectorAll("mep-a")].filter(n => (decor.test(type) || !decor.test(n.getAttribute("data-type"))) && win.getComputedStyle(n).position !== "fixed")      // tous les objets ajoutés, ceux qui peuvent dépasser compris ;
+  const voisins = [...(fenBoite() || doc).querySelectorAll("mep-a")].filter(n => (decor.test(type) || !decor.test(n.getAttribute("data-type"))) && win.getComputedStyle(n).position !== "fixed")      // tous les objets ajoutés, ceux qui peuvent dépasser compris ;
     .map(n => n.getBoundingClientRect()).filter(b => b.width && b.height);      // une bande ou une ligne ne gêne que ses pareilles : un texte se pose volontiers dessus
   for (let yy = y, tour = 0; tour < 20; tour++) {      // la place est prise par un autre objet ajouté : le nouveau arrive dessous, tant que la section a de la place
     const gene = voisins.find(b => b.top - r.top < yy + moi.h && b.bottom - r.top > yy && b.left - r.left < gauche + moi.w && b.right - r.left > gauche);
@@ -1336,7 +1366,7 @@ async function demarre() {
   boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
   boutons("#mode", v => {
     finTexte(); mode = v; survol = null;
-    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
     peint();
     if (v === "edit") setTimeout(accrocheAnciens, 300);
   });
