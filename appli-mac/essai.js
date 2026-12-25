@@ -805,6 +805,41 @@ range();
     choisit(null); peint();
   }
 }
+// Les gestes sur les cases de valeur (cases.js) : glisser sur une case à chiffre vers le haut ou le bas, double-clic pour la valeur de départ.
+{
+  const n26 = pile.length, sales26 = [...sales].sort().join();
+  try {
+    choisit(doc.querySelector("main h2, main h1"));
+    await new Promise(f => setTimeout(f, 200));
+    const rub26 = panneau.querySelector('.rubriques [data-rub="effets"]'); if (rub26) rub26.click();
+    const c26 = () => panneau.querySelector('input[type=number][data-k="c.fil.lum"]'), r26 = () => panneau.querySelector('input[type=range][data-k="c.fil.lum"]');
+    verifie(c26() && r26() && c26().getBoundingClientRect().width > 20 && c26().value === "" && r26().value === "100", "la case « Luminosité » et son curseur, au départ : case vide, curseur à 100");
+    const x26 = c26().getBoundingClientRect().left + 12, y26 = c26().getBoundingClientRect().top + 8;
+    const pt26 = (type, y, plus) => c26().dispatchEvent(new PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: "mouse", button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x26, clientY: y }, plus || {})));
+    pt26("pointerdown", y26); for (let k = 1; k <= 10; k++) pt26("pointermove", y26 - 4 * k);
+    const pendant26 = document.documentElement.classList.contains("glisse-case");
+    pt26("pointerup", y26 - 40);
+    verifie(c26().value === "120" && lire("c.fil.lum") === 120 && r26().value === "120" && pendant26 && !document.documentElement.classList.contains("glisse-case") && pile.length === n26 + 1, "glisser de 40 px vers le haut sur la case : 120, le curseur suit, un seul pas dans « Annuler » (case " + c26().value + ", réglage " + lire("c.fil.lum") + ", curseur " + r26().value + ", pas " + (pile.length - n26) + ")");
+    verifie(/brightness\(/.test(win.getComputedStyle(trouve(sel)).filter), "la page montre la luminosité réglée (" + win.getComputedStyle(trouve(sel)).filter + ")");
+    pt26("pointerdown", y26); for (let k = 1; k <= 5; k++) pt26("pointermove", y26 + 4 * k, { shiftKey: true }); pt26("pointerup", y26 + 20);
+    verifie(lire("c.fil.lum") === 20 && r26().value === "20", "vers le bas avec ⇧ : dix fois plus vite (" + lire("c.fil.lum") + ")");
+    pt26("pointerdown", y26); pt26("pointermove", y26 - 3); pt26("pointerup", y26 - 3);
+    verifie(lire("c.fil.lum") === 20 && pile.length === n26 + 2, "3 px de tremblement ne sont pas un glissé");
+    c26().dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0, detail: 2, clientX: x26, clientY: y26 }));
+    verifie(c26().value === "" && lire("c.fil.lum") === undefined && r26().value === "100" && win.getComputedStyle(trouve(sel)).filter === "none", "double-clic sur la case : la valeur revient au départ, la page n'a plus de filtre");
+    pose("c.fil.lum", 150);
+    verifie(lire("c.fil.lum") === 150 && r26().value === "150", "une valeur tapée (150)");
+    r26().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail: 2, clientX: r26().getBoundingClientRect().left + 20, clientY: r26().getBoundingClientRect().top + 4 }));
+    verifie(c26().value === "" && lire("c.fil.lum") === undefined && r26().value === "100", "double-clic sur le curseur : valeur de départ aussi");
+    bilan.cases = "glissé : 120 puis 20, double-clic : départ";
+    while (pile.length > n26) recule(pile, avenir);
+    choisit(null);
+    verifie([...sales].sort().join() === sales26, "tout annulé : rien de plus à enregistrer");
+  } finally {
+    while (pile.length > n26) recule(pile, avenir);
+    choisit(null); peint();
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

@@ -62,7 +62,8 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
 /* ---------- les cases ---------- */
 function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
 const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const AIDE_CASE = ' title="Glisser vers le haut ou le bas : la valeur monte ou descend (⇧ : plus vite, ⌥ : plus finement). Double-clic : valeur de départ."';
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
@@ -301,8 +302,14 @@ function peint() {
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
   branchePanneau(); champs();
 }
+/* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
+const DEPART = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
+function departCase(i) {              // i : une case à chiffre du volet, ou son curseur
+  if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
+  const c = i.type === "range" ? i.nextElementSibling : i;
+  return parseFloat(c && c.placeholder) || 0;
+}
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
-  const defaut = { "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
     const v = lire(i.dataset.k);
@@ -310,7 +317,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? v !== false : !!v;
     else if (i.type === "color") i.value = hexCouleur(v) || "#9781ff";
-    else if (i.type === "range") i.value = v == null ? (i.dataset.k in defaut ? defaut[i.dataset.k] : parseFloat(i.nextElementSibling && i.nextElementSibling.placeholder) || 0) : v;
+    else if (i.type === "range") i.value = v == null ? departCase(i) : v;
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
@@ -337,7 +344,7 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value; }); };
+    i.oninput = () => { if (sel !== pour) return; pose(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
     i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k)) champs(); };
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur
@@ -429,6 +436,7 @@ function raccourcis() {
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"],
     ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
+    ["Monter, baisser une valeur du volet", "Glisser sur sa case vers le haut, vers le bas (⇧ : plus vite, ⌥ : plus finement)"], ["Valeur de départ", "Double-clic sur la case ou sur son curseur"],
     ["Règles et repères", "Maj+R"], ["Grille de colonnes", "Maj+G"], ["Repère choisi : le déplacer, le retirer", "Flèches (Maj : par 10), ⌫"]];
   dlg.innerHTML = `<h3>Raccourcis</h3><table class="touches">${L.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table><div class="pied"><button data-x>Fermer</button></div>`;
   $("[data-x]", dlg).onclick = fermeDlg; ouvreDlg();

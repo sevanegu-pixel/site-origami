@@ -332,3 +332,5 @@ body.regles #fen-barre:not(.bas){top:30px}
   #barre>button{padding:5px 7px}
   #version,#page{min-width:60px}
 }
+/* les gestes sur les cases de valeur (cases.js) : pendant un glissé, la souris dit qu'on monte ou qu'on descend, et rien ne se sélectionne */
+html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-select:none!important;user-select:none!important}
