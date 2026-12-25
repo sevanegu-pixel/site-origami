@@ -529,6 +529,91 @@ range();
     bilan.historique = commits.length + " enregistrements, " + demandes.length + " lectures";
   } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; if (noms0 === null) localStorage.removeItem("mep-versions"); else localStorage.setItem("mep-versions", noms0); }
 }
+// 23. les règles, les repères posés à la main et la grille de colonnes : des aides de travail gardées sur cet ordinateur, jamais dans le site
+{
+  const rg0 = localStorage.getItem("mep-regles"), etat0 = JSON.stringify(RG), vraiConfirm = window.confirm, sales0 = [...sales].sort().join();
+  const clavier = (key, plus) => window.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key, bubbles: true, cancelable: true }, plus || {})));
+  const appli = (type, x, y, cible, plus) => cible.dispatchEvent(new MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: window }, plus || {})));
+  const dpr = window.devicePixelRatio || 1, pixel = (cv, x, y) => [...cv.getContext("2d").getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data].slice(0, 3).join();
+  const dessine = () => { reglesAJour(); jalonsAJour(); };
+  try {
+    window.confirm = () => true;
+    choisit(null); fermeMenu(); win.scrollTo(0, 0);
+    if (RG.on) basculeRegles("on");
+    const large0 = vue.clientWidth;
+    clavier("R", { shiftKey: true }); dessine();
+    let f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
+    const zero = f.left - s.left - 20 - win.scrollX * zoom;
+    verifie(RG.on && document.body.classList.contains("regles") && vue.offsetLeft === 20 && vue.offsetTop === 20 && vue.clientWidth === large0 - 20 && Math.abs(f.left - s.left - 20) < 0.5 && Math.abs(f.top - s.top - 20) < 0.5 && document.querySelector("#regles").classList.contains("on"),
+      "Maj+R montre les règles : la page leur laisse 20 px en haut et à gauche (" + [vue.offsetLeft, vue.offsetTop, vue.clientWidth, large0] + ")");
+    verifie(getComputedStyle(regleX).display === "block" && regleX.width === Math.round((scene.clientWidth - 20) * dpr) && regleX.height === Math.round(20 * dpr) && /^0 /.test(regleX.dataset.vus) && /^0 /.test(regleY.dataset.vus)
+      && pixel(regleX, Math.round(zero), 5) === "87,82,122" && pixel(regleX, Math.round(zero + 100 * zoom) - 3, 5) === "18,16,26",
+      "les règles sont dessinées à la finesse de l'écran et graduées depuis le coin de la page (" + JSON.stringify({ dpr, l: [regleX.width, regleX.height], vus: regleX.dataset.vus, pas: regleX.dataset.pas, zero: pixel(regleX, Math.round(zero), 5), fond: pixel(regleX, Math.round(zero + 100 * zoom) - 3, 5) }) + ")");
+    // tirer un repère de la règle de gauche
+    const n0 = jalons().length, xv = Math.round(f.left + 300 * zoom), yv = Math.round(s.top + 200);
+    appli("mousedown", s.left + 8, yv, regleY);
+    appli("mousemove", s.left + 60, yv, window); appli("mousemove", xv, yv, window);
+    const attendu = Math.round((xv - f.left) / zoom + win.scrollX);
+    verifie(jalons().length === n0 + 1 && !bouclier.hidden && bulle && bulle.t === attendu + " px", "tirer de la règle de gauche : un repère vertical naît sous la souris, sa place s'affiche (" + JSON.stringify({ n: jalons().length, bulle, attendu }) + ")");
+    appli("mouseup", xv, yv, window); dessine();
+    const q = jalonChoisi(), trait = document.querySelector("#jalons .jalon.v.on");
+    verifie(q && q.axe === "v" && q.x === attendu && bouclier.hidden && !bulle && panneau.querySelector(".entete b").textContent === "Repère vertical" && +panneau.querySelector('[data-rgj="sel"]').value === attendu,
+      "lâché : le repère est à cette place, choisi, et le volet de droite la donne (" + JSON.stringify(q && { x: q.x, p: q.j.p, a: q.j.a }) + ")");
+    verifie(trait && Math.abs(trait.getBoundingClientRect().left + 3 - (f.left + attendu * zoom)) < 0.6 && document.elementFromPoint(Math.round(f.left + attendu * zoom), yv) === trait && JSON.parse(localStorage.getItem("mep-regles")).pages[cle()][appareil].v.length === 1,
+      "son trait est dessiné sur la page, la souris peut le prendre, il est gardé sur cet ordinateur (" + (trait && trait.getBoundingClientRect().left) + ")");
+    clavier("ArrowRight", { shiftKey: true }); clavier("ArrowRight");
+    verifie(jalonChoisi().x === attendu + 11 && +panneau.querySelector('[data-rgj="sel"]').value === attendu + 11, "les flèches du clavier le déplacent (Maj : de 10 en 10)");
+    atelier.annuler(); atelier.annuler();
+    verifie(jalons().length === n0 + 1 && jalons()[n0].x === attendu, "« Annuler » de l'appli défait un geste sur un repère");
+    atelier.annuler(); const parti = jalons().length; atelier.retablir();
+    verifie(parti === n0 && jalons().length === n0 + 1 && jalons()[n0].x === attendu, "encore un : le repère s'en va ; « Rétablir » le ramène");
+    // un objet glissé près du repère s'y aimante
+    choisit(null); NOUVEAUX.rectangle();
+    const sR = sel, eR = trouve(sR), rp0 = rectPage(eR), GX = Math.round(rp0.l) + 150, objets = RG.obj;
+    if (RG.obj) basculeRegles("obj");            // seuls les repères attirent : le résultat ne dépend pas de ce que la page a autour
+    choisit(null); poseJalon("v", GX); jalonSel = null; peint();
+    const glisseRect = dx => { const r = eR.getBoundingClientRect(); souris("mousedown", r.left + 40, r.top + 30, eR); souris("mousemove", r.left + 40 + dx / 2, r.top + 30, eR); souris("mousemove", r.left + 40 + dx, r.top + 30, eR); const t = guides.map(g => g.x); souris("mouseup", r.left + 40 + dx, r.top + 30, eR); return t; };
+    const t1 = glisseRect(146), colle = rectPage(eR).l;
+    verifie(Math.abs(colle - GX) < 0.6 && t1.includes(GX), "un objet glissé à 4 px du repère s'y aimante, un trait rose le montre (" + JSON.stringify({ colle, GX, t1 }) + ")");
+    atelier.annuler(); basculeRegles("rep");
+    const t2 = glisseRect(146), libre = rectPage(eR).l;
+    verifie(Math.abs(libre - (rp0.l + 146)) < 0.6 && !t2.length, "aimant aux repères coupé : l'objet reste où la souris le pose (" + JSON.stringify({ libre, depart: rp0.l }) + ")");
+    atelier.annuler(); basculeRegles("rep"); if (objets) basculeRegles("obj");
+    // la grille de colonnes
+    clavier("G", { shiftKey: true }); dessine();
+    const cols = window.colonnes(), bandes = document.querySelectorAll("#jalons .colonne");      // window. : plus haut, cet essai a déjà un « colonnes » à lui
+    f = frame.getBoundingClientRect();
+    verifie(grille().on && cols.length === grille().n && bandes.length === cols.length && Math.abs(bandes[0].getBoundingClientRect().left - (f.left + (cols[0].l - win.scrollX) * zoom)) < 0.6 && Math.abs(bandes[0].getBoundingClientRect().width - (cols[0].r - cols[0].l) * zoom) < 0.6,
+      "Maj+G montre la grille de colonnes par-dessus la page (" + cols.length + " colonnes, la première à " + Math.round(cols[0].l) + " px)");
+    clavier("G", { shiftKey: true }); dessine();
+    verifie(!grille().on && !document.querySelector("#jalons .colonne"), "Maj+G la cache");
+    // prendre un repère à la souris, le sortir de la page
+    const tr2 = [...document.querySelectorAll("#jalons .jalon.v")].find(d => +d.dataset.x === GX), xg = Math.round(f.left + GX * zoom);
+    appli("mousedown", xg, yv, tr2);
+    appli("mousemove", xg - 30, yv, window); appli("mousemove", s.left + 6, yv, window);
+    verifie(bulle && /retire le repère/.test(bulle.t), "glissé sur la règle : l'appli annonce qu'il sera retiré");
+    appli("mouseup", s.left + 6, yv, window); dessine();
+    verifie(!jalons().some(j => j.x === GX) && jalons().length === n0 + 1, "lâché hors de la page : il est retiré");
+    effaceJalons(); dessine();
+    verifie(!listeJalons(cle()).v.length && !listeJalons(cle()).h.length && !document.querySelector("#jalons .jalon"), "« Effacer les repères de cette page » les retire tous");
+    // rien de tout cela dans le site
+    P.aj.splice(P.aj.indexOf(ajoutDe(sR)), 1); delete P.el[sR]; choisit(null); rendu(); valide(); peint();
+    verifie(!/jalon|regle/.test(JSON.stringify(store.pages)) && !doc.querySelector(".jalon,.colonne") && [...sales].sort().join() === sales0, "rien des règles ni des repères n'entre dans la page ni dans ce qui s'enregistre");
+    // la barre du haut tient dans la fenêtre
+    const elems = [...document.querySelector("#barre").children].filter(e => getComputedStyle(e).display !== "none").map(e => e.getBoundingClientRect());
+    const pictos = getComputedStyle(document.querySelector("#appareil button span")).display === "none";
+    verifie(elems.every((r, i) => !i || r.left >= elems[i - 1].right - 0.5) && elems[elems.length - 1].right <= innerWidth && pictos === window.matchMedia("(max-width:1429px)").matches && document.querySelector("#zoom").getBoundingClientRect().width === 80,
+      "la barre du haut tient sur une ligne dans la fenêtre de l'appli (" + innerWidth + " px, " + (pictos ? "pictogrammes" : "mots") + ")");
+    clavier("R", { shiftKey: true }); dessine();
+    verifie(!RG.on && !document.body.classList.contains("regles") && vue.offsetLeft === 0 && vue.clientWidth === large0 && getComputedStyle(regleX).display === "none", "Maj+R cache les règles : la page reprend toute sa place");
+    bilan.regles = regleX.dataset.vus.split(" ").length + " graduations (" + regleX.dataset.pas + "), écran ×" + dpr + ", repère à " + attendu + " px, " + cols.length + " colonnes";
+  } finally {
+    window.confirm = vraiConfirm;
+    Object.keys(RG).forEach(k => delete RG[k]); Object.assign(RG, JSON.parse(etat0));
+    if (rg0 === null) localStorage.removeItem("mep-regles"); else localStorage.setItem("mep-regles", rg0);
+    jalonSel = null; pileJ = []; avenirJ = []; dernierJ = photoJalons(); habilleRegles(); peint();
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

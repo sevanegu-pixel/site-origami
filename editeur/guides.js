@@ -1,5 +1,6 @@
 /* Origami Atelier : repères automatiques. Quand on déplace ou redimensionne un objet, il s'aimante
-   aux bords et au milieu des autres objets et des zones qui le contiennent, et aux écarts égaux. */
+   aux bords et au milieu des autres objets et des zones qui le contiennent, et aux écarts égaux ;
+   et aux repères posés à la main et aux colonnes de la grille (regles.js), qui ne comptent que sur un axe (axe : "x" ou "y"). */
 "use strict";
 let aimants = null;
 function prepareAimants(exclus) {     // relève, au début d'un geste, ce à quoi l'objet pourra s'aligner
@@ -11,10 +12,13 @@ function prepareAimants(exclus) {     // relève, au début d'un geste, ce à qu
     rects.push({ l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY, zone });
   };
   const F = fenBoite();               // une fenêtre surgissante est ouverte : on ne s'aligne qu'à ce qu'elle contient, pas à la page qui est derrière
-  (F || doc.body).querySelectorAll("*").forEach(e => { if (!dedans(e) && estObjet(e)) prend(e, false); });
-  exclus.forEach(x => {               // les zones qui contiennent l'objet : leurs bords et leur milieu
-    for (let p = zoneDe(x); p && p !== doc.documentElement && !(F && p === doc.body); p = p.parentElement) if (!vus.has(p) && p.tagName !== "MEP-C") { vus.add(p); prend(p, true); }
-  });
+  if (RG.obj) {                       // l'aimantation aux objets se coupe dans le menu des règles
+    (F || doc.body).querySelectorAll("*").forEach(e => { if (!dedans(e) && estObjet(e)) prend(e, false); });
+    exclus.forEach(x => {             // les zones qui contiennent l'objet : leurs bords et leur milieu
+      for (let p = zoneDe(x); p && p !== doc.documentElement && !(F && p === doc.body); p = p.parentElement) if (!vus.has(p) && p.tagName !== "MEP-C") { vus.add(p); prend(p, true); }
+    });
+  }
+  aimantsRegles().forEach(r => rects.push(r));      // les repères posés et la grille de colonnes
   aimants = { rects };
 }
 function aimante(m, quoi) {           // m : le cadre de l'objet tel que la souris le place ; rend le rattrapage et les traits à montrer
@@ -24,13 +28,14 @@ function aimante(m, quoi) {           // m : le cadre de l'objet tel que la sour
   const val = (r, k) => k === "l" ? r.l : k === "r" ? r.r : k === "c" ? (r.l + r.r) / 2 : k === "t" ? r.t : k === "b" ? r.b : (r.t + r.b) / 2;
   let bx = null, by = null;
   aimants.rects.forEach(c => {
-    X.forEach(k => ["l", "c", "r"].forEach(j => { const d = val(c, j) - val(m, k), p = Math.abs(d) + (k === j ? 0 : 0.7); if (Math.abs(d) <= seuil && (!bx || p < bx.p)) bx = { d, p, v: val(c, j) }; }));
-    Y.forEach(k => ["t", "m", "b"].forEach(j => { const d = val(c, j) - val(m, k), p = Math.abs(d) + (k === j ? 0 : 0.7); if (Math.abs(d) <= seuil && (!by || p < by.p)) by = { d, p, v: val(c, j) }; }));
+    const avance = c.fort ? seuil + 1 : 0;      // un repère posé à la main, à portée, passe avant tout autre alignement
+    if (c.axe !== "y") X.forEach(k => (c.bords ? k === "c" ? [] : ["l", "r"] : ["l", "c", "r"]).forEach(j => { const d = val(c, j) - val(m, k), p = Math.abs(d) + (k === j ? 0 : 0.7) - avance; if (Math.abs(d) <= seuil && (!bx || p < bx.p)) bx = { d, p, v: val(c, j) }; }));      // une colonne de la grille : ses bords, pour les bords de l'objet
+    if (c.axe !== "x") Y.forEach(k => ["t", "m", "b"].forEach(j => { const d = val(c, j) - val(m, k), p = Math.abs(d) + (k === j ? 0 : 0.7) - avance; if (Math.abs(d) <= seuil && (!by || p < by.p)) by = { d, p, v: val(c, j) }; }));
   });
   const w = m.r - m.l, h = m.b - m.t;
   if (!quoi) {                        // écarts égaux avec les voisins, quand aucun bord ne s'aligne
     const ecart = (a1, a2, b1, b2, taille, pos) => {      // a1/a2 : début et fin sur l'axe du déplacement ; b1/b2 : sur l'autre axe
-      const rang = aimants.rects.filter(c => !c.zone && c[b2] > m[b1] + 2 && c[b1] < m[b2] - 2);
+      const rang = aimants.rects.filter(c => !c.zone && !c.axe && c[b2] > m[b1] + 2 && c[b1] < m[b2] - 2);
       const avant = rang.filter(c => c[a2] <= pos + seuil).sort((p, q) => q[a2] - p[a2]), apres = rang.filter(c => c[a1] >= pos + taille - seuil).sort((p, q) => p[a1] - q[a1]);
       const G = avant[0], D = apres[0], traits = [];
       const milieu = (p, q) => (Math.max(p[b1], q[b1]) + Math.min(p[b2], q[b2])) / 2;
@@ -48,12 +53,12 @@ function aimante(m, quoi) {           // m : le cadre de l'objet tel que la sour
   const f = { l: m.l + res.dx, r: m.r + res.dx, t: m.t + res.dy, b: m.b + res.dy }, haut = win.scrollY, bas = win.scrollY + win.innerHeight;
   if (bx) {                           // le trait va d'un bout à l'autre de tout ce qui est aligné dessus
     let a = f.t, b = f.b;
-    aimants.rects.forEach(c => { if (["l", "c", "r"].some(j => Math.abs(val(c, j) - bx.v) < 0.6)) { a = Math.min(a, c.t); b = Math.max(b, c.b); } });
+    aimants.rects.forEach(c => { if (!c.axe && ["l", "c", "r"].some(j => Math.abs(val(c, j) - bx.v) < 0.6)) { a = Math.min(a, c.t); b = Math.max(b, c.b); } });
     res.lignes.push({ x: bx.v, a: Math.max(a, haut), b: Math.min(b, bas) });
   }
   if (by) {
     let a = f.l, b = f.r;
-    aimants.rects.forEach(c => { if (["t", "m", "b"].some(j => Math.abs(val(c, j) - by.v) < 0.6)) { a = Math.min(a, c.l); b = Math.max(b, c.r); } });
+    aimants.rects.forEach(c => { if (!c.axe && ["t", "m", "b"].some(j => Math.abs(val(c, j) - by.v) < 0.6)) { a = Math.min(a, c.l); b = Math.max(b, c.r); } });
     res.lignes.push({ y: by.v, a, b });
   }
   return res;

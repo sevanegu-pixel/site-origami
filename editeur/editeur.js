@@ -25,6 +25,7 @@ let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse =
 let guides = [], bulle = null, cadreSel = null;   // repères, étiquette de mesure et cadre de sélection en cours
 let fenId = null;                     // la fenêtre surgissante ouverte dans la page pour qu'on la compose (fenetres.js), ou rien
 let jadis = null;                     // l'enregistrement d'avant qu'on regarde (historique.js), ou rien : tant qu'il est là, rien ne s'écrit
+let jalonSel = null, pileJ = [], avenirJ = [];      // le repère posé qui est choisi : { k, axe, i } ; ce qu'étaient les repères avant chaque geste, pour « Annuler » et « Rétablir » (regles.js)
 let jeton = localStorage.getItem(JETON) || "";
 const imports = {};                   // photos importées, visibles tout de suite avant la mise en ligne
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
@@ -42,6 +43,7 @@ function ouvre() {
   (b.sec || []).forEach(x => P.sec.push(Object.assign(copie(x), { partout: true })));
   (a.sec || []).forEach(x => P.sec.push(copie(x)));
   sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P); fenId = null;
+  jalonSel = null; pileJ = []; avenirJ = [];
   frame.src = `../${version}/${coquePage(page) || page}?edition=1`;      // une page créée ici s'ouvre dans sa page de départ (voir pages.js)
 }
 function vide(it) {
@@ -74,7 +76,7 @@ function etat(msg) {
   $("#etat").textContent = msg || (jadis ? "Historique" : sales.size ? "À enregistrer" : "Enregistré"); $("#etat").title = msg || long;      // dans la barre, la place est comptée : l'état tient en un mot
   const m = $("#mot"); m.textContent = msg || ""; m.hidden = !msg;      // un message se lit en entier au bas de la page
   $("#enregistrer").classList.toggle("fort", sales.size > 0 && !jadis);
-  $("#annuler").disabled = !pile.length || !!jadis; $("#retablir").disabled = !avenir.length || !!jadis;
+  $("#annuler").disabled = !(pile.length || pileJ.length) || !!jadis; $("#retablir").disabled = !(avenir.length || avenirJ.length) || !!jadis;
 }
 function dit(msg, duree) { clearTimeout(minuteur); motTenu = msg; etat(msg); minuteur = setTimeout(() => { motTenu = ""; etat(); }, duree || 5000); }   // un mot dans la barre et au bas de la page, pour quelques secondes
 function rendu() {                    // repose toute la mise en page sur la page affichée
@@ -95,10 +97,11 @@ function rendu() {                    // repose toute la mise en page sur la pag
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   const j = JSON.stringify(P);
   if (j === dernier) return;
-  pile.push(dernier); if (pile.length > 80) pile.shift();
-  avenir = []; dernier = j; range();
+  pile.push(dernier); if (pile.length > 80) { pile.shift(); pileJ.forEach(x => { x.n = Math.max(0, x.n - 1); }); }      // les gestes sur les repères gardent leur tour parmi ceux de la page
+  avenir = []; avenirJ = []; dernier = j; range();
 }
 function recule(de, vers) {
+  if (reculeJalons(de === pile)) return;      // le dernier geste portait sur un repère posé : c'est lui qu'on défait, ou qu'on refait (regles.js)
   if (!de.length) return;
   finTexte();
   const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
@@ -175,6 +178,7 @@ const verrou = s => !!(P.el[s] && P.el[s].ver);
 const cibles = () => sels.filter(s => !verrou(s) && trouve(s));   // les objets choisis qu'on a le droit de bouger
 function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou retire) · seul : sans emmener son groupe
   finTexte();
+  jalonSel = null;                    // un objet choisi, ou plus rien : le repère choisi ne l'est plus
   const s = el && el !== doc.documentElement ? selecteur(el) : null;
   if (plus && s) {
     if (sels.includes(s)) { sels = sels.filter(x => x !== s); sel = sels[sels.length - 1] || null; } else { sels.push(s); sel = s; }
@@ -292,7 +296,7 @@ function ascenseurAJour() {
   let s = "";
   if (doc && doc.body) {
     const total = doc.documentElement.scrollHeight, vu = doc.documentElement.clientHeight || win.innerHeight;
-    if (total > vu + 1) { const f = frame.getBoundingClientRect(), sc = scene.getBoundingClientRect(); s = [total, vu, Math.round(win.scrollY), Math.round(Math.min(f.right, sc.right) - sc.left), scene.clientHeight].join(); }
+    if (total > vu + 1) { const f = frame.getBoundingClientRect(), sc = scene.getBoundingClientRect(); s = [total, vu, Math.round(win.scrollY), Math.round(Math.min(f.right, sc.right) - sc.left), scene.clientHeight - (document.body.classList.contains("regles") ? 20 : 0)].join(); }      // sous la règle du haut, quand elle est là
   }
   if (s === sigAsc) return;
   sigAsc = s; ascenseur.hidden = !s;
@@ -304,7 +308,7 @@ function ascenseurAJour() {
 cabine.addEventListener("pointerdown", ev => {      // tirer la cabine fait défiler la page
   if (ev.button || !doc) return;
   ev.preventDefault();
-  const y0 = ev.clientY, s0 = win.scrollY, course = Math.max(1, scene.clientHeight - cabine.offsetHeight), reste = doc.documentElement.scrollHeight - (doc.documentElement.clientHeight || win.innerHeight);
+  const y0 = ev.clientY, s0 = win.scrollY, course = Math.max(1, ascenseur.clientHeight - cabine.offsetHeight), reste = doc.documentElement.scrollHeight - (doc.documentElement.clientHeight || win.innerHeight);
   const bouge = e => win.scrollTo({ top: s0 + (e.clientY - y0) / course * reste, behavior: "instant" });
   const fin = () => {
     ascenseur.classList.remove("tenu"); ["pointermove", "pointerup", "pointercancel"].forEach((n, i) => cabine.removeEventListener(n, i ? fin : bouge));
@@ -751,7 +755,10 @@ function touche(e) {
   if (cmd && (k === "=" || k === "+")) return fait(() => zoome(1));
   if (cmd && k === "-") return fait(() => zoome(-1));
   if (cmd && k === "0") return fait(() => zoome(0));
+  if (!cmd && !e.altKey && e.shiftKey && k === "r") return fait(() => basculeRegles("on"));
+  if (!cmd && !e.altKey && e.shiftKey && k === "g") return fait(() => basculeRegles("grille"));
   if (mode !== "edit" || !doc) return;
+  if (jalonSel && !sel && toucheJalon(e)) { e.preventDefault(); return; }      // un repère posé est choisi : Suppr le retire, les flèches le déplacent, Échap le lâche
   if (e.key === "Escape") {
     fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
     const el = sel && trouve(sel);
@@ -979,6 +986,11 @@ function menuObjet(x, y, dessous) {
       else if (!a) L.push({ l: "Choisir la zone qui le contient", k: "Échap", f: () => choisit(e.parentElement) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
     }
   } else L.push({ l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) });
+  const fr = frame.getBoundingClientRect();
+  if (!fenId && x >= fr.left && x <= fr.right && y >= fr.top && y <= fr.bottom) {      // le clic droit est sur la page : on peut y poser un repère
+    const ici = { x: (x - fr.left) / zoom + win.scrollX, y: (y - fr.top) / zoom + win.scrollY };
+    L.push("-", { l: "Poser un repère vertical ici", f: () => { poseJalon("v", ici.x); peint(); } }, { l: "Poser un repère horizontal ici", f: () => { poseJalon("h", ici.y); peint(); } });
+  }
   const pile = (dessous || []).filter(x => x !== e);
   if (pile.length) { L.push("-", { t: "Sous le pointeur" }); pile.forEach(x => L.push({ l: (P.el[selecteur(x)] || {}).alias || etiquette(x), f: () => choisit(x, false, true) })); }
   ouvreMenu(x, y, L);
@@ -1371,7 +1383,7 @@ async function demarre() {
   listes(); taille(); ouvre();
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
-  boutons("#appareil", v => { finTexte(); appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
+  boutons("#appareil", v => { finTexte(); jalonSel = null; appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
   boutons("#mode", v => {
     finTexte(); mode = v; survol = null;
     if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent

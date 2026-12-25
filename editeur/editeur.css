@@ -263,3 +263,52 @@ body.jadis #mot,#fen-barre.bas:not([hidden])~#mot{bottom:60px}
 .choix-reprise{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
 .choix-reprise label{display:flex;gap:9px;align-items:flex-start;padding:7px 9px;border:1px solid var(--trait);border-radius:7px;cursor:pointer}
 .choix-reprise input{margin-top:2px;accent-color:var(--lav);flex:none}
+/* règles, repères posés à la main, grille de colonnes (regles.js) */
+#jalons{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#regle-x,#regle-y,#regle-coin{position:absolute;z-index:6;display:none}
+body.regles #regle-x,body.regles #regle-y,body.regles #regle-coin{display:block}
+body.regles #vue{top:20px;left:20px}
+body.regles #ascenseur{top:20px}
+body.regles #fen-barre:not(.bas){top:30px}
+#regle-x{top:0;left:20px;width:calc(100% - 20px);height:20px;cursor:row-resize}
+#regle-y{top:20px;left:0;width:20px;height:calc(100% - 20px);cursor:col-resize}
+#regle-coin{top:0;left:0;width:20px;height:20px;padding:0;border:0;border-right:1px solid var(--trait);border-bottom:1px solid var(--trait);border-radius:0;background:#12101a;color:var(--doux);font-size:10px;line-height:1}
+#regle-coin:hover{color:var(--lav)}
+.jalon{position:absolute;pointer-events:auto}
+.jalon.v{top:0;bottom:0;width:7px;margin-left:-3px;cursor:col-resize}
+.jalon.h{left:0;right:0;height:7px;margin-top:-3px;cursor:row-resize}
+.jalon::after{content:"";position:absolute}
+.jalon.v::after{left:3px;top:0;bottom:0;border-left:1px solid #2de2e6}
+.jalon.h::after{top:3px;left:0;right:0;border-top:1px solid #2de2e6}
+.jalon.v.tous::after{border-left-style:dashed}
+.jalon.h.tous::after{border-top-style:dashed}
+.jalon.on::after{border-color:#fff;box-shadow:0 0 0 1px #2de2e6}
+.jalon.fixe{pointer-events:none}
+.colonne{position:absolute;background:rgba(255,79,216,.07);box-shadow:inset 1px 0 0 rgba(255,79,216,.32),inset -1px 0 0 rgba(255,79,216,.32)}
+#regles{padding:5px 7px}
+#regles.on{border-color:var(--lav);box-shadow:inset 0 -2px 0 var(--lav)}
+.rang.jl{grid-template-columns:86px minmax(0,1fr)}
+.rang.jl .duo{flex-wrap:nowrap}
+.rang.jl .duo button{padding:3px 7px}
+/* la barre du haut dans une fenêtre étroite : le mot d'état garde de quoi se lire en entier, les listes des versions et des pages se serrent pour lui, le zoom garde sa largeur ;
+   sous 1430 px les deux bascules passent en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
+   (le bouton « Enregistrer » s'allume quand il y a à enregistrer, et tout message se lit en entier au bas de la page) */
+#appareil button i,#mode button i{display:none;font-style:normal}
+#zoom{flex:none;width:80px}
+#version,#page{flex:0 1 170px}
+#barre>button,#barre>.groupe{flex:none}
+#etat{min-width:88px}
+@media (max-width:1429px){
+  #appareil button i,#mode button i{display:inline}
+  #appareil button span,#mode button span{display:none}
+  #appareil button,#mode button{padding:5px 9px}
+  #version,#page{min-width:74px}
+}
+@media (max-width:1219px){
+  #etat{display:none}
+}
+@media (max-width:1099px){
+  #barre{gap:4px;padding:0 6px}
+  #barre>button{padding:5px 7px}
+  #version,#page{min-width:60px}
+}
