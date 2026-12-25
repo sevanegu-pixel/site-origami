@@ -219,3 +219,21 @@ dialog button.fort:disabled{opacity:.45}
 .pg.on{border-color:var(--lav)}.pg>div{flex:1;min-width:0;display:flex;flex-direction:column}.pg b{font-weight:600}.pg small{color:var(--doux);font-size:11.5px}.pg button{flex:none}
 dialog textarea{width:100%;padding:7px;resize:vertical}dialog select{padding:6px}
 #ajouter .ps{display:block;position:relative;width:74px;height:32px;border:1.5px dashed var(--lav);border-radius:3px;overflow:hidden}#ajouter .ps b{position:absolute;background:var(--lav);border-radius:1px}
+
+/* le thème du site : pastilles des couleurs liées, fenêtre « Thème » */
+.pastilles i.liee{box-shadow:0 0 0 1.5px #fff}
+.pastilles i.liee.on{box-shadow:0 0 0 1.5px #fff,0 0 0 3.5px var(--lav)}
+.theme-couleurs{display:grid;gap:6px;margin:6px 0}
+.theme-couleurs .tc{display:flex;gap:8px;align-items:center}
+.theme-couleurs .tc input[type=color]{width:38px;height:28px;padding:0;border:1px solid var(--trait);border-radius:6px;background:none}
+.theme-couleurs .tc input[type=text]{flex:1;min-width:0}
+.theme-textes{display:grid;gap:6px;margin:6px 0}
+.theme-textes .ts{border:1px solid var(--trait);border-radius:8px;padding:0 10px}
+.theme-textes .ts[open]{padding-bottom:8px}
+.theme-textes summary{display:flex;align-items:baseline;gap:12px;justify-content:space-between;padding:8px 0;cursor:default;list-style:none}
+.theme-textes summary::-webkit-details-marker{display:none}
+.theme-textes .apercu{font-size:20px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-textes summary small{color:var(--doux);white-space:nowrap}
+.theme-textes .u{color:var(--doux);font-size:11px;margin:0 4px 0 -2px}
+#ajouter .cat button .pt{max-width:100%;line-height:1.15;white-space:nowrap;overflow:hidden}
+.fil button .pastille{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--trait)}
