@@ -113,6 +113,7 @@ const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   const j = JSON.stringify(P);
   if (j === dernier) return;
+  oublieOrigines();                   // les valeurs de départ se relisent : un réglage posé sur une zone change ce que reçoivent ses textes (origine.js)
   pile.push(dernier); if (pile.length > 80) { pile.shift(); pileJ.forEach(x => { x.n = Math.max(0, x.n - 1); }); }      // les gestes sur les repères gardent leur tour parmi ceux de la page
   avenir = []; avenirJ = []; dernier = j; range();
 }
@@ -121,7 +122,7 @@ function recule(de, vers) {
   if (!de.length) return;
   finTexte();
   const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
-  vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || [];
+  vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || []; oublieOrigines();
   if (fenId && !P.sec.some(x => x.fen && x.id === fenId)) fenId = null;      // la fenêtre surgissante ouverte n'existe plus
   rendu();
   const nom = e => e && e.isConnected ? selecteur(e) : null;
@@ -241,6 +242,7 @@ function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou reti
   }
   cote = "haut";
   peint();
+  surveilleOrigine();                 // la page peut encore bouger juste après (origine.js)
 }
 const rectPage = e => { const r = e.getBoundingClientRect(); return { l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY }; };
 const union = rs => rs.length ? { l: Math.min(...rs.map(r => r.l)), t: Math.min(...rs.map(r => r.t)), r: Math.max(...rs.map(r => r.r)), b: Math.max(...rs.map(r => r.b)) } : null;
@@ -744,7 +746,7 @@ function brancheCadre() {
     if (site.versions.some(x => x.nom === v)) { version = v; page = /\.html$/.test(pg) ? pg : "index.html"; listes(); ouvre(); }
     return;
   }
-  doc = d;
+  doc = d; oublieOrigines();
   const vieux = $("#mep-css", doc); if (vieux) vieux.remove();
   const st = doc.createElement("style"); st.id = "mep-css"; doc.head.appendChild(st);
   const ed = doc.createElement("style");
