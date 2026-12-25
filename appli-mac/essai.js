@@ -16,6 +16,12 @@ const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][dat
 
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
+// Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
+const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
+const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > doc.documentElement.clientWidth + 0.5 && win.getComputedStyle(e).position !== "fixed"; })
+  .slice(0, 5).map(e => e.tagName.toLowerCase() + (e.classList[0] ? "." + e.classList[0] : "") + (e.getAttribute("data-type") ? "[" + e.getAttribute("data-type") + "]" : "") + ":" + Math.round(e.getBoundingClientRect().right));
+const barres0 = barres();
+bilan.barres = barres0.join("×") + " px, page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + (depasse().length ? ", dépassent : " + depasse() : "");
 
 // 1. les trois volets : calques à gauche, catalogue d'ajouts, réglages à droite
 bilan.calques = document.querySelectorAll("#calques .lg").length;
@@ -192,8 +198,9 @@ NOUVEAUX.retourHaut();
 const idPin = ajout().id;
 plisG.affichage = true; peint();
 panneau.querySelector('.grille9 button[data-v="bd"]').click();
-const r2 = hote(idPin).getBoundingClientRect(), coin = [doc.documentElement.clientWidth - 24, win.innerHeight - 24];
-verifie(style(hote(idPin)).position === "fixed" && Math.abs(r2.right - coin[0]) < 1.5 && Math.abs(r2.bottom - coin[1]) < 1.5 && panneau.querySelector('.grille9 button.on[data-v="bd"]'), "épingler un objet en bas à droite de l'écran : il va s'y ranger (" + [r2.right, coin[0], r2.bottom, coin[1]].map(Math.round) + ")");
+const r2 = hote(idPin).getBoundingClientRect(), coin = [doc.documentElement.clientWidth - 24, doc.documentElement.clientHeight - 24];      // le coin de ce qu'on voit de la page, barres de défilement déduites
+verifie(style(hote(idPin)).position === "fixed" && Math.abs(r2.right - coin[0]) < 1.5 && Math.abs(r2.bottom - coin[1]) < 1.5 && panneau.querySelector('.grille9 button.on[data-v="bd"]'), "épingler un objet en bas à droite de l'écran : il va s'y ranger (" + [r2.right, coin[0], r2.bottom, coin[1]].map(Math.round) + " ; barres " + barres() + ")");
+verifie(barres()[1] <= barres0[1], "les objets ajoutés ne font pas apparaître de barre de défilement horizontale (barres au départ " + barres0 + ", maintenant " + barres() + " ; page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + " ; dépassent : " + depasse() + ")");
 win.scrollBy(0, 120);
 verifie(Math.abs(hote(idPin).getBoundingClientRect().top - r2.top) < 1.5, "la page défile, l'objet épinglé reste au même endroit de l'écran");
 titre.scrollIntoView({ block: "center" });
