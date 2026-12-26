@@ -120,6 +120,7 @@ const FORMES = {
      tr.l, tr.h : la taille du cadre, en pixels, quand la forme a été dessinée : les arrondis y sont de vrais arcs de cercle. Un objet dont on
      connaît la largeur et la hauteur garde ses arcs quand on l'étire (tailleTrace).
      tr.trm, tr.trn, tr.gr : une main qui hésite (de combien de pixels, combien de fois d'un point au suivant, laquelle).
+     tr.fon, tr.ron, tr.ond, tr.ondt : les effets du bord (voir masqueBord).
    Elle sort en polygone, en % : elle suit donc la taille de l'objet sur tous les écrans. */
 const estCourbe = p => p[2] === "c";
 const surCourbe = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
@@ -154,6 +155,28 @@ function contourForme(tr) {           // la forme en une suite de points serrés
 }
 const tailleTrace = (tr, g) => g && g.w > 0 && g.h > 0 && !g.hp ? Object.assign({}, tr, { l: g.w, h: g.h }) : tr;
 const traceForme = (tr, g) => tr && (tr.p || []).length > 2 ? `polygon(${contourForme(tailleTrace(tr, g)).map(q => `${+q[0].toFixed(2)}% ${+q[1].toFixed(2)}%`).join(",")})` : "";
+/* Les effets du bord d'une forme dessinée, en pixels : tr.fon (fondre), tr.ron (ronger), tr.ond et tr.ondt (onduler, et la taille des ondes),
+     avec la même main que le tremblé (tr.gr). Ils passent par un masque posé sous la découpe : il rentre d'autant dans la forme, la découpe ne le
+     coupe donc jamais net. Une bande pleine tout autour du cadre garde les côtés de l'objet tels quels : seul le contour dessiné se fond ou s'effrite. */
+const aBordFx = tr => !!tr && ["fon", "ron", "ond"].some(k => +tr[k] > 0);
+function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écrit (polygone en %) ; z : le zoom de l'image qui la porte
+  const m = /^polygon\((.*)\)$/.exec(cp || ""); if (!aBordFx(tr) || !m) return "";
+  const P = m[1].split(",").map(q => q.trim().split(/\s+/).map(parseFloat)); if (P.length < 3 || P.some(q => q.length !== 2 || q.some(v => !isFinite(v)))) return "";
+  const T = tailleTrace(tr, g), W = Math.round(T.l > 0 ? T.l : 300), H = Math.round(T.h > 0 ? T.h : 300), k = 1 / (z || 1), lim = (v, a) => Math.max(0, Math.min(a, +v || 0)) * k;
+  const fon = lim(tr.fon, 200), ron = lim(tr.ron, 80), ond = lim(tr.ond, 120), ondt = Math.max(10, Math.min(600, +tr.ondt || 120)) * k, graine = ((tr.gr || 5) >>> 0) % 9973;
+  const rentre = fon * 0.6 + (ron + ond) * 0.75, B = Math.ceil(rentre + fon * 2 + ron + ond + 10);
+  let f = "", cur = "SourceGraphic";
+  if (rentre > 0.05) { f += `<feMorphology in='${cur}' operator='erode' radius='${n3(rentre)}' result='a'/>`; cur = "a"; }
+  if (ond) { f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(1 / ondt)}' numOctaves='2' seed='${graine}' result='o'/><feDisplacementMap in='${cur}' in2='o' scale='${n3(ond * 2.4)}' xChannelSelector='R' yChannelSelector='G' result='b'/>`; cur = "b"; }
+  if (ron) { f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(Math.min(0.9, 2.2 / Math.max(2, ron)))}' numOctaves='3' seed='${graine + 1}' result='r'/><feDisplacementMap in='${cur}' in2='r' scale='${n3(ron * 2.4)}' xChannelSelector='G' yChannelSelector='B' result='c'/>`; cur = "c"; }
+  f += `<feGaussianBlur in='${cur}' stdDeviation='${n3(fon ? fon / 3 : 0.6)}'/>`;      // sans fondu, un soupçon de flou lisse le bord que le bruit a crénelé
+  const pres = (+tr.trm || 0) * 0.9 * k + 1, colle = (v, L) => v < pres ? 0 : v > L - pres ? L : v;      // un côté du cadre que le tremblé a fait hésiter reste collé à la bande : il ne se fond pas
+  const pts = P.map(q => `${n3(colle(q[0] / 100 * W, W))},${n3(colle(q[1] / 100 * H, H))}`).join(" ");
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none'><filter id='b' filterUnits='userSpaceOnUse' x='${-B}' y='${-B}' width='${W + 2 * B}' height='${H + 2 * B}' color-interpolation-filters='sRGB'>${f}</filter>`
+    + `<g filter='url(#b)' fill='#fff'><path fill-rule='evenodd' d='M${-B} ${-B}H${W + B}V${H + B}H${-B}ZM0 0V${H}H${W}V0Z'/><polygon points='${pts}'/></g></svg>`;
+  const u = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
+  return [["mask-image", u], ["mask-size", "100% 100%"], ["mask-repeat", "no-repeat"], ["mask-position", "0 0"], ["mask-origin", "border-box"]].map(([a, v]) => `-webkit-${a}:${v}!important;${a}:${v}` + I).join("") + "mask-mode:alpha" + I;
+}
 const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
 
 /* ---------- les séparateurs de section ---------- */
@@ -289,7 +312,7 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   [["pt", "padding-top"], ["pr", "padding-right"], ["pb", "padding-bottom"], ["pl", "padding-left"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
   if (g.vars) Object.keys(g.vars).forEach(k => { const v = g.vars[k]; if (/^--[a-zA-Z][\w-]*$/.test(k) && v != null && v !== "") r += `${k}:${propreCss(v)}` + I; });      // une variable que le gabarit donne à cet élément (la hauteur d'un séparateur du site, par exemple) : elle garde l'échelle du gabarit
   const cp = coupeDe(g);
-  if (cp) { const v = loupe ? formeZoom(cp, it.c) : cp; r += `-webkit-clip-path:${v}!important;clip-path:${v}` + I; }
+  if (cp) { const v = loupe ? formeZoom(cp, it.c) : cp; r += `-webkit-clip-path:${v}!important;clip-path:${v}` + I; if (g.forme === "perso") r += masqueBord(v, g.tr, g, loupe ? zoomImage(it.c) : 0); }
   return r;
 }
 function arretsDeg(d) {                // ses couleurs et leurs places : [[couleur, %]]
