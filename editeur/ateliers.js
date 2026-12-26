@@ -54,7 +54,8 @@ const { atelierOuvre, atelierMontage } = (() => {
       },
       attente(t, part, arret) {       // le programme attend, sous un voile, qu'un travail soit fini ; part : de 0 à 1
         const a = q(".at-attend"); a.hidden = !t; S.occupe = !!t; if (!t) return;
-        a.classList.add("dessus"); a.innerHTML = `<p>${esc(t)}</p><i class="${part == null ? "" : "part"}"><b style="width:${Math.round((part || 0) * 100)}%"></b></i>${arret ? `<button>Arrêter</button>` : ""}`; if (arret) a.querySelector("button").onclick = arret;
+        if (!a.querySelector("b") || !a.querySelector("button") !== !arret) { a.classList.add("dessus"); a.innerHTML = `<p></p><i><b></b></i>${arret ? `<button>Arrêter</button>` : ""}`; }      // ensuite, seuls le mot et la barre changent : refait à chaque image, le bouton ne se laisserait pas cliquer
+        a.querySelector("p").textContent = t; const i = a.querySelector("i"); i.className = part == null ? "" : "part"; i.firstElementChild.style.width = Math.round((part || 0) * 100) + "%"; if (arret) a.querySelector("button").onclick = arret;
       },
       async demandeFerme() {          // rend vrai si l'atelier s'est fermé
         if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
@@ -126,7 +127,7 @@ const { atelierOuvre, atelierMontage } = (() => {
 
   /* ---------- PhotoCraft : les images ---------- */
   function retouche(S) {
-    const recus = [], ouverts = new Map(); let aDonner = null, aPrendre = false, prise = false, neuf = 0;      // ouverts : le nom d'un document → sa source
+    const recus = [], ouverts = new Map(); let aDonner = null, aPrendre = false, neuf = 0;      // ouverts : le nom d'un document → sa source
     try {                             // en français, et un raccourci à nous pour lui demander l'image
       const c = "photocraft.preferences", p = JSON.parse(localStorage.getItem(c) || "{}"); p.interface = Object.assign({ language: "fr" }, p.interface); p.shortcuts = Object.assign({}, p.shortcuts, { "file.export.quickExportAsPng": "Cmd+Alt+Shift+F9" }); localStorage.setItem(c, JSON.stringify(p));
     } catch (e) {}
@@ -141,10 +142,11 @@ const { atelierOuvre, atelierMontage } = (() => {
     S.annule = () => touche("z", "KeyZ", cmd()); S.refait = () => touche("z", "KeyZ", cmd({ shiftKey: true }));
     S.surCharge = w => {
       w.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && /^s$/i.test(ev.key)) { ev.preventDefault(); ev.stopImmediatePropagation(); S.enregistre(); } }, true);      // ⌘S : le même bouton. « Fichier > Enregistrer sous » garde, lui, l'image et ses calques sur l'ordinateur
-      const clicA = w.HTMLAnchorElement.prototype.click, clicI = w.HTMLInputElement.prototype.click;
+      const clicA = w.HTMLAnchorElement.prototype.click, clicI = w.HTMLInputElement.prototype.click, cree = w.URL.createObjectURL; let dernier = null;
+      w.URL.createObjectURL = function (b) { dernier = b; return cree.call(w.URL, b); };
       w.HTMLAnchorElement.prototype.click = function () {      // son export est un téléchargement : on le prend quand c'est nous qui l'avons demandé
         if (!this.download || !/^blob:/.test(this.href) || !aPrendre) return clicA.call(this);
-        prise = true; const nom = this.download; w.fetch(this.href).then(r => r.blob()).then(b => recus.push({ nom, b: new Blob([b], { type: b.type || "image/png" }) }));
+        recus.push({ nom: this.download, b: new Blob([dernier], { type: dernier.type || "image/png" }) });
       };
       w.HTMLInputElement.prototype.click = function () { if (this.type === "file" && aDonner) return; return clicI.call(this); };      // « Fichier > Ouvrir » : la fenêtre de choix ne s'ouvre pas, on y répond nous-mêmes
       new w.MutationObserver(() => {
@@ -181,12 +183,12 @@ const { atelierOuvre, atelierMontage } = (() => {
       const w = S.w(); for (let i = 0; i < n && !vrai(); i++) await new Promise(r => { w.requestAnimationFrame(r); setTimeout(r, 400); }); return vrai();
     };
     async function rend() {           // l'image telle qu'elle est, en png. PhotoCraft n'exporte rien tant qu'un texte ou un recadrage attend sa validation : on le valide pour elle
-      recus.length = 0; prise = false; aPrendre = true;
+      const prise = () => recus.length > 0; recus.length = 0; aPrendre = true;
       try {
         for (const valide of [null, cmd(), {}]) {
-          if (valide) { touche("Enter", "Enter", valide); await passent(() => prise, 12); }
-          if (!prise) touche("F9", "F9", cmd({ altKey: true, shiftKey: true }));
-          if (await passent(() => prise, 40)) { await espere(() => recus.length, 20000); if (recus.length) return recus.pop(); }
+          if (valide) { touche("Enter", "Enter", valide); await passent(prise, 12); }
+          if (!prise()) touche("F9", "F9", cmd({ altKey: true, shiftKey: true }));
+          if (await passent(prise, 40)) return recus.pop();
         }
       } finally { aPrendre = false; }
       throw new Error("PhotoCraft attend encore une validation : terminer le geste en cours (Entrée), puis réessayer");
@@ -241,7 +243,7 @@ const { atelierOuvre, atelierMontage } = (() => {
       S.attente(""); if (repris) await reprend(repris); else if (sources.length) await S.ajoute(sources); else S.clavier();
       const guet = setInterval(async () => {      // « Exporter », dans FilmCraft, ne sait pas faire de mp4 ici : il ouvre notre fenêtre
         if (S.fini) { clearInterval(guet); return; } if (S.occupe || S.q(".at-dial") || !S.q(".at-garde") || S.q(".at-garde").disabled) return;
-        const i = await ui("ui.inspect"); if (i && i.ui && (i.ui.mode === "export" || (i.ui.export && i.ui.export.quickOpen)) && !S.q(".at-dial")) { await ui("ui.set", { mode: "edit", export: { quickOpen: false } }); S.enregistre(); }
+        const i = await ui("ui.inspect"); if (i && i.ui && (/^export$/i.test(i.ui.mode) || (i.ui.export && i.ui.export.quickOpen)) && !S.q(".at-dial")) { await ui("ui.set", { mode: "Edit", export: { quickOpen: false } }); S.enregistre(); }
       }, 700); S.adieux.push(() => clearInterval(guet));
     };
     async function donne(sources) {   // tend les fichiers à FilmCraft ; il les lit où ils sont, sans les recopier : même un très gros passe

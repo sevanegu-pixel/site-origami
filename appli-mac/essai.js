@@ -34,6 +34,38 @@ const ouEnEst = () => {
 };
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre").catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
+// DIAGNOSTIC (à retirer) : PhotoCraft puis FilmCraft dans ce moteur.
+{
+  const t0 = Date.now(), s = () => +((Date.now() - t0) / 1000).toFixed(1), dors = n => new Promise(f => setTimeout(f, n)), D = [], j = [], vus = {}, note = m => { m = String(m).slice(0, 96); vus[m] = (vus[m] || 0) + 1; if (j.length < 70 && vus[m] < 3 && !/RequestPaintWhileHidden|slow frame/.test(m)) j.push(s() + " " + m); };
+  const espion = w => {
+    if (!w || w.__espion || !/\/ateliers\//.test(w.location.href)) return; w.__espion = 1; let ks = 0;
+    for (const n of ["info", "log", "warn", "error"]) { const o = w.console[n]; w.console[n] = function (...a) { const t = a.map(String).join(" ").replace(/^\[[^\]]*\]\s*/, "").replace(/\S+\.rs:\d+:\s*/, ""); if (!/event handlers installed/.test(t)) note(n[0] + ":" + t); return o.apply(this, a); }; }
+    const co = w.URL.createObjectURL; w.URL.createObjectURL = function (b) { note("blob " + b.type + " " + b.size); return co.call(w.URL, b); };
+    w.addEventListener("keydown", e => { if (ks++ < 9) note("touche " + e.key + (e.metaKey ? " cmd" : "") + (e.ctrlKey ? " ctrl" : "") + (e.altKey ? " alt" : "") + (e.shiftKey ? " maj" : "") + " a " + ((w.document.activeElement || {}).id || (w.document.activeElement || {}).tagName)); }, true);
+    const r = w.FileReader.prototype.readAsArrayBuffer; w.FileReader.prototype.readAsArrayBuffer = function (f) { note("lit " + f.size); this.addEventListener("load", () => note("lu")); this.addEventListener("error", () => note("lecture ratee " + this.error)); return r.call(this, f); };
+    w.addEventListener("error", e => note("ERREUR " + e.message)); w.addEventListener("unhandledrejection", e => note("REJET " + ((e.reason && e.reason.message) || e.reason)));
+  };
+  const guet = setInterval(() => { try { const f = document.querySelector(".at iframe"); if (f) espion(f.contentWindow); } catch (e) {} }, 3);
+  const cadence = async w => { let n = 0, fin = false; const f = () => { n++; if (!fin) w.requestAnimationFrame(f); }; w.requestAnimationFrame(f); await dors(1000); fin = true; return n; };
+  const dessin = async (w, q, L, H) => {      // la toile, en lettres
+    const c = w.document.querySelector(q); if (!c) return "pas de toile"; const k = document.createElement("canvas"); k.width = L; k.height = H; const g = k.getContext("2d", { willReadFrequently: true }); let mieux = "", ecart = -1;
+    for (let i = 0; i < 10; i++) { c.dispatchEvent(new w.PointerEvent("pointermove", { bubbles: true, clientX: 300 + i * 9, clientY: 300 + i * 7, pointerId: 1, pointerType: "mouse" })); await Promise.race([new Promise(f => w.requestAnimationFrame(() => { try { g.clearRect(0, 0, L, H); g.drawImage(c, 0, 0, L, H); } catch (e) { mieux = String(e); } f(); })), dors(400)]); const d = g.getImageData(0, 0, L, H).data; let t = "", mi = 255, ma = 0; for (let y = 0; y < H; y++) { for (let x = 0; x < L; x++) { const p = (y * L + x) * 4, l = (d[p] + d[p + 1] + d[p + 2]) / 3; mi = Math.min(mi, l); ma = Math.max(ma, l); t += " .:-=+*#%@"[Math.min(9, l / 25.6 | 0)]; } t += "/"; } if (ma - mi > ecart) { ecart = ma - mi; mieux = t; } }
+    return c.width + "x" + c.height + " " + mieux;
+  };
+  const im = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), fi = xpMedias.medias().filter(m => m.sorte === "video").find(m => /d10ac8acd1/.test(m.k));
+  let L2 = "";
+  const travail = (async () => {
+    let a = s(); const P = await atelierOuvre("retouche", [atelierOuvre.deMedia(im)]), w = P.w(); D.push("photo ouvert " + (s() - a).toFixed(1), "[" + document.querySelector(".at-dit").textContent + "]", "vis " + document.visibilityState + "/" + w.document.hidden + " focus " + document.hasFocus() + "/" + w.document.hasFocus() + " gpu " + !!w.navigator.gpu);
+    let p = {}; try { p = JSON.parse(w.localStorage.getItem("photocraft.preferences") || "{}"); } catch (e) { p = { e: String(e) }; } D.push("pref " + JSON.stringify([p.e, (p.interface || {}).language, (p.shortcuts || {})["file.export.quickExportAsPng"]]));
+    D.push("rAF " + await cadence(w)); L2 = await dessin(w, "#photocraft_canvas", 56, 13); note("-- rend");
+    a = s(); let ok = false; await Promise.race([P.rend().then(r => { ok = true; D.push("REND " + r.b.size + " en " + (s() - a).toFixed(1)); }, e => { D.push("rend rate en " + (s() - a).toFixed(1)); }), dors(45000)]);
+    if (!ok) { note("-- ctrl"); P.touches("F9", "F9", { ctrlKey: true, altKey: true, shiftKey: true }); await dors(2500); note("-- cmd maj s"); P.touches("s", "KeyS", { metaKey: true, shiftKey: true }); await dors(3000); note("-- rogne"); P.touches("c", "KeyC", {}); await dors(1200); L2 += " apres " + (await dessin(w, "#photocraft_canvas", 28, 7)); }
+    P.ferme(); note("== film"); a = s(); const F = await atelierOuvre("montage", [atelierOuvre.deMedia(fi)]); D.push("film ouvert " + (s() - a).toFixed(1), "[" + document.querySelector(".at-dit").textContent + "]"); const f = await F.film(); D.push(f && [f.settings.width, f.settings.height, f.durationFrames].join("x")); D.push("enc " + typeof VideoEncoder);
+    a = s(); const b = await F.sors(f, { taille: 1, qualite: "normale", son: true }); D.push("mp4 " + b.size + " en " + (s() - a).toFixed(1)); F.ferme();
+  })().catch(e => { D.push("ARRET " + String((e && e.message) || e).slice(0, 160)); });
+  await Promise.race([travail, dors(138000)]); clearInterval(guet); D.push("t " + s());
+  return "diagnostic " + D.join(" ; ") + " | " + L2 + "\nréussi, journal : " + j.join(" ; ");
+}
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
 const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > doc.documentElement.clientWidth + 0.5 && win.getComputedStyle(e).position !== "fixed"; })
