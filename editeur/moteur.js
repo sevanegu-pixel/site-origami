@@ -276,7 +276,15 @@ function traceSeparateur(d) {         // le dessin d'un séparateur : un tracé 
   const bas = d.bord === "b", f = v => +v.toFixed(2), c = esc(d.couleur || "#9781ff"), coul = /^#[0-9a-f]{3,8}$/i.test(c) ? `fill="${c}"` : `style="fill:${c}"`;
   return couchesSep(d).map(k => `<path d="M0 ${bas ? 100 : 0}${k.pts.map(p => `L${f(p[0] * 1000)} ${f(bas ? 100 - p[1] * 100 : p[1] * 100)}`).join("")}L1000 ${bas ? 100 : 0}Z" ${coul}${k.op < 1 ? ` fill-opacity="${f(k.op)}"` : ""}/>`).join("");
 }
-const htmlSeparateur = d => `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${traceSeparateur(d)}</svg>`;
+/* Un séparateur rempli d'un dégradé, d'une image ou de textures : une pièce <mep-i> par couche, découpée à sa forme ; compile y écrit le fond
+   (separeFond), qui garde ainsi tout ce que sait faire declFond. Le tracé reste par-dessus, transparent : c'est lui qu'on clique dans l'éditeur. */
+function htmlSeparateur(d, c) {
+  const svg = x => `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${traceSeparateur(x)}</svg>`; if (!aFondSep(c)) return svg(d);
+  const bas = d.bord === "b", f = v => +v.toFixed(2), fond = c.deg && c.deg.c1 && c.deg.c2 ? "" : `;background-color:${esc(propreCss(d.couleur || "#9781ff"))}`;
+  return couchesSep(d).map(k => `<mep-i style="display:block;position:absolute;inset:0;pointer-events:none;clip-path:polygon(0 ${bas ? 100 : 0}%,${k.pts.map(p => `${f(p[0] * 100)}% ${f(bas ? 100 - p[1] * 100 : p[1] * 100)}%`).join(",")},100% ${bas ? 100 : 0}%)${k.op < 1 ? `;opacity:${f(k.op)}` : ""}${fond}"></mep-i>`).join("") + svg(Object.assign({}, d, { couleur: "transparent" }));
+}
+const FOND_SEP = /^(deg|tex|bgi|bgs|bgsv|bgx|bgy|bgr|bga|voile)$/, aFondSep = c => !!c && !!((c.deg && c.deg.c1 && c.deg.c2) || c.bgi || listeTextures(c).length);
+const separeFond = c => { const f = {}, r = {}; for (const k in c || {}) (FOND_SEP.test(k) ? f : r)[k] = c[k]; return [f, r]; };      // le fond d'un séparateur va à ses couches, le reste à sa boîte
 
 /* ---------- des réglages au CSS ---------- */
 const I = "!important;";
@@ -700,7 +708,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
     const c = esc(d.couleur || "#9781ff"), k = tiretsLigne(d), bout = k.bout || (d.bouts === "rond" || !d.bouts ? "round" : d.bouts);
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d, it)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${k.suite ? ` stroke-dasharray="${k.suite}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${d.courbe || bout === "round" ? "round" : "miter"}"/></svg>`;
   }
-  if (a.type === "separateur") return htmlSeparateur(d);
+  if (a.type === "separateur") return htmlSeparateur(d, (it || {}).c);
   return "<div></div>";
 }
 /* Un ajout posé dans une section ajoutée : sa place se dit en CSS (son point d'accroche en pourcentage de la section), sans script.
@@ -842,7 +850,9 @@ function compile(el, aj, ord, sec) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       if (ch) commun += `${s}{isolation:isolate!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
-    const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
+    const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
+    if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep), d = fsep.deg && fsep.deg.c1; commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${c.dv && d ? "background-color:transparent" + I : ""}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
+    const img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));

@@ -85,7 +85,7 @@ const Degrades = (() => {
   function relit(neuf) {
     const d = src.lit(); D = d ? ouvreD(d) : null;
     if (neuf || !D) i = tenu = 0; else { i = Math.min(i, (lib() ? D.pts : D.s).length - 1); if (!lib()) i = Math.max(0, i); }
-    if (D) { const e = src.boite ? src.boite() : typeof sel === "string" && sel && trouve(sel), b = e && e.getBoundingClientRect(); D.r = b && b.width > 1 && b.height > 1 ? borne(Math.round(b.width / b.height * 100) / 100, 0.1, 12) : d.r || 1.6; }
+    if (D) { const e = src.boite ? src.boite() : typeof sel === "string" && sel && trouve(sel), b = e && (estSepSite(e) ? cadreSep(e) : e.getBoundingClientRect()); D.r = b && b.width > 1 && b.height > 1 ? borne(Math.round(b.width / b.height * 100) / 100, 0.1, 12) : d.r || 1.6; }
     note(); dessine();
   }
   function suit() {                   // à chaque dessin du volet : un autre objet choisi, un « Annuler »

@@ -71,7 +71,7 @@ const FX_TOUTES_FAITES = [
    le devient (position:relative, c.fxpos). c.fxo = "fond" ; c.fxq = "a" pour ::after. Une section ou une zone part sur le fond seul. */
 function cibleFx(s) {                 // → { boite, q ("" ::before, "a" ::after, null : aucun libre), pos }
   const e = trouve(s || sel), O = origineDe(s || sel) || {};
-  if (!e || !doc || !e.firstElementChild || /^(IMG|VIDEO|IFRAME|CANVAS|svg|SVG|PICTURE)$/.test(e.tagName)) return { boite: false };
+  if (!e || !doc || !e.firstElementChild || estSep(e) || /^(IMG|VIDEO|IFRAME|CANVAS|svg|SVG|PICTURE)$/.test(e.tagName)) return { boite: false };
   return { boite: true, q: !O.av ? "" : !O.ap ? "a" : null, pos: win.getComputedStyle(e).position === "static" };
 }
 function regleCibleFx(c, s, v) {
