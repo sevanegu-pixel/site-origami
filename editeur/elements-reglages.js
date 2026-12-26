@@ -37,7 +37,7 @@ const REGLAGES = {
       const defile = /^(diapo|bande)$/.test(d.mode), items = d.items || (d.items = []);
       return groupe("w-images", `Images (${items.length})`, liste("items", items, {
           nom: (x, i) => x.legende || x.alt || nomImage(x.src, i), vignette: x => x.src,
-          corps: (b, x, i) => image("Image", b + ".src", x.src) + recadreItem(sel, i) + (d.clic === "agrandir" ? rang("Autre image", `<button data-act="imageChoisit" data-pour="${b}.full" title="Ouvrir une autre image en grand que celle de la miniature">${x.full ? "Changer…" : "En grand…"}</button>${x.full ? `<button data-act="imageRetire" data-pour="${b}.full" title="Ouvrir la même image">✕</button>` : ""}`) : "") + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
+          corps: (b, x, i) => image("Image", b + ".src", x.src) + recadreItem(sel, i) + retoucheItem(b + ".src") + (d.clic === "agrandir" ? rang("Autre image", `<button data-act="imageChoisit" data-pour="${b}.full" title="Ouvrir une autre image en grand que celle de la miniature">${x.full ? "Changer…" : "En grand…"}</button>${x.full ? `<button data-act="imageRetire" data-pour="${b}.full" title="Ouvrir la même image">✕</button>` : ""}`) : "") + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
         + groupe("w-galerie", "Présentation", `${choix("Disposition", "a.mode", [["grille", "Grille régulière"], ["mosaique", "Mosaïque (hauteurs libres)"], ["diapo", "Diaporama (une image à la fois)"], ["bande", "Bande qui défile"]], true)}
@@ -66,7 +66,7 @@ const REGLAGES = {
       const s = d.source || "fichier", ext = s !== "fichier", qui = s === "vimeo" ? "Vimeo" : "YouTube";
       return groupe("w-film", "Vidéo", `${choix("Source", "a.source", [["fichier", "Fichier du site"], ["youtube", "YouTube"], ["vimeo", "Vimeo"]], true)}
         ${ext ? champ("Adresse", "a.url", s === "youtube" ? "https://youtu.be/…" : "https://vimeo.com/…", null, true) + (d.url && !filmAdresse(d) ? alerte("Cette adresse n'est pas reconnue : coller celle de la page de la vidéo.") : "")
-          : `<div class="outils">${bouton("filmChoisit", d.src ? "Changer la vidéo…" : "Choisir la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}`}
+          : `<div class="outils">${bouton("filmChoisit", d.src ? "Changer la vidéo…" : "Choisir la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}${atelierBoutons()}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}`}
         ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}${image("Image d'attente", "a.poster", d.poster)}
         ${sous("Lecture")}${coche("a.auto", "Démarrer toute seule (sans le son : les navigateurs l'exigent)", false, true)}${d.auto ? "" : coche("a.muet", "Sans le son")}
         ${coche("a.boucle", "En boucle")}${coche("a.commandes", "Montrer les commandes (lecture, son, plein écran)", true)}${num("Début à", "a.debut", { min: 0, max: 36000, u: "s" })}
@@ -235,7 +235,7 @@ const REGLAGES = {
     volet(d) {
       const items = d.items || (d.items = []);
       return groupe("w-blocs-l", `Blocs (${items.length})`, liste("items", items, { nom: x => x.t || brut(x.texte).slice(0, 30), vignette: x => x.img,
-          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
+          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
             + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un bloc" })
           + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes.</p>`, true)
         + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
@@ -351,6 +351,7 @@ function glisseItem(ev, tete) {       // glisser un élément d'une liste du vol
 }
 panneau.addEventListener("dragstart", ev => { if (ev.target.closest(".liste .tete")) ev.preventDefault(); });      // sinon le navigateur emporte la vignette elle-même
 panneau.addEventListener("pointerdown", ev => { const t = !ev.button && ev.target.closest(".liste .tete"); if (t && !(ev.target.closest("button") && !ev.target.closest(".nomi"))) glisseItem(ev, t); });
+const retoucheItem = k => { const b = atelierBoutons(k); return b ? `<div class="outils">${b}</div>` : ""; };      // PhotoCraft, pour une image d'une liste (voir ateliers.js)
 const sansCadrage = k => { const m = /^(a\.items\.\d+)\.(src|img|full)$/.exec(k); if (m) (m[2] === "full" ? ["cag"] : ["cad", "cav", "cag"]).forEach(c => { if (lire(m[1] + "." + c)) ecrire(m[1] + "." + c, undefined); }); };      // une autre image : le cadrage de l'ancienne ne va plus
 const FAITS_ELEMENTS = {
   itemOuvre: ev => { if (itemTenu) return; const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },

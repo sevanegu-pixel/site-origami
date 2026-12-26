@@ -1,9 +1,9 @@
 /* Origami Atelier : retoucher une image dans PhotoCraft, monter des vidéos dans FilmCraft, dans une grande fenêtre de l'appli.
    Ce sont deux logiciels libres tout faits, déballés dans editeur/ateliers/ (voir ateliers/LISEZMOI.md) : rien ne vient du web, ils marchent sans connexion.
    Chacun vit dans un cadre. Ce fichier lui tend les fichiers, lui reprend son travail et le range sur le site à côté de l'original, jamais à sa place.
-   atelierOuvre("retouche" ou "montage", sources) ; une source : { nom, sorte, lis() → File, media (déjà sur le site) }. L'explorateur les fabrique : voir explorateur.js. */
+   atelierOuvre("retouche" ou "montage", sources) ; une source : { nom, sorte, lis() → File, media (déjà sur le site), pose(média) (où mettre le résultat) }. L'explorateur les fabrique : voir explorateur.js ; la page aussi : voir « depuis la page », à la fin. */
 "use strict";
-const { atelierOuvre, atelierMontage } = (() => {
+const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   const PROGRAMMES = {
     retouche: { dossier: "photocraft", nom: "PhotoCraft", titre: "Retoucher", poids: "35 Mo" },
     montage: { dossier: "filmcraft", nom: "FilmCraft", titre: "Monter", poids: "70 Mo" },
@@ -61,7 +61,7 @@ const { atelierOuvre, atelierMontage } = (() => {
         adoucis(S);
         S.attente(""); const v = q(".at-dial"); if (v) v.remove();
         const { r } = await question(S, { titre: `${P.nom} s'est arrêté`, corps: `<p>${genre === "retouche" ? "Ce qui n'était pas encore enregistré est perdu. L'original, lui, n'a pas bougé." : "Ce qui n'était pas encore gardé est perdu. Les vidéos d'origine, elles, n'ont pas bougé."}</p>`, boutons: [["", "Fermer"], ["rouvre", "Rouvrir", "fort"]] });
-        const suite = S.reprise ? S.reprise() : [sources]; S.ferme(); if (r) atelierOuvre(genre, ...suite);
+        const suite = S.reprise ? S.reprise() : [sources], pose = S.pose; S.ferme(); if (r) atelierOuvre(genre, ...suite).then(s => { if (s && pose) s.pose = pose; });
       },
       async demandeFerme() {          // rend vrai si l'atelier s'est fermé
         if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
@@ -137,6 +137,10 @@ const { atelierOuvre, atelierMontage } = (() => {
   }
   const montre = k => { const i = xpOuvre.instance(); if (i && i.montre) i.montre(k); };
   function voir(S, k) { return ["Voir dans « Fichiers »", async () => { if (await S.demandeFerme()) { await xpOuvre(); montre(k); } }]; }
+  async function garde_(S, k, mot, pose) {      // le résultat est sur le site : il prend sa place sur la page si l'on en vient, et le mot du haut le dit
+    S.dernierNe = k; montre(k); const page = pose && await pose(M.media(k)).catch(e => { console.warn("atelier", e); return false; });
+    S.dit(page ? mot + ", et posée sur la page" : mot, 0, page ? ["Revenir à la page", () => S.demandeFerme()] : voir(S, k));
+  }
   async function cherche(S, titre, corps, sites, accept) {      // d'autres fichiers, de l'ordinateur ou du site, pour l'atelier ouvert
     const { r } = await question(S, { titre, corps: `<p>${corps}</p>`, boutons: [["", "Annuler"], ["ordi", "De l'ordinateur…"], ...sites] });
     if (r === "ordi") { const i = S.D.createElement("input"); i.type = "file"; i.multiple = true; i.accept = accept; i.onchange = () => { const l = [...i.files].map(deFichier); if (l.length) S.ajoute(l); }; i.click(); }
@@ -222,7 +226,7 @@ const { atelierOuvre, atelierMontage } = (() => {
       if (S.occupe) return null; S.attente("PhotoCraft prépare l'image…"); let k = null;
       try {
         const { nom, b } = await rend(), s = source(nom); k = await range(S, b, titre(nom, s), "png", s && s.media);
-        if (k) { S.garde = Date.now(); S.dernierNe = k; montre(k); S.dit(s && s.media ? "Enregistrée à côté de l'original" : "Enregistrée sur le site", 0, voir(S, k)); if (S.suite) S.suite(M.media(k)); }
+        if (k) { S.garde = Date.now(); await garde_(S, k, s && s.media ? "Enregistrée à côté de l'original" : "Enregistrée sur le site", s && s.pose); }
       } catch (e) { S.dit("Pas enregistrée : " + raison(e), 12000); }
       S.attente(""); S.clavier(); return k;
     };
@@ -382,7 +386,7 @@ const { atelierOuvre, atelierMontage } = (() => {
         const b = await sors(s, o); S.dernierRendu = b;
         if (o.r === "site") { if (b.size > LOURD) throw new Error(`${M.taille(b.size)}, c'est trop lourd pour le site : choisir une qualité plus petite`); k = await range(S, b, nom, "mp4", premiere && premiere.media); if (!k) { S.attente(""); return null; } } else surOrdi(S, b, nomFichier(nom) + ".mp4");
         await gardeMontage(await projet(), nom, k); S.garde = Date.now(); sale = false;
-        if (k) { S.dernierNe = k; montre(k); S.dit(`Enregistrée sur le site (${M.taille(b.size)})`, 0, voir(S, k)); if (S.suite) S.suite(M.media(k)); } else S.dit(`La vidéo est dans « Téléchargements » (${M.taille(b.size)})`, 10000);
+        if (k) await garde_(S, k, `Enregistrée sur le site (${M.taille(b.size)})`, S.pose || premiere && premiere.pose); else S.dit(`La vidéo est dans « Téléchargements » (${M.taille(b.size)})`, 10000);
       } catch (e) { if (e.arrete) S.dit("Arrêté : rien n'a été enregistré", 5000); else S.dit("Pas enregistrée : " + raison(e), 14000); }
       S.attente(""); S.clavier(); return k;
     };
@@ -433,8 +437,42 @@ const { atelierOuvre, atelierMontage } = (() => {
   function deFichier(f) { return { nom: f.name.replace(/\.[^.]+$/, ""), sorte: /^audio\//.test(f.type) ? "son" : /^image\//.test(f.type) ? "image" : M.sorteDe(f.name) === "doc" && /^video\//.test(f.type) ? "video" : M.sorteDe(f.name), lis: async () => f }; }
   Object.assign(atelierOuvre, { deMedia, deFichier, seance: () => seance });
 
+  /* ---------- depuis la page : l'image ou la vidéo choisie s'ouvre dans son programme, et le résultat prend sa place ----------
+     pour : le chemin du réglage qui porte le fichier (« a.items.2.src », « c.bgi »…) ; vide : l'image ou la vidéo de l'objet choisi. */
+  function dePage(pour) {             // { media, genre } de ce qu'on peut ouvrir, ou rien : un fichier d'ailleurs, un cadre vide
+    const e = pour ? null : mediaDe(trouve(sel)), a = ajout(), c = (P.el[sel] || {}).c || {}, s = e && e.querySelector("source[src]");
+    const src = pour ? lire(pour) : !e ? "" : a ? a.data.src : c.src || e.getAttribute("src") || (s && s.getAttribute("src")), m = src && M.deSrc(src);
+    return m && /^(image|video)$/.test(m.sorte) ? { media: m, genre: m.sorte === "image" ? "retouche" : "montage" } : null;
+  }
+  const forme = m => m.f.dim && m.f.dim[1] ? m.f.dim[0] / m.f.dim[1] : new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth / i.naturalHeight); i.onerror = () => ok(0); i.src = m.mini; });
+  function poseur(pour, avant) {      // de quoi mettre le résultat à la place de l'original ; rend vrai s'il y est
+    const s = sel, page = P;
+    return async m => {
+      const memes = Math.abs(await forme(m) / (await forme(avant) || 1) - 1) < .01;      // les mêmes proportions : le cadrage choisi sur la page va encore
+      if (P !== page || !trouve(s)) return false; if (sel !== s) choisit(trouve(s));
+      if (!pour) changeMedia(m.src, memes, m);
+      else {
+        const x = pour.replace(/\.(src|img)$/, ""), grand = x !== pour && lire(x + ".full"), g = grand && M.deSrc(grand);
+        if (!memes) sansCadrage(pour); ecrire(pour, /\.full$/.test(pour) ? grandFichier(m.src) : m.src); if (g && g.k === avant.k) ecrire(x + ".full", grandFichier(m.src)); finListe();
+      }
+      avant = m; return true;
+    };
+  }
+  const MOTS = { retouche: ["✎ Retoucher…", "Rogner et traiter l'image dans PhotoCraft. L'original reste dans « Fichiers »"], montage: ["✂\uFE0E Monter…", "Couper, recadrer, assembler dans FilmCraft. L'original reste dans « Fichiers »"], reprise: ["Reprendre le montage…", "Rouvrir dans FilmCraft le montage gardé sur cet ordinateur"] };
+  function atelierBoutons(pour) {     // pour le volet de droite
+    const v = dePage(pour); if (!v) return "";
+    return [v.genre].concat(v.genre === "montage" && atelierMontage(v.media.k) ? ["reprise"] : []).map(g => bouton("atelier", MOTS[g][0], ` data-genre="${g}" data-pour="${pour || ""}" title="${MOTS[g][1]}"`)).join("");
+  }
+  atelierOuvre.dePage = async (pour, reprise) => {
+    const v = dePage(pour); if (!v) return null; const pose = poseur(pour, v.media);
+    if (!reprise) return atelierOuvre(v.genre, [Object.assign(deMedia(v.media), { pose })]);
+    const S = await atelierOuvre.reprend(atelierMontage(v.media.k)); if (S) S.pose = pose; return S;
+  };
+  atelierOuvre.menu = () => { const v = dePage(); return v ? [{ l: v.genre === "retouche" ? "Retoucher" : "Monter", f: () => atelierOuvre.dePage() }] : []; };      // pour le clic droit sur la page
+  FAITS_ELEMENTS.atelier = ev => { const d = ev.currentTarget.dataset; atelierOuvre.dePage(d.pour, d.genre === "reprise"); };
+
   /* Annuler et Rétablir, venus des menus de l'appli Mac : dans un atelier ouvert, ils y vont. */
   const page_ = window.atelier, menu_ = (sens, geste) => () => (seance && !seance.fini ? seance[geste]() : page_[sens]());
   window.atelier = Object.assign({}, page_, { annuler: menu_("annuler", "annule"), retablir: menu_("retablir", "refait") });
-  return { atelierOuvre, atelierMontage };
+  return { atelierOuvre, atelierMontage, atelierBoutons };
 })();
