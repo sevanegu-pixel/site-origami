@@ -686,15 +686,18 @@ function zoneSurvol(g, v) {
   return `content:""!important;position:absolute!important;left:0!important;top:0!important;width:calc(100% - ${dw}px)!important;height:calc(100% - ${dh}px)!important;z-index:-1!important;transform:${t}!important;pointer-events:auto!important;background:none!important;`;
 }
 /* Un objet qui n'apparaît qu'au survol d'un autre (it.svpar, son déclencheur) : caché d'ordinaire, montré quand la souris est sur le déclencheur
-   ou sur lui (une galerie qui apparaît se fait défiler), ou quand l'un d'eux a la main (clavier). Il s'efface à la durée et à l'allure du passage
-   du déclencheur, et reste visible le temps de s'effacer : la souris a le temps d'aller du déclencheur à lui. Au toucher, un appui sur le
-   déclencheur le montre (un écran tactile donne le survol à ce qui se touche comme un bouton : d'où le curseur de main). */
-function revele(s, it, el) {
-  const T = it.svpar, sv = ((el[T] || {}).c || {}).sv || {}, ms = Math.max(0, +(sv.duree == null ? 200 : sv.duree) || 0), u = `${ms}ms ${sv.courbe || "ease"}`;
-  const c = it.c || {}, op = c.op != null ? c.op : 1, propre = c.sv && plein(c.sv) ? `all ${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"},` : "";      // son propre survol garde son passage
+   ou sur lui (une galerie qui apparaît se fait défiler), ou quand l'un d'eux a la main (clavier). Il apparaît et s'efface à sa durée et à son
+   allure, sinon à celles du passage du déclencheur, et reste visible le temps de s'effacer : la souris a le temps d'aller du déclencheur à lui.
+   Il n'a pas de survol à lui (l'éditeur le règle tel qu'il apparaît). Au toucher, un appui sur le déclencheur le montre (un écran tactile donne
+   le survol à ce qui se touche comme un bouton : d'où le curseur de main). */
+const sansSv = c => { const o = Object.assign({}, c); delete o.sv; return o; };
+function revele(s, it, el) {          // le temps de l'apparition : celui de l'objet (son c.sv : duree, courbe), sinon celui du passage de son déclencheur
+  const T = it.svpar, st = ((el[T] || {}).c || {}).sv || {}, ap = ((it.c || {}).sv) || {}, lu = (k, d) => ap[k] != null ? ap[k] : st[k] != null ? st[k] : d;
+  const ms = Math.max(0, +lu("duree", 200) || 0), u = `${ms}ms ${lu("courbe", "") || "ease"}`;
+  const c = it.c || {}, op = c.op != null ? c.op : 1;
   const vu = [`${T}:hover`, `${s}:hover`, `${T}:focus-within`, `${s}:focus-within`].map(x => `html:not(.mep-edit) body:has(${x}) ${s}`).join(",");
-  return `${s}{opacity:0!important;visibility:hidden!important;transition:${propre}opacity ${u},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
-    + `${vu}{opacity:${op}!important;visibility:visible!important;transition:${propre}opacity ${u},visibility 0s!important}`
+  return `${s}{opacity:0!important;visibility:hidden!important;transition:opacity ${u},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
+    + `${vu}{opacity:${op}!important;visibility:visible!important;transition:opacity ${u},visibility 0s!important}`
     + `@media (hover:none){html:not(.mep-edit) ${T}{cursor:pointer}}`;
 }
 function declImage(c) {
@@ -940,9 +943,9 @@ function compile(el, aj, ord, sec) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       if (ch) commun += `${s}{isolation:isolate!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
-    const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
+    const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = it.svpar && it.svpar !== s && rsep.sv ? sansSv(rsep) : rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
     if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep), d = fsep.deg && fsep.deg.c1; commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${c.dv && d ? "background-color:transparent" + I : ""}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
-    const img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
+    const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
