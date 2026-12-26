@@ -120,7 +120,7 @@
   const edite = () => mode === "edit" && !!doc && !jadis;
   const COMMANDES = {
     enregistrer: () => enregistre(), historique: clique("#historique"), voir: () => sortie_("voir"), exporter: () => sortie_("exporter"),
-    sous: async () => { finTexte(); if (doc) range(); demande("site.sous", JSON.stringify(store, null, 1) + "\n"); },
+    sous: async () => { finTexte(); if (doc) range(); if (await demande("site.sous", JSON.stringify(store, null, 1) + "\n")) emporte = true; },
     importer: async () => {
       const l = await demande("ordi.fichiers"); if (!l || !l.length) return;
       const i = await xpOuvre(), f = [];
@@ -135,6 +135,7 @@
     pages: () => fenetrePages(), fichiers: () => xpOuvre(), symboles: () => symbolesOuvre(), polices: () => fenetrePolices(), theme: clique("#theme"),
     retouche: () => atelierOuvre("retouche", []), montage: () => atelierOuvre("montage", []),
   };
+  let emporte = false;                // « Enregistrer sous » vient de réussir : ce qui n'était pas enregistré est parti dans la copie, l'original reste à son dernier enregistrement
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
   const sortie_ = quoi => window.fabrique ? fabrique[quoi]() : dit("Cette commande arrive avec la prochaine version de l'appli");
@@ -175,6 +176,7 @@
   /* ---------- quitter, changer de site ---------- */
   window.atelierDepart = async () => {
     try { finTexte(); if (doc) range(); } catch (e) {}
+    if (emporte) localStorage.removeItem("mep-brouillon");
     const b = localStorage.getItem("mep-brouillon");
     if (b) await window.ATELIER_DISQUE.ecrit("etat/brouillon.json", b); else await window.ATELIER_DISQUE.retire("etat/brouillon.json");
     await window.ATELIER_DISQUE.range();

@@ -1595,5 +1595,6 @@ async function demarre() {
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();
   document.body.classList.toggle("un-site", site.versions.length < 2);      // un site créé ici n'a qu'une version : pas de choix à montrer
+  document.body.classList.toggle("sans-depot", !!synchro && !site.depot);   // et rien à relier ni à publier : il s'exporte (menu Fichier)
   if (synchro) setTimeout(() => synchro.passe(), 1500);
 }

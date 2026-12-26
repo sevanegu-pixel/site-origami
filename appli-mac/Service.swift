@@ -1,4 +1,4 @@
-// Origami Atelier : l'adresse « atelier://site/ », où l'appli sert à sa fenêtre les fichiers du Mac (voir Sites.swift pour les dossiers).
+// Origami Atelier : l'adresse « atelier://localhost/ », où l'appli sert à sa fenêtre les fichiers du Mac (voir Sites.swift pour les dossiers).
 // L'éditeur et les pages du site y ont la même adresse, comme en ligne : l'un peut toucher aux autres.
 
 import Foundation
@@ -36,7 +36,7 @@ final class Service: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop tache: WKURLSchemeTask) { vivantes[ObjectIdentifier(tache)] = nil }
 
     private func finit(_ cle: ObjectIdentifier, _ tache: WKURLSchemeTask, _ code: Int, _ texte: String) {
-        let d = Data(texte.utf8), u = tache.request.url ?? URL(string: "atelier://site/")!
+        let d = Data(texte.utf8), u = tache.request.url ?? ADRESSE
         tache.didReceive(HTTPURLResponse(url: u, statusCode: code, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/plain; charset=utf-8", "Content-Length": String(d.count), "Cache-Control": "no-store"])!)
         tache.didReceive(d)
         tache.didFinish()

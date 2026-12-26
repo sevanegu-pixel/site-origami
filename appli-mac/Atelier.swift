@@ -1,7 +1,7 @@
 // Origami Atelier : l'appli Mac de l'éditeur de sites de la Compagnie Origami.
 // Une vraie fenêtre autour de l'éditeur (dossier editeur/ du dépôt), qui vit entièrement sur le Mac : le logiciel, ses polices et le site y sont
 // copiés à la première ouverture, puis tenus à jour quand il y a une connexion (Copie.swift). Tout le reste marche sans réseau.
-//   Sites.swift : où vivent les fichiers, un site · Service.swift : l'adresse atelier://site/ · Pont.swift : ce que l'éditeur demande à l'appli
+//   Sites.swift : où vivent les fichiers, un site · Service.swift : l'adresse atelier://localhost/ · Pont.swift : ce que l'éditeur demande à l'appli
 //   Fenetres.swift : les fenêtres à part (« Pages », « Fichiers »…) · ici : la fenêtre du site, les menus, les questions, l'essai automatique.
 // Fabrication : sh fabrique.sh
 
@@ -9,7 +9,9 @@ import Cocoa
 import WebKit
 
 let NOM = "Origami Atelier"
-let EDITEUR = URL(string: "atelier://site/editeur/")!
+/// « localhost » compte : WebKit traite alors la page comme une page sûre, ce que demandent la fabrication de vidéos (WebCodecs) et le presse-papiers.
+let ADRESSE = URL(string: "atelier://localhost/")!
+let EDITEUR = ADRESSE.appendingPathComponent("editeur/")
 let FOND = NSColor(srgbRed: 11 / 255, green: 10 / 255, blue: 16 / 255, alpha: 1)
 
 final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation, NSMenuDelegate, WKNavigationDelegate, WKUIDelegate {
@@ -35,7 +37,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
 
     // Pour les essais : ATELIER_ESSAI=<image.png> lance dans l'éditeur le script ATELIER_ESSAI_JS (ou plusieurs, séparés par « : » : un par
     // chargement), photographie la fenêtre et quitte. ATELIER_SOURCE=<file://… ou https://…/apercu/> dit d'où copier le logiciel et le site,
-    // ATELIER_APPUI et ATELIER_SITES où les ranger.
+    // ATELIER_APPUI et ATELIER_SITES où les ranger. ATELIER_ESSAI_WEB=1 : l'éditeur ne sait pas qu'il est dans l'appli, comme en ligne.
     var enEssai: Bool { env["ATELIER_ESSAI"] != nil }
     lazy var scripts: [String] = (env["ATELIER_ESSAI_JS"] ?? "").split(separator: ":").map(String.init)
     func trace(_ texte: String) {
@@ -83,7 +85,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         }
         fenetre.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        if enEssai { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["ATELIER_ESSAI_LIMITE"] ?? "") ?? 170)) { print("ESSAI : trop long, abandon"); exit(2) } }
+        if enEssai { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["ATELIER_ESSAI_LIMITE"] ?? "") ?? 400)) { print("ESSAI : trop long, abandon"); exit(2) } }
         enMarche = true
         demarre()
     }
@@ -159,7 +161,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             let espion = "window.__erreurs=[];window.addEventListener('error',function(e){__erreurs.push(String(e.message)+' @'+e.filename+':'+e.lineno)});window.addEventListener('unhandledrejection',function(e){__erreurs.push('rejet : '+e.reason)});"
             c.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
-        guard let s = carte.site else { return }
+        guard let s = carte.site, env["ATELIER_ESSAI_WEB"] == nil else { return }
         let moi: [String: Any] = ["version": 2, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
         c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')window.ATELIER_MAC=\(json(moi));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let r = reprend {
@@ -356,28 +358,31 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         if enEssai { print("ESSAI : une question du Mac pendant l'essai"); suite(.cancel); return }
         p.beginSheetModal(for: w?.window ?? fenetre, completionHandler: suite)
     }
-    private func ouPlacer(_ titre: String, _ nom: String, _ message: String, _ suite: @escaping (String, URL) -> Void) {
-        if enEssai { suite(env["ATELIER_ESSAI_NOM"] ?? nom, Lieux.sites); return }
+    /// Où ranger un site, et sous quel nom ; rien si la personne renonce.
+    private func ouPlacer(_ titre: String, _ nom: String, _ message: String, _ suite: @escaping ((nom: String, parent: URL)?) -> Void) {
+        if enEssai { suite((env["ATELIER_ESSAI_NOM"] ?? nom, Lieux.sites)); return }
         try? Lieux.cree(Lieux.sites)
         let p = NSSavePanel()
         p.title = titre; p.prompt = "Créer"; p.nameFieldLabel = "Nom du site :"; p.nameFieldStringValue = nom; p.message = message
         p.directoryURL = Lieux.sites; p.canCreateDirectories = true
-        p.beginSheetModal(for: fenetre) { r in if r == .OK, let u = p.url { suite(u.lastPathComponent, u.deletingLastPathComponent()) } }
+        p.beginSheetModal(for: fenetre) { r in if r == .OK, let u = p.url { suite((u.lastPathComponent, u.deletingLastPathComponent())) } else { suite(nil) } }
     }
     @objc func nouveauSite(_ s: Any?) {
-        ouPlacer("Nouveau site", "Mon site", "Le site sera un dossier de l'ordinateur, avec ses images et ses pages dedans.") { nom, parent in
+        ouPlacer("Nouveau site", "Mon site", "Le site sera un dossier de l'ordinateur, avec ses images et ses pages dedans.") { ou in
+            guard let (nom, parent) = ou else { return }
             do { let x = try Site.neuf(nom: nom, dans: parent); self.change(x) } catch { self.dis("Le site n'a pas pu être créé.", error.localizedDescription) }
         }
     }
     func enregistreSous(_ contenu: String, _ suite: @escaping (Bool) -> Void) {
         guard let ici = carte.site else { suite(false); return }
-        ouPlacer("Enregistrer sous", ici.fiche.nom + " (copie)", "Une copie entière, qui devient un site à elle : les changements y restent, l'original ne bouge plus.") { nom, parent in
-            suite(true)
+        ouPlacer("Enregistrer sous", ici.fiche.nom + " (copie)", "Une copie entière, qui devient un site à elle : les changements y restent, l'original ne bouge plus.") { ou in
+            guard let (nom, parent) = ou else { suite(false); return }
             do {
                 let x = try ici.copie(nom: nom, dans: parent)
                 if !contenu.isEmpty { try Data(contenu.utf8).write(to: x.dossier.appendingPathComponent("mise-en-page.json"), options: .atomic) }
+                suite(true)      // l'éditeur l'apprend avant de quitter ce site
                 self.change(x)
-            } catch { self.dis("La copie n'a pas pu se faire.", error.localizedDescription) }
+            } catch { suite(false); self.dis("La copie n'a pas pu se faire.", error.localizedDescription) }
         }
     }
     @objc func ouvrirSite(_ s: Any?) {
@@ -494,6 +499,24 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
                 }
             }
         }
+    }
+
+    /// Un essai choisit une commande dans les menus du haut de l'écran, comme avec la souris. Dit si elle est possible, et cochée.
+    func essaieMenu(_ titre: String, _ jouer: Bool) -> [String: Any] {
+        func cherche(_ m: NSMenu) -> NSMenuItem? {
+            for i in m.items {
+                if let s = i.submenu { if let r = cherche(s) { return r } } else if i.title == titre { return i }
+            }
+            return nil
+        }
+        guard let barre = NSApp.mainMenu, let i = cherche(barre) else { return [:] }
+        i.menu?.update()
+        let r: [String: Any] = ["actif": i.isEnabled, "coche": i.state == .on, "touche": i.keyEquivalent]
+        if jouer, i.isEnabled, let a = i.action { NSApp.sendAction(a, to: i.target, from: i) }
+        return r
+    }
+    func essaieFenetres() -> [[String: Any]] {
+        NSApp.windows.filter { $0.isVisible && $0.contentView is WKWebView }.map { ["titre": $0.title, "large": Int($0.frame.width), "haut": Int($0.frame.height), "clavier": $0.isKeyWindow, "attachee": $0.parent != nil, "modifie": $0.isDocumentEdited] }
     }
 
     // ---------- ce que la page demande à l'appli ----------

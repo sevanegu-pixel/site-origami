@@ -5,7 +5,7 @@
 import Cocoa
 import WebKit
 
-/// Où mène un chemin de l'éditeur, pour lire (l'adresse atelier://site/…) et pour écrire.
+/// Où mène un chemin de l'éditeur, pour lire (l'adresse atelier://localhost/…) et pour écrire.
 final class Carte {
     var site: Site?
     let ordi = Ordi()
@@ -210,6 +210,13 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
         case "appli.etat": appli.etat = a.first as? [String: Any] ?? [:]; replyHandler(true, nil)
         case "appli.devant": appli.devant(vrai(0)); replyHandler(true, nil)
         case "appli.verifie": appli.verifie(); replyHandler(true, nil)
+
+        // ---- pendant les essais seulement : un menu choisi, les fenêtres à l'écran, un fichier posé dans le dossier du site par une autre appli ----
+        case "essai.menu" where appli.enEssai: replyHandler(appli.essaieMenu(texte(0), vrai(1)), nil)
+        case "essai.fenetres" where appli.enEssai: replyHandler(appli.essaieFenetres(), nil)
+        case "essai.copie" where appli.enEssai:
+            guard let de = carte.lit(texte(0)), let vers = carte.ecrit(texte(1)) else { replyHandler(nil, "chemins d'essai refusés"); return }
+            loin { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/cp"); p.arguments = [de.path, vers.path]; try p.run(); p.waitUntilExit(); return p.terminationStatus == 0 }
         default: replyHandler(nil, "l'appli ne connaît pas « \(f) »")
         }
     }

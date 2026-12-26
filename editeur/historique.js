@@ -57,7 +57,8 @@ async function litHistoire(suite) {   // les enregistrements, du plus récent au
   l.forEach(c => { if (c && c.sha && !histoire.liste.some(x => x.sha === c.sha)) histoire.liste.push({ sha: c.sha, quand: dateCommit(c), msg: (c.commit || {}).message || "", qui: ((c.commit || {}).author || {}).name || "" }); });
   if (synchro && p === 1) (await synchro.histoire()).forEach(x => { if (!histoire.liste.some(y => y.sha === x.sha)) histoire.liste.push(x); });
   if (synchro) {                      // l'envoi en ligne d'un ou plusieurs enregistrements d'ici ne se montre pas en double
-    const partis = new Set(histoire.liste.map(x => x.commit).filter(Boolean)); histoire.liste = histoire.liste.filter(x => !partis.has(x.sha)).sort((x, y) => y.quand - x.quand);
+    const partis = new Set(histoire.liste.map(x => x.commit).filter(Boolean)), venu = x => site.depot && !sans && /^local:/.test(x.sha) && /^Reçu d'en ligne/.test(x.msg);      // ni ce qui est arrivé d'en ligne, qui y est déjà
+    histoire.liste = histoire.liste.filter(x => !partis.has(x.sha) && !venu(x)).sort((x, y) => y.quand - x.quand);
   }
   histoire.sans = sans; histoire.page = p; histoire.fini = l.length < PAR_PAGE_JADIS;
 }
@@ -78,13 +79,14 @@ function nomCle(k) {                  // « Accueil », « toutes les pages »�
   return f === "*" ? "le commun à toutes les pages" : p.nom || (f === "index.html" ? "Accueil" : f.replace(/\.html$/, "").replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase()));
 }
 function quoiJadis(v) {               // ce qu'un enregistrement a touché, d'après son message (« Mise en page : wix/index.html, wix/* ») ; sinon son message, tel quel
-  const l1 = v.msg.split("\n")[0], m = /^Mise en page : (.*?)(?: \((reprise [^)]*)\))?$/.exec(l1);
+  const l1 = v.msg.split("\n")[0], m = /^(?:Mise en page|(Reçu d'en ligne|Changé hors de l'appli)) : (.*?)(?: \((reprise [^)]*)\))?$/.exec(l1);
+  if (!m && /^local:/.test(v.sha)) return l1.replace(/^./, c => c.toLowerCase());      // noté par l'appli Mac : « point de départ »…
   if (!m) return "hors de l'appli" + (v.qui ? ", par " + v.qui : "") + " : " + (l1.length > 110 ? l1.slice(0, 110) + "…" : l1 || "sans message");
   const parV = {}, commun = {};
-  m[1].split(", ").forEach(k => { const i = k.indexOf("/"), x = k.slice(0, i); if (i < 1) return; parV[x] = parV[x] || []; if (k.slice(i + 1) === "*") commun[x] = true; else parV[x].push(nomCle(k)); });
+  m[2].split(", ").forEach(k => { const i = k.indexOf("/"), x = k.slice(0, i); if (i < 1) return; parV[x] = parV[x] || []; if (k.slice(i + 1) === "*") commun[x] = true; else parV[x].push(nomCle(k)); });
   const seule = Object.keys(parV).length === 1 && parV[version];
   const t = Object.keys(parV).map(x => { const n = parV[x], l = n.length > 4 ? n.slice(0, 3).join(", ") + " et " + (n.length - 3) + " autres" : n.join(", "); return l + (commun[x] ? (l ? " + " : "") + "le commun à toutes les pages" : "") + (seule ? "" : " (" + titreVersion(x) + ")"); }).join(" · ");
-  return (t || "mise en page") + (m[2] ? " · " + m[2] : "");
+  return (m[1] ? m[1].replace(/^./, c => c.toLowerCase()) + " : " : "") + (t || "mise en page") + (m[3] ? " · " + m[3] : "");
 }
 function pastilleJadis(v, i) {        // « en ligne sur le vrai site » pour l'enregistrement que le vrai site montre ; « publiée le … » pour ceux qu'il a montrés avant
   if ((v.commit || v.sha) === histoire.enLigne && !(i && v.commit && histoire.liste[i - 1].commit === v.commit)) return { en: true, t: "en ligne sur le vrai site" };
