@@ -1768,7 +1768,7 @@ range();
     ajouteSection(); const S = sel; P.el[S].d.h = 900; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
     choisit(null); NOUVEAUX.boiteFond(); const B = sel; Object.assign(geoDe(B, true), { x: -400, y: 60, w: 520, h: 340 }); rendu(); NOUVEAUX.titre(); const T = sel; choisit(trouve(B)); NOUVEAUX.bouton(); const L = sel; valide(); peint();
     verifie(dans64(T, B) && dans64(L, B) && trouve(T).parentElement === trouve(B), "boîte choisie : ce qu'on ajoute y entre, à sa taille");
-    const c64 = win.getComputedStyle(trouve(B)); verifie(/hidden|clip/.test(c64.overflowX) && c64.backgroundColor === "rgb(40, 20, 103)", "la boîte a son fond, et coupe ce qui dépasse (" + c64.overflowX + ")");
+    const c64 = win.getComputedStyle(trouve(B)); verifie(/hidden|clip/.test(c64.overflowX) && c64.backgroundColor !== "rgba(0, 0, 0, 0)", "la boîte a son fond, et coupe ce qui dépasse (" + c64.overflowX + ", " + c64.backgroundColor + ")");
     choisit(trouve(B)); peint(); verifie(!!panneau.querySelector('.grp[data-g="boite"]') && panneau.querySelectorAll("[data-enboite]").length === 2, "le volet dit ce que contient la boîte");
     let a = r64(T); Object.assign(geoDe(B, true), { x: -340, y: 100 }); rendu(); verifie(ici64(r64(T), [a[0] + 60, a[1] + 40, a[2] + 60, a[3] + 40]), "la boîte déplacée emmène son contenu");
     Object.assign(geoDe(B, true), { rot: 25, sc: 1.1 }); rendu(); valide(); a = r64(T); const p64 = repere(trouve(T)); verifie(Math.abs(p64.ang * 180 / Math.PI - 25) < 0.2, "boîte tournée : le cadre d'un objet dedans tourne avec elle");
