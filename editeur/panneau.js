@@ -169,7 +169,7 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    s'affiche dessous. L'icône « Tout » remet la liste entière, groupe après groupe (OPT.volet = "tout"). La rubrique choisie est
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
-  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres"],
+  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres, retouches en chaîne"],
   ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
   bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", anim: "anim", survol: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
@@ -368,7 +368,8 @@ function peint() {
     ${O && O.masque ? coche("c.sansmasque", "Retirer le masque du gabarit (le fondu ou la découpe posés sur l'objet)") : ""}
     ${sous("Filtres")}${num("Luminosité", "c.fil.lum", { min: 0, max: 200, u: "%" })}${num("Contraste", "c.fil.con", { min: 0, max: 200, u: "%" })}${num("Saturation", "c.fil.sat", { min: 0, max: 300, u: "%" })}
     ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
-    ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
+    ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}
+    ${groupeRetouches(c)}`, G === "image" || G === "video");
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
   const anim = !corps && !(S && S.fen) ? groupe("anim", "Animation", groupeAnim(it, O)) : "";      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
   if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord

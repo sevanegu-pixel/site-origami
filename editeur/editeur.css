@@ -440,3 +440,6 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .tex-choix button{display:flex;align-items:center;gap:6px;padding:3px 6px 3px 3px;font-size:11.5px;text-align:left;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tex-choix.tout-fait>span{grid-column:1/-1}
 .petit.avert{color:#ffc36b}
+.tex-n{flex:none;width:20px;height:20px;border-radius:50%;background:#2c2640;color:var(--lav);font:600 11px/20px system-ui;text-align:center;font-style:normal}
+.fx-choix{grid-template-columns:1fr 1fr 1fr}
+.fx-choix button{padding:4px 6px;justify-content:center}
