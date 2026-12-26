@@ -101,7 +101,9 @@ function ecrisForme(s, tr) {
 function poseLaForme(s, tr) { ecrisForme(s, tr); rendu(); valide(); peint(); }      // un changement d'un coup (pas un glissé)
 function regleTrace(s, k, v) {        // une case du volet : arrondi de tous les angles, tremblé…
   if (!trouve(s)) return;
-  const tr = formeDepart(s); if (v === undefined) delete tr[k]; else tr[k] = v;
+  const tr = formeDepart(s);
+  if (/^au\./.test(k)) { if (!tr.au) return; const x = k.slice(3); if (v === undefined || v === false) delete tr.au[x]; else tr.au[x] = v; }      // la flèche d'effet : un effet qu'elle commande, sa courbe
+  else if (v === undefined) delete tr[k]; else tr[k] = v;
   if (k === "r") tr.p = tr.p.map(p => estCourbe(p) ? p : p.slice(0, 2));
   ecrisForme(s, tr);
 }
@@ -191,9 +193,58 @@ function decoupeAJour() {             // appelée à chaque image par la boucle 
   if (futurForme) { const n = rond("point futur", [0, 0], ""); n.style.left = futurForme.x + "px"; n.style.top = futurForme.y + "px"; }
   tr.p.forEach((p, i) => rond("point " + typePoint(tr, i) + (ch.includes(i) ? " choisi" : ""), p, "Glisser. Double-clic : retirer ce point. Maj + clic : en choisir plusieurs", ev => tirePointForme(ev, i)));
   if (pt >= 0 && estCourbe(tr.p[pt])) [3, 5].forEach(k => rond("tige", [tr.p[pt][k], tr.p[pt][k + 1]], "Tirer la courbe (⌥ : cette tige seule)", ev => tireTige(ev, pt, k)));
+  dessineAu(tr, V);
   peintGuides();
   return true;
 }
+/* ---------- la flèche d'effet (tr.au, voir forceAu dans moteur.js) ---------- */
+const AU_EFFETS = [["trm", "Trembler"], ["fon", "Fondre"], ["ron", "Ronger"], ["ond", "Onduler"]];
+function dessineAu(tr, V) {            // sur la page : le trait, sa pointe, et ses deux bouts à tirer (le trait lui-même se tire en entier)
+  const u = auDe(tr); if (!u) return;
+  const A = V.vers(u.a), Bz = V.vers(u.b), d = Math.hypot(Bz[0] - A[0], Bz[1] - A[1]) || 1, ux = (Bz[0] - A[0]) / d, uy = (Bz[1] - A[1]) / d, f = q => q.map(v => v.toFixed(1)).join(" ");
+  const pointe = [[Bz[0] - ux * 14 - uy * 7, Bz[1] - uy * 14 + ux * 7], Bz, [Bz[0] - ux * 14 + uy * 7, Bz[1] - uy * 14 - ux * 7]];
+  const S = document.createElement("div"); S.className = "dec-traits dec-au";
+  S.innerHTML = `<svg><path class="au-o" d="M${f(A)}L${f(Bz)}M${pointe.map(f).join("L")}"/><path class="au-t" d="M${f(A)}L${f(Bz)}M${pointe.map(f).join("L")}"/><path class="au-l" d="M${f(A)}L${f(Bz)}"><title>La flèche d'effet : la tirer pour la déplacer</title></path></svg>`;
+  calque.appendChild(S); S.querySelector(".au-l").addEventListener("mousedown", ev => tireAu(ev, "ab"));
+  [["a", A, "Départ de la flèche : l'effet y est entier"], ["b", Bz, "Arrivée de la flèche : l'effet s'y éteint"]].forEach(([k, z, t]) => {
+    const n = document.createElement("i"); n.className = "au-bout au-" + k; n.title = t; n.textContent = k === "a" ? "100" : "0"; n.style.left = z[0] + "px"; n.style.top = z[1] + "px";
+    n.addEventListener("mousedown", ev => tireAu(ev, k)); calque.appendChild(n);
+  });
+}
+function tireAu(ev, quoi) {            // tirer un bout (a, b) ou toute la flèche (ab) ; Maj : tout droit
+  if (ev.button) return;
+  const B = formeDepart(sel), V = vueForme(trouve(sel)), u0 = B.au, za = V.vers(u0.a), zb = V.vers(u0.b), borne = v => Math.min(200, Math.max(-100, centieme(v)));
+  gesteForme(ev, (dx, dy, e) => {
+    if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    const tr = copie(B);
+    [["a", za], ["b", zb]].forEach(([k, z]) => { if (quoi.includes(k)) tr.au[k] = V.depuis(z[0] + dx, z[1] + dy).map(borne); });
+    return tr;
+  });
+}
+function poseAu() {                    // une flèche toute neuve : du coin en haut à droite vers le milieu ; elle commande les effets déjà réglés (tous, sinon)
+  const tr = formeDepart(sel), ont = AU_EFFETS.map(x => x[0]).filter(k => +tr[k] > 0);
+  tr.au = { a: [92, 8], b: [50, 50] }; (ont.length ? ont : AU_EFFETS.map(x => x[0])).forEach(k => { tr.au[k] = true; });
+  if (!ont.length) { tr.fon = 40; }      // rien encore : un fondu, pour qu'on voie tout de suite ce qu'elle fait
+  if (outil !== "decouper") { const s = sel; prendOutil("decouper"); rubVoulue = "forme"; choisitForme(trouve(s)); }
+  poseLaForme(sel, tr);
+}
+function courbeAuHtml(c) {             // la courbe, dans le volet : de la force entière (en haut) à rien (en bas), deux poignées à tirer
+  const e = courbeAu(c), q = Array.isArray(c) && c.length === 4 ? c : COURBES_AU.lin, X = v => (6 + v * 168).toFixed(1), Y = v => (6 + v * 68).toFixed(1);
+  const pts = Array.from({ length: 41 }, (x, i) => `${X(i / 40)},${Y(e(i / 40))}`).join(" ");
+  return `<svg class="au-courbe" viewBox="0 0 180 80" width="180" height="80" aria-label="Comment l'effet s'éteint le long de la flèche">
+    <rect x="6" y="6" width="168" height="68" class="au-fond"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(q[0])}" y2="${Y(q[1])}" class="au-tige"/><line x1="${X(1)}" y1="${Y(1)}" x2="${X(q[2])}" y2="${Y(q[3])}" class="au-tige"/>
+    <polyline points="${pts}" class="au-c"/><circle cx="${X(q[0])}" cy="${Y(q[1])}" r="6" data-au="0"><title>Tirer pour changer la courbe</title></circle><circle cx="${X(q[2])}" cy="${Y(q[3])}" r="6" data-au="2"><title>Tirer pour changer la courbe</title></circle></svg>`;
+}
+document.addEventListener("mousedown", ev => {      // les poignées de la courbe, dans le volet
+  const c = ev.target.closest && ev.target.closest(".au-courbe circle"); if (!c || ev.button) return;
+  const box = c.ownerSVGElement.parentNode, j = +c.dataset.au, s = sel, tr0 = formeDepart(s); if (!tr0.au) return;
+  const q0 = (Array.isArray(tr0.au.c) && tr0.au.c.length === 4 ? tr0.au.c : COURBES_AU.lin).slice();
+  ev.preventDefault();
+  const mv = e => { const r = box.querySelector("svg").getBoundingClientRect(), x = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width * 180 - 6) / 168)), y = Math.min(1.5, Math.max(-0.5, ((e.clientY - r.top) / r.height * 80 - 6) / 68)), q = q0.slice(); q[j] = centieme(x); q[j + 1] = centieme(y);
+    regleTrace(s, "au.c", q); rendu(); box.innerHTML = courbeAuHtml(q); };      // le volet n'est repeint qu'au relâchement : la courbe, elle, suit
+  const up = () => { window.removeEventListener("mousemove", mv, true); window.removeEventListener("mouseup", up, true); valide(); peint(); };
+  window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
+});
 function presDuCote(c, V, X, Y) {     // le point d'un côté le plus proche de la souris
   let r = null; const voit = t => { const z = V.vers(surCourbe(...c.k, t)), d = Math.hypot(z[0] - X, z[1] - Y); if (!r || d < r.d) r = { d, t, x: z[0], y: z[1] }; };
   for (let k = 0; k <= 48; k++) voit(k / 48);
@@ -294,12 +345,12 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
       <div class="dec-l dec-pt"><span class="dec-ce">Ce point</span><div class="groupe"><button data-dt="a" title="Un angle vif">Angle</button><button data-dt="r" title="Un angle arrondi">Arrondi</button><button data-dt="c" title="Une courbe, avec deux tiges à tirer">Courbe</button></div>
         <input type="range" min="1" max="100" step="1" data-dr="pt" title="Arrondi de cet angle" aria-label="Arrondi de cet angle"><button data-d="retire" title="Retirer ce point (⌫, ou double-clic dessus)">Retirer le point</button></div>
       <div class="dec-l dec-tout"><button data-d="formes" title="Repartir d'une forme toute faite, puis tirer ses points">Partir d'une forme</button><label>Arrondir tout <input type="range" min="0" max="100" step="1" data-dr="r" title="Arrondir tous les angles"></label>
-        <button data-d="sans" title="Montrer l'objet entier">Retirer la découpe</button><button data-d="ok" class="fort" title="Garder la forme et revenir à l'outil « Libre » (V)">Terminé</button></div>`;
+        <button data-d="fleche" title="Une flèche à tracer sur l'objet : les effets du bord y sont entiers au départ et s'éteignent à l'arrivée">Flèche d'effet</button><button data-d="sans" title="Montrer l'objet entier">Retirer la découpe</button><button data-d="ok" class="fort" title="Garder la forme et revenir à l'outil « Libre » (V)">Terminé</button></div>`;
     const q = s => B.querySelectorAll(s);
     q("[data-dt]").forEach(b => b.onclick = () => { if (!ptForme) return; changePoint(b.dataset.dt); valide(); peint(); });
     q("[data-df]").forEach(b => b.onclick = () => { const k = b.dataset.df, [w, h] = tailleForme(trouve(sel)); ptForme = null; formesOuvertes = false; poseLaForme(sel, { p: k === "cadre" ? CADRE_FORME() : pointsDe(FORMES[k][1], w, h) }); });
     q("[data-dr]").forEach(i => { i.oninput = () => { const v = +i.value; if (i.dataset.dr === "r") regleTrace(sel, "r", v || undefined); else if (ptForme) changePoint("r", v); rendu(); champs(); }; i.onchange = () => { valide(); peint(); }; });
-    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, sans: retireForme, ok: () => prendOutil("edit") })[b.dataset.d]());
+    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, sans: retireForme, fleche: () => { if (!auDe(formeDepart(sel))) poseAu(); }, ok: () => prendOutil("edit") })[b.dataset.d]());
   }
   const non = refusForme(), q = s => B.querySelector(s), tr = non ? null : formeDepart(sel), ch = tr ? ptsChoisis().filter(k => tr.p[k]) : [], i = ch.length ? ch[0] : -1, ts = [...new Set(ch.map(k => typePoint(tr, k)))], t = ts.length === 1 ? ts[0] : "";
   q(".dec-mot").textContent = non || (i >= 0 ? "" : "Tirer un point, ou appuyer sur le contour et glisser : un point y naît et suit la souris. Double-clic : retirer un point. Maj + clic : en choisir plusieurs (⌘A : tous).");
@@ -309,7 +360,7 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
   B.querySelectorAll("[data-dt]").forEach(b => b.classList.toggle("on", b.dataset.dt === t));
   const ar = q('[data-dr="pt"]'), tt = q('[data-dr="r"]'), g = geoDe(sel) || {}; ar.disabled = t !== "r"; if (i >= 0 && document.activeElement !== ar) ar.value = t === "r" ? (typeof tr.p[i][2] === "number" ? tr.p[i][2] : tr.r) : 1;      // plusieurs points : l'arrondi du premier
   if (document.activeElement !== tt) tt.value = +tr.r || 0;
-  q('[data-d="sans"]').disabled = !coupeDe(g) || g.forme === "sans";
+  q('[data-d="sans"]').disabled = !coupeDe(g) || g.forme === "sans"; q('[data-d="fleche"]').classList.toggle("on", !!auDe(tr));
 }
 
 /* ---------- le volet ---------- */
@@ -317,6 +368,10 @@ const FAITS_DECOUPE = {
   dessineForme: () => { const s = sel; prendOutil("decouper"); rubVoulue = "forme"; choisitForme(trouve(s)); },
   retireForme: () => retireForme(),
   graineForme: () => { regleTrace(sel, "gr", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); peint(); },
+  poseAu: () => poseAu(),
+  retireAu: () => { regleTrace(sel, "au", undefined); rendu(); valide(); peint(); },
+  inverseAu: () => { const u = auDe(formeDepart(sel)); if (!u) return; regleTrace(sel, "au.a", u.b); regleTrace(sel, "au.b", u.a); rendu(); valide(); peint(); },
+  courbeAu: ev => { regleTrace(sel, "au.c", COURBES_AU[ev.currentTarget.dataset.v].slice()); rendu(); valide(); peint(); },
 };
 const reglagesTrace = tr => `<p class="petit">Dessinée à la main : ${(tr.p || []).length} points.</p>
   ${num("Arrondir les angles", "g.tr.r", { min: 0, max: 100, u: "%", ph: 0 })}
@@ -328,4 +383,14 @@ const reglagesTrace = tr => `<p class="petit">Dessinée à la main : ${(tr.p || 
   ${num("Onduler", "g.tr.ond", { min: 0, max: 120, u: "px", ph: 0, aide: "Le bord ondule doucement, comme de l'eau ou une flamme" })}
   ${tr.ond > 0 ? num("Taille des ondes", "g.tr.ondt", { min: 10, max: 600, pas: 5, u: "px", ph: 120, aide: "Petites : un bord agité ; grandes : de longues vagues" }) : ""}
   ${tr.trm > 0 || tr.ron > 0 || tr.ond > 0 ? `<div class="outils">${bouton("graineForme", "Autre tracé au hasard")}</div>` : ""}
-  ${tr.fon > 0 || tr.ron > 0 || tr.ond > 0 ? `<p class="petit">Seul le contour dessiné change : les côtés posés sur le cadre de l'objet restent nets.</p>` : ""}`;
+  ${tr.fon > 0 || tr.ron > 0 || tr.ond > 0 ? `<p class="petit">Seul le contour dessiné change : les côtés posés sur le cadre de l'objet restent nets.</p>` : ""}
+  ${sous("Flèche d'effet")}${reglagesAu(tr)}`;
+function reglagesAu(tr) {
+  const u = auDe(tr); if (!u) return `<p class="petit">Une flèche à tracer sur l'objet : les effets du bord y sont entiers au départ et s'éteignent jusqu'à l'arrivée, à la vitesse que dit une courbe.</p><div class="outils">${bouton("poseAu", "↘ Tracer une flèche")}</div>`;
+  const c = Array.isArray(u.c) ? u.c.join() : COURBES_AU.lin.join(), nom = Object.keys(COURBES_AU).find(k => COURBES_AU[k].join() === c);
+  return `<p class="petit">Sur la page, tirer ses deux bouts (100 : l'effet entier, 0 : éteint) ou le trait entier, dans l'outil « Découper ».</p>
+    <div class="rang haut"><label>Elle commande</label><div class="duo au-fx">${AU_EFFETS.map(([k, t]) => `<label><input type="checkbox" data-k="g.tr.au.${k}"> ${t}</label>`).join("")}</div></div>
+    <div class="rang haut"><label>Il s'éteint</label><div class="segs">${[["lin", "Égal", "Il s'éteint régulièrement"], ["doux", "Doux", "Il s'éteint en douceur, au début comme à la fin"], ["vite", "Vite", "Il s'éteint vite, dès le départ"], ["tient", "Tard", "Il tient longtemps, puis tombe vers l'arrivée"]].map(x => `<button data-act="courbeAu" data-v="${x[0]}" title="${esc(x[2])}" class="${x[0] === nom ? "on" : ""}">${x[1]}</button>`).join("")}</div></div>
+    <div class="rang haut au-boite"><label>Courbe</label><div>${courbeAuHtml(u.c)}</div></div>
+    <div class="outils">${bouton("inverseAu", "⇄ Inverser")}${bouton("retireAu", "Retirer la flèche")}</div>`;
+}

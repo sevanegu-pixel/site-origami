@@ -38,7 +38,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
   if (enSurvol) { const m = cheminSv(chemin); if (m && m !== chemin) { if (SV_ANCIENS[m]) ecrire(SV_ANCIENS[m], undefined); chemin = m; } }      // en mode Survol : le réglage de survol (survol.js) ; un réglage d'avant ce mode laisse sa place
   const p = chemin.split("."), k = p[p.length - 1];
   if (p[0] === "s") { ecritSep(k, v); return; }
-  if (p[0] === "g" && p[1] === "tr") { (sels.length ? sels : [sel]).forEach(s => regleTrace(s, k, v)); return; }      // une forme dessinée à la main : decouper.js
+  if (p[0] === "g" && p[1] === "tr") { (sels.length ? sels : [sel]).forEach(s => regleTrace(s, p.slice(2).join("."), v)); return; }      // une forme dessinée à la main : decouper.js
   if (p[0] === "c" && p.length === 3 && PRIS[p[1]]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecritPris(s, p, v); }); return; }      // bordure, ombre, filtres… : origine.js
   (p[0] === "g" || p[0] === "c" ? (sels.length ? sels : [sel]) : [sel]).forEach(s => {
     if (!s) return;
