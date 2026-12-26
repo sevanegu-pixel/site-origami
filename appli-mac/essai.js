@@ -1405,6 +1405,13 @@ range();
     const b51 = document.querySelectorAll(".deg-arrets b")[1], r51 = b51.getBoundingClientRect(); await geste51(b51, r51.left + 10, r51.top + 12, r51.left + 10, r51.top + 110);
     verifie(!lire("c.deg").s && lire("c.deg.c3"), "une couleur tirée hors de la bande s'en va");
     D51('[data-t="con"]').click(); verifie(/conic-gradient/.test(fond51()), "dégradé en éventail");
+    D51('[data-t="lib"]').click(); await new Promise(f => setTimeout(f, 60)); const p51 = lire("c.deg").pts.length, w51b = D51(".deg-vue").getBoundingClientRect(), x51 = w51b.left + w51b.width * 0.5, z51 = w51b.top + w51b.height * 0.25; await geste51(D51(".deg-vue"), x51, z51, x51, z51);
+    const l51 = lire("c.deg").pts; verifie(l51.length === p51 + 1 && Math.abs(l51[p51].x - 50) < 2 && Math.abs(l51[p51].y - 25) < 2 && fond51().match(/radial-gradient/g).length === p51 + 1, "dégradé libre : un clic pose un point de couleur (" + l51.length + " points)");
+    D51('[data-volet="def"]').click(); await geste51(D51(".deg-vue"), x51, z51, x51 + w51b.width * 0.2, z51 + w51b.height * 0.4);
+    const e51 = fond51(), m51 = new Image(); m51.src = e51.replace(/^url\("?|"?\)$/g, ""); await m51.decode(); const t51 = document.createElement("canvas"); t51.width = m51.naturalWidth; t51.height = m51.naturalHeight; const u51 = t51.getContext("2d"); u51.drawImage(m51, 0, 0);
+    const i51 = u51.getImageData(0, 0, t51.width, t51.height).data, n51b = new Set(); for (let k = 0; k < i51.length; k += 400) n51b.add(i51[k] + "," + i51[k + 1] + "," + i51[k + 2]);
+    verifie(lire("c.deg.def").p.length === 1 && /^url\("?data:image\/png/.test(e51) && n51b.size > 20, "dégradé étiré à la souris : une image peinte (" + t51.width + " × " + t51.height + ", " + n51b.size + " couleurs, " + Math.round(e51.length / 1024) + " Ko)");
+    D51('[data-t=""]').click(); D51('[data-f="lisse"]').click(); verifie(/^linear-gradient/.test(fond51()), "sans déformation, le dégradé redevient du CSS (" + fond51().slice(0, 60) + ")");
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n51) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P51, "dégradé : tout annulé, la page est comme avant");
 }

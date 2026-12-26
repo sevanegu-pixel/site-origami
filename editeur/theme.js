@@ -85,7 +85,7 @@ function fixeTheme() {                // le thème proposé devient celui du sit
 function changeTheme(fn) {            // un réglage du thème : tout ce qui s'en sert suit, sur la page ouverte tout de suite, sur les autres à l'enregistrement
   const t = fixeTheme(); fn(t);
   t.textes.forEach(s => { const l = couleurLiee(s.color), c = l && t.couleurs.find(x => x.id === l.id); if (c) s.color = ecritLiee(l.id, c.v.slice(0, 7), l.a); });      // la couleur de secours d'un style : celle du moment
-  t.css = cssTheme(t); marque(clePartout()); poseTheme();
+  t.css = cssTheme(t); marque(clePartout()); poseTheme(); Degrades.themeChange();
 }
 function idNeuf(t, lettre) {         // un numéro jamais repris : un objet d'une page (ou d'un « Annuler ») peut encore porter celui d'une couleur ou d'un style supprimé
   const n = Math.max(+(t.n || {})[lettre] || 0, ...(lettre === "c" ? t.couleurs : t.textes).map(x => +String(x.id).slice(1) || 0)) + 1;
