@@ -56,7 +56,10 @@ function lireSep(k, s) {              // les cases « s.… » du volet : un sé
   const e = trouve(s || sel); if (!e) return undefined;
   if (k === "bande") { const S = bandeDe(e); return S ? Math.round(S.offsetHeight) : undefined; }
   if (k === "defil") return modeFond(e).t;
-  if (k === "defilf") { const m = modeFond(e); return m.t === "para" ? m.f : undefined; }
+  if (k === "defilf") { const m = modeFond(e); return BOUGE_FOND[m.t] ? m.f : undefined; }
+  if (k === "defilv") return modeFond(e).v || "d";
+  if (k === "defiltel") return modeFond(e).tel;
+  if (/^ef_/.test(k)) return lisEffetFond(modeFond(e), k);
   if (k === "derriere") { const S = bandeDe(e), it = S && P.el[selecteur(S)]; return S ? (it && it.c && it.c.bg) || enHex(win.getComputedStyle(S).backgroundColor) : undefined; }
   const xs = couchesDe(e); if (!xs.length) return undefined;
   const hs = xs.map(hautCouche);
@@ -70,7 +73,8 @@ function lireSep(k, s) {              // les cases « s.… » du volet : un sé
 function ecritSep(k, v) {
   const e = trouve(sel); if (!e) return;
   if (k === "bande") { const S = bandeDe(e); if (S) poseHauteurBande(S, v); return; }
-  if (k === "defil" || k === "defilf") { regleFond(e, k === "defil" ? { t: v } : { f: v }); return; }
+  if (/^defil/.test(k)) { regleFond(e, { [{ defil: "t", defilf: "f", defilv: "v", defiltel: "tel" }[k]]: v }); return; }
+  if (/^ef_/.test(k)) { ecritEffetFond(e, k, v); return; }
   if (k === "derriere") { const S = bandeDe(e); if (S) { const s = selecteur(S), it = itemDe(s, true); if (v == null) delete it.c.bg; else it.c.bg = v; if (vide(it)) delete P.el[s]; } return; }
   const xs = couchesDe(e); if (!xs.length) return;
   const hs = xs.map(hautCouche), max = Math.max(...hs);
@@ -305,18 +309,45 @@ function porteurFond(e) {             // la boîte qui porte une image ou une vi
 }
 function modeFond(e) {                // ce que fait ce fond quand la page défile : { t, f, de } (de : ce que fait le gabarit)
   const x = porteurFond(e), it = P.el[selecteur(x)], d = it && it.c && it.c.defil;
-  if (d) return { t: d.t, f: d.f, de: d.de };
+  if (d) return Object.assign({}, d);
   const de = win.getComputedStyle(x).position === "fixed" ? "fixe" : "suit";
   return { t: de, de };
 }
-function regleFond(e, plus) {         // plus : { t } le mode choisi, ou { f } la force de la parallaxe
-  const x = porteurFond(e), s = selecteur(x), m = Object.assign(modeFond(e), plus), it = itemDe(s, true), avant = it.c.defil || {};
-  if (!m.t || m.t === m.de) { delete it.c.defil; if (vide(it)) delete P.el[s]; return; }      // comme dans le gabarit : plus rien à noter
-  const autour = x.parentElement, cs = autour ? win.getComputedStyle(autour) : null, d = { t: m.t, de: m.de };
-  if (m.t === "para") d.f = Math.max(5, Math.min(60, Math.round(+m.f || 20)));
-  if (m.t !== "fixe" && (avant.rel || (cs && cs.position === "static"))) d.rel = 1;      // la boîte autour devient le repère du fond
-  if (m.t !== "suit" && (avant.clip || (cs && cs.clipPath === "none" && (m.t === "fixe" || cs.overflowY === "visible")))) d.clip = 1;      // et le découpe : un fond fixé à l'écran ne se voit que dans sa bande, un fond en parallaxe dépasse d'elle
+function regleFond(e, plus) {         // plus : ce qui change, { t } le mode, { f } la force, { v } le sens, { ef } les effets, { tel } le téléphone aussi
+  const x = porteurFond(e), s = selecteur(x), m = Object.assign(modeFond(e), plus), it = itemDe(s, true), avant = it.c.defil || {}, ks = effetsFond(m);
+  if (!m.t) m.t = m.de;
+  if (m.t === m.de && !ks.length) { delete it.c.defil; if (vide(it)) delete P.el[s]; return; }      // comme dans le gabarit : plus rien à noter
+  const autour = x.parentElement, cs = autour ? win.getComputedStyle(autour) : null, d = { t: m.t, de: m.de }, bouge = BOUGE_FOND[m.t], change = m.t !== m.de;
+  if (bouge) d.f = Math.max(5, Math.min(60, Math.round(+m.f || 20)));
+  if (m.t === "cote") d.v = SENS_FOND[m.v] ? m.v : "d";
+  if (change && m.t !== "fixe" && (avant.rel || (cs && cs.position === "static"))) d.rel = 1;      // la boîte autour devient le repère du fond
+  if (((change && m.t === "fixe") || bouge || (m.t === "suit" && ks.some(k => /^(zoom|tourne|flou)$/.test(k)))) && (avant.clip || (cs && cs.clipPath === "none" && (m.t === "fixe" || cs.overflowY === "visible")))) d.clip = 1;      // et le découpe : un fond fixé à l'écran ne se voit que dans sa bande, un fond qui bouge ou grossit dépasse d'elle
+  if (ks.length) { d.ef = {}; ks.forEach(k => { d.ef[k] = m.ef[k]; }); }
+  if (m.tel === false) d.tel = false;
   it.c.defil = d;
+}
+function lisEffetFond(m, k) {         // « ef_zoom_t » : le modèle de l'effet ; « ef_zoom_a » : une de ses valeurs, vide si c'est celle du modèle
+  const [, n, q] = k.split("_"), x = m.ef && m.ef[n]; return x ? x[q] : undefined;
+}
+function ecritEffetFond(e, k, v) {
+  const [, n, q] = k.split("_"), E = EFFETS_FOND[n], ef = copie(modeFond(e).ef || {}), rien = v == null || v === "";
+  if (q === "t") { if (E[7][v]) ef[n] = { t: v }; else delete ef[n]; }      // un autre modèle : il arrive avec ses valeurs à lui
+  else if (!ef[n]) return;
+  else if (rien || isNaN(v)) delete ef[n][q];
+  else ef[n][q] = q === "z" ? Math.max(5, Math.min(50, +v)) : Math.max(E[3], Math.min(E[4], +v));
+  regleFond(e, { ef });
+}
+function voirFond() {                 // « Voir » : la bande traverse l'écran en 3 s, sans quitter le mode « Éditer »
+  const e = trouve(sel); if (!e) return;
+  const x = porteurFond(e), tour = x.__mepVoirN = (x.__mepVoirN || 0) + 1, debut = performance.now(), w = x.offsetWidth, h = x.offsetHeight, rend = () => { x.style.removeProperty("--mw-p"); x.style.removeProperty("--mw-r"); };
+  if (w && h) x.style.setProperty("--mw-r", Math.max(w / h, h / w).toFixed(2));
+  const pas = t => {
+    if (x.__mepVoirN !== tour || mode !== "edit") return;      // un autre « Voir », ou le mode « Naviguer » : c'est lui qui règle la traversée
+    if (!x.isConnected || trouve(sel) !== e || t - debut >= 3400) return rend();
+    x.style.setProperty("--mw-p", Math.max(0, Math.min(1, (t - debut) / 3000)).toFixed(4));
+    requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
 }
 function tireBande(ev, e) {           // la poignée du bas d'une bande d'image
   const S = bandeDe(e); if (!S) return;
@@ -369,6 +400,8 @@ function groupeSepSite(e, ou) {       // un séparateur du site (toutes ses couc
     <p class="petit">${tout && n > 1 ? `Ce séparateur est fait de ${n} couches de plus en plus légères : elles se règlent ensemble ici, ou une à une depuis les calques.` : tout ? "Un séparateur du site : un biais posé dans un coin de sa section." : "Une des couches d'un séparateur du site."} Sa hauteur se règle à part pour ${ou === "ordinateur" ? "le téléphone" : "l'ordinateur"}.</p>`, true);
 }
 const FAITS_SEP = {
+  fondVoir: voirFond,
+  fondSansEffet: () => { const e = trouve(sel); if (!e) return; regleFond(e, { ef: null }); rendu(); valide(); peint(); },
   sepPlus: ev => { const e = trouve(sel); if (e) ajouteSeparateur("angle", { bord: ev.currentTarget.dataset.v, hote: sectionDe(e) }); },
   sepBord: ev => { const a = ajout(); if (!a || (a.data.bord === "b") === (ev.currentTarget.dataset.v === "b")) return; autreBordSep(a, item(true)); rendu(); regleNiveauSep(sel); valide(); peint(); },      // autre bord, autre voisinage : le niveau se choisit de nouveau
   sepGraine: () => { const a = ajout(); if (!a) return; a.data.graine = 1 + Math.floor(Math.random() * 9999); rendu(); valide(); },

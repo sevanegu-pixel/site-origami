@@ -390,20 +390,57 @@ const aCoins = c => !!c && !!(c.rond || (c.rayons && c.rayons.some(v => v > 0)) 
 const zoomImage = c => c && c.zoom > 0 && +c.zoom !== 100 ? +(c.zoom / 100).toFixed(4) : 0;      // 1,5 pour 150 % ; 0 : pas de zoom
 /* Un fond (image ou vidéo) et le défilement de la page : c.defil, noté sur la boîte qui porte le fond (celle que le gabarit fixe à l'écran ou
    étale derrière le contenu ; porteurFond, dans separateurs.js). t : "fixe" (il reste en place et la page défile par-dessus : sa bande est une
-   fenêtre), "suit" (il défile avec sa bande), "para" (il défile plus lentement ; f : la force, en % de la hauteur de la bande, dont le fond
-   dépasse d'autant en haut et en bas) ; de : ce que fait le gabarit, pour le volet ; rel, clip : la boîte autour devient le repère du fond,
-   ou le découpe. Pour la parallaxe, --mw-p (le passage de la bande à l'écran, de 0 à 1) vient de vivant.js. */
+   fenêtre), "suit" (il défile avec sa bande), "para" (il défile plus lentement), "vite" (plus vite), "cote" (il glisse vers v : d, g, hd, hg, bd
+   ou bg) ; f : la force, en % de la bande, dont le fond dépasse d'autant de chaque côté où il bouge ; de : ce que fait le gabarit ; rel, clip :
+   la boîte autour devient le repère du fond, ou le découpe ; tel : faux pour laisser le téléphone comme dans le gabarit.
+   ef : les effets qui s'y ajoutent, { zoom: { t (le modèle), a, m, b (ses valeurs quand la bande arrive, au milieu de l'écran, quand elle part ;
+   rien : celles du modèle), z (la part de la traversée que prennent l'arrivée et le départ, en %) }, … }.
+   --mw-p (le passage de la bande à l'écran, de 0 à 1) et --mw-r (les proportions du fond) viennent de vivant.js. */
+const EFFETS_FOND = {                  // [nom, unité, valeur au repos, minimum, maximum, pas, étalement, modèles : { clé: [nom, arrivée, milieu, départ] }]
+  zoom: ["Zoom", "%", 100, 100, 300, 5, 50, { approche: ["S'approche", 100, 115, 130], eloigne: ["S'éloigne", 130, 115, 100], respire: ["S'approche, puis s'éloigne", 100, 125, 100], creux: ["S'éloigne, puis s'approche", 130, 100, 130] }],
+  tourne: ["Rotation", "°", 0, -45, 45, 1, 50, { droite: ["Penche vers la droite", -6, 0, 6], gauche: ["Penche vers la gauche", 6, 0, -6], redresse: ["Se redresse en arrivant", -10, 0, 0], bascule: ["Bascule en partant", 0, 0, 10] }],
+  op: ["Fondu", "", 1, 0, 1, 0.05, 35, { arrive: ["Apparaît en arrivant", 0, 1, 1], part: ["S'efface en partant", 1, 1, 0], deux: ["Apparaît, puis s'efface", 0, 1, 0] }],
+  flou: ["Flou", "px", 0, 0, 40, 1, 35, { arrive: ["Devient net en arrivant", 14, 0, 0], part: ["Se floute en partant", 0, 0, 14], deux: ["Net au milieu seulement", 14, 0, 14] }],
+  sat: ["Couleurs", "%", 100, 0, 300, 5, 35, { arrive: ["Du noir et blanc à la couleur", 0, 100, 100], part: ["De la couleur au noir et blanc", 100, 100, 0], deux: ["En couleur au milieu seulement", 0, 100, 0], vives: ["Plus vives au milieu", 100, 180, 100] }],
+  lum: ["Lumière", "%", 100, 0, 300, 5, 35, { arrive: ["S'allume en arrivant", 15, 100, 100], part: ["S'éteint en partant", 100, 100, 15], deux: ["Éclairé au milieu seulement", 15, 100, 15], eblouit: ["Éblouit en arrivant", 220, 100, 100] }],
+  teinte: ["Teinte", "°", 0, -180, 180, 5, 50, { glisse: ["Change de teinte", -60, 0, 60], tour: ["Fait le tour des couleurs", -180, 0, 180] }],
+};
+const BOUGE_FOND = { para: 1, vite: 1, cote: 1 };      // les modes où le fond se déplace dans sa bande
+const SENS_FOND = { d: "Vers la droite", g: "Vers la gauche", hd: "En montant vers la droite", hg: "En montant vers la gauche", bd: "En descendant vers la droite", bg: "En descendant vers la gauche" };
+const effetsFond = d => Object.keys(EFFETS_FOND).filter(k => d && d.ef && d.ef[k] && EFFETS_FOND[k][7][d.ef[k].t]);
+function valEffet(k, x) {             // les valeurs d'un effet, complétées par celles de son modèle
+  const E = EFFETS_FOND[k], M = E[7][x.t], v = (n, de) => (x[n] == null || x[n] === "" || isNaN(x[n]) ? de : Math.max(E[3], Math.min(E[4], +x[n])));
+  return { a: v("a", M[1]), m: v("m", M[2]), b: v("b", M[3]), z: Math.max(5, Math.min(50, +x.z || E[6])) };
+}
+function exprEffet(k, x) {            // la valeur du moment, écrite pour calc()
+  const v = valEffet(k, x), z = nb(v.z / 100), p = "var(--mw-p,.5)";
+  return `(${nb(v.m)} + ${nb(v.a - v.m)}*(1 - clamp(0,${p}/${z},1)) + ${nb(v.b - v.m)}*clamp(0,(${p} - ${nb(1 - v.z / 100)})/${z},1))`;
+}
 function declFondDefile(s, d) {
-  const autour = `:has(> :is(${s}))`, r = { decl: "", autour: "", donnee: null };
-  if (d.t === "fixe") r.decl = "position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;margin:0" + I;
-  else if (d.t === "suit") r.decl = "position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0" + I;
-  else if (d.t === "para") {
-    const f = Math.max(2, Math.min(60, +d.f || 20)) / 100;
-    r.decl = `position:absolute!important;inset:${nb(-f * 100)}% 0 auto 0!important;width:100%!important;height:${nb(100 + 200 * f)}%!important;margin:0!important;translate:0 calc((var(--mw-p,.5) - .5)*${nb(200 * f / (1 + 2 * f))}%)` + I;
-    r.donnee = { s, d: { py: 0, zone: 0, sortie: 0, q: 0 } };
-  } else return r;
+  const autour = `:has(> :is(${s}))`, r = { decl: "", autour: "", donnee: null }, place = d.t !== d.de;      // le même mode que le gabarit, noté pour ses seuls effets : la place du fond ne change pas
+  if (BOUGE_FOND[d.t]) {
+    const f = Math.max(2, Math.min(60, +d.f || 20)) / 100, v = d.t === "cote" ? (SENS_FOND[d.v] ? d.v : "d") : d.t === "vite" ? "h" : "b";
+    const sx = /d$/.test(v) ? 1 : /g$/.test(v) ? -1 : 0, sy = v[0] === "b" ? 1 : v[0] === "h" ? -1 : 0;
+    const bord = k => (k ? nb(-f * 100) + "%" : "0"), taille = k => (k ? nb(100 + 200 * f) : 100) + "%", va = k => (k ? `calc((var(--mw-p,.5) - .5)*${nb(k * 200 * f / (1 + 2 * f))}%)` : "0");
+    r.decl = `position:absolute!important;inset:${bord(sy)} ${sx ? "auto" : "0"} auto ${bord(sx)}!important;width:${taille(sx)}!important;max-width:none!important;height:${taille(sy)}!important;margin:0!important;translate:${va(sx)} ${va(sy)}` + I;
+  } else if (place && d.t === "fixe") r.decl = "position:fixed!important;inset:0!important;width:100%!important;height:100vh!important;margin:0" + I;
+  else if (place && d.t === "suit") r.decl = "position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0" + I;
+  if (BOUGE_FOND[d.t] || effetsFond(d).length) r.donnee = { s, d: { b: 1, py: 0, zone: 0, sortie: 0, q: 0 } };
   if (d.rel && d.t !== "fixe") r.autour += `${autour}{position:relative!important}`;
   if (d.clip) r.autour += `${autour}{clip-path:inset(0)!important}`;
+  return r;
+}
+function declEffetsFond(g, c, d) {    // les effets du fond sur un appareil, par-dessus ce que ses autres réglages lui donnent déjà
+  const ks = effetsFond(d); if (!ks.length) return "";
+  g = g || {}; const x = {}, [sx, sy] = echelles(g); let r = "";
+  ks.forEach(k => { x[k] = exprEffet(k, d.ef[k]); });
+  // un fond qui tourne montrerait ses coins, un fond flou ses bords : il grossit juste de quoi couvrir encore sa bande
+  const plus = [x.zoom && `${x.zoom}/100`, x.tourne && `(1 + max(${x.tourne},-1*${x.tourne})*.01746*var(--mw-r,2.5))`, x.flou && `(1 + ${x.flou}/100)`].filter(Boolean).join("*");
+  if (plus) r += `scale:calc(${nb(sx)}*${plus}) calc(${nb(sy)}*${plus})` + I;
+  if (x.tourne) r += `rotate:calc(1deg*(${nb(g.rot || 0)} + ${x.tourne}))` + I;
+  if (x.op) r += `opacity:calc(${c.op == null ? 1 : c.op}*${x.op})` + I;
+  const f = [x.flou && `blur(calc(1px*${x.flou}))`, x.sat && `saturate(calc(${x.sat}/100))`, x.lum && `brightness(calc(${x.lum}/100))`, x.teinte && `hue-rotate(calc(1deg*${x.teinte}))`].filter(Boolean);
+  if (f.length) { const t = f.concat(listeFiltres(c)).join(" "); r += `-webkit-filter:${t}!important;filter:${t}` + I; }
   return r;
 }
 
@@ -561,8 +598,9 @@ function compile(el, aj, ord, sec) {
     }
     if (c.defil && !estAjout(s)) {     // un fond et le défilement de la page
       const F = declFondDefile(s, c.defil), deja = F.donnee && anim.find(x => x.s === s);
-      a += F.decl; commun += F.autour;
-      if (deja) deja.d = deja.d || F.donnee.d; else if (F.donnee) anim.push(F.donnee);
+      const eg = declEffetsFond(it.d, c, c.defil), ep = declEffetsFond(it.m, c, c.defil);
+      if (c.defil.tel === false) { g += F.decl + eg; grand += F.autour; } else { a += F.decl; commun += F.autour; g += eg; p += ep; }
+      if (deja) deja.d = Object.assign({}, F.donnee.d, deja.d); else if (F.donnee) anim.push(F.donnee);
     }
     if (seps[s]) {
       a += "pointer-events:none;";

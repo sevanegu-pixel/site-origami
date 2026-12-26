@@ -113,12 +113,27 @@ const FAITS_FORME = {
     rendu(); if (accroche(sel)) rendu(); valide(); peint();
   },
 };
+const AIDES_FOND = {
+  fixe: "Le fond tient à l'écran, sa bande est une fenêtre ouverte dessus : le cadrage se compte dans tout l'écran.",
+  suit: "Le fond défile avec sa bande.", para: "Le fond traîne un peu derrière la page.", vite: "Le fond file un peu devant la page.", cote: "Le fond glisse dans sa bande pendant qu'elle traverse l'écran.",
+};
+function reglagesEffetFond(k, x) {    // un effet du fond : son modèle, puis ses valeurs aux trois moments de la traversée
+  const E = EFFETS_FOND[k], M = x && E[7][x.t], n = "s.ef_" + k + "_", o = (ph, aide) => ({ min: E[3], max: E[4], pas: E[5], u: E[1], ph, aide });
+  return choix(E[0], n + "t", [["", "Aucun effet"]].concat(Object.keys(E[7]).map(t => [t, E[7][t][0]])), true)
+    + (M ? `<div class="effet-fond">${num("À l'arrivée", n + "a", o(M[1], "Quand la bande entre par le bas de l'écran"))}${num("Au milieu", n + "m", o(M[2], "Quand la bande est au milieu de l'écran : c'est aussi ce qu'on voit pendant qu'on édite"))}${num("Au départ", n + "b", o(M[3], "Quand la bande sort par le haut de l'écran"))}`
+      + num("Étalé sur", n + "z", { min: 5, max: 50, pas: 5, u: "%", ph: E[6], aide: "La part de la traversée de l'écran que prend l'arrivée, et autant pour le départ. 50 % : le fond change tout le temps ; moins : il reste plus longtemps comme au milieu" }) + "</div>" : "");
+}
 function reglagesFond(e) {            // une image ou une vidéo de fond : ce qu'elle fait quand la page défile, ce qu'on voit derrière elle
-  const m = modeFond(e), bande = bandeDe(e);
+  const m = modeFond(e), bande = bandeDe(e), ks = effetsFond(m), bouge = BOUGE_FOND[m.t];
   return sous("Quand la page défile")
-    + choix("Le fond", "s.defil", [["fixe", "Reste fixe : la page défile par-dessus"], ["suit", "Suit la page"], ["para", "Parallaxe : défile plus lentement"]], true)
-    + (m.t === "para" ? num("Force", "s.defilf", { min: 5, max: 60, pas: 5, u: "%", ph: 20, aide: "Le chemin que le fond parcourt dans sa bande pendant qu'elle traverse l'écran, en part de la hauteur de la bande. Le fond dépasse d'autant en haut et en bas : il est donc un peu grossi" }) : "")
-    + `<p class="petit">${m.t === "fixe" ? "Le fond tient à l'écran, sa bande est une fenêtre ouverte dessus : le cadrage se compte dans tout l'écran." : m.t === "para" ? "La parallaxe ne bouge pas pendant qu'on édite : le mode « Naviguer » la montre comme sur le site." : "D'autres effets liés au défilement (taille, fondu, flou) : rubrique « Animation »."}${m.t !== m.de ? ` Dans le gabarit, ce fond ${m.de === "fixe" ? "reste fixe" : "suit la page"}.` : ""}</p>`
+    + choix("Le fond", "s.defil", [["fixe", "Reste fixe : la page défile par-dessus"], ["suit", "Suit la page"], ["para", "Parallaxe : défile plus lentement"], ["vite", "Parallaxe inversée : défile plus vite"], ["cote", "Glisse de côté ou en diagonale"]], true)
+    + (m.t === "cote" ? choix("Sens", "s.defilv", Object.keys(SENS_FOND).map(k => [k, SENS_FOND[k]])) : "")
+    + (bouge ? num("Force", "s.defilf", { min: 5, max: 60, pas: 5, u: "%", ph: 20, aide: "Le chemin que le fond parcourt dans sa bande pendant qu'elle traverse l'écran, en part de la bande. Le fond dépasse d'autant de chaque côté : il est donc un peu grossi" }) : "")
+    + `<p class="petit">${AIDES_FOND[m.t]}${m.t !== m.de ? ` Dans le gabarit, ce fond ${m.de === "fixe" ? "reste fixe" : "suit la page"}.` : ""}</p>`
+    + sous("Et en même temps") + Object.keys(EFFETS_FOND).map(k => reglagesEffetFond(k, m.ef && m.ef[k])).join("")
+    + (bouge || ks.length || m.t !== m.de ? coche("s.defiltel", "Sur le téléphone aussi", true) : "")
+    + (bouge || ks.length ? `<div class="outils">${bouton("fondVoir", "▶ Voir")}${ks.length ? bouton("fondSansEffet", "Retirer les effets") : ""}</div>` : "")
+    + `<p class="petit">Ces effets s'ajoutent les uns aux autres. Rien ne bouge pendant qu'on édite : « Voir » les joue ici, le mode « Naviguer » les montre comme sur le site.</p>`
     + (bande ? sous("Derrière le fond") + couleur("Couleur", "s.derriere") + num("Opacité du fond", "c.op", { min: 0, max: 1, pas: 0.05 }) + `<p class="petit">Baisser l'opacité laisse voir cette couleur à travers le fond : c'est le voile de couleur de Wix.</p>` : "");
 }
 const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${texte}</button>`;

@@ -186,6 +186,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .fil{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px;align-items:center;color:var(--doux)}
 .fil button{padding:2px 7px;font-size:11.5px}
 .fil button.on{background:var(--lav);color:#0b0a10}
+.effet-fond{margin:2px 0 10px;padding-left:9px;border-left:2px solid var(--lav)}
 .outils{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
 .outils.cinq{grid-template-columns:repeat(5,1fr)}
 .outils.cinq button{padding:5px 0;font-size:14px}
