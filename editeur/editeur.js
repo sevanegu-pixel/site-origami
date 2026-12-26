@@ -1215,8 +1215,14 @@ function recolle(e) {                 // la section et celles qui la suivent ave
   for (let x = e; x && decalage(x) === y; x = voisine(x, 1)) { const s = selecteur(x); chaqueGeo(P.el[s], g => { delete g.y; }); if (vide(P.el[s])) delete P.el[s]; }
   return true;
 }
+const tientTout = e => !!e && (e === doc.body || e.id === "mep-page" || e.tagName === "MAIN" || !!e.querySelector("#mep-page,main"));      // la zone qui contient toutes les sections
+function gardeTout() {                // elle ne se supprime pas et ne se masque pas : la page entière disparaîtrait, avec tout ce qu'on y ajoute ensuite. Rend vrai s'il ne reste rien à faire
+  const garde = sels.filter(s => { const e = trouve(s); return !e || !tientTout(e); }); if (garde.length === sels.length) return false;
+  if (garde.length) { sels = garde; sel = garde[garde.length - 1]; return false; }
+  dit("Cette zone contient toutes les sections de la page : elle ne se supprime pas. Choisir une section, puis la supprimer.", 7000); return true;
+}
 function supprimer() {                // un ajout disparaît ; un objet du site est masqué (il revient par l'œil des calques)
-  let masques = 0, sections = 0, partis = 0, fens = 0;
+  let masques = 0, sections = 0, partis = 0, fens = 0; if (gardeTout()) return;
   sels.slice().forEach(s => {
     const a = ajoutDe(s), x = secDe(s);
     if (a) { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[s]; }
@@ -1238,13 +1244,35 @@ function toutChoisir() {              // tous les objets de la section sous les 
 }
 
 /* ---------- ranger : plans, alignement, groupes, verrou ---------- */
+const niveauDe = e => { const s = selecteur(e), z = s && P.el[s] ? geoVu(s).z : null; return z != null ? z : parseInt(win.getComputedStyle(e).zIndex) || 0; };      // le niveau choisi (celui qui s'écrit peut être renuméroté : plansBas, moteur.js)
+function enferme(e) {                 // cet élément garde-t-il ses objets pour lui ? (décalé, tourné, transparent, découpé, filtré… : le navigateur les range alors tous ensemble)
+  const c = win.getComputedStyle(e), oui = v => !!v && v !== "none";
+  return (c.zIndex !== "auto" && c.position !== "static") || /fixed|sticky/.test(c.position) || c.opacity < 1 || c.isolation === "isolate" || (c.mixBlendMode && c.mixBlendMode !== "normal") || [c.transform, c.translate, c.rotate, c.scale, c.filter, c.backdropFilter || c.webkitBackdropFilter, c.clipPath, c.maskImage || c.webkitMaskImage, c.perspective].some(oui) || /transform|opacity|filter/.test(c.willChange || "");
+}
+const boiteQuiEnferme = e => { let r = null; for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (enferme(p)) r = p; return r; };      // la plus grande
+function dessus(e, sauf) {            // le plus haut niveau, dans la page, de ce qui touche cet objet hors de « sauf » ; null : rien ne le touche
+  const r = rectPage(e); let haut = null;
+  doc.querySelectorAll("mep-a,mep-s").forEach(x => {
+    if (x === e || sauf.contains(x) || x.contains(e) || x.closest("mep-f")) return;
+    const q = rectPage(x), b = boiteQuiEnferme(x) || x; if (q.r <= r.l || q.l >= r.r || q.b <= r.t || q.t >= r.b || /fixed|sticky/.test(win.getComputedStyle(b).position)) return;
+    haut = Math.max(haut == null ? -Infinity : haut, niveauDe(b));
+  });
+  return haut;
+}
 function plan(quoi) {                 // avant · arriere · devant (d'un cran) · derriere (d'un cran)
+  let levee = false;
   cibles().forEach(s => {
     const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
-    const autres = [...e.parentElement.children].filter(x => x !== e).map(x => parseInt(win.getComputedStyle(x).zIndex) || 0);
+    const autres = [...e.parentElement.children].filter(x => x !== e).map(niveauDe);
     g.z = quoi === "avant" ? Math.max(z, ...autres) + 1 : quoi === "arriere" ? Math.min(z, ...autres) - 1 : quoi === "devant" ? z + 1 : z - 1;
+    if (quoi !== "avant" || !ajoutDe(s) || FIXES[g.fixe]) return;
+    const S = sectionDe(e), h = dessus(e, S || e); if (h == null) return;      // il déborde sur ses voisines : devant elles aussi
+    const B = boiteQuiEnferme(e);
+    if (!B) g.z = Math.max(g.z, h + 1);
+    else if (B === S && secDe(selecteur(S)) && niveauDe(S) <= h) { geoDe(selecteur(S), true).z = h + 1; levee = true; }      // sa section le garde pour elle : c'est elle qui passe devant
   });
   rendu(); valide(); peint();
+  if (levee) dit("Toute la section passe devant ses voisines : décalée, transparente ou découpée, elle ne laisse pas un objet passer devant tout seul.");
 }
 function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(selecteur(e)).ancre || a.dans) || doc.body : e.parentElement; }
 function aligne(quoi) {               // g c d (gauche, centre, droite) · h m b (haut, milieu, bas) ; un seul objet : dans sa zone
@@ -1276,7 +1304,7 @@ function memeTaille(quoi) {           // w, h ou wh : la taille de l'objet princ
 function grouper() { if (sels.length < 2) return; const id = "g" + nouvelId(); sels.forEach(s => { itemDe(s, true).grp = id; }); valide(); peint(); dit("Groupés : ils se choisissent et se déplacent ensemble"); }
 function degrouper() { sels.forEach(s => { if (P.el[s]) delete P.el[s].grp; }); valide(); peint(); }
 function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
-function masque() { sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
+function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
 function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voisin « vers ». Les éléments changent vraiment de place dans la page :
   const p = e.parentElement, enf = mepEnfants(p);   // les repères qui passent par eux changent donc de nom, et on les suit.
   if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
@@ -1390,6 +1418,7 @@ function creeSection(it, ref, plus) { // pose une section après la zone « ref 
   else if (ref !== doc.body && ref.tagName === "MAIN" && !ref.firstElementChild) p = ref;      // une page encore vide
   else if (ref !== doc.body && ref.parentElement) { p = ref.parentElement; apres = ref; }
   else { const m = doc.querySelector("main"); p = m && !texteDirect(m) ? m : doc.body; }
+  for (let z = p; z && z !== doc.body; z = z.parentElement) { const k = selecteur(z), g = P.el[k] && geoVu(k); if (g && g.hide) { delete geoDe(k, true).hide; dit("La zone de la page était masquée : elle se montre de nouveau, avec ses sections."); } }      // sinon la section arriverait invisible
   const id = "s" + nouvelId(), s = cleSection({ id });
   P.sec.push(Object.assign({ id, dans: selecteur(p) }, plus || {}));
   P.el[s] = Object.assign({ d: { h: 520 }, m: { h: 460 }, c: {}, nom: "Section ajoutée" }, copie(it));

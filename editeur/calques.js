@@ -140,7 +140,7 @@ volet.addEventListener("click", ev => {
     peintCalques(); return;
   }
   const s = selecteur(x.e);
-  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else g.hide = true; rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); return; }
   if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;
@@ -190,7 +190,7 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
   if (fenDe(s)) { dit("Une fenêtre surgissante ne se range pas parmi les sections : elle s'ouvre par-dessus la page."); return; }
   if (a) {
     if (vers.tagName === "MEP-A") {               // devant ou derrière un autre ajout (la liste va du dessus vers le fond)
-      const g = geoDe(s, true), z = parseInt(win.getComputedStyle(vers).zIndex) || 0;
+      const g = geoDe(s, true), z = niveauDe(vers);
       g.z = avant ? z + 1 : z - 1;
     }
     const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);

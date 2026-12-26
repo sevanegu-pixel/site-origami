@@ -919,6 +919,21 @@ function declBouton(g, c, marge) {     // sur un appareil ; marge : le bouton a 
   const m = marge && g.pad == null && g.pl == null && g.pr == null, a = al === "justify";
   return `justify-content:${COTE_TEXTE[al]}` + I + (m && (a || al === "left") ? "padding-left:1em" + I : "") + (m && (a || al === "right") ? "padding-right:1em" + I : "");
 }
+/* Les plans d'une section ajoutée. Ses objets se rangent avec ceux des sections voisines (5 au départ, voir mep.py), pour qu'un objet qui déborde puisse passer
+   devant elles. Un objet glissé tout derrière (niveau 0 ou moins) passerait alors sous le fond de sa section : ses niveaux bas se renumérotent de 1 à 4, dans
+   le même ordre. Rend { section: { niveau choisi: niveau écrit } } ; null pour une section qui a trop de niveaux bas : celle-là s'isole. */
+function plansBas(el, aj) {
+  const bas = {}, R = {};
+  aj.forEach(a => {
+    const it = el[cleAjout(a)] || {};
+    ["d", "t", "m"].forEach(q => { const g = it[q]; if (!g || g.z == null || g.z >= 5 || FIXES[g.fixe]) return; const S = g.ancre || a.dans; if (estSection(S)) (bas[S] = bas[S] || new Set()).add(g.z); });
+  });
+  for (const S in bas) {
+    const l = [...bas[S]].sort((a, b) => a - b); if (l[0] >= 1) continue;
+    R[S] = l.length > 4 ? null : Object.fromEntries(l.map((z, i) => [z, i + 1]));
+  }
+  return R;
+}
 function compile(el, aj, ord, sec) {
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
@@ -934,19 +949,22 @@ function compile(el, aj, ord, sec) {
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
+  const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
   const sortes = {}, donnees = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   const filtres = {};
   for (const s in el) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
-      if (ch) commun += `${s}{isolation:isolate!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
+      const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
+      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
     if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep), d = fsep.deg && fsep.deg.c1; commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${c.dv && d ? "background-color:transparent" + I : ""}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
     const img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
-    L.forEach(x => { x.r = declGeo(x.g, it, loupe); });
+    L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
+      x.r = declGeo(x.g, it, loupe); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
     L.forEach(x => {
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
@@ -972,7 +990,7 @@ function compile(el, aj, ord, sec) {
     }
     if (seps[s]) {
       a += "pointer-events:none;";
-      const garde = q => q && q.z < 0 && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
+      const garde = q => q && q.z < 0 && !plans[q.ancre || seps[s].dans] && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
       L.forEach(x => { sur[x.ou] += garde(x.g); });
     }
     if (sortes[s] === "ligne") {       // une ligne est un décor : la souris passe au travers ; quand elle a un effet au survol, elle répond sur son tracé
