@@ -57,7 +57,8 @@ const { atelierOuvre, atelierMontage } = (() => {
         a.querySelector("p").textContent = t; const i = a.querySelector("i"); i.className = part == null ? "" : "part"; i.firstElementChild.style.width = Math.round((part || 0) * 100) + "%"; if (arret) a.querySelector("button").onclick = arret;
       },
       async meurt() {                 // le programme s'est arrêté net (mémoire pleine, défaut) : il ne répondra plus
-        if (S.mort || S.fini) return; S.mort = true; if (!S.ouvert) return;      // en démarrant, c'est « charge » qui le dit
+        if (S.mort || S.fini) return; S.mort = true; if (!S.ouvert) return;      // en démarrant, c'est « charge » qui s'en occupe
+        adoucis(S);
         S.attente(""); const v = q(".at-dial"); if (v) v.remove();
         const { r } = await question(S, { titre: `${P.nom} s'est arrêté`, corps: `<p>${genre === "retouche" ? "Ce qui n'était pas encore enregistré est perdu. L'original, lui, n'a pas bougé." : "Ce qui n'était pas encore gardé est perdu. Les vidéos d'origine, elles, n'ont pas bougé."}</p>`, boutons: [["", "Fermer"], ["rouvre", "Rouvrir", "fort"]] });
         const suite = S.reprise ? S.reprise() : [sources]; S.ferme(); if (r) atelierOuvre(genre, ...suite);
@@ -85,14 +86,21 @@ const { atelierOuvre, atelierMontage } = (() => {
   function rate(S, e, refait) {
     S.attente(""); question(S, { titre: `${S.prog.nom} ne démarre pas`, corps: `<p>${esc(raison(e))}</p>`, boutons: [["", "Fermer"], ["refait", "Réessayer", "fort"]] }).then(({ r }) => { if (r) refait(); else S.ferme(); });
   }
-  function charge(S, page, pret) {    // ouvre le programme dans son cadre, et attend qu'il soit prêt
+  /* Ils dessinent avec la carte graphique, par la voie la plus moderne (WebGPU) quand il y en a une. S'ils s'arrêtent, ils reprennent par l'autre (WebGL), et la gardent un mois. */
+  const DOUX = "mep-ateliers-doux", doux = S => { try { return Date.now() - (JSON.parse(localStorage.getItem(DOUX)) || {})[S.genre] < 30 * 864e5; } catch (e) { return false; } };
+  const adoucis = S => { try { localStorage.setItem(DOUX, JSON.stringify(Object.assign({}, JSON.parse(localStorage.getItem(DOUX)), { [S.genre]: Date.now() }))); } catch (e) {} };
+  async function charge(S, page, pret) {      // ouvre le programme dans son cadre, et attend qu'il soit prêt
+    const webgl = page + (page ? "&" : "?") + "webgl", d = doux(S);
+    try { await charge_(S, d ? webgl : page, pret); } catch (e) { if (!S.mort || S.fini || d) throw e; S.mort = false; adoucis(S); await charge_(S, webgl, pret); }
+  }
+  function charge_(S, page, pret) {
     return new Promise((ok, non) => {
       const t0 = Date.now(); let guet = 0;
-      S.cadre.addEventListener("load", () => { if (S.fini || !/\/ateliers\//.test(S.w().location.href)) return; branche(S); if (S.surCharge) S.surCharge(S.w()); });      // peut venir deux fois : FilmCraft se recharge s'il ne peut pas se servir de la carte graphique
+      S.cadre.onload = () => { if (S.fini || !/\/ateliers\//.test(S.w().location.href)) return; branche(S); if (S.surCharge) S.surCharge(S.w()); };      // peut venir deux fois : FilmCraft se recharge s'il ne peut pas se servir de la carte graphique
       S.cadre.src = new URL(`ateliers/${S.prog.dossier}/atelier.html${page}`, location.href).href;
       guet = setInterval(() => {
         if (S.fini) { clearInterval(guet); return; }
-        let p = ""; try { p = S.mort ? "Il s'est arrêté en s'ouvrant. Ce Mac ne sait peut-être pas le dessiner : fermer d'autres applis, puis réessayer." : pret(S.w()); } catch (e) { p = ""; }
+        let p = ""; try { p = S.mort ? "Il a besoin de la carte graphique, et n'arrive pas à s'en servir ici. Fermer d'autres applis, puis réessayer." : pret(S.w()); } catch (e) { p = ""; }
         if (p === true) { clearInterval(guet); ok(); } else if (typeof p === "string" && p) { clearInterval(guet); non(new Error(p)); }
         else if (Date.now() - t0 > 180000) { clearInterval(guet); non(new Error("Il met trop de temps à se charger : la connexion est peut-être coupée.")); }
       }, 120);
