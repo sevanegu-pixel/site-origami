@@ -449,12 +449,12 @@ function valFx(x, k) { const d = defFx(x.t)[2][k], v = x[k] == null || x[k] === 
 function hashTexte(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }
 function filtreChaine(c) {            // → { id, svg } : le filtre SVG de toute la chaîne, ou null
   const l = listeFx(c).filter(x => !x.cache); if (!l.length) return null;
-  let cur = "SourceGraphic", h = "", flou = false;
+  let cur = "SourceGraphic", h = "", flou = false, marge = 0;
   const rgb = f => ["R", "G", "B"].map(k => `<feFunc${k} ${f}/>`).join("");
   l.forEach((x, i) => {
     const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`;
     if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
-      if (x.doux && c.fxo !== "fond") h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`;
+      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`; }      // le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
       else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
     }
     else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
@@ -474,7 +474,10 @@ function filtreChaine(c) {            // → { id, svg } : le filtre SVG de tout
     cur = `s${i}`;
   });
   if (!h) return null;
-  const corps = `<filter id='ID'${flou ? " x='0' y='0' width='1' height='1'" : ""} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
+  /* « Bords fondus » : la zone par défaut du filtre (10 % autour de l'objet) coupait net le flou qui déborde (Sévane, 26.12, force au bout) ; elle
+     s'agrandit alors de tout le débord, en pixels, de chaque côté (100 000 px de large : la taille de l'objet n'est pas connue ici). */
+  const zone = marge ? ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou ? " x='0' y='0' width='1' height='1'" : "";
+  const corps = `<filter id='ID'${zone} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
   return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
 }
 function listeFiltres(c) {
