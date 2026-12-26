@@ -1132,6 +1132,84 @@ range();
   await new Promise(f => setTimeout(f, 400));
   verifie(JSON.stringify(store.pages) === pages30 && lit30("nav.nav-box a").includes("contact.html"), "tout remis : le plan et les menus sont ceux d'avant");
 }
+// 31. les lignes (cadre, prise, points, tremblé, sortes de trait), une image ronde, une mosaïque pendant qu'on la règle, un survol montré, une liste rangée à la souris.
+{
+  const P31 = JSON.stringify(P), sales31 = [...sales].sort().join(), n31 = pile.length, photo31 = choisirPhoto;
+  const clic31 = (x, y) => { const t = doc.elementFromPoint(x, y); ["mousedown", "mouseup", "click"].forEach(k => souris(k, x, y, t, { detail: 1 })); return t; };
+  const pointeur31 = (t, x, y, c) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === "pointerup" ? 0 : 1, pointerId: 1, isPrimary: true, pointerType: "mouse" }));
+  const fenetre31 = (t, x, y, n, c) => (c || window).dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: n || 0, view: window }));
+  try {
+    const photos31 = [...new Set([].map.call(doc.querySelectorAll("main img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 5);
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos31, photos31.map(() => null)) : suite(photos31[0], null);
+    choisit(null); win.scrollTo({ top: 0, behavior: "instant" });
+    // une ligne : son cadre suit sa courbe, elle s'attrape sur son tracé
+    NOUVEAUX.ligneCourbe();
+    const L31 = sel, data31 = () => ajoutDe(L31).data;
+    data31().pts[1][1] = -50; data31().pts[3][1] = 170; recadreLigne(L31); rendu(); valide();
+    const point31 = u => { const p = trouve(L31).querySelector("path[d]:not(.mep-prise)"), b = trouve(L31).getBoundingClientRect(), q = p.getPointAtLength(p.getTotalLength() * u); return [b.left + q.x / 100 * b.width, b.top + q.y / 100 * b.height]; };
+    const tour31 = () => { const b = trouve(L31).getBoundingClientRect(), q = Array.from({ length: 400 }, (_, i) => point31(i / 399)), x = q.map(z => z[0]), y = q.map(z => z[1]); return [Math.min(...x) - b.left, Math.min(...y) - b.top, Math.max(...x) - b.right, Math.max(...y) - b.bottom].map(v => +v.toFixed(1)); };
+    verifie(tour31().every(v => Math.abs(v) <= 1), "le cadre d'une ligne suit sa courbe (" + tour31() + ")");
+    const [x31, y31] = point31(0.37), dessus31 = doc.elementFromPoint(x31, y31), vide31 = (() => { const b = trouve(L31).getBoundingClientRect(); return doc.elementFromPoint(b.left + 3, b.top + 3); })();
+    verifie(dessus31 && dessus31.classList.contains("mep-prise") && !(vide31 && trouve(L31).contains(vide31)), "elle s'attrape sur son tracé, pas dans le vide de son cadre (" + (dessus31 && dessus31.tagName) + ", " + (vide31 && vide31.tagName) + ")");
+    const n0 = data31().pts.length; clic31(x31, y31);
+    verifie(sel === L31 && data31().pts.length === n0 + 1, "un clic sur la ligne choisie y pose un point (" + n0 + " puis " + data31().pts.length + ")");
+    calqueAJour();
+    const f31 = frame.getBoundingClientRect(), X31 = f31.left + x31 * zoom, Y31 = f31.top + y31 * zoom, poignee31 = () => [...document.querySelectorAll("#calque .point:not(.futur)")].find(e => { const b = e.getBoundingClientRect(); return Math.hypot(b.left + b.width / 2 - X31, b.top + b.height / 2 - Y31) < 6; });
+    verifie(!!poignee31(), "ce point a sa poignée jaune là où l'on a cliqué");
+    fenetre31("mousedown", X31, Y31, 1, poignee31()); fenetre31("mouseup", X31, Y31, 1); calqueAJour();
+    fenetre31("mousedown", X31, Y31, 2, poignee31()); fenetre31("mouseup", X31, Y31, 2);
+    verifie(data31().pts.length === n0, "un double-clic dessus le retire (" + data31().pts.length + ")");
+    ecrire("a.tremble", 5); rendu();
+    const d31 = trouve(L31).querySelector("path[d]:not(.mep-prise)").getAttribute("d");
+    verifie(/C/.test(d31) && !/L/.test(d31), "tremblée, la ligne garde ses arrondis (" + d31.slice(0, 40) + ")");
+    ecrire("a.tremble", undefined); ecrire("a.trait", "points"); rendu(); valide();
+    const t31 = win.getComputedStyle(trouve(L31).querySelector("path[d]:not(.mep-prise)"));
+    verifie(/^0\.01\d*(px)?,? /.test(t31.strokeDasharray) && t31.strokeLinecap === "round", "« Points ronds » : de vrais points (" + t31.strokeDasharray + ", bouts " + t31.strokeLinecap + ")");
+    // une image ronde
+    NOUVEAUX.imageRonde();
+    const i31 = trouve(sel), b31 = i31.getBoundingClientRect(), c31 = win.getComputedStyle(i31);
+    verifie(c31.borderTopLeftRadius === "50%" && c31.overflowX === "hidden" && i31.contains(doc.elementFromPoint(b31.left + b31.width / 2, b31.top + b31.height / 2)) && !i31.contains(doc.elementFromPoint(b31.left + 5, b31.top + 5)), "une image ronde : ses coins sont vides (" + c31.borderTopLeftRadius + ", " + c31.overflowX + ")");
+    verifie((panneau.querySelector('[data-act="formeImage"].on') || { dataset: {} }).dataset.v === "ronde", "ses réglages le disent : « Ronde »");
+    panneau.querySelector('[data-act="formeImage"][data-v="arrondie"]').click();
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "24px" && panneau.querySelector('.grp[data-g="image"] input[data-k="c.rayon"]'), "« Coins arrondis », avec son réglage juste dessous");
+    // une mosaïque : ses images restent là, à chaque cran d'un curseur
+    NOUVEAUX.galerie(); ajout().data.mode = "mosaique"; rendu(); valide(); peint();
+    const G31 = sel, imgs31 = () => [...trouve(G31).querySelectorAll("img")];
+    trouve(G31).scrollIntoView({ block: "center", behavior: "instant" });
+    await attends(() => imgs31().length === photos31.length && imgs31().every(i => i.complete && i.naturalWidth && i.offsetHeight > 20), "les images de la mosaïque");
+    const avant31 = imgs31(); let pire31 = Infinity, refaites31 = 0;
+    const voit31 = () => { const l = imgs31(); pire31 = Math.min(pire31, ...l.map(i => i.offsetHeight)); refaites31 += l.filter(i => !avant31.includes(i)).length; };
+    for (const [k, v] of [["a.cols", 4], ["a.cols", 2], ["a.gap", 20], ["a.gap", 3], ["a.rayon", 12], ["a.cols", 3]]) { pose(k, v); voit31(); await new Promise(f => setTimeout(f, 30)); voit31(); }
+    verifie(pire31 > 10 && !refaites31, "une mosaïque qu'on règle : aucune image ne se ferme ni n'est refaite (la plus basse : " + pire31 + " px, " + refaites31 + " refaites)");
+    calqueAJour();
+    const e31 = document.querySelector("#calque .boite .poignee.e"), h31 = e31.getBoundingClientRect(), w31 = trouve(G31).offsetWidth; pire31 = Infinity;
+    fenetre31("mousedown", h31.left + 3, h31.top + 3, 1, e31);
+    for (let i = 1; i <= 8; i++) { fenetre31("mousemove", h31.left + 3 - i * 12, h31.top + 3); voit31(); if (i % 3 === 0) await new Promise(f => setTimeout(f, 20)); }
+    fenetre31("mouseup", h31.left - 93, h31.top + 3);
+    verifie(trouve(G31).offsetWidth < w31 - 40 && pire31 > 10 && !refaites31, "sa poignée de droite : elle rétrécit, ses images restent (" + w31 + " puis " + trouve(G31).offsetWidth + " px, la plus basse : " + pire31 + ")");
+    // sa liste d'images, rangée à la souris
+    const lignes31 = () => [...panneau.querySelectorAll('[data-liste="items"]>.item>.tete')], ordre31 = () => ajout().data.items.map(x => x.src).join();
+    choisit(trouve(G31)); panneau.querySelector('.rubriques [data-rub="contenu"]') && panneau.querySelector('.rubriques [data-rub="contenu"]').click();
+    const o31 = ajout().data.items.map(x => x.src), l31 = lignes31().map(e => e.getBoundingClientRect());
+    pointeur31("pointerdown", l31[0].left + 8, l31[0].top + 10, lignes31()[0]);
+    [[0, 8], [0, 20]].forEach(([, y]) => pointeur31("pointermove", l31[0].left + 8, l31[0].top + 10 + y, document.body)); pointeur31("pointermove", l31[1].left + 8, l31[1].bottom - 4, document.body);
+    const vol31 = !!document.querySelector(".item-vol") && !!document.querySelector(".item-trait"); pointeur31("pointerup", l31[1].left + 8, l31[1].bottom - 4, document.body);
+    verifie(vol31 && ordre31() === [o31[1], o31[0], ...o31.slice(2)].join() && !document.querySelector(".item-vol,.item-trait"), "la première image glissée sous la deuxième, dans la liste du volet");
+    // le survol, montré pendant qu'on édite
+    NOUVEAUX.bouton(); ecrire("c.sv.bg", "#12ab34"); rendu(); valide(); peint();
+    const fond31 = () => win.getComputedStyle(trouve(sel)).backgroundColor, f0 = fond31(), bouton31 = () => panneau.querySelector('.grp[data-g="survol"] [data-act="montreSurvol"]');
+    bouton31().click(); await new Promise(f => setTimeout(f, 1350)); const f1 = fond31(); calqueAJour();
+    verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole") && !document.querySelector("#calque .poignee"), "« Montrer le survol » : le bouton a son allure de survol (" + f0 + " puis " + f1 + ")");
+    bouton31().click(); await new Promise(f => setTimeout(f, 1350));
+    verifie(fond31() === f0 && !doc.getElementById("mep-survol") && !doc.querySelector("[data-mep-survol]"), "« Cacher le survol » : il n'en reste rien");
+    bilan.lignes = "cadre, prise, points, tremblé, pointillés ; mosaïque : la plus basse image à " + pire31 + " px";
+  } finally {
+    choisirPhoto = photo31; cacheSurvol(); choisit(null);
+    while (pile.length > n31) recule(pile, avenir);
+    choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P31 && [...sales].sort().join() === sales31, "tout annulé : la page est comme avant");
+}
 // 40. PhotoCraft et FilmCraft : les boutons de « Fichiers », la grande fenêtre. Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
 {
   choisit(null);
