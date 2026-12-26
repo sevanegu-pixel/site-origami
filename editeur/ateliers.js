@@ -84,7 +84,7 @@ const { atelierOuvre, atelierMontage } = (() => {
     return S;
   }
   function rate(S, e, refait) {
-    S.attente(""); question(S, { titre: `${S.prog.nom} ne démarre pas`, corps: `<p>${esc(raison(e))}</p>`, boutons: [["", "Fermer"], ["refait", "Réessayer", "fort"]] }).then(({ r }) => { if (r) refait(); else S.ferme(); });
+    S.attente(""); S.cadre.style.visibility = "hidden"; question(S, { titre: `${S.prog.nom} ne démarre pas`, corps: `<p>${esc(raison(e))}</p>`, boutons: [["", "Fermer"], ["refait", "Réessayer", "fort"]] }).then(({ r }) => { if (r) refait(); else S.ferme(); });
   }
   /* Ils dessinent avec la carte graphique, par la voie la plus moderne (WebGPU) quand il y en a une. S'ils s'arrêtent, ils reprennent par l'autre (WebGL), et la gardent un mois. */
   const DOUX = "mep-ateliers-doux", doux = S => { try { return Date.now() - (JSON.parse(localStorage.getItem(DOUX)) || {})[S.genre] < 30 * 864e5; } catch (e) { return false; } };
