@@ -1571,7 +1571,7 @@ range();
     verifie(+curseur59("c.rayon").max === 200, "case vidée : le curseur reprend sa longueur");
     met59(case59("c.rayons.0"), 700);
     verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "700px", "un coin seul, à 700 px");
-    verifie(+curseur59("c.op").max === 1 && !curseur59("c.op").dataset.libre, "l'opacité garde ses bornes");
+    verifie(+curseur59("c.op").max === 1 && !curseur59("c.op").dataset.etend, "l'opacité garde ses bornes");
   } finally { choisit(null); while (pile.length > n59) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P59, "curseurs : tout annulé, la page est comme avant");
 }

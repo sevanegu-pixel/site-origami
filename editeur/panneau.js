@@ -72,14 +72,14 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
 function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
 const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
 const AIDE_CASE = ' title="Glisser vers le haut ou le bas : la valeur monte ou descend (⇧ : plus vite, ⌥ : plus finement). Double-clic : valeur de départ."';
-/* Un curseur en pixels n'est qu'un point de départ (data-libre) : la case accepte plus, et le curseur s'allonge dès que la valeur arrive au bout.
+/* Un curseur en pixels n'est qu'un point de départ (data-etend) : la case accepte plus, et le curseur s'allonge dès que la valeur arrive au bout.
    Les pourcentages, les angles, les durées gardent leurs bornes. */
 function etendCurseur(i, v) {          // i : le curseur ; v : la valeur du réglage
-  if (!i.dataset.libre) return;
-  const [a, b] = i.dataset.libre.split(",").map(Number), plus = x => { const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.ceil(x * 1.5 / p) * p; };
+  if (!i.dataset.etend) return;
+  const [a, b] = i.dataset.etend.split(",").map(Number), plus = x => { const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.ceil(x * 1.5 / p) * p; };
   i.max = v >= b ? plus(v) : b; if (a < 0) i.min = v <= a ? -plus(-v) : a;
 }
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-libre="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;

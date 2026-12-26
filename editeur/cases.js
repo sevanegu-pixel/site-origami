@@ -31,7 +31,7 @@
     let min = nombre(i.min), max = nombre(i.max), px = 2;
     if (c) {
       const a = nombre(c.min), b = nombre(c.max);
-      const libre = !!c.dataset.libre;      // un réglage en pixels : son curseur s'allonge, il ne borne pas (etendCurseur, panneau.js)
+      const libre = !!c.dataset.etend;      // un réglage en pixels : son curseur s'allonge, il ne borne pas (etendCurseur, panneau.js)
       if (min == null && a != null && !(libre && a < 0)) min = Math.min(a, v);
       if (max == null && b != null && !libre) max = Math.max(b, v);
       if (a != null && b != null && b > a) px = Math.max(2, Math.min(8, 240 / ((b - a) / pas)));      // tout le curseur tient dans 240 px de chemin au moins
