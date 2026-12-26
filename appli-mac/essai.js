@@ -1759,6 +1759,29 @@ range();
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n62) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P62, "séparateur : tout annulé, la page est comme avant");
 }
+// 64. les boîtes conteneurs : ce qu'on y ajoute y reste, la suit et s'y coupe ; entrer, sortir, encadrer, défaire ; dans une boîte tournée, comme sur téléphone et tablette
+{
+  choisit(null); range(); const P64 = JSON.stringify(P), n64 = pile.length, dort64 = ms => new Promise(f => setTimeout(f, ms)), vue64 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort64(350); };
+  const r64 = s => { const r = rectPage(trouve(s)); return [r.l, r.t, r.r, r.b]; }, ici64 = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= (t || 1.5)), dans64 = (s, B) => { const p = placeEnBoite(trouve(s)), b = trouve(B); return boiteDe(s) === B && p.l >= -1.5 && p.r <= b.clientWidth + 1.5 && p.t >= -1.5 && p.b <= b.clientHeight + 1.5; };
+  try {
+    ajouteSection(); const S = sel; P.el[S].d.h = 900; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
+    choisit(null); NOUVEAUX.boiteFond(); const B = sel; Object.assign(geoDe(B, true), { x: -400, y: 60, w: 520, h: 340 }); rendu(); NOUVEAUX.titre(); const T = sel; choisit(trouve(B)); NOUVEAUX.bouton(); const L = sel; valide(); peint();
+    verifie(dans64(T, B) && dans64(L, B) && trouve(T).parentElement === trouve(B), "boîte choisie : ce qu'on ajoute y entre, à sa taille");
+    const c64 = win.getComputedStyle(trouve(B)); verifie(/hidden|clip/.test(c64.overflowX) && c64.backgroundColor === "rgb(151, 129, 255)", "la boîte a son fond, et coupe ce qui dépasse (" + c64.overflowX + ")");
+    choisit(trouve(B)); peint(); verifie(!!panneau.querySelector('.grp[data-g="boite"]') && panneau.querySelectorAll("[data-enboite]").length === 2, "le volet dit ce que contient la boîte");
+    let a = r64(T); Object.assign(geoDe(B, true), { x: -340, y: 100 }); rendu(); verifie(ici64(r64(T), [a[0] + 60, a[1] + 40, a[2] + 60, a[3] + 40]), "la boîte déplacée emmène son contenu");
+    Object.assign(geoDe(B, true), { rot: 25, sc: 1.1 }); rendu(); valide(); a = r64(T); const p64 = repere(trouve(T)); verifie(Math.abs(p64.ang * 180 / Math.PI - 25) < 0.2, "boîte tournée : le cadre d'un objet dedans tourne avec elle");
+    changeBoite([T], null); const dehors = r64(T), hors = !boiteDe(T); changeBoite([T], B); verifie(hors && ici64(dehors, a, 2) && ici64(r64(T), a, 2) && boiteDe(T) === B, "sortir de la boîte tournée, y rentrer : l'objet ne bouge pas à l'écran");
+    ["rot", "sc"].forEach(k => { delete geoDe(B, true)[k]; }); rendu(); valide();
+    await vue64("m"); verifie(dans64(T, B) && dans64(L, B), "sur téléphone, il est dans sa boîte"); await vue64("t"); verifie(dans64(T, B) && dans64(L, B), "sur tablette aussi"); await vue64("d");
+    choisit(null); NOUVEAUX.texte(); const X = sel; Object.assign(geoDe(X, true), { x: 60, y: 560, rot: 8, acc: "c" }); delete geoDe(X, true).accy; choisit(null); NOUVEAUX.titre(); const Y = sel; Object.assign(geoDe(Y, true), { x: 40, y: 640, acc: "c" }); delete geoDe(Y, true).accy; rendu(); accroches([X, Y]); rendu(); valide();
+    const deux = [r64(X), r64(Y)]; sels = [X, Y]; sel = Y; encadre(); const E = sel; verifie(estBoite(E) && boiteDe(X) === E && boiteDe(Y) === E && ici64(r64(X), deux[0], 2) && ici64(r64(Y), deux[1], 2), "« Mettre dans une boîte » : une boîte autour, rien ne bouge");
+    defaitBoite(); verifie(!P.aj.some(x => cleAjout(x) === E) && !boiteDe(X) && ici64(r64(X), deux[0], 2) && ici64(r64(Y), deux[1], 2), "« Défaire la boîte » : elle disparaît, eux restent");
+    const n = P.aj.length; choisit(trouve(B)); dupliquer(); const C = sel; verifie(P.aj.length === n + 3 && enfantsBoite(C).length === 2, "dupliquer la boîte copie son contenu"); supprimer(); verifie(P.aj.length === n, "la supprimer retire son contenu");
+    choisit(trouve(T)); peint(); const i64 = lignes.indexOf(trouve(T)), g64 = volet.querySelector(`.lg[data-i="${i64}"]`); verifie(!!g64 && lignes.indexOf(trouve(B)) < i64, "dans les calques, il est rangé sous sa boîte");
+  } finally { await vue64("d"); choisit(null); while (pile.length > n64) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P64, "boîtes : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
