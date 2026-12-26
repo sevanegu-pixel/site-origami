@@ -199,7 +199,7 @@ def dictionnaire(noms):
     for table, sac in ((FR, f), (EN, e)):
         for k, (t, l) in table.items():
             if ":" not in t:
-                for y in {t, *l}:
+                for y in dict.fromkeys([t, *l]):
                     if nu(y):
                         sac[nu(y)].add(k)
                         if table is FR and nu(y) != y.lower():
@@ -219,7 +219,7 @@ def dictionnaire(noms):
             for en, poids in list(mots.get(s, {}).items()):
                 if mots[k].get(en, 0) < poids * .95:
                     mots[k][en] = round(poids * .95, 2)
-    return {k: sorted(v.items(), key=lambda x: -x[1])[:9] for k, v in sorted(mots.items())}, {k: v for k, v in sorted(ecrits.items()) if k in mots}, sourds
+    return {k: sorted(v.items(), key=lambda x: (-x[1], x[0]))[:9] for k, v in sorted(mots.items())}, {k: v for k, v in sorted(ecrits.items()) if k in mots}, sourds
 
 
 def main():
