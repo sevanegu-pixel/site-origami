@@ -174,7 +174,8 @@ const Polices = (() => {
 
   /* ---------- donner une police ---------- */
   const sert = n => { const m = `\\"${n}\\"`; return [P.el, P.aj].concat(Object.keys(store.pages).filter(k => k.startsWith(version + "/") && k !== `${version}/${page}`).map(k => [store.pages[k].el, store.pages[k].aj])).some(x => JSON.stringify(x || null).includes(m)) || JSON.stringify((themeSite() || {}).textes || null).includes(m); };
-  const cible = () => {               // à quoi va la police qu'on clique
+  const cible = () => {               // à quoi va la police qu'on clique ; pour : ce pour quoi on a ouvert la fenêtre, un style du thème (son id) ou un réglage à part ({ nom, actuelle, met, hors })
+    if (pour && pour.met) return pour;
     if (pour) { const s = themeCourant().textes.find(x => x.id === pour); if (s) return { nom: `le style « ${s.nom || s.id} » du thème`, actuelle: s.font, met: f => changeTheme(th => { th.textes.find(x => x.id === pour).font = f; }) }; pour = null; }
     if (doc && !jadis && mode === "edit" && sel && panneau.querySelector('[data-k="c.font"]')) return { nom: sels.length > 1 ? `les ${sels.length} objets choisis` : `« ${(P.el[sel] || {}).alias || nomDe(trouve(sel))} »`, actuelle: lire("c.font"), met: f => { ecrire("c.font", f); rendu(); valide(); } };
     return null;
@@ -183,7 +184,8 @@ const Polices = (() => {
   function entree(n) { const m = miennes().find(x => x.n === n); return m ? { n, f: m.f } : { n }; }
   function donne(n) {
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour changer une police."); return; }
-    const c = cible(), avant = essayee, la = policesSite().some(p => p.n === n) || dansPage(n);
+    const c = cible(); if (c && c.hors) { c.met(`"${n}"`); liste(); return; }      // hors du site (l'icône, qui n'en garde que le dessin) : le site n'a pas à la porter
+    const avant = essayee, la = policesSite().some(p => p.n === n) || dansPage(n);
     if (c) c.met(`"${n}"`);
     const retire = avant && avant !== n && !sert(avant) ? avant : "";
     if (!la || retire) policeSite(l => { if (retire) { const i = l.findIndex(p => p.n === retire); if (i >= 0) l.splice(i, 1); } if (!la) l.push(entree(n)); });
@@ -199,7 +201,7 @@ const Polices = (() => {
 
   /* ---------- la fenêtre ---------- */
   async function fenetre(o) {
-    finTexte(); pour = (o && o.style) || null;
+    finTexte(); pour = (o && (o.cible || o.style)) || null;
     if (o && o.vue != null) vue = o.vue;
     const r = await window.ATELIER_FENETRE("polices", "Polices", 400, 640);
     if (!r) return;
@@ -208,7 +210,7 @@ const Polices = (() => {
       r.addEventListener("atelier-ferme", () => { if (R === r) { R = null; pour = null; essayee = ""; if (oeil) oeil.disconnect(); } }, { once: true });
     }
     await charge(); if (D && !communes.length) communes = await lisCommunes().catch(() => []); if (R !== r) return;
-    peintTout(); lisOrphelines();
+    suivie = etatChoix(); peintTout(); lisOrphelines();
   }
   function peintTout() {
     R.innerHTML = `<div class="pol-haut"><input type="search" data-cherche placeholder="Chercher une police…" value="${esc(mots)}"><div class="pol-fam">${FAMILLES.map(x => `<button data-fam="${x[0]}"${x[0] === vue ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div>
@@ -217,7 +219,7 @@ const Polices = (() => {
     liste(); bas();
   }
   function bas() { const m = R && R.querySelector("[data-mot]"); if (!m) return; m.textContent = occupe || "Fichiers .ttf, .otf, .woff, .woff2. " + (D ? "Une fois ajoutées, elles se retrouvent dans tous tes sites. " : "") + "À vérifier : leur licence doit permettre un usage sur un site."; R.querySelector("[data-ajoute]").disabled = !!occupe; }
-  function apercu() { if (phrase.trim()) return phrase.trim(); const e = !pour && sel && trouve(sel), t = e && panneau.querySelector('[data-k="c.font"]') ? e.textContent.replace(/\s+/g, " ").trim() : ""; return t && t.length < 200 ? t.slice(0, 42) : "Compagnie Origami"; }
+  function apercu() { if (phrase.trim()) return phrase.trim(); if (pour && pour.texte) return pour.texte; const e = !pour && sel && trouve(sel), t = e && panneau.querySelector('[data-k="c.font"]') ? e.textContent.replace(/\s+/g, " ").trim() : ""; return t && t.length < 200 ? t.slice(0, 42) : "Compagnie Origami"; }
   function liste() {
     const L = R && R.querySelector(".pol-liste"); if (!L || !cat) return;
     const c = cible(), actuelle = c && c.actuelle ? String(c.actuelle).split(",")[0].replace(/["']/g, "").trim() : "", site_ = policesSite(), noms = new Set(site_.map(p => p.n)), mie = miennes(), nmie = new Set(mie.map(p => p.n));
@@ -237,8 +239,16 @@ const Polices = (() => {
   function amene(d, n, mie) {
     const x = mie.find(p => p.n === n), vues = d.__polices = d.__polices || {}, v = x ? facesPolice(x, voir) : auCatalogue(n) ? absolue(`polices/${dossierPolice(n)}/police.css`) : "";
     if (!v || vues[n] === v) return; vues[n] = v;
-    const e = d.createElement(x ? "style" : "link"); if (x) e.textContent = v; else { e.rel = "stylesheet"; e.href = v; } e.setAttribute("data-police-vue", ""); d.head.appendChild(e);
+    const e = d.createElement(x ? "style" : "link"); if (x) e.textContent = v; else { e.rel = "stylesheet"; e.href = v; } e.setAttribute("data-police-vue", n); d.head.appendChild(e);
   }
+  async function montre(n, style, texte) {      // la police n est là, prête à dessiner ce texte dans l'appli (un canevas ne l'attendrait pas)
+    await charge(); if (D && !communes.length) communes = await lisCommunes().catch(() => []);
+    amene(document, n, miennes());
+    const e = [...document.querySelectorAll("link[data-police-vue]")].find(x => x.getAttribute("data-police-vue") === n);
+    if (e && !e.__la) await new Promise(ok => { const fin = () => { e.__la = true; ok(); }; if (e.sheet) return fin(); e.addEventListener("load", fin); e.addEventListener("error", fin); setTimeout(ok, 6000); });
+    await document.fonts.load(`${style} 40px "${n}"`, texte || undefined).catch(() => {});
+  }
+  function quitte(c) { if (pour === c) { pour = null; liste(); } }      // le réglage pour lequel on l'avait ouverte n'est plus à l'écran
   function branche(r) {
     r.addEventListener("input", ev => { const i = ev.target; if (i.matches("[data-cherche]")) { mots = i.value; liste(); } else if (i.matches("[data-phrase]")) { phrase = i.value; const t = apercu(); r.querySelectorAll(".pol-l b").forEach(b => { b.textContent = t; }); } });
     r.addEventListener("change", ev => { if (ev.target.type === "file") { const l = [...ev.target.files]; ev.target.value = ""; ajoute(l); } });
@@ -257,16 +267,17 @@ const Polices = (() => {
     r.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.target.matches("input")) { ev.preventDefault(); if (ev.shiftKey) recule(avenir, pile); else recule(pile, avenir); } });
   }
   let suivie = "";
+  const policeChoisie = () => sel && String(((P.el[sel] || {}).c || {}).font || "").replace(/^"([^"]+)"$/, "$1"), etatChoix = () => sels.join() + "|" + policeChoisie() + "|" + version;
   function suit() {                   // à chaque dessin du volet : la fenêtre suit l'objet choisi, et une police du logiciel que porte un texte (collé d'ailleurs, revenu par « Annuler ») est bien dans le site
     if (!cat || jadis) return;
-    const n = sel && String(((P.el[sel] || {}).c || {}).font || "").replace(/^"([^"]+)"$/, "$1");
+    const n = policeChoisie();
     if (n && auCatalogue(n) && !policesSite().some(p => p.n === n) && !dansPage(n)) policeSite(l => l.push({ n }));
     if (!R) return;
-    const s = sels.join() + "|" + n + "|" + version; if (s === suivie) return; suivie = s;
+    const s = etatChoix(); if (s === suivie) return; suivie = s;
     if (sel && pour) pour = null;
     liste();
   }
-  return { charge, poseTout, fenetre, suit, ajoute, partage, rapatrie, lisPolice, devine, miennes, catalogue: () => cat };
+  return { charge, poseTout, fenetre, suit, ajoute, partage, rapatrie, lisPolice, devine, miennes, montre, dans: (d, n) => amene(d, n, miennes()), quitte, catalogue: () => cat };
 })();
 function posePolices() {              // les polices du site arrivent dans la page ouverte et dans l'appli (sur le site, c'est mep.py qui les pose)
   if (Polices.catalogue()) Polices.poseTout(); else Polices.charge().then(Polices.poseTout);

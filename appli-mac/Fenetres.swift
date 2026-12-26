@@ -201,7 +201,9 @@ enum Pages {
     static let installation = style + """
     <div><h1>Première ouverture</h1><p>Origami Atelier copie sur ton ordinateur le logiciel, ses polices et ton site. Ensuite, tout marche sans connexion.</p>
     <div class="r"><i></i></div><p id="q">Lecture de la liste des fichiers…</p></div>
-    <script>function avance(f,t){document.querySelector('.r i').style.width=(t?f/t*100:0)+'%';document.getElementById('q').textContent=f>=t?'Encore un instant…':Math.round(f/1e6)+' Mo sur '+Math.round(t/1e6)}</script>
+    <script>var h=0;
+    function patiente(s){clearInterval(h);function voir(){document.getElementById('q').textContent=s>0?'Le site en ligne demande une petite pause. La copie reprend toute seule dans '+s+' s…':'La copie reprend…';if(s--<=0)clearInterval(h)}h=setInterval(voir,1000);voir()}
+    function avance(f,t){clearInterval(h);document.querySelector('.r i').style.width=(t?f/t*100:0)+'%';document.getElementById('q').textContent=f>=t?'Encore un instant…':Math.round(f/1e6)+' Mo sur '+Math.round(t/1e6)}</script>
     """
     static func souci(_ t: String) -> String {
         let s = t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")

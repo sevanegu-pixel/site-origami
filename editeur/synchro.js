@@ -63,7 +63,7 @@ const synchro = (() => {
 
   /* ---------- enregistrer ici ---------- */
   async function enregistre() {
-    await Polices.rapatrie().catch(e => console.warn(e));      // une police venue d'un autre site : ses fichiers d'abord
+    await avantSortie().catch(e => console.warn(e));      // les fichiers que le site attend (son icône, une police venue d'un autre site) : d'abord
     const cles = [...sales], pris = {}; cles.forEach(k => { pris[k] = JSON.stringify(store.pages[k] || null); });
     const msg = "Mise en page : " + cles.join(", ") + noteReprise();
     try {

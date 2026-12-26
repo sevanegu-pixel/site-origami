@@ -13,7 +13,7 @@ import importlib.util, os, shutil, sys, tempfile
 
 from content import SITE, REDIRECTS
 import mep
-mep.ADRESSE = SITE["url"]    # pour l'image de partage des pages réglées dans l'éditeur
+mep.ADRESSE, mep.MAIL = SITE["url"], SITE["email"]    # pour l'image de partage des pages réglées dans l'éditeur ; l'adresse de contact que les gabarits écrivent
 
 # (dossier, nom affiché)
 VERSIONS = [
@@ -89,10 +89,9 @@ def build_version(name, brutes):
             os.remove(fp)
 
 
-FORMS_JS = mep.formulaires(SITE["email"])
 NOINDEX, MEDIAS = mep.INVISIBLE, mep.MEDIAS
 # Ce que ce site a de particulier quand il devient le vrai site (mep.a_la_racine). L'appli Mac s'en sert aussi, pour le refabriquer sans connexion (site.json).
-FABRIQUE = {"mail": SITE["email"], "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS,
+FABRIQUE = {"mail": SITE["email"], "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS, "court": True,
             "domaines": ["compagnieorigami.com", "cie-origami.com", "sevanegu-pixel.github.io"]}
 
 
@@ -114,6 +113,7 @@ def build_apercu(out):
     global DIST
     DIST = out
     os.makedirs(out)
+    formulaires = mep.formulaires(mep.reglages_site(mep.charge(), FABRIQUE)["mail"])
     with tempfile.TemporaryDirectory() as brutes:
         dossiers = []
         for name, _ in VERSIONS:
@@ -121,7 +121,7 @@ def build_apercu(out):
 
             def fix(s, f):
                 if f.endswith(".html"):      # l'ouverture se joue une fois par visite et par version
-                    s = s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1).replace('"origami-vu"', f'"origami-vu-{name}"')
+                    s = s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", formulaires + "</body>", 1).replace('"origami-vu"', f'"origami-vu-{name}"')
                 return s
             for d in (os.path.join(out, name), os.path.join(brutes, name)):
                 edit(d, fix)
@@ -133,7 +133,7 @@ def build_apercu(out):
         shutil.copytree(brutes, os.path.join(out, "editeur", "brut"))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
-    mep.modele_neuf(out, lambda s: s.replace(FORMS_JS, ""))
+    mep.modele_neuf(out, lambda s: s.replace(formulaires, ""))
     mep.inventaire(out, SITE["name"])      # en dernier : la liste de tout ce qui précède
 
 
@@ -149,7 +149,8 @@ def build_public(out, base="/"):
     mep.cree_pages(out, PUBLIC, coques=False)
     mep.pose_dossier(out, PUBLIC)
     mep.retire_pages(out, PUBLIC)
-    edit(out, lambda s, f: mep.a_la_racine(s, f, FABRIQUE, base))
+    r = mep.renvois(out, mep.reglages_site(mep.charge(), FABRIQUE))
+    edit(out, lambda s, f: mep.a_la_racine(s, f, r, base))
     if not REFERENCE:
         os.remove(os.path.join(out, "sitemap.xml"))
         with open(os.path.join(out, "robots.txt"), "w") as f:

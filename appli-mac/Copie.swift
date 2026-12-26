@@ -22,14 +22,48 @@ final class Boite<T> {
     init(_ v: T) { self.v = v }
 }
 
+/// L'hébergeur demande de ralentir (429), ou se dit débordé (503) : ce n'est pas une panne, il faut redemander un peu plus tard.
+struct Ralentir: LocalizedError {
+    let code: Int, nom: String, secondes: Double?      // secondes : quand il dit lui-même combien attendre (Retry-After)
+    var errorDescription: String? { "le site en ligne demande d'attendre (réponse \(code) pour \(nom))" }
+    init(_ r: HTTPURLResponse, _ nom: String) {
+        code = r.statusCode; self.nom = nom
+        let dit = (r.value(forHTTPHeaderField: "Retry-After") ?? "").trimmingCharacters(in: .whitespaces)
+        if let s = Double(dit) { secondes = s; return }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "GMT"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        secondes = f.date(from: dit)?.timeIntervalSinceNow
+    }
+}
+
+/// La pause commune à toutes les demandes d'une copie : dès que l'hébergeur demande de ralentir, plus aucune ne part avant la fin de la pause.
+/// Chaque nouveau refus la rallonge (5, 10, 20, 40, puis 60 secondes) ; cent fichiers arrivés d'affilée la remettent au plus court.
+final class Pause {
+    static let auPlus: Double = 1200      // en tout, pour une copie : au-delà, on renonce, et ce qui est arrivé reste pour la prochaine fois
+    private let verrou = NSLock()
+    private var fin = Date.distantPast, paliers = 0, suite = 0, total = 0.0
+    func reste() -> Double { verrou.lock(); defer { verrou.unlock() }; return fin.timeIntervalSinceNow }
+    func arrive() { verrou.lock(); suite += 1; if suite >= 100 { paliers = 0 }; verrou.unlock() }
+    /// Rend la durée de la pause qui commence, 0 si une autre demande l'a déjà commencée, nil s'il est temps de renoncer.
+    func demande(_ r: Ralentir) -> Double? {
+        verrou.lock(); defer { verrou.unlock() }
+        if fin.timeIntervalSinceNow > 0 { return 0 }
+        suite = 0; paliers += 1
+        let d = max(min(5 * pow(2, Double(paliers - 1)), 60), min(max(r.secondes ?? 0, 0), 300))
+        if total + d > Pause.auPlus { return nil }
+        total += d; fin = Date().addingTimeInterval(d)
+        return d
+    }
+}
+
 final class Copie {
     static let enLigne = URL(string: "https://sevanegu-pixel.github.io/site-origami/apercu/")!
     static var source: URL { Lieux.env["ATELIER_SOURCE"].flatMap { URL(string: $0) } ?? enLigne }
 
     private var base = Copie.source
+    var patiente: ((Double) -> Void)?      // une pause commence : combien de secondes
     private let seance: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.httpMaximumConnectionsPerHost = 8
+        c.httpMaximumConnectionsPerHost = 6
         c.timeoutIntervalForRequest = 40
         c.timeoutIntervalForResource = 900
         return URLSession(configuration: c)
@@ -42,8 +76,10 @@ final class Copie {
         let r = Boite<Result<(Data, URL), Error>>(.failure(Souci("pas de réponse")))
         let fini = DispatchSemaphore(value: 0)
         seance.dataTask(with: URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 40)) { d, rep, e in
-            let code = (rep as? HTTPURLResponse)?.statusCode ?? 0
-            if let e = e { r.v = .failure(e) } else if code == 200, let d = d { r.v = .success((d, rep?.url ?? u)) } else { r.v = .failure(Souci("réponse \(code) pour \(u.lastPathComponent)")) }
+            let h = rep as? HTTPURLResponse, code = h?.statusCode ?? 0
+            if let e = e { r.v = .failure(e) } else if code == 200, let d = d { r.v = .success((d, rep?.url ?? u)) }
+            else if let h = h, code == 429 || code == 503 { r.v = .failure(Ralentir(h, u.lastPathComponent)) }
+            else { r.v = .failure(Souci("réponse \(code) pour \(u.lastPathComponent)")) }
             fini.signal()
         }.resume()
         fini.wait()
@@ -53,7 +89,15 @@ final class Copie {
     private func inventaire() throws -> Inventaire {
         var u = URLComponents(url: Copie.source.appendingPathComponent("copie.json"), resolvingAgainstBaseURL: false)!
         if !Copie.source.isFileURL { u.query = "t=\(Int(Date().timeIntervalSince1970))" }
-        let (d, la) = try recupere(u.url!)
+        let pause = Pause()
+        var recu: (Data, URL)?
+        while recu == nil {
+            do { recu = try recupere(u.url!) } catch let r as Ralentir {
+                guard let s = pause.demande(r), s < 120 else { throw r }
+                patiente?(s); Thread.sleep(forTimeInterval: s)
+            }
+        }
+        let (d, la) = recu!
         base = la.deletingLastPathComponent()      // l'adresse github.io renvoie vers le domaine du site : on y va ensuite tout droit
         let i = try JSONDecoder().decode(Inventaire.self, from: d)
         guard i.format == 1, !i.logiciel.isEmpty else { throw Souci("cette copie demande une appli plus récente") }
@@ -67,20 +111,23 @@ final class Copie {
 
     struct Demande { let chemin: String; let cible: URL; let valeur: String }
 
-    /// Fait venir ces fichiers, plusieurs à la fois ; un fichier qui n'arrive pas entier est redemandé, puis tout s'arrête.
+    /// Fait venir ces fichiers, plusieurs à la fois ; un fichier qui n'arrive pas entier est redemandé, puis tout s'arrête. Quand l'hébergeur demande
+    /// de ralentir, tous attendent ensemble : cela ne compte pas comme un raté.
     private func amene(_ demandes: [Demande], _ avance: @escaping (Int, Int) -> Void) throws {
         let total = demandes.reduce(0) { $0 + Copie.taille($1.valeur) }
         let verrou = NSLock(), fait = Boite(0), souci = Boite<Error?>(nil)      // partagés entre les demandes : on n'y touche que verrou fermé
+        let pause = Pause()
         let file = OperationQueue()
-        file.maxConcurrentOperationCount = 12
+        file.maxConcurrentOperationCount = 6
         file.qualityOfService = .userInitiated
         for d in demandes {
             file.addOperation { [self] in
-                verrou.lock(); let arret = souci.v != nil; verrou.unlock()
-                if arret { return }
-                var dernier: Error = Souci("introuvable")
-                for essai in 0..<4 {
-                    if essai > 0 { Thread.sleep(forTimeInterval: Double(essai) * 1.5) }
+                var dernier: Error = Souci("introuvable"), rates = 0
+                while rates < 4 {
+                    verrou.lock(); let arret = souci.v != nil; verrou.unlock()
+                    if arret { return }
+                    let reste = pause.reste()
+                    if reste > 0 { Thread.sleep(forTimeInterval: min(reste + 0.05, 1)); continue }
                     do {
                         var u = URLComponents(url: base.appendingPathComponent(d.chemin), resolvingAgainstBaseURL: false)!
                         if !base.isFileURL { u.query = "v=" + d.valeur }
@@ -89,9 +136,17 @@ final class Copie {
                         try Lieux.cree(d.cible.deletingLastPathComponent())
                         try contenu.write(to: d.cible, options: .atomic)
                         verrou.lock(); fait.v += contenu.count; let f = fait.v; verrou.unlock()
+                        pause.arrive()
                         avance(f, total)
                         return
-                    } catch { dernier = error }
+                    } catch let r as Ralentir {
+                        dernier = r
+                        guard let s = pause.demande(r) else { break }
+                        if s > 0 { patiente?(s) }
+                    } catch {
+                        dernier = error; rates += 1
+                        if rates < 4 { Thread.sleep(forTimeInterval: Double(rates) * 1.5) }
+                    }
                 }
                 verrou.lock(); if souci.v == nil { souci.v = dernier }; verrou.unlock()
             }

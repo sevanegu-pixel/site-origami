@@ -151,6 +151,10 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
         // ---- l'ordinateur ----
         case "ordi.racines": loin { self.carte.ordi.racines() }
         case "ordi.liste": let n = texte(0); loin { try self.carte.ordi.liste(n) }
+        case "ordi.montre":        // un fichier de l'ordinateur, dans le Finder
+            guard let u = carte.ordi.url(texte(0)), Lieux.existe(u) else { replyHandler(nil, "ce fichier n'est plus là"); return }
+            if !appli.enEssai { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+            replyHandler(true, nil)
         case "ordi.choisir":
             let p = NSOpenPanel()
             p.canChooseDirectories = true; p.canChooseFiles = false; p.prompt = "Choisir"; p.message = "Un dossier de l'ordinateur à montrer dans « Fichiers »"

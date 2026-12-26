@@ -64,6 +64,7 @@
     choisir: () => demande("ordi.choisir"),
     lister: id => demande("ordi.liste", id),
     lire: async id => { const b = await lit("ordi/" + id); if (!b) throw new Error("ce fichier ne se lit plus"); return b; },
+    ...(MAC.version > 2 ? { montre: id => demande("ordi.montre", id).catch(e => dit("" + (e && e.message || e))) } : {}),      // dans le Finder ; une appli d'avant la 2.1 ne le sait pas
   };
 
   /* ---------- de vraies fenêtres ---------- */
@@ -77,6 +78,7 @@
     const vetue = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => new Promise(ok => { const n = d.createElement("link"); n.rel = "stylesheet"; n.onload = n.onerror = ok; n.href = l.href; d.head.appendChild(n); })));
     const r = d.createElement("div"); r.className = "flot-corps"; d.body.appendChild(r);
     ["keydown", "keyup"].forEach(n => d.addEventListener(n, ev => ev.stopPropagation()));
+    casesDans(d);                     // les gestes sur les cases à chiffre (cases.js)
     f.addEventListener("dragover", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });      // un fichier lâché à côté n'ouvre pas ce fichier à la place de la fenêtre
     f.addEventListener("drop", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });
     return Promise.race([vetue, new Promise(ok => setTimeout(ok, 4000))]).then(() => r);      // on n'y peint rien tant que ses styles ne sont pas là : elle se remplit d'un coup, déjà habillée
@@ -124,14 +126,14 @@
   const edite = () => mode === "edit" && !!doc && !jadis;
   const COMMANDES = {
     enregistrer: () => enregistre(), historique: clique("#historique"), voir: () => sortie_("voir"), exporter: () => sortie_("exporter"),
-    sous: async () => { finTexte(); if (doc) range(); await Polices.rapatrie().catch(() => {}); if (await demande("site.sous", JSON.stringify(store, null, 1) + "\n")) emporte = true; },
+    sous: async () => { finTexte(); if (doc) range(); await avantSortie().catch(() => {}); if (await demande("site.sous", JSON.stringify(store, null, 1) + "\n")) emporte = true; },
     importer: async () => {
       const l = await demande("ordi.fichiers"); if (!l || !l.length) return;
       const i = await xpOuvre(), f = [];
       for (const x of l) { const b = await window.ATELIER_ORDI.lire(x.id); f.push(new File([b], x.nom, { type: b.type || x.type || "", lastModified: x.modifie || Date.now() })); }
       if (i) i.importe(f);
     },
-    envoyer: () => synchro.passe({ insiste: true }), publier: clique("#publier"), connexion: clique("#reglages"), site: () => window.fenetreSite && fenetreSite(),
+    envoyer: () => synchro.passe({ insiste: true }), publier: clique("#publier"), connexion: () => relier(false), site: () => fenetreSite(),
     dupliquer: () => edite() && sel && dupliquer(), supprimer: () => edite() && sel && supprimer(), rien: () => edite() && choisit(null),
     "page-neuve": () => fenetreNouvelle(), catalogue: () => { document.body.classList.contains("sans-gauche") && $("#replier").click(); $('#onglets [data-v="ajouter"]').click(); },
     ordinateur: clique('#appareil [data-v="d"]'), telephone: clique('#appareil [data-v="m"]'), editer: clique('#mode [data-v="edit"]'), naviguer: clique('#mode [data-v="nav"]'),
@@ -157,7 +159,7 @@
     const at = atelierOuvre.seance();      // PhotoCraft ou FilmCraft couvre la page : « Enregistrer » est pour lui, le reste toucherait une page qu'on ne voit pas
     if (at && n === "enregistrer") return void atelierOuvre.garde();
     if (at && !PENDANT.test(n)) return at.dit("Fermer d'abord " + at.prog.nom, 5000);
-    if (dlg.hasAttribute("open") && !/^(pages|fichiers|symboles|polices)$/.test(n)) return dit("Finir d'abord ce que demande la fenêtre ouverte");
+    if (dlg.hasAttribute("open") && !/^(pages|fichiers|symboles|polices|site)$/.test(n)) return dit("Finir d'abord ce que demande la fenêtre ouverte");
     if (/^ajoute:/.test(n)) {
       const quoi = n.slice(7);
       if (!edite()) return dit("Repasser sur « Éditer » pour ajouter à la page");
@@ -173,9 +175,8 @@
     fenetre.toutes().forEach(n => coches.push(n));
     if (!edite() || !sel) eteintes.push("dupliquer", "supprimer", "rien");
     if (!edite()) eteintes.push(...INSERTIONS);
-    if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "connexion", "voir", "exporter");
+    if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "site", "connexion", "voir", "exporter");
     if (!site.depot) eteintes.push("envoyer", "publier", "connexion");
-    if (!window.fenetreSite) eteintes.push("site");
     if (atelierOuvre.seance()) eteintes.push(...Object.keys(COMMANDES).concat(INSERTIONS).filter(x => !PENDANT.test(x) && !eteintes.includes(x)));
     return { modifie: sales.size > 0, coches, eteintes, menus: nouvelles };
   }

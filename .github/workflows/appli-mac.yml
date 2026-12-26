@@ -74,6 +74,17 @@ jobs:
         shell: bash
         run: |
           ATELIER_ESSAI_WEB=1 ATELIER_ESSAI="$RUNNER_TEMP/essai-web.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-web.log"
+      # Un site en ligne qui demande de ralentir (429, 503) : la première ouverture doit patienter, puis tout copier.
+      - name: Essayer la première ouverture quand le site demande de ralentir
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          python3 appli-mac/essai-serveur.py "$RUNNER_TEMP/site" 8799 & SERVEUR=$!
+          trap 'kill $SERVEUR' EXIT
+          sleep 1
+          export ATELIER_SOURCE="http://127.0.0.1:8799/apercu/" ATELIER_APPUI="$RUNNER_TEMP/appui-ralenti" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier ralenti"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-ralenti.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-ouverture.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-ralenti.log"
+          grep -q "demande d'attendre : pause" "$RUNNER_TEMP/essai-ralenti.log" || { echo "ESSAI : le script a échoué : aucune pause n'a été demandée" | tee -a "$RUNNER_TEMP/essai-ralenti.log"; exit 1; }
       # La toute première ouverture, comme chez Sévane : l'appli copie tout depuis le site en ligne, puis s'ouvre. Pour information :
       # cela ne peut réussir qu'une fois cet éditeur publié sur main.
       - name: Essayer la première ouverture depuis le site en ligne
@@ -88,7 +99,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for f in essai-mac essai essai-web essai-en-ligne; do
+          for f in essai-mac essai essai-web essai-ralenti essai-en-ligne; do
             [ -f "$RUNNER_TEMP/$f.log" ] || continue
             { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 4 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
               case "$ligne" in
@@ -117,6 +128,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           FICHIERS=""
-          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-ralenti.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
           gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS
