@@ -428,6 +428,18 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .pgs-menu button:hover{background:var(--trait)}
 .pgs-menu hr{border:0;border-top:1px solid var(--trait);margin:4px 2px}
 .pgs .rang{grid-template-columns:70px minmax(0,1fr)}
+/* les textures du fond (textures.js) */
+.texture{border:1px solid #2c2640;border-radius:8px;padding:6px 8px 4px;margin:6px 0;background:#15121f}
+.texture.cachee{opacity:.55}
+.tex-tete{display:flex;align-items:center;gap:8px}
+.tex-tete b{flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tex-actes{display:flex;gap:3px}
+.tex-actes button{padding:1px 6px;min-width:24px;font-size:12px}
+.tex-vue{display:inline-block;flex:none;width:26px;height:26px;border-radius:5px;border:1px solid #ffffff22}
+.tex-choix{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0 4px}
+.tex-choix button{display:flex;align-items:center;gap:6px;padding:3px 6px 3px 3px;font-size:11.5px;text-align:left;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tex-choix.tout-fait>span{grid-column:1/-1}
+.petit.avert{color:#ffc36b}
 /* le mode « Survol » (survol.js) : jaune, comme le cadre d'un objet survolé */
 #etat-survol button.on{background:var(--lav);border-color:var(--lav);color:#0b0a10}
 #etat-survol button[data-v="sv"].on{background:#ffd84a;border-color:#ffd84a}
