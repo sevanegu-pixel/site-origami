@@ -528,14 +528,32 @@ cabine.addEventListener("wheel", ev => { if (doc) win.scrollBy({ top: ev.deltaY 
 })();
 
 /* ---------- gestes ---------- */
+/* Pendant un geste, la page ne raccourcit pas : sinon le navigateur la fait défiler sous la souris, la poignée s'échappe, ce qu'on tire se croit déplacé, et
+   Safari peut laisser une section peinte à son ancienne place. Au lâcher, la page défile d'abord là où elle doit s'arrêter, puis reprend sa hauteur. */
+let tenue = null;
+function tientPage() {
+  if (!doc || !doc.body) return;
+  if (tenue) clearTimeout(tenue.t);
+  const e = doc.documentElement; if (!tenue || tenue.e !== e) tenue = { e, avant: e.style.minHeight };
+  tenue.t = 0; e.style.minHeight = e.scrollHeight + "px";
+}
+function rendPage() {
+  if (!tenue || tenue.t) return;
+  const T = tenue, w = win, rend = () => { if (tenue === T) tenue = null; T.e.style.minHeight = T.avant; };
+  if (!doc || doc.documentElement !== T.e) { tenue = null; return; }
+  const b = doc.body, bas = b.getBoundingClientRect().bottom + w.scrollY + (parseFloat(w.getComputedStyle(b).marginBottom) || 0), y = Math.max(0, Math.ceil(bas - w.innerHeight));
+  if (w.scrollY > y) w.scrollTo({ left: w.scrollX, top: y, behavior: "instant" });
+  T.t = setTimeout(rend, 60);
+}
 function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, où qu'elle aille
   ev.preventDefault(); ev.stopPropagation(); cacheSurvol();
   bouclier.hidden = false; bouclier.style.cursor = getComputedStyle(ev.target).cursor;
+  tientPage();
   const x0 = ev.clientX, y0 = ev.clientY;
   const mv = e => bouge(e.clientX - x0, e.clientY - y0, e), up = () => {
     bouclier.hidden = true; window.removeEventListener("mousemove", mv, true); window.removeEventListener("mouseup", up, true);
     guides = []; bulle = null;
-    if (fin) fin(); valide(); peint();
+    if (fin) fin(); valide(); peint(); rendPage();
   };
   window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
 }

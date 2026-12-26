@@ -158,7 +158,7 @@ function sepsDe(S) {                  // les séparateurs d'une section, ceux du
 function ajouteSeparateur(forme, plus) {      // plus : { bord ("h" ou "b"), hote (la section), data, c }
   plus = plus || {};
   let hote = plus.hote || section();
-  if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : le séparateur tient à une section, le premier crée la sienne
+  if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = [...doc.querySelectorAll("#mep-page > mep-s")].filter(x => x.offsetHeight && x.getBoundingClientRect().top < win.innerHeight).pop() || trouve(creeSection()) || hote;      // page composée ici : le vide sous la dernière section, c'est encore elle ; une page sans section reçoit la sienne
   const r = hote.getBoundingClientRect(), l = hote.clientWidth || Math.round(r.width) || Math.round(largePage()), deja = sepsDe(hote);
   const bas = plus.bord ? plus.bord === "b" : !(deja.some(x => x.bas) && !deja.some(x => !x.bas));      // en bas, sauf si le bas est déjà pris et le haut libre
   const h = Math.round(Math.max(appareil === "m" ? 14 : 24, Math.min(appareil === "m" ? 60 : 150, (r.height || 400) * 0.3)));

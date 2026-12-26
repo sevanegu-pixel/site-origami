@@ -162,15 +162,15 @@ function poussePresse(e) {            // un appui dans la page, l'outil « Pouss
 function pousseBouge(e) {
   if (!poussee) { const L = ouPousser(e); ligneP = L && !L.non ? L : null; survol = ligneP && ligneP.el && ligneP.el !== trouve(sel) ? ligneP.el : null; return; }
   const p = poussee, d = e.clientY - p.y0 + win.scrollY - p.sy;
-  if (!p.K) { if (Math.abs(d) < 3) return; survol = null; p.K = preparePousse(p.L.S, p.L.y, p.L); }
+  if (!p.K) { if (Math.abs(d) < 3) return; survol = null; tientPage(); p.K = preparePousse(p.L.S, p.L.y, p.L); }
   const dy = borneP(p.K, d, e); if (dy !== p.dy) { p.dy = dy; p.K.va(dy); champs(); }
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: motP(p.K, dy) };
 }
 function pousseLache() {
   const p = poussee; if (!p) return; poussee = null; bulle = null; ligneP = null;
-  if (p.K) p.K.fin(); else choisit(p.L.bord ? p.L.S : p.t === doc.body || p.t === doc.documentElement ? null : p.t, false, true);      // un simple clic choisit, comme « Libre »
+  if (p.K) { p.K.fin(); rendPage(); } else choisit(p.L.bord ? p.L.S : p.t === doc.body || p.t === doc.documentElement ? null : p.t, false, true);      // un simple clic choisit, comme « Libre »
 }
-function pousseRenonce() { const p = poussee; if (!p) return false; poussee = null; bulle = null; if (p.K) p.K.renonce(); return true; }
+function pousseRenonce() { const p = poussee; if (!p) return false; poussee = null; bulle = null; if (p.K) { p.K.renonce(); rendPage(); } return true; }
 function tirePousse(ev, e) {          // la poignée du bas de l'objet choisi
   if (ev.button) return;
   const S = e.tagName === "MEP-S" ? e : e.tagName === "MEP-A" ? zoneAccroche(sel) : bandeDe(e) || sectionDe(e); if (!S || S === doc.body) return;
