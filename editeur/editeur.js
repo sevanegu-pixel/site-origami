@@ -428,12 +428,13 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
   const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
   const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
-  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP()]);
+  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu()]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
   if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
   autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
   if (outil === "pousser") peintLigneP();      // la coupure, et l'espace qu'elle ouvre (pousser.js)
+  if (p && !p.rien && !enTexte) peintFxAu();      // la flèche des retouches, quand la rubrique « Effets » est ouverte (textures.js)
   peintGuides();
   if (cadreSel) {
     const u = versScene(Math.min(cadreSel.x0, cadreSel.x1), Math.min(cadreSel.y0, cadreSel.y1)), v = versScene(Math.max(cadreSel.x0, cadreSel.x1), Math.max(cadreSel.y0, cadreSel.y1)), t = document.createElement("div");
@@ -530,14 +531,32 @@ cabine.addEventListener("wheel", ev => { if (doc) win.scrollBy({ top: ev.deltaY 
 })();
 
 /* ---------- gestes ---------- */
+/* Pendant un geste, la page ne raccourcit pas : sinon le navigateur la fait défiler sous la souris, la poignée s'échappe, ce qu'on tire se croit déplacé, et
+   Safari peut laisser une section peinte à son ancienne place. Au lâcher, la page défile d'abord là où elle doit s'arrêter, puis reprend sa hauteur. */
+let tenue = null;
+function tientPage() {
+  if (!doc || !doc.body) return;
+  if (tenue) clearTimeout(tenue.t);
+  const e = doc.documentElement; if (!tenue || tenue.e !== e) tenue = { e, avant: e.style.minHeight };
+  tenue.t = 0; e.style.minHeight = e.scrollHeight + "px";
+}
+function rendPage() {
+  if (!tenue || tenue.t) return;
+  const T = tenue, w = win, rend = () => { if (tenue === T) tenue = null; T.e.style.minHeight = T.avant; };
+  if (!doc || doc.documentElement !== T.e) { tenue = null; return; }
+  const b = doc.body, bas = b.getBoundingClientRect().bottom + w.scrollY + (parseFloat(w.getComputedStyle(b).marginBottom) || 0), y = Math.max(0, Math.ceil(bas - w.innerHeight));
+  if (w.scrollY > y) w.scrollTo({ left: w.scrollX, top: y, behavior: "instant" });
+  T.t = setTimeout(rend, 60);
+}
 function geste(ev, bouge, fin) {      // suit la souris jusqu'au relâchement, où qu'elle aille
   ev.preventDefault(); ev.stopPropagation(); cacheSurvol();
   bouclier.hidden = false; bouclier.style.cursor = getComputedStyle(ev.target).cursor;
+  tientPage();
   const x0 = ev.clientX, y0 = ev.clientY;
   const mv = e => bouge(e.clientX - x0, e.clientY - y0, e), up = () => {
     bouclier.hidden = true; window.removeEventListener("mousemove", mv, true); window.removeEventListener("mouseup", up, true);
     guides = []; bulle = null;
-    if (fin) fin(); valide(); peint();
+    if (fin) fin(); valide(); peint(); rendPage();
   };
   window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
 }
@@ -838,6 +857,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
       d.fige = d.items.length < cs_.length;
       const es = d.items.map(i => trouve(i.s));
       if (es.length) { d.r0 = union(es.map(rectPage)); prepareAimants(es); }
+      const x = seul && secDe(cs_[0]); if (x && !d.sv && !x.fen && !x.partout) d.rang = seul;      // une section ajoutée se range parmi ses voisines (⌘ : elle se pose librement, par-dessus s'il le faut) ; en mode Survol, elle glisse vers sa place survolée
     }
   }
   if (d.cadrage) {
@@ -849,6 +869,16 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   if (!d.items.length) {
     if (d.fige) { const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: "ce séparateur tient à son coin : sa poignée règle sa hauteur" }; }
     return;
+  }
+  if (d.rang) {
+    const e_ = d.rang, i = d.items[0], libre = e.metaKey || e.ctrlKey; e_.style.zIndex = 50; d.vers = null;
+    if (!libre) {
+      i.g.x = i.x; i.g.y = Math.round(i.y + dy / i.z); if (!i.g.x) delete i.g.x; rendu(); champs();
+      const V = d.vers = rangVise(e_, dy), r = rectPage(e_), nom = V && esc((P.el[selecteur(V.v)] || {}).alias || nomDe(V.v)); guides = V ? [{ y: V.y, a: r.l, b: r.r }] : [];
+      const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
+      bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: (V ? `${V.avant ? "avant" : "après"} « ${nom} »` : "reste à sa place") + " · ⌘ : poser librement" };
+      return;
+    }
   }
   const droit = d.items.every(i => i.droit);      // un séparateur tendu d'un bord à l'autre ne glisse que de haut en bas
   if (droit) dx = 0;
@@ -867,6 +897,15 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   const dc = decalAccroche(d.items[0].s);
   bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${(g.x || 0) + dc[0]} ; ${(g.y || 0) + dc[1]}` };
 }
+function rangVise(e, dy) {            // une section glissée : devant ou derrière quelle voisine elle se range, dès qu'elle en passe la moitié. { v, avant, y } ou rien : elle reste là
+  const m = rectPage(e); let r = null;
+  for (let v = voisine(e, dy < 0 ? -1 : 1); v; v = voisine(v, dy < 0 ? -1 : 1)) {
+    if ((secDe(selecteur(v)) || {}).partout) break;
+    const q = rectPage(v), mi = (q.t + q.b) / 2; if (dy < 0 ? m.t > mi : m.b < mi) break;
+    r = { v, avant: dy < 0, y: dy < 0 ? q.t : q.b };
+  }
+  return r;
+}
 let clicNet = false;                  // le dernier appui était un simple clic sur un objet déjà choisi
 function lache() {
   if (!depart) return;
@@ -874,6 +913,12 @@ function lache() {
   clicNet = !d.bouge && !d.cadre && !!d.deja && !d.sous;
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
   if (d.cadrage) { valide(); peint(); return; }
+  if (d.rang) d.rang.style.zIndex = "";
+  if (d.bouge && d.rang && !(d.vu.metaKey || d.vu.ctrlKey)) {      // rangée, et collée à ses voisines
+    const s = d.items[0].s, y = d.items[0].y; chaqueGeo(P.el[s], g => { delete g.y; }); if (vide(P.el[s])) delete P.el[s]; rendu();
+    if (d.vers) reordonne(trouve(s), d.vers.v, d.vers.avant); else { valide(); peint(); if (y) dit("Section recollée à ses voisines"); }
+    return;
+  }
   if (d.bouge && d.sv) { rendu(); valide(); peint(); }      // la place survolée : l'accroche et la section de l'objet restent celles de la version normale
   else if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
   else if (clicNet && d.un) plantePoint({ clientX: d.x, clientY: d.y });      // sur une ligne déjà choisie : un point de plus (lignes.js)
@@ -1161,12 +1206,23 @@ function collerStyle() {
   });
   rendu(); valide(); peint();
 }
+/* Une section garde le décalage qu'on lui a donné en la glissant, par-dessus une voisine ou loin d'elle. Quand cette voisine change (supprimée, déplacée), le décalage
+   n'a plus de sens : la section revient toucher la nouvelle, avec celles qui la suivaient du même pas. Un chevauchement voulu ailleurs dans la page reste. */
+const decalage = e => geoVu(selecteur(e)).y || 0;
+const voisine = (e, sens) => { do e = sens < 0 ? e.previousElementSibling : e.nextElementSibling; while (e && (bruit(e) || !e.offsetHeight)); return e && sectionDe(e) === e ? e : null; };
+function recolle(e) {                 // la section et celles qui la suivent avec le même décalage
+  const y = e ? decalage(e) : 0; if (!y) return false;
+  for (let x = e; x && decalage(x) === y; x = voisine(x, 1)) { const s = selecteur(x); chaqueGeo(P.el[s], g => { delete g.y; }); if (vide(P.el[s])) delete P.el[s]; }
+  return true;
+}
 function supprimer() {                // un ajout disparaît ; un objet du site est masqué (il revient par l'œil des calques)
   let masques = 0, sections = 0, partis = 0, fens = 0;
   sels.slice().forEach(s => {
     const a = ajoutDe(s), x = secDe(s);
     if (a) { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[s]; }
-    else if (x) { partis += retireSection(x); sections++; if (x.fen) fens++; }
+    else if (x) {
+      const e = trouve(s); if (e && !x.fen) { recolle(voisine(e, 1)); const p = voisine(e, -1); if (p && decalage(p) > 0) recolle(p); }
+      partis += retireSection(x); sections++; if (x.fen) fens++; }
     else if (s !== "body" && trouve(s)) { geoDe(s, true).hide = true; masques++; }
   });
   sel = null; sels = []; rendu(); valide(); peint();
@@ -1225,6 +1281,7 @@ function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voi
   const p = e.parentElement, enf = mepEnfants(p);   // les repères qui passent par eux changent donc de nom, et on les suit.
   if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
   if ((secDe(selecteur(e)) || {}).partout) { dit("Une section commune à toutes les pages se place tout en haut ou tout en bas : réglage « Place », dans le volet de droite."); return; }
+  if (sectionDe(e) === e) [e, voisine(e, 1), avant ? vers : voisine(vers, 1)].forEach(recolle);      // les sections qui changent de voisine se collent à la nouvelle
   mepOrigine(p);
   const suite = enf.filter(x => x !== e); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, e);
   const reps = new Map(), note = s => { if (s && !reps.has(s)) { const x = trouve(s); if (x) reps.set(s, x); } };
@@ -1364,7 +1421,7 @@ function ficheSection(s) {            // une section et ce qu'elle contient, pr�
 }
 function poseSection(f, ici) {        // dupliquée : juste après l'originale ; collée sur une autre page : après la section qu'on a sous les yeux
   const vieux = cleSection(f.sec), orig = ici ? null : trouve(vieux), it = copie(f.it);
-  delete it.partout; delete it.grp;
+  delete it.partout; delete it.grp; if (!f.sec.fen) chaqueGeo(it, g => { delete g.y; });      // la copie se pose sous l'originale, sans son décalage
   const s = f.sec.fen ? creeFen(it) : creeSection(it, orig || section());      // une fenêtre surgissante : une autre fenêtre
   if (!trouve(s)) return null;
   f.enfants.forEach(x => {

@@ -519,15 +519,36 @@ const defFx = t => FX[t] ? [FX[t][0], "", FX[t][1]] : FX_TEX.includes(t) ? TEXTU
 const listeFx = c => !c || !c.fx ? [] : (Array.isArray(c.fx) ? c.fx : Object.values(c.fx)).filter(x => x && defFx(x.t));
 function valFx(x, k) { const d = defFx(x.t)[2][k], v = x[k] == null || x[k] === "" || isNaN(+x[k]) ? d[4] : +x[k]; return Math.max(d[1], Math.min(d[2], v)); }
 function hashTexte(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }
+/* La flèche d'effet des retouches (c.fxau = { a, b, c, r }, comme tr.au de la découpe ; r : la taille de l'objet, en px, quand la flèche a été tirée).
+   Chaque retouche qui la suit (x.au) se mêle à ce qu'elle retouche : entière au départ de la flèche, rien à l'arrivée. La force le long de la flèche
+   se construit dans le filtre même, avec des aplats (feFlood) posés en parts de la boîte de l'objet : le moteur de Safari ne place des zones en pixels
+   ou en % que par rapport à la page, pas à l'objet ; en parts de la boîte (primitiveUnits='objectBoundingBox'), il les place comme Chromium. Dans
+   ces unités, la force du flou se compte aussi en parts de la boîte : elle est convertie avec r, et suit donc la taille de l'objet d'un écran à
+   l'autre (le grain, lui, reste compté en px). */
+const fxAu = c => { const u = c && c.fxau; return u && Array.isArray(u.a) && Array.isArray(u.b) ? u : null; };
+const n5 = v => +(+v).toFixed(5);
+function rampeAu(u) {                 // → les primitives qui laissent dans « aM » (son alpha) la force de la flèche en chaque point
+  const N = 48, ax = u.a[0] / 100, ay = u.a[1] / 100, dx = u.b[0] / 100 - ax, dy = u.b[1] / 100 - ay, l2 = dx * dx + dy * dy || 1e-4, e = courbeAu(u.c);
+  const marches = (x, r) => {        // une rampe de 0 à 1 le long d'un côté de la boîte, en N marches (chaque aplat recouvre ceux d'avant : son opacité les complète)
+    let f = "", m = "";
+    for (let k = 1; k <= N; k++) { const p = n5((k - 0.5) / N); f += `<feFlood flood-opacity='${n5(1 / (N - k + 1))}' ${x ? `x='${p}' y='-2'` : `x='-2' y='${p}'`} width='5' height='5' result='${r}${k}'/>`; m += `<feMergeNode in='${r}${k}'/>`; }
+    return f + `<feMerge result='${r}'>${m}</feMerge>`;
+  };
+  return marches(true, "aX") + marches(false, "aY")
+    + `<feComposite in='aX' in2='aY' operator='arithmetic' k2='${n5(dx / l2)}' k3='${n5(dy / l2)}' k4='${n5(-(dx * ax + dy * ay) / l2)}'/>`      // t : 0 au départ, 1 à l'arrivée
+    + `<feComponentTransfer result='aM'><feFuncA type='table' tableValues='${Array.from({ length: 33 }, (z, i) => n3(1 - e(i / 32))).join(" ")}'/></feComponentTransfer>`;
+}
 function filtreChaine(c) {            // → { id, svg } : le filtre SVG de toute la chaîne, ou null
   const l = listeFx(c).filter(x => !x.cache); if (!l.length) return null;
-  let cur = "SourceGraphic", h = "", flou = false, marge = 0;
+  const au = fxAu(c), bb = !!au && l.some(x => x.au), R = bb && Array.isArray(au.r) && au.r[0] > 0 && au.r[1] > 0 ? au.r : [800, 500];      // bb : la chaîne se compte en parts de la boîte
+  const lg = v => bb ? `${n5(v / R[0])} ${n5(v / R[1])}` : n3(v);      // une longueur en px, dans les unités de la chaîne
+  let cur = "SourceGraphic", h = bb ? rampeAu(au) : "", flou = false, marge = 0;
   const rgb = f => ["R", "G", "B"].map(k => `<feFunc${k} ${f}/>`).join("");
   l.forEach((x, i) => {
-    const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`;
+    const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`, avant = h.length;
     if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
-      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`; }      // le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
-      else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
+      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${lg(f)}'/>`; }      // le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
+      else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${lg(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
     }
     else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
     else if (x.t === "con") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}' intercept='${n3(0.5 - f / 200)}'`)}</feComponentTransfer>`;
@@ -540,15 +561,18 @@ function filtreChaine(c) {            // → { id, svg } : le filtre SVG de tout
     else {                            // une texture : ses primitives (noms rendus uniques, grain mis à l'échelle), gardées dans la forme de ce qui est dessous, puis mêlées
       const k = coucheTexture(x, i); if (!k || !k.prim) return;
       const p = k.prim.replace(/(result|in2?)='([a-z])'/g, `$1='t${i}$2'`).replace(/ stitchTiles='stitch'/g, "")
-        .replace(/baseFrequency='([^']+)'/g, (m, v) => `baseFrequency='${v.split(" ").map(z => +(z / k.tl).toFixed(5)).join(" ")}'`);
+        .replace(/baseFrequency='([^']+)'/g, (m, v) => `baseFrequency='${v.split(" ").map(z => +(z / k.tl).toFixed(5)).join(" ")}'`);      // toujours par px, même en parts de la boîte (Chromium et Safari ne le convertissent pas)
       h += p + `<feComposite in2='${cur}' operator='in' result='k${i}'/><feBlend in='k${i}' in2='${cur}' mode='${/^[a-z-]+$/.test(x.m || "") ? x.m : TEXTURES[x.t][1]}' result='s${i}'/>`;
     }
-    cur = `s${i}`;
+    if (h.length === avant) return;
+    if (bb && x.au) { h += `<feComposite in='s${i}' in2='aM' operator='in' result='m${i}'/><feComposite in='${cur}' in2='aM' operator='out' result='n${i}'/><feComposite in='m${i}' in2='n${i}' operator='arithmetic' k2='1' k3='1' result='u${i}'/>`; cur = `u${i}`; }      // la retouche, là où la flèche la veut ; ce qu'elle retouchait, ailleurs
+    else cur = `s${i}`;
   });
-  if (!h) return null;
+  if (!h || cur === "SourceGraphic") return null;
   /* « Bords fondus » : la zone par défaut du filtre (10 % autour de l'objet) coupait net le flou qui déborde (Sévane, 26.12, force au bout) ; elle
      s'agrandit alors de tout le débord, en pixels, de chaque côté (100 000 px de large : la taille de l'objet n'est pas connue ici). */
-  const zone = marge ? ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou ? " x='0' y='0' width='1' height='1'" : "";
+  const zone = bb ? (marge ? ` x='${n5(-marge / R[0])}' y='${n5(-marge / R[1])}' width='${n5(1 + 2 * marge / R[0])}' height='${n5(1 + 2 * marge / R[1])}'` : " x='0' y='0' width='1' height='1'") + " primitiveUnits='objectBoundingBox'"
+    : marge ? ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou ? " x='0' y='0' width='1' height='1'" : "";
   const corps = `<filter id='ID'${zone} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
   return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
 }

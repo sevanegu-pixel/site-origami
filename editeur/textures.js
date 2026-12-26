@@ -88,7 +88,49 @@ function groupeRetouches(c) {         // la chaîne des retouches de tout l'obje
     + l.map((x, i) => carteTexture(x, i, l.length, "fx")).join("")
     + `<div class="tex-choix fx-choix" title="Ajouter une retouche au bout de la chaîne">${FX_ORDRE.map(t => `<button data-act="fxAjoute" data-v="${t}">${esc(defFx(t)[0])}</button>`).join("")}</div>`
     + `<div class="tex-choix tout-fait"><span class="petit">Tout faites :</span>${FX_TOUTES_FAITES.map((p, n) => `<button data-act="fxPreset" data-v="${n}">${esc(p[0])}</button>`).join("")}</div>`
-    + (l.length ? `<div class="outils">${bouton("fxTout", "Retirer toute la chaîne")}</div>` : "");
+    + (l.length ? `<div class="outils">${bouton("fxTout", "Retirer toute la chaîne")}</div>` : "")
+    + sous("Flèche d'effet") + reglagesFxAu(c, l);
+}
+/* La flèche d'effet des retouches (c.fxau, voir rampeAu dans moteur.js) : comme celle de la découpe. Chaque retouche cochée (x.au) y est
+   entière au départ et s'éteint jusqu'à l'arrivée ; les autres restent entières. Elle se tire sur la page tant que la rubrique « Effets » est ouverte. */
+function reglagesFxAu(c, l) {
+  const u = fxAu(c);
+  if (!u) return `<p class="petit">Une flèche à tracer sur l'objet : les retouches y sont entières au départ et s'éteignent jusqu'à l'arrivée, à la vitesse que dit une courbe. Un flou qui gagne peu à peu une photo, un grain qui monte d'un coin…</p><div class="outils">${bouton("poseFxAu", "↘ Tracer une flèche")}</div>`;
+  const cc = Array.isArray(u.c) ? u.c.join() : COURBES_AU.lin.join(), nom = Object.keys(COURBES_AU).find(k => COURBES_AU[k].join() === cc);
+  return `<p class="petit">Sur la page, tirer ses deux bouts (100 : la retouche entière, 0 : éteinte) ou le trait entier.</p>`
+    + (l.length ? `<div class="rang haut"><label>Elle commande</label><div class="duo au-fx">${l.map((x, i) => defFx(x.t) ? `<label><input type="checkbox" data-k="c.fx.${i}.au"> ${i + 1}. ${esc(defFx(x.t)[0])}</label>` : "").join("")}</div></div>` : `<p class="petit">Ajouter une retouche ci-dessus : elle suivra la flèche si elle est cochée ici.</p>`)
+    + `<div class="rang haut"><label>Elle s'éteint</label><div class="segs">${[["lin", "Égal", "Elle s'éteint régulièrement"], ["doux", "Doux", "En douceur, au début comme à la fin"], ["vite", "Vite", "Vite, dès le départ"], ["tient", "Tard", "Elle tient longtemps, puis tombe vers l'arrivée"]].map(x => `<button data-act="courbeFxAu" data-v="${x[0]}" title="${esc(x[2])}" class="${x[0] === nom ? "on" : ""}">${x[1]}</button>`).join("")}</div></div>`
+    + `<div class="rang haut au-boite"><label>Courbe</label><div>${courbeAuHtml(u.c, "fx")}</div></div>`
+    + `<p class="petit">Sur un flou, la force du flou suit la taille de l'objet d'un écran à l'autre.</p>`
+    + `<div class="outils">${bouton("inverseFxAu", "⇄ Inverser")}${bouton("retireFxAu", "Retirer la flèche")}</div>`;
+}
+const fxAuVisible = () => !!panneau.querySelector('.grp[data-r="effets"]:not([hidden]) .au-courbe[data-cible="fx"], .grp[data-g="effets"]:not([hidden]) .au-courbe[data-cible="fx"]');
+function peintFxAu() {                // la flèche des retouches de l'objet choisi, sur la page (calqueAJour, editeur.js)
+  const e = sel && trouve(sel), u = e && fxAu((itemDe(sel) || {}).c);
+  if (u && fxAuVisible()) dessineFleche(u, vueForme(e), tireFxAu);
+}
+function signeFxAu() { const u = sel && fxAu((itemDe(sel) || {}).c); return u && fxAuVisible() ? [u.a, u.b] : 0; }
+function tailleFxAu(s) { const e = trouve(s); if (!e) return null; const V = vueForme(e); return [Math.round(V.w), Math.round(V.h)]; }      // la taille de l'objet, en px, quand la flèche est tirée : elle convertit la force du flou
+function tireFxAu(ev, quoi) {          // tirer un bout (a, b) ou toute la flèche (ab) ; Maj : tout droit
+  if (ev.button) return;
+  const s = sel, it = itemDe(s, true), u0 = it && fxAu(it.c); if (!u0) return;
+  const V = vueForme(trouve(s)), za = V.vers(u0.a), zb = V.vers(u0.b), a0 = u0.a.slice(), b0 = u0.b.slice(), borne = v => Math.min(200, Math.max(-100, Math.round(v * 100) / 100));
+  geste(ev, (dx, dy, e) => {
+    if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    it.c.fxau.a = quoi.includes("a") ? V.depuis(za[0] + dx, za[1] + dy).map(borne) : a0;
+    it.c.fxau.b = quoi.includes("b") ? V.depuis(zb[0] + dx, zb[1] + dy).map(borne) : b0;
+    rendu();
+  }, () => { const r = tailleFxAu(s); if (r) it.c.fxau.r = r; rendu(); });
+}
+function poseFxAu() {                  // une flèche toute neuve : du coin en haut à droite vers le milieu ; elle commande les retouches de la chaîne (un flou, s'il n'y en a pas)
+  (sels.length ? sels : [sel]).forEach(s => {
+    const it = s && itemDe(s, true); if (!it) return;
+    const l = Array.isArray(it.c.fx) ? it.c.fx : [];
+    if (!l.length) { l.push({ t: "flou", f: 8 }); if (!it.c.fxo && /^(section|zone)$/.test(genre(trouve(s), ajoutDe(s)))) regleCibleFx(it.c, s, "fond"); }
+    if (!l.some(x => x.au)) l.forEach(x => { x.au = true; });
+    it.c.fx = l; it.c.fxau = { a: [92, 8], b: [50, 50] }; const r = tailleFxAu(s); if (r) it.c.fxau.r = r;
+  });
+  rendu(); valide(); peint();
 }
 function poseFiltres(d, svg) {         // les filtres de la chaîne des retouches, dans la page ouverte (comme mep.py les écrit : <mep-x> à la fin de <body>)
   if (!d || !d.body) return;
@@ -101,7 +143,7 @@ function poseFiltres(d, svg) {         // les filtres de la chaîne des retouche
 function faitsListe(A, prendre, presets) {      // les boutons d'une liste (textures du fond, ou chaîne des retouches)
   const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : [], vide = !l.length; fn(l, it.c, s);
     if (A === "fx" && vide && l.length && !it.c.fxo && /^(section|zone)$/.test(genre(trouve(s), ajoutDe(s)))) regleCibleFx(it.c, s, "fond");      // une section ou une zone : le fond seul, d'emblée
-    if (l.length) it.c[A] = l; else { delete it.c[A]; if (A === "fx") regleCibleFx(it.c, s, "tout"); } }); rendu(); valide(); peint(); };
+    if (l.length) it.c[A] = l; else { delete it.c[A]; if (A === "fx") { regleCibleFx(it.c, s, "tout"); delete it.c.fxau; } } }); rendu(); valide(); peint(); };
   const i = ev => +ev.currentTarget.dataset.v, o = {};
   o[A + "Ajoute"] = ev => chaque(l => prendre(l, { t: ev.currentTarget.dataset.v }, 0));
   o[A + "Preset"] = ev => chaque(l => presets[i(ev)][1].forEach((x, n) => prendre(l, Object.assign({}, x), n)));
@@ -116,4 +158,9 @@ function faitsListe(A, prendre, presets) {      // les boutons d'une liste (text
 const FAITS_TEXTURES = Object.assign(      // une texture se pose en tête (la plus haute), une retouche au bout de la chaîne
   faitsListe("tex", (l, x, n) => l.splice(n, 0, x), TEX_TOUTES_FAITES),
   faitsListe("fx", (l, x) => l.push(x), FX_TOUTES_FAITES),
-  { fxCible: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s, true); if (it) regleCibleFx(it.c, s, v); }); rendu(); valide(); peint(); } });
+  {
+    poseFxAu: () => poseFxAu(),
+    retireFxAu: () => { (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s); if (!it || !it.c) return; delete it.c.fxau; (Array.isArray(it.c.fx) ? it.c.fx : []).forEach(x => { delete x.au; }); }); rendu(); valide(); peint(); },
+    inverseFxAu: () => { (sels.length ? sels : [sel]).forEach(s => { const u = s && fxAu((itemDe(s) || {}).c); if (u) [u.a, u.b] = [u.b, u.a]; }); rendu(); valide(); peint(); },
+    courbeFxAu: ev => { const q = COURBES_AU[ev.currentTarget.dataset.v]; (sels.length ? sels : [sel]).forEach(s => { const u = s && fxAu((itemDe(s) || {}).c); if (u && q) u.c = q.slice(); }); rendu(); valide(); peint(); },
+    fxCible: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s, true); if (it) regleCibleFx(it.c, s, v); }); rendu(); valide(); peint(); } });

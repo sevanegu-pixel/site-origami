@@ -3,7 +3,8 @@
      sur un objet                 la coupure passe juste au-dessus de lui : il part avec ce qui est dessous
      près du bas d'une section    la section s'étire, sans que son contenu bouge
      la poignée du bas d'un objet choisi l'agrandit, et pousse ce qui est dessous
-   Ce qui est au-dessus de la coupure ne bouge pas. En remontant, on s'arrête avant de recouvrir quelque chose (⌘ passe outre ; Maj : par dizaines).
+   Un objet que la coupure traverse (une image qui commence plus haut) part en entier avec ce qui est dessous ; ⌥, ou son verrou, le laisse en place.
+   Ce qui va partir est entouré avant qu'on tire. Ce qui est au-dessus de la coupure ne bouge pas. En remontant, on s'arrête avant de recouvrir quelque chose (⌘ passe outre ; Maj : par dizaines).
    Chaque objet garde son réglage ordinaire : une marge du haut quand la page le pose à la suite d'un autre (il poussera donc aussi sur les autres
    largeurs d'écran), une place quand il est posé librement ; la section, une hauteur minimale. Tout se relit et se corrige dans le volet. */
 "use strict";
@@ -43,23 +44,31 @@ function decorPlein(x, S, cs) {       // un calque posé sur toute la section, s
   const r = x.getBoundingClientRect(), s = S.getBoundingClientRect(); if (r.width < s.width * 0.95 || r.height < s.height * 0.95) return false;
   return ![x, ...x.querySelectorAll("*")].some(e => (texteDirect(e) || MEDIA.test(e.tagName)) && !mediaDeFond(e) && !bruit(e));
 }
-function partage(S, y, grandit) {     // les objets entièrement sous la coupure, ceux qui restent, et les boîtes qu'elle traverse
-  const dessous = [], restent = [], boites = [];
+function partage(S, y, grandit, laisse) {     // les objets qui partent (sous la coupure, ou traversés par elle), ceux qui restent, et les boîtes qu'elle traverse ; laisse (⌥) : ce qui est traversé reste
+  const dessous = [], restent = [], boites = [], coupes = [], tenues = [];
   const range_ = (x, r, dedans) => {
     if (x === grandit) restent.push(x);
     else if (grandit && x.contains(grandit)) { entre(x); if (boiteVisible(x)) boites.push(x); }
     else if (r.t >= y - 1) dessous.push(x); else if (r.b <= y + 1) restent.push(x);
-    else if (!dedans) restent.push(x); else dedans();
+    else if (dedans) dedans();
+    else if (grandit || laisse || verrou(selecteur(x)) || (x.tagName !== "MEP-A" && x.offsetHeight >= S.offsetHeight * 0.9)) restent.push(x);      // une image en colonne, aussi haute que sa section, s'étire avec elle
+    else coupes.push(x);
   };
   const entre = p => [...p.children].forEach(x => {
     if (bruit(x) || estSep(x) || estFond(x) || mediaDeFond(x)) return;
     const cs = win.getComputedStyle(x); if (cs.display === "none" || cs.position === "fixed" || decorPlein(x, S, cs)) return;
     const r = rectPage(x); if (r.r - r.l < 1 || r.b - r.t < 1) { if (x.children.length && x.tagName !== "MEP-A") entre(x); return; }
-    range_(x, r, x.tagName === "MEP-A" || x.ownerSVGElement || estFeuille(x) ? null : () => { const n = dessous.length; entre(x); if (dessous.length > n && boiteVisible(x)) boites.push(x); });
+    range_(x, r, x.tagName === "MEP-A" || x.ownerSVGElement || estFeuille(x) ? null : () => { const n = dessous.length, m = coupes.length; entre(x); if (!boiteVisible(x)) return; if (dessous.length > n) boites.push(x); else if (coupes.length > m) tenues.push([x, coupes.slice(m)]); });
   });
   entre(S);
   P.aj.forEach(a => { if (!a.libre || a.type === "separateur") return; const s = cleAjout(a), x = trouve(s); if (!x || S.contains(x) || zoneAccroche(s) !== S || FIXES[geoDe(s).fixe]) return; const r = rectPage(x); if (r.r - r.l > 0) range_(x, r); });
-  return { dessous, restent, boites };
+  const traverses = coupes.slice(), entoure = (x, z) => { const a = rectPage(x), b = rectPage(z); return x !== z && a.l <= b.l + 2 && a.r >= b.r - 2 && a.t <= b.t + 2 && a.b >= b.b - 2; };
+  for (let i; (i = traverses.findIndex(x => restent.some(z => entoure(x, z)))) >= 0;) restent.push(...traverses.splice(i, 1));      // un cadre, un fond posé derrière quelque chose qui reste : il reste aussi
+  if (traverses.length) {
+    dessous.push(...traverses); dessous.sort((a, b) => a.compareDocumentPosition(b) & 4 ? -1 : 1);
+    tenues.forEach(([b, l]) => { if (l.some(x => traverses.includes(x))) boites.push(b); }); boites.sort((a, b) => a.contains(b) ? 1 : b.contains(a) ? -1 : 0);
+  }
+  return { dessous, restent, boites, traverses };
 }
 function placeLibre(S, C, grandit, suivent) { // de combien on peut remonter : libre, ce qui est dessous, sans rien recouvrir ; boites, chaque boîte et la section, sans rien laisser dépasser
   const bas = rectPage(S), R = new Map([...C.dessous, ...C.restent, ...C.boites].map(x => [x, rectPage(x)])), boites = new Map(); let l = bas.b - bas.t - 20;
@@ -76,7 +85,7 @@ function placeLibre(S, C, grandit, suivent) { // de combien on peut remonter : l
 
 /* ---------- pousser ---------- */
 function preparePousse(S, y, o) {     // o : { bord (étirer la section seule), grandit (l'objet qui s'agrandit) }. Rend { va(dy), fin(), renonce(), libre }
-  o = o || {}; const C = partage(S, o.bord ? Infinity : y, o.grandit), avant = new Map(), depuis = new Map(), recettes = {};
+  o = o || {}; const C = partage(S, o.bord ? Infinity : y, o.grandit, o.laisse), avant = new Map(), depuis = new Map(), recettes = {};
   let apres = S.nextElementSibling; while (apres && (bruit(apres) || !apres.offsetHeight || /^(absolute|fixed)$/.test(win.getComputedStyle(apres).position))) apres = apres.nextElementSibling;      // la section suivante
   const tous = new Set([...C.dessous, ...C.restent, ...C.boites, S, ...(o.grandit ? [o.grandit] : []), ...(apres ? [apres] : [])]);
   const h0 = new Map([S, ...C.boites, ...(o.grandit ? [o.grandit] : [])].map(x => [x, x.offsetHeight])), marge = new Map(C.dessous.map(x => [x, parseFloat(win.getComputedStyle(x).marginTop) || 0]));
@@ -157,20 +166,20 @@ const motP = (K, dy) => `${dy > 0 ? "+" : dy < 0 ? "−" : ""}${Math.abs(dy)} px
 function poussePresse(e) {            // un appui dans la page, l'outil « Pousser » en main
   const L = ouPousser(e); if (!L) { choisit(null); return; }
   if (L.non) { dit(L.non); return; }
-  poussee = { L, t: cible(e), y0: e.clientY, sy: win.scrollY, dy: 0, K: null };
+  L.laisse = e.altKey; poussee = { L, t: cible(e), y0: e.clientY, sy: win.scrollY, dy: 0, K: null };
 }
 function pousseBouge(e) {
-  if (!poussee) { const L = ouPousser(e); ligneP = L && !L.non ? L : null; survol = ligneP && ligneP.el && ligneP.el !== trouve(sel) ? ligneP.el : null; return; }
+  if (!poussee) { const L = ouPousser(e); ligneP = L && !L.non ? L : null; if (ligneP) { L.laisse = e.altKey; L.part = L.bord ? null : partage(L.S, L.y, null, L.laisse); } survol = ligneP && ligneP.el && ligneP.el !== trouve(sel) ? ligneP.el : null; return; }
   const p = poussee, d = e.clientY - p.y0 + win.scrollY - p.sy;
-  if (!p.K) { if (Math.abs(d) < 3) return; survol = null; p.K = preparePousse(p.L.S, p.L.y, p.L); }
+  if (!p.K) { if (Math.abs(d) < 3) return; survol = null; tientPage(); p.K = preparePousse(p.L.S, p.L.y, p.L); }
   const dy = borneP(p.K, d, e); if (dy !== p.dy) { p.dy = dy; p.K.va(dy); champs(); }
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(); bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: motP(p.K, dy) };
 }
 function pousseLache() {
   const p = poussee; if (!p) return; poussee = null; bulle = null; ligneP = null;
-  if (p.K) p.K.fin(); else choisit(p.L.bord ? p.L.S : p.t === doc.body || p.t === doc.documentElement ? null : p.t, false, true);      // un simple clic choisit, comme « Libre »
+  if (p.K) { p.K.fin(); rendPage(); } else choisit(p.L.bord ? p.L.S : p.t === doc.body || p.t === doc.documentElement ? null : p.t, false, true);      // un simple clic choisit, comme « Libre »
 }
-function pousseRenonce() { const p = poussee; if (!p) return false; poussee = null; bulle = null; if (p.K) p.K.renonce(); return true; }
+function pousseRenonce() { const p = poussee; if (!p) return false; poussee = null; bulle = null; if (p.K) { p.K.renonce(); rendPage(); } return true; }
 function tirePousse(ev, e) {          // la poignée du bas de l'objet choisi
   if (ev.button) return;
   const S = e.tagName === "MEP-S" ? e : e.tagName === "MEP-A" ? zoneAccroche(sel) : bandeDe(e) || sectionDe(e); if (!S || S === doc.body) return;
@@ -183,11 +192,17 @@ function peintLigneP() {              // la coupure, et l'espace qu'elle ouvre (
   const L = poussee ? poussee.L : ligneP; if (!L || !L.S.isConnected) return;
   const r = rectPage(L.S), dy = poussee ? poussee.dy : 0, a = versScene(r.l, L.y), b = versScene(r.r, L.y + dy), d = document.createElement("div");
   d.className = "pousse" + (L.bord ? " bord" : "") + (dy ? " va" : ""); d.style.cssText = `left:${a.x}px;top:${Math.min(a.y, b.y)}px;width:${b.x - a.x}px;height:${Math.abs(b.y - a.y)}px`;
-  if (!poussee) d.innerHTML = `<b>${L.bord ? "↕ Étirer cette section" : "↕ Pousser tout ce qui est dessous"}</b>`;
+  if (!poussee) {
+    d.innerHTML = `<b>${L.bord ? "↕ Étirer cette section" : "↕ Pousser tout ce qui est dessous" + (L.laisse ? ", sans ce que la ligne traverse" : L.part && L.part.traverses.length ? " · ⌥ : laisser en place ce que la ligne traverse" : "")}</b>`;
+    if (L.part) L.part.dessous.filter(x => x.isConnected).slice(0, 80).forEach(x => {      // ce qui va partir, entouré
+      const q = rectPage(x), m = versScene(q.l, q.t), n = versScene(q.r, q.b), c = document.createElement("div");
+      c.className = "pousse-part" + (L.part.traverses.includes(x) ? " traverse" : ""); c.style.cssText = `left:${m.x}px;top:${m.y}px;width:${n.x - m.x}px;height:${n.y - m.y}px`; calque.appendChild(c);
+    });
+  }
   if (dy < 0) d.classList.add("remonte");
   calque.appendChild(d);
 }
-const signeLigneP = () => outil !== "pousser" ? 0 : poussee ? [poussee.L.y, poussee.dy, win.scrollY] : ligneP ? [ligneP.y, !!ligneP.bord, win.scrollY] : 0;
+const signeLigneP = () => outil !== "pousser" ? 0 : poussee ? [poussee.L.y, poussee.dy, win.scrollY] : ligneP ? [ligneP.y, !!ligneP.bord, !!ligneP.laisse, win.scrollY] : 0;
 
 /* ---------- le clavier ---------- */
 function pousseClavier(e) {

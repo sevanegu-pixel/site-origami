@@ -24,6 +24,8 @@
 /* l'outil « Pousser » : la coupure sous la souris, puis l'espace qu'on ouvre ou qu'on reprend */
 .pousse{position:absolute;pointer-events:none;border-top:2px dashed var(--lav);box-sizing:border-box;min-height:2px}
 .pousse.bord{border-top-style:solid}
+.pousse-part{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid var(--lav);border-radius:3px;background:rgba(151,129,255,.1)}
+.pousse-part.traverse{border-width:2px;background:rgba(151,129,255,.2)}
 .pousse b{position:absolute;right:8px;bottom:6px;padding:2px 7px;border-radius:6px;background:var(--lav);color:#0b0a10;font-size:11px;font-weight:600;white-space:nowrap}
 .pousse.va{border-bottom:2px solid var(--lav);background:repeating-linear-gradient(-45deg,rgba(151,129,255,.28) 0 6px,rgba(151,129,255,.1) 6px 12px)}
 .pousse.remonte{border-top-style:solid;border-bottom-style:dashed;background:none}
