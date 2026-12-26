@@ -45,6 +45,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        if enEssai { Veilleur.commence() }
         menus()
         let c = WKWebViewConfiguration()
         c.applicationNameForUserAgent = "Version/17.0 Safari/605.1.15 OrigamiAtelier/2.0"
@@ -124,7 +125,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
                     self.copie.pose()
                     self.trace("copie faite")
                     if self.enEssai || UserDefaults.standard.bool(forKey: "repris") { self.ouvre(site); return }
-                    self.reprise = Reprise { gardes in self.reprise = nil; self.ouvre(site, reprend: gardes) }
+                    self.reprise = Reprise { g in self.reprise = nil; Reprise.pose(g.fichiers, site); self.ouvre(site, reprend: g.memoire) }
                 }
             } catch {
                 let t = error.localizedDescription
@@ -138,7 +139,9 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         carte.site = s
         Recents.note(s)
         titre()
+        trace("titre posé")
         poseScripts(reprend)
+        trace("scripts posés")
         veille = Veille(s.dossier) { [weak self] chemins in self?.jsAvec("window.dispatchEvent(new CustomEvent('atelier-disque',{detail:{chemins:v}}))", chemins) }
         trace("ouverture de \(s.fiche.nom)")
         web.load(URLRequest(url: EDITEUR))

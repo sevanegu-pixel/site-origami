@@ -90,6 +90,32 @@ final class Veille {
     deinit { if let f = flux { FSEventStreamStop(f); FSEventStreamInvalidate(f); FSEventStreamRelease(f) } }
 }
 
+/// Pendant un essai : si le fil principal reste bloqué, dit où (la commande « sample » de macOS), sans quoi l'essai finirait sans rien expliquer.
+enum Veilleur {
+    private static let verrou = NSLock()
+    private static var vu = Date()
+    static func commence() {
+        Thread.detachNewThread {
+            var dits = 0
+            while dits < 4 {
+                DispatchQueue.main.async { verrou.lock(); vu = Date(); verrou.unlock() }
+                Thread.sleep(forTimeInterval: 2)
+                verrou.lock(); let bloque = Date().timeIntervalSince(vu); verrou.unlock()
+                guard bloque > 9 else { continue }
+                dits += 1
+                print("ESSAI : le fil principal ne répond plus depuis \(Int(bloque)) s")
+                let p = Process(), sortie = Pipe()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/sample"); p.arguments = ["\(getpid())", "1", "-mayDie"]
+                p.standardOutput = sortie; p.standardError = FileHandle.nullDevice
+                guard (try? p.run()) != nil else { return }
+                let t = String(decoding: sortie.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                for l in t.components(separatedBy: "\n").drop(while: { !$0.contains("Thread_") }).prefix(70) { print("  " + l.prefix(220)) }
+                Thread.sleep(forTimeInterval: 15)
+            }
+        }
+    }
+}
+
 /// Une avance dite au plus dix fois par seconde.
 final class Dernier {
     private let verrou = NSLock()
@@ -101,27 +127,60 @@ final class Dernier {
     }
 }
 
-/// La première ouverture : l'ancienne appli gardait ses réglages, la clé du site et les modifications en attente à l'adresse en ligne.
-/// On les y relit une fois, sur ce Mac et sans les envoyer nulle part, pour que l'éditeur les retrouve à sa nouvelle adresse.
+/// La première ouverture : l'ancienne appli gardait ses réglages, la clé du site, les modifications en attente et les montages à l'adresse en ligne.
+/// On les y relit une fois, sur ce Mac et sans les envoyer nulle part, pour que l'éditeur les retrouve à sa nouvelle place.
 final class Reprise: NSObject, WKNavigationDelegate {
+    struct Garde { var memoire: String?; var fichiers: [String: Data] = [:] }      // ce que l'éditeur avait en mémoire (JSON) ; les fichiers à poser dans le dossier du site
     private let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
-    private var suite: ((String?) -> Void)?
-    init(_ suite: @escaping (String?) -> Void) {
+    private var suite: ((Garde) -> Void)?
+    init(_ suite: @escaping (Garde) -> Void) {
         self.suite = suite
         super.init()
         web.navigationDelegate = self
         web.load(URLRequest(url: Copie.enLigne.appendingPathComponent("editeur/site.json"), timeoutInterval: 20))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 22) { [weak self] in self?.rends(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in self?.rends(Garde()) }
     }
-    private func rends(_ r: String?) { let s = suite; suite = nil; s?(r) }
+    private func rends(_ g: Garde) { let s = suite; suite = nil; s?(g) }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript("JSON.stringify(Object.assign({},localStorage))") { v, _ in
-            let t = v as? String
-            self.rends(t.flatMap { $0.count > 2 ? $0.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029") : nil })
+        webView.callAsyncJavaScript(Reprise.lecture, arguments: [:], in: nil, in: .page) { r in
+            guard case .success(let v) = r, let d = v as? [String: Any] else { self.rends(Garde()); return }
+            var g = Garde()
+            if let m = d["memoire"] as? String, m.count > 2 { g.memoire = m.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029") }
+            for (c, t) in d["fichiers"] as? [String: String] ?? [:] { if let x = Data(base64Encoded: t) { g.fichiers[c] = x } }
+            self.rends(g)
         }
     }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { rends(nil) }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { rends(nil) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { rends(Garde()) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { rends(Garde()) }
+
+    /// Les montages (ateliers.js) étaient dans la mémoire du navigateur : un fichier par montage dans travail/montages/, et ses sources venues de l'ordinateur à côté.
+    static let lecture = """
+    const enBase64 = b => new Promise((ok, non) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(",")[1] || ""); l.onerror = () => non(l.error); l.readAsDataURL(b); });
+    const fichiers = {}, montages = await new Promise(ok => {
+      const o = indexedDB.open("mep-ateliers"); o.onupgradeneeded = () => o.transaction.abort(); o.onerror = () => ok([]);
+      o.onsuccess = () => { try { const r = o.result.transaction("montages").objectStore("montages").getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => ok([]); } catch (e) { ok([]); } };
+    });
+    for (const m of montages) try {
+      const sources = [], de = "travail/montages/" + m.id, les = {};
+      for (const s of m.sources || []) {
+        if (!s.fichier) { sources.push(s); continue; }
+        les[de + "/" + s.n] = await enBase64(s.fichier); sources.push({ n: s.n, nom: s.nom, sorte: s.sorte, fichier: de + "/" + s.n });
+      }
+      les[de + ".json"] = await enBase64(new Blob([JSON.stringify(Object.assign({}, m, { sources, projet: typeof m.projet === "string" ? m.projet : await new Response(m.projet).text() }))]));
+      Object.assign(fichiers, les);
+    } catch (e) {}
+    return { memoire: JSON.stringify(Object.assign({}, localStorage)), fichiers };
+    """
+
+    /// Les fichiers repris, posés dans le dossier du site ; ce qui y est déjà n'est jamais remplacé.
+    static func pose(_ fichiers: [String: Data], _ s: Site) {
+        for (c, d) in fichiers where c.hasPrefix("travail/montages/") && !c.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
+            let u = s.dossier.appendingPathComponent(c)
+            if Lieux.existe(u) { continue }
+            try? Lieux.cree(u.deletingLastPathComponent())
+            try? d.write(to: u, options: .atomic)
+        }
+    }
 }
 
 /// Les deux pages de l'appli elle-même, tant que l'éditeur n'est pas là.

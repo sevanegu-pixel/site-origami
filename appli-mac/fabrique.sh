@@ -9,10 +9,11 @@ APP="$SORTIE/$NOM.app"
 rm -rf "$SORTIE"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/fr.lproj"
 
-# le programme, pour les Mac Apple Silicon et Intel
-for ARCH in arm64 x86_64; do
-  swiftc -O -parse-as-library -target "$ARCH-apple-macos11.0" -framework Cocoa -framework WebKit *.swift -o "$SORTIE/atelier-$ARCH"
-done
+# le programme, pour les Mac Apple Silicon et Intel, les deux à la fois
+fabrique() { swiftc -O -parse-as-library -target "$1-apple-macos11.0" -framework Cocoa -framework WebKit *.swift -o "$SORTIE/atelier-$1"; }
+fabrique arm64 & ARM=$!
+fabrique x86_64
+wait $ARM
 lipo -create "$SORTIE/atelier-arm64" "$SORTIE/atelier-x86_64" -output "$APP/Contents/MacOS/$NOM"
 rm "$SORTIE"/atelier-*
 
