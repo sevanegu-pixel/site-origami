@@ -1173,6 +1173,10 @@ range();
     verifie((panneau.querySelector('[data-act="formeImage"].on') || { dataset: {} }).dataset.v === "ronde", "ses réglages le disent : « Ronde »");
     panneau.querySelector('[data-act="formeImage"][data-v="arrondie"]').click();
     verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "24px" && panneau.querySelector('.grp[data-g="image"] input[data-k="c.rayon"]'), "« Coins arrondis », avec son réglage juste dessous");
+    // « Autre forme » : la grille des formes tient dans le volet, en carrés, au-dessus de la ligne suivante
+    panneau.querySelector('[data-act="formeImage"][data-v="autre"]').click();
+    const fc31 = panneau.querySelector(".formes-choix"), vc31 = [...fc31.children].map(b => b.getBoundingClientRect()), sc31 = fc31.nextElementSibling.getBoundingClientRect(), bc31 = Math.max(...vc31.map(r => r.bottom));
+    verifie(vc31.length > 15 && vc31.every(r => r.width > 25 && Math.abs(r.width - r.height) < 1.5) && bc31 <= sc31.top && panneau.scrollWidth <= panneau.clientWidth, "« Autre forme » : des vignettes carrées, rien ne déborde (" + Math.round(vc31[0].width) + "×" + Math.round(vc31[0].height) + ", volet " + panneau.scrollWidth + "/" + panneau.clientWidth + ")");
     // une mosaïque : ses images restent là, à chaque cran d'un curseur
     NOUVEAUX.galerie(); ajout().data.mode = "mosaique"; rendu(); valide(); peint();
     const G31 = sel, imgs31 = () => [...trouve(G31).querySelectorAll("img")];
