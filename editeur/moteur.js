@@ -120,7 +120,7 @@ const FORMES = {
      tr.l, tr.h : la taille du cadre, en pixels, quand la forme a été dessinée : les arrondis y sont de vrais arcs de cercle. Un objet dont on
      connaît la largeur et la hauteur garde ses arcs quand on l'étire (tailleTrace).
      tr.trm, tr.trn, tr.gr : une main qui hésite (de combien de pixels, combien de fois d'un point au suivant, laquelle).
-     tr.fon, tr.ron, tr.ond, tr.ondt : les effets du bord (voir masqueBord).
+     tr.fon, tr.ron, tr.ond, tr.ondt : les effets du bord (voir masqueBord) ; tr.au : la flèche qui les fait s'éteindre (voir forceAu).
    Elle sort en polygone, en % : elle suit donc la taille de l'objet sur tous les écrans. */
 const estCourbe = p => p[2] === "c";
 const surCourbe = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
@@ -143,13 +143,28 @@ function cotesForme(tr) {             // les côtés de la forme, d'un point au 
   });
   return r;
 }
+/* La flèche d'effet (tr.au, decouper.js) : { a, b : son départ et son arrivée, [x, y] en % du cadre ; c : la courbe, [x1, y1, x2, y2] comme une
+     transition CSS ; trm, fon, ron, ond : vrai pour chaque effet du bord qu'elle commande }. Au départ et avant, l'effet est entier ; à l'arrivée
+     et après, il est éteint ; entre les deux, la courbe dit à quelle vitesse il s'éteint. Les effets qu'elle ne commande pas restent entiers. */
+const COURBES_AU = { lin: [0, 0, 1, 1], doux: [0.42, 0, 0.58, 1], vite: [0, 0.7, 0.3, 1], tient: [0.7, 0, 1, 0.3] };
+const auDe = (tr, k) => { const u = tr && tr.au; return u && Array.isArray(u.a) && Array.isArray(u.b) && (!k || u[k]) ? u : null; };
+function courbeAu(c) {                 // t (0 au départ, 1 à l'arrivée) → la part de l'effet qui s'est éteinte (0 à 1)
+  const [x1, y1, x2, y2] = Array.isArray(c) && c.length === 4 && c.every(v => isFinite(v)) ? c.map(Number) : COURBES_AU.lin, b = (p, q, s) => 3 * p * s * (1 - s) * (1 - s) + 3 * q * s * s * (1 - s) + s * s * s;
+  return t => { if (t <= 0) return 0; if (t >= 1) return 1; let a = 0, z = 1, s = t; for (let i = 0; i < 30; i++) { s = (a + z) / 2; if (b(Math.min(1, Math.max(0, x1)), Math.min(1, Math.max(0, x2)), s) < t) a = s; else z = s; } return Math.min(1, Math.max(0, b(y1, y2, s))); };
+}
+function forceAu(u, L, H) {            // la place d'un point (en %) le long de la flèche, de 0 à 1, et la force de l'effet qui y reste
+  const ax = u.a[0] / 100 * L, ay = u.a[1] / 100 * H, dx = u.b[0] / 100 * L - ax, dy = u.b[1] / 100 * H - ay, l2 = dx * dx + dy * dy || 1, e = courbeAu(u.c);
+  const t = q => Math.min(1, Math.max(0, ((q[0] / 100 * L - ax) * dx + (q[1] / 100 * H - ay) * dy) / l2));
+  return { t, k: v => 1 - e(v), en: q => 1 - e(t(q)), px: [ax, ay, ax + dx, ay + dy] };
+}
 function contourForme(tr) {           // la forme en une suite de points serrés
   const L = tr.l > 0 ? tr.l : 300, H = tr.h > 0 ? tr.h : 300, h = alea(tr.gr || 5), amp = +tr.trm || 0, n = Math.max(1, Math.min(40, Math.round(tr.trn || 5))), r = [];
-  const ecart = v => (h() - 0.5) * amp * 1.8 / v * 100;
+  const au = amp && auDe(tr, "trm") ? forceAu(tr.au, L, H) : null;      // le tremblé suit la flèche d'effet : chaque point tremble selon sa place
+  const ecart = (v, q) => (h() - 0.5) * amp * (au ? au.en(q) : 1) * 1.8 / v * 100;
   cotesForme(tr).forEach(({ k, droit, coin }) => {
     if (droit && !amp) { r.push(k[0]); return; }
     const l = [0, 1, 2].reduce((s, j) => s + Math.hypot((k[j + 1][0] - k[j][0]) / 100 * L, (k[j + 1][1] - k[j][1]) / 100 * H), 0), pas = amp && !coin ? n : Math.max(3, Math.min(28, Math.ceil(l / 7)));
-    for (let j = 0; j < pas; j++) { const q = surCourbe(...k, j / pas); r.push(amp ? [q[0] + ecart(L), q[1] + ecart(H)] : q); }
+    for (let j = 0; j < pas; j++) { const q = surCourbe(...k, j / pas); r.push(amp ? [q[0] + ecart(L, q), q[1] + ecart(H, q)] : q); }
   });
   return r;
 }
@@ -164,18 +179,41 @@ function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écri
   const P = m[1].split(",").map(q => q.trim().split(/\s+/).map(parseFloat)); if (P.length < 3 || P.some(q => q.length !== 2 || q.some(v => !isFinite(v)))) return "";
   const T = tailleTrace(tr, g), W = Math.round(T.l > 0 ? T.l : 300), H = Math.round(T.h > 0 ? T.h : 300), k = 1 / (z || 1), lim = (v, a) => Math.max(0, Math.min(a, +v || 0)) * k;
   const fon = lim(tr.fon, 200), ron = lim(tr.ron, 80), ond = lim(tr.ond, 120), ondt = Math.max(10, Math.min(600, +tr.ondt || 120)) * k, graine = ((tr.gr || 5) >>> 0) % 9973;
-  const rentre = fon * 0.6 + (ron + ond) * 0.75, B = Math.ceil(rentre + fon * 2 + ron + ond + 10);
-  let f = "", cur = "SourceGraphic";
-  if (rentre > 0.05) { f += `<feMorphology in='${cur}' operator='erode' radius='${n3(rentre)}' result='a'/>`; cur = "a"; }
-  if (ond) { f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(1 / ondt)}' numOctaves='2' seed='${graine}' result='o'/><feDisplacementMap in='${cur}' in2='o' scale='${n3(ond * 2.4)}' xChannelSelector='R' yChannelSelector='G' result='b'/>`; cur = "b"; }
-  if (ron) { f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(Math.min(0.9, 2.2 / Math.max(2, ron)))}' numOctaves='3' seed='${graine + 1}' result='r'/><feDisplacementMap in='${cur}' in2='r' scale='${n3(ron * 2.4)}' xChannelSelector='G' yChannelSelector='B' result='c'/>`; cur = "c"; }
-  f += `<feGaussianBlur in='${cur}' stdDeviation='${n3(fon ? fon / 3 : 0.6)}'/>`;      // sans fondu, un soupçon de flou lisse le bord que le bruit a crénelé
+  const B = Math.ceil(fon * 2.6 + (ron + ond) * 1.75 + 10);
+  let f = "";
+  if (ond) f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(1 / ondt)}' numOctaves='2' seed='${graine}' result='o'/>`;
+  if (ron) f += `<feTurbulence type='fractalNoise' baseFrequency='${n3(Math.min(0.9, 2.2 / Math.max(2, ron)))}' numOctaves='3' seed='${graine + 1}' result='r'/>`;
+  const chaine = (fo, ro, on, x, net) => {      // les effets d'une force donnée, de SourceAlpha jusqu'à « x »
+    const rentre = fo * 0.6 + (ro + on) * 0.75; let h = "", cur = "SourceAlpha";
+    if (net && !fo && !ro && !on) return `<feOffset in='SourceAlpha' result='${x}'/>`;      // sans effet : le contour net de la découpe
+    if (rentre > 0.05) { h += `<feMorphology in='${cur}' operator='erode' radius='${n3(rentre)}' result='${x}a'/>`; cur = x + "a"; }
+    if (on) { h += `<feDisplacementMap in='${cur}' in2='o' scale='${n3(on * 2.4)}' xChannelSelector='R' yChannelSelector='G' result='${x}b'/>`; cur = x + "b"; }
+    if (ro) { h += `<feDisplacementMap in='${cur}' in2='r' scale='${n3(ro * 2.4)}' xChannelSelector='G' yChannelSelector='B' result='${x}c'/>`; cur = x + "c"; }
+    return h + `<feGaussianBlur in='${cur}' stdDeviation='${n3(fo ? fo / 3 : 0.6)}' result='${x}'/>`;      // sans fondu, un soupçon de flou lisse le bord que le bruit a crénelé
+  };
+  const u = auDe(tr), suit = u ? ["fon", "ron", "ond"].filter(x => u[x] && +tr[x] > 0) : [];
+  let fond = "#fff", defs = "";
+  if (!suit.length) f += chaine(fon, ron, ond, "fin");
+  else {
+    /* La flèche : l'effet se calcule à NIV forces (de rien à entier) ; chacune ne se voit que là où la flèche lui donne sa force, en fondu
+       avec ses voisines. La place le long de la flèche voyage dans le rouge de la forme (un dégradé), la courbe dans une table : tout tient
+       dans un seul filtre, sans image ni script, qui se calcule pareil dans Chromium et dans le moteur de Safari. */
+    const NIV = 6, A = forceAu(u, W, H), [x1, y1, x2, y2] = A.px.map(n3), part = (x, j) => (suit.includes(x) ? j / (NIV - 1) : 1);
+    defs = `<linearGradient id='t' gradientUnits='userSpaceOnUse' x1='${x1}' y1='${y1}' x2='${x2 === x1 && y2 === y1 ? x1 + 1 : x2}' y2='${y2}'><stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#f00'/></linearGradient>`; fond = "url(#t)";
+    f += `<feColorMatrix in='SourceGraphic' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='tt'/>`;
+    for (let j = 0; j < NIV; j++) {
+      const poids = Array.from({ length: 65 }, (x, i) => n3(Math.max(0, 1 - Math.abs(A.k(i / 64) * (NIV - 1) - j)))).join(" ");
+      f += chaine(fon * part("fon", j), ron * part("ron", j), ond * part("ond", j), "n" + j, true)
+        + `<feComponentTransfer in='tt' result='w${j}'><feFuncA type='table' tableValues='${poids}'/></feComponentTransfer>`
+        + `<feComposite in='n${j}' in2='w${j}' operator='arithmetic' k1='1' result='p${j}'/>` + (j ? `<feComposite in='p${j}' in2='s${j - 1}' operator='arithmetic' k2='1' k3='1' result='s${j}'/>` : `<feOffset in='p0' result='s0'/>`);
+    }
+  }
   const pres = (+tr.trm || 0) * 0.9 * k + 1, colle = (v, L) => v < pres ? 0 : v > L - pres ? L : v;      // un côté du cadre que le tremblé a fait hésiter reste collé à la bande : il ne se fond pas
   const pts = P.map(q => `${n3(colle(q[0] / 100 * W, W))},${n3(colle(q[1] / 100 * H, H))}`).join(" ");
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none'><filter id='b' filterUnits='userSpaceOnUse' x='${-B}' y='${-B}' width='${W + 2 * B}' height='${H + 2 * B}' color-interpolation-filters='sRGB'>${f}</filter>`
-    + `<g filter='url(#b)' fill='#fff'><path fill-rule='evenodd' d='M${-B} ${-B}H${W + B}V${H + B}H${-B}ZM0 0V${H}H${W}V0Z'/><polygon points='${pts}'/></g></svg>`;
-  const u = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
-  return [["mask-image", u], ["mask-size", "100% 100%"], ["mask-repeat", "no-repeat"], ["mask-position", "0 0"], ["mask-origin", "border-box"]].map(([a, v]) => `-webkit-${a}:${v}!important;${a}:${v}` + I).join("") + "mask-mode:alpha" + I;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none'>${defs}<filter id='b' filterUnits='userSpaceOnUse' x='${-B}' y='${-B}' width='${W + 2 * B}' height='${H + 2 * B}' color-interpolation-filters='sRGB'>${f}</filter>`
+    + `<g filter='url(#b)' fill='${fond}'><path fill-rule='evenodd' d='M${-B} ${-B}H${W + B}V${H + B}H${-B}ZM0 0V${H}H${W}V0Z'/><polygon points='${pts}'/></g></svg>`;
+  const url = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
+  return [["mask-image", url], ["mask-size", "100% 100%"], ["mask-repeat", "no-repeat"], ["mask-position", "0 0"], ["mask-origin", "border-box"]].map(([a, v]) => `-webkit-${a}:${v}!important;${a}:${v}` + I).join("") + "mask-mode:alpha" + I;
 }
 const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
 
