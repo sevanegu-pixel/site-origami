@@ -1167,8 +1167,9 @@ range();
     verifie(/^0\.01\d*(px)?,? /.test(t31.strokeDasharray) && t31.strokeLinecap === "round", "« Points ronds » : de vrais points (" + t31.strokeDasharray + ", bouts " + t31.strokeLinecap + ")");
     // une image ronde
     NOUVEAUX.imageRonde();
-    const i31 = trouve(sel), b31 = i31.getBoundingClientRect(), c31 = win.getComputedStyle(i31);
-    verifie(c31.borderTopLeftRadius === "50%" && c31.overflowX === "hidden" && i31.contains(doc.elementFromPoint(b31.left + b31.width / 2, b31.top + b31.height / 2)) && !i31.contains(doc.elementFromPoint(b31.left + 5, b31.top + 5)), "une image ronde : ses coins sont vides (" + c31.borderTopLeftRadius + ", " + c31.overflowX + ")");
+    const i31 = trouve(sel), b31 = i31.getBoundingClientRect(), c31 = win.getComputedStyle(i31), im31 = i31.querySelector("img"), m31 = im31.getBoundingClientRect(), centre31 = doc.elementFromPoint(b31.left + b31.width / 2, b31.top + b31.height / 2), coin31 = doc.elementFromPoint(b31.left + 5, b31.top + 5);
+    const safari31 = !/Chrome/.test(navigator.userAgent);      // Safari découpe bien l'image à l'écran, mais dit encore « l'image » quand on lui demande ce qu'il y a dans le coin arrondi (il ne compte l'arrondi que pour la boîte, pas pour ce qu'elle contient)
+    verifie(c31.borderTopLeftRadius === "50%" && c31.overflowX === "hidden" && c31.isolation === "isolate" && Math.abs(m31.width - b31.width) < 1 && Math.abs(m31.height - b31.height) < 1 && i31.contains(centre31) && (!i31.contains(coin31) || (safari31 && coin31 === im31)), "une image ronde : ses coins sont vides (" + [c31.borderTopLeftRadius, c31.overflowX, c31.isolation, Math.round(m31.width) + "×" + Math.round(m31.height), "au milieu " + (centre31 && centre31.tagName), "dans le coin " + (coin31 && coin31.tagName)].join(", ") + ")");
     verifie((panneau.querySelector('[data-act="formeImage"].on') || { dataset: {} }).dataset.v === "ronde", "ses réglages le disent : « Ronde »");
     panneau.querySelector('[data-act="formeImage"][data-v="arrondie"]').click();
     verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "24px" && panneau.querySelector('.grp[data-g="image"] input[data-k="c.rayon"]'), "« Coins arrondis », avec son réglage juste dessous");
