@@ -132,7 +132,14 @@ const { xpMonte, xpOuvre } = (() => {
     fs.forEach(f => { const c = f.webkitRelativePath || f.name, i = c.lastIndexOf("/"); if (i < 0) racines.push(deFile(f)); else dossierDe(c.slice(0, i)).__l.push(deFile(f)); });
     return racines;
   }
-  const deMac = x => noeud(x.nom, x.dossier === false ? { taille: x.taille, modifie: x.modifie, mac: x.id, lire: async () => { const b = await window.ATELIER_ORDI.lire(x.id); return new File([b], x.nom, { type: b.type || x.type || "", lastModified: x.modifie || Date.now() }); } } : { dossier: true, mac: x.id, enfants: memo(async () => (await window.ATELIER_ORDI.lister(x.id)).map(deMac)) });
+  const MACS = new Map();             // un fichier du Mac garde son nœud, donc sa vignette et sa place dans la sélection, tant qu'il n'a pas changé ; un dossier se relit chaque fois qu'on l'ouvre
+  function deMac(x) {
+    const la = MACS.get(x.id); if (la && la.nom === x.nom && (la.dossier || (la.taille === x.taille && la.modifie === x.modifie))) return la;
+    const n = x.dossier !== false ? noeud(x.nom, { dossier: true, mac: x.id, enfants: async () => ordre((await window.ATELIER_ORDI.lister(x.id)).map(deMac)) })
+      : noeud(x.nom, { taille: x.taille, modifie: x.modifie, mac: x.id, lire: async () => { const b = await window.ATELIER_ORDI.lire(x.id); return new File([b], x.nom, { type: b.type || x.type || "", lastModified: x.modifie || Date.now() }); } });
+    if (n.sorte === "video" || n.sorte === "son") n.url = new URL(`/ordi/${encodeURIComponent(x.id)}`, location.href).href;      // il se lit là où il est, par morceaux : une prise de plusieurs Go s'ouvre tout de suite
+    MACS.set(x.id, n); return n;
+  }
   const ORDI = { racines: [], pile: [], vus: new Set() };
   function ajouteRacines(l) { l.forEach(n => { if (!(n.mac && ORDI.vus.has(n.mac))) { if (n.mac) ORDI.vus.add(n.mac); ORDI.racines.push(n); } }); }
   const vignettes = [];               // les petites images des photos de l'ordinateur se font deux par deux : une photo de téléphone pèse lourd une fois ouverte
@@ -446,7 +453,7 @@ const { xpMonte, xpOuvre } = (() => {
     /* ---------- la visionneuse ---------- */
     function ouvreVis(cl) {
       fermeVis(); const l = affiches.filter(o => sorteDe_(o) !== "dossier"), v = D.createElement("div"); if (!l.some(o => o.cl === cl)) return;
-      v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="atelier"></button><button data-v="page">Ajouter à la page</button><button data-v="dehors" title="Ouvrir à part" aria-label="Ouvrir à part">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
+      v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="atelier"></button><button data-v="page">Ajouter à la page</button><button data-v="dehors">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
       const f = q(".xp-fiche video,.xp-fiche audio"), ou = f ? { src: f.currentSrc.split("#")[0], t: f.currentTime } : null; if (f) f.pause();      // ce qui jouait dans l'aperçu continue en grand, sans jouer deux fois
       v.addEventListener("click", ev => { if (ev.detail > 1 && vis && Date.now() - vis.ne < 900) { ev.preventDefault(); ev.stopPropagation(); } }, true);      // un double-clic sur l'aperçu : son second clic tombe ici, il n'y fait rien
       R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), ne: Date.now(), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), atelier: () => { const o = vis.l[vis.i]; fermeVis(); atelierOuvre(atelierDe([o]), [sourceDe(o)]); }, dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
@@ -460,6 +467,7 @@ const { xpMonte, xpOuvre } = (() => {
       vis.v.querySelector("b").textContent = nomDe_(o); vis.v.querySelector("small").textContent = `${vis.i + 1} / ${vis.l.length}` + (o.r ? ` · ${o.r.auteur || K.BANQUES[o.r.banque].nom} · ${o.r.licence}` : "");
       const b = vis.v.querySelector('[data-v="page"]'); b.textContent = choix ? (choix.plusieurs ? (choisis.includes(o.cl) ? "Cochée" : "Cocher") : "Choisir") : "Ajouter à la page"; b.className = "fort";
       const t = vis.v.querySelector('[data-v="atelier"]'), a = atelierDe([o]); t.hidden = !a; if (a) t.innerHTML = ic(a) + " " + motAtelier(a, 1);
+      const d = vis.v.querySelector('[data-v="dehors"]'); d.hidden = !aDehors(o); d.title = motDehors(o); d.setAttribute("aria-label", d.title);
       vis.v.querySelector('[data-v="avant"]').disabled = !vis.i; vis.v.querySelector('[data-v="apres"]').disabled = vis.i === vis.l.length - 1;
       S.className = "xp-scene"; S.innerHTML = `<p class="xp-petit">Un instant…</p>`;
       let u = x ? (o.m ? o.m.url : s === "image" ? o.r.moyen : o.r.film) : ""; if (o.n) try { u = await adresseNoeud(o.n); } catch (e) { S.innerHTML = `<p>Ce fichier ne se lit pas.</p>`; return; }
@@ -477,11 +485,13 @@ const { xpMonte, xpOuvre } = (() => {
           f.style.pointerEvents = "none"; setTimeout(() => { f.style.pointerEvents = ""; }, 900);      // le second clic d'un double-clic y tomberait, et le lecteur de pdf garderait le clavier : Échap ne refermerait plus
         }
         else if (/^(txt|md|csv|json|srt|vtt|ics|vcf|gpx|rtf)$/.test(e)) { const t = await fetch(u).then(r => r.text()).catch(() => null); if (vis !== moi || moi.l[moi.i] !== o) return; S.innerHTML = "<pre></pre>"; S.firstChild.textContent = t == null ? "Ce fichier ne se lit pas." : t.slice(0, 200000); }
-        else S.innerHTML = `<div class="xp-nue">${ic("doc")}<b>${esc(e.toUpperCase())}</b><p>Ce format ne s'affiche pas ici.</p><button data-v="dehors">${o.n ? "L'enregistrer" : "L'ouvrir à part"}</button></div>`;
+        else S.innerHTML = `<div class="xp-nue">${ic("doc")}<b>${esc(e.toUpperCase())}</b><p>Ce format ne s'affiche pas ici.</p>${aDehors(o) ? `<button data-v="dehors">${/Finder/.test(motDehors(o)) ? motDehors(o) : o.n ? "L'enregistrer" : "L'ouvrir à part"}</button>` : ""}</div>`;
       }
       const lit = S.querySelector("video,audio"), ou = vis.ou; vis.ou = null; if (lit && ou && ou.t > 0.3) lit.addEventListener("loadedmetadata", () => { if (lit.currentSrc === ou.src && ou.t < lit.duration - 0.3) lit.currentTime = ou.t; }, { once: true });
     }
-    async function dehors(o) { const u = o.r ? o.r.page : o.m ? o.m.url : await adresseNoeud(o.n); if (o.n) telecharge(u, o.n.nom); else window.open(u, "_blank", "noopener"); }
+    const FINDER = window.ATELIER_DISQUE && window.ATELIER_DISQUE.montre, FINDER_ORDI = window.ATELIER_ORDI && window.ATELIER_ORDI.montre;      // dans l'appli Mac, un fichier du site est un vrai fichier : on le montre au lieu de l'ouvrir dans un onglet
+    const motDehors = o => FINDER && (o.m || (o.n && o.n.mac)) ? "Montrer dans le Finder" : "Ouvrir à part", aDehors = o => !(FINDER && o.n && o.n.mac && !FINDER_ORDI);
+    async function dehors(o) { if (FINDER_ORDI && o.n && o.n.mac) return void FINDER_ORDI(o.n.mac); if (FINDER && o.m) return void FINDER(o.m.src.replace(/^(\.\.\/)+/, "").split("/").map(decodeURIComponent).join("/")); const u = o.r ? o.r.page : o.m ? o.m.url : await adresseNoeud(o.n); if (o.n) telecharge(u, o.n.nom); else window.open(u, "_blank", "noopener"); }
     async function telecharge(u, nom) {      // une adresse blob garde le nom choisi, même pour un fichier d'un autre site
       let v = u; if (!/^blob:/.test(u)) try { v = URL.createObjectURL(await (await fetch(u)).blob()); } catch (e) {}
       const a = document.createElement("a"); a.href = v; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); if (v !== u) setTimeout(() => URL.revokeObjectURL(v), 60000);
@@ -548,6 +558,11 @@ const { xpMonte, xpOuvre } = (() => {
       ORDI.liste = []; ecris(L, `<div class="xp-rien"><p>Lecture du dossier…</p></div>`);
       try { const l = await n.enfants(); if (ORDI.tour !== moi) return; ORDI.liste = l; } catch (e) { mot("Ce dossier ne s'ouvre pas : " + (e.message || "accès refusé")); ORDI.pile.pop(); return listeOrdi(); }
       if (estOrdi()) { peintListe("haut"); if (!ORDI.liste.length) ecris(L, `<div class="xp-rien"><p>Ce dossier est vide.</p></div>`); }
+    }
+    async function relisOrdi() {      // de retour du Finder : ce qui a changé dans le dossier ouvert se voit, sans rien perdre de la sélection
+      const n = estOrdi() && ORDI.pile[ORDI.pile.length - 1], tour = ORDI.tour; if (!n || !n.mac || fini) return;
+      const l = await n.enfants().catch(() => null); if (!l || fini || ORDI.tour !== tour || !estOrdi() || (l.length === ORDI.liste.length && l.every((x, k) => x === ORDI.liste[k]))) return;
+      ORDI.liste = l; peintListe("garde"); if (!l.length) ecris(L, `<div class="xp-rien"><p>Ce dossier est vide.</p></div>`);
     }
     const entre = n => { ORDI.pile.push(n); choisis = panier() ? choisis : []; cherche = saisie.value = ""; peintFiche(); listeOrdi(); };
     const mac = /OrigamiAtelier/.test(navigator.userAgent);
@@ -670,8 +685,8 @@ const { xpMonte, xpOuvre } = (() => {
       if (os.every(z => z.n && z.n.dossier)) return menuA(x, y, [{ l: "Ouvrir", f: () => ouvreObjet(o) }]);
       const at = atelierDe(os), atelier = at ? [{ l: motAtelier(at, os.length) + "…", f: FAITS[at] }] : [];
       const r = o && o.m && !choix ? recoit(o.m) : null, page = choix ? [{ l: "Choisir", f: valideChoix }] : [{ l: "Ajouter à la page", f: FAITS.poser }, os.length > 1 && os.every(z => sorteDe_(z) === "image") && { l: "Ajouter en galerie", f: FAITS.galerie }, r && { l: r.mot, f: FAITS.remplacer }];
-      if (ms.length !== os.length) return menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, choix ? [] : [{ l: "Ajouter au site", f: FAITS.garder }], o && o.r ? ["-", { l: "Voir chez " + K.BANQUES[o.r.banque].nom, f: FAITS.chez }] : []));
-      menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, ["-", o && { l: "Renommer…", k: "F2", f: FAITS.renommer }, { l: "Ranger dans…", f: FAITS.ranger }, { l: "Mots-clés…", f: FAITS.motscles }, { l: ms.every(m => m.f.favori) ? "Retirer des favoris" : "Mettre en favori", f: FAITS.favori }, "-", o && { l: "Télécharger", f: FAITS.telecharger }, o && { l: "Copier l'adresse", f: FAITS.copieAdresse }, o && { l: "Ouvrir à part", f: () => dehors(o) }], choix ? [] : ["-", lieu === "corbeille" ? { l: "Remettre", f: FAITS.remettre } : { l: "Mettre à la corbeille", k: "⌫", f: FAITS.jeter }, lieu === "corbeille" && { l: "Effacer pour de bon…", f: FAITS.effacer }]));
+      if (ms.length !== os.length) return menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, choix ? [] : [{ l: "Ajouter au site", f: FAITS.garder }], o && o.n && FINDER_ORDI ? ["-", { l: motDehors(o), f: () => dehors(o) }] : [], o && o.r ? ["-", { l: "Voir chez " + K.BANQUES[o.r.banque].nom, f: FAITS.chez }] : []));
+      menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, ["-", o && { l: "Renommer…", k: "F2", f: FAITS.renommer }, { l: "Ranger dans…", f: FAITS.ranger }, { l: "Mots-clés…", f: FAITS.motscles }, { l: ms.every(m => m.f.favori) ? "Retirer des favoris" : "Mettre en favori", f: FAITS.favori }, "-", o && { l: "Télécharger", f: FAITS.telecharger }, o && !FINDER && { l: "Copier l'adresse", f: FAITS.copieAdresse }, o && { l: motDehors(o), f: () => dehors(o) }], choix ? [] : ["-", lieu === "corbeille" ? { l: "Remettre", f: FAITS.remettre } : { l: "Mettre à la corbeille", k: "⌫", f: FAITS.jeter }, lieu === "corbeille" && { l: "Effacer pour de bon…", f: FAITS.effacer }]));
     }
 
     /* ---------- choisir un fichier pour un réglage ---------- */
@@ -863,11 +878,12 @@ const { xpMonte, xpOuvre } = (() => {
       if (!deFiche && !(F.contains(D.activeElement) && /^(INPUT|TEXTAREA)$/.test(D.activeElement.tagName))) peintFiche();
     });
     const largeurs = () => { const l = R.clientWidth, e = l < 760; R.classList.toggle("etroit", e); R.classList.toggle("moyen", !e && l < 980); if (!e) R.classList.remove("volet-dessus"); if (vis) vis.loupe.pose(); };
-    const RO = (D.defaultView || window).ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
+    const vitre = D.defaultView || window, retour = () => relisOrdi(); if (window.ATELIER_ORDI) vitre.addEventListener("focus", retour);
+    const RO = vitre.ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
     R.addEventListener("pointerenter", () => { const o = unSeul(), g = F.querySelector(".xp-gestes"); if (o && o.m && g && !choix && !F.contains(D.activeElement)) { const r = recoit(o.m), b = g.querySelector('[data-f="remplacer"]'); if ((r ? r.mot : "") !== (b ? b.textContent : "")) peintFiche(); } });      // l'objet choisi sur la page a pu changer depuis
     const moi = {
       va, choisir, renonce, convertit, duFichier, importe: async l => { if (estBanque() || estOrdi() || lieu === "corbeille") va("tous"); return depose(l.map(duFichier)); }, apresPose, racine, R, montre: k => { const m = M.media(k); if (!m || choix) return; const cl = clM(m); if (!affiches.some(o => o.cl === cl)) va(m.dossier ? "dossier:" + m.dossier : "tous"); if (connus.has(cl)) { choisitObjets([cl], cl); montreTuile(cl); } }, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
-      ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); R.remove(); },
+      ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); vitre.removeEventListener("focus", retour); R.remove(); },
     };
     B.genre = gouts.genre; R.classList.toggle("sans-volet", !gouts.volet); if (/^(ordi|corbeille)$/.test(lieu)) lieu = "tous"; largeurs();
     const l0 = lieu; lieu = ""; va(options.lieu || l0);
