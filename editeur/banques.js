@@ -117,7 +117,7 @@ const xpBanques = (() => {
         const q = mots(d.q), en = mots(d.en), film = d.genre === "video", son = d.genre === "son", N = 40;
         const quoi = !en || nu(en) === nu(q) ? q : /\s/.test(q) || /\s/.test(en) ? en : `(${q} OR ${en})`;
         const p = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", generator: "search", gsrnamespace: "6", gsrlimit: String(N), gsroffset: String(((d.page || 1) - 1) * N),
-          gsrsearch: `filetype:${film ? "video" : son ? "audio" : d.genre === "photo" ? "bitmap" : d.genre === "dessin" ? "drawing" : "bitmap|drawing"} ${quoi} -incategory:"AI-generated images"`, prop: film || son ? "videoinfo" : "imageinfo" });
+          gsrsearch: `${d.genre === "vecteur" ? "filemime:svg+xml" : "filetype:" + (film ? "video" : son ? "audio" : d.genre === "photo" ? "bitmap" : d.genre === "dessin" ? "drawing" : "bitmap|drawing")} ${quoi} -incategory:"AI-generated images"`, prop: film || son ? "videoinfo" : "imageinfo" });
         const pre = film || son ? "vi" : "ii";
         p.set(pre + "prop", "url|size|mime|extmetadata" + (film || son ? "|derivatives" : "")); p.set(pre + "urlwidth", film ? "640" : "500");
         p.set(pre + "extmetadatafilter", "Artist|Credit|LicenseShortName|LicenseUrl|License|AttributionRequired|Categories|ObjectName|ImageDescription"); p.set(pre + "extmetadatalanguage", "fr");
@@ -139,7 +139,7 @@ const xpBanques = (() => {
           const orig = sain(i.url), t = sain(i.thumburl) || orig, lisible = /^image\/(jpeg|png|webp|gif)$/.test(i.mime), svg = /svg/.test(i.mime), a = w => t.replace(/\/500px-/, `/${w}px-`), coupe = /\/500px-/.test(t);      // Commons fabrique ses tailles à la demande : 500, 960, 1280, 1920
           if (!svg && (i.width < 500 || i.height < 300)) return;      // trop petite pour une page
           if (d.sens && sens(i.width, i.height) !== d.sens) return;
-          items.push(Object.assign(commun, { sorte: "image", mini: t, moyen: coupe && (svg || i.width > 960) ? a(960) : t, fichiers: [coupe && (svg || i.width > 1920) ? a(1920) : lisible ? orig : "", coupe && i.width > 1280 ? a(1280) : "", lisible ? orig : t].filter(Boolean) }));
+          items.push(Object.assign(commun, svg ? { svg: orig } : {}, { sorte: "image", mini: t, moyen: coupe && (svg || i.width > 960) ? a(960) : t, fichiers: [coupe && (svg || i.width > 1920) ? a(1920) : lisible ? orig : "", coupe && i.width > 1280 ? a(1280) : "", lisible ? orig : t].filter(Boolean) }));
         });
         return { items, total: 0, suite: !!j.continue && (d.page || 1) < 25 };
       },
@@ -249,7 +249,7 @@ const xpBanques = (() => {
     regl.openverse = { id: j.client_id, secret: j.client_secret }; delete regl.pauseO; garde();
   }
   return {
-    BANQUES, cherche, rapatrie, enAnglais, credit, phrase, phraseHtml, reglePixabay, demandeOpenverse,
+    BANQUES, cherche, rapatrie, enAnglais, credit, phrase, phraseHtml, reglePixabay, demandeOpenverse, outils: { demande, sain, texte },      // outils : pour les banques de symboles (symboles.js)
     pret: id => !BANQUES[id].pret || BANQUES[id].pret(), acces: id => id === "openverse" ? !!(regl.openverse && regl.openverse.id) : !!regl[id],
     pauseOpenverse: () => regl.pauseO > Date.now() ? regl.pauseO : 0, oublieOpenverse: () => { delete regl.openverse; garde(); },
   };
