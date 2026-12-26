@@ -1,6 +1,10 @@
 // Essai de l'éditeur dans l'appli Mac (donc dans WebKit, le moteur de Safari).
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
+const faits = [];
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (400 secondes) sans rien savoir.
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 360000))]);
+async function essai() {
 const attends = (ok, quoi) => new Promise((oui, non) => {
   const debut = Date.now();
   (function voir() {
@@ -9,7 +13,6 @@ const attends = (ok, quoi) => new Promise((oui, non) => {
     if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
   })();
 });
-const faits = [];
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -1523,3 +1526,4 @@ verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.jo
 bilan.verifications = faits.length;
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
+}
