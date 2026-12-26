@@ -198,6 +198,7 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
   const x = fenDe(sel), f = (it.c || {}).fen || {}, place = FIXES[g.fp] || "mc", auto = !!f.ouv, max = largeMaxFen(sel);
   let h = groupe("fen", "Fenêtre surgissante", `${rang("Nom", `<input type="text" data-fen-nom value="${esc(it.alias || "")}" placeholder="Fenêtre">`, "Son nom dans les calques et dans la liste « Ouvre la fenêtre »")}
     <div class="outils">${bouton("fenVoir", "▶ Voir son ouverture")}${bouton("fenFerme", "Revenir à la page", ' title="Referme la fenêtre dans l\'appli (Échap, quand rien n\'est choisi). Elle reste dans les calques."')}</div>
+    <div class="outils">${bouton("dupliquer", "⧉ Dupliquer la fenêtre", ' title="Une autre fenêtre, pareille, avec ce qu\'elle contient (⌘D)"')}${bouton("suppr", "🗑 Supprimer la fenêtre", ' title="Supprime la fenêtre et ce qu\'elle contient. ⌘Z la ramène."')}</div>
     <div class="rang seul"><label>Place dans l'écran, sur ${ou}</label></div>
     <div class="grille9">${Object.keys(NOMS_PLACES_FEN).map(k => `<button data-act="fenPlace" data-v="${k}" class="${place === k ? "on" : ""}" title="La fenêtre s'ouvre ${NOMS_PLACES_FEN[k]} de l'écran"></button>`).join("")}</div>
     ${num("Décalage →", "g.x", { u: "px", ph: 0, aide: "Depuis sa place dans l'écran" })}${num("Décalage ↓", "g.y", { u: "px", ph: 0, aide: "Depuis sa place dans l'écran" })}
@@ -217,6 +218,7 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
     ${f.ouv === "repos" ? num("Au bout de", "c.fen.delai", { min: 1, max: 300, u: "s", ph: 20 }) : ""}
     ${f.ouv === "sortie" ? `<p class="petit">Quand la souris sort par le haut de la page, vers les onglets : sur ordinateur seulement.</p>` : ""}
     ${auto ? choix("Fréquence", "c.fen.freq", [["", "Une fois par visite du site"], ["toujours", "À chaque page ouverte"], ["jour", "Une fois par jour"], ["semaine", "Une fois par semaine"], ["une", "Une seule fois"], ["ferme", "Jusqu'à ce que le visiteur la ferme"]]) : ""}
+    ${auto ? rang("À partir du", `<input type="date" data-k="c.fen.du" data-re="1">`, "Avant ce jour, elle ne s'ouvre pas toute seule. Vide : dès maintenant") + rang("Jusqu'au", `<input type="date" data-k="c.fen.au" data-re="1">`, "Après ce jour, elle ne s'ouvre plus toute seule. Vide : sans fin") + (f.du && f.au && f.au < f.du ? `<p class="petit" data-fen-dates>Le dernier jour est avant le premier : elle ne s'ouvrira pas toute seule.</p>` : "") + `<p class="petit">Pour une annonce qui a une date : hors de ces jours, seul un lien l'ouvre encore. Pour qu'elle ne s'ouvre que sur ordinateur ou que sur téléphone : rubrique « Affichage », « Ne s'ouvre pas sur… ».</p>` : ""}
     ${rang("Son adresse", `<input type="text" readonly data-fen-adresse value="${esc(lienFen(x))}">${bouton("fenCopie", "Copier")}`, "À mettre dans n'importe quel lien : il ouvrira cette fenêtre")}
     <p class="petit">${auto ? "Elle s'ouvre aussi par un lien. " : ""}Pour l'ouvrir d'un bouton, d'une image ou d'un lien : le choisir, groupe « Lien », « Ouvre la fenêtre ». Dans un menu ou un passage de texte : y coller son adresse. Elle s'essaie en mode « Naviguer »${auto ? ", où elle s'ouvre à chaque fois (la fréquence ne compte que chez les visiteurs)" : ""}.</p>`, true);
   h += groupe("fenferme", "Fermeture", `${coche("c.fen.croix", "Une croix dans le coin de la fenêtre", true, true)}
@@ -226,10 +228,13 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
     ${num("Se ferme seule après", "c.fen.auto", { min: 0, max: 120, u: "s", aide: "Vide ou 0 : elle reste ouverte" })}
     <p class="petit">N'importe quel bouton ou lien posé dedans peut aussi la fermer : groupe « Lien », « Ferme la fenêtre ».</p>`);
   h += groupe("fenvoile", "Voile derrière la fenêtre", `${coche("c.fen.libre", "Sans voile : la page reste utilisable autour", false, true)}
-    ${f.libre ? `<p class="petit">Pour un bandeau d'information qui ne gêne pas la lecture. Dans l'appli, la page s'assombrit un peu le temps de composer la fenêtre.</p>` : couleur("Couleur", "c.fen.fond") + num("Flou de la page", "c.fen.flou", { min: 0, max: 30, u: "px" }) + `<p class="petit">L'opacité du voile : la petite case en %, à côté de la couleur.</p>`}`);
+    ${f.libre ? `<p class="petit">Pour un bandeau d'information qui ne gêne pas la lecture. Dans l'appli, la page s'assombrit un peu le temps de composer la fenêtre.</p>` : couleur("Couleur", "c.fen.fond") + `<p class="petit">L'opacité du voile : la petite case en %, à côté de la couleur.</p>` + num("Flou de la page", "c.fen.flou", { min: 0, max: 30, u: "px" })
+      + sous("Dégradé") + couleur("Vers", "c.fen.vdeg") + num("Angle", "c.fen.vang", { min: 0, max: 360, pas: 5, u: "°", ph: 180 }) + (f.vdeg ? `<div class="outils">${bouton("fenVoileUni", "Sans dégradé")}</div>` : `<p class="petit">Choisir une seconde couleur : le voile passe de l'une à l'autre.</p>`)
+      + sous("Image") + `<div class="outils">${bouton("fenVoileImage", f.vimg ? "Changer l'image…" : "Choisir une image…")}${f.vimg ? bouton("fenVoileSans", "Retirer") : ""}</div><p class="petit">L'image remplit l'écran derrière la fenêtre ; la couleur du voile la teinte (baisser son opacité pour mieux voir l'image).</p>`}`);
   h += groupe("fenanim", "Apparition", `${choix("Elle arrive", "c.fen.anim", [["", "En fondu"], ["zoom", "En grossissant"], ["haut", "Du haut"], ["bas", "Du bas"], ["gauche", "De la gauche"], ["droite", "De la droite"], ["aucune", "D'un coup"]])}
     ${num("Durée", "c.fen.dur", { min: 0, max: 2000, pas: 50, u: "ms", ph: 300 })}
-    <div class="outils">${bouton("fenVoir", "▶ Voir")}</div>`);
+    <div class="outils">${bouton("fenVoir", "▶ Voir")}</div>
+    ${choix("Elle repart", "c.fen.part", [["", "En fondu"], ["retour", "Par où elle est arrivée"], ["aucune", "D'un coup"]])}`);
   return h;
 }
 function choixLienFen(k) {            // dans un groupe « Lien » : ouvrir une fenêtre surgissante (ou fermer celle où l'objet se trouve), sans taper d'adresse
@@ -244,6 +249,9 @@ const FAITS_FEN = {
   fenVoir: voirFen, fenFerme: fermeFen,
   fenPlace: ev => { const g = geo(true), v = ev.currentTarget.dataset.v; if (v === "mc") delete g.fp; else g.fp = v; delete g.x; delete g.y; rendu(); valide(); peint(); },      // une autre place : les décalages repartent de zéro
   fenPartout: ev => partageFen(sel, ev.target.checked),
+  fenVoileImage: () => choisirPhoto(src => { ecrire("c.fen.vimg", src); rendu(); valide(); peint(); }),
+  fenVoileSans: () => { ecrire("c.fen.vimg", undefined); rendu(); valide(); peint(); },
+  fenVoileUni: () => { ecrire("c.fen.vdeg", undefined); ecrire("c.fen.vang", undefined); rendu(); valide(); peint(); },
   fenCopie: () => {
     const x = fenDe(sel); if (!x) return;
     const fait = () => dit("Adresse copiée : la coller dans un lien pour qu'il ouvre cette fenêtre"), champ = panneau.querySelector("[data-fen-adresse]");

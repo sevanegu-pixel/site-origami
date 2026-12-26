@@ -140,6 +140,7 @@ def build_public(out, base="/"):
     os.remove(os.path.join(out, "_redirects"))
     mep.cree_pages(out, PUBLIC, coques=False)
     mep.pose_dossier(out, PUBLIC)
+    mep.retire_pages(out, PUBLIC)
 
     def fix(s, f):
         for d in MEDIAS:
