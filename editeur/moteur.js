@@ -454,8 +454,8 @@ function filtreChaine(c) {            // → { id, svg } : le filtre SVG de tout
   l.forEach((x, i) => {
     const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`;
     if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
-      if (x.doux) h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`;
-      else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer result='s${i}'><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer>`; }      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
+      if (x.doux && c.fxo !== "fond") h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`;
+      else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
     }
     else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
     else if (x.t === "con") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}' intercept='${n3(0.5 - f / 200)}'`)}</feComponentTransfer>`;
@@ -482,7 +482,7 @@ function listeFiltres(c) {
   [["lum", "brightness", "%", 100], ["con", "contrast", "%", 100], ["sat", "saturate", "%", 100], ["gris", "grayscale", "%", 0], ["sep", "sepia", "%", 0], ["inv", "invert", "%", 0], ["teinte", "hue-rotate", "deg", 0], ["flou", "blur", "px", 0]]
     .forEach(([k, n, u, d]) => { if (f[k] != null && f[k] !== d) r.push(`${n}(${f[k]}${u})`); });
   if (c.omb && c.omb.forme && aOmbre(c.omb)) r.push(`drop-shadow(${ombre(c.omb, true)})`);
-  const ch = filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours
+  const ch = c.fxo === "fond" ? null : filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours (sur le fond seul : voir compile)
   return r;
 }
 function declFiltre(c) {
@@ -798,6 +798,8 @@ function compile(el, aj, ord, sec) {
   const filtres = {};
   for (const s in el) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
+    { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
+      if (ch) commun += `${s}{isolation:isolate!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)), g = declGeo(it.d, it, loupe), p = declGeo(it.m, it, loupe);

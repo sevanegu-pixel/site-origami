@@ -437,9 +437,9 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .tex-actes button{padding:1px 6px;min-width:24px;font-size:12px}
 .tex-vue{display:inline-block;flex:none;width:26px;height:26px;border-radius:5px;border:1px solid #ffffff22}
 .tex-choix{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0 4px}
-.tex-choix button{display:flex;align-items:center;gap:6px;padding:3px 6px 3px 3px;font-size:11.5px;text-align:left;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tex-choix button{display:flex;align-items:center;gap:6px;padding:3px 6px 3px 3px;font-size:11.5px;line-height:1.2;text-align:left;min-width:0;white-space:normal}
 .tex-choix.tout-fait>span{grid-column:1/-1}
 .petit.avert{color:#ffc36b}
 .tex-n{flex:none;width:20px;height:20px;border-radius:50%;background:#2c2640;color:var(--lav);font:600 11px/20px system-ui;text-align:center;font-style:normal}
-.fx-choix{grid-template-columns:1fr 1fr 1fr}
+.fx-choix{grid-template-columns:1fr 1fr}
 .fx-choix button{padding:4px 6px;justify-content:center}

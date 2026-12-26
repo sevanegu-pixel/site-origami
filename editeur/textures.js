@@ -30,7 +30,7 @@ function reglagesTexture(x, i, racine) {
   const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], k = `c.${racine || "tex"}.${i}.`, R = T[2];
   let h = Object.keys(R).map(n => { const d = R[n]; return num(d[0], k + n, { min: d[1], max: d[2], pas: d[3], u: d[5], ph: d[4] }); }).join("");
   if (x.t === "grain") h += coche(k + "coul", "En couleurs (bruit numérique)");
-  if (racine === "fx" && x.t === "flou") h += coche(k + "doux", "Bords fondus (pour un texte ou une image détourée)") + `<p class="petit">Sinon, les bords restent nets : ce qu'il faut pour une photo, une vidéo, un fond.</p>`;
+  if (racine === "fx" && x.t === "flou" && (lire("c.fxo") || "") !== "fond") h += coche(k + "doux", "Bords fondus (pour un texte ou une image détourée)") + `<p class="petit">Sinon, les bords restent nets : ce qu'il faut pour une photo, une vidéo, un fond.</p>`;
   if (x.t === "argentique") h += choix("Ton", k + "ton", [["", "Neutre"], ["chaud", "Chaud"], ["froid", "Froid"]]);
   if (x.t === "fibres") h += choix("Sens", k + "sens", [["", "Horizontal"], ["v", "Vertical"], ["x", "Croisé (toile)"]]);
   if (x.t === "poussiere") h += choix("Couleur", k + "ton", [["", "Claire (poussière sur le tirage)"], ["sombre", "Sombre (poussière sur le négatif)"]]);
@@ -66,9 +66,25 @@ const FX_TOUTES_FAITES = [
   ["Noir et blanc granuleux", [{ t: "gris" }, { t: "con", f: 125 }, { t: "argentique", f: 50 }]],
   ["Rêve", [{ t: "flou", f: 3 }, { t: "lum", f: 115 }, { t: "sat", f: 140 }, { t: "grain", f: 25 }]],
 ];
+/* Sur une boîte qui contient d'autres choses (section, zone, bouton…), la chaîne peut ne retoucher que le fond : une copie du fond (::before, ou ::after
+   si le gabarit dessine déjà avant), glissée sous le contenu. Possible si le gabarit laisse libre l'un des deux ; une boîte qui n'est pas placée
+   le devient (position:relative, c.fxpos). c.fxo = "fond" ; c.fxq = "a" pour ::after. Une section ou une zone part sur le fond seul. */
+function cibleFx(s) {                 // → { boite, q ("" ::before, "a" ::after, null : aucun libre), pos }
+  const e = trouve(s || sel), O = origineDe(s || sel) || {};
+  if (!e || !doc || !e.firstElementChild || /^(IMG|VIDEO|IFRAME|CANVAS|svg|SVG|PICTURE)$/.test(e.tagName)) return { boite: false };
+  return { boite: true, q: !O.av ? "" : !O.ap ? "a" : null, pos: win.getComputedStyle(e).position === "static" };
+}
+function regleCibleFx(c, s, v) {
+  const C = cibleFx(s);
+  if (v === "fond" && C.boite && C.q != null) { c.fxo = "fond"; if (C.q) c.fxq = C.q; else delete c.fxq; if (C.pos) c.fxpos = 1; else delete c.fxpos; }
+  else { delete c.fxo; delete c.fxq; delete c.fxpos; }
+}
 function groupeRetouches(c) {         // la chaîne des retouches de tout l'objet, dans « Effets »
-  const l = Array.isArray(c.fx) ? c.fx : [];
-  return sous("Retouches en chaîne") + `<p class="petit">Sur tout l'objet (image, vidéo, fond, texte…), dans l'ordre : chacune retouche ce que donnent celles d'avant. Un flou, puis un grain : le grain reste net. Elles s'appliquent après les filtres ci-dessus.</p>`
+  const l = Array.isArray(c.fx) ? c.fx : [], C = cibleFx(), fond = c.fxo === "fond";
+  return sous("Retouches en chaîne") + `<p class="petit">Dans l'ordre : chacune retouche ce que donnent celles d'avant. Un flou, puis un grain : le grain reste net. Elles s'appliquent après les filtres ci-dessus.</p>`
+    + (C.boite ? (C.q != null ? actes("Retoucher", "fxCible", [["fond", "Le fond seul", "Le contenu (textes, images, boutons) reste net"], ["tout", "Tout", "Le fond et tout ce qu'il y a dedans"]]).replace(`data-v="${fond ? "fond" : "tout"}"`, `data-v="${fond ? "fond" : "tout"}" class="on"`)
+      + `<p class="petit">${fond ? "Seul le fond de cette boîte est retouché : ce qu'elle contient reste net." : "Tout ce que contient la boîte est retouché avec elle, textes compris."}</p>`
+      : `<p class="petit">Le gabarit dessine déjà par-dessus le fond de cette boîte : la chaîne retouche tout ce qu'elle contient.</p>`) : "")
     + l.map((x, i) => carteTexture(x, i, l.length, "fx")).join("")
     + `<div class="tex-choix fx-choix" title="Ajouter une retouche au bout de la chaîne">${FX_ORDRE.map(t => `<button data-act="fxAjoute" data-v="${t}">${esc(defFx(t)[0])}</button>`).join("")}</div>`
     + `<div class="tex-choix tout-fait"><span class="petit">Tout faites :</span>${FX_TOUTES_FAITES.map((p, n) => `<button data-act="fxPreset" data-v="${n}">${esc(p[0])}</button>`).join("")}</div>`
@@ -83,7 +99,9 @@ function poseFiltres(d, svg) {         // les filtres de la chaîne des retouche
   if (x.__mepSvg !== h) { x.innerHTML = h; x.__mepSvg = h; }
 }
 function faitsListe(A, prendre, presets) {      // les boutons d'une liste (textures du fond, ou chaîne des retouches)
-  const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : []; fn(l); if (l.length) it.c[A] = l; else delete it.c[A]; }); rendu(); valide(); peint(); };
+  const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : [], vide = !l.length; fn(l, it.c, s);
+    if (A === "fx" && vide && l.length && !it.c.fxo && /^(section|zone)$/.test(genre(trouve(s), ajoutDe(s)))) regleCibleFx(it.c, s, "fond");      // une section ou une zone : le fond seul, d'emblée
+    if (l.length) it.c[A] = l; else { delete it.c[A]; if (A === "fx") regleCibleFx(it.c, s, "tout"); } }); rendu(); valide(); peint(); };
   const i = ev => +ev.currentTarget.dataset.v, o = {};
   o[A + "Ajoute"] = ev => chaque(l => prendre(l, { t: ev.currentTarget.dataset.v }, 0));
   o[A + "Preset"] = ev => chaque(l => presets[i(ev)][1].forEach((x, n) => prendre(l, Object.assign({}, x), n)));
@@ -97,4 +115,5 @@ function faitsListe(A, prendre, presets) {      // les boutons d'une liste (text
 }
 const FAITS_TEXTURES = Object.assign(      // une texture se pose en tête (la plus haute), une retouche au bout de la chaîne
   faitsListe("tex", (l, x, n) => l.splice(n, 0, x), TEX_TOUTES_FAITES),
-  faitsListe("fx", (l, x) => l.push(x), FX_TOUTES_FAITES));
+  faitsListe("fx", (l, x) => l.push(x), FX_TOUTES_FAITES),
+  { fxCible: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s, true); if (it) regleCibleFx(it.c, s, v); }); rendu(); valide(); peint(); } });
