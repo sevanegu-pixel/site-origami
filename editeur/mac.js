@@ -110,6 +110,7 @@
   fenetre.ouverte = nom => ouvertes[nom] ? ouvertes[nom].racine || null : enPage.ouverte(nom);
   fenetre.fermee = cle => { const nom = Object.keys(ouvertes).find(n => ouvertes[n].cle === cle); if (nom) fermee(nom); };      // dit par l'appli quand la fenêtre se ferme par son bouton rouge
   fenetre.enPage = f => Object.assign(enPage, f);      // flottant.js donne ses panneaux, pour ce qui reste dans la page
+  fenetre.panneaux = () => Object.assign(enPage.ouvre, { ferme: enPage.ferme, ouverte: enPage.ouverte });      // les mêmes, tous dans la page (l'essai automatique)
   fenetre.toutes = () => Object.keys(ouvertes);
   window.ATELIER_FENETRE = fenetre;
   addEventListener("pagehide", () => Object.keys(ouvertes).forEach(n => { try { ouvertes[n].f.close(); } catch (e) {} }));
