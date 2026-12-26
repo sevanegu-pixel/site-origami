@@ -296,6 +296,7 @@ function arretsDeg(d) {                // ses couleurs et leurs places : [[coule
   return Array.isArray(d.s) && d.s.length > 1 ? d.s : d.c3 ? [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 50 : d.p2], [d.c3, d.p3 == null ? 100 : d.p3]] : [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 100 : d.p2]];
 }
 function degrade(d, couleurs) {        // couleurs : à la place des siennes (voir passageFond)
+  if (degPousse(d)) return degradeImages(d).join(",");      // points libres, déformations, répétitions… : degrades-css.js ; plusieurs images parfois, à poser à la taille « 100% 100% »
   const arrets = arretsDeg(d).map((x, i) => `${couleurs ? couleurs[i] : x[0]} ${x[1]}%`).join(",");
   if (d.t === "rad") return `radial-gradient(circle at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
   if (d.t === "con") return `conic-gradient(from ${d.a || 0}deg at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
@@ -320,7 +321,8 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
    passent par des variables déclarées (@property, voir compile) : seules celles-là savent passer peu à peu d'une valeur à l'autre. */
 function passageFond(c) {              // → "deg" (les couleurs du dégradé changent), "voile" (une couleur vient par-dessus l'image) ou ""
   const v = c && c.sv && c.sv.bg; if (!v || c.sv.deg || c.sv.bgi) return "";      // un dégradé ou une image au survol remplacent le fond : rien à fondre
-  if (c.bgi) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
+  const pousse = c.deg && c.deg.c1 && c.deg.c2 && degPousse(c.deg);      // un dégradé poussé peut être fait de plusieurs images : ses couleurs ne changent pas une à une
+  if (c.bgi || pousse) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
   return c.deg && c.deg.c1 && c.deg.c2 ? "deg" : "";
 }
 const varFond = i => `--mep-f${i}`;
@@ -420,7 +422,8 @@ function declFond(c) {
   if (c.deg && c.deg.c1 && c.deg.c2) {
     const L = passe === "deg" ? arretsDeg(c.deg) : null;
     if (L) avant = L.map((x, i) => `${varFond(i)}:${x[0]}` + I).join("");
-    couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
+    if (degPousse(c.deg)) degradeImages(c.deg).forEach(i => couche(i, "100% 100%", "0 0", "no-repeat", "scroll"));
+    else couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
   }
   const tex = couchesTextures(c);      // les textures passent par-dessus tout le reste du fond
   if (tex.length) { tex.reverse().forEach(t => { im.unshift(t.i); ta.unshift(t.s); po.unshift(t.p); re.unshift(t.r); at.unshift(t.a); }); tex.reverse(); }

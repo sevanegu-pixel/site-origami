@@ -296,4 +296,6 @@ function ecarteFenetre(racine, nom) {
   const cache = x => Math.max(0, Math.min(x + w, d + marge) - Math.max(x, g - marge)), max = s.right - w - 8;
   const x = [F.offsetLeft, max, g - marge - w, d + marge, s.left + 8].filter(v => v >= s.left && v <= Math.max(max, F.offsetLeft)).sort((a, b) => cache(a) - cache(b))[0];
   if (x != null) F.style.left = Math.round(x) + "px";
+  const G = g - 8 - (s.left + 8), D = s.right - 8 - (d + 8), L = Math.floor(Math.max(G, D));      // il manque un peu de place à côté : la fenêtre se resserre plutôt que de mordre sur l'objet
+  if (x != null && Math.min(x + w, d) > Math.max(x, g) && L >= 340 && L < w) { F.style.width = L + "px"; F.style.left = Math.round(G >= D ? s.left + 8 : d + 8) + "px"; }
 }
