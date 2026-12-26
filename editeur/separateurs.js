@@ -378,9 +378,9 @@ function groupeSepAjout(a) {          // un séparateur ajouté : tous ses régl
     ${choix("Forme", "a.forme", Object.keys(SEPARATEURS).map(x => [x, SEPARATEURS[x][0]]), true)}
     ${num("Hauteur", "g.h", { min: 4, max: 600, u: "px", aide: "Se règle aussi avec les poignées du séparateur, sur la page" })}
     ${choix("Sur un autre écran", "g.hp", [["", "Garde sa hauteur"], ["r", "Rétrécit sur un écran plus étroit"], ["t", "Garde sa pente (suit la largeur)"]])}
-    ${couleur("Couleur", "a.couleur")}
-    <div class="outils">${bouton("sepPipette", "Couleur de la section voisine", ' title="Prend la couleur de fond de la section d\'à côté : le séparateur la prolonge"')}</div>
-    ${enSurvol ? "" : blocDegrade(fondDe(a), "Il remplace la couleur, dans toutes les couches.")}
+    ${(fondDe(a).deg || {}).c1 ? "" : `${couleur("Couleur", "a.couleur")}
+    <div class="outils">${bouton("sepPipette", "Couleur de la section voisine", ' title="Prend la couleur de fond de la section d\'à côté : le séparateur la prolonge"')}</div>`}
+    ${enSurvol ? "" : blocDegrade(fondDe(a), "Il remplace la couleur, dans toutes les couches ; elle revient si on le retire.")}
     ${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}
     <div class="rang"><label>Retourner</label><div class="duo"><label><input type="checkbox" data-k="a.miroir"> ↔ miroir</label><label><input type="checkbox" data-k="a.inverse"> ↕ inversé</label></div></div>
     ${seul ? (compte ? num(compte, "a.n", { min: k === "montagnes" ? 1 : 2, max: 24, ph: F[2] }) : "") : num("Répétitions", "a.n", { min: 1, max: 60, ph: F[2] }) + num("Décalage ↔", "a.dx", { min: 0, max: 100, u: "%", ph: 0, aide: "Fait glisser le motif le long du bord" })}
@@ -400,7 +400,7 @@ function groupeSepSite(e, ou) {       // un séparateur du site (toutes ses couc
   return groupe("sepsite", tout ? "Séparateur" : "Couche de séparateur", `${segs("Coin", "s.coin", [["hg", "◤", "En haut, le plein à gauche"], ["hd", "◥", "En haut, le plein à droite"], ["bg", "◣", "En bas, le plein à gauche"], ["bd", "◢", "En bas, le plein à droite"]], true)}
     ${num("Hauteur", "s.h", { min: 4, max: 900, u: "px", aide: "Se règle aussi en tirant la poignée du séparateur, sur la page" })}
     ${n > 1 ? num("Écart des couches", "s.ecart", { min: 0, max: 200, u: "px", aide: "De combien chaque couche dépasse de la suivante" }) : ""}
-    ${couleur("Couleur", "s.couleur")}
+    ${(fondDe(null).deg || {}).c1 ? "" : couleur("Couleur", "s.couleur")}
     ${enSurvol ? "" : blocDegrade(fondDe(null), "Il remplace la couleur" + (tout && n > 1 ? ", dans toutes les couches." : "."))}
     ${num("Opacité", "s.op", { min: 0, max: 1, pas: 0.05 })}
     <div class="outils">${bouton("sepLibere", "Changer de forme…", ' title="Le remplace par un séparateur libre, d\'abord pareil, dont la forme se choisit : vagues, pointe, nuages, déchiré…"')}${bouton("sepOrigine", "↺ D'origine", ' title="Oublier les réglages de ce séparateur"')}</div>
