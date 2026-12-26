@@ -333,7 +333,7 @@ const { xpMonte, xpOuvre } = (() => {
     }
     function puce(b) {
       const e = B.etats[b] || {}, n = K.BANQUES[b].nom, nb = B.items.filter(r => r.banque === b).length;
-      const t = !K.pret(b) ? "à activer" : e.etat === "cherche" && !nb ? "cherche…" : e.etat === "erreur" ? (e.jusque ? "revient " + heure(e.jusque) : e.erreur) : e.etat === "coupee" ? "coupée" : e.total ? e.total.toLocaleString("fr") : nb ? nb + (e.suite ? "+" : "") : e.etat ? "rien" : "";
+      const t = !K.pret(b) ? "à activer" : e.etat === "cherche" && e.quand > Date.now() ? "attend son tour" : e.etat === "cherche" && !nb ? "cherche…" : e.etat === "erreur" ? (e.jusque ? "revient " + heure(e.jusque) : e.erreur) : e.etat === "coupee" ? "coupée" : e.total ? e.total.toLocaleString("fr") : nb ? nb + (e.suite ? "+" : "") : e.etat ? "rien" : "";
       return `<button data-banque="${b}" class="xp-puce${e.etat === "erreur" ? " rate" : B.seule === b ? " on" : ""}" title="${esc(e.etat === "erreur" ? `${n} : ${e.erreur}` : `Ne montrer que ${n}`)}">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ""}</button>`;
     }
 
@@ -577,13 +577,14 @@ const { xpMonte, xpOuvre } = (() => {
 
     /* ---------- les banques ---------- */
     const lesBanques = () => (lieu === "banques" ? Object.keys(K.BANQUES) : [lieu.slice(7)]).filter(b => K.pret(b) && K.BANQUES[b].genres.includes(B.genre));
+    const enCours = () => { const s = Math.ceil((((B.etats.commons || {}).quand || 0) - Date.now()) / 1000); return `Recherche de « ${B.q} »…` + (s > 0 ? ` Wikimedia Commons limite le nombre de recherches par minute : la sienne part toute seule dans ${s} seconde${s > 1 ? "s" : ""}.` : ""); };
     function accueilBanque() {
       const b = /^banque:/.test(lieu) ? lieu.slice(7) : "";
       if (b && !K.pret(b)) return clePixabay();
-      if (B.q && Object.values(B.etats).some(e => e.etat === "cherche")) return `<div class="xp-rien"><p>Recherche de « ${esc(B.q)} »…</p></div>`;
+      if (B.q && Object.values(B.etats).some(e => e.etat === "cherche")) return `<div class="xp-rien"><p>${esc(enCours())}</p></div>`;
       if (B.q) {
         const e = Object.values(B.etats).filter(x => x.etat === "erreur"), muettes = e.length > 0 && e.length === Object.keys(B.etats).length;
-        return `<div class="xp-rien">${ic("loupe")}<p>${muettes ? `${e.length > 1 ? "Ces banques n'ont pas répondu" : "Cette banque n'a pas répondu"} : ${esc(e[0].erreur)}${e[0].jusque ? `. Elle revient ${esc(heure(e[0].jusque))}` : ""}.` : `Rien trouvé pour « ${esc(B.q)} ». Essayer un mot plus simple, ou son équivalent anglais.`}</p>${muettes ? "" : `<button data-f="anglais">Donner le mot anglais</button>`}${b === "openverse" || (e[0] && e[0].jusque) ? `<button data-f="openverse">Accès gratuit à Openverse…</button>` : ""}</div>`;
+        return `<div class="xp-rien">${ic("loupe")}<p>${muettes ? `${e.length > 1 ? "Ces banques n'ont pas répondu" : "Cette banque n'a pas répondu"} : ${esc(e[0].erreur)}${e[0].jusque ? `. Elle revient ${esc(heure(e[0].jusque))}` : ""}.` : `Rien trouvé pour « ${esc(B.q)} ». Essayer un mot plus simple, ou son équivalent anglais.`}</p>${muettes ? "" : `<button data-f="anglais">Donner le mot anglais</button>`}${b === "openverse" || (B.etats.openverse || {}).jusque ? `<button data-f="openverse">Accès gratuit à Openverse…</button>` : ""}</div>`;
       }
       const n = b ? K.BANQUES[b] : null;
       return `<div class="xp-rien xp-bienvenue">${ic("globe")}<h4>${n ? esc(n.nom) : "Images, vidéos et sons libres de droits"}</h4><p>${n ? esc(n.mot) : "Une seule recherche dans toutes les banques. Ce qu'on choisit est copié sur le site, avec son crédit."}</p><p class="xp-idees">${IDEES.map(x => `<button data-idee="${x}">${x}</button>`).join("")}</p>${!b && !K.pret("pixabay") ? `<p class="xp-petit">Pixabay s'ajoute avec une clé gratuite : <button data-lieu="banque:pixabay">l'activer</button></p>` : ""}${b === "openverse" ? accesOpenverse() : b === "pixabay" ? `<p class="xp-petit">Clé en place. <button data-f="sansPixabay">La retirer</button></p>` : ""}</div>`;
@@ -607,14 +608,16 @@ const { xpMonte, xpOuvre } = (() => {
       peintListe("haut"); peintFiche();
       B.en = B.force != null ? B.force : await Promise.race([K.enAnglais(mots), new Promise(ok => setTimeout(() => ok(""), 4000))]);
       if (moi !== B.stop) return;
-      const debut = Date.now(), tous = lesBanques().map(b => page_(b, moi)); let reste = tous.length;
-      tous.forEach(p => p.then(() => { reste--; if (!reste || Date.now() - debut > 2500) verse(moi); })); setTimeout(() => verse(moi), 2600);      // les premières réponses se mélangent ; une banque lente arrive à la suite, sans rien déplacer
-      if (!tous.length) peintListe("haut");
+      const tous = lesBanques().map(b => page_(b, moi)); if (tous.length) aMesure(tous, moi); else peintListe("haut");
+    }
+    function aMesure(tous, moi) {     // les premières réponses se mélangent ; une banque lente, ou qui fait attendre, arrive à la suite, sans rien déplacer
+      const debut = Date.now(); let reste = tous.length; tous.forEach(p => p.then(() => { reste--; if (!reste || Date.now() - debut > 2500) verse(moi); })); setTimeout(() => { if (reste) verse(moi); }, 2600);
     }
     async function page_(b, moi) {
-      const e = B.etats[b] = B.etats[b] || { page: 0 }; e.etat = "cherche"; e.erreur = "";
+      const e = B.etats[b] = B.etats[b] || { page: 0 }; e.etat = "cherche"; e.erreur = ""; e.quand = 0;
+      const attend = q => { if (moi !== B.stop || fini) return; const neuf = !e.quand; e.quand = q; if (neuf) peintOutils(); const p = !B.items.length && L.querySelector(".xp-rien p"); if (p) p.textContent = enCours(); };
       const sans = b === "openverse" ? Object.keys(B.etats).filter(x => x !== "openverse" && B.etats[x].etat !== "erreur").map(x => ({ commons: "wikimedia", nasa: "nasa" }[x])).filter(Boolean) : [];
-      try { const r = await K.cherche(b, { q: B.q, en: B.en, genre: B.genre, sens: gouts.sens, libre: !!gouts.libre, page: e.page + 1, sans, signal: moi.signal }); if (moi !== B.stop) return; e.page++; e.suite = r.suite; e.total = r.total; B.ecartees += r.ecartees; e.etat = "ok"; const neufs = r.items.filter(x => { const k = x.page || x.id; if (B.vus.has(k)) return false; B.vus.add(k); return true; }); B.attente[b] = (B.attente[b] || []).concat(neufs); if (!neufs.length && (e.vides = (e.vides || 0) + 1) > 2) e.suite = false; }
+      try { const r = await K.cherche(b, { q: B.q, en: B.en, genre: B.genre, sens: gouts.sens, libre: !!gouts.libre, page: e.page + 1, sans, signal: moi.signal, attend }); if (moi !== B.stop) return; e.page++; e.suite = r.suite; e.total = r.total; B.ecartees += r.ecartees; e.etat = "ok"; const neufs = r.items.filter(x => { const k = x.page || x.id; if (B.vus.has(k)) return false; B.vus.add(k); return true; }); B.attente[b] = (B.attente[b] || []).concat(neufs); if (!neufs.length && (e.vides = (e.vides || 0) + 1) > 2) e.suite = false; }
       catch (err) { if (moi !== B.stop || err.arret) return; e.etat = "erreur"; e.erreur = err.message; e.jusque = err.jusque; e.suite = false; }
       peintOutils();
     }
@@ -630,7 +633,7 @@ const { xpMonte, xpOuvre } = (() => {
       if (fini || !estBanque() || !B.stop || L.scrollHeight - L.scrollTop - L.clientHeight > 700 || Object.values(B.etats).some(e => e.etat === "cherche")) return;
       const l = Object.keys(B.etats).filter(b => (!B.seule || b === B.seule) && B.etats[b].suite && (b !== "openverse" || K.acces("openverse"))); if (l.length) suivantes(l);
     }
-    function suivantes(l) { const moi = B.stop, p = l.map(b => page_(b, moi)); const f = L.querySelector(".xp-fin"); if (f) f.textContent = "La suite arrive…"; Promise.all(p).then(() => verse(moi)); }
+    function suivantes(l) { const moi = B.stop, p = l.map(b => page_(b, moi)); const f = L.querySelector(".xp-fin"); if (f) f.textContent = "La suite arrive…"; aMesure(p, moi); }
     async function anglais() { const r = await demande({ titre: "Le mot en anglais", ok: "Chercher", corps: `<p>Pour « ${esc(B.q)} », chercher aussi :</p><input type="text" data-c="en" value="${esc(B.en)}" aria-label="En anglais">` }); if (r) { B.force = r.en; lance(B.q); } }
 
     /* ---------- ranger ---------- */
