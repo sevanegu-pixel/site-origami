@@ -19,7 +19,7 @@ const { atelierOuvre, atelierMontage } = (() => {
   /* ---------- la fenêtre ---------- */
   const TRACES = { ferme: "M6 6l12 12M18 6 6 18", rogne: "M7 3v14h14M3 7h14v14", tout: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", coupe: "M6 6.500a2.500 2.500 0 1 0 0 .1M6 17.500a2.500 2.500 0 1 0 0 .1M8 8l12 9M8 16l12-9", retire: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", plus: "M12 5v14M5 12h14", montages: "M4 7h16v12H4zM7 4h10M9 11v4l4-2z" };
   const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[n]}"/></svg>`;
-  function panneau(titre) {           // tant que l'appli ne sait pas ouvrir de vraies fenêtres : par-dessus tout l'éditeur
+  function panneau(titre) {           // par-dessus tout l'éditeur : ces programmes demandent de la place, et une fenêtre flottante se fermerait sans demander d'enregistrer
     const f = document.createElement("section"); f.className = "at-plein"; f.setAttribute("role", "dialog"); f.setAttribute("aria-label", titre);
     document.body.appendChild(f); return f;
   }
@@ -39,8 +39,7 @@ const { atelierOuvre, atelierMontage } = (() => {
     sources = sources || [];
     if (seance && seance.genre === genre && !repris) { seance.clavier(); if (sources.length) await seance.ajoute(sources); return seance; }
     if (seance && !(await seance.demandeFerme())) return null;
-    const P = PROGRAMMES[genre], titre = `${P.titre} · ${P.nom}`, R0 = window.ATELIER_FENETRE ? await window.ATELIER_FENETRE(genre, titre, 1360, 860) : panneau(titre);
-    if (!R0) return null;
+    const P = PROGRAMMES[genre], titre = `${P.titre} · ${P.nom}`, R0 = panneau(titre);
     const D = R0.ownerDocument, R = D.createElement("div"); R.className = "at"; R0.appendChild(R);
     R.innerHTML = `<header><b></b><span class="at-gestes"></span><span class="at-dit" role="status"></span><button class="at-garde fort" disabled></button><button class="at-ferme" title="Fermer ${P.nom}">${ic("ferme")}<span>Fermer</span></button></header>
       <div class="at-scene"><iframe title="${P.nom}" allow="fullscreen; clipboard-read; clipboard-write"></iframe><div class="at-attend"><p>${P.nom} s'ouvre…</p><i></i><small>La première fois, il se charge (${P.poids}).</small></div></div>`;
@@ -72,14 +71,12 @@ const { atelierOuvre, atelierMontage } = (() => {
         S.ferme(); return true;
       },
       ferme() {
-        if (S.fini) return; S.fini = true; if (seance === S) seance = null; (S.adieux || []).forEach(f => f()); cadre.src = "about:blank"; R.remove(); if (R0.classList.contains("at-plein")) R0.remove();
-        else if (window.ATELIER_FENETRE && window.ATELIER_FENETRE.ferme) window.ATELIER_FENETRE.ferme(genre);
+        if (S.fini) return; S.fini = true; if (seance === S) seance = null; (S.adieux || []).forEach(f => f()); cadre.src = "about:blank"; R0.remove();
         document.body.classList.remove("at-choix");
       },
       adieux: [], change: () => false,
     };
     q("header b").textContent = titre; q(".at-ferme").onclick = () => S.demandeFerme(); q(".at-garde").onclick = () => S.enregistre();
-    R0.addEventListener("atelier-ferme", () => S.ferme(), { once: true });
     ["keydown", "keyup", "keypress", "paste", "copy", "cut"].forEach(n => R.addEventListener(n, ev => ev.stopPropagation()));      // les raccourcis de la page n'entendent rien d'ici
     if (genre === "retouche") retouche(S); else montage(S, V);
     try { await S.demarre(sources, repris); S.ouvert = true; if (S.mort) { S.mort = false; S.meurt(); } } catch (e) { if (!S.fini) rate(S, e, () => { S.ferme(); atelierOuvre(genre, sources, repris); }); }
