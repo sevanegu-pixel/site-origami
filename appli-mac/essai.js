@@ -1592,6 +1592,41 @@ range();
   } finally { choisit(null); while (pile.length > n73) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P73, "sections : tout annulé, la page est comme avant");
 }
+// 74. « Mettre au premier plan » passe aussi devant ce qui déborde de la section voisine, même quand un séparateur est glissé derrière le contenu.
+{
+  choisit(null); const P74 = JSON.stringify(P), n74 = pile.length;
+  try {
+    win.scrollTo({ top: 1e6, behavior: "instant" }); const S = [], O = [];
+    for (let i = 0; i < 2; i++) { NOUVEAUX.section(); S.push(sel); ecrire("g.h", 300); NOUVEAUX.bouton(); O.push(sel); const g = geoDe(sel, true); Object.assign(g, { ancre: S[i], x: 100, y: i ? -60 : 200, w: 300, h: 200 }); delete g.acc; delete g.accy; if (!i) g.z = 9; rendu(); valide(); }
+    choisit(trouve(S[1])); NOUVEAUX["sep:vague"](); const v = sel; geoDe(v, true).z = -1; rendu(); valide();
+    const dessus74 = () => { const r = trouve(O[1]).getBoundingClientRect(); win.scrollBy({ top: r.top - 300, behavior: "instant" }); const q = trouve(O[1]).getBoundingClientRect(), e = doc.elementsFromPoint(q.left + 150, q.top + 30).map(x => x.closest("mep-a")).find(Boolean); return e ? O.indexOf(selecteur(e)) : -1; }, z74 = s => parseInt(win.getComputedStyle(trouve(s)).zIndex);
+    verifie(dessus74() === 0, "l'objet du dessus déborde sur celui du dessous (" + dessus74() + ")");
+    choisit(trouve(O[1])); plan("avant"); verifie(dessus74() === 1 && geoDe(S[1]).z == null, "au premier plan, il passe devant la section voisine (" + dessus74() + ", " + z74(O[1]) + ")");
+    verifie(z74(v) > 0 && z74(v) < z74(O[1]), "le séparateur glissé derrière reste entre le fond et le contenu (" + z74(v) + ")");
+  } finally { choisit(null); while (pile.length > n74) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P74, "premier plan : tout annulé, la page est comme avant");
+}
+// 75. La zone qui contient toutes les sections ne se supprime pas et ne se masque pas.
+{
+  const Z75 = doc.querySelector("#mep-page") || doc.querySelector("main"), P75 = JSON.stringify(P);
+  if (Z75) { const h = Z75.offsetHeight; choisit(Z75); supprimer(); masque(); verifie(JSON.stringify(P) === P75 && Z75.offsetHeight === h && h > 0, "« Page » choisie, Supprimer et Masquer ne font rien disparaître"); choisit(null); }
+}
+// 76. « D'un cran » passe un objet à la fois, les calques montrent l'ordre dessiné, et un séparateur vu devant un rectangle se choisit d'un clic.
+{
+  choisit(null); const P76 = JSON.stringify(P), n76 = pile.length;
+  try {
+    win.scrollTo({ top: 1e6, behavior: "instant" });
+    NOUVEAUX.section(); const S = sel; ecrire("g.h", 500); NOUVEAUX["sep:pointe"](); const V = sel; choisit(trouve(S)); NOUVEAUX.rectangle(); const R = sel, g = geoDe(R, true); delete g.acc; delete g.accy; Object.assign(g, { x: 0, y: 0, w: 1200, h: 500 }); rendu(); valide();
+    const ordre76 = () => { peintCalques(); return lignes.map(selecteur).filter(s => s === V || s === R).map(s => s === V ? "séparateur" : "rectangle").join(" > "); };
+    verifie(ordre76() === "rectangle > séparateur", "calques : le rectangle ajouté est au-dessus (" + ordre76() + ")");
+    choisit(trouve(R)); plan("derriere"); verifie(ordre76() === "séparateur > rectangle", "un seul cran le passe derrière le séparateur, et les calques suivent (" + ordre76() + ")");
+    { const z = geoDe(R).z; plan("derriere"); verifie(geoDe(R).z === z, "derrière tout ce qu'il touche, un cran de plus ne change rien (" + z + ", " + geoDe(R).z + ")"); }
+    choisit(null); peint(); trouve(V).scrollIntoView({ block: "center", behavior: "instant" }); const r = trouve(V).getBoundingClientRect(), x = r.left + r.width / 2, e = [0.15, 0.85].map(k => doc.elementFromPoint(x, r.top + r.height * k)).map(q => q && q.closest("mep-a")).map(q => q && selecteur(q));
+    verifie(e.includes(V), "sous la souris, le tracé du séparateur est devant le rectangle");
+    deplaceCalque(trouve(R), trouve(V), true); verifie(ordre76() === "rectangle > séparateur", "glissé au-dessus dans la liste, il y reste (" + ordre76() + ")");
+  } finally { choisit(null); while (pile.length > n76) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P76, "ordre des calques : tout annulé, la page est comme avant");
+}
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
   choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
@@ -1685,6 +1720,8 @@ range();
     choisit(trouve(r60)); peint(); await dort60(300); const x60 = (P.el[r60].d || {}).x || 0;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await dort60(300);
     verifie(enSurvol && survolMontre === s60 && vu60() === "visible" && ((P.el[r60].d || {}).x || 0) === x60 + 1 && !((P.el[r60].c || {}).sv || {}).dx, "le texte qui apparaît, choisi en Survol : son bouton montré survolé, la flèche le déplace pour de vrai (" + [survolMontre === s60, vu60(), x60, (P.el[r60].d || {}).x] + ")");
+    P.el[r60].c.sv = Object.assign({}, P.el[r60].c.sv, { ap: "bas", duree: 300 }); rendu(); const L60 = liensSurvol();
+    verifie(compile(P.el, P.aj, P.ord, P.sec).css.includes(`${r60}:not([data-mep-vu]){transform:translateY(40px)!important}`) && L60 && L60.traits.some(t => t.sorte === "apparait"), "le texte qui apparaît : il monte en apparaissant, un trait pointillé le relie au bouton");
     choisit(trouve(s60));
     passeSurvol(false); await dort60(700);
     verifie(!enSurvol && !survolMontre && cs60().fontSize !== "33px", "retour en Normal : l'allure normale");
@@ -1722,26 +1759,26 @@ range();
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n62) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P62, "séparateur : tout annulé, la page est comme avant");
 }
-// 75. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
+// 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
-  choisit(null); const P75 = JSON.stringify(P), n75 = pile.length, y75 = win.scrollY, dort75 = ms => new Promise(f => setTimeout(f, ms));
-  const im75 = [...doc.images].map(i => i.currentSrc || i.src).find(x => /\.(webp|jpe?g|png)/i.test(x));
+  choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
+  const im78 = [...doc.images].map(i => i.currentSrc || i.src).find(x => /\.(webp|jpe?g|png)/i.test(x));
   try {
-    ajouteSection({ d: { h: 900 }, m: { h: 700 }, c: { bgi: im75, deg: { t: "droit", a: 180, c1: "#000000", c2: "#221166" } } }); const S75 = sel; ajouteSection({ d: { h: 1400 }, m: { h: 1400 }, c: {} }); const T75 = sel;
-    choisit(trouve(S75)); peint();
-    const case75 = panneau.querySelector('input[type="number"][data-k="c.bgz"]'); case75.value = "150"; case75.dispatchEvent(new Event("input", { bubbles: true })); case75.dispatchEvent(new Event("change", { bubbles: true }));
-    for (let i = 0; i < 40 && !lire("c.bgn"); i++) await dort75(100);
-    verifie(lire("c.bgz") === 150 && lire("c.bgn.w") > 0 && /calc|max/.test(win.getComputedStyle(trouve(S75)).backgroundSize), "image de fond d'une section : « Zoom » (" + win.getComputedStyle(trouve(S75)).backgroundSize + ")");
-    const liste75 = panneau.querySelector('select[data-k="c.bga"]'); liste75.value = "fixed"; liste75.dispatchEvent(new Event("change", { bubbles: true })); await dort75(100);
-    choisit(trouve(T75)); ajoute("forme", { forme: "rect" }, 500, 700, { c: { bgi: im75, bga: "fixed" } }); const R75 = sel; choisit(null);
-    const haut75 = trouve(S75).getBoundingClientRect().top + win.scrollY, tenue75 = s => { const r = trouve(s).querySelector(":scope>mep-b>i").getBoundingClientRect(); return Math.abs(r.left) < 1 && Math.abs(r.top) < 1 && Math.abs(r.width - doc.documentElement.clientWidth) < 1 && Math.abs(r.height - win.innerHeight) < 2; };
-    const suite75 = []; for (const v of [0, 130, 260, 900]) { win.scrollTo({ top: haut75 + v, behavior: "instant" }); await dort75(120); suite75.push([Math.round(win.scrollY - haut75), tenue75(S75), tenue75(R75)]); }
-    verifie(suite75.every(x => x[1]) && suite75[1][0] > suite75[0][0], "« Reste en place » : l'image tient à l'écran pendant que la page défile (" + JSON.stringify(suite75) + ")");
-    verifie(suite75.every(x => x[2]), "« Reste en place » dans un rectangle déplacé");
-    choisit(trouve(S75)); const l75 = panneau.querySelector('select[data-k="c.bga"]'); l75.value = ""; l75.dispatchEvent(new Event("change", { bubbles: true })); await dort75(50);
-    verifie(!trouve(S75).querySelector("mep-b") && !trouve(S75).hasAttribute("data-mepb"), "« Suit la page » : le calque s'en va");
-  } finally { choisit(null); while (pile.length > n75) recule(pile, avenir); choisit(null); win.scrollTo({ top: y75, behavior: "instant" }); peint(); }
-  verifie(JSON.stringify(P) === P75 && !doc.querySelector("mep-b"), "image de fond : tout annulé, la page est comme avant");
+    ajouteSection({ d: { h: 900 }, m: { h: 700 }, c: { bgi: im78, deg: { t: "droit", a: 180, c1: "#000000", c2: "#221166" } } }); const S78 = sel; ajouteSection({ d: { h: 1400 }, m: { h: 1400 }, c: {} }); const T78 = sel;
+    choisit(trouve(S78)); peint();
+    const case78 = panneau.querySelector('input[type="number"][data-k="c.bgz"]'); case78.value = "150"; case78.dispatchEvent(new Event("input", { bubbles: true })); case78.dispatchEvent(new Event("change", { bubbles: true }));
+    for (let i = 0; i < 40 && !lire("c.bgn"); i++) await dort78(100);
+    verifie(lire("c.bgz") === 150 && lire("c.bgn.w") > 0 && /calc|max/.test(win.getComputedStyle(trouve(S78)).backgroundSize), "image de fond d'une section : « Zoom » (" + win.getComputedStyle(trouve(S78)).backgroundSize + ")");
+    const liste78 = panneau.querySelector('select[data-k="c.bga"]'); liste78.value = "fixed"; liste78.dispatchEvent(new Event("change", { bubbles: true })); await dort78(100);
+    choisit(trouve(T78)); ajoute("forme", { forme: "rect" }, 500, 700, { c: { bgi: im78, bga: "fixed" } }); const R78 = sel; choisit(null);
+    const haut78 = trouve(S78).getBoundingClientRect().top + win.scrollY, tenue78 = s => { const r = trouve(s).querySelector(":scope>mep-b>i").getBoundingClientRect(); return Math.abs(r.left) < 1 && Math.abs(r.top) < 1 && Math.abs(r.width - doc.documentElement.clientWidth) < 1 && Math.abs(r.height - win.innerHeight) < 2; };
+    const suite78 = []; for (const v of [0, 130, 260, 900]) { win.scrollTo({ top: haut78 + v, behavior: "instant" }); await dort78(120); for (let i = 0; i < 20 && !tenue78(R78); i++) await dort78(50); suite78.push([Math.round(win.scrollY - haut78), tenue78(S78), tenue78(R78)]); }
+    verifie(suite78.every(x => x[1]) && suite78[1][0] > suite78[0][0], "« Reste en place » : l'image tient à l'écran pendant que la page défile (" + JSON.stringify(suite78) + ")");
+    verifie(suite78.every(x => x[2]), "« Reste en place » dans un rectangle déplacé (" + JSON.stringify(suite78) + " " + (b => b.className + " " + b.innerHTML + " " + JSON.stringify(b.firstChild.getBoundingClientRect()) + " " + [doc.documentElement.clientWidth, win.innerWidth, win.innerHeight])(trouve(R78).querySelector("mep-b")) + ")");
+    choisit(trouve(S78)); const l78 = panneau.querySelector('select[data-k="c.bga"]'); l78.value = ""; l78.dispatchEvent(new Event("change", { bubbles: true })); await dort78(50);
+    verifie(!trouve(S78).querySelector("mep-b") && !trouve(S78).hasAttribute("data-mepb"), "« Suit la page » : le calque s'en va");
+  } finally { choisit(null); while (pile.length > n78) recule(pile, avenir); choisit(null); win.scrollTo({ top: y78, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P78 && !doc.querySelector("mep-b"), "image de fond : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

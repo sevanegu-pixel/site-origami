@@ -100,7 +100,7 @@ function survolAJour() {              // après chaque réglage : l'objet a pu �
   pointsSurvol();                      // un réglage vient peut-être de changer : les points du volet suivent
 }
 let passeMinute = 0, voirMinute = 0;
-const dureeSurvol = s => { const c = ((P.el[s] || {}).c || {}).sv || {}, t = estRevele(s) ? (((P.el[P.el[s].svpar] || {}).c || {}).sv || {}) : {}; return Math.max(0, +(c.duree != null ? c.duree : t.duree != null ? t.duree : 200) || 0); };      // un objet qui apparaît : sa durée, sinon celle de son déclencheur
+const dureeSurvol = s => { const c = ((P.el[s] || {}).c || {}).sv || {}, t = estRevele(s) ? (((P.el[P.el[s].svpar] || {}).c || {}).sv || {}) : {}; return Math.max(0, +(c.duree != null ? c.duree : t.duree != null ? t.duree : 200) || 0) + Math.max(0, +(c.retard != null ? c.retard : t.retard) || 0); };      // le temps du passage, retard compris ; un objet qui apparaît : le sien, sinon celui de son déclencheur
 function joue(s, ms) {                // le passage d'un état à l'autre se joue, à la durée réglée (la page d'édition coupe sinon les transitions)
   const H = doc.documentElement.classList; H.add("mep-passe"); void doc.body.offsetWidth;
   survolMontre = s || null; survolAJour(); signature = "";
@@ -146,7 +146,7 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   panneau.classList.toggle("en-survol", enSurvol);
   if (!enSurvol || !sel) return;
   const tete = panneau.querySelector(".entete");
-  if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau"><b>Survol</b><span>Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal.</span><div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button></div>${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}</div>`);      // le temps du passage : les mêmes cases que dans « Animation »
+  if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau"><b>Survol</b><span>Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal.</span><div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button></div>${estRevele(sel) ? casesApparition() : casesPassage()}</div>`);      // le temps du passage (ou de l'apparition) : les mêmes cases que dans « Animation »
   const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); }
   panneau.querySelectorAll("[data-act=passeSurvol]").forEach(x => x.closest(".outils").remove());
   if (estRevele(sel)) {      // un objet qui n'apparaît qu'au survol : rien n'est grisé, tout le volet le règle tel qu'il apparaît ; la durée et l'allure sont celles de son apparition
@@ -180,6 +180,36 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
     l.prepend(p);
   });
 }
+/* Les lignes directrices du mode Survol, sur le calque : la place normale de l'objet montré survolé (un cadre en tirets) et une flèche
+   jusqu'à sa place survolée ; un trait pointillé du déclencheur vers ce qu'il fait apparaître. La place normale se calcule (déplacement, taille
+   en plus comptée depuis le coin haut gauche, rotation, échelle) : la mesurer obligerait à défaire le survol à chaque image. */
+function liensSurvol() {              // { traits: [{ x1, y1, x2, y2, sorte }], fantome } dans la scène, ou rien
+  if (!enSurvol || !sel || !doc || mode !== "edit") return null;
+  const R = s => { const e = s && trouve(s); if (!e) return null; const p = repere(e); return p.rien ? null : p; }, p = R(sel), out = { traits: [], fantome: null };
+  if (!p) return null;
+  if (survolMontre === sel) {
+    const v = ((P.el[sel] || {}).c || {}).sv || {}, dx = v.dx || 0, dy = v.dy || 0, dw = v.dw || 0, dh = v.dh || 0, rot = v.rot || 0, sc = v.sc == null ? 1 : +v.sc || 1;
+    if (dx || dy || dw || dh || rot || sc !== 1) {
+      const a0 = p.ang - rot * Math.PI / 180, e0 = p.ech / sc, ca = Math.cos(a0), sa = Math.sin(a0), mx = dw / 2 * e0, my = dh / 2 * e0;
+      const cx = p.cx - (dx + mx * ca - my * sa) * zoom, cy = p.cy - (dy + mx * sa + my * ca) * zoom, r = n => Math.round(n * 10) / 10;
+      out.fantome = { cx: r(cx), cy: r(cy), w: r(p.w - dw), h: r(p.h - dh), ang: a0, ech: e0 };
+      if (Math.hypot(p.cx - cx, p.cy - cy) > 3) out.traits.push({ x1: r(cx), y1: r(cy), x2: r(p.cx), y2: r(p.cy), sorte: "va" });
+    }
+  }
+  const lie = (a, b) => { const A = R(a), B = R(b); if (A && B) out.traits.push({ x1: Math.round(A.cx), y1: Math.round(A.cy), x2: Math.round(B.cx), y2: Math.round(B.cy), sorte: "apparait" }); };
+  if (estRevele(sel)) lie(P.el[sel].svpar, sel);
+  else for (const s in P.el) if (s !== sel && P.el[s] && P.el[s].svpar === sel) lie(sel, s);
+  return out.fantome || out.traits.length ? out : null;
+}
+function peintLiensSurvol(L) {        // (calqueAJour, editeur.js)
+  if (!L) return;
+  if (L.fantome) boite(L.fantome, "sv-fantome", "place normale");
+  if (!L.traits.length) return;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "sv-liens");
+  svg.innerHTML = `<defs><marker id="sv-fleche" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd84a"/></marker></defs>`
+    + L.traits.map(t => `<line class="${t.sorte}" x1="${t.x1}" y1="${t.y1}" x2="${t.x2}" y2="${t.y2}"${t.sorte === "va" ? ' marker-end="url(#sv-fleche)"' : ""}/>${t.sorte === "apparait" ? `<circle cx="${t.x1}" cy="${t.y1}" r="3.5"/>` : ""}`).join("");
+  calque.appendChild(svg);
+}
 function pointsSurvol() {             // les points : un réglage de survol existe pour cette case (champs, panneau.js)
   if (!svRegle()) return;
   panneau.querySelectorAll(".sv-pt").forEach(p => { const oui = p.dataset.ks.split(" ").some(k => lire(k) != null); p.hidden = !oui; p.closest(".rang").classList.toggle("sv-mod", oui); });
@@ -212,6 +242,12 @@ function marqueVus() {                // l'objet choisi qui n'apparaît qu'au su
   doc.querySelectorAll("[data-mep-vu]").forEach(x => { if (x !== e) x.removeAttribute("data-mep-vu"); });
   if (e && !e.hasAttribute("data-mep-vu")) e.setAttribute("data-mep-vu", "");
 }
+const casesPassage = () => `${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${num("Retard", "c.sv.retard", { min: 0, max: 2000, pas: 10, u: "ms", ph: 0 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}`;      // le passage au survol : sa durée, l'attente avant qu'il commence, son allure
+const APPARITIONS = [["", "Fondu"], ["bas", "Monte"], ["haut", "Descend"], ["droite", "Arrive de la droite"], ["gauche", "Arrive de la gauche"], ["grandit", "Grandit"], ["retrecit", "Rétrécit"]];      // voir APPARAIT, moteur.js
+const casesApparition = () => {       // l'apparition d'un objet qui n'apparaît qu'au survol : son effet, et son temps (vide : celui du passage de son déclencheur)
+  const t = ((P.el[(P.el[sel] || {}).svpar] || {}).c || {}).sv || {};
+  return `${choix("Apparition", "c.sv.ap", APPARITIONS)}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: t.duree != null ? t.duree : 200 })}${num("Retard", "c.sv.retard", { min: 0, max: 2000, pas: 10, u: "ms", ph: t.retard || 0 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}`;
+};
 const nomPar = s => { const e = s && trouve(s); return e ? ((P.el[s] || {}).alias || nomDe(e)) : "un objet retiré"; };
 function attachePar(s, par) {         // par : le sélecteur du déclencheur ; rien : l'objet redevient toujours visible
   const it = itemDe(s, true); if (!it) return;
@@ -236,7 +272,7 @@ function attacheNeuf(s, par) {        // un objet ajouté en mode Survol (ajoute
 function groupeRevele() {             // la rubrique « Animation » d'un objet : apparaître seulement au survol d'un autre
   const it = P.el[sel] || {}, par = it.svpar;
   return groupe("revele", "Apparaît au survol d'un autre objet", par
-    ? `<p class="petit">Caché d'ordinaire, il apparaît quand la souris passe sur « ${esc(nomPar(par))} », à la durée et à l'allure de son passage, et reste là tant que la souris est sur lui. Au toucher, un appui sur « ${esc(nomPar(par))} » le montre.</p><div class="outils"><button data-act="parVoir" title="Choisir l'objet qui le fait apparaître">Aller à « ${esc(nomPar(par))} »</button><button data-act="parChoix" title="Cliquer ensuite sur un autre objet de la page">Changer d'objet</button><button data-act="parRetire" title="Il ne se cache plus">Toujours visible</button></div>`
+    ? `<p class="petit">Caché d'ordinaire, il apparaît quand la souris passe sur « ${esc(nomPar(par))} », et reste là tant que la souris est sur lui. Au toucher, un appui sur « ${esc(nomPar(par))} » le montre. Sans durée réglée ici, il prend celle du passage de « ${esc(nomPar(par))} ».</p>${casesApparition()}<div class="outils"><button data-act="parVoir" title="Choisir l'objet qui le fait apparaître">Aller à « ${esc(nomPar(par))} »</button><button data-act="parChoix" title="Cliquer ensuite sur un autre objet de la page">Changer d'objet</button><button data-act="parRetire" title="Il ne se cache plus">Toujours visible</button></div>`
     : `<p class="petit">Toujours visible. Il peut aussi rester caché et n'apparaître que quand la souris passe sur un autre objet.</p><div class="outils"><button data-act="parChoix" title="Cliquer ensuite sur l'objet de la page qui doit le faire apparaître">Seulement au survol d'un objet…</button></div>`, !!par);
 }
 const FAITS_SURVOL = { passeSurvol: () => passeSurvol(true), voirSurvol: voirPassage,

@@ -73,7 +73,8 @@ function mepFixes(doc, liste) {
     if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN)$/.test(e.tagName) || e.closest("mep-f")) return;
     var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = x.n.join("");
     if (!b) { b = doc.createElement("mep-b"); b.setAttribute("aria-hidden", "true"); }
-    if (b !== e.lastElementChild) e.appendChild(b);      // toujours le dernier : le rang des autres ne change pas
+    if (e.tagName === "MEP-S") { if (b !== e.firstElementChild) e.insertBefore(b, e.firstElementChild); }      // sous les objets de la section, qui sont au même plan ou plus haut
+    else if (b !== e.lastElementChild) e.appendChild(b);      // ailleurs, le dernier : le rang des autres ne change pas
     if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); }
     if (!e.hasAttribute("data-mepb")) e.setAttribute("data-mepb", "");
     if (win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
@@ -517,6 +518,7 @@ function mepCale(doc) {
     if ((n.__mepL || "") !== l) { if (l) n.style.setProperty("--mw-l", l); else n.style.removeProperty("--mw-l"); n.__mepL = l; }
     if (n.style.visibility !== "visible") n.style.visibility = "visible";
   });
+  if (doc.__mepB && doc.__mepB.suit) doc.__mepB.suit();      // les images tenues à l'écran, dans ce qui vient de bouger
 }
 if (typeof window !== "undefined" && document.getElementById("mep-data") && !/[?&]edition/.test(location.search)) {
   (function () {
