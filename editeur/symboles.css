@@ -57,12 +57,15 @@
 .sy.etroit .sy-fam{display:flex;gap:2px;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--trait)}
 .sy.etroit .sy-fam button{width:auto;flex:none;white-space:nowrap}
 .sy.etroit .sy-fam hr{display:none}
-.sy.etroit .sy-fiche{display:none;border-left:0;border-top:1px solid var(--trait);max-height:45%}
-.sy.etroit.avec-fiche .sy-fiche{display:grid;grid-template-columns:110px minmax(0,1fr);gap:0 12px;align-items:start}
+.sy.etroit .sy-filtres{flex-wrap:nowrap;overflow-x:auto;padding:6px 10px}
+.sy.etroit .sy-filtres>*{flex:none}
+.sy.etroit .sy-fiche{display:none;height:122px;padding:10px;border-left:0;border-top:1px solid var(--trait)}
+.sy.etroit.avec-fiche .sy-fiche{display:grid;grid-template-columns:100px minmax(0,1fr);gap:0 12px;align-content:start}
 .sy.etroit .sy-fiche>*{grid-column:2}
-.sy.etroit .sy-grand{grid-column:1;grid-row:1/9;height:110px;padding:10px}
-.sy.etroit .sy-grand img{height:90px}
-.sy.etroit .sy-fiche h4{margin-top:0}
+.sy.etroit .sy-grand{grid-column:1;grid-row:1/9;height:100px;padding:8px;position:sticky;top:0}
+.sy.etroit .sy-grand img{height:84px}
+.sy.etroit .sy-fiche h4{margin:0 0 7px;font-size:13px}
+.sy.etroit .sy-actes{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 /* dans le volet « Ajouter » et le volet de droite */
 #ajouter .entrees [data-symboles]{grid-column:1/-1}
 #ajouter .cat [data-n="symboles"]{grid-column:1/-1;min-height:34px;border-color:var(--lav)}
