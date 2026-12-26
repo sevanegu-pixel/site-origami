@@ -31,8 +31,8 @@ function decalages(b) {               // [[t de 0 à 1, retrait en px], …] le 
 function decoupe(bords) {             // le clip-path d'un élément d'après ses quatre bords
   if (!bords) return "";
   const o = {}; let rien = true;
-  COTES.forEach(c => { o[c] = decalages(bords[c]); if (o[c]) rien = false; else o[c] = [[0, 0], [1, 0]]; });
-  if (rien) return "";
+  COTES.forEach(c => { o[c] = decalages(bords[c]); if (!o[c]) o[c] = [[0, 0], [1, 0]]; else if (o[c].some(p => p[1] >= 0.05)) rien = false; });
+  if (rien) return "";      // des bords ramenés à 0 ne découpent rien : un rectangle plein couperait l'ombre au ras du cadre
   const f = v => +v.toFixed(1), pc = t => f(t * 100) + "%", fin = v => v ? `calc(100% - ${f(v)}px)` : "100%", deb = v => f(v) + "px";
   const bout = (a, i) => a[i ? a.length - 1 : 0][1], dedans = a => a.filter(p => p[0] > 0 && p[0] < 1), pts = [];
   pts.push(`${deb(bout(o.gauche, 0))} ${deb(bout(o.haut, 0))}`);
@@ -267,6 +267,7 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
   if (d.bdc) r += `border-color:${d.bdc}` + I;
   if (d.color) r += `color:${d.color}` + I;
   if (d.op != null) r += `opacity:${d.op}` + I;
+  if (d.sansanim) r += "animation:none" + I; else if (d.ga) r += animGabarit(d.ga, "").decl;
   return r;
 }
 function declFond(c) {
@@ -562,8 +563,18 @@ function donneesFen(it) {             // ce que le script de la page doit savoir
   if (ouv && /^\d{4}-\d\d-\d\d$/.test(f.au || "")) o.au = f.au;
   return o;
 }
+/* Une découpe rogne aussi l'ombre de l'objet qui la porte. Une image ou une vidéo ajoutée, découpée et ombrée, donne donc sa découpe (et sa
+   bordure) à son contenu ; elle garde l'ombre, qui suit alors la découpe. decl : ses réglages pour un appareil, a : son allure commune. */
+function ombreDecoupee(s, type, data, c, a, decl) {
+  const cp = /;clip-path:([^;]*)!important;/.exec(decl), sv = c.sv || {}, zoom = zoomImage(c), bord = c.bd && c.bd.e > 0;
+  if (!cp || cp[1] === "none" || !/^(image|film)$/.test(type) || !aOmbre(c.omb) || c.omb.int || c.bg || c.bgi || c.deg || (zoom && bord) || aOmbre(sv.omb) || (sv.lum != null && sv.lum !== 100)) return null;
+  const v = zoom && type === "image" && !(data.href && data.clic !== "agrandir") ? formeZoom(cp[1], c) : cp[1], fil = listeFiltres({ fil: c.fil, omb: { ...c.omb, forme: true } }).join(" ");
+  const trait = bord ? (a.match(/(?:^|;)border(?:-(?:top|right|bottom|left))?:[^;]*(?=;)/g) || []).map(x => x.replace(/^;/, "") + ";").join("") : "";
+  return { decl: decl.replace(/(?:-webkit-)?clip-path:[^;]*;/g, "") + `box-shadow:none!important;-webkit-filter:${fil}!important;filter:${fil}` + I + (bord ? "border:0" + I : ""),
+    dedans: `${s}>*{-webkit-clip-path:${v}!important;clip-path:${v}!important;${trait}${bord ? "border-radius:inherit" + I : ""}}` };
+}
 function compile(el, aj, ord, sec) {
-  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "";
+  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "", gabC = "";
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   out.ajouts = aj.map(a => {
@@ -576,12 +587,14 @@ function compile(el, aj, ord, sec) {
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
-  const sortes = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; });
+  const sortes = {}, donnees = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)), g = declGeo(it.d, it, loupe), p = declGeo(it.m, it, loupe);
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
+    const od = ombreDecoupee(s, sortes[s], donnees[s], c, a, g), om = ombreDecoupee(s, sortes[s], donnees[s], c, a, p);
+    if (od) { g = od.decl; grand += od.dedans; } if (om) { p = om.decl; petit += om.dedans; }
     if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
     if (fens[s]) { const mf = margeFen(it); g += declFenGeo(it.d, "d", mf); p += declFenGeo(it.m, "m", mf); }
     if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
@@ -611,9 +624,12 @@ function compile(el, aj, ord, sec) {
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
-    if (c.sansanim && !estAjout(s) && !(animeObjet(it) && !fens[s])) a += "animation:none" + I;      // l'animation que le gabarit donnait à l'élément (une animation choisie ici la remplace de toute façon)
+    const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
+    if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
-    if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`; }      // les décors du gabarit (origine.js)
+    if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
+      [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
+    }      // les décors du gabarit (origine.js)
     if (img && estAjout(s)) commun += `${s} img,${s} .mepw-film>video{${img}}`;
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;
@@ -638,6 +654,7 @@ function compile(el, aj, ord, sec) {
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   if (anim.length) out.anim = anim;
+  if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
   return out;
 }

@@ -147,12 +147,16 @@
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
   const sortie_ = quoi => fabrique[quoi]();
+  const PENDANT = /^(enregistrer|annuler|retablir|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
   window.atelierMenu = (n, nomFenetre) => {
     if (n === "annuler" || n === "retablir") {      // dans une fenêtre à part : ses champs d'abord, puis ce que cette fenêtre sait défaire
       const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f, a = f && f.document.activeElement;
       if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|color)$/.test(a.type)) return void f.document.execCommand(n === "annuler" ? "undo" : "redo");
       return void window.atelier[n]();
     }
+    const at = atelierOuvre.seance();      // PhotoCraft ou FilmCraft couvre la page : « Enregistrer » est pour lui, le reste toucherait une page qu'on ne voit pas
+    if (at && n === "enregistrer") return void atelierOuvre.garde();
+    if (at && !PENDANT.test(n)) return at.dit("Fermer d'abord " + at.prog.nom, 5000);
     if (dlg.hasAttribute("open") && !/^(pages|fichiers|symboles|polices)$/.test(n)) return dit("Finir d'abord ce que demande la fenêtre ouverte");
     if (/^ajoute:/.test(n)) {
       const quoi = n.slice(7);
@@ -168,17 +172,22 @@
     if (!document.body.classList.contains("sans-gauche")) coches.push("calques");
     fenetre.toutes().forEach(n => coches.push(n));
     if (!edite() || !sel) eteintes.push("dupliquer", "supprimer", "rien");
-    if (!edite()) ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].forEach(x => eteintes.push("ajoute:" + x));
+    if (!edite()) eteintes.push(...INSERTIONS);
     if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "connexion", "voir", "exporter");
     if (!site.depot) eteintes.push("envoyer", "publier", "connexion");
     if (!window.fenetreSite) eteintes.push("site");
+    if (atelierOuvre.seance()) eteintes.push(...Object.keys(COMMANDES).concat(INSERTIONS).filter(x => !PENDANT.test(x) && !eteintes.includes(x)));
     return { modifie: sales.size > 0, coches, eteintes, menus: nouvelles };
   }
   let ditDernier = "";
   setInterval(() => { const e = etatMenus(), j = JSON.stringify(e); if (e && j !== ditDernier) { ditDernier = j; demande("appli.etat", e).catch(() => {}); } }, 400);
 
-  /* une boîte de dialogue de l'éditeur passe devant les fenêtres à part, le temps d'y répondre */
-  addEventListener("DOMContentLoaded", () => { const d = document.getElementById("dlg"); new MutationObserver(() => demande("appli.devant", d.hasAttribute("open")).catch(() => {})).observe(d, { attributes: true, attributeFilter: ["open"] }); });
+  /* une boîte de dialogue de l'éditeur, PhotoCraft ou FilmCraft passent devant les fenêtres à part, le temps d'y répondre */
+  addEventListener("DOMContentLoaded", () => {
+    const d = document.getElementById("dlg"); let etait = false;
+    const regarde = () => { const oui = d.hasAttribute("open") || !!document.querySelector("body > .at-plein"); if (oui !== etait) { etait = oui; demande("appli.devant", oui).catch(() => {}); } };
+    new MutationObserver(regarde).observe(d, { attributes: true, attributeFilter: ["open"] }); new MutationObserver(regarde).observe(document.body, { childList: true });
+  });
 
   /* ---------- quitter, changer de site ---------- */
   window.atelierDepart = async () => {
@@ -187,6 +196,7 @@
     const b = localStorage.getItem("mep-brouillon");
     if (b) await window.ATELIER_DISQUE.ecrit("etat/brouillon.json", b); else await window.ATELIER_DISQUE.retire("etat/brouillon.json");
     await window.ATELIER_DISQUE.range();
+    await atelierOuvre.depart().catch(() => {});      // un montage ou une retouche en cours : à l'abri aussi, dans le temps que l'appli laisse
   };
   window.atelierDemande = demande;
 })();

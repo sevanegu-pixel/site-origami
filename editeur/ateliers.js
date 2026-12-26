@@ -230,6 +230,9 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       } catch (e) { S.dit("Pas enregistrée : " + raison(e), 12000); }
       S.attente(""); S.clavier(); return k;
     };
+    S.abrite = async () => {          // l'appli se ferme sans qu'on ait enregistré (voir depart)
+      const { nom, b } = await rend(), c = `travail/retouches/${nomFichier(titre(nom, source(nom)))} ${new Date().toLocaleString("sv").slice(0, 16).replace(":", "h")}.png`; await DISQUE.ecrit(c, b); return c;
+    };
     S.q(".at-ordi").onclick = async () => {
       if (S.occupe) return; S.attente("PhotoCraft prépare l'image…");
       try { const { nom, b } = await rend(), s = source(nom); surOrdi(S, b, nomFichier(titre(nom, s)) + ".png"); S.garde = Date.now(); S.dit("Une copie est dans « Téléchargements »", 8000); } catch (e) { S.dit("Pas enregistrée : " + raison(e), 12000); }
@@ -255,7 +258,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       else if (d.type === "filmcraft:dirty") sale = d.dirty;
       else if (d.type === "filmcraft:save") {
         if (recus.has(d.name)) recus.get(d.name)(new Uint8Array(d.bytes)); else if (!/\.fcproj$/i.test(d.name)) surOrdi(S, new Blob([d.bytes]), d.name);
-        else { const t = new TextDecoder().decode(d.bytes); if (attendProjet) attendProjet(t); else gardeMontage(t).then(ok => S.dit(ok ? "Le montage est gardé sur cet ordinateur" : "Le montage n'a pas pu être gardé", 6000)); }      // ⌘S dans FilmCraft
+        else { const t = new TextDecoder().decode(d.bytes); if (attendProjet) attendProjet(t); else gardeMontage(t).then(ok => S.dit(ok ? "Le montage est gardé sur cet ordinateur" : "Le montage n'a pas pu être gardé : " + S.rate, 8000)); }      // ⌘S dans FilmCraft
       }
     };
     V.addEventListener("message", message); S.adieux.push(() => V.removeEventListener("message", message));
@@ -275,7 +278,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     };
     async function donne(sources) {   // tend les fichiers à FilmCraft ; il les lit où ils sont, sans les recopier : même un très gros passe
       const w = S.w(), l = [], noms = copies(sources.map(s => s.nom));
-      for (let i = 0; i < sources.length; i++) { const s = sources[i], f = await s.lis(), e = M.extDe(f.name) || "mp4"; let n = `${noms[i]}.${e}`; while (sources_.has(n)) n = `${noms[i]} ${++rang + 1}.${e}`; sources_.set(n, s); l.push(new w.File([f], n, { type: f.type })); }
+      for (let i = 0; i < sources.length; i++) { const s = sources[i], f = await s.lis(), e = M.extDe(f.name) || "mp4"; let n = `${noms[i]}.${e}`; while ([...sources_.keys()].some(k => k.toLowerCase() === n.toLowerCase())) n = `${noms[i]} ${++rang + 1}.${e}`; sources_.set(n, s); l.push(new w.File([f], n, { type: f.type })); }
       const r = await F().importFiles(l); if (!r.items.length) throw new Error(r.errors.map(raison)[0] || "format inconnu"); return r;
     }
     S.ajoute = async sources => {
@@ -301,15 +304,15 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
         await cherche(S, "Ajouter au montage", "Une vidéo ou une image se place à la fin du film, un son au début.", [["image", "Une image du site"], ["son", "Un son du site"], ["video", "Une vidéo du site", "fort"]], "video/*,image/*,audio/*");
       },
       async montages() {
-        const l = (await reserve(b => b.getAll()).catch(() => [])).sort((a, b) => b.quand - a.quand), quand = d => new Date(d).toLocaleString("fr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), poids = m => m.sources.reduce((n, s) => n + (s.fichier ? s.fichier.size : 0), 0);
+        const l = (await RESERVE.tous().catch(() => [])).sort((a, b) => b.quand - a.quand), quand = d => new Date(d).toLocaleString("fr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
         const { r } = await question(S, {
-          titre: "Les montages gardés", corps: l.length ? `<ul class="at-montages">${l.map(m => `<li data-m="${m.id}"><span><b>${esc(m.nom)}</b><small>${quand(m.quand)}${poids(m) ? ", " + M.taille(poids(m)) : ""}</small></span><button type="button" data-o>Reprendre</button><button type="button" data-j title="Le montage seul : les vidéos du site et celles de l'ordinateur ne bougent pas">Oublier</button></li>`).join("")}</ul>` : "<p>Aucun pour l'instant. ⌘S garde le montage ouvert sur cet ordinateur ; enregistrer la vidéo le garde aussi.</p>",
-          boutons: [["", "Fermer"]], prete: (v, fin) => v.addEventListener("click", async ev => {
+          titre: "Les montages gardés", corps: l.length ? `<ul class="at-montages">${l.map(m => `<li data-m="${m.id}"><span><b>${esc(m.nom)}</b><small>${quand(m.quand)}${m.poids ? ", " + M.taille(m.poids) : ""}</small></span><button type="button" data-o>Reprendre</button><button type="button" data-j title="Le montage seul${DISQUE ? ", qui va dans la corbeille du Mac" : ""} : les vidéos du site et celles de l'ordinateur ne bougent pas">Oublier</button></li>`).join("")}</ul>` : "<p>Aucun pour l'instant. ⌘S garde le montage ouvert sur cet ordinateur ; enregistrer la vidéo le garde aussi.</p>",
+          boutons: DISQUE && l.length ? [["", "Fermer"], ["finder", "Montrer dans le Finder"]] : [["", "Fermer"]], prete: (v, fin) => v.addEventListener("click", async ev => {
             const li = ev.target.closest("[data-m]"), b = ev.target.closest("button"); if (!li || !b) return;
-            if (b.dataset.o != null) fin(li.dataset.m); else if (b.dataset.j != null) { if (!b.classList.contains("sur")) { b.classList.add("sur"); b.textContent = "Oublier pour de bon"; } else { await reserve(s => s.delete(li.dataset.m), "readwrite").catch(() => {}); li.remove(); } }
+            if (b.dataset.o != null) fin(li.dataset.m); else if (b.dataset.j != null) { if (!b.classList.contains("sur")) { b.classList.add("sur"); b.textContent = "Oublier pour de bon"; } else { await oublie(li.dataset.m).catch(e => S.dit("Il n'a pas pu être oublié : " + raison(e), 8000)); li.remove(); } }
           }),
         });
-        if (r && (!garde || r !== garde.id)) atelierOuvre.reprend(r);
+        if (r === "finder") DISQUE.montre(LA.slice(0, -1)); else if (r && (!garde || r !== garde.id)) atelierOuvre.reprend(r);
       },
     };
     S.q(".at-gestes").onclick = async ev => {
@@ -396,19 +399,19 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       const fin = t => { clearTimeout(minuteur); attendProjet = null; ok(t); }, minuteur = setTimeout(() => fin(null), 5000);
       attendProjet = fin; x("file.saveAs", { path: "/projects/montage.fcproj" }).catch(() => fin(null));
     });
-    async function gardeMontage(texte, nom, k) {      // sur cet ordinateur : le projet de FilmCraft, et ce qu'il emploie (l'adresse d'un fichier du site, la copie d'un fichier de l'ordinateur) ; k : la vidéo du site qui en sort
+    async function gardeMontage(texte, nom, k, suivi) {      // sur cet ordinateur : le projet de FilmCraft, et ce qu'il emploie (l'adresse d'un fichier du site, la copie d'un fichier de l'ordinateur) ; k : la vidéo du site qui en sort
       try {
-        if (!texte) return false;
-        const sources = []; for (const [n, s] of sources_) sources.push(Object.assign({ n, nom: s.nom, sorte: s.sorte }, s.media ? { k: s.media.k } : { fichier: await s.lis() }));
-        garde = { id: garde ? garde.id : "m" + Date.now().toString(36), nom: nom || (garde && garde.nom) || (premiere && premiere.nom) || "Film", quand: Date.now(), projet: texte, taille0, premiere: premiere && premiere.nom, sources };
-        await reserve(b => b.put(garde), "readwrite"); if (k) noteSortie(k, garde.id); else if (premiere) noteSortie(cleDe(premiere), garde.id); S.garde = Date.now(); sale = false; return true;
-      } catch (e) { console.warn("montage", e); return false; }
+        S.rate = ""; if (!texte) throw new Error("FilmCraft n'a pas rendu le montage");
+        const sources = [], sortie = k || (premiere ? cleDe(premiere) : ""); for (const [n, s] of sources_) sources.push(Object.assign({ n, nom: s.nom, sorte: s.sorte }, s.media ? { k: s.media.k } : { fichier: await s.lis() }));
+        garde = { id: garde ? garde.id : "m" + Date.now().toString(36), nom: nom || (garde && garde.nom) || (premiere && premiere.nom) || "Film", quand: Date.now(), projet: texte, taille0, premiere: premiere && premiere.nom, sorties: [...new Set([...(garde && garde.sorties || []), sortie])].filter(Boolean), sources };
+        await RESERVE.pose(garde, suivi); if (sortie) noteSortie(sortie, garde.id); S.garde = Date.now(); sale = false; return true;
+      } catch (e) { console.warn("montage", e); S.rate = raison(e); return false; }
     }
-    S.gardeMontage = async () => { S.attente("Le montage se garde…"); const ok = await gardeMontage(await projet()); S.attente(""); if (!ok) S.dit("Le montage n'a pas pu être gardé", 8000); return ok; };
+    S.gardeMontage = async () => { S.attente("Le montage se garde…"); const ok = await gardeMontage(await projet(), "", "", part => S.attente("Le montage se garde…", part)); S.attente(""); if (!ok) S.dit("Le montage n'a pas pu être gardé : " + S.rate, 10000); return ok; };
     async function reprend(m) {
       S.attente("Le montage revient…");
       try {
-        const l = []; for (const s of m.sources) { const media = s.k && M.media(s.k); if (s.k && !media) throw new Error(`« ${s.nom} » n'est plus sur le site`); l.push(Object.assign(media ? deMedia(media) : deFichier(s.fichier), { nom: s.nom, sorte: s.sorte, n: s.n })); }
+        const l = []; for (const s of m.sources) { const media = s.k && M.media(s.k); if (s.k && !media) throw new Error(`« ${s.nom} » n'est plus sur le site`); l.push(Object.assign(media ? deMedia(media) : deFichier(await RESERVE.source(s)), { nom: s.nom, sorte: s.sorte, n: s.n })); }
         const w = S.w(), f = []; for (const s of l) { sources_.set(s.n, s); f.push(new w.File([await s.lis()], s.n)); }
         const r = await F().importFiles(f); if (r.errors.length) throw new Error(raison(r.errors[0]));
         await F().openProject(new w.File([m.projet], "montage.fcproj")); garde = m; taille0 = m.taille0; premiere = l.find(s => s.nom === m.premiere) || l[0]; sale = false; S.q(".at-garde").disabled = false;
@@ -417,20 +420,74 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     }
   }
 
-  /* ---------- les montages gardés sur cet ordinateur ---------- */
-  const SORTIES = "mep-montages", sorties = () => { try { return JSON.parse(localStorage.getItem(SORTIES)) || {}; } catch (e) { return {}; } };      // la vidéo du site → le montage dont elle sort
-  function noteSortie(k, id) { const s = sorties(); s[k] = id; try { localStorage.setItem(SORTIES, JSON.stringify(s)); } catch (e) {} }
-  function reserve(geste, mode) {
+  /* ---------- les montages gardés sur cet ordinateur ----------
+     Un montage : { id, nom, quand, projet (le texte de FilmCraft), taille0, premiere, sorties (les vidéos du site qui en viennent), sources [{ n, nom, sorte, k (la clé d'un média du site) ou fichier }] }.
+     Dans l'appli Mac, il vit dans le dossier du site : travail/montages/<id>.json, et les fichiers venus de l'ordinateur à côté, dans <id>/. Il suit le site quand on le copie, et ne part jamais en ligne.
+     Dans un navigateur, il reste dans sa mémoire (IndexedDB « mep-ateliers »). */
+  const DISQUE = window.ATELIER_DISQUE, LA = "travail/montages/";
+  function base_(geste, mode) {
     return new Promise((ok, non) => {
       const o = indexedDB.open("mep-ateliers", 1); o.onupgradeneeded = () => o.result.createObjectStore("montages", { keyPath: "id" }); o.onerror = () => non(o.error);
       o.onsuccess = () => { const t = o.result.transaction("montages", mode || "readonly"), r = geste(t.objectStore("montages")); t.oncomplete = () => { o.result.close(); ok(r && r.result); }; t.onerror = t.onabort = () => { o.result.close(); non(t.error || new Error("place insuffisante")); }; };
     });
   }
+  const RESERVE = DISQUE ? {
+    async lit(id) { const t = await DISQUE.texte(LA + id + ".json"), m = t && JSON.parse(t); return m && m.projet && Array.isArray(m.sources) ? Object.assign(m, { id }) : null; },
+    async tous() {
+      const l = [];
+      for (const f of await DISQUE.liste(LA.slice(0, -1))) if (/^[^.].*\.json$/.test(f.nom)) try {
+        const m = await RESERVE.lit(f.nom.slice(0, -5)); if (m) l.push(Object.assign(m, { poids: (await DISQUE.liste(LA + m.id)).reduce((n, x) => n + x.taille, 0) }));
+      } catch (e) { console.warn("montage", f.nom, e); }
+      return l;
+    },
+    async pose(m, suivi) {            // les fichiers d'abord, le montage ensuite : arrêté en route, il reste ce qu'il était. Un fichier déjà copié ne se recopie pas
+      const ici = LA + m.id, la = new Map((await DISQUE.liste(ici)).map(f => [f.nom.normalize(), f.taille])), neufs = m.sources.filter(s => s.fichier && la.get(s.n.normalize()) !== s.fichier.size);      // normalize : macOS rend parfois les accents en deux signes
+      const total = neufs.reduce((n, s) => n + s.fichier.size, 0) || 1; let fait = 0;
+      for (const s of neufs) { await DISQUE.ecrit(ici + "/" + s.n, s.fichier, part => suivi && suivi((fait + part * s.fichier.size) / total)); fait += s.fichier.size; }
+      await DISQUE.ecrit(LA + m.id + ".json", JSON.stringify(Object.assign({}, m, { sources: m.sources.map(s => s.fichier ? { n: s.n, nom: s.nom, sorte: s.sorte, fichier: ici + "/" + s.n } : s) })));
+    },
+    async retire(id) { await DISQUE.retire(LA + id + ".json"); await DISQUE.retire(LA + id); },
+    async source(s) { if (typeof s.fichier !== "string") return s.fichier; const b = await DISQUE.lit(s.fichier); if (!b) throw new Error(`« ${s.nom} » n'est plus dans le dossier du site (${s.fichier})`); return new File([b], s.n, { type: b.type }); },
+  } : {
+    lit: id => base_(b => b.get(id)), pose: m => base_(b => b.put(m), "readwrite"), retire: id => base_(b => b.delete(id), "readwrite"), source: async s => s.fichier,
+    tous: async () => (await base_(b => b.getAll())).map(m => Object.assign(m, { poids: m.sources.reduce((n, s) => n + (s.fichier ? s.fichier.size : 0), 0) })),
+  };
+  /* La vidéo du site → le montage dont elle sort. Dans l'appli Mac, c'est écrit dans chaque montage (sorties) et relevé à l'ouverture ; ailleurs, et pour les montages d'avant, dans localStorage. */
+  const SORTIES = "mep-montages", notees = () => { try { return JSON.parse(localStorage.getItem(SORTIES)) || {}; } catch (e) { return {}; } };
+  let relevees = null, relance = 0;
+  const sorties = () => relevees || notees();
+  function note(s) { if (relevees) relevees = s; else try { localStorage.setItem(SORTIES, JSON.stringify(s)); } catch (e) {} }
+  function noteSortie(k, id) { note(Object.assign(sorties(), { [k]: id })); }
+  async function oublie(id) { await RESERVE.retire(id); const s = sorties(); Object.keys(s).forEach(k => { if (s[k] === id) delete s[k]; }); note(s); }
+  async function releve() {
+    const avant = notees(), r = {};
+    (await RESERVE.tous()).sort((a, b) => a.quand - b.quand).forEach(m => (m.sorties || Object.keys(avant).filter(k => avant[k] === m.id)).forEach(k => { r[k] = m.id; }));
+    relevees = r;
+  }
+  if (DISQUE) {
+    const relis = () => releve().catch(e => console.warn("montages", e)); relis();
+    addEventListener("atelier-disque", ev => { if (((ev.detail || {}).chemins || []).some(c => /^travail(\/montages|$)/.test(c))) { clearTimeout(relance); relance = setTimeout(relis, 800); } });      // rangé, retiré ou rapporté par le Finder
+  }
   const cleDe = s => s.media ? s.media.k : "ordi:" + s.nom, atelierMontage = k => sorties()[k] || "";      // k : la clé d'un média du site, ou « ordi: » et le nom d'un fichier de l'ordinateur
   atelierOuvre.reprend = async id => {
-    const m = await reserve(b => b.get(id)).catch(() => null); if (!m) { dit("Ce montage n'est plus sur cet ordinateur"); return null; }
+    const m = await RESERVE.lit(id).catch(() => null); if (!m) { dit("Ce montage n'est plus sur cet ordinateur"); return null; }
     return atelierOuvre("montage", [], m);
   };
+
+  /* « Enregistrer » dans les menus de l'appli Mac, pendant qu'un programme est ouvert ; et quitter l'appli sans l'avoir fermé. */
+  atelierOuvre.garde = async () => {
+    const S = seance; if (!S || S.fini || S.q(".at-garde").disabled || S.q(".at-dial")) return false; if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
+    if (S.genre === "retouche") return !!(await S.enregistre());
+    const ok = await S.gardeMontage(); if (ok) S.dit("Le montage est gardé sur cet ordinateur", 6000); return ok;
+  };
+  const QUITTE = "mep-ateliers-quitte";
+  atelierOuvre.depart = async () => {
+    const S = seance; if (!DISQUE || !S || S.fini || !S.ouvert || S.occupe || !S.change()) return;
+    let mot = ""; if (S.genre === "montage") { if (await S.gardeMontage()) mot = "Le montage ouvert en quittant est gardé : « Monter », puis « Montages… »"; }
+    else mot = "La retouche ouverte en quittant est gardée dans le dossier du site : " + await S.abrite();
+    if (mot) localStorage.setItem(QUITTE, mot);
+  };
+  if (DISQUE && localStorage.getItem(QUITTE)) { const mot = localStorage.getItem(QUITTE); localStorage.removeItem(QUITTE); setTimeout(() => dit(mot, 15000), 4000); }
 
   /* ---------- d'où viennent les fichiers ---------- */
   function deMedia(m) { return { nom: m.titre, sorte: m.sorte, media: { k: m.k }, lis: async () => { const r = await fetch(m.url); if (!r.ok) throw new Error("le fichier n'arrive pas du site"); const b = await r.blob(); return new File([b], `${nomFichier(m.titre)}.${m.ext}`, { type: b.type }); } }; }

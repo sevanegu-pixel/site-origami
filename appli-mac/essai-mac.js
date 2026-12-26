@@ -127,7 +127,23 @@ const autre = version + "/agenda.html", d7 = JSON.parse(await D.texte("mise-en-p
 await D.ecrit("travail/essai/mep.json", JSON.stringify(d7)); verifie(await essai("copie", "travail/essai/mep.json", "mise-en-page.json"), "la mise en page changée par une autre appli");
 await attends(() => (store.pages[autre] || {}).page && store.pages[autre].page.titre === "Changé ailleurs", "l'éditeur prend ce changement", 15000); verifie(!sales.size, "sans rien à enregistrer");
 for (const [nom, commande] of [["symboles", "Symboles"], ["polices", "Polices"]]) await ferme6(await tour6(nom, commande));
-await D.retire("travail/essai");
+
+// 7 bis. les montages vivent dans le dossier du site ; FilmCraft passe devant les fenêtres à part, et les menus de la page s'éteignent tant qu'il est là (ce Mac n'a pas toujours la carte graphique qu'il lui faut : son vrai travail s'essaie dans ateliers/essai.js)
+const clef9 = "videos/" + film, range9 = async m => { await D.ecrit("travail/essai/montage.json", JSON.stringify(m)); return essai("copie", "travail/essai/montage.json", "travail/montages/essai.json"); };
+await D.ecrit("travail/montages/essai/note.txt", "à côté"); verifie(!atelierMontage(clef9), "aucun montage pour cette vidéo");
+verifie(await range9({ id: "essai", nom: "Montage d'essai", quand: 1, projet: "{}", sources: [{ n: film, nom: "Film", sorte: "video", k: clef9 }], sorties: [clef9] }), "un montage rapporté par le Finder dans travail/montages");
+await attends(() => atelierMontage(clef9) === "essai", "l'éditeur le relie à sa vidéo", 15000);
+const g9 = await tour6("fichiers", "Fichiers", ".xp-t"); xpOuvre.instance().montre(clef9);
+await attends(() => g9.r.querySelector('.xp-fiche [data-f="montage"]') && g9.r.querySelector('.xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); 
+g9.r.querySelector(".xp-t.on").dispatchEvent(new g9.w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, view: g9.w, clientX: 200, clientY: 200 }));
+await attends(() => /Montrer dans le Finder/.test((g9.r.querySelector(".xp-menu") || {}).textContent) && !/Ouvrir à part/.test(g9.r.querySelector(".xp-menu").textContent), "le clic droit propose « Montrer dans le Finder »", 6000); g9.r.dispatchEvent(new g9.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+g9.r.querySelector('.xp-fiche [data-f="montage"]').click(); await attends(() => document.querySelector("body > .at-plein iframe"), "« Monter » ouvre FilmCraft dans la fenêtre du site");
+await attends(async () => { const l = await fenetres(); return l.length > 1 && l.every(f => !f.attachee); }, "FilmCraft passe devant « Fichiers »", 6000);
+await attendsMenu("Titre", m => !m.actif, "les menus de la page s'éteignent"); await attendsMenu("Enregistrer", m => m.actif, "« Enregistrer » reste, pour le montage");
+const S9 = atelierOuvre.seance(), echec9 = () => document.querySelector(".at-dial"); await attends(() => S9.ouvert || echec9(), "FilmCraft, ou sa raison de ne pas s'ouvrir", 60000); bilan.filmcraft = S9.ouvert && !S9.mort ? "ouvert" : "sans carte graphique";
+if (S9.ouvert && !S9.mort) await S9.demandeFerme(); else echec9().querySelector('[data-r=""]').click();
+await attends(() => !document.querySelector(".at-plein"), "FilmCraft refermé"); await attends(async () => (await fenetres()).some(f => f.attachee), "« Fichiers » revient devant", 6000); await attendsMenu("Titre", m => m.actif, "et les menus se rallument");
+await ferme6(g9); await D.retire("travail/montages"); await D.retire("travail/essai"); faits.push("les montages sont dans le dossier du site");
 
 // 8. une modification pas enregistrée, puis « Recharger » : elle doit être là à la prochaine ouverture (essai-mac-2.js)
 ouvrePage("index.html"); await attends(() => /index/.test(cle()) && doc && doc.readyState === "complete" && doc.querySelector("#mep-css") && P.aj.some(a => (a.data || {}).html === titre), "l'accueil, avec le titre enregistré");

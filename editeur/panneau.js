@@ -49,6 +49,10 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (/\.ga\.force$/.test(chemin)) {      // la force de l'animation du gabarit : ses images d'origine sont gardées avec elle, pour la refaire plus ou moins forte
+      const O = origineDe(s) || {}, ga = p.length === 4 ? (O[p[1]] || {}).ga : O.ga;
+      if (v !== undefined && v !== 100 && ga && ga.im) o.im = ga.im; else { delete o.force; delete o.im; }
+    }
     if (chemin === "c.op") { const O = origineDe(s); if (v === 1 && O && O.op != null) o.opf = 1; else delete o.opf; }      // une opacité de 1 ne s'écrit que si le gabarit en donnait une plus faible
     if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
       const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
@@ -354,12 +358,14 @@ function peint() {
     ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
     ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
+  const anim = !corps && !(S && S.fen) ? groupe("anim", "Animation", groupeAnim(it, O)) : "";      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
+  if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord
   if (!corps) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
     ${num("Opacité", "c.sv.op", { min: 0, max: 1, pas: 0.05 })}${num("Grossit", "c.sv.sc", { min: 0.5, max: 2, pas: 0.01 })}${num("Glisse →", "c.sv.dx", { min: -60, max: 60, u: "px" })}${num("Glisse ↓", "c.sv.dy", { min: -60, max: 60, u: "px" })}${num("Tourne", "c.sv.rot", { min: -45, max: 45, u: "°" })}
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
     ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]])}`);
-  if (!corps && !(S && S.fen)) h += groupe("anim", "Animation", (O && O.anim ? coche("c.sansanim", `Arrêter l'animation du gabarit (« ${esc(O.anim)} »)`) : "") + groupeAnim(it));      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
+  if (!(O && O.anim)) h += anim;
   if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
     ${g.forme === "sans" ? `<p class="petit">La découpe que le gabarit donnait à cet objet est retirée, sur ${ou}. Pour la retrouver, remettre « Aucune ».</p>` : g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}

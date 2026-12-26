@@ -52,7 +52,7 @@ function ouvre() {
   peintPages();
 }
 function vide(it) {
-  const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : plein(o[k]));
+  const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? COTES.some(c => o.bords[c] && o.bords[c].type && o.bords[c].type !== "droit") : plein(o[k]));
   return v(it.d) && v(it.m) && v(it.c) && !it.ver && !it.alias && !it.grp;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
