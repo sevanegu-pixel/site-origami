@@ -6,7 +6,7 @@ import json, os, re, shutil
 import mep
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-FORMULAIRES = re.compile(r"<script data-formulaires>.*?</script>", re.S)
+FORMULAIRES = re.compile(r"<script data-formulaires[^>]*>.*?</script>", re.S)
 
 
 def nettoie(s, version):
@@ -16,8 +16,11 @@ def nettoie(s, version):
 
 def refait(dossier, version, pages, r, ici=False):
     """Change sur place les pages brutes et les feuilles de style d'une version en celles du vrai site ; rend les polices dont elles se servent.
-    pages : celles de mise-en-page.json. r : ce que ce site a de particulier (site.json, « fabrique » ; voir mep.a_la_racine).
-    ici : pour les voir dans le navigateur. Leurs liens vers le site en ligne mènent alors à cette copie, et elles disent d'où elles viennent."""
+    pages : celles de mise-en-page.json. r : ce que ce site a de particulier (site.json, « fabrique » ; voir mep.reglages_site).
+    ici : pour les voir dans le navigateur. Leurs liens vers le site en ligne mènent alors à cette copie, et elles disent d'où elles viennent.
+    Sinon (exportation), s'y ajoutent les fichiers qu'attend un hébergeur (mep.annexes)."""
+    mep.MAIL = r.get("mail") or ""
+    r = mep.reglages_site(pages, r)
     mep.ADRESSE = r.get("adresse") or ""
 
     def change(geste):
@@ -35,6 +38,7 @@ def refait(dossier, version, pages, r, ici=False):
     mep.cree_pages(dossier, version, pages, coques=False)
     mep.pose_dossier(dossier, version, pages)
     mep.retire_pages(dossier, version, pages)
+    r = mep.renvois(dossier, r)
     polices = set()
     with open(os.path.join(ICI, "ici.js"), encoding="utf-8") as e:
         copie = "<script>" + e.read().replace("[/* domaines */]", json.dumps(r.get("domaines") or [])) + "</script>"
@@ -44,6 +48,9 @@ def refait(dossier, version, pages, r, ici=False):
         polices.update(re.findall(r'href="polices/([a-z0-9/-]+\.css)"', s))
         return s.replace("<head>", "<head>" + copie, 1) if ici and f.endswith(".html") else s
     change(finit)
+    for f, texte in ({} if ici else mep.annexes(dossier, version, pages, r)).items():
+        with open(os.path.join(dossier, f), "w", encoding="utf-8") as e:
+            e.write(texte)
     return sorted(polices)
 
 

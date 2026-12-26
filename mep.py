@@ -30,6 +30,8 @@ from html.parser import HTMLParser
 HERE = os.path.dirname(os.path.abspath(__file__))
 FICHIER = os.path.join(HERE, "mise-en-page.json")
 ADRESSE = ""        # l'adresse du site (https://…), donnée par build.py : pour l'image de partage d'une page
+MAIL = ""           # l'adresse de contact que les gabarits écrivent dans leurs pages, donnée par build.py : « Réglages du site » peut en mettre une autre
+CLE_SITE = "*/*"    # l'entrée des réglages du site, communs à toutes ses versions : pages["*/*"].page.site (editeur/reglages-site.js)
 BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5;visibility:hidden}"
             "mep-a>*{display:block;width:100%;height:100%;box-sizing:border-box}"
             "mep-a svg{overflow:visible}mep-a img{object-fit:cover}"
@@ -161,14 +163,19 @@ INVISIBLE = '<meta name="robots" content="noindex, nofollow">'
 
 def formulaires(mail):
     """Le site n'a pas de serveur (GitHub Pages) : ses formulaires ouvrent un mail déjà rempli, adressé à « mail »."""
-    return """<script data-formulaires>
+    return """<script data-formulaires data-mail="%s">
 document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
  e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
  d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
- location.href="mailto:%s?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
+ location.href="mailto:"+document.querySelector("script[data-formulaires]").getAttribute("data-mail")+"?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
  var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent="Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
 },true);
-</script>""" % mail
+</script>""" % E(mail)
+
+
+def adresse_page(f, r):
+    """L'adresse entière d'une page en ligne. « court » : l'hébergeur sert les pages sans leur « .html » (GitHub Pages)."""
+    return r["adresse"].rstrip("/") + "/" + ("" if f == "index.html" else f[:-5] if r.get("court") else f)
 
 
 def a_la_racine(s, f, r, base="/"):
@@ -183,10 +190,138 @@ def a_la_racine(s, f, r, base="/"):
         if r.get("provisoire") and f != "404.html":
             s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + INVISIBLE, 1))
             s = s.replace(r["adresse"], r["provisoire"])
+        elif r.get("adresse") and f != "404.html" and 'rel="canonical"' not in s:      # une page que le gabarit n'a pas faite : son adresse à elle, pour Google
+            s = s.replace("</title>", f'</title><link rel="canonical" href="{E(adresse_page(f, r))}">', 1)
     if f == "404.html":  # servie à n'importe quelle adresse ; renvoie aussi les anciennes
-        old = json.dumps({a: b.strip("/") for a, b in (r.get("anciennes") or {}).items()})
-        s = s.replace("<head>", f'<head><base href="{base}">{INVISIBLE}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/\\/$/,"");if(r[p])location.replace(b+r[p])}})()</script>', 1)
+        old = json.dumps({re.sub(r"\.html?$", "", a): "" if b == "index.html" else b.strip("/") for a, b in (r.get("anciennes") or {}).items()}).replace("<", "\\u003c")
+        s = s.replace("<head>", f'<head><base href="{base}">{INVISIBLE}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/(\\.html?)?\\/?$/,"");if(r.hasOwnProperty(p))location.replace(/^https?:/.test(r[p])?r[p]:b+r[p])}})()</script>', 1)
     return s
+
+
+# ---------- les réglages du site (fenêtre « Réglages du site » de l'éditeur) ----------
+COURRIEL = r"[^\s@\"'<>&\\]+@[^\s@\"'<>&\\]+\.[^\s@\"'<>&\\]{2,}"
+ANCIENNE = r"/[^\s\"<>\\]+"                                      # une ancienne adresse, comme le navigateur la dit : « /spectacles/le-bal »
+ICONE = r"\.\./fichiers/[A-Za-z0-9._-]+\.png"                      # fabriquée par l'éditeur (reglages-site.js) : « u » pour l'onglet, « t » pour l'écran d'accueil d'un téléphone
+FICHIER_SITE = r"(?:%s)/[A-Za-z0-9._-]+" % "|".join(MEDIAS)
+CIBLE = r"[a-z0-9][a-z0-9-]*\.html(#[\w-]+)?|%s|https?://[^\s\"'<>\\]+" % FICHIER_SITE      # où elle mène : une page du site, un de ses fichiers, ou une adresse entière
+
+
+def reglages_site(pages, r=None):
+    """Ce que ce site a de particulier : r (FABRIQUE dans build.py, « fabrique » dans site.json), avec par-dessus ce que « Réglages du site » en change.
+    « site » : les réglages qui se posent page par page (pose_site), vérifiés : une valeur qui n'a pas la forme attendue est ignorée."""
+    e = ((pages.get(CLE_SITE) or {}).get("page") or {}).get("site")
+    e = e if isinstance(e, dict) else {}
+    icone = e["icone"] if isinstance(e.get("icone"), dict) else {}
+
+    def bon(valeur, forme):
+        v = str(valeur or "").strip()
+        return v if re.fullmatch(forme, v) else ""
+    s = {
+        "nom": re.sub(r"\s+", " ", str(e.get("nom") or "")).strip(),
+        "desc": re.sub(r"\s+", " ", str(e.get("desc") or "")).strip(),
+        "image": bon(e.get("image"), r"(\.\./photos/|https?://)[^\s\"'<>]+"),
+        "langue": bon(e.get("langue"), r"[a-z]{2,3}(-[A-Z]{2})?"),
+        "mail": bon(e.get("mail"), COURRIEL),
+        "icone": bon(icone.get("u"), ICONE),
+        "tel": bon(icone.get("t"), ICONE) or bon(icone.get("u"), ICONE),
+        "verif": bon(e.get("verif"), r"[A-Za-z0-9_-]{10,120}"),
+        "teinte": bon(e.get("teinte"), r"#[0-9A-Fa-f]{6}"),
+        "cache": bool(e.get("cache")),
+    }
+    r = dict(r or {}, site=s)
+    if s["mail"]:
+        r["mail"] = s["mail"]
+    if isinstance(e.get("anciennes"), list):
+        r["anciennes"] = {x["de"]: x["vers"] for x in e["anciennes"] if isinstance(x, dict) and bon(x.get("de"), ANCIENNE) and bon(x.get("vers"), CIBLE)}
+    adresse = bon(e.get("adresse"), r"https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/?").rstrip("/")
+    if adresse and not r.get("adresse"):      # celle du site de la compagnie ne se change pas ici : elle dépend de son domaine (content.py)
+        r["adresse"] = adresse
+        r["domaines"] = [re.sub(r"^www\.", "", re.sub(r"^https?://|[:/].*$", "", re.sub(r"^https?://", "", adresse)).lower())]
+    return r
+
+
+def renvois(dossier, r):
+    """Ôte de r les anciennes adresses qui ne serviraient à rien : celles qui mèneraient à une page que ce dossier n'a pas (mieux vaut la page
+    d'erreur qu'un renvoi vers rien), et celles qui sont l'adresse d'une page d'aujourd'hui (elle se montre, tout simplement)."""
+    def la(vers):
+        f = vers.split("#")[0].strip("/")
+        return re.match(r"https?://", vers) or not f or re.fullmatch(FICHIER_SITE, f) or os.path.exists(os.path.join(dossier, f if f.endswith(".html") else f + ".html"))
+    return dict(r, anciennes={de: vers for de, vers in (r.get("anciennes") or {}).items() if la(vers) and not os.path.exists(os.path.join(dossier, re.sub(r"\.html?$", "", de.strip("/")) + ".html"))})
+
+
+def _lit(html, attr, nom):
+    """Ce que dit <meta attr="nom" content="…"> dans l'en-tête de la page (rien si elle n'y est pas)."""
+    m = re.search(r'<meta %s="%s" content="([^"]*)"' % (attr, re.escape(nom)), html)
+    return _html.unescape(m.group(1)) if m else ""
+
+
+def _partage(html, image):
+    """L'image que montrent les réseaux quand on partage la page."""
+    if not re.match(r"https?://", image):      # une image du site : son adresse complète, comme l'attendent les réseaux
+        image = ADRESSE.rstrip("/") + "/" + re.sub(r"^(\.\./|/)+", "", image)
+    html = _meta(html, "property", "og:image", image)
+    return html if 'name="twitter:card"' in html else _meta(html, "name", "twitter:card", "summary_large_image")
+
+
+def pose_site(html, page, fiche, s, commune=""):
+    """Pose dans une page ce que « Réglages du site » dit de toutes (s : reglages_site()["site"]). Ce qu'on a réglé pour la page elle-même (fiche)
+    l'emporte. commune : l'image de partage que le gabarit donne aux pages qui n'ont pas la leur (celle de son accueil)."""
+    if s["langue"]:
+        html = re.sub(r'(<html\b[^>]*?\blang=")[^"]*', lambda m: m.group(1) + s["langue"], html, count=1)
+    if s["icone"]:
+        html = re.sub(r'<link rel="(?:shortcut icon|icon|apple-touch-icon)"[^>]*>\n?', "", html)
+        html = html.replace("</title>", f'</title><link rel="icon" href="{s["icone"]}" type="image/png"><link rel="apple-touch-icon" href="{s["tel"]}">', 1)
+    if s["nom"]:
+        m, avant = re.search(r"<title>(.*?)</title>", html, flags=re.S), _lit(html, "property", "og:site_name")
+        ici, titre = _html.unescape(m.group(1)).strip() if m else "", ""
+        fin = re.fullmatch(r"(.*\S\s+[|·–—-]\s+)" + re.escape(avant), ici, flags=re.S) if avant else None
+        if page == "index.html" and ici in ("", "Nouvelle page"):
+            titre = s["nom"]
+        elif not fiche.get("titre") and fin:      # « Contact | Cie Origami » : la page, puis le nom que le gabarit donne au site
+            titre = fin.group(1) + s["nom"]
+        elif not fiche.get("titre") and (fiche.get("cree") or ici == "Page introuvable"):
+            titre = f"{ici} · {s['nom']}"
+        if titre:
+            html = re.sub(r"<title>.*?</title>", lambda m: f"<title>{E(titre)}</title>", html, count=1, flags=re.S)
+            html = _meta(html if 'property="og:type"' in html else _meta(html, "property", "og:type", "website"), "property", "og:title", titre)
+        html = _meta(html, "property", "og:site_name", s["nom"])
+    if s["desc"] and page == "index.html" and not fiche.get("desc"):
+        html = _meta(_meta(html, "property", "og:description", s["desc"]), "name", "description", s["desc"])
+    elif s["desc"] and not _lit(html, "property", "og:description"):      # seulement pour les partages : la même description sur toutes les pages, Google n'en voudrait pas
+        html = _meta(html, "property", "og:description", s["desc"])
+    if s["image"] and not fiche.get("image") and _lit(html, "property", "og:image") in ("", commune):      # une page du gabarit qui a son image à elle (un spectacle) la garde
+        html = _partage(html, s["image"])
+    if s["teinte"]:
+        html = _meta(html, "name", "theme-color", s["teinte"])
+    if s["verif"] and page == "index.html":
+        html = _meta(html, "name", "google-site-verification", s["verif"])
+    return _meta(html, "name", "robots", "noindex") if s["cache"] else html
+
+
+def annexes(dossier, version, pages, r):
+    """Ce qu'un hébergeur attend à côté des pages quand le site s'exporte : { nom du fichier: son contenu }. Pour le vrai site, GitHub Pages n'a besoin
+    de rien de plus que build_public ; ailleurs, ces fichiers font marcher la page d'erreur, les anciennes adresses et les adresses sans « .html »."""
+    import urllib.parse
+    s, bons = r["site"], (r.get("anciennes") or {})
+    vers = {de: v if re.match(r"https?://", v) else "/" + ("" if v == "index.html" else v if ".html" in v or re.fullmatch(FICHIER_SITE, v) else v.strip("/") + ".html") for de, v in bons.items()}
+    regles = []
+    for de, v in vers.items():
+        brut = urllib.parse.unquote(de.lstrip("/"))
+        if not re.search(r'["\r\n]', brut):
+            regles.append(f'RewriteRule "^{re.escape(brut).replace(chr(92) + " ", " ")}(\\.html?)?/?$" "{v.replace("%", chr(92) + "%")}" [R=301,NE,L]')
+    rend = {
+        "robots.txt": "User-agent: *\nAllow: /\n",      # même un site caché à Google se laisse lire : c'est dans ses pages que c'est écrit
+        "_redirects": "".join(f"{de}  {v}  301\n" for de, v in vers.items()),
+        ".htaccess": "# Origami Atelier : pour un serveur Apache (Infomaniak, OVH…). La page d'erreur, les anciennes adresses, les adresses sans « .html ».\n"
+                     "ErrorDocument 404 /404.html\n<IfModule mod_rewrite.c>\nRewriteEngine On\n" + "".join(x + "\n" for x in regles)
+                     + "RewriteCond %{REQUEST_FILENAME} !-d\nRewriteCond %{REQUEST_FILENAME}.html -f\nRewriteRule ^(.+?)/?$ $1.html [L]\n</IfModule>\n",
+    }
+    if r.get("adresse") and not r.get("provisoire") and not s["cache"]:
+        montrees = [f for f in sorted(os.listdir(dossier)) if f.endswith(".html") and f != "404.html" and not ((pages.get(f"{version}/{f}") or {}).get("page") or {}).get("cache")]
+        adresses = "".join(f"<url><loc>{E(adresse_page(f, r))}</loc></url>" for f in montrees)
+        rend["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
+        rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
+    return {f: x for f, x in rend.items() if x}
 
 
 def retire_pages(dossier, version, pages=None):
@@ -341,11 +476,7 @@ def regle_page(html, fiches):
     if desc:
         html = _meta(_meta(html, "property", "og:description", desc), "name", "description", desc)
     if image:
-        if not re.match(r"https?://", image):      # une image du site : son adresse complète, comme l'attendent les réseaux
-            image = ADRESSE.rstrip("/") + "/" + re.sub(r"^(\.\./|/)+", "", image)
-        html = _meta(html, "property", "og:image", image)
-        if 'name="twitter:card"' not in html:
-            html = _meta(html, "name", "twitter:card", "summary_large_image")
+        html = _partage(html, image)
     if cache:
         html = _meta(html, "name", "robots", "noindex")
     liens = "".join(balise_police(p) for p in polices)      # une balise par police : une police qui manque ne prive pas des autres
@@ -377,6 +508,7 @@ def balise_police(p):
 
 
 POLICES_PAGES = os.path.join(POLICES, "pages")      # celles que les gabarits demandent à Google, rapatriées par outils/polices_pages.py
+PRECONNECT = re.compile(r'<link rel="preconnect" href="https://fonts\.(?:googleapis|gstatic)\.com"[^>]*>\n?')
 LIEN_GOOGLE = re.compile(r'<link\b[^>]*href="(https://fonts\.googleapis\.com/css2\?[^"]+)"[^>]*>')
 
 
@@ -406,6 +538,8 @@ def polices_ici(dossiers):
                 p = os.path.join(d, f)
                 html = open(p, encoding="utf-8").read()
                 neuf = LIEN_GOOGLE.sub(lien, html)
+                if not adresses_google(neuf):      # plus rien à demander à Google : la page ne s'annonce pas chez lui non plus
+                    neuf = PRECONNECT.sub("", neuf)
                 if neuf != html:
                     with open(p, "w", encoding="utf-8") as s:
                         s.write(neuf)
@@ -449,11 +583,14 @@ def ecrit_sections(html, data):
     return html.replace('<main id="mep-page"></main>', f'<main id="mep-page">{corps}</main>', 1)
 
 
-def pose(html, version, page, pages=None):
-    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas)."""
+def pose(html, version, page, pages=None, commune=""):
+    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
     pages = charge() if pages is None else pages
     entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
-    html = regle_page(html, [p.get("page") for p in entrees])
+    site = reglages_site(pages)["site"]
+    if MAIL and site["mail"]:      # avant les textes changés dans l'éditeur, qui portent déjà la bonne
+        html = re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], html)      # l'adresse entière, jamais un bout d'une autre
+    html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre")):
@@ -504,11 +641,13 @@ def pose(html, version, page, pages=None):
 
 def pose_dossier(dossier, version, pages=None):
     pages = charge() if pages is None else pages
+    accueil = os.path.join(dossier, "index.html")
+    commune = _lit(open(accueil, encoding="utf-8").read(), "property", "og:image") if os.path.exists(accueil) else ""
     for f in os.listdir(dossier):
         if f.endswith(".html") and not f.startswith("_"):      # les pages de départ de l'éditeur restent telles quelles
             p = os.path.join(dossier, f)
             s = open(p, encoding="utf-8").read()
-            open(p, "w", encoding="utf-8").write(pose(s, version, f, pages))
+            open(p, "w", encoding="utf-8").write(pose(s, version, f, pages, commune))
 
 
 # Ce que PhotoCraft et FilmCraft ont le droit de charger : leurs propres fichiers, et rien d'autre. Ils vivent à la même

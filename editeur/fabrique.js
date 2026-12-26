@@ -29,7 +29,7 @@
   /* les pages du vrai site : { fichiers: { nom: texte }, polices: [« barlow/police.css », « pages/….css »], autres: [les autres fichiers de la version] } */
   async function refait(ici) {
     finTexte(); if (doc) range();
-    await Polices.rapatrie();
+    await avantSortie();
     const noms = await fichiersDe("pages/" + version), textes = {};
     await Promise.all(noms.filter(n => /^[^/]+\.(html|css)$/.test(n)).map(async n => { textes[n] = await D.texte(version + "/" + n); }));
     const r = JSON.parse(await travaille(JSON.stringify({ version, pages: store.pages, reglages: site.fabrique || {}, ici: !!ici, fichiers: textes })));
@@ -68,7 +68,6 @@
       new Set([...(await D.texte("polices/" + p) || "").matchAll(/url\(["']?([\w.-]+)["']?\)/g)].map(m => m[1])).forEach(f => a.push(["polices/pages/" + f, "polices/pages/" + f]));
     }
     for (const n in r.fichiers) await demande("sortie.ecrit", s.id, n, r.fichiers[n]);
-    await demande("sortie.ecrit", s.id, "robots.txt", "User-agent: *\nAllow: /\n");
     let fait = 0; const manque = [], faits = new Set();
     for (const [vers, de] of a) {
       if (faits.has(vers)) continue; faits.add(vers);

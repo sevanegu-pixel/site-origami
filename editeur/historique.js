@@ -73,8 +73,9 @@ const quandJadis = q => jourJadis(q) + " à " + heureJadis(q);
 const duJadis = q => (/^(aujourd|hier)/.test(jourJadis(q)) ? "d'" : "du ") + quandJadis(q);      // « d'hier à 14:02 », « du jeu. 24 déc. à 14:02 »
 const dateJadis = q => "du " + q.toLocaleDateString("fr-FR") + " à " + heureJadis(q);      // pour ce qui reste écrit : « du 24/12/2026 à 14:02 »
 function nomsJadis() { try { const n = JSON.parse(localStorage.getItem(NOMS_JADIS) || "{}"); return n && typeof n === "object" ? n : {}; } catch (e) { return {}; } }
-const titreVersion = v => (site.versions.find(x => x.nom === v) || {}).titre || v;
+const titreVersion = v => v === "*" ? "tout le site" : (site.versions.find(x => x.nom === v) || {}).titre || v;
 function nomCle(k) {                  // « Accueil », « toutes les pages »… pour une entrée "<version>/<page>" du fichier
+  if (k === CLE_SITE) return "les réglages du site";
   const f = k.slice(k.indexOf("/") + 1), p = (store.pages[k] || {}).page || (((jadis || {}).store || { pages: {} }).pages[k] || {}).page || {};
   return f === "*" ? "le commun à toutes les pages" : p.nom || (f === "index.html" ? "Accueil" : f.replace(/\.html$/, "").replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase()));
 }
@@ -82,10 +83,10 @@ function quoiJadis(v) {               // ce qu'un enregistrement a touché, d'ap
   const l1 = v.msg.split("\n")[0], m = /^(?:Mise en page|(Reçu d'en ligne|Changé hors de l'appli)) : (.*?)(?: \((reprise [^)]*)\))?$/.exec(l1);
   if (!m && /^local:/.test(v.sha)) return l1.replace(/^./, c => c.toLowerCase());      // noté par l'appli Mac : « point de départ »…
   if (!m) return "hors de l'appli" + (v.qui ? ", par " + v.qui : "") + " : " + (l1.length > 110 ? l1.slice(0, 110) + "…" : l1 || "sans message");
-  const parV = {}, commun = {};
-  m[2].split(", ").forEach(k => { const i = k.indexOf("/"), x = k.slice(0, i); if (i < 1) return; parV[x] = parV[x] || []; if (k.slice(i + 1) === "*") commun[x] = true; else parV[x].push(nomCle(k)); });
+  const parV = {}, commun = {}, tout = m[2].split(", ").includes(CLE_SITE);
+  m[2].split(", ").forEach(k => { if (k === CLE_SITE) return; const i = k.indexOf("/"), x = k.slice(0, i); if (i < 1) return; parV[x] = parV[x] || []; if (k.slice(i + 1) === "*") commun[x] = true; else parV[x].push(nomCle(k)); });
   const seule = Object.keys(parV).length === 1 && parV[version];
-  const t = Object.keys(parV).map(x => { const n = parV[x], l = n.length > 4 ? n.slice(0, 3).join(", ") + " et " + (n.length - 3) + " autres" : n.join(", "); return l + (commun[x] ? (l ? " + " : "") + "le commun à toutes les pages" : "") + (seule ? "" : " (" + titreVersion(x) + ")"); }).join(" · ");
+  const t = Object.keys(parV).map(x => { const n = parV[x], l = n.length > 4 ? n.slice(0, 3).join(", ") + " et " + (n.length - 3) + " autres" : n.join(", "); return l + (commun[x] ? (l ? " + " : "") + "le commun à toutes les pages" : "") + (seule ? "" : " (" + titreVersion(x) + ")"); }).concat(tout ? nomCle(CLE_SITE) : []).join(" · ");
   return (m[1] ? m[1].replace(/^./, c => c.toLowerCase()) + " : " : "") + (t || "mise en page") + (m[3] ? " · " + m[3] : "");
 }
 function pastilleJadis(v, i) {        // « en ligne sur le vrai site » pour l'enregistrement que le vrai site montre ; « publiée le … » pour ceux qu'il a montrés avant
@@ -95,8 +96,11 @@ function pastilleJadis(v, i) {        // « en ligne sur le vrai site » pour l'
   return p ? { t: "publiée " + (/^(aujourd|hier)/.test(jourJadis(p)) ? "" : "le ") + jourJadis(p) } : null;
 }
 function compteJadis(cles) {          // « 2 pages et le commun à toutes les pages », pour une liste d'entrées du fichier
-  const np = cles.filter(k => !k.endsWith("/*")).length;
-  return (np ? np + " page" + (np > 1 ? "s" : "") : "") + (cles.length > np ? (np ? " et " : "") + "le commun à toutes les pages" : "");
+  const np = cles.filter(k => !k.endsWith("/*")).length, l = [];
+  if (np) l.push(np + " page" + (np > 1 ? "s" : ""));
+  if (cles.some(k => k !== CLE_SITE && k.endsWith("/*"))) l.push("le commun à toutes les pages");
+  if (cles.includes(CLE_SITE)) l.push(nomCle(CLE_SITE));
+  return l.length > 2 ? l.slice(0, -1).join(", ") + " et " + l[l.length - 1] : l.join(" et ");
 }
 const noteReprise = () => reprises.length ? " (reprise de la version " + reprises[reprises.length - 1].de.replace(/[()]/g, " ").replace(/\s+/g, " ").trim() + ")" : "";      // dans le message de l'enregistrement : l'historique dira d'où il vient
 
@@ -216,7 +220,7 @@ function ecartsJadis() {              // les entrées qui diffèrent entre l'enr
   return [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k => nuJadis(a[k]) !== nuJadis(b[k]));
 }
 function peintJadis() {               // le volet de droite, pendant qu'on regarde un enregistrement
-  const E = ecartsJadis(), v = version + "/", ici = E.filter(k => k.startsWith(v)), ailleurs = E.filter(k => !k.startsWith(v)), liste = pagesVersion();
+  const E = ecartsJadis(), v = version + "/", ici = E.filter(k => k.startsWith(v)), ailleurs = E.filter(k => !k.startsWith(v) && k !== CLE_SITE), liste = pagesVersion();
   const i = histoire ? histoire.liste.findIndex(x => x.sha === jadis.v.sha) : -1, n = nomsJadis()[jadis.v.sha];
   const lien = k => { const f = k.slice(v.length); return f === "*" ? `<span>ce qui est commun à toutes les pages</span>` : liste.includes(f) ? `<button data-page="${esc(f)}" class="${f === page ? "on" : ""}">${esc(nomCle(k))}</button>` : `<span>${esc(nomCle(k))} (créée depuis)</span>`; };
   panneau.innerHTML = `<div class="entete"><span class="ic">🕘</span><div><b>${esc(n || "Version " + duJadis(jadis.v.quand))}</b><small>${n ? esc("Version " + duJadis(jadis.v.quand)) + " · " : ""}rien n'est modifié</small></div></div>
@@ -224,7 +228,7 @@ function peintJadis() {               // le volet de droite, pendant qu'on regar
     <p class="petit">Cet enregistrement a touché : ${esc(quoiJadis(jadis.v))}.</p>
     <div class="outils"><button data-h="avant"${i >= 0 && !(i === histoire.liste.length - 1 && histoire.fini) ? "" : " disabled"} title="L'enregistrement d'avant celui-ci">◀ Plus ancienne</button><button data-h="apres"${i > 0 ? "" : " disabled"} title="L'enregistrement d'après celui-ci">Plus récente ▶</button></div>
     <h3>Par rapport à maintenant</h3>
-    ${E.length ? `<p>${ici.length ? "Ce qui diffère dans cette version du site :" : "Rien ne diffère dans cette version du site."}</p>${ici.length ? `<div class="fil">${ici.map(lien).join("")}</div>` : ""}${ailleurs.length ? `<p>Dans d'autres versions du site : ${esc(compteJadis(ailleurs))}.</p>` : ""}` : `<p>Cet enregistrement est identique à ce que vous avez maintenant.</p>`}
+    ${E.length ? `<p>${ici.length ? "Ce qui diffère dans cette version du site :" : "Rien ne diffère dans cette version du site."}</p>${ici.length ? `<div class="fil">${ici.map(lien).join("")}</div>` : ""}${ailleurs.length ? `<p>Dans d'autres versions du site : ${esc(compteJadis(ailleurs))}.</p>` : ""}${E.includes(CLE_SITE) ? `<p>Les réglages du site diffèrent aussi (nom, icône, Google, contact, anciennes adresses).</p>` : ""}` : `<p>Cet enregistrement est identique à ce que vous avez maintenant.</p>`}
     <div class="outils"><button data-h="reprendre" class="fort"${E.length ? "" : " disabled"}>Reprendre…</button><button data-h="retour">Revenir à maintenant</button></div>
     <p class="petit">« Reprendre… » demande quoi reprendre : cette page, toute la version, ou tout. « Maintenant » compte vos modifications en cours. Les gabarits du site, que fabrique Claude, restent ceux d'aujourd'hui : c'est votre mise en page qui remonte dans le temps.</p></div>`;
   panneau.querySelectorAll("[data-h]").forEach(b => b.onclick = () => acteJadis(b.dataset.h));
@@ -252,11 +256,12 @@ function fenetreReprise() {           // quoi reprendre : seules les parts qui d
   const E = ecartsJadis(), v = version + "/", ici = cle(), commun = clePartout(), t = titreVersion(version), A = jadis.store.pages, V = store.pages;
   const cree = e => !!((e || {}).page || {}).cree;
   const precise = k => !V[k] ? (cree(A[k]) ? " (créée depuis : elle sera supprimée)" : " (pas encore de mise en page à cette date : elle perd la sienne)") : !A[k] && cree(V[k]) ? " (supprimée depuis : elle revient)" : "";
-  const autres = E.filter(k => k.startsWith(v) && k !== ici && k !== commun), ailleurs = E.filter(k => !k.startsWith(v)), vs = [...new Set(ailleurs.map(k => titreVersion(k.slice(0, k.indexOf("/")))))];
+  const autres = E.filter(k => k.startsWith(v) && k !== ici && k !== commun), ailleurs = E.filter(k => !k.startsWith(v) && k !== CLE_SITE), vs = [...new Set(ailleurs.map(k => titreVersion(k.slice(0, k.indexOf("/")))))];
   const G = [["ici", E.filter(k => k === ici), `La page « ${esc(nomPage(page))} »${esc(precise(ici))}`],
     ["commun", E.filter(k => k === commun), `Ce qui est commun à toutes les pages de « ${esc(t)} » : objets et sections mis partout, polices ajoutées, thème`],
     ["autres", autres, `${autres.length > 1 ? `Les ${autres.length} autres pages` : "L'autre page"} de « ${esc(t)} » qui ${autres.length > 1 ? "diffèrent" : "diffère"} : ${autres.map(k => esc(nomCle(k) + precise(k))).join(", ")}`],
-    ["ailleurs", ailleurs, `Les autres versions du site : ${esc(compteJadis(ailleurs))} (${esc(vs.join(", "))})`]].filter(g => g[1].length);
+    ["ailleurs", ailleurs, `Les autres versions du site : ${esc(compteJadis(ailleurs))} (${esc(vs.join(", "))})`],
+    ["site", E.filter(k => k === CLE_SITE), "Les réglages du site : nom, langue, icône, Google et partages, contact, anciennes adresses"]].filter(g => g[1].length);
   const coche = G.some(g => g[0] === "ici") ? "ici" : G.length === 1 ? G[0][0] : "";
   dlg.innerHTML = `<h3>Reprendre la version ${esc(duJadis(jadis.v.quand))}</h3>
     ${G.length ? `<p>Que faut-il reprendre ?</p><div class="choix-reprise">${G.map(g => `<label><input type="checkbox" data-g="${g[0]}"${g[0] === coche ? " checked" : ""}><span>${g[2]}</span></label>`).join("")}</div>
@@ -274,10 +279,12 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
   const j = jadis, vieux = j.d.pages, n = nomsJadis()[j.v.sha], de = (n ? "« " + n + " », " : "") + dateJadis(j.v.quand);
   const quoi = cles.length === 1 && cles[0] === cle() ? `la page « ${nomPage(page)} »` : compteJadis(cles);
   jadis = null; tourVoir++; store = j.store; mode = j.mode; habilleJadis();
+  const mail = mailSite();
   reprises.push({ pages: copie(store.pages), sales: [...sales], de });
   cles.forEach(k => {
     if (!vieux[k]) { delete store.pages[k]; return; }
     const e = copie(vieux[k]); delete e.out;
+    if (k === CLE_SITE) { store.pages[k] = e; return; }      // les réglages du site ne se traduisent pas
     if (e.page && e.page.theme && Array.isArray(e.page.theme.couleurs) && Array.isArray(e.page.theme.textes)) e.page.theme.css = cssTheme(e.page.theme);
     const menu = (vieux[k].out || {}).menu;
     e.out = compile(e.el || {}, e.aj || [], e.ord, e.sec);      // traduit par l'appli d'aujourd'hui, comme tout ce qu'elle enregistre
@@ -285,6 +292,7 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
     store.pages[k] = e;
   });
   cles.forEach(marque);
+  if (cles.includes(CLE_SITE)) suisMail(mail);
   if (store.pages[clePartout()]) { const e = store.pages[clePartout()]; e.out = sortie(clePartout(), e); marque(clePartout()); }
   if (!pagesVersion().includes(page)) page = "index.html";
   listes(); ouvre();
