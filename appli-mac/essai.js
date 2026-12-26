@@ -951,9 +951,9 @@ range();
     await attends(() => X(".xp-vis img") && X(".xp-vis img").naturalWidth > 0, "la grande vue");
     X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     verifie(!X(".xp-vis"), "la barre d'espace montre l'image en grand, Échap la referme");
-    // la NASA ne laisse copier qu'une adresse écrite autrement (~ en %7E) : le moteur doit garder cette écriture ; et un film trop lourd vient dans la taille d'en dessous
+    // la NASA ne laisse copier qu'une adresse écrite autrement (~ en %7E) : le moteur doit garder cette écriture ; et un film trop lourd vient dans la taille d'en dessous. Le reste (le rangement de l'explorateur, enregistré au même moment) passe à côté
     const demandees = [], faux27 = window.fetch;
-    window.fetch = async u => { demandees.push(new Request(u).url); return new Response(new Blob([new Uint8Array(60)], { type: /mp4$/.test(u) ? "video/mp4" : "image/jpeg" }), { headers: /medium/.test(u) ? { "Content-Length": "90000000" } : {} }); };
+    window.fetch = async (u, o) => { const adresse = new Request(u).url; if (!/nasa\.gov/.test(adresse)) return faux27(u, o); demandees.push(adresse); return new Response(new Blob([new Uint8Array(60)], { type: /mp4$/.test(u) ? "video/mp4" : "image/jpeg" }), { headers: /medium/.test(u) ? { "Content-Length": "90000000" } : {} }); };
     const nasa = (sorte, titre, fichiers) => xpBanques.rapatrie({ banque: "nasa", sorte, titre, page: "https://images.nasa.gov/details/a", fichiers: fichiers.map(f => "https://images-assets.nasa.gov/" + f) });
     const lune = await nasa("image", "Lune", ["image/a/a~orig.jpg"]), fusee = await nasa("video", "Fusée", ["video/a/a~medium.mp4", "video/a/a~small.mp4"]);
     window.fetch = faux27;
@@ -992,11 +992,22 @@ range();
       B28.style.removeProperty("--mw-p");
       verifie(pres28(bas28.top - s28.top, 0, 2.5) && pres28(bas28.bottom - s28.bottom, 0.4 * s28.height, 3), "au bout du défilement, le fond est descendu de 20 % de la bande et la couvre encore (" + (bas28.top - s28.top).toFixed(1) + " px du haut)");
       verifie((compile(P.el, P.aj, P.ord, P.sec).anim || []).some(a => a.s === selecteur(B28) && a.d), "le script du site est prévenu qu'il doit suivre le défilement de cette bande");
+      // les autres façons de bouger, et les effets qui s'y ajoutent, lus aux deux bouts de la traversée
+      const bout28 = p => { B28.style.setProperty("--mw-p", p); const c = win.getComputedStyle(B28), r = { op: +c.opacity, k: parseFloat(c.scale), rot: c.rotate, f: c.filter || c.webkitFilter, tr: c.translate.split(" ").map(parseFloat) }; B28.style.removeProperty("--mw-p"); return r; };
+      ecrire("s.defil", "cote"); ecrire("s.defilv", "bg"); rendu(); valide();
+      let d28 = bout28("0"), f28 = bout28("1");
+      verifie(d28.tr[0] > 0 && d28.tr[1] < 0 && f28.tr[0] < 0 && f28.tr[1] > 0, "« Glisse », en descendant vers la gauche : le fond va de l'un à l'autre (" + d28.tr + " puis " + f28.tr + ")");
+      ecrire("s.defil", "vite"); ["zoom:approche", "tourne:droite", "op:arrive", "flou:part", "sat:arrive"].forEach(x => ecrire("s.ef_" + x.split(":")[0] + "_t", x.split(":")[1])); rendu(); valide(); peint();
+      d28 = bout28("0"); f28 = bout28("1");
+      verifie(d28.tr[1] > 0 && f28.tr[1] < 0 && d28.op === 0 && f28.op === 1 && d28.rot === "-6deg" && f28.rot === "6deg" && d28.k > 1 && f28.k > 1.3 && /saturate\(0\)/.test(d28.f) && /blur\(14px\)/.test(f28.f), "parallaxe inversée, zoom, rotation, fondu, flou et couleurs ensemble (" + JSON.stringify([d28, f28]) + ")");
+      verifie(panneau.querySelectorAll('input[type=number][data-k^="s.ef_"]').length === 20 && panneau.querySelector('[data-act="fondVoir"]'), "chaque effet choisi montre ses quatre valeurs, et « Voir » paraît");
+      panneau.querySelector('[data-act="fondSansEffet"]').click();
+      verifie(win.getComputedStyle(B28).rotate === "none" && lire("s.defil") === "vite", "« Retirer les effets » : le mode reste, les effets s'en vont");
       ecrire("s.defil", "fixe"); rendu(); valide(); peint();
       verifie(win.getComputedStyle(B28).position === "fixed" && !P.el[selecteur(B28)], "« Reste fixe » : comme dans le gabarit, plus rien de noté sur la boîte du fond");
       ecrire("s.derriere", "#112233"); ecrire("c.op", 0.5); rendu(); valide();
       verifie(win.getComputedStyle(S28).backgroundColor === "rgb(17, 34, 51)" && win.getComputedStyle(e28).opacity === "0.5" && lire("s.derriere") === "#112233", "la couleur derrière le fond et son opacité");
-      bilan.fondsDefile = "zoom 150 %, suit la page, parallaxe 20 %, couleur derrière";
+      bilan.fondsDefile = "zoom 150 %, suit la page, parallaxe 20 %, glisse, parallaxe inversée, cinq effets ensemble, couleur derrière";
       while (pile.length > n28) recule(pile, avenir);
       choisit(null);
       verifie(win.getComputedStyle(B28).position === "fixed" && win.getComputedStyle(e28).transform === "none" && [...sales].sort().join() === sales28, "tout annulé : la bande est comme avant, rien de plus à enregistrer");

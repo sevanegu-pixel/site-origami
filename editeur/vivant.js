@@ -418,17 +418,18 @@ function mepVit(doc) {
       var o = { el: el, d: calme ? null : a.d, f: a.f, p: -1, q: -1, dy: 0, p0: 0.5, debut: false };
       if (o.f) el.classList.add("mepe-pin");
       suivis.push(o);
-      E.defait.push(function () { el.style.removeProperty("--mw-p"); el.style.removeProperty("--mw-q"); el.classList.remove("mepe-pin"); el.classList.remove("mepe-attend"); });
+      E.defait.push(function () { el.style.removeProperty("--mw-p"); el.style.removeProperty("--mw-q"); el.style.removeProperty("--mw-r"); el.classList.remove("mepe-pin"); el.classList.remove("mepe-attend"); });
     });
     if (!suivis.length) return;
+    var mesurable = function (o) { return o.d && o.d.b && o.el.parentElement || o.el; };      // un fond se compte sur sa bande : lui dépasse d'elle, ou tient à l'écran
     var hautPage = function (o) {             // le haut de l'objet dans la page, sans ses déplacements (qui fausseraient la mesure)
-      var e = o.el, y = 0;
-      if (e.offsetParent) { for (; e; e = e.offsetParent) y += e.offsetTop + (e === o.el ? 0 : e.clientTop || 0); return y; }
-      var r = o.el.getBoundingClientRect();
-      return r.top + r.height / 2 - hauteur(o.el, r) / 2 + win.pageYOffset - o.dy;
+      var m = mesurable(o), e = m, y = 0;
+      if (e.offsetParent) { for (; e; e = e.offsetParent) y += e.offsetTop + (e === m ? 0 : e.clientTop || 0); return y; }
+      var r = m.getBoundingClientRect();
+      return r.top + r.height / 2 - hauteur(m, r) / 2 + win.pageYOffset - o.dy;
     };
     var passage = function (o, haut) {        // 0 quand le haut de l'objet touche le bas de l'écran, 1 quand son bas a quitté le haut
-      var H = win.innerHeight, h = hauteur(o.el, o.el.getBoundingClientRect());
+      var H = win.innerHeight, m = mesurable(o), h = hauteur(m, m.getBoundingClientRect());
       return borne((H - haut) / (H + h), 0, 1);
     };
     var mesure = function () {                // ce qui se voit en ouvrant la page reste exactement là où on l'a posé
@@ -436,6 +437,12 @@ function mepVit(doc) {
         if (!o.d) return;
         var haut = hautPage(o);
         o.debut = haut < win.innerHeight;
+        if (o.d.b) {
+          var m = mesurable(o);
+          o.debut = haut + hauteur(m, m.getBoundingClientRect()) / 2 < win.innerHeight;      // une bande qui ne fait que dépasser en bas de l'écran n'est pas encore arrivée
+          var w = o.el.offsetWidth, h = o.el.offsetHeight;
+          if (w && h) o.el.style.setProperty("--mw-r", Math.max(w / h, h / w).toFixed(2));
+        }
         o.p0 = o.debut ? passage(o, haut) : 0.5;
       });
     };
@@ -446,7 +453,7 @@ function mepVit(doc) {
       suivis.forEach(function (o) {
         if (o.f) o.el.classList.toggle("mepe-attend", y < (tel ? o.f.m : o.f.d));
         if (!o.d || !o.el.isConnected) return;
-        var p = passage(o, hautPage(o) - y), v = borne(p - o.p0 + 0.5, 0, 1);
+        var p = passage(o, hautPage(o) - y), v = borne(o.d.b && o.debut && o.p0 < 1 ? 0.5 + (p - o.p0) / (1 - o.p0) / 2 : p - o.p0 + 0.5, 0, 1);      // un fond visible dès l'ouverture part du milieu et finit sa course en quittant l'écran
         if (v !== o.p) { o.p = v; o.el.style.setProperty("--mw-p", v.toFixed(4)); o.dy = (v - 0.5) * (o.d.py || 0); }
         if (o.d.q) {
           var zone = o.d.zone || 0, qe = o.debut || !zone ? 1 : borne(p / zone, 0, 1), qs = o.d.sortie && zone ? borne((1 - p) / zone, 0, 1) : 1, pres = Math.min(qe, qs);
