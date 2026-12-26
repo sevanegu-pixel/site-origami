@@ -285,6 +285,88 @@ function passageFond(c) {              // → "deg" (les couleurs du dégradé c
 }
 const varFond = i => `--mep-f${i}`;
 const varsFond = c => ({ deg: () => arretsDeg(c.deg).map((x, i) => varFond(i)), voile: () => [varFond("v")] }[passageFond(c)] || (() => []))();
+/* ---------- les textures, posées par-dessus le fond (c.tex) ----------
+   c.tex = [{ t, f, tl, m, cache, … }] : la première de la liste est la plus haute. Chacune devient une couche de background-image, au-dessus
+   de l'image, du dégradé et de la couleur de fond, avec son propre mélange (background-blend-mode) : rien de plus dans la page, pas de script,
+   et tout marche sans connexion. Les grains, le papier, les fibres et la poussière sont des SVG (feTurbulence) écrits dans l'adresse même
+   (data:) : un carreau qui se raccorde de tous les côtés (stitchTiles) ; « tl » règle la taille du carreau, donc du grain.
+   Le flou n'est pas une couche : c'est le flou de ce qui est derrière (backdrop-filter, voir declCommun), sauf si « Flou de ce qui est
+   derrière » est déjà réglé dans Effets. La fenêtre et le volet : textures.js. */
+const TEXTURES = {      // nom, mélange par défaut, réglages propres (clé : [libellé, min, max, pas, défaut, unité])
+  grain: ["Grain (ISO)", "normal", { f: ["Force", 0, 100, 1, 35, "%"], tl: ["Taille du grain", 30, 400, 5, 100, "%"], k: ["Contraste", 0, 100, 1, 50, "%"] }],
+  argentique: ["Grain argentique", "normal", { f: ["Force", 0, 100, 1, 45, "%"], tl: ["Taille du grain", 30, 400, 5, 100, "%"], amas: ["Amas", 0, 100, 1, 40, "%"], k: ["Contraste", 0, 100, 1, 55, "%"] }],
+  papier: ["Papier", "normal", { f: ["Force", 0, 100, 1, 50, "%"], tl: ["Échelle", 30, 400, 5, 100, "%"], rel: ["Relief", 0, 100, 1, 40, "%"], fin: ["Finesse", 0, 100, 1, 50, "%"] }],
+  fibres: ["Fibres", "normal", { f: ["Force", 0, 100, 1, 35, "%"], tl: ["Échelle", 30, 400, 5, 100, "%"], k: ["Contraste", 0, 100, 1, 50, "%"] }],
+  poussiere: ["Poussière et rayures", "normal", { f: ["Force", 0, 100, 1, 70, "%"], tl: ["Taille", 30, 400, 5, 100, "%"], q: ["Poussière", 0, 100, 1, 25, "%"], ray: ["Rayures", 0, 100, 1, 30, "%"] }],
+  trame: ["Trame de points", "normal", { f: ["Force", 0, 100, 1, 25, "%"], tl: ["Écart", 2, 60, 1, 6, "px"], gr: ["Grosseur", 5, 70, 1, 30, "%"] }],
+  lignes: ["Lignes", "normal", { f: ["Force", 0, 100, 1, 20, "%"], tl: ["Écart", 2, 80, 1, 4, "px"], ep: ["Épaisseur", 0.5, 40, 0.5, 1, "px"], a: ["Inclinaison", -90, 90, 1, 0, "°"] }],
+  vignette: ["Vignettage", "normal", { f: ["Force", 0, 100, 1, 60, "%"], tl: ["Partie claire", 0, 95, 1, 45, "%"], x: ["Centre ↔", 0, 100, 1, 50, "%"], y: ["Centre ↕", 0, 100, 1, 50, "%"] }],
+  flou: ["Flou de ce qui est derrière", "", { f: ["Force", 0, 60, 0.5, 8, "px"] }],
+};
+const MELANGES_TEX = [["normal", "Normal"], ["overlay", "Incrustation"], ["soft-light", "Lumière douce"], ["hard-light", "Lumière crue"], ["multiply", "Produit (fonce)"], ["screen", "Écran (éclaircit)"], ["color-burn", "Densité +"], ["color-dodge", "Densité −"], ["luminosity", "Luminosité"]];
+const listeTextures = c => !c || !c.tex ? [] : (Array.isArray(c.tex) ? c.tex : Object.values(c.tex)).filter(x => x && TEXTURES[x.t]);
+function valTex(x, k) {                // un réglage d'une texture : sa valeur, ramenée dans ses bornes, ou celle par défaut
+  const d = TEXTURES[x.t][2][k], v = x[k] == null || x[k] === "" || isNaN(+x[k]) ? d[4] : +x[k];
+  return Math.max(d[1], Math.min(d[2], v));
+}
+const n3 = v => +(+v).toFixed(3);
+const svgTex = (w, h, filtre) => `url("data:image/svg+xml,${(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><filter id='t' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'>${filtre}</filter><rect width='${w}' height='${h}' filter='url(#t)'/></svg>`)
+  .replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
+const grisTex = "<feColorMatrix type='saturate' values='0'/>";
+/* Un bruit gris (autour de « centre ») devient des grains clairs et des grains sombres, chacun plus ou moins opaque selon son écart : ils se voient
+   sur n'importe quel fond, noir et blanc compris, même en mélange normal. « coul » : les grains clairs gardent les couleurs du bruit. */
+function deuxTons(centre, k, f, coul) {
+  const m = (r, a, res) => `<feColorMatrix in='n' type='matrix' values='${r}  ${n3(a * k)} 0 0 0 ${n3(-a * k * centre)}'${res ? ` result='${res}'` : ""}/>`;
+  return `<feColorMatrix type='saturate' values='${coul ? 1 : 0}' result='n'/>`
+    + m(coul ? `${n3(2.2)} 0 0 0 -0.6  0 ${n3(2.2)} 0 0 -0.6  0 0 ${n3(2.2)} 0 -0.6 ` : "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1 ", 1, "c")
+    + m("0 0 0 0 0  0 0 0 0 0  0 0 0 0 0 ", -1) + `<feMerge><feMergeNode in='c'/><feMergeNode/></feMerge><feComponentTransfer><feFuncA type='linear' slope='${n3(f)}'/></feComponentTransfer>`;
+}
+function coucheTexture(x, n) {         // une texture : sa couche { i : l'image, s : sa taille, p : sa place, r : la répétition }, ou rien
+  const v = k => valTex(x, k), f = v("f") / 100, tl = (x.t === "trame" || x.t === "lignes") ? v("tl") : v("tl") / 100, graine = 1 + ((x.g || 0) + n * 37) % 997;
+  const cou = x.c ? propreCss(x.c) : "#000000", teinte = a => `color-mix(in srgb,${cou} ${Math.round(a * 100)}%,transparent)`;
+  const carreau = (w, h, filtre) => ({ i: svgTex(w, h, filtre), s: `${Math.round(w * tl)}px ${Math.round(h * tl)}px`, p: "0 0", r: "repeat" });
+  const turb = (bf, oct, g, res) => `<feTurbulence type='fractalNoise' baseFrequency='${bf}' numOctaves='${oct}' seed='${g}' stitchTiles='stitch'${res ? ` result='${res}'` : ""}/>`;
+  if (x.t === "grain") return carreau(200, 200, turb("0.8", 2, graine) + deuxTons(0.5, 1.2 + v("k") / 25, f, x.coul));
+  if (x.t === "argentique") {
+    const bf = n3(0.6 - v("amas") * 0.0033), ton = x.ton === "chaud" ? "1 0 0 0 0.06  0 1 0 0 0.01  0 0 1 0 -0.06  0 0 0 1 0" : x.ton === "froid" ? "1 0 0 0 -0.05  0 1 0 0 0  0 0 1 0 0.06  0 0 0 1 0" : "";
+    return carreau(240, 240, turb(bf, 4, graine, "a") + turb("1.2", 1, graine + 5, "b") + "<feComposite in='a' in2='b' operator='arithmetic' k2='0.65' k3='0.35'/>"
+      + deuxTons(0.5, 1.4 + v("k") / 22, f) + (ton ? `<feColorMatrix type='matrix' values='${ton}'/>` : ""));
+  }
+  if (x.t === "papier") return carreau(400, 400, turb(n3(0.015 + v("fin") * 0.0012), 5, graine)
+    + `<feDiffuseLighting surfaceScale='${n3(0.5 + v("rel") / 15)}' diffuseConstant='1' lighting-color='#fff'><feDistantLight azimuth='225' elevation='55'/></feDiffuseLighting>` + deuxTons(0.82, 2.2, f));
+  if (x.t === "fibres") {
+    const s = x.sens || "h", bf = d => d === "v" ? "0.45 0.01" : "0.01 0.45";
+    return carreau(300, 300, (s === "x" ? turb(bf("h"), 3, graine, "h") + turb(bf("v"), 3, graine + 9, "v") + "<feComposite in='h' in2='v' operator='arithmetic' k2='0.5' k3='0.5'/>" : turb(bf(s), 3, graine)) + deuxTons(0.5, 1.4 + v("k") / 15, f));
+  }
+  if (x.t === "poussiere") {
+    const q = n3(0.74 - v("q") * 0.0014), r = n3(0.8 - v("ray") * 0.0013), clair = x.ton !== "sombre";
+    const seuil = (s, raide, res) => `<feColorMatrix type='matrix' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/><feComponentTransfer${res ? ` result='${res}'` : ""}><feFuncA type='linear' slope='${raide}' intercept='${n3(-raide * s)}'/></feComponentTransfer>`;
+    return carreau(500, 500, turb("0.3", 1, graine) + seuil(q, 25, "p")
+      + turb("0.045", 2, graine + 2) + seuil(n3(q + 0.06), 30) + "<feMerge result='p'><feMergeNode in='p'/><feMergeNode/></feMerge>"
+      + (v("ray") ? turb("0.7 0.003", 1, graine + 3) + seuil(r, 40) + "<feMerge result='p'><feMergeNode in='p'/><feMergeNode/></feMerge>" : "")
+      + `<feFlood flood-color='${clair ? "#f4f0e6" : "#120f0c"}' flood-opacity='${n3(f)}'/><feComposite in2='p' operator='in'/>`);
+  }
+  if (x.t === "trame") {
+    const r = Math.max(0.3, tl * v("gr") / 100), c = teinte(f), base = { i: `radial-gradient(circle,${c} ${n3(r)}px,transparent ${n3(r + 0.6)}px)`, s: `${tl}px ${tl}px`, r: "repeat" };
+    return x.dec ? [Object.assign({ p: "0 0" }, base), Object.assign({ p: `${n3(tl / 2)}px ${n3(tl / 2)}px` }, base)] : Object.assign({ p: "0 0" }, base);
+  }
+  if (x.t === "lignes") { const e = Math.min(v("ep"), tl), c = teinte(f); return { i: `repeating-linear-gradient(${v("a")}deg,${c} 0 ${e}px,transparent ${e}px ${tl}px)`, s: "auto", p: "0 0", r: "repeat" }; }
+  if (x.t === "vignette") return { i: `radial-gradient(${x.rond ? "circle" : "ellipse"} at ${v("x")}% ${v("y")}%,transparent ${v("tl")}%,${teinte(f)} 100%)`, s: "100% 100%", p: "0 0", r: "no-repeat" };
+  return null;
+}
+function couchesTextures(c) {         // toutes les couches des textures de c, de la plus haute à la plus basse : [{ i, s, p, r, a, m }]
+  const l = [];
+  listeTextures(c).forEach((x, n) => {
+    if (x.cache || x.t === "flou") return;
+    const k = coucheTexture(x, n); if (!k) return;
+    (Array.isArray(k) ? k : [k]).forEach(y => l.push(Object.assign({ a: x.fixe ? "fixed" : "scroll", m: x.m || TEXTURES[x.t][1] }, y)));
+  });
+  return l;
+}
+function nbCouches(v) {               // combien d'images une valeur de background-image contient (les virgules hors parenthèses)
+  let n = 1, p = 0; for (const ch of String(v)) { if (ch === "(") p++; else if (ch === ")") p--; else if (ch === "," && !p) n++; } return n;
+}
+const flouTexture = c => { const x = listeTextures(c).find(y => y.t === "flou" && !y.cache); return x ? valTex(x, "f") : 0; };
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };
@@ -301,9 +383,12 @@ function declFond(c) {
     if (degPousse(c.deg)) degradeImages(c.deg).forEach(i => couche(i, "100% 100%", "0 0", "no-repeat", "scroll"));
     else couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
   }
+  const tex = couchesTextures(c);      // les textures passent par-dessus tout le reste du fond
+  if (tex.length) { tex.reverse().forEach(t => { im.unshift(t.i); ta.unshift(t.s); po.unshift(t.p); re.unshift(t.r); at.unshift(t.a); }); tex.reverse(); }
   let r = avant;
   if (!im.length) { if (c.bg) r += `background:${c.bg}` + I; }
-  else r += (c.bg && !(passe === "deg" && arretsDeg(c.deg).every(x => /^(#[0-9a-f]{6}|var\(.*)$/i.test(x[0]))) ? `background-color:${c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I;
+  else r += (c.bg && !(passe === "deg" && arretsDeg(c.deg).every(x => /^(#[0-9a-f]{6}|var\(.*)$/i.test(x[0]))) ? `background-color:${c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I
+    + (tex.length ? `background-blend-mode:${tex.map(t => t.m).concat(im.slice(tex.length).flatMap(x => Array(nbCouches(x)).fill("normal"))).join(",")}` + I : "");      // une couche du dégradé peut en faire plusieurs : chacune a son « normal », sinon la liste recommencerait
   // (la couleur posée sous un dégradé sans trou ne se voit jamais, sauf pendant ce passage : elle n'est pas écrite)
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
@@ -355,7 +440,8 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (aOmbre(c.omb) && !c.omb.forme) r += `box-shadow:${c.omb.int ? "inset " : ""}${ombre(c.omb)}` + I;
   else if (c.omb && (aOmbre(c.omb) || sansRien(c.omb, "xyfe"))) r += "box-shadow:none" + I;      // une ombre mise à zéro, ou qui suit la découpe (elle passe alors par les filtres) : celle du gabarit s'en va
   r += declFiltre(c);
-  if (c.bflou) r += `-webkit-backdrop-filter:blur(${c.bflou}px)!important;backdrop-filter:blur(${c.bflou}px)` + I;
+  const bflou = c.bflou || (c.bflou == null ? flouTexture(c) : 0);      // le flou de ce qui est derrière : réglé dans Effets, sinon par une texture « Flou »
+  if (bflou) r += `-webkit-backdrop-filter:blur(${bflou}px)!important;backdrop-filter:blur(${bflou}px)` + I;
   else if (c.bflou === 0) r += "-webkit-backdrop-filter:none!important;backdrop-filter:none" + I;
   if (c.mel) r += `mix-blend-mode:${c.mel}` + I;
   if (c.sansmasque) r += "-webkit-mask-image:none!important;mask-image:none" + I;      // le masque que le gabarit posait sur l'élément
