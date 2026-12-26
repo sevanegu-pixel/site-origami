@@ -951,9 +951,9 @@ range();
     await attends(() => X(".xp-vis img") && X(".xp-vis img").naturalWidth > 0, "la grande vue");
     X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     verifie(!X(".xp-vis"), "la barre d'espace montre l'image en grand, Échap la referme");
-    // la NASA ne laisse copier qu'une adresse écrite autrement (~ en %7E) : le moteur doit garder cette écriture ; et un film trop lourd vient dans la taille d'en dessous
+    // la NASA ne laisse copier qu'une adresse écrite autrement (~ en %7E) : le moteur doit garder cette écriture ; et un film trop lourd vient dans la taille d'en dessous. Le reste (le rangement de l'explorateur, enregistré au même moment) passe à côté
     const demandees = [], faux27 = window.fetch;
-    window.fetch = async u => { demandees.push(new Request(u).url); return new Response(new Blob([new Uint8Array(60)], { type: /mp4$/.test(u) ? "video/mp4" : "image/jpeg" }), { headers: /medium/.test(u) ? { "Content-Length": "90000000" } : {} }); };
+    window.fetch = async (u, o) => { const adresse = new Request(u).url; if (!/nasa\.gov/.test(adresse)) return faux27(u, o); demandees.push(adresse); return new Response(new Blob([new Uint8Array(60)], { type: /mp4$/.test(u) ? "video/mp4" : "image/jpeg" }), { headers: /medium/.test(u) ? { "Content-Length": "90000000" } : {} }); };
     const nasa = (sorte, titre, fichiers) => xpBanques.rapatrie({ banque: "nasa", sorte, titre, page: "https://images.nasa.gov/details/a", fichiers: fichiers.map(f => "https://images-assets.nasa.gov/" + f) });
     const lune = await nasa("image", "Lune", ["image/a/a~orig.jpg"]), fusee = await nasa("video", "Fusée", ["video/a/a~medium.mp4", "video/a/a~small.mp4"]);
     window.fetch = faux27;
