@@ -364,7 +364,7 @@ function deuxTons(centre, k, f, coul) {
 function coucheTexture(x, n) {         // une texture : sa couche { i : l'image, s : sa taille, p : sa place, r : la répétition }, ou rien
   const v = k => valTex(x, k), f = v("f") / 100, tl = (x.t === "trame" || x.t === "lignes") ? v("tl") : v("tl") / 100, graine = 1 + ((x.g || 0) + n * 37) % 997;
   const cou = x.c ? propreCss(x.c) : "#000000", teinte = a => `color-mix(in srgb,${cou} ${Math.round(a * 100)}%,transparent)`;
-  const carreau = (w, h, filtre) => ({ i: svgTex(w, h, filtre), s: `${Math.round(w * tl)}px ${Math.round(h * tl)}px`, p: "0 0", r: "repeat" });
+  const carreau = (w, h, filtre) => ({ i: svgTex(w, h, filtre), s: `${Math.round(w * tl)}px ${Math.round(h * tl)}px`, p: "0 0", r: "repeat", prim: filtre, tl });      // prim : les mêmes primitives, pour la chaîne des retouches (filtreChaine)
   const turb = (bf, oct, g, res) => `<feTurbulence type='fractalNoise' baseFrequency='${bf}' numOctaves='${oct}' seed='${g}' stitchTiles='stitch'${res ? ` result='${res}'` : ""}/>`;
   if (x.t === "grain") return carreau(200, 200, turb("0.8", 2, graine) + deuxTons(0.5, 1.2 + v("k") / 25, f, x.coul));
   if (x.t === "argentique") {
@@ -432,11 +432,57 @@ function declFond(c) {
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
+/* ---------- la chaîne des retouches de tout l'objet (c.fx, rubrique « Effets ») ----------
+   c.fx = [{ t, f, … }], dans l'ordre où elles s'appliquent : chacune retouche ce que donnent celles d'avant (un flou, puis un grain net par-dessus).
+   Toute la chaîne devient UN filtre SVG écrit dans la page même (<mep-x>, à la fin de <body> : WebKit n'accepte pas un filtre en adresse data:),
+   appelé par url(#mep-fx-…) après les « Filtres » de toujours, qui ne changent pas. Elle vaut pour une image, une vidéo, une vidéo de fond, une
+   forme, un texte, une section… Le flou y garde ses bords (edgeMode="duplicate") : une image floutée ne pâlit pas sur ses bords. */
+const FX = {      // les retouches qui ne sont pas des textures : nom, réglage { clé : [libellé, min, max, pas, défaut, unité] }
+  flou: ["Flou", { f: ["Force", 0, 60, 0.5, 6, "px"] }],
+  lum: ["Luminosité", { f: ["Valeur", 0, 200, 1, 110, "%"] }], con: ["Contraste", { f: ["Valeur", 0, 200, 1, 115, "%"] }], sat: ["Saturation", { f: ["Valeur", 0, 300, 1, 130, "%"] }],
+  gris: ["Noir et blanc", { f: ["Force", 0, 100, 1, 100, "%"] }], sep: ["Sépia", { f: ["Force", 0, 100, 1, 70, "%"] }], teinte: ["Teinte décalée", { f: ["Angle", 0, 360, 1, 90, "°"] }], inv: ["Négatif", { f: ["Force", 0, 100, 1, 100, "%"] }],
+};
+const FX_TEX = ["grain", "argentique", "papier", "fibres", "poussiere"];      // les textures qui se posent aussi sur tout l'objet
+const defFx = t => FX[t] ? [FX[t][0], "", FX[t][1]] : FX_TEX.includes(t) ? TEXTURES[t] : null;      // même forme que TEXTURES
+const listeFx = c => !c || !c.fx ? [] : (Array.isArray(c.fx) ? c.fx : Object.values(c.fx)).filter(x => x && defFx(x.t));
+function valFx(x, k) { const d = defFx(x.t)[2][k], v = x[k] == null || x[k] === "" || isNaN(+x[k]) ? d[4] : +x[k]; return Math.max(d[1], Math.min(d[2], v)); }
+function hashTexte(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }
+function filtreChaine(c) {            // → { id, svg } : le filtre SVG de toute la chaîne, ou null
+  const l = listeFx(c).filter(x => !x.cache); if (!l.length) return null;
+  let cur = "SourceGraphic", h = "", flou = false;
+  const rgb = f => ["R", "G", "B"].map(k => `<feFunc${k} ${f}/>`).join("");
+  l.forEach((x, i) => {
+    const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`;
+    if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
+      if (x.doux) h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`;
+      else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer result='s${i}'><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer>`; }      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
+    }
+    else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
+    else if (x.t === "con") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}' intercept='${n3(0.5 - f / 200)}'`)}</feComponentTransfer>`;
+    else if (x.t === "sat") h += `<feColorMatrix ${o} type='saturate' values='${n3(f / 100)}'/>`;
+    else if (x.t === "gris") h += `<feColorMatrix ${o} type='saturate' values='${n3(1 - f / 100)}'/>`;
+    else if (x.t === "teinte") h += `<feColorMatrix ${o} type='hueRotate' values='${f}'/>`;
+    else if (x.t === "inv") h += `<feComponentTransfer ${o}>${rgb(`type='table' tableValues='${n3(f / 100)} ${n3(1 - f / 100)}'`)}</feComponentTransfer>`;
+    else if (x.t === "sep") { const a = 1 - f / 100, m = [0.393 + 0.607 * a, 0.769 - 0.769 * a, 0.189 - 0.189 * a, 0.349 - 0.349 * a, 0.686 + 0.314 * a, 0.168 - 0.168 * a, 0.272 - 0.272 * a, 0.534 - 0.534 * a, 0.131 + 0.869 * a].map(n3);
+      h += `<feColorMatrix ${o} type='matrix' values='${m.slice(0, 3).join(" ")} 0 0  ${m.slice(3, 6).join(" ")} 0 0  ${m.slice(6).join(" ")} 0 0  0 0 0 1 0'/>`; }
+    else {                            // une texture : ses primitives (noms rendus uniques, grain mis à l'échelle), gardées dans la forme de ce qui est dessous, puis mêlées
+      const k = coucheTexture(x, i); if (!k || !k.prim) return;
+      const p = k.prim.replace(/(result|in2?)='([a-z])'/g, `$1='t${i}$2'`).replace(/ stitchTiles='stitch'/g, "")
+        .replace(/baseFrequency='([^']+)'/g, (m, v) => `baseFrequency='${v.split(" ").map(z => +(z / k.tl).toFixed(5)).join(" ")}'`);
+      h += p + `<feComposite in2='${cur}' operator='in' result='k${i}'/><feBlend in='k${i}' in2='${cur}' mode='${/^[a-z-]+$/.test(x.m || "") ? x.m : TEXTURES[x.t][1]}' result='s${i}'/>`;
+    }
+    cur = `s${i}`;
+  });
+  if (!h) return null;
+  const corps = `<filter id='ID'${flou ? " x='0' y='0' width='1' height='1'" : ""} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
+  return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
+}
 function listeFiltres(c) {
   const f = c.fil || {}, r = [];
   [["lum", "brightness", "%", 100], ["con", "contrast", "%", 100], ["sat", "saturate", "%", 100], ["gris", "grayscale", "%", 0], ["sep", "sepia", "%", 0], ["inv", "invert", "%", 0], ["teinte", "hue-rotate", "deg", 0], ["flou", "blur", "px", 0]]
     .forEach(([k, n, u, d]) => { if (f[k] != null && f[k] !== d) r.push(`${n}(${f[k]}${u})`); });
   if (c.omb && c.omb.forme && aOmbre(c.omb)) r.push(`drop-shadow(${ombre(c.omb, true)})`);
+  const ch = filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours
   return r;
 }
 function declFiltre(c) {
@@ -511,7 +557,9 @@ function declSurvol(v, c) {
   const passe = passageFond(c);      // une couleur au survol sur un dégradé ou une image : elle s'y fond peu à peu (passageFond)
   if (passe) { delete m.bg; r0 = passe === "deg" ? arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I : `${varFond("v")}:${v.bg}` + I; }
   if (n.op != null) m.opf = 1;      // une opacité de 1 au survol s'écrit aussi : l'objet peut être plus pâle d'ordinaire
+  const fil = m.fil; delete m.fil;
   let r = r0 + declCommun(m);
+  if (fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb }));      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
   if (m.bd && !m.bd.e && m.bd.e !== 0 && m.bd.c) r += `border-color:${m.bd.c}` + I;      // seulement la couleur : la bordure (du gabarit ou réglée) change de couleur
   if (v.fs) r += `font-size:${v.fs}px` + I;
   if (v.lh) r += `line-height:${v.lh}` + I;
@@ -759,7 +807,9 @@ function compile(el, aj, ord, sec) {
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
   const sortes = {}, donnees = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
+  const filtres = {};
   for (const s in el) {
+    { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)), g = declGeo(it.d, it, loupe), p = declGeo(it.m, it, loupe);
@@ -828,6 +878,7 @@ function compile(el, aj, ord, sec) {
   out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   if (anim.length) out.anim = anim;
+  if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
   return out;
