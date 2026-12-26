@@ -1499,6 +1499,22 @@ range();
   } finally { choisit(null); while (pile.length > n56) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P56, "alignement : tout annulé, la page est comme avant");
 }
+// 57. Au survol, un dégradé se fond dans la couleur choisie : la couleur posée sous lui ne paraît pas le temps du passage.
+{
+  const n57 = pile.length, P57 = JSON.stringify(P);
+  try {
+    NOUVEAUX.bouton(); const c57 = itemDe(sel, true).c;
+    c57.deg = { t: "lin", a: 90, c1: "#101040", c2: "#400040" }; c57.sv = { bg: "#000000", duree: 300 }; rendu(); peint();
+    const e57 = trouve(sel), cs57 = () => win.getComputedStyle(e57), attend57 = async (f, ms) => { for (let t = 0; t < ms && !f(); t += 100) await new Promise(r => setTimeout(r, 100)); return f(); };
+    verifie(/rgb\(16, 16, 64\).*rgb\(64, 0, 64\)/.test(cs57().backgroundImage) && !/151, 129, 255/.test(cs57().backgroundColor), "bouton en dégradé : ses couleurs, et rien de plus clair dessous (" + cs57().backgroundImage + ", " + cs57().backgroundColor + ")");
+    montreSurvol(sel);
+    verifie(/--mep-f0/.test(cs57().transitionProperty) && /--mep-f1/.test(cs57().transitionProperty), "ses couleurs passent peu à peu (" + cs57().transitionProperty + ")");
+    verifie(await attend57(() => /rgb\(0, 0, 0\).*rgb\(0, 0, 0\)/.test(cs57().backgroundImage), 3000), "survolé : le dégradé est devenu la couleur du survol (" + cs57().backgroundImage + ")");
+    montreSurvol(null);
+    verifie(await attend57(() => /rgb\(16, 16, 64\).*rgb\(64, 0, 64\)/.test(cs57().backgroundImage), 3000), "la souris repart : le dégradé revient");
+  } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

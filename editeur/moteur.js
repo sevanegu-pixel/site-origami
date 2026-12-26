@@ -250,8 +250,11 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   if (cp) { const v = loupe ? formeZoom(cp, it.c) : cp; r += `-webkit-clip-path:${v}!important;clip-path:${v}` + I; }
   return r;
 }
-function degrade(d) {
-  const arrets = (Array.isArray(d.s) && d.s.length > 1 ? d.s : d.c3 ? [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 50 : d.p2], [d.c3, d.p3 == null ? 100 : d.p3]] : [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 100 : d.p2]]).map(x => `${x[0]} ${x[1]}%`).join(",");
+function arretsDeg(d) {                // ses couleurs et leurs places : [[couleur, %]]
+  return Array.isArray(d.s) && d.s.length > 1 ? d.s : d.c3 ? [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 50 : d.p2], [d.c3, d.p3 == null ? 100 : d.p3]] : [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 100 : d.p2]];
+}
+function degrade(d, couleurs) {        // couleurs : à la place des siennes (voir passageFond)
+  const arrets = arretsDeg(d).map((x, i) => `${couleurs ? couleurs[i] : x[0]} ${x[1]}%`).join(",");
   if (d.t === "rad") return `radial-gradient(circle at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
   if (d.t === "con") return `conic-gradient(from ${d.a || 0}deg at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
   return `linear-gradient(${d.a == null ? 180 : d.a}deg,${arrets})`;
@@ -270,18 +273,35 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
   if (d.sansanim) r += "animation:none" + I; else if (d.ga) r += animGabarit(d.ga, "").decl;
   return r;
 }
+/* Au survol, un dégradé ou une image ne se fond pas dans une couleur : le navigateur l'enlève d'un coup, et la couleur posée dessous paraît le
+   temps du passage (un flash). Le dégradé change donc de couleurs, une à une ; sur une image, la couleur du survol arrive en voile. Ces couleurs
+   passent par des variables déclarées (@property, voir compile) : seules celles-là savent passer peu à peu d'une valeur à l'autre. */
+function passageFond(c) {              // → "deg" (les couleurs du dégradé changent), "voile" (une couleur vient par-dessus l'image) ou ""
+  const v = c && c.sv && c.sv.bg; if (!v) return "";
+  if (c.bgi) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
+  return c.deg && c.deg.c1 && c.deg.c2 ? "deg" : "";
+}
+const varFond = i => `--mep-f${i}`;
+const varsFond = c => ({ deg: () => arretsDeg(c.deg).map((x, i) => varFond(i)), voile: () => [varFond("v")] }[passageFond(c)] || (() => []))();
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };
+  const passe = passageFond(c); let avant = "";
+  if (passe === "voile") { avant = `${varFond("v")}:transparent` + I; couche(`linear-gradient(var(${varFond("v")}),var(${varFond("v")}))`, "auto", "0 0", "repeat", "scroll"); }
   if (c.bgi) {
     if (c.voile) couche(`linear-gradient(${c.voile},${c.voile})`, "auto", "0 0", "repeat", "scroll");
     const t = c.bgs === "taille" ? `${c.bgsv == null ? 100 : c.bgsv}% auto` : c.bgs || "cover";
     couche(`url("${String(c.bgi).replace(/["\\\n]/g, "")}")`, t, `${c.bgx == null ? 50 : c.bgx}% ${c.bgy == null ? 50 : c.bgy}%`, c.bgr || "no-repeat", c.bga || "scroll");
   }
-  if (c.deg && c.deg.c1 && c.deg.c2) couche(degrade(c.deg), "auto", "0 0", "no-repeat", "scroll");
-  let r = "";
+  if (c.deg && c.deg.c1 && c.deg.c2) {
+    const L = passe === "deg" ? arretsDeg(c.deg) : null;
+    if (L) avant = L.map((x, i) => `${varFond(i)}:${x[0]}` + I).join("");
+    couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
+  }
+  let r = avant;
   if (!im.length) { if (c.bg) r += `background:${c.bg}` + I; }
-  else r += (c.bg ? `background-color:${c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I;
+  else r += (c.bg && !(passe === "deg" && arretsDeg(c.deg).every(x => /^(#[0-9a-f]{6}|var\(.*)$/i.test(x[0]))) ? `background-color:${c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I;
+  // (la couleur posée sous un dégradé sans trou ne se voit jamais, sauf pendant ce passage : elle n'est pas écrite)
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
@@ -338,14 +358,20 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.sansmasque) r += "-webkit-mask-image:none!important;mask-image:none" + I;      // le masque que le gabarit posait sur l'élément
   if (c.dep) r += `overflow:${c.dep}` + I;
   if (c.curseur) r += `cursor:${c.curseur}` + I;
-  if (c.sv && plein(c.sv)) r += `transition:all ${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"}` + I;
+  if (c.sv && plein(c.sv)) {
+    const u = `${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"}`, V = varsFond(c);
+    r += `transition:all ${u}${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u}`).join("") : ""}` + I;      // « all » ne prend pas les variables ; et Safari, lui, animerait aussi l'image de fond, qui ne se fond pas
+  }
   if (c.css) r += String(c.css).replace(/[{}<>]/g, "").trim().replace(/;?$/, ";");
   return r;
 }
-function declSurvol(v) {              // l'allure quand la souris passe dessus
+function declSurvol(v, c) {              // l'allure quand la souris passe dessus
   let r = "";
   if (v.color) r += `color:${v.color}` + I;
-  if (v.bg) r += `background:${v.bg}` + I;
+  const passe = passageFond(c);
+  if (passe === "deg") r += arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I;
+  else if (passe) r += `${varFond("v")}:${v.bg}` + I;
+  else if (v.bg) r += `background:${v.bg}` + I;
   if (v.bdc) r += `border-color:${v.bdc}` + I;
   if (v.op != null) r += `opacity:${v.op}` + I;
   if (v.deco) r += `text-decoration:${v.deco}` + I;
@@ -643,7 +669,7 @@ function compile(el, aj, ord, sec) {
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;
     if (sv) {
-      const v = declSurvol(sv), vg = declSurvolGeo(it.d, sv), vp = declSurvolGeo(it.m, sv);
+      const v = declSurvol(sv, c), vg = declSurvolGeo(it.d, sv), vp = declSurvolGeo(it.m, sv);
       if (v) commun += `${hors}{${v}}`;
       if (vg) grand += `${hors}{${vg}}`;
       if (vp) petit += `${hors}{${vp}}`;
@@ -662,6 +688,7 @@ function compile(el, aj, ord, sec) {
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
+  [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   if (anim.length) out.anim = anim;
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
