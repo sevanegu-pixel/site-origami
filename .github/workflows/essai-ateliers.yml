@@ -1,0 +1,35 @@
+name: Essai des ateliers
+# PhotoCraft et FilmCraft ont besoin d'une carte graphique : les Mac Intel de GitHub n'en ont pas, les Mac Apple Silicon en ont une.
+# Cet essai ouvre les deux programmes dans l'appli Mac (donc dans WebKit), avec l'éditeur de ce commit (ateliers/essai.js).
+on:
+  push:
+    paths: ['ateliers/essai.js', '.github/workflows/essai-ateliers.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Fabriquer l'appli et le site
+        shell: bash
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string
+          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" > "$RUNNER_TEMP/fabrique.log" 2>&1 || { tail -40 "$RUNNER_TEMP/fabrique.log"; exit 1; }
+          python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
+      - name: Essayer
+        shell: bash
+        run: |
+          set -o pipefail
+          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
+          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai.js" \
+            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
+      - name: Résultat, en annotations
+        if: always()
+        shell: bash
+        run: |
+          grep -E "réussi|échoué|trop long|suite" "$RUNNER_TEMP/essai.log" | tail -n 6 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do echo "::notice title=ateliers::$ligne"; done
