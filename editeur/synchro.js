@@ -293,10 +293,18 @@ const synchro = (() => {
   });
   window.atelierNouveau = async v => {      // l'appli a fait venir du nouveau : l'éditeur lui-même, ou les pages fabriquées
     if (v.pages) { const n = await lisJson("editeur/site.json", null); if (n && n.versions) { ["versions", "css", "public"].forEach(k => { site[k] = n[k]; }); if (!site.versions.some(x => x.nom === version)) version = site.public; if (!jadis) listes(); } }
-    if (v.logiciel && window.ATELIER_MAC && v.commit !== nouveau) { nouveau = v.commit; dit("Une nouvelle version de l'appli est prête : ⌘R pour la prendre", 12000); }
+    if (v.logiciel && window.ATELIER_MAC && v.commit !== nouveau) { nouveau = v.commit; dit("Une nouvelle version de l'appli est prête : ⌘R pour la prendre", 12000); annonceNouveau(); }
     passe();
   };
   let nouveau = "";
+  /* L'annonce reste là jusqu'à ⌘R (qui recharge l'éditeur, donc l'efface) : un mot de 12 secondes passait inaperçu, et l'on restait sur
+     l'ancienne version sans le savoir (Sévane, 26.12, la flèche d'effet introuvable). */
+  function annonceNouveau() {
+    if (document.getElementById("nouvelle-version")) return;
+    const b = document.createElement("div"); b.id = "nouvelle-version"; b.setAttribute("role", "status");
+    b.innerHTML = `<b>Nouvelle version prête</b><span>⌘R pour la prendre</span><button type="button" title="Cacher cette annonce" aria-label="Cacher cette annonce">×</button>`;
+    b.querySelector("button").onclick = () => b.remove(); document.body.appendChild(b);
+  }
 
   return { prepare, enregistre, passe, listeFichiers, poids, rangement, pose, histoire: listeHistoire, version, mot, compte, reunit, reunitRangement,
     etat: () => ({ enLigne: navigator.onLine, base: E.base, aEnvoyer: attend, erreur }), lie };

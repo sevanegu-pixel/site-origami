@@ -135,7 +135,7 @@ function ficheSepSite(e) {            // un séparateur du site, ou une de ses c
   const cw = win.getComputedStyle(W), op = +(parseFloat(cw.opacity) * (xs.length === 1 ? parseFloat(win.getComputedStyle(noyau).opacity) : 1)).toFixed(3), z = parseInt(cw.zIndex);
   const l = S.clientWidth || Math.round(S.getBoundingClientRect().width), hh = Math.round(H), niv = z > 0 ? z : 2;
   const ici = geoSep(l, hh, bas, appareil === "m" ? "t" : "r", niv), autre = appareil === "m" ? geoSep(LARGE, Math.round(hh / 0.31), bas, "r", niv) : geoSep(390, Math.max(8, Math.round(hh * 0.31)), bas, "t", niv);
-  return { a: { id: "", dans: selecteur(S), type: "separateur", data }, it: { d: appareil === "m" ? autre : ici, m: appareil === "m" ? ici : autre, c: op < 1 ? { op } : {}, nom: TYPES.separateur } };
+  return { a: { id: "", dans: selecteur(S), type: "separateur", data }, it: { d: appareil === "m" ? autre : ici, m: appareil === "m" ? ici : autre, c: Object.assign(op < 1 ? { op } : {}, copie(separeFond(aFondSep((P.el[selecteur(W)] || {}).c) ? P.el[selecteur(W)].c : (itN || {}).c)[0])), nom: TYPES.separateur } };
 }
 
 /* ---------- les séparateurs ajoutés ---------- */
@@ -365,6 +365,11 @@ function rangSeps() {                 // en tête du volet d'une section : ses s
   return `<div class="fil seps" title="Les séparateurs de forme de cette section : un clic pour en choisir un et le régler ; ＋ pour en poser un nouveau"><span>Séparateurs</span>${sepsVus.map((x, i) => `<button data-sepv="${i}">◣ ${x.bas ? "en bas" : "en haut"}</button>`).join("")}`
     + `<button data-act="sepPlus" data-v="h" title="Poser un séparateur en haut de cette section">＋ en haut</button><button data-act="sepPlus" data-v="b" title="Poser un séparateur en bas de cette section">＋ en bas</button></div>`;
 }
+const couleurSep = () => { const a = ajout(), v = a ? a.data.couleur : lireSep("couleur"); return /^#[0-9a-f]{6}$/i.test(v || "") || /^var\(/.test(v || "") ? v : ""; };      // la couleur du séparateur choisi : le premier bout de son dégradé
+const fondDe = a => (P.el[a ? cleAjout(a) : sel] || {}).c || {};      // un séparateur laisse passer la souris : rien n'y change au survol
+function marqueSeps() {               // un séparateur du site qui a un dégradé, une image ou des textures : ils vont à ses couches, pas à sa boîte, qui couvre toute la section (compile, moteur.js)
+  for (const s in P.el) { const c = P.el[s].c; if (!c || !(c.dv || aFondSep(c))) continue; const e = trouve(s); if (!aFondSep(c) || (e && !estGroupeSep(e))) delete c.dv; else if (e) c.dv = 1; }
+}
 function groupeSepAjout(a) {          // un séparateur ajouté : tous ses réglages
   const d = a.data, k = SEPARATEURS[d.forme] ? d.forme : "angle", F = SEPARATEURS[k], seul = !!F[3], L = Math.round(d.couches || 1);
   const compte = { escalier: "Marches", nuages: "Nuages", montagnes: "Sommets", main: "Ondulations", dechire: "Dents" }[k];
@@ -375,6 +380,7 @@ function groupeSepAjout(a) {          // un séparateur ajouté : tous ses régl
     ${choix("Sur un autre écran", "g.hp", [["", "Garde sa hauteur"], ["r", "Rétrécit sur un écran plus étroit"], ["t", "Garde sa pente (suit la largeur)"]])}
     ${couleur("Couleur", "a.couleur")}
     <div class="outils">${bouton("sepPipette", "Couleur de la section voisine", ' title="Prend la couleur de fond de la section d\'à côté : le séparateur la prolonge"')}</div>
+    ${enSurvol ? "" : blocDegrade(fondDe(a), "Il remplace la couleur, dans toutes les couches.")}
     ${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}
     <div class="rang"><label>Retourner</label><div class="duo"><label><input type="checkbox" data-k="a.miroir"> ↔ miroir</label><label><input type="checkbox" data-k="a.inverse"> ↕ inversé</label></div></div>
     ${seul ? (compte ? num(compte, "a.n", { min: k === "montagnes" ? 1 : 2, max: 24, ph: F[2] }) : "") : num("Répétitions", "a.n", { min: 1, max: 60, ph: F[2] }) + num("Décalage ↔", "a.dx", { min: 0, max: 100, u: "%", ph: 0, aide: "Fait glisser le motif le long du bord" })}
@@ -395,6 +401,7 @@ function groupeSepSite(e, ou) {       // un séparateur du site (toutes ses couc
     ${num("Hauteur", "s.h", { min: 4, max: 900, u: "px", aide: "Se règle aussi en tirant la poignée du séparateur, sur la page" })}
     ${n > 1 ? num("Écart des couches", "s.ecart", { min: 0, max: 200, u: "px", aide: "De combien chaque couche dépasse de la suivante" }) : ""}
     ${couleur("Couleur", "s.couleur")}
+    ${enSurvol ? "" : blocDegrade(fondDe(null), "Il remplace la couleur" + (tout && n > 1 ? ", dans toutes les couches." : "."))}
     ${num("Opacité", "s.op", { min: 0, max: 1, pas: 0.05 })}
     <div class="outils">${bouton("sepLibere", "Changer de forme…", ' title="Le remplace par un séparateur libre, d\'abord pareil, dont la forme se choisit : vagues, pointe, nuages, déchiré…"')}${bouton("sepOrigine", "↺ D'origine", ' title="Oublier les réglages de ce séparateur"')}</div>
     <p class="petit">${tout && n > 1 ? `Ce séparateur est fait de ${n} couches de plus en plus légères : elles se règlent ensemble ici, ou une à une depuis les calques.` : tout ? "Un séparateur du site : un biais posé dans un coin de sa section." : "Une des couches d'un séparateur du site."} Sa hauteur se règle à part pour ${ou === "ordinateur" ? "le téléphone" : "l'ordinateur"}.</p>`, true);

@@ -94,6 +94,7 @@ function amene(e, bloc) {             // amène un élément de la page sous les
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
+  marqueSeps();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
@@ -439,7 +440,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   }
   if (!p || p.rien) return;
   const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : ""), m), k = p.ech * zoom;
-  if (enTexte || verrou(sel) || e === doc.body || survolMontre === sel) return;      // l'état survolé se regarde : ses poignées reviennent avec l'état ordinaire
+  if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
   const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
   if (p.coupe) {                        // un fond dont on ne voit qu'une part : il se cadre en le glissant, ou dans le volet ; la poignée du bas règle la hauteur de sa bande
@@ -561,8 +562,8 @@ const sourisScene = e => { const s = scene.getBoundingClientRect(); return { x: 
 const estTexte = (e, a) => a ? a.type === "texte" : !MEDIA.test(e.tagName) && texteDirect(e);
 const garde = (e, a) => a ? /^(image|film)$/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
 const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
-  if (OPT.pousse && hy > 0 && !hx && !FIXES[geo().fixe] && !tientEcran(el) && !fenDe(sel)) return tirePousse(ev, el);
-  const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
+  if (!enSurvol && OPT.pousse && hy > 0 && !hx && !FIXES[geo().fixe] && !tientEcran(el) && !fenDe(sel)) return tirePousse(ev, el);
+  const g = enSurvol ? geoSurvol(sel) : geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
   const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, avant = ["w", "h", "fs", "lh"].map(n => [n, g[n]]), lh0 = parseFloat(win.getComputedStyle(el).lineHeight) / fs0;
   const grossit = e => estTexte(el, a) && (OPT.txt === "bords" || (OPT.txt !== "non" && !!coin)) !== e.shiftKey;      // les écritures suivent-elles le cadre ? (« Options » ; Maj : l'inverse)
   const fixe = pointDe(p, -hx, -hy), r0 = rectPage(el), pris = sel, kz = zoom * zoomDe(el);
@@ -596,7 +597,7 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
 };
 function tourne(ev, el, p) {
   const pris = sel;
-  const g = geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
+  const g = enSurvol ? geoSurvol(sel) : geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx);
   geste(ev, (dx, dy, e) => {
     let a = r0 + (Math.atan2(e.clientY - s.top - p.cy, e.clientX - s.left - p.cx) - a0) * 180 / Math.PI;
     a = ((a + 540) % 360) - 180;
@@ -713,6 +714,7 @@ function suitSite(S, e) {             // { h, v, d } : l'accroche du contenu du 
   return out;
 }
 function accroche(s, force) {         // force : { h, v } choisis à la main ; sinon la règle automatique. Rend vrai si quelque chose a changé ; l'objet ne bouge pas.
+  if (enSurvol) return false;          // la place survolée ne change pas l'accroche de la version normale
   if (appareil === "t" && !force && !(P.el[s] || {}).t) return false;      // sur tablette, un objet auquel on n'a pas touché reste automatique
   const S = zoneAccroche(s), e = trouve(s), g = S && geoDe(s, true);
   if (!S || !e) return false;
@@ -836,8 +838,10 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   if (!d.bouge && Math.hypot(dx, dy) < 4) return;
   if (d.cadre) { d.bouge = true; cadreSel = { x0: d.x + d.sx, y0: d.y + d.sy, x1: e.clientX + win.scrollX, y1: e.clientY + win.scrollY }; return; }
   if (!d.bouge) {
-    d.bouge = true; quitteSurvol("déplacer l'objet"); cacheSurvol();
+    d.bouge = true;
     const cs_ = cibles(), seul = cs_.length === 1 ? trouve(cs_[0]) : null;
+    d.sv = enSurvol && seul && cs_[0] === sel && !mediaDeFond(seul) && !estSepSite(seul);      // en mode Survol, l'objet choisi glisse vers sa place survolée (geoSurvol)
+    if (!d.sv) { quitteSurvol("déplacer l'objet"); cacheSurvol(); }
     if (seul && mediaDeFond(seul)) {    // une image ou une vidéo de fond ne se déplace pas : la glisser la recadre dans sa bande
       const c = itemDe(cs_[0], true).c, pos = win.getComputedStyle(seul).objectPosition.split(" ").map(parseFloat), lu = (v, i) => v == null ? (isNaN(pos[i]) ? 50 : pos[i]) : v;
       /* jx, jy : le jeu de l'image dans sa boîte (largeur de la boîte moins celle de l'image dessinée ; négatif quand l'image déborde, le cas d'un fond
@@ -847,11 +851,11 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
       const z = zoomImage(c) || 1, lw = k ? nw * k : bw, lh = k ? nh * k : bh;      // l'image dessinée, que le zoom grossit autour du point de cadrage
       d.cadrage = { c, x: lu(c.posx, 0), y: lu(c.posy, 1), jx: nw && nh ? bw - lw * z : -bw / 2, jy: nw && nh ? bh - lh * z : -bh / 2 };
     } else {
-      d.items = cs_.filter(s => !estSepSite(trouve(s))).map(s => { const g = geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0, z: zoomSel(s), droit: sepTendu(s) }; });      // un séparateur du site reste dans son coin
+      d.items = cs_.filter(s => !estSepSite(trouve(s))).map(s => { const g = d.sv ? geoSurvol(s) : geoDe(s, true); return { s, g, x: g.x || 0, y: g.y || 0, z: zoomSel(s), droit: sepTendu(s) }; });      // un séparateur du site reste dans son coin
       d.fige = d.items.length < cs_.length;
       const es = d.items.map(i => trouve(i.s));
       if (es.length) { d.r0 = union(es.map(rectPage)); prepareAimants(es); }
-      const x = seul && secDe(cs_[0]); if (x && !x.fen && !x.partout) d.rang = seul;      // une section ajoutée se range parmi ses voisines (⌘ : elle se pose librement, par-dessus s'il le faut)
+      const x = seul && secDe(cs_[0]); if (x && !d.sv && !x.fen && !x.partout) d.rang = seul;      // une section ajoutée se range parmi ses voisines (⌘ : elle se pose librement, par-dessus s'il le faut) ; en mode Survol, elle glisse vers sa place survolée
     }
   }
   if (d.cadrage) {
@@ -913,7 +917,8 @@ function lache() {
     if (d.vers) reordonne(trouve(s), d.vers.v, d.vers.avant); else { valide(); peint(); if (y) dit("Section recollée à ses voisines"); }
     return;
   }
-  if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
+  if (d.bouge && d.sv) { rendu(); valide(); peint(); }      // la place survolée : l'accroche et la section de l'objet restent celles de la version normale
+  else if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
   else if (clicNet && d.un) plantePoint({ clientX: d.x, clientY: d.y });      // sur une ligne déjà choisie : un point de plus (lignes.js)
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
@@ -1099,10 +1104,11 @@ function touche(e) {
   if (cmd) return;
   const pas = (e.shiftKey ? OPT.pas10 : OPT.pas) || 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
   if (f) fait(() => {
-    quitteSurvol("déplacer l'objet");
+    const sv = enSurvol && cibles().length === 1 && cibles()[0] === sel;      // en mode Survol : la place survolée
+    if (!sv) quitteSurvol("déplacer l'objet");
     cibles().forEach(s => {
       const droit = sepTendu(s) || estSepSite(trouve(s)); if (droit && !f[1]) return;      // un séparateur va d'un bord à l'autre : les flèches ne le poussent que vers le haut ou le bas
-      const g = geoDe(s, true); if (!droit) g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; if (!g.x) delete g.x; if (!g.y) delete g.y;
+      const g = sv ? geoSurvol(s) : geoDe(s, true); if (!droit) g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; if (!g.x) delete g.x; if (!g.y) delete g.y;
     });
     rendu(); if (accroches(cibles())) rendu(); valide(); champs();
   });

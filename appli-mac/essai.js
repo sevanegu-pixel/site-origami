@@ -1230,7 +1230,7 @@ range();
     NOUVEAUX.bouton(); ecrire("c.sv.bg", "#12ab34"); rendu(); valide(); peint();
     const fond31 = () => win.getComputedStyle(trouve(sel)).backgroundColor, f0 = fond31(), bouton31 = v => document.querySelector('#etat-survol [data-v="' + v + '"]');      // le bouton « Normal / Survol » de la barre (survol.js)
     bouton31("sv").click(); await new Promise(f => setTimeout(f, 1350)); const f1 = fond31(); calqueAJour();
-    verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole") && !document.querySelector("#calque .poignee"), "« Survol » : le bouton a son allure de survol (" + f0 + " puis " + f1 + ")");
+    verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole .poignee"), "« Survol » : le bouton a son allure de survol, ses poignées règlent la version survolée (" + f0 + " puis " + f1 + ")");
     bouton31("").click(); await new Promise(f => setTimeout(f, 1350));
     verifie(fond31() === f0 && !doc.getElementById("mep-survol") && !doc.querySelector("[data-mep-survol]"), "« Normal » : il n'en reste rien");
     bilan.lignes = "cadre, prise, points, tremblé, pointillés ; mosaïque : la plus basse image à " + pire31 + " px, refaite à " + refaite31 + " puis " + apres31;
@@ -1584,6 +1584,7 @@ range();
     verifie(colle73() && rang73() === "012", "trois sections posées, collées (" + rang73() + ")");
     tire73(T73[0], 380); verifie(colle73() && rang73() === "102", "une section glissée se range après sa voisine (" + rang73() + ")");
     tire73(T73[2], -70, { metaKey: true }); verifie(!colle73() && decalage(trouve(T73[2])) === -70 && !!panneau.querySelector('[data-act="recolle"]'), "⌘ : elle se pose par-dessus, le volet propose « Recoller »");
+    { const r = rang73(), y = geoDe(T73[1]).y; choisit(trouve(T73[1])); passeSurvol(true); tire73(T73[1], 380); passeSurvol(false); verifie(rang73() === r && geoDe(T73[1]).y === y, "en mode Survol, glisser ne range pas la section"); }
     choisit(trouve(T73[0])); supprimer(); verifie(colle73() && rang73() === "12", "la voisine supprimée, les deux autres se touchent (" + rang73() + ")");
   } finally { choisit(null); while (pile.length > n73) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P73, "sections : tout annulé, la page est comme avant");
@@ -1665,11 +1666,14 @@ range();
     verifie(cs60().color === "rgb(0, 255, 0)" && cs60().fontSize === "33px", "la page montre la version survolée (" + cs60().color + ", " + cs60().fontSize + ")");
     const pt60 = panneau.querySelector('[data-k="c.color"]').closest(".rang").querySelector(".sv-pt");
     verifie(pt60 && !pt60.hidden, "un point sur la couleur réglée au survol");
-    const pl60 = panneau.querySelector('.grp[data-g="place"]'); verifie(!pl60 || pl60.inert, "« Place et taille » ne change pas au survol");
+    calqueAJour(); verifie(!!document.querySelector("#calque .boite.survole .poignee.se") && win.getComputedStyle(document.querySelector("#calque .boite.survole")).outlineStyle === "dashed", "en Survol : les poignées sont là, le cadre jaune est un trait écarté");
+    const w60 = (P.el[sel].d || {}).w; met60("g.w", w60 + 60); await dort60(100);
+    verifie(P.el[sel].c.sv.dw === 60 && P.el[sel].d.w === w60 && Math.round(trouve(sel).offsetWidth) === w60 + 60, "« Largeur » en Survol : la largeur survolée, la normale intacte (" + [w60, P.el[sel].c.sv.dw, trouve(sel).offsetWidth] + ")");
+    verifie(!!panneau.querySelector('.sv-bandeau input[data-k="c.sv.duree"]'), "la durée du passage dans le bandeau jaune");
     pt60.click(); await dort60(100);
     verifie(P.el[sel].c.sv.color == null && cs60().color === "rgb(255, 255, 255)", "clic sur le point : la couleur de survol annulée");
     const css60 = compile(P.el, P.aj, P.ord, P.sec).css;
-    verifie(/:hover\{[^}]*font-size:33px/.test(css60) && /:hover\{[^}]*border-color:#ff0000/.test(css60), "la page fabriquée : taille et bordure au survol");
+    verifie(/:hover\{[^}]*font-size:33px/.test(css60) && /:hover\{[^}]*border-color:#ff0000/.test(css60) && /:hover\{[^}]*width:\d+px/.test(css60), "la page fabriquée : taille du texte, bordure et largeur au survol");
     choisit(null); choisit(trouve(s60)); verifie(enSurvol && survolMontre === sel, "choisi de nouveau : toujours montré survolé");
     passeSurvol(false); await dort60(700);
     verifie(!enSurvol && !survolMontre && cs60().fontSize !== "33px", "retour en Normal : l'allure normale");
@@ -1693,6 +1697,19 @@ range();
     verifie(ordi61 && !P.el[a61].t && Math.abs(fin61.t - auto61.t) < 1.5 && Math.abs(fin61.l - auto61.l) < 1.5, "l'ordinateur n'a pas bougé, et « Revenir à l'automatique » le remet à sa place");
   } finally { choisit(null); await vue61("d"); while (pile.length > n61) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P61 && appareil === "d", "tablettes : tout annulé, la page est comme avant");
+}
+// 62. un séparateur rempli d'un dégradé (libre, étiré), avec une texture : ses couches le portent, pas sa boîte
+{
+  choisit(null); const P62 = JSON.stringify(P), n62 = pile.length, dort62 = ms => new Promise(f => setTimeout(f, ms)), couches62 = () => [...trouve(sel).querySelectorAll("mep-i,.dv")].map(e => win.getComputedStyle(e));
+  try {
+    NOUVEAUX["sep:vague"](); await dort62(200); ecrire("a.couches", 2); rendu(); valide(); peint(); panneau.querySelector('[data-act="degrade"]').click(); await dort62(200);
+    let l62 = couches62(); verifie(l62.length === 2 && l62.every(c => /^linear-gradient/.test(c.backgroundImage) && /^polygon/.test(c.clipPath || c.webkitClipPath)) && win.getComputedStyle(trouve(sel)).backgroundImage === "none", "séparateur : le dégradé remplit la forme de chaque couche");
+    document.querySelector('.flot-corps.deg [data-t="lib"]').click(); await dort62(100); verifie(couches62().every(c => c.backgroundImage.match(/radial-gradient/g).length >= 2), "séparateur : dégradé libre");
+    ecrire("c.tex", [{ t: "grain", f: 40 }]); rendu(); valide(); peint(); l62 = couches62(); verifie(l62.every(c => /^url\(.*radial-gradient/.test(c.backgroundImage)), "séparateur : une texture par-dessus le dégradé");
+    choisit(null); const g62 = [...doc.querySelectorAll(".dvg")].find(x => estGroupeSep(x) && cadreSep(x));
+    if (g62) { choisit(g62); panneau.querySelector('[data-act="degrade"]').click(); await dort62(200); const d62 = lire("c.deg"); verifie(couches62().every(c => /^linear-gradient/.test(c.backgroundImage)) && d62.c1 !== d62.c2, "séparateur du site : le dégradé va à ses couches"); }
+  } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n62) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P62, "séparateur : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
