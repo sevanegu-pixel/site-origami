@@ -1,7 +1,7 @@
 /* Origami Atelier : le dessin des dégradés poussés (le réglage se fait dans degrades.js ; degrade, dans moteur.js, dessine les simples et passe ici pour les autres).
    degradeImages(d) rend la liste des images de fond, de la plus en avant à la plus en arrière. Un dégradé simple (en ligne, en rond, en éventail, sans
    aucun des réglages plus bas) reste à degrade. Les autres réglages d'un dégradé d :
-   - n : répétitions ; mi : aller-retour ; tr : "net" (des bandes) ou "doux" (passages adoucis) ; g : le grain, en % ;
+   - n : répétitions ; mi : aller-retour ; tr : "net" (des bandes) ou "doux" (passages adoucis) ;
    - e : la taille d'un cercle, en % ; o : [largeur, hauteur, angle], un ovale, en % de l'objet ;
    - t "lib" : pts = [{ x, y, c, w, h, r, f }] (la place, la couleur, la demi-largeur, la demi-hauteur, l'angle, la netteté du bord), le dernier devant, sur la couleur b ;
    - def : les déformations. p : [[x, y, vers x, vers y, rayon], …] tirés à la souris ; o : { f, n, a, d } des ondes ; t : { f, r, x, y } un tourbillon ; l : { f, n, g } liquide ;
@@ -12,7 +12,7 @@
 const degPenche = (w, h, r) => !!(r % 180) && Math.abs(w - h) > 0.01;
 const degDeforme = d => { const f = d.def; return !!f && !!((f.p && f.p.length) || (f.o && f.o.f) || (f.t && f.t.f) || (f.l && f.l.f)); };
 const degPeint = d => degDeforme(d) || (d.t === "rad" && d.o && degPenche(d.o[0], d.o[1], d.o[2])) || (d.t === "lib" && (d.pts || []).some(p => degPenche(p.w, p.h, p.r)));      // le CSS ne suffit plus
-const degPousse = d => !!(d.t === "lib" || d.n > 1 || d.mi || d.tr || d.g || (d.t === "rad" && (d.o || (d.e && d.e !== 100))) || degDeforme(d));
+const degPousse = d => !!(d.t === "lib" || d.n > 1 || d.mi || d.tr || (d.t === "rad" && (d.o || (d.e && d.e !== 100))) || degDeforme(d));
 const degLisse = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 /* les couleurs et leurs places, une fois les bandes, l'adoucissement, la taille et les répétitions comptés : { l : [[couleur, place]…], tour : la longueur d'une répétition, ou 0 }.
    mele(a, b, k) rend la couleur entre deux autres : un texte pour le CSS, des nombres pour l'image. */
@@ -34,10 +34,9 @@ function suiteDeg(d, mele, bord) {     // bord : dans une image, un passage net 
 function degradeImages(d, points) {   // points : le nombre de points de l'image, quand il en faut une
   const r = v => Math.round(v * 100) / 100, x = d.x == null ? 50 : d.x, y = d.y == null ? 50 : d.y;
   if (!degPousse(d)) return [degrade(d)];
-  const im = d.g > 0 ? [grainDeg(d.g)] : [];
-  if (degPeint(d)) return im.concat(`url("${peintDeg(d, points)}")`);
+  if (degPeint(d)) return [`url("${peintDeg(d, points)}")`];
   if (d.t === "lib") {
-    const voile = (c, k) => k >= 1 ? c : k <= 0 ? "transparent" : `color-mix(in srgb,${c} ${r(k * 100)}%,transparent)`;
+    const im = [], voile = (c, k) => k >= 1 ? c : k <= 0 ? "transparent" : `color-mix(in srgb,${c} ${r(k * 100)}%,transparent)`;
     (d.pts || []).slice().reverse().forEach(p => {
       const f = Math.min(0.99, (p.f || 0) / 100);
       im.push(`radial-gradient(${r(p.w)}% ${r(p.h)}% at ${r(p.x)}% ${r(p.y)}%,${[0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(k => `${voile(p.c, 1 - degLisse(k))} ${r((f + (1 - f) * k) * 100)}%`).join(",")})`);
@@ -46,12 +45,7 @@ function degradeImages(d, points) {   // points : le nombre de points de l'image
     return im.length ? im : ["none"];
   }
   const s = suiteDeg(d, (a, b, k) => `color-mix(in srgb,${b} ${r(k * 100)}%,${a})`), l = s.l.map(q => `${q[0]} ${r(q[1])}%`).join(","), rep = d.n > 1 ? "repeating-" : "";
-  return im.concat(d.t === "rad" ? `${rep}radial-gradient(${d.o ? `${r(d.o[0])}% ${r(d.o[1])}%` : "circle"} at ${x}% ${y}%,${l})` : d.t === "con" ? `${rep}conic-gradient(from ${d.a || 0}deg at ${x}% ${y}%,${l})` : `${rep}linear-gradient(${d.a == null ? 180 : d.a}deg,${l})`);
-}
-/* le grain : un bruit noir et blanc, plus ou moins présent, à la taille des points de l'écran */
-function grainDeg(g) {
-  const k = Math.min(100, g) / 100;
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><filter id="g" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix values="9 0 0 0 -4 9 0 0 0 -4 9 0 0 0 -4 0 ${Math.round(k * 130) / 100} 0 0 ${-Math.round(k * 35) / 100}"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>`).replace(/'/g, "%27")}")`;
+  return [d.t === "rad" ? `${rep}radial-gradient(${d.o ? `${r(d.o[0])}% ${r(d.o[1])}%` : "circle"} at ${x}% ${y}%,${l})` : d.t === "con" ? `${rep}conic-gradient(from ${d.a || 0}deg at ${x}% ${y}%,${l})` : `${rep}linear-gradient(${d.a == null ? 180 : d.a}deg,${l})`];
 }
 /* ---------- l'image ---------- */
 const degBruit = (x, y, g) => {        // un bruit lisse, entre -1 et 1, toujours le même pour un même dessin (g)

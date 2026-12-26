@@ -1,6 +1,6 @@
 /* Origami Atelier : les dégradés, réglés à la souris. La fenêtre « Dégradé » (ATELIER_FENETRE, flottant.js) montre un grand aperçu, aux proportions de
    l'objet, où l'on tire la direction, le centre ou les points de couleur, puis trois volets : les couleurs (une bande, ou la liste des points d'un
-   dégradé libre), les déformations (étirer à la souris, ondes, tourbillon, liquide) et le motif (répétitions, passages, grain). Le volet de droite n'en
+   dégradé libre), les déformations (étirer à la souris, ondes, tourbillon, liquide) et le motif (ovale, répétitions, passages). Le volet de droite n'en
    garde qu'un aperçu (Degrades.bande).
    Un dégradé est rangé ainsi : { t : "" en ligne, "rad" en rond, "con" en éventail, "lib" libre ; a : l'angle ; x, y : le centre ; c1, p1, c2, p2, c3, p3 }.
    À partir de quatre couleurs s'y ajoute s : [[couleur, place], …], qui passe devant c1, c2, c3 (voir degrade() dans moteur.js). Les points libres, les
@@ -10,7 +10,7 @@
 "use strict";
 const Degrades = (() => {
   let R = null, src = null, D = null, i = 0, suivie = "", volet = "coul", tenu = 0, dernier = [];      // D : le dégradé montré { t, a, x, y, s } et ses réglages en plus ; i : la couleur choisie (dans un dégradé libre, le point ; -1 : le fond) ; tenu : l'étirement choisi ; dernier : le dernier appui sur une prise
-  const borne = (v, a, b) => Math.max(a, Math.min(b, v)), rond = v => Math.round(v * 10) / 10, HAUT = { "": "En ligne", rad: "En rond", con: "En éventail", lib: "Libre" }, PLUS = ["e", "n", "mi", "tr", "g", "o", "def", "pts", "b"], VOLETS = { coul: "Couleurs", def: "Déformer", mot: "Motif" };
+  const borne = (v, a, b) => Math.max(a, Math.min(b, v)), rond = v => Math.round(v * 10) / 10, HAUT = { "": "En ligne", rad: "En rond", con: "En éventail", lib: "Libre" }, PLUS = ["e", "n", "mi", "tr", "o", "def", "pts", "b"], VOLETS = { coul: "Couleurs", def: "Déformer", mot: "Motif" };
   const lib = () => D.t === "lib", couleur_ = () => lib() ? i < 0 ? D.b : D.pts[i].c : D.s[i][0], teint = v => { if (!lib()) D.s[i][0] = v; else if (i < 0) D.b = v; else D.pts[i].c = v; };
   /* ---------- couleurs ---------- */
   const alpha = v => { const a = alphaCouleur(v); return a === "" ? 100 : a; };
@@ -31,7 +31,7 @@ const Degrades = (() => {
   }
   function fermeD(D_) {
     const d = {}; if (D_.t) d.t = D_.t; ["a", "x", "y"].forEach(k => { if (D_[k] != null) d[k] = D_[k]; });
-    PLUS.forEach(k => { if (D_[k] != null && D_[k] !== false && D_[k] !== "" && !(k === "e" && D_[k] === 100) && !(k === "n" && D_[k] <= 1) && !(k === "g" && !D_[k])) d[k] = copie({ v: D_[k] }).v; });
+    PLUS.forEach(k => { if (D_[k] != null && D_[k] !== false && D_[k] !== "" && !(k === "e" && D_[k] === 100) && !(k === "n" && D_[k] <= 1)) d[k] = copie({ v: D_[k] }).v; });
     if (d.def) { Object.keys(d.def).forEach(k => { if (k === "p" ? !d.def.p.length : !d.def[k].f) delete d.def[k]; }); if (!Object.keys(d.def).length) delete d.def; }
     if (d.pts || d.o || d.def) d.r = D_.r || 1.6;
     const s = D_.s;
@@ -112,7 +112,8 @@ const Degrades = (() => {
   }
   /* ---------- les trois volets ---------- */
   function pan() {
-    R.querySelectorAll("[data-volet]").forEach(b => b.classList.toggle("on", b.dataset.volet === volet));
+    if (volet === "mot" && lib()) volet = "coul";      // un dégradé libre n'a pas de motif
+    R.querySelectorAll("[data-volet]").forEach(b => { b.classList.toggle("on", b.dataset.volet === volet); b.hidden = b.dataset.volet === "mot" && lib(); });
     R.querySelector(".deg-pan").innerHTML = { coul: panCouleurs, def: panDeforme, mot: panMotif }[volet]();
     if (volet === "coul") { nombres(); arrets(); teinte(); peintFaits(".deg-faits i", faits.map(s => avecCouleurs(s))); }
     if (volet === "def") peintFaits(".deg-faits i", DEFAITS.map(x => Object.assign({}, D, { def: x[1] })));
@@ -140,9 +141,8 @@ const Degrades = (() => {
       <h4>Toutes faites</h4>${tuiles(DEFAITS.map(x => x[0]))}`;
   }
   const panMotif = () => `${D.t === "rad" ? `<div class="deg-gl"><label>Forme</label><div class="segs"><button data-ovale="0"${D.o ? "" : ' class="on"'}>Cercle</button><button data-ovale="1"${D.o ? ' class="on"' : ""}>Ovale</button></div></div>${D.o ? glisse("Largeur", "ov.0", Math.round(D.o[0]), 2, 200, 1, "%") + glisse("Hauteur", "ov.1", Math.round(D.o[1]), 2, 200, 1, "%") + glisse("Angle", "ov.2", Math.round(D.o[2] || 0), -180, 180, 5, "°") : glisse("Taille", "e", D.e || 100, 5, 300, 5, "%")}` : ""}
-      ${lib() ? "" : `${glisse("Répéter", "n", D.n || 1, 1, 30, 1, "×")}<label class="deg-case"><input type="checkbox" data-mi${D.mi ? " checked" : ""}> Aller-retour, sans coupure entre deux répétitions</label>
-      <div class="deg-gl"><label>Passages</label><div class="segs">${[["", "Fondus"], ["doux", "Doux"], ["net", "Nets"]].map(x => `<button data-tr="${x[0]}"${(D.tr || "") === x[0] ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div></div>`}
-      ${glisse("Grain", "g", D.g || 0, 0, 100, 1, "%", "Un grain de papier ou de pellicule par-dessus")}`;
+      ${glisse("Répéter", "n", D.n || 1, 1, 30, 1, "×")}<label class="deg-case"><input type="checkbox" data-mi${D.mi ? " checked" : ""}> Aller-retour, sans coupure entre deux répétitions</label>
+      <div class="deg-gl"><label>Passages</label><div class="segs">${[["", "Fondus"], ["doux", "Doux"], ["net", "Nets"]].map(x => `<button data-tr="${x[0]}"${(D.tr || "") === x[0] ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div></div>`;
   /* ---------- l'aperçu et ses prises ---------- */
   const S = () => Math.sqrt(D.r), bout = (x, y, w, h, r, k) => { const a = (r || 0) * Math.PI / 180, u = Math.cos(k) * w / 100 * S(), v = Math.sin(k) * h / 100 / S(); return [x + (u * Math.cos(a) - v * Math.sin(a)) / S() * 100, y + (u * Math.sin(a) + v * Math.cos(a)) * S() * 100]; };      // un point du bord d'un ovale, en % de l'objet
   let cote = null;                    // pendant qu'on tire une poignée d'ovale, le côté où elle est
