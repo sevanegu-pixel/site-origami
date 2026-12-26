@@ -1347,6 +1347,11 @@ range();
     cherche41("chapitau"); await attends(() => /Compris : « chapiteau »/.test(S41(".sy-pied").textContent) && document.querySelectorAll(".sy-t").length > 5, "« chapitau », compris « chapiteau »");
     cherche41("jongleuse"); await attends(() => /jugg/i.test((S41(".sy-t") || {}).title || ""), "« jongleuse », en français"); verifie(true, "la recherche en français répond, même avec une faute");
     await attends(() => dehors41.length && [...document.querySelectorAll('.sy-ou [data-ou="iconify"] i,.sy-ou [data-ou="commons"] i')].map(i => i.textContent).join("") === "!!", "les banques en ligne muettes"); verifie(document.querySelectorAll(".sy-t").length > 0, "les deux banques en ligne sont cherchées en même temps ; quand elles ne répondent pas, leur onglet le montre et le reste marche");
+    const muet41 = window.fetch, wiki41 = []; Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });      // cet essai se joue aussi sans connexion
+    window.fetch = (u, o) => /wikimedia|wikipedia/.test(u) ? (wiki41.push(u), Promise.resolve(wiki41.length < 2 ? new Response("", { status: 429, headers: { "Retry-After": "2" } }) : new Response('{"batchcomplete":true}'))) : muet41(u, o);
+    S41('[data-ou="commons"]').click(); for (const t of ["m", "mo", "mou", "mous", "mouse"]) { cherche41(t); await new Promise(f => setTimeout(f, 260)); } await attends(() => /part toute seule dans \d+ seconde/.test(S41(".sy-liste").textContent), "Wikimedia demande une pause : le temps qui reste");
+    await attends(() => /Rien pour « mouse »/.test(S41(".sy-liste").textContent), "la recherche repartie toute seule"); verifie(wiki41.length === 2 && wiki41.every(u => /mouse/.test(u)), "un mot tapé ne fait qu'une demande à Wikimedia ; s'il demande une pause, l'écran dit quand la recherche repart, et elle repart une fois (" + wiki41.length + ")");
+    window.fetch = muet41; delete navigator.onLine; S41('[data-ou="appli"]').click(); cherche41("jongleuse"); await attends(() => /jugg/i.test((S41(".sy-t") || {}).title || ""), "« jongleuse », de nouveau");
     const j41 = await symboles.dataDe("game-icons:juggler"), c41 = await symboles.dataDe("fluent-emoji-flat:circus-tent"); verifie(/currentColor/.test(j41.corps) && j41.credit && !/currentColor/.test(c41.corps), "un dessin d'une couleur, avec son auteur, et un en couleurs");
     S41(".sy-t").click(); await attends(() => S41('.sy-fiche [data-fait="poser"]'), "la fiche du symbole"); S41('.sy-fiche [data-fait="poser"]').click();
     await attends(() => sel && ajout() && ajout().type === "symbole" && trouve(sel) && trouve(sel).querySelector("svg"), "le symbole posé"); const e41 = trouve(sel).querySelector("svg"), r41 = e41.getBoundingClientRect(), f41 = e41.querySelector("path,circle,rect");
@@ -1356,7 +1361,7 @@ range();
     await attends(() => P.aj.filter(a => a.type === "symbole").length === 1 && /tent/i.test(ajout().data.nom), "le symbole changé"); verifie(true, "« Changer de symbole… » remplace le dessin, sans en poser un deuxième");
     bilan.symboles = (await symboles.base()).de.length + " symboles, première ouverture en " + ouvre41 + " ms";
   } finally {
-    window.fetch = fetch41; ATELIER_FENETRE.ferme("symboles"); gouts41 == null ? localStorage.removeItem("mep-symboles") : localStorage.setItem("mep-symboles", gouts41); choisit(null);
+    window.fetch = fetch41; delete navigator.onLine; ATELIER_FENETRE.ferme("symboles"); gouts41 == null ? localStorage.removeItem("mep-symboles") : localStorage.setItem("mep-symboles", gouts41); choisit(null);
     while (pile.length > n41) recule(pile, avenir);
     choisit(null); peint();
   }

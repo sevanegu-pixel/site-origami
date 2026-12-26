@@ -29,15 +29,49 @@ const xpBanques = (() => {
   }));
   const dansCoffre = (mode, fn) => ouvre_().then(b => b && new Promise(ok => { try { const q = fn(b.transaction("r", mode).objectStore("r")); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch (e) { ok(null); } }));
 
-  async function demande(url, o) {    // une question à une banque ; o.garde : la réponse vaut une journée
+  const arret = () => Object.assign(new Error("arrêté"), { arret: true });
+  const refus = n => n === 429 ? "trop de demandes en peu de temps, réessayer dans une minute" : n >= 500 ? `en panne pour le moment, réessayer plus tard (erreur ${n})` : `demande refusée (erreur ${n})`;
+  async function demande(url, o) {    // une question à une banque ; o.garde : la réponse vaut une journée ; o.attend, o.presse : voir aSonTour
     o = o || {};
     if (o.garde) { const x = await dansCoffre("readonly", s => s.get(o.garde)); if (x && Date.now() - x.t < JOUR) return x.v; }
+    return WIKI.test(url) && navigator.onLine !== false ? aSonTour(url, o) : question(url, o);
+  }
+  async function question(url, o) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 20000);
     if (o.signal) { if (o.signal.aborted) c.abort(); else o.signal.addEventListener("abort", () => c.abort()); }
     let r;
-    try { r = await fetch(url, { method: o.method, body: o.body, headers: o.headers, signal: c.signal, credentials: "omit" }); if (!r.ok) throw Object.assign(new Error("erreur " + r.status), { code: r.status, corps: await r.text().catch(() => "") }); const v = await r.json(); if (o.garde) dansCoffre("readwrite", s => s.put({ t: Date.now(), v }, o.garde)); return v; }
-    catch (e) { if (o.signal && o.signal.aborted) throw Object.assign(new Error("arrêté"), { arret: true }); throw e.code ? e : new Error("ne répond pas"); }
+    try { r = await fetch(url, { method: o.method, body: o.body, headers: o.headers, signal: c.signal, credentials: "omit" }); if (!r.ok) throw Object.assign(new Error(refus(r.status)), { code: r.status, apres: r.headers.get("Retry-After"), corps: await r.text().catch(() => "") }); const v = await r.json(); if (o.garde) dansCoffre("readwrite", s => s.put({ t: Date.now(), v }, o.garde)); return v; }
+    catch (e) { if (o.signal && o.signal.aborted) throw arret(); throw e.code ? e : new Error("ne répond pas"); }
     finally { clearTimeout(t); }
+  }
+
+  /* ---------- Wikimedia (Commons, et Wikipédia qui traduit un mot) compte les demandes d'une connexion, tous ses sites ensemble : 200 par minute pour un navigateur,
+     10 pour une appli qu'il ne reconnaît pas (www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits). Au-delà, il répond 429 et demande une pause. Chaque demande attend donc son
+     tour, jamais plus de PAR_MINUTE ; une pause se respecte, même l'appli relancée ; une courte s'attend, et la demande repart seule. Abandonnée avant son tour, elle ne part pas. ---------- */
+  const WIKI = /^https:\/\/[\w.-]+\.(wikimedia|wikipedia)\.org\//, PAR_MINUTE = window.ATELIER_MAC ? 8 : 60, PATIENCE = 90000;
+  let parties = [], enRoute = 0, refusees = 0;
+  function tourWiki() {               // l'heure à laquelle une demande peut partir ; 0 : tout de suite
+    const n = Date.now(); parties = parties.filter(t => n - t < 60000);
+    return Math.max(regl.pauseW > n ? regl.pauseW : 0, parties.length < PAR_MINUTE ? 0 : parties[parties.length - PAR_MINUTE] + 60000);
+  }
+  const placeWiki = () => tourWiki() ? 0 : PAR_MINUTE - parties.length;      // combien peuvent partir maintenant
+  const dors = (ms, signal) => new Promise((ok, non) => { const t = setTimeout(ok, ms); if (signal) signal.addEventListener("abort", () => { clearTimeout(t); non(arret()); }, { once: true }); });
+  const pauseDite = q => Object.assign(new Error("trop de recherches en peu de temps, une pause est demandée"), { jusque: q });
+  async function aSonTour(url, o) {   // o.attend(heure) : appelé tant qu'on attend ; o.presse : tout de suite ou pas du tout
+    for (let essais = 0; ;) {
+      if (o.signal && o.signal.aborted) throw arret();
+      const q = tourWiki();
+      if (q && (o.presse || q - Date.now() > PATIENCE)) throw pauseDite(q);
+      if (q || enRoute > 1) { if (q && o.attend) o.attend(q); await dors(q ? Math.max(50, Math.min(1000, q - Date.now())) : 100, o.signal); continue; }
+      parties.push(Date.now()); enRoute++;
+      try { const v = await question(url, o); refusees = 0; return v; }
+      catch (e) {
+        if (e.code !== 429 && e.code !== 503) throw e;
+        const n = +e.apres > 0 ? +e.apres * 1000 : Date.parse(e.apres || "") - Date.now();      // des secondes, ou une date ; l'en-tête n'est pas toujours lisible d'ici
+        regl.pauseW = Date.now() + Math.min(864e5, n > 0 ? n : (e.code === 429 ? 60000 : 10000) * 2 ** Math.min(4, refusees)) + 500; refusees++; garde();
+        if (++essais > 2) throw pauseDite(regl.pauseW);
+      } finally { enRoute--; }
+    }
   }
   const licenceCC = (l, v) => l === "cc0" ? "CC0" : l === "pdm" ? "Domaine public" : "CC " + l.toUpperCase() + (v ? " " + v : "");
   const mots = q => String(q || "").replace(/[|()"~*+\\/:<>[\]{}!^]+/g, " ").replace(/(^|\s)-+/g, "$1").replace(/\s+/g, " ").trim().slice(0, 90);      // ce qu'on tape, sans les signes qui ont un sens pour les moteurs
@@ -121,7 +155,7 @@ const xpBanques = (() => {
         const pre = film || son ? "vi" : "ii";
         p.set(pre + "prop", "url|size|mime|extmetadata" + (film || son ? "|derivatives" : "")); p.set(pre + "urlwidth", film ? "640" : "500");
         p.set(pre + "extmetadatafilter", "Artist|Credit|LicenseShortName|LicenseUrl|License|AttributionRequired|Categories|ObjectName|ImageDescription"); p.set(pre + "extmetadatalanguage", "fr");
-        const url = "https://commons.wikimedia.org/w/api.php?" + p, j = await demande(url, { signal: d.signal, garde: url });
+        const url = "https://commons.wikimedia.org/w/api.php?" + p, j = await demande(url, { signal: d.signal, garde: url, attend: d.attend });
         const pages = ((j.query || {}).pages || []).slice().sort((a, b) => a.index - b.index), items = [];
         pages.forEach(x => {
           const i = (x.imageinfo || x.videoinfo || [])[0]; if (!i) return;
@@ -197,7 +231,7 @@ const xpBanques = (() => {
     try {
       const titres = [mots(q)].concat(l.length > 1 ? inconnus.slice(0, 4).map(k => mots(q).split(/[\s'’-]+/).find(m => nu(m) === sortie[k]) || sortie[k]) : []);
       const url = "https://fr.wikipedia.org/w/api.php?" + new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", prop: "langlinks|pageprops", ppprop: "disambiguation", lllang: "en", lllimit: "20", redirects: "1", titles: titres.join("|") });
-      const j = (await demande(url, { garde: url })).query || {}, va = {}, de = {};
+      const j = (await demande(url, { garde: url, presse: true })).query || {}, va = {}, de = {};
       (j.normalized || []).concat(j.redirects || []).forEach(x => { va[nu(x.from)] = x.to; });
       (j.pages || []).forEach(x => { const e = x.langlinks && x.langlinks[0]; if (e && !(x.pageprops && "disambiguation" in x.pageprops)) de[nu(x.title)] = String(e.title || "").replace(/\s*\(.*\)$/, ""); });
       const cherche_ = t => { let k = nu(t); for (let n = 0; n < 4; n++) { if (de[k]) return de[k]; if (!va[k]) return ""; k = nu(va[k]); } return ""; };
@@ -250,7 +284,7 @@ const xpBanques = (() => {
   }
   return {
     BANQUES, cherche, rapatrie, enAnglais, credit, phrase, phraseHtml, reglePixabay, demandeOpenverse, outils: { demande, sain, texte },      // outils : pour les banques de symboles (symboles.js)
-    pret: id => !BANQUES[id].pret || BANQUES[id].pret(), acces: id => id === "openverse" ? !!(regl.openverse && regl.openverse.id) : !!regl[id],
+    placeWiki, pret: id => !BANQUES[id].pret || BANQUES[id].pret(), acces: id => id === "openverse" ? !!(regl.openverse && regl.openverse.id) : !!regl[id],
     pauseOpenverse: () => regl.pauseO > Date.now() ? regl.pauseO : 0, oublieOpenverse: () => { delete regl.openverse; garde(); },
   };
 })();
