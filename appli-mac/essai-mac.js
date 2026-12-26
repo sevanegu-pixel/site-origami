@@ -75,6 +75,23 @@ const h5 = await synchro.histoire(); verifie(h5.length >= 2 && /^Mise en page : 
 await attends(async () => !(await fenetres()).some(f => f.modifie), "la fenêtre du Mac dit que tout est enregistré", 6000);
 await attends(() => synchro.mot()[0] === "À envoyer", "à envoyer quand il y aura une connexion"); bilan.etat = synchro.mot()[1];
 
+// 5 bis. « Voir le site dans le navigateur » et « Exporter le site… » : le vrai site, fabriqué ici sans connexion
+const t5 = Date.now(), u5 = await fabrique.voir();
+verifie(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(u5 || ""), "le site fabriqué dans l'ordinateur est montré au navigateur", u5); bilan.fabrique = Date.now() - t5;
+const web5 = async (c, ...o) => { const r = await essai("web", u5 + c, ...o), i = r.indexOf("\r\n\r\n"); return { tete: r.slice(0, i), corps: r.slice(i + 4) }; };
+const p5 = await web5(""), film5 = site.videos.find(v => /\.mp4$/.test(v));
+verifie(/^HTTP\/1\.1 200 /.test(p5.tete) && /text\/html/.test(p5.tete) && p5.corps.includes(titre) && p5.corps.includes("atelier-ici") && /<\/html>\s*$/.test(p5.corps), "l'accueil, avec ce qui vient d'être enregistré et l'étiquette « Copie de ton ordinateur »", [p5.tete, p5.corps.length]);
+for (const [c, o, attendu, quoi] of [["videos/" + encodeURIComponent(film5), ["-r", "10-19"], /^HTTP\/1\.1 206 (?=[^]*Content-Length: 10\b)(?=[^]*Content-Type: video\/mp4)[^]*Content-Range: bytes 10-19\/\d+/i, "un morceau de vidéo"],
+  ["photos/" + encodeURIComponent(site.photos[0]), [], /^HTTP\/1\.1 200 [^]*Content-Type: image\//i, "une photo du dossier du site"], ["style.css", [], /^HTTP\/1\.1 200 [^]*text\/css/i, "la feuille de style"],
+  ["polices/barlow/police.css", [], /^HTTP\/1\.1 200 [^]*text\/css/i, "une police du logiciel"], ["contact", [], /^HTTP\/1\.1 200 /, "une page sans « .html »"], ["nulle-part", [], /^HTTP\/1\.1 404 [^]*text\/html/i, "la page 404"],
+  [".atelier/site.json", [], /^HTTP\/1\.1 404 /, "un fichier caché : non"], ["%2e%2e/%2e%2e/mise-en-page.json", ["--path-as-is"], /^HTTP\/1\.1 404 /, "un fichier d'à côté : non"],
+  ["", ["-H", "Host: ailleurs.example"], /^HTTP\/1\.1 403 /, "un autre site qui se fait passer pour l'appli : non"], ["", ["-X", "POST"], /^HTTP\/1\.1 405 /, "écrire : non"]]) {
+  const r = await web5(c, ...o); verifie(attendu.test(r.tete), "le navigateur demande " + quoi, r.tete);
+}
+const x5 = await fabrique.exporter(); verifie(x5 && !x5.manque.length, "le site s'exporte", x5);
+const l5 = await essai("sortie"), dans5 = c => l5.some(x => x === c || x.startsWith(c + "/")); bilan.exporte = l5.length;
+verifie(["index.html", "404.html", "robots.txt", "style.css", "photos/" + site.photos[0], "videos/" + film5, "polices/pages"].every(dans5) && !l5.some(x => /^_|\.atelier|\/\./.test(x)) && l5.length > 300, "le dossier exporté est complet", [l5.length, l5.slice(0, 12)]);
+
 // 6. les fenêtres à part
 const tour6 = async (nom, commande, plein) => {
   const avant_ = (await fenetres()).length; await menu(commande, true);

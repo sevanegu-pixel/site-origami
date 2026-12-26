@@ -177,6 +177,11 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
 
         // ---- exporter : un dossier choisi par la personne, ou un dossier de passage pour voir le site dans le navigateur ----
         case "sortie.choisir":
+            if appli.enEssai {
+                let u = Lieux.appui.appendingPathComponent("export", isDirectory: true)
+                do { try? FileManager.default.removeItem(at: u); try Lieux.cree(u); sorties["essai"] = u; replyHandler(["id": "essai", "nom": texte(0)], nil) } catch { replyHandler(nil, error.localizedDescription) }
+                return
+            }
             let p = NSSavePanel()
             p.title = "Exporter le site"; p.prompt = "Exporter"; p.nameFieldStringValue = texte(0); p.message = "Un dossier prêt à mettre en ligne chez n'importe quel hébergeur"
             appli.feuille(p, pour: message.webView) { r in
@@ -228,6 +233,7 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
         case "essai.copie" where appli.enEssai:
             guard let de = carte.lit(texte(0)), let vers = carte.ecrit(texte(1)) else { replyHandler(nil, "chemins d'essai refusés"); return }
             loin { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/cp"); p.arguments = [de.path, vers.path]; try p.run(); p.waitUntilExit(); return p.terminationStatus == 0 }
+        case "essai.sortie" where appli.enEssai: loin { self.sorties["essai"].flatMap { FileManager.default.enumerator(atPath: $0.path)?.allObjects } ?? [] }      // ce que contient l'exportation
         case "essai.web" where appli.enEssai:      // ce que recevrait le navigateur : curl, avec ces options
             let adresse = texte(0), options = a.dropFirst().compactMap { $0 as? String }
             guard adresse.hasPrefix("http://127.0.0.1:") else { replyHandler(nil, "adresse d'essai refusée"); return }
