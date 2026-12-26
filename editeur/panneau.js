@@ -15,7 +15,12 @@ function racine(ou, s, creer) {
   if (ou === "b") { const g = geoDe(s, creer) || {}; if (!creer) return (g.bords || {})[cote] || {}; g.bords = g.bords || {}; return g.bords[cote] = g.bords[cote] || {}; }
   return {};
 }
-function lire(chemin, s) {
+function lire(chemin, s) {             // en mode Survol, une case d'allure lit le réglage de survol (survol.js)
+  const m = enSurvol ? cheminSv(chemin) : "";
+  if (m && m !== chemin) { const v = lireIci(m, s); return v == null && SV_ANCIENS[m] ? lireIci(SV_ANCIENS[m], s) : v; }
+  return lireIci(chemin, s);
+}
+function lireIci(chemin, s) {
   const p = chemin.split(".");
   if (p[0] === "s") return lireSep(p[1], s);
   let o = racine(p[0], s || sel, false);
@@ -30,6 +35,7 @@ function lire(chemin, s) {
 }
 function ecrire(chemin, v) {          // les réglages de place et d'allure valent pour tous les objets choisis
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
+  if (enSurvol) { const m = cheminSv(chemin); if (m && m !== chemin) { if (SV_ANCIENS[m]) ecrire(SV_ANCIENS[m], undefined); chemin = m; } }      // en mode Survol : le réglage de survol (survol.js) ; un réglage d'avant ce mode laisse sa place
   const p = chemin.split("."), k = p[p.length - 1];
   if (p[0] === "s") { ecritSep(k, v); return; }
   if (p[0] === "g" && p[1] === "tr") { (sels.length ? sels : [sel]).forEach(s => regleTrace(s, k, v)); return; }      // une forme dessinée à la main : decouper.js
@@ -176,7 +182,7 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    s'affiche dessous. L'icône « Tout » remet la liste entière, groupe après groupe (OPT.volet = "tout"). La rubrique choisie est
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
-  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres"],
+  ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres, retouches en chaîne"],
   ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
   bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", anim: "anim", survol: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
@@ -273,7 +279,7 @@ function peint() {
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") fil.unshift(x);      // le voile d'une fenêtre surgissante ne se choisit pas : c'est sa fenêtre qu'on règle
-  const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
+  const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = vueSurvol(it.c || {}), g = geo();
   fondsVus = un && !a && !corps && /^(section|zone)$/.test(G) ? fondsDe(sectionDe(e)).filter(x => x !== e) : [];      // une section ou une zone est choisie : ses fonds (image, vidéo) s'atteignent d'ici
   dansZone = un && !a && !corps && G === "zone" ? mediasDe(e) : [];      // une zone est choisie : ses propres images et vidéos d'abord, pour ne pas les confondre avec le fond de toute la section
   sepsVus = un && !a && !corps && G === "section" && !(S && S.fen) ? sepsDe(e) : null;      // une section est choisie : ses séparateurs aussi, et de quoi en poser un
@@ -375,7 +381,8 @@ function peint() {
     ${O && O.masque ? coche("c.sansmasque", "Retirer le masque du gabarit (le fondu ou la découpe posés sur l'objet)") : ""}
     ${sous("Filtres")}${num("Luminosité", "c.fil.lum", { min: 0, max: 200, u: "%" })}${num("Contraste", "c.fil.con", { min: 0, max: 200, u: "%" })}${num("Saturation", "c.fil.sat", { min: 0, max: 300, u: "%" })}
     ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
-    ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
+    ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}
+    ${groupeRetouches(c)}`, G === "image" || G === "video");
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
   const anim = !corps && !(S && S.fen) ? groupe("anim", "Animation", groupeAnim(it, O)) : "";      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
   if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord
@@ -410,7 +417,7 @@ function peint() {
   h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : a && a.type === "ligne" ? ["〰", "Ligne"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : ["🔗", "Lien"]));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
-  branchePanneau(); champs();
+  branchePanneau(); marqueSurvol(); champs();
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const DEPART = { "c.zoom": 100, "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
@@ -424,7 +431,8 @@ function champs() {                   // remet les valeurs dans les cases sans r
   poseOrigines();                      // d'abord ce que le gabarit dessine : les cases vides le montrent (origine.js)
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
-    const v = lire(i.dataset.k);
+    let v = lire(i.dataset.k);
+    if (enSurvol) { const m = cheminSv(i.dataset.k), herite = v == null && !!m && m !== i.dataset.k; if (herite) v = lireIci(i.dataset.k); i.classList.toggle("sv-herite", herite && v != null); }      // sans réglage de survol : la valeur normale, en pâle
     if (i.tagName === "I") { if (i.classList.contains("liee")) { const l = couleurLiee(v), m = couleurLiee(i.dataset.c); i.classList.toggle("on", !!l && l.id === m.id); } return; }
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? (v == null && i.dataset.or != null ? i.dataset.or === "1" : v !== false) : !!v;
@@ -434,7 +442,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
-  champsAccroche(); jeuCadrage();
+  champsAccroche(); jeuCadrage(); pointsSurvol();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
   if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = P.el[sel] ? !!P.el[sel].partout : communAuSite(trouve(sel)); });      // un objet de l'en-tête ou du pied de page : coché d'office
@@ -530,9 +538,9 @@ function branchePanneau() {
     photo: () => choisirPhoto(src => changeMedia(src)), video: () => choisirVideo(src => changeMedia(src)),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
-    polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(),
-    degrade: () => { const d = accentsTheme({ c1: "#9781ff", c2: "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(); },
-    degretire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.deg; }); rendu(); valide(); peint(); },
+    polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(DEGRADE_FOND),
+    degrade: () => { const d = accentsTheme({ c1: "#9781ff", c2: "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(DEGRADE_FOND); },
+    degretire: () => { sels.forEach(s => { const it = P.el[s], c = it && it.c && (enSurvol ? it.c.sv : it.c); if (c) delete c.deg; if (enSurvol && it && it.c && it.c.sv && !plein(it.c.sv)) delete it.c.sv; }); rendu(); valide(); peint(); },
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
