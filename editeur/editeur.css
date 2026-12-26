@@ -443,3 +443,21 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .tex-n{flex:none;width:20px;height:20px;border-radius:50%;background:#2c2640;color:var(--lav);font:600 11px/20px system-ui;text-align:center;font-style:normal}
 .fx-choix{grid-template-columns:1fr 1fr}
 .fx-choix button{padding:4px 6px;justify-content:center}
+/* le mode « Survol » (survol.js) : jaune, comme le cadre d'un objet survolé */
+#etat-survol button.on{background:var(--lav);border-color:var(--lav);color:#0b0a10}
+#etat-survol button[data-v="sv"].on{background:#ffd84a;border-color:#ffd84a}
+body.en-survol #cadre{box-shadow:0 0 0 3px #ffd84a}
+#panneau .sv-bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 10px 6px;padding:7px 9px;border:1px solid #ffd84a;border-radius:8px;background:#2a2410;color:var(--txt);font-size:11.5px;line-height:1.35}
+#panneau .sv-bandeau b{color:#ffd84a}
+#panneau .sv-bandeau span{flex:1 1 100%;color:var(--doux)}
+#panneau .sv-bandeau .outils{margin:0;flex:none}
+#panneau .rang.sv-non,#panneau .grp.sv-non>.bloc{opacity:.38}
+#panneau .grp.sv-non .rang.sv-non{opacity:1}
+#panneau .sv-ou{margin:6px 12px 2px}
+#panneau .grp.sv-non .sv-dit{margin-left:6px;font-weight:400;font-size:10px;text-transform:none;letter-spacing:0;color:var(--doux)}
+#panneau .sv-herite{opacity:.55}
+#panneau .sv-pt{display:inline-block;width:auto;min-width:0;margin:0 4px 0 0;padding:0 2px;border:0;background:none;color:#ffd84a;font-size:9px;line-height:1;vertical-align:middle;cursor:pointer}
+#panneau .sv-pt[hidden]{display:none}
+#panneau .sv-pt:hover{color:#fff}
+#panneau .rubriques button.sv-mod{position:relative}
+#panneau .rubriques button.sv-mod::after{content:"";position:absolute;top:3px;right:6px;width:6px;height:6px;border-radius:50%;background:#ffd84a}

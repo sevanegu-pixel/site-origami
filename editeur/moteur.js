@@ -319,7 +319,7 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
    temps du passage (un flash). Le dégradé change donc de couleurs, une à une ; sur une image, la couleur du survol arrive en voile. Ces couleurs
    passent par des variables déclarées (@property, voir compile) : seules celles-là savent passer peu à peu d'une valeur à l'autre. */
 function passageFond(c) {              // → "deg" (les couleurs du dégradé changent), "voile" (une couleur vient par-dessus l'image) ou ""
-  const v = c && c.sv && c.sv.bg; if (!v) return "";
+  const v = c && c.sv && c.sv.bg; if (!v || c.sv.deg || c.sv.bgi) return "";      // un dégradé ou une image au survol remplacent le fond : rien à fondre
   if (c.bgi) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
   return c.deg && c.deg.c1 && c.deg.c2 ? "deg" : "";
 }
@@ -539,18 +539,30 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.css) r += String(c.css).replace(/[{}<>]/g, "").trim().replace(/;?$/, ";");
   return r;
 }
-function declSurvol(v, c) {              // l'allure quand la souris passe dessus
-  let r = "";
-  if (v.color) r += `color:${v.color}` + I;
-  const passe = passageFond(c);
-  if (passe === "deg") r += arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I;
-  else if (passe) r += `${varFond("v")}:${v.bg}` + I;
-  else if (v.bg) r += `background:${v.bg}` + I;
-  if (v.bdc) r += `border-color:${v.bdc}` + I;
-  if (v.op != null) r += `opacity:${v.op}` + I;
-  if (v.deco) r += `text-decoration:${v.deco}` + I;
-  if (aOmbre(v.omb)) r += `box-shadow:${ombre(v.omb)}` + I;
-  if (v.lum != null && v.lum !== 100) { const f = [`brightness(${v.lum}%)`].concat(c ? listeFiltres(c) : []).join(" "); r += `-webkit-filter:${f}!important;filter:${f}` + I; }      // les filtres et la chaîne des retouches restent pendant le survol
+/* L'allure quand la souris passe dessus (c.sv) : les mêmes réglages que l'allure ordinaire (le mode « Survol » de l'éditeur les règle tous),
+   plus dx, dy, rot, sc (declSurvolGeo), duree et courbe (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
+   (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
+   au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
+const SV_HORS = /^(dx|dy|rot|sc|duree|courbe|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
+function declSurvol(v, c) {
+  c = c || {}; const n = {}, m = {}; let r0 = "";
+  for (const k in v) if (!SV_HORS.test(k)) n[k] = v[k];
+  if (v.bdc && !(n.bd && n.bd.c)) n.bd = Object.assign({}, n.bd, { c: v.bdc });
+  if (v.lum != null && !(n.fil && n.fil.lum != null)) n.fil = Object.assign({}, n.fil, { lum: v.lum });
+  for (const k in n) {
+    if (SV_GROUPES.test(k) && c[k] && typeof c[k] === "object" && typeof n[k] === "object") { m[k] = Object.assign({}, c[k], n[k]); if (k === "omb" && n.omb.forme == null) delete m.omb.forme; }      // l'ombre au survol reste une ombre de boîte, sauf choix contraire
+    else if (k === "rayons" && Array.isArray(n[k])) m[k] = [0, 1, 2, 3].map(i => n[k][i] != null ? n[k][i] : c.rayons && c.rayons[i] != null ? c.rayons[i] : c.rayon != null ? c.rayon : null);
+    else m[k] = n[k];
+  }
+  const passe = passageFond(c);      // une couleur au survol sur un dégradé ou une image : elle s'y fond peu à peu (passageFond)
+  if (passe) { delete m.bg; r0 = passe === "deg" ? arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I : `${varFond("v")}:${v.bg}` + I; }
+  if (n.op != null) m.opf = 1;      // une opacité de 1 au survol s'écrit aussi : l'objet peut être plus pâle d'ordinaire
+  const fil = m.fil; delete m.fil;
+  let r = r0 + declCommun(m);
+  if (fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb }));      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
+  if (m.bd && !m.bd.e && m.bd.e !== 0 && m.bd.c) r += `border-color:${m.bd.c}` + I;      // seulement la couleur : la bordure (du gabarit ou réglée) change de couleur
+  if (v.fs) r += `font-size:${v.fs}px` + I;
+  if (v.lh) r += `line-height:${v.lh}` + I;
   return r;
 }
 function declSurvolGeo(g, v) {        // déplacement, taille, rotation au survol : s'ajoutent à la place de l'appareil
@@ -767,7 +779,7 @@ function donneesFen(it) {             // ce que le script de la page doit savoir
    bordure) à son contenu ; elle garde l'ombre, qui suit alors la découpe. decl : ses réglages pour un appareil, a : son allure commune. */
 function ombreDecoupee(s, type, data, c, a, decl) {
   const cp = /;clip-path:([^;]*)!important;/.exec(decl), sv = c.sv || {}, zoom = zoomImage(c), bord = c.bd && c.bd.e > 0;
-  if (!cp || cp[1] === "none" || !/^(image|film)$/.test(type) || !aOmbre(c.omb) || c.omb.int || c.bg || c.bgi || c.deg || (zoom && bord) || aOmbre(sv.omb) || (sv.lum != null && sv.lum !== 100)) return null;
+  if (!cp || cp[1] === "none" || !/^(image|film)$/.test(type) || !aOmbre(c.omb) || c.omb.int || c.bg || c.bgi || c.deg || (zoom && bord) || aOmbre(sv.omb) || (sv.lum != null && sv.lum !== 100) || plein(sv.fil)) return null;
   const v = zoom && type === "image" && !(data.href && data.clic !== "agrandir") ? formeZoom(cp[1], c) : cp[1], fil = listeFiltres({ fil: c.fil, omb: { ...c.omb, forme: true } }).join(" ");
   const trait = bord ? (a.match(/(?:^|;)border(?:-(?:top|right|bottom|left))?:[^;]*(?=;)/g) || []).map(x => x.replace(/^;/, "") + ";").join("") : "";
   return { decl: decl.replace(/(?:-webkit-)?clip-path:[^;]*;/g, "") + `box-shadow:none!important;-webkit-filter:${fil}!important;filter:${fil}` + I + (bord ? "border:0" + I : ""),
