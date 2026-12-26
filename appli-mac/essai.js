@@ -1419,6 +1419,33 @@ range();
   } finally { choisit(null); while (pile.length > n53) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P53, "ombre : tout annulé, la page est comme avant");
 }
+// 54. L'animation que le gabarit donne à un objet : le volet en montre les vraies valeurs, et les règle.
+{
+  const n54 = pile.length, P54 = JSON.stringify(P), e54 = doc.querySelector(".h-star-svg"), cs54 = () => win.getComputedStyle(e54), case54 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
+  try {
+    verifie(forceImages("0%{transform: translate3d(-4%, 2px, 0px) rotate(10deg) scale(1.08); opacity: 0.5;}", 0.5) === "0%{transform: translate3d(-2%, 1px, 0px) rotate(5deg) scale(1.04); opacity: 0.75;}", "force d'une animation : déplacement, rotation, taille et opacité vont à mi-chemin");
+    const cadre54 = "0%{transform: translate(3px, 0px); background-position: 0% 50%;}";
+    verifie(forceImages(cadre54, 1) === cadre54 && forceImages(cadre54, 0) === "0%{transform: translate(0px, 0px); background-position: 50% 50%;}", "force d'une animation : à 100 % rien ne change, à 0 plus rien ne bouge");
+    if (e54 && cs54().animationName === "twinkle") {
+      choisit(e54);
+      const O54 = origineDe(sel);
+      verifie(O54 && O54.ga && O54.ga.dur === 3.5 && O54.ga.fois === 0 && O54.ga.force === 100, "l'étoile qui scintille : sa durée, sa force et ses passages sont lus sur la page (" + JSON.stringify(O54 && O54.ga) + ")");
+      verifie(case54("c.ga.dur") && case54("c.ga.dur").placeholder === "3.5" && case54("c.ga.force") && case54("c.ga.force").placeholder === "100", "le volet montre les valeurs de l'animation du gabarit, pas des zéros");
+      verifie(/lente, vive, lente/.test(panneau.querySelector('select[data-k="c.ga.ease"]').options[0].textContent), "l'allure d'origine est nommée");
+      ecrire("c.ga.dur", 8); ecrire("c.ga.force", 50); ecrire("c.ga.dir", "alternate"); rendu(); valide(); peint();
+      verifie(cs54().animationDuration === "8s" && cs54().animationDirection === "alternate", "durée et sens changés sur la page (" + cs54().animationDuration + ", " + cs54().animationDirection + ")");
+      const regle54 = compile(P.el, P.aj, P.ord, P.sec).css;
+      verifie(/@media \(prefers-reduced-motion:no-preference\)\{@keyframes mepg[^}]*\{/.test(regle54) && /5px/.test(imagesDe(/@keyframes (mepg\w+)/.exec(regle54)[1])), "force à 50 % : le halo de l'étoile est deux fois plus petit, et seulement chez qui accepte le mouvement");
+      ecrire("c.ga.force", 100);
+      verifie(!P.el[sel].c.ga.im && P.el[sel].c.ga.force === undefined, "force remise à 100 % : rien n'est gardé");
+      panneau.querySelector('[data-act="gaOublie"]').click();
+      verifie(cs54().animationDuration === "3.5s" && !(P.el[sel] && P.el[sel].c.ga), "« Animation du gabarit » : l'animation d'origine revient");
+      bilan.animationGabarit = "réglable";
+    }
+    choisit(null);
+  } finally { choisit(null); while (pile.length > n54) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P54, "animation du gabarit : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

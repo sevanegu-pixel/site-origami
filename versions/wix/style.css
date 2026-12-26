@@ -360,9 +360,7 @@ html{scrollbar-gutter:stable}
   radial-gradient(38% 42% at 30% 22%,rgba(40,55,190,.55),transparent 70%),
   radial-gradient(30% 36% at 62% 38%,rgba(28,42,150,.6),transparent 72%),
   radial-gradient(45% 40% at 85% 85%,rgba(70,20,110,.5),transparent 70%),
-  linear-gradient(172deg,rgba(33,13,76,.9) 0%,rgba(10,12,40,.4) 30%,rgba(6,6,16,1) 60%,#040507 100%);
-  animation:heroVideo 16s ease-in-out infinite alternate}
-@keyframes heroVideo{0%{transform:translate3d(0,0,0) scale(1);filter:hue-rotate(0deg)}50%{transform:translate3d(-3%,2%,0) scale(1.06);filter:hue-rotate(-12deg)}100%{transform:translate3d(2%,-1%,0) scale(1.03);filter:hue-rotate(8deg)}}
+  linear-gradient(172deg,rgba(33,13,76,.9) 0%,rgba(10,12,40,.4) 30%,rgba(6,6,16,1) 60%,#040507 100%)}
 .h-frame{position:absolute;border:1px solid rgba(255,255,255,.72);border-radius:1px}
 .h-frame.f1{left:calc(158 * var(--u));top:calc(105 * var(--u));width:calc(396 * var(--u));height:calc(462 * var(--u));padding:calc(20 * var(--u)) calc(24 * var(--u)) 0 calc(20 * var(--u))}
 .h-frame.f2{left:calc(577 * var(--u));top:calc(222 * var(--u));width:calc(530 * var(--u));height:calc(345 * var(--u))}
