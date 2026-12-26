@@ -34,6 +34,10 @@ function mepApplique(doc, out, sauf) {
     } else hote = q(x.dans) || doc.body;
     var n = null;
     doc.querySelectorAll("mep-a").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
+    if (n && n.parentNode !== hote && (hote.tagName === "MEP-A" || n.parentNode.tagName === "MEP-A" || x.type === "boite")) {      // il entre dans une boîte, il en sort, ou c'est la boîte qui change de place : le même, avec ce qu'il montre
+      n.style.left = n.style.top = n.style.visibility = ""; n.__mepX = n.__mepY = undefined;
+      hote.appendChild(n);
+    }
     if (!n || n.parentNode !== hote) {
       if (n) n.remove();
       n = doc.createElement("mep-a");
@@ -42,7 +46,7 @@ function mepApplique(doc, out, sauf) {
     }
     if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
     if (n.__mepHtml === undefined && n.hasAttribute("data-pose")) n.__mepHtml = x.html;      // déjà écrit dans la page par mep.py : on n'y retouche pas
-    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { mepGarnit(n, x.html, n.__mepHtml); n.__mepHtml = x.html; }
+    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { if (x.type === "boite") mepBoite(n, x.html); else mepGarnit(n, x.html, n.__mepHtml); n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
     n.__mepAcc = x.acc || null;
     garde[x.id] = 1;
@@ -60,6 +64,10 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas
+  [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A") x.remove(); });
+  if (html) n.insertAdjacentHTML("afterbegin", html);
 }
 /* Garnit un ajout de son nouveau contenu. Refaites à chaque cran d'un curseur, les images d'une mosaïque attendraient leur tour d'être chargées,
    et elle se fermerait pour se rouvrir ; un cadre (YouTube, une carte) repartirait de zéro. Donc, quand seule l'allure change (« style »), elle
@@ -436,6 +444,10 @@ function mepCale(doc) {
     return z === 1 ? r : { left: r.left * z, top: r.top * z, right: r.right * z, bottom: r.bottom * z, width: r.width * z, height: r.height * z };
   };
   doc.querySelectorAll("mep-a").forEach(function (n) {
+    if (n.parentNode.tagName === "MEP-A") {      // dans une boîte : sa place est en CSS, et il se montre et se cache avec elle
+      if (n.__mepX !== "b") { n.style.left = n.style.top = n.style.visibility = ""; n.style.removeProperty("--mw-l"); n.__mepX = n.__mepY = "b"; n.__mepL = ""; }
+      return;
+    }
     var q = petit ? "m" : tab && ((n.__mepAncre && n.__mepAncre.t) || (n.__mepAcc && n.__mepAcc.t)) ? "t" : "d";      // sur tablette : sa place à part s'il en a une, sinon celle de l'ordinateur
     var s = n.__mepAncre && (n.__mepAncre[q] || n.__mepAncre.d), acc = (n.__mepAcc && n.__mepAcc[q]) || "", e = null, p = n.offsetParent, x = 0, y = 0, l = "", z = 1;
     try { e = s ? doc.querySelector(s) : null; } catch (err) {}
@@ -450,7 +462,10 @@ function mepCale(doc) {
         y = (v === "m" ? r.top + r.height / 2 : v === "b" ? r.bottom : r.top + e.clientTop) - o.top - (fixe ? 0 : p.clientTop);
         if (h === "c") x = Math.round(x);      // sur un pixel entier : un texte posé sur un demi-pixel serait flou
         if (v === "m") y = Math.round(y);
-        if (h === "e") l = (e.clientWidth || Math.round(r.width)) + "px";
+        if (h === "e") {
+          var ze = parseFloat(win.getComputedStyle(e).getPropertyValue("--mep-z")) || 1;
+          l = Math.round((e.clientWidth || Math.round(r.width / ze)) * ze / z) + "px";      // dans l'échelle de l'objet, quand il est réduit et sa section non (une boîte étirée, sur tablette)
+        }
       }
     }
     x = Math.round(x / z * 10) / 10; y = Math.round(y / z * 10) / 10;

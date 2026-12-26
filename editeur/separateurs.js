@@ -263,7 +263,7 @@ function regleNiveauSep(s, seul) {    // seul : pour l'écran regardé seulement
 Object.keys(SEPARATEURS).forEach(k => { NOUVEAUX["sep:" + k] = () => ajouteSeparateur(k); });
 function sectionChoisie() {           // la section de ce qui est choisi (rien si c'est toute la page, ou rien du tout)
   let e = sel && trouve(sel);
-  if (e && e.tagName === "MEP-A") { const a = ajout(); e = a ? trouve(geo().ancre || a.dans) : null; }
+  if (e && e.tagName === "MEP-A") e = hoteDe(sel);
   const z = e && e !== doc.body ? sectionDe(e) : null;
   return z && z !== doc.body ? z : null;
 }

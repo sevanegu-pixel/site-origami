@@ -49,7 +49,7 @@ const { xpMonte, xpOuvre } = (() => {
     else if (m.ext === "pdf") ajoute("code", { sorte: "site", url: m.src, titre: m.titre, lien: true, lienTexte: "Ouvrir le document" }, 560, 720, { nom: nomCalque(m) });
     else ajoute("bouton", { html: "Télécharger " + esc(m.titre), href: m.src, cible: true }, 280, 54, { nom: "Bouton de téléchargement", c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } });
   }
-  function placeA(s, x, y) { const g = geoDe(s, true); rattrape(s, g, [x, y]); reancre(); accroches([s]); rendu(); valide(); }      // le milieu de l'objet vient sous la souris, dans la section qu'elle montre
+  function placeA(s, x, y) { const g = geoDe(s, true); rattrape(s, g, [x, y]); rangeParPlace(s); reancre(); accroches([s]); rendu(); valide(); }      // le milieu de l'objet vient sous la souris, dans la section qu'elle montre
   function dUnGeste(fn) {             // plusieurs objets posés d'un coup : un seul « Annuler » les retire
     const avant = dernier; fn();
     const i = pile.lastIndexOf(avant); if (i >= 0) pile.length = i + 1;

@@ -303,7 +303,7 @@ const symboles = (() => {
     const r = ratio(d), T = 140, w = Math.round(r >= 1 ? T : Math.max(24, T * r)), h = Math.round(r >= 1 ? Math.max(24, T / r) : T);
     if (ou) choisit(null);
     ajoute("symbole", copie(d), w, h, { libre: true, nom: (d.titre || "Symbole").slice(0, 60), c: /currentColor/.test(d.corps) ? { color: COULEUR } : {} });
-    if (ou) { const g = geoDe(sel, true); rattrape(sel, g, [ou.x, ou.y]); reancre(); accroches([sel]); rendu(); valide(); peint(); }
+    if (ou) { const g = geoDe(sel, true); rattrape(sel, g, [ou.x, ou.y]); rangeParPlace(sel); reancre(); accroches([sel]); rendu(); valide(); peint(); }
     dit(`« ${d.titre} » est sur la page` + (d.credit && d.credit.citer ? ". Son auteur est à citer : « Fichiers », bouton « Crédits »" : "")); return true;
   }
   function remplace(d) {               // le symbole choisi change de dessin : sa place, sa taille, sa couleur, son lien restent

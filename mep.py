@@ -34,6 +34,10 @@ MAIL = ""           # l'adresse de contact que les gabarits écrivent dans leurs
 CLE_SITE = "*/*"    # l'entrée des réglages du site, communs à toutes ses versions : pages["*/*"].page.site (editeur/reglages-site.js)
 BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5;visibility:hidden}"
             "mep-a>*{display:block;width:100%;height:100%;box-sizing:border-box}"
+            "mep-a>mep-a{width:auto;height:auto;visibility:inherit;pointer-events:auto}"      # un objet dans une boîte conteneur
+            'mep-a[data-type="boite"]{overflow:hidden}'
+            "mep-a>a.mepb-lien{position:absolute;left:0;top:0;z-index:0}mep-a>a.mepb-lien~mep-a{pointer-events:none}"      # le lien de toute la boîte passe derrière ses objets, qui laissent venir le clic jusqu'à lui, sauf ce qui se clique
+            "mep-a>a.mepb-lien~mep-a :is(a,button,input,textarea,select,label,summary,video,audio,iframe){pointer-events:auto}"
             "mep-a svg{overflow:visible}mep-a img{object-fit:cover}"
             "mep-a>a{display:flex;align-items:center;justify-content:center;text-decoration:none!important;color:inherit!important;font:inherit}"
             'mep-a[data-type="texte"] a{color:inherit;text-decoration:underline}'
@@ -579,11 +583,16 @@ def ecrit_sections(html, data):
             milieu.append(x)
     suite = ([x for x in secs if x.get("place") == "haut"] + milieu
              + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
+    poses = [a for a in data["ajouts"] if not a.get("libre")]
+
+    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
+        dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}{dedans}</mep-a>'
+
     corps = ""
     for x in suite:
         cle = f'mep-s[data-id="{x["id"]}"]'
-        dedans = "".join(f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}</mep-a>'
-                         for a in data["ajouts"] if a.get("dans") == cle and not a.get("libre"))
+        dedans = "".join(balise(a) for a in poses if a.get("dans") == cle)
         corps += f'<mep-s data-id="{E(x["id"])}">{dedans}</mep-s>'
     return html.replace('<main id="mep-page"></main>', f'<main id="mep-page">{corps}</main>', 1)
 

@@ -76,7 +76,7 @@ function prisesLignes() {
   });
 }
 function vueLigne(s) {                // les points d'une ligne sur la scène : vers([x, y] de 0 à 100) → [x, y] en pixels, et l'inverse
-  const e = trouve(s), p = repere(e), k = zoomDe(e), [a, b, c, d] = penteDe(geoDe(s) || {}).map(v => v * k), D = a * d - b * c || 1, w = p.w || 1, h = p.h || 1;
+  const e = trouve(s), p = repere(e), k = zoomDe(e), M = penteDe(geoDe(s) || {}), [a, b, c, d] = (enBoite(e) ? fois(matBoites(e), M) : M).map(v => v * k), D = a * d - b * c || 1, w = p.w || 1, h = p.h || 1;
   return { p, vers: q => { const x = (q[0] - 50) / 100 * w * zoom, y = (q[1] - 50) / 100 * h * zoom; return [p.cx + a * x + c * y, p.cy + b * x + d * y]; },
     depuis: (X, Y) => { const u = (X - p.cx) / zoom, v = (Y - p.cy) / zoom; return [(d * u - c * v) / D / w * 100 + 50, (a * v - b * u) / D / h * 100 + 50]; } };
 }

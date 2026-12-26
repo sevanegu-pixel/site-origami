@@ -53,6 +53,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .outils-calques button.on{border-color:var(--lav);color:var(--lav)}
 .lg.depot-haut{border-top-color:var(--rose)}
 .lg.depot-bas{border-bottom-color:var(--rose)}
+.lg.depot-dedans{outline:1.5px solid #ffd84a;outline-offset:-1.5px;background:rgba(151,129,255,.25)}
 #ajouter h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--doux);margin:0;padding:9px 10px 8px;border-top:1px solid var(--trait);cursor:pointer;display:flex;justify-content:space-between}
 #ajouter h2::after{content:"▾";font-size:10px}
 #ajouter section.plie h2::after{content:"▸"}
@@ -115,6 +116,8 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .boite.survol .nom{background:#2c2840;color:var(--txt);opacity:.9}
 .boite.autre{border:1.5px solid rgba(151,129,255,.75)}
 .boite.verrou{border-style:dotted}
+.boite.vise{border:2.5px solid #ffd84a;background:rgba(151,129,255,.16);box-shadow:none}      /* la boîte où va entrer ce qu'on glisse */
+.boite.vise .nom{background:#ffd84a}
 .boite .nom{position:absolute;left:-1.5px;bottom:100%;background:var(--lav);color:#0b0a10;font-size:11px;padding:1px 6px;border-radius:3px 3px 0 0;white-space:nowrap}
 .poignee{position:absolute;width:11px;height:11px;margin:-5.5px;background:#fff;border:1.5px solid var(--lav);border-radius:50%;pointer-events:auto}
 .poignee.n,.poignee.s{width:18px;height:7px;margin:-3.5px -9px;border-radius:4px;cursor:ns-resize}

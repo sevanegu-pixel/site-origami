@@ -47,11 +47,20 @@ function largeurUtile(gs, E = 1280) {           // la largeur en dessous de laqu
 const ZONE_LARGE = 960;                // à partir de là, une zone du gabarit (la largeur de la page, moins ses marges) se range comme la page entière
 function reductions(el, aj, sec) {    // la feuille de style qui réduit juste ce qu'il faut, entre le téléphone et l'ordinateur
   const hotes = {}, fens = {}, par = {}, seuls = []; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = 1; else hotes[cleSection(x)] = { gs: [], ks: [], t: 0 }; });
+  const parCle = {}, dedans = {}; aj.forEach(a => { parCle[cleAjout(a)] = a; if (estAjout(a.dans)) (dedans[a.dans] = dedans[a.dans] || []).push(a); });
+  const aPart = a => { const t = (el[cleAjout(a)] || {}).t; return (t && !t.hide) || (dedans[cleAjout(a)] || []).some(aPart); };      // réglé à part sur tablette, lui ou un objet de sa boîte
   aj.forEach(a => {
-    const s = cleAjout(a), it = el[s] || {}, g = it.d || {}, h = (a.libre && g.ancre) || a.dans; if (fens[h]) return;
+    if (parCle[a.dans]) return;         // dans une boîte : il rétrécit avec elle
+    const s = cleAjout(a), it = Object.assign({}, el[s]), g = it.d || {}, h = (a.libre && g.ancre) || a.dans; if (fens[h]) return;
+    if (!it.t && aPart(a)) it.t = {};
     const H = hotes[h] = hotes[h] || { gs: [], ks: [], t: 0 }, tenu = a.type === "separateur" || FIXES[g.fixe] || etire(g), petite = it.zl < ZONE_LARGE, suit = tenu || petite;      // ce qui s'étire avec sa section, tient à l'écran, ou vit dans une zone bien moins large que la page (une colonne), n'a pas besoin d'aide
     if (!suit && (a.libre || !estSection(a.dans))) H.ks.push(s);
     if (!suit && !g.hide) { H.gs.push(g); if (it.zl) H.l = it.zl; }
+    if (dedans[s] && etire(g) && !petite && !g.hide) {      // une boîte étirée d'un bord à l'autre rétrécit avec sa section : ce sont ses objets qui doivent tenir ensemble
+      const G = +g.x || 0, D = g.wl - G - g.w, l = dedans[s].map(b => (el[cleAjout(b)] || {}).d).filter(b => b && !b.hide && !etire(b));
+      l.forEach(b => { const v = (g.accy || "h") + (b.accy || "h"); H.gs.push(Object.assign({}, b, { x: (+b.x || 0) + (b.acc === "c" ? (G - D) / 2 : b.acc === "d" ? -D : G), y: (+g.y || 0) + (+b.y || 0), accy: v === "hh" ? "h" : v })); });
+      if (l.length && (a.libre || !estSection(a.dans))) H.ks.push(s);
+    }
     if (petite && !tenu && it.t && !it.t.hide && (a.libre || !estSection(a.dans))) seuls.push(s); else if (it.t && !it.t.hide) H.t = 1;      // une place à part, choisie sur un écran de 820 px : sur un écran un peu plus étroit, elle doit tenir aussi
   });
   Object.keys(hotes).forEach(h => { const H = hotes[h], L = largeurUtile(H.gs, H.l), ks = (estSection(h) ? [h] : []).concat(H.ks); if (ks.length && !(L >= 1280 && !H.ks.length && !H.t)) (par[L + "|" + H.t] = par[L + "|" + H.t] || []).push(...ks); });

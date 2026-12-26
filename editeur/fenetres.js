@@ -6,6 +6,7 @@
 "use strict";
 const barreFen = $("#fen-barre");
 const fenDe = s => { const x = secDe(s); return x && x.fen ? x : null; };      // la fenêtre surgissante dont s est la boîte (rien pour une section du fil de la page)
+const fenDans = a => fenDe(cleHote(a));      // la fenêtre où vit un ajout, seul ou dans une boîte (boites.js)
 const fensPage = () => (P.sec || []).filter(x => x.fen);
 const fenBoite = () => fenId && doc ? trouve(cleSection({ id: fenId })) : null;      // la boîte de la fenêtre ouverte dans la page
 const nomFen = x => (P.el[cleSection(x)] || {}).alias || "Fenêtre";
@@ -33,7 +34,7 @@ function fenAJour() {                 // en mode « Éditer », montre dans la p
 }
 function suitFen() {                  // la fenêtre ouverte est celle de l'objet choisi ; rien de choisi : elle reste ouverte
   if (doc) {
-    const a = sel ? ajoutDe(sel) : null, x = sel ? fenDe(a ? a.dans : sel) : null;
+    const a = sel ? ajoutDe(sel) : null, x = sel ? (a ? fenDans(a) : fenDe(sel)) : null;
     if (sel) fenId = x ? x.id : null;
     if (fenId && !fensPage().some(y => y.id === fenId)) fenId = null;
   }
@@ -48,7 +49,7 @@ function ouvreFen(id) {               // ouvre une fenêtre dans la page et choi
 function fermeFen() {                 // « Revenir à la page »
   finTexte();
   const a = sel ? ajoutDe(sel) : null;
-  if (sel && fenDe(a ? a.dans : sel)) { sel = null; sels = []; }
+  if (sel && (a ? fenDans(a) : fenDe(sel))) { sel = null; sels = []; }
   fenId = null; peint();
 }
 barreFen.querySelector("button").onclick = fermeFen;
@@ -238,7 +239,7 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
   return h;
 }
 function choixLienFen(k) {            // dans un groupe « Lien » : ouvrir une fenêtre surgissante (ou fermer celle où l'objet se trouve), sans taper d'adresse
-  const fs = fensPage(), a = ajout(), dedans = !!(a && fenDe(a.dans)), v = lire(k) || "";
+  const fs = fensPage(), a = ajout(), dedans = !!(a && fenDans(a)), v = lire(k) || "";
   if (!fs.length) return "";
   const opts = [["", "Aucune"]].concat(fs.map(x => [lienFen(x), "Ouvre « " + nomFen(x) + " »"]), dedans || v === LIEN_FERME ? [[LIEN_FERME, "Ferme la fenêtre"]] : []);
   return rang("Fenêtre", `<select data-fen-lien="${k}">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === v ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`, "Le clic ouvre une fenêtre surgissante de la page, ou ferme celle où se trouve l'objet");

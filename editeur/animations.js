@@ -236,6 +236,7 @@ function reglagesFixe(g, ou) {        // dans le groupe « Affichage » : éping
 const zoneEcran = (x, y) => { const W = doc.documentElement.clientWidth, H = win.innerHeight; return (y < H / 3 ? "h" : y > 2 * H / 3 ? "b" : "m") + (x < W / 3 ? "g" : x > 2 * W / 3 ? "d" : "c"); };
 /* Épingler à un endroit de l'écran : l'objet va s'y ranger (s'il y est déjà, il ne bouge pas). La même case le détache : il reste où il est dans la page. */
 function epingle(v) {
+  if (boiteDe(sel) && trouve(sel)) changeBoite([sel], null);      // épinglé à l'écran, il ne peut pas rester dans une boîte (boites.js)
   const g = geo(true); if (!trouve(sel)) return;
   const avant = milieuEcran(sel), a = ajout(), it = item(true);
   if (g.fixe === v || !FIXES[v]) {

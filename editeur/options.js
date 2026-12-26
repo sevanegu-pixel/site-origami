@@ -12,6 +12,7 @@ const OPTIONS_TRAVAIL = [             // [titre, lignes] ; ligne : [clé, texte,
   ["Déplacer", [
     ["rg:obj", "S'aimanter aux autres objets", null, "Leurs bords, leurs milieux, leurs écarts égaux. ⌘ enfoncé : sans aimant."],
     ["rg:rep", "S'aimanter aux repères et à la grille"],
+    ["boites", "Un objet glissé sur une boîte entre dedans", null, "Et il en sort quand on le glisse dehors. ⌘ enfoncé : il passe devant sans y entrer."],
     ["pas", "Une flèche du clavier déplace de", "px"],
     ["pas10", "Avec Maj, de", "px"],
   ]],
