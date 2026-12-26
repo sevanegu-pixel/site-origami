@@ -144,6 +144,51 @@ def cree_pages(dossier, version, pages=None, coques=True):
     return faites
 
 
+def garde_brutes(dossier, brutes):
+    """Les pages d'une version telles que le gabarit vient de les faire, sans aucun réglage de l'éditeur, avec ses deux pages de départ : ce sont
+    celles que l'appli Mac garde sur l'ordinateur. L'éditeur y pose les réglages du dossier, et le site s'y refabrique sans connexion."""
+    import shutil
+    cree_pages(dossier, "", {})
+    os.makedirs(brutes)
+    for f in os.listdir(dossier):
+        if f.endswith(".html"):
+            shutil.copyfile(os.path.join(dossier, f), os.path.join(brutes, f))
+
+
+MEDIAS = ("photos", "videos", "fichiers")      # communs à toutes les versions (voir medias.py)
+INVISIBLE = '<meta name="robots" content="noindex, nofollow">'
+
+
+def formulaires(mail):
+    """Le site n'a pas de serveur (GitHub Pages) : ses formulaires ouvrent un mail déjà rempli, adressé à « mail »."""
+    return """<script data-formulaires>
+document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
+ e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
+ d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
+ location.href="mailto:%s?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
+ var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent="Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
+},true);
+</script>""" % mail
+
+
+def a_la_racine(s, f, r, base="/"):
+    """Une page (ou une feuille de style) comme le vrai site la sert : tout y est à la racine, « ../photos/ » devient « photos/ ».
+    r, ce que ce site a de particulier : mail (celui de ses formulaires), adresse (celle écrite dans ses pages), provisoire (celle à mettre à la place
+    tant que le site se cache de Google ; vide ensuite), anciennes (adresses d'avant → page, renvoyées par la page 404)."""
+    for d in MEDIAS + ("polices",):
+        s = s.replace(f"../{d}/", f"{d}/")
+    if f.endswith(".html"):
+        if r.get("mail"):
+            s = s.replace("</body>", formulaires(r["mail"]) + "</body>", 1)
+        if r.get("provisoire") and f != "404.html":
+            s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + INVISIBLE, 1))
+            s = s.replace(r["adresse"], r["provisoire"])
+    if f == "404.html":  # servie à n'importe quelle adresse ; renvoie aussi les anciennes
+        old = json.dumps({a: b.strip("/") for a, b in (r.get("anciennes") or {}).items()})
+        s = s.replace("<head>", f'<head><base href="{base}">{INVISIBLE}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/\\/$/,"");if(r[p])location.replace(b+r[p])}})()</script>', 1)
+    return s
+
+
 def retire_pages(dossier, version, pages=None):
     """Ôte du vrai site les pages du gabarit supprimées dans l'éditeur (fiche « retiree »). L'accueil et la page d'erreur restent toujours."""
     pages = charge() if pages is None else pages
@@ -331,6 +376,43 @@ def balise_police(p):
     return f'<link rel="stylesheet" href="{E(adresse)}" data-mep-police>'
 
 
+POLICES_PAGES = os.path.join(POLICES, "pages")      # celles que les gabarits demandent à Google, rapatriées par outils/polices_pages.py
+LIEN_GOOGLE = re.compile(r'<link\b[^>]*href="(https://fonts\.googleapis\.com/css2\?[^"]+)"[^>]*>')
+
+
+def adresses_google(html):
+    return [a.replace("&amp;", "&") for a in LIEN_GOOGLE.findall(html)]
+
+
+def police_page(adresse):
+    import hashlib
+    return os.path.join(POLICES_PAGES, hashlib.sha256(adresse.encode()).hexdigest()[:12] + ".css")
+
+
+def polices_ici(dossiers):
+    """Dans l'aperçu, que l'appli Mac garde sur l'ordinateur : les polices des gabarits viennent du logiciel et non de Google, pour s'afficher sans connexion."""
+    manque = set()
+
+    def lien(m):
+        a = m.group(1).replace("&amp;", "&")
+        f = police_page(a)
+        if os.path.isfile(f):
+            return f'<link rel="stylesheet" href="../editeur/polices/pages/{os.path.basename(f)}">'
+        manque.add(a)
+        return m.group(0)
+    for d in dossiers:
+        for f in os.listdir(d):
+            if f.endswith(".html"):
+                p = os.path.join(d, f)
+                html = open(p, encoding="utf-8").read()
+                neuf = LIEN_GOOGLE.sub(lien, html)
+                if neuf != html:
+                    with open(p, "w", encoding="utf-8") as s:
+                        s.write(neuf)
+    for a in sorted(manque):
+        print("Police pas encore rapatriée (outils/polices_pages.py) :", a)
+
+
 def copie_polices(out, dossiers):
     """Copie dans out/polices/ les polices du logiciel dont se servent les pages de ces dossiers, et elles seules."""
     import shutil
@@ -461,14 +543,32 @@ def deballe_ateliers(dest):
         open(os.path.join(racine, "atelier.html"), "w", encoding="utf-8").write(html.replace("<head>", "<head>" + ligne, 1))
 
 
-def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", branche="main"):
-    """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages)."""
+def deballe_python(dest):
+    """Python pour navigateur (voir python/LISEZMOI.md), à côté de mep.py : de quoi refabriquer le vrai site dans l'appli Mac, sans connexion."""
+    import hashlib, shutil, tarfile
+    src, vers = os.path.join(HERE, "python"), os.path.join(dest, "fabrique")
+    with open(os.path.join(src, "paquet.json"), encoding="utf-8") as f:
+        p = json.load(f)
+    paquet = os.path.join(src, p["paquet"])
+    if hashlib.sha256(open(paquet, "rb").read()).hexdigest() != p["sha256"]:
+        raise SystemExit(f"python/{p['paquet']} n'est pas le paquet officiel noté dans paquet.json")
+    os.makedirs(os.path.join(vers, "pyodide"))
+    with tarfile.open(paquet) as t:
+        for nom in p["garde"]:
+            with t.extractfile("package/" + nom) as a, open(os.path.join(vers, "pyodide", nom), "wb") as b:
+                shutil.copyfileobj(a, b, 1 << 20)
+    shutil.copyfile(os.path.join(HERE, "mep.py"), os.path.join(vers, "mep.py"))
+
+
+def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-origami", branche="main"):
+    """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages). fabrique : voir a_la_racine."""
     import shutil
     dest = os.path.join(out, "editeur")
     shutil.copytree(os.path.join(HERE, "editeur"), dest, ignore=shutil.ignore_patterns("fabrique.py"))
     deballe_ateliers(dest)
+    deballe_python(dest)
     site = {
-        "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
+        "depot": depot, "branche": branche, "public": public, "css": BASE_CSS, "fabrique": fabrique,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),
                       "creees": sorted(k.split("/", 1)[1] for k, p in charge().items() if k.startswith(v + "/") and ((p or {}).get("page") or {}).get("cree")),
                       "gabarit": os.path.exists(os.path.join(out, v, GABARIT)), "menu": menu_version(os.path.join(out, v))} for v, t in versions],
@@ -491,3 +591,60 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
     json.dump({"pages": charge()}, open(os.path.join(dest, "mise-en-page.json"), "w", encoding="utf-8"), ensure_ascii=False)
     import mediatheque      # les fichiers du site : leur nom lisible, les pages qui s'en servent, leur rangement (pour l'explorateur)
     mediatheque.ecrit(dest, out, versions)
+
+
+def modele_neuf(out, nettoie):
+    """Le site vierge que l'appli Mac recopie pour « Nouveau site… » (editeur/neuf/) : ses pages de départ, et ce que l'éditeur lit en s'ouvrant.
+    nettoie(html) ôte de ses pages ce qui ne vaut que pour le site de la compagnie (l'adresse de ses formulaires)."""
+    import shutil
+    dest, neuf = os.path.join(out, "editeur"), os.path.join(out, "editeur", "neuf")
+    pages, brutes = os.path.join(neuf, "pages", "vierge"), os.path.join(dest, "brut", "vierge")
+    shutil.copytree(os.path.join(out, "vierge"), pages, ignore=shutil.ignore_patterns("*.html"))
+    for f in os.listdir(brutes):
+        s = coque_neuve(nettoie(open(os.path.join(brutes, f), encoding="utf-8").read()), "Page introuvable" if f == "404.html" else "")
+        open(os.path.join(pages, f), "w", encoding="utf-8").write(s)
+    os.remove(os.path.join(pages, "logo.svg"))      # ni le logo de la compagnie ni son icône d'onglet n'ont rien à faire dans un autre site
+    with open(os.path.join(pages, "favicon.svg"), "w", encoding="utf-8") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#1b1b22"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>')
+    site = json.load(open(os.path.join(dest, "site.json"), encoding="utf-8"))
+    vierge = next(v for v in site["versions"] if v["nom"] == "vierge")
+    neuve = {"depot": "", "branche": "", "public": "vierge", "css": site["css"], "fabrique": {}, "photos": [], "videos": [], "fichiers": [],
+             "versions": [dict(vierge, titre="Site", creees=[], pages=[p for p in vierge["pages"] if p not in vierge["creees"]])]}
+    json.dump(neuve, open(os.path.join(neuf, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump({"rangement": {"dossiers": {}, "fiches": {}}, "medias": {}, "pages": {}}, open(os.path.join(neuf, "medias.json"), "w", encoding="utf-8"))
+
+
+def coque_neuve(html, titre):
+    """Une page du site vierge, sans le nom ni la description de la compagnie."""
+    html = re.sub(r"<title>.*?</title>", f"<title>{E(titre)}</title>", html, count=1, flags=re.S)
+    return re.sub(r'<meta (?:name|property)="(?:description|og:[a-z_]+|twitter:[a-z]+)"[^>]*>', "", html)
+
+
+def inventaire(out, nom, depot="sevanegu-pixel/site-origami"):
+    """copie.json : tout ce que l'appli Mac copie sur l'ordinateur pour marcher sans connexion (appli-mac/Copie.swift), fichier par fichier,
+    avec sa taille et son empreinte. « logiciel » : l'éditeur, ses polices, ses programmes ; « site » : les pages et les médias. Les pages sont
+    les brutes (garde_brutes) : « ou » dit à quelle adresse les prendre."""
+    import hashlib, subprocess
+    logiciel, site, ou, BRUT, A_PART = {}, {}, {}, "editeur/brut/", ("editeur/site.json", "editeur/medias.json", "editeur/mise-en-page.json")
+    for d, _, fichiers in os.walk(out):
+        for f in fichiers:
+            p = os.path.join(d, f)
+            c = os.path.relpath(p, out).replace(os.sep, "/")
+            if any(x.startswith(".") for x in c.split("/")):
+                continue
+            with open(p, "rb") as x:
+                valeur = f"{os.path.getsize(p)}-{hashlib.file_digest(x, 'sha256').hexdigest()[:16]}"
+            if c.startswith(BRUT):
+                site[c[len(BRUT):]], ou[c[len(BRUT):]] = valeur, c
+            elif c.startswith("editeur/") and c not in A_PART:
+                logiciel[c] = valeur
+            elif c.startswith("editeur/") or not (c.endswith(".html") and "/" in c):      # une page de l'aperçu, avec ses réglages, ne sert qu'en ligne
+                site[c] = valeur
+    commit = os.environ.get("GITHUB_SHA") or ""
+    if not commit:
+        try:
+            commit = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=20).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    json.dump({"format": 1, "commit": commit, "nom": nom, "depot": depot, "logiciel": dict(sorted(logiciel.items())), "site": dict(sorted(site.items())), "ou": dict(sorted(ou.items()))},
+              open(os.path.join(out, "copie.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

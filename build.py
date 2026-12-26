@@ -9,7 +9,7 @@ Les textes et données sont communs : content.py.
 Pour ajouter une version : copier un dossier de versions/, puis l'ajouter à VERSIONS.
 Pour en supprimer une : retirer sa ligne de VERSIONS et son dossier.
 """
-import importlib.util, json, os, re, shutil, sys
+import importlib.util, os, shutil, sys, tempfile
 
 from content import SITE, REDIRECTS
 import mep
@@ -66,13 +66,14 @@ def bar(current):
             f'<button type="button" aria-label="Réduire ou ouvrir le choix de version" title="Réduire">◐</button></div>{BAR_JS}')
 
 
-def build_version(name):
+def build_version(name, brutes):
     path = os.path.join(HERE, "versions", name, "build.py")
     spec = importlib.util.spec_from_file_location(f"version_{name}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.DIST = os.path.join(DIST, name)
     mod.build()
+    mep.garde_brutes(mod.DIST, os.path.join(brutes, name))    # les pages telles que le gabarit les fait, pour l'appli Mac
     mep.cree_pages(mod.DIST, name)    # les pages créées dans l'éditeur, et ses deux pages de départ
     mep.pose_dossier(mod.DIST, name)  # la mise en page faite dans l'éditeur
     for f in os.listdir(mod.DIST):
@@ -80,7 +81,6 @@ def build_version(name):
             p = os.path.join(mod.DIST, f)
             s = open(p, encoding="utf-8").read()
             s = s.replace("</body>", bar(name) + "</body>", 1)
-            s = s.replace('"origami-vu"', f'"origami-vu-{name}"')  # l'ouverture se joue une fois par visite et par version
             open(p, "w", encoding="utf-8").write(s)
     # fichiers propres à la racine du site : gérés plus bas
     for f in ("_redirects", "sitemap.xml", "robots.txt"):
@@ -89,17 +89,11 @@ def build_version(name):
             os.remove(fp)
 
 
-# Le site n'a pas de serveur (GitHub Pages) : les formulaires ouvrent un mail déjà rempli.
-FORMS_JS = """<script>
-document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
- e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
- d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
- location.href="mailto:%s?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
- var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent="Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
-},true);
-</script>""" % SITE["email"]
-NOINDEX = '<meta name="robots" content="noindex, nofollow">'
-MEDIAS = ("photos", "videos", "fichiers")  # communs à toutes les versions (voir medias.py)
+FORMS_JS = mep.formulaires(SITE["email"])
+NOINDEX, MEDIAS = mep.INVISIBLE, mep.MEDIAS
+# Ce que ce site a de particulier quand il devient le vrai site (mep.a_la_racine). L'appli Mac s'en sert aussi, pour le refabriquer sans connexion (site.json).
+FABRIQUE = {"mail": SITE["email"], "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS,
+            "domaines": ["compagnieorigami.com", "cie-origami.com", "sevanegu-pixel.github.io"]}
 
 
 def edit(folder, fn):
@@ -120,14 +114,27 @@ def build_apercu(out):
     global DIST
     DIST = out
     os.makedirs(out)
-    for name, _ in VERSIONS:
-        build_version(name)
-        edit(os.path.join(out, name), lambda s, f: s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1) if f.endswith(".html") else s)
-    copy_medias(out)
-    mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
-    mep.copie_editeur(out, VERSIONS, PUBLIC)
+    with tempfile.TemporaryDirectory() as brutes:
+        dossiers = []
+        for name, _ in VERSIONS:
+            build_version(name, brutes)
+
+            def fix(s, f):
+                if f.endswith(".html"):      # l'ouverture se joue une fois par visite et par version
+                    s = s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1).replace('"origami-vu"', f'"origami-vu-{name}"')
+                return s
+            for d in (os.path.join(out, name), os.path.join(brutes, name)):
+                edit(d, fix)
+                dossiers.append(d)
+        copy_medias(out)
+        mep.polices_ici(dossiers)
+        mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
+        mep.copie_editeur(out, VERSIONS, PUBLIC, FABRIQUE)
+        shutil.copytree(brutes, os.path.join(out, "editeur", "brut"))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
+    mep.modele_neuf(out, lambda s: s.replace(FORMS_JS, ""))
+    mep.inventaire(out, SITE["name"])      # en dernier : la liste de tout ce qui précède
 
 
 def build_public(out, base="/"):
@@ -142,20 +149,7 @@ def build_public(out, base="/"):
     mep.cree_pages(out, PUBLIC, coques=False)
     mep.pose_dossier(out, PUBLIC)
     mep.retire_pages(out, PUBLIC)
-
-    def fix(s, f):
-        for d in MEDIAS + ("polices",):
-            s = s.replace(f"../{d}/", f"{d}/")
-        if f.endswith(".html"):
-            s = s.replace("</body>", FORMS_JS + "</body>", 1)
-            if not REFERENCE and f != "404.html":
-                s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + NOINDEX, 1))
-                s = s.replace(SITE["url"], ADRESSE_PROVISOIRE)
-        if f == "404.html":  # servie à n'importe quelle adresse ; renvoie aussi les anciennes adresses du Wix
-            old = json.dumps({a: b.strip("/") for a, b in REDIRECTS.items()})
-            s = s.replace("<head>", f'<head><base href="{base}">{NOINDEX}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/\\/$/,"");if(r[p])location.replace(b+r[p])}})()</script>', 1)
-        return s
-    edit(out, fix)
+    edit(out, lambda s, f: mep.a_la_racine(s, f, FABRIQUE, base))
     if not REFERENCE:
         os.remove(os.path.join(out, "sitemap.xml"))
         with open(os.path.join(out, "robots.txt"), "w") as f:

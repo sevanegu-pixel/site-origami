@@ -500,7 +500,7 @@ const { xpMonte, xpOuvre } = (() => {
     }
     async function convertit(os, dossier, su) {      // des objets de toute provenance deviennent des médias du site, dans l'ordre ; rend null si rien n'a pu l'être. dossier : le même pour tous, ou une Map (objet → dossier)
       const neufs = os.filter(o => o.r || (o.n && !o.n.dossier)); if (!neufs.length) return os.map(o => o.m).filter(Boolean);
-      if (!jeton) { relie(); return null; }
+      if (!M.peut()) { relie(); return null; }
       if (!su && !(await permis(neufs.filter(o => o.n).map(o => o.n)))) return null;
       const liste = [], d = dossier === undefined ? (/^dossier:./.test(lieu) ? dossierIci() : "") : dossier, rates = [], place = new Map();
       for (let i = 0; i < neufs.length; i++) {
@@ -528,7 +528,7 @@ const { xpMonte, xpOuvre } = (() => {
       return es.some(e => e.isDirectory) ? { dossiers: es.map(deEntree) } : { fichiers: fs };
     }
     async function importeDossiers(ns, dans) {      // un dossier du Finder lâché ici : ses sous-dossiers deviennent des dossiers
-      if (!jeton) { relie(); return; }
+      if (!M.peut()) { relie(); return; }
       const ou = new Map(), dossiers = {}, parcours = async (n, id, prof) => {
         if (!n.dossier) { const o = { cl: "o:" + n.id, n }; connus.set(o.cl, o); ou.set(o, id); return; }
         let la = id; if (prof < 6) dossiers[la = M.idDossier()] = Object.assign({ nom: n.nom }, id ? { dans: id } : {});
@@ -645,7 +645,7 @@ const { xpMonte, xpOuvre } = (() => {
       if (!oui.length) { demande({ titre: "Rien ne peut être effacé", seul: true, ok: "D'accord", corps: `<p>${non.length > 1 ? "Ces fichiers restent" : "Ce fichier reste"} à la corbeille, sans gêner :</p><ul>${non.slice(0, 8).map(x => `<li><b>${esc(x[0].titre)}</b> : ${esc(x[1])}</li>`).join("")}${non.length > 8 ? `<li>et ${non.length - 8} autres</li>` : ""}</ul>` }); return; }
       const r = await demande({ titre: `Effacer ${oui.length > 1 ? oui.length + " fichiers" : "« " + oui[0].titre + " »"} pour de bon ?`, danger: true, ok: "Effacer", corps: `<p>Cela ne s'annule pas depuis l'appli.${non.length ? ` ${non.length > 1 ? non.length + " autres fichiers restent" : "Un autre fichier reste"} à la corbeille : ${non.length > 1 ? "ils servent encore ou viennent" : "il sert encore ou vient"} du site d'origine.` : ""}</p>` });
       if (!r) return;
-      if (!jeton) { relie(); return; }
+      if (!M.peut()) { relie(); return; }
       try { await M.efface(oui); choisitObjets([]); mot(oui.length > 1 ? oui.length + " fichiers effacés" : "Fichier effacé"); } catch (e) { mot("Pas effacé : " + e.message); }
     }
     async function credits() {
@@ -866,7 +866,7 @@ const { xpMonte, xpOuvre } = (() => {
     const RO = (D.defaultView || window).ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
     R.addEventListener("pointerenter", () => { const o = unSeul(), g = F.querySelector(".xp-gestes"); if (o && o.m && g && !choix && !F.contains(D.activeElement)) { const r = recoit(o.m), b = g.querySelector('[data-f="remplacer"]'); if ((r ? r.mot : "") !== (b ? b.textContent : "")) peintFiche(); } });      // l'objet choisi sur la page a pu changer depuis
     const moi = {
-      va, choisir, renonce, convertit, duFichier, apresPose, racine, R, montre: k => { const m = M.media(k); if (!m || choix) return; const cl = clM(m); if (!affiches.some(o => o.cl === cl)) va(m.dossier ? "dossier:" + m.dossier : "tous"); if (connus.has(cl)) { choisitObjets([cl], cl); montreTuile(cl); } }, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
+      va, choisir, renonce, convertit, duFichier, importe: async l => { if (estBanque() || estOrdi() || lieu === "corbeille") va("tous"); return depose(l.map(duFichier)); }, apresPose, racine, R, montre: k => { const m = M.media(k); if (!m || choix) return; const cl = clM(m); if (!affiches.some(o => o.cl === cl)) va(m.dossier ? "dossier:" + m.dossier : "tous"); if (connus.has(cl)) { choisitObjets([cl], cl); montreTuile(cl); } }, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
       ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); R.remove(); },
     };
     B.genre = gouts.genre; R.classList.toggle("sans-volet", !gouts.volet); if (/^(ordi|corbeille)$/.test(lieu)) lieu = "tous"; largeurs();

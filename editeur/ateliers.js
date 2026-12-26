@@ -125,7 +125,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     for (let n = 1; ; n++) { const t = `${base} (${quoi}${n > 1 ? " " + n : ""})`; if (!pris.has(t)) return t; }
   }
   async function range(S, blob, nom, ext, origine) {      // rend la clé du nouveau média, ou rien
-    if (!jeton) { if ((await question(S, { titre: "Relier l'appli au site", corps: "<p>Pour mettre un fichier sur le site, l'appli a besoin de sa clé (une fois par an). Vous pouvez aussi le garder sur l'ordinateur.</p>", boutons: [["", "Annuler"], ["relie", "Relier…", "fort"]] })).r) relier(false); return null; }
+    if (!M.peut()) { if ((await question(S, { titre: "Relier l'appli au site", corps: "<p>Pour mettre un fichier sur le site, l'appli a besoin de sa clé (une fois par an). Vous pouvez aussi le garder sur l'ordinateur.</p>", boutons: [["", "Annuler"], ["relie", "Relier…", "fort"]] })).r) relier(false); return null; }
     const m = origine && M.media(origine.k), f = m ? m.f : {}, fiche = { nom, dossier: m && m.dossier || undefined, alt: f.alt, credit: f.credit, mots: f.mots };
     Object.keys(fiche).forEach(k => { if (fiche[k] == null) delete fiche[k]; });
     const r = await M.importe([{ fichier: new File([blob], `${nomFichier(nom)}.${ext}`, { type: blob.type }), fiche }], { suivi: s => S.attente("Envoi vers le site…", s.part) });

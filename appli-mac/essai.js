@@ -41,6 +41,12 @@ const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r 
 const barres0 = barres();
 bilan.barres = barres0.join("×") + " px, page large de " + doc.documentElement.scrollWidth + " pour " + doc.documentElement.clientWidth + (depasse().length ? ", dépassent : " + depasse() : "");
 
+// Dans l'appli, « Pages », « Fichiers »… sont de vraies fenêtres du Mac, et l'historique est aussi celui de l'ordinateur : essai-mac.js s'en charge. Ici, elles
+// restent dans la page : ce qu'il y a dedans est le même partout, et c'est cela qu'on essaie.
+const MAC = window.ATELIER_MAC;
+bilan.ou = MAC ? "dans l'ordinateur" : "comme en ligne";
+if (MAC) { window.ATELIER_FENETRE = window.ATELIER_FENETRE.panneaux(); verifie(location.protocol !== "https:" && synchro.mot()[0], "le site s'ouvre depuis l'ordinateur"); }
+
 // 0. la page garde toute la largeur du cadre : elle n'a pas de barre de défilement à elle, l'appli dessine la sienne (l'ascenseur)
 const lPage = () => doc.documentElement.getBoundingClientRect().width;
 verifie(barres0[0] === 0 && Math.abs(lPage() - parseFloat(cadre.style.width)) < 0.5 && win.matchMedia("(min-width:1280px)").matches, "la page prend toute la largeur du cadre, sans barre de défilement à elle (barres " + barres0 + ", page de " + lPage() + " px dans un cadre de " + cadre.style.width + ")");
@@ -505,7 +511,8 @@ range();
     if (m === "GET" && chemin === "/contents/mise-en-page.json" && c) return rep(200, { sha: "b" + c.sha.slice(1), content: b64(c.contenu), encoding: "base64" });
     return rep(404, { message: "Not Found" });
   };
-  const ligne = i => dlg.querySelectorAll(".hv")[i];
+  const ligne = i => dlg.querySelectorAll(".hv")[i], ici22 = MAC && synchro.histoire;
+  if (MAC) synchro.histoire = async () => [];
   try {
     document.querySelector("#historique").click();
     await attends(() => dlg.querySelectorAll(".hv").length === 2, "la liste des enregistrements");
@@ -552,7 +559,7 @@ range();
     await attends(() => !reprises.length && pleine() && !trouve(sT), "la reprise annulée");
     verifie(!dlg.hasAttribute("open") && !P.aj.some(a => cleAjout(a) === sT) && localStorage.getItem("mep-brouillon") === brouillon0 && [...sales].sort().join() === sales0, "« Annuler la reprise » : tout redevient comme juste avant, au brouillon près");
     bilan.historique = commits.length + " enregistrements, " + demandes.length + " lectures";
-  } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; if (noms0 === null) localStorage.removeItem("mep-versions"); else localStorage.setItem("mep-versions", noms0); }
+  } finally { window.fetch = vraiFetch; window.confirm = vraiConfirm; if (MAC) { synchro.histoire = ici22; histoire = null; } if (noms0 === null) localStorage.removeItem("mep-versions"); else localStorage.setItem("mep-versions", noms0); }
 }
 // 23. les règles, les repères posés à la main et la grille de colonnes : des aides de travail gardées sur cet ordinateur, jamais dans le site
 {
@@ -932,11 +939,14 @@ range();
     verifie(/\.(png|webp)$/.test(trous.src) && p27[3] === 0, "une image à trous garde sa transparence (en ." + trous.ext + ")");
     const attente = new Image(); if (video.affiche) { attente.src = video.mini; await attente.decode(); }
     verifie(video.affiche && attente.naturalWidth > 60 && video.f.duree > 0, "une vidéo reçoit son image d'attente et sa durée (" + (video.f.dim || []).join("×") + ", " + video.f.duree + " s)");
-    verifie(arbres.length === 1 && envois.length === arbres[0].tree.length - 1 && arbres[0].tree.some(x => x.path === "mediatheque.json" && /Été à la Bâtie/.test(x.content)), "tout part en un seul enregistrement, avec son rangement (" + envois.length + " fichiers envoyés)");
+    if (MAC) {
+      const D = window.ATELIER_DISQUE, photos = (await D.liste("photos")).map(f => f.nom), films = (await D.liste("videos")).map(f => f.nom), arrives = ms.map(m => m.fichiers.every(n => (m.d === "photos" ? photos : films).includes(n)));
+      verifie(arrives.every(Boolean) && /Été à la Bâtie/.test(await D.texte("mediatheque.json")), "tout est dans le dossier du site, avec son rangement (" + arrives + ")");
+    } else verifie(arbres.length === 1 && envois.length === arbres[0].tree.length - 1 && arbres[0].tree.some(x => x.path === "mediatheque.json" && /Été à la Bâtie/.test(x.content)), "tout part en un seul enregistrement, avec son rangement (" + envois.length + " fichiers envoyés)");
     const posees = P.aj.length; cherche.value = "bâtie"; cherche.dispatchEvent(new Event("input", { bubbles: true }));
     await attends(() => tuiles().length === 1, "la photo importée dans la liste"); tuiles()[0].click(); await suppose(80); X('.xp-fiche [data-f="poser"]').click();
     await attends(() => P.aj.length === posees + 1 && trouve(sel).querySelector("img").naturalWidth > 0, "la photo importée sur la page");
-    verifie(/^blob:/.test(trouve(sel).querySelector("img").src) && /^\.\.\/photos\/ajout-ete/.test(ajout().data.src) && !/blob:/.test(JSON.stringify(P)), "une photo importée se voit sur la page avant la mise en ligne, et s'enregistre avec sa vraie adresse");
+    verifie((MAC ? /\/photos\/ajout-ete/ : /^blob:/).test(trouve(sel).querySelector("img").src) && /^\.\.\/photos\/ajout-ete/.test(ajout().data.src) && !/blob:/.test(JSON.stringify(P)), "une photo importée se voit sur la page avant la mise en ligne, et s'enregistre avec sa vraie adresse");
     X().dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
     await attends(() => X(".xp-vis img") && X(".xp-vis img").naturalWidth > 0, "la grande vue");
     X().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));

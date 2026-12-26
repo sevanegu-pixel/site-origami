@@ -324,9 +324,9 @@ const symboles = (() => {
 
   /* ---------- la fenêtre ---------- */
   let ici = null;                      // la fenêtre ouverte
-  function ouvre(o) {
+  async function ouvre(o) {
     o = o || {};
-    const R = window.ATELIER_FENETRE("symboles", "Symboles", 860, 620);
+    const R = await window.ATELIER_FENETRE("symboles", "Symboles", 860, 620); if (!R) return null;
     if (!ici || ici.R !== R) ici = fenetre(R);
     if (o.q != null) ici.cherche(o.q); else ici.vise(o.change);
     return ici;
