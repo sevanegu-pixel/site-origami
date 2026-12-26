@@ -101,7 +101,7 @@ const { atelierOuvre, atelierMontage } = (() => {
       guet = setInterval(() => {
         if (S.fini) { clearInterval(guet); return; }
         let p = ""; try { p = pret(S.w()); } catch (e) { p = ""; }
-        if (/wgpu|webgpu|webgl/i.test(p)) S.mort = true;
+        if (/wgpu|webgpu|webgl|stopped|failed to start/i.test(p)) S.mort = true;      // ce qu'il en dit lui-même, en anglais
         if (S.mort) p = "Il a besoin de la carte graphique, et n'arrive pas à s'en servir ici. Fermer d'autres applis, puis réessayer.";
         if (p === true) { clearInterval(guet); ok(); } else if (typeof p === "string" && p) { clearInterval(guet); non(new Error(p)); }
         else if (Date.now() - t0 > 180000) { clearInterval(guet); non(new Error("Il met trop de temps à se charger : la connexion est peut-être coupée.")); }

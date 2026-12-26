@@ -1146,7 +1146,7 @@ range();
     verifie(b40.width === innerWidth && b40.height === innerHeight && e40 && e40.closest(".at"), "« Retoucher » ouvre PhotoCraft dans une grande fenêtre, par-dessus « Fichiers »");
     const S40 = atelierOuvre.seance(); await attends(() => S40.ouvert || A40(".at-dial"), "PhotoCraft, ou sa raison de ne pas s'ouvrir");
     if (S40.ouvert && !S40.mort) { const r40 = await S40.rend(); verifie(r40.b.size > 1000, "PhotoCraft ouvre l'image du site et la rend (" + Math.round(r40.b.size / 1024) + " Ko)"); await S40.demandeFerme(); }
-    else { const t40 = A40(".at-dial").textContent; verifie(/ne démarre pas/.test(t40) && /carte graphique/.test(t40), "sur ce Mac sans carte graphique, l'appli dit pourquoi PhotoCraft ne démarre pas (« " + t40.slice(0, 60) + "… »)"); A40('.at-dial [data-r=""]').click(); }
+    else { const t40 = A40(".at-dial").textContent; verifie(/ne démarre pas/.test(t40) && /carte graphique/.test(t40) && !/stopped|failed/.test(t40), "sur ce Mac sans carte graphique, l'appli dit pourquoi PhotoCraft ne démarre pas (« " + t40.slice(0, 60) + "… »)"); A40('.at-dial [data-r=""]').click(); }
     await attends(() => !A40(), "la grande fenêtre refermée"); verifie(!atelierOuvre.seance() && X40('.xp-fiche [data-f="retouche"]'), "elle se referme sur « Fichiers », tel qu'il était");
     bilan.ateliers = S40.ouvert ? "ouverts" : "sans carte graphique";
   } finally {
