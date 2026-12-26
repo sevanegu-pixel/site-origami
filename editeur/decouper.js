@@ -199,16 +199,16 @@ function decoupeAJour() {             // appelée à chaque image par la boucle 
 }
 /* ---------- la flèche d'effet (tr.au, voir forceAu dans moteur.js) ---------- */
 const AU_EFFETS = [["trm", "Trembler"], ["fon", "Fondre"], ["ron", "Ronger"], ["ond", "Onduler"]];
-function dessineAu(tr, V) {            // sur la page : le trait, sa pointe, et ses deux bouts à tirer (le trait lui-même se tire en entier)
-  const u = auDe(tr); if (!u) return;
+function dessineAu(tr, V) { const u = auDe(tr); if (u) dessineFleche(u, V, tireAu); }
+function dessineFleche(u, V, tire) {   // sur la page : le trait, sa pointe, et ses deux bouts à tirer (le trait lui-même se tire en entier) ; aussi pour les retouches (textures.js)
   const A = V.vers(u.a), Bz = V.vers(u.b), d = Math.hypot(Bz[0] - A[0], Bz[1] - A[1]) || 1, ux = (Bz[0] - A[0]) / d, uy = (Bz[1] - A[1]) / d, f = q => q.map(v => v.toFixed(1)).join(" ");
   const pointe = [[Bz[0] - ux * 14 - uy * 7, Bz[1] - uy * 14 + ux * 7], Bz, [Bz[0] - ux * 14 + uy * 7, Bz[1] - uy * 14 - ux * 7]];
   const S = document.createElement("div"); S.className = "dec-traits dec-au";
   S.innerHTML = `<svg><path class="au-o" d="M${f(A)}L${f(Bz)}M${pointe.map(f).join("L")}"/><path class="au-t" d="M${f(A)}L${f(Bz)}M${pointe.map(f).join("L")}"/><path class="au-l" d="M${f(A)}L${f(Bz)}"><title>La flèche d'effet : la tirer pour la déplacer</title></path></svg>`;
-  calque.appendChild(S); S.querySelector(".au-l").addEventListener("mousedown", ev => tireAu(ev, "ab"));
+  calque.appendChild(S); S.querySelector(".au-l").addEventListener("mousedown", ev => tire(ev, "ab"));
   [["a", A, "Départ de la flèche : l'effet y est entier"], ["b", Bz, "Arrivée de la flèche : l'effet s'y éteint"]].forEach(([k, z, t]) => {
     const n = document.createElement("i"); n.className = "au-bout au-" + k; n.title = t; n.textContent = k === "a" ? "100" : "0"; n.style.left = z[0] + "px"; n.style.top = z[1] + "px";
-    n.addEventListener("mousedown", ev => tireAu(ev, k)); calque.appendChild(n);
+    n.addEventListener("mousedown", ev => tire(ev, k)); calque.appendChild(n);
   });
 }
 function tireAu(ev, quoi) {            // tirer un bout (a, b) ou toute la flèche (ab) ; Maj : tout droit
@@ -228,20 +228,21 @@ function poseAu() {                    // une flèche toute neuve : du coin en h
   if (outil !== "decouper") { const s = sel; prendOutil("decouper"); rubVoulue = "forme"; choisitForme(trouve(s)); }
   poseLaForme(sel, tr);
 }
-function courbeAuHtml(c) {             // la courbe, dans le volet : de la force entière (en haut) à rien (en bas), deux poignées à tirer
+function courbeAuHtml(c, cible) {      // la courbe, dans le volet : de la force entière (en haut) à rien (en bas), deux poignées à tirer ; cible « fx » : celle des retouches
   const e = courbeAu(c), q = Array.isArray(c) && c.length === 4 ? c : COURBES_AU.lin, X = v => (6 + v * 168).toFixed(1), Y = v => (6 + v * 68).toFixed(1);
   const pts = Array.from({ length: 41 }, (x, i) => `${X(i / 40)},${Y(e(i / 40))}`).join(" ");
-  return `<svg class="au-courbe" viewBox="0 0 180 80" width="180" height="80" aria-label="Comment l'effet s'éteint le long de la flèche">
+  return `<svg class="au-courbe"${cible ? ` data-cible="${cible}"` : ""} viewBox="0 0 180 80" width="180" height="80" aria-label="Comment l'effet s'éteint le long de la flèche">
     <rect x="6" y="6" width="168" height="68" class="au-fond"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(q[0])}" y2="${Y(q[1])}" class="au-tige"/><line x1="${X(1)}" y1="${Y(1)}" x2="${X(q[2])}" y2="${Y(q[3])}" class="au-tige"/>
     <polyline points="${pts}" class="au-c"/><circle cx="${X(q[0])}" cy="${Y(q[1])}" r="6" data-au="0"><title>Tirer pour changer la courbe</title></circle><circle cx="${X(q[2])}" cy="${Y(q[3])}" r="6" data-au="2"><title>Tirer pour changer la courbe</title></circle></svg>`;
 }
 document.addEventListener("mousedown", ev => {      // les poignées de la courbe, dans le volet
   const c = ev.target.closest && ev.target.closest(".au-courbe circle"); if (!c || ev.button) return;
-  const box = c.ownerSVGElement.parentNode, j = +c.dataset.au, s = sel, tr0 = formeDepart(s); if (!tr0.au) return;
-  const q0 = (Array.isArray(tr0.au.c) && tr0.au.c.length === 4 ? tr0.au.c : COURBES_AU.lin).slice();
+  const box = c.ownerSVGElement.parentNode, j = +c.dataset.au, s = sel, fx = c.ownerSVGElement.dataset.cible === "fx", u0 = fx ? fxAu((itemDe(s) || {}).c) : formeDepart(s).au; if (!u0) return;
+  const q0 = (Array.isArray(u0.c) && u0.c.length === 4 ? u0.c : COURBES_AU.lin).slice();
   ev.preventDefault();
   const mv = e => { const r = box.querySelector("svg").getBoundingClientRect(), x = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width * 180 - 6) / 168)), y = Math.min(1.5, Math.max(-0.5, ((e.clientY - r.top) / r.height * 80 - 6) / 68)), q = q0.slice(); q[j] = centieme(x); q[j + 1] = centieme(y);
-    regleTrace(s, "au.c", q); rendu(); box.innerHTML = courbeAuHtml(q); };      // le volet n'est repeint qu'au relâchement : la courbe, elle, suit
+    if (fx) { const it = itemDe(s, true); if (it && fxAu(it.c)) it.c.fxau.c = q; } else regleTrace(s, "au.c", q);
+    rendu(); box.innerHTML = courbeAuHtml(q, fx ? "fx" : ""); };      // le volet n'est repeint qu'au relâchement : la courbe, elle, suit
   const up = () => { window.removeEventListener("mousemove", mv, true); window.removeEventListener("mouseup", up, true); valide(); peint(); };
   window.addEventListener("mousemove", mv, true); window.addEventListener("mouseup", up, true);
 });
