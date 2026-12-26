@@ -16,8 +16,8 @@ function racine(ou, s, creer) {
   return {};
 }
 function lire(chemin, s) {             // en mode Survol, une case d'allure lit le réglage de survol (survol.js)
-  if (enSurvol && SV_GEO[chemin]) return lireGeoSv(chemin, s || sel);      // la place survolée (survol.js)
-  const m = enSurvol ? cheminSv(chemin) : "";
+  if (svRegle(s || sel) && SV_GEO[chemin]) return lireGeoSv(chemin, s || sel);      // la place survolée (survol.js)
+  const m = svRegle(s || sel) ? cheminSv(chemin) : "";
   if (m && m !== chemin) { const v = lireIci(m, s); return v == null && SV_ANCIENS[m] ? lireIci(SV_ANCIENS[m], s) : v; }
   return lireIci(chemin, s);
 }
@@ -36,8 +36,8 @@ function lireIci(chemin, s) {
 }
 function ecrire(chemin, v) {          // les réglages de place et d'allure valent pour tous les objets choisis
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
-  if (enSurvol && SV_GEO[chemin]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecrireGeoSv(chemin, v, s); }); return; }      // la place survolée (survol.js)
-  if (enSurvol) { const m = cheminSv(chemin); if (m && m !== chemin) { if (SV_ANCIENS[m]) ecrire(SV_ANCIENS[m], undefined); chemin = m; } }      // en mode Survol : le réglage de survol (survol.js) ; un réglage d'avant ce mode laisse sa place
+  if (svRegle() && SV_GEO[chemin]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecrireGeoSv(chemin, v, s); }); return; }      // la place survolée (survol.js)
+  if (svRegle()) { const m = cheminSv(chemin); if (m && m !== chemin) { if (SV_ANCIENS[m]) ecrire(SV_ANCIENS[m], undefined); chemin = m; } }      // en mode Survol : le réglage de survol (survol.js) ; un réglage d'avant ce mode laisse sa place
   const p = chemin.split("."), k = p[p.length - 1];
   if (p[0] === "s") { ecritSep(k, v); return; }
   if (p[0] === "g" && p[1] === "tr") { (sels.length ? sels : [sel]).forEach(s => regleTrace(s, p.slice(2).join("."), v)); return; }      // une forme dessinée à la main : decouper.js
@@ -439,7 +439,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
     let v = lire(i.dataset.k);
-    if (enSurvol) { const m = cheminSv(i.dataset.k), herite = v == null && !!m && m !== i.dataset.k; if (herite) v = lireIci(i.dataset.k); i.classList.toggle("sv-herite", herite && v != null); }      // sans réglage de survol : la valeur normale, en pâle
+    if (svRegle()) { const m = cheminSv(i.dataset.k), herite = v == null && !!m && m !== i.dataset.k; if (herite) v = lireIci(i.dataset.k); i.classList.toggle("sv-herite", herite && v != null); }      // sans réglage de survol : la valeur normale, en pâle
     if (i.tagName === "I") { if (i.classList.contains("liee")) { const l = couleurLiee(v), m = couleurLiee(i.dataset.c); i.classList.toggle("on", !!l && l.id === m.id); } return; }
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? (v == null && i.dataset.or != null ? i.dataset.or === "1" : v !== false) : !!v;
@@ -549,7 +549,7 @@ function branchePanneau() {
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(DEGRADE_FOND),
     degrade: () => { const c1 = estSep(trouve(sel)) && couleurSep() || "#9781ff", d = accentsTheme({ c1, c2: /^(#ed11ff|var\(--mep-c5\b.*)$/i.test(c1) ? "#9781ff" : "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(DEGRADE_FOND); },
-    degretire: () => { sels.forEach(s => { const it = P.el[s], c = it && it.c && (enSurvol ? it.c.sv : it.c); if (c) delete c.deg; if (enSurvol && it && it.c && it.c.sv && !plein(it.c.sv)) delete it.c.sv; }); rendu(); valide(); peint(); },
+    degretire: () => { sels.forEach(s => { const it = P.el[s], c = it && it.c && (svRegle(s) ? it.c.sv : it.c); if (c) delete c.deg; if (svRegle(s) && it && it.c && it.c.sv && !plein(it.c.sv)) delete it.c.sv; }); rendu(); valide(); peint(); },
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
