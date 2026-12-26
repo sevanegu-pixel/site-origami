@@ -1,7 +1,8 @@
 // Essai de la toute première ouverture de l'appli Mac : tout vient d'être copié depuis le site en ligne, l'éditeur s'ouvre sur ce qui est dans l'ordinateur.
+// L'attente est longue : le Mac vient d'écrire des milliers de fichiers, et la première page peut mettre plus de 40 secondes à paraître.
 const attends = (ok, quoi) => new Promise((oui, non) => {
   const debut = Date.now();
-  (function voir() { let r = false; try { r = ok(); } catch (e) {} if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100); })();
+  (function voir() { let r = false; try { r = ok(); } catch (e) {} if (r) oui(r); else if (Date.now() - debut > 150000) non(new Error("trop long : " + quoi + " (cadre : " + ((document.querySelector("#frame") || {}).src || "sans adresse") + (typeof doc !== "undefined" && doc ? ", page " + doc.readyState : ", pas de page") + ")")); else setTimeout(voir, 100); })();
 });
 if (!window.ATELIER_MAC || location.protocol !== "atelier:") throw new Error("l'éditeur ne vient pas de l'ordinateur : " + location.href);
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
