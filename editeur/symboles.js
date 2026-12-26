@@ -210,8 +210,8 @@ const symboles = (() => {
     l.forEach(x => { const k = B.de[x[1]]; x[0] -= .015 * (vus[k] = (vus[k] || 0) + 1); });      // pas toute une collection avant la suivante
     return { l: l.sort((a, b) => b[0] - a[0]).map(x => x[1]), corrige: dit, partiel };
   }
-  function enAnglais(q) {              // pour les banques en ligne : les deux meilleures traductions ; [] si un mot n'est pas au dictionnaire
-    const g = sens(q); if (!g.length || g.some(x => !x.l.length)) return [];
+  function enAnglais(q) {              // pour les banques en ligne : les deux meilleures traductions, ou le mot lui-même s'il est déjà anglais ; [] si un mot n'est pas au dictionnaire
+    const g = sens(q).map(x => x.sur || !B.txt.some(t => t.includes(` ${x.mot} `)) ? x : { l: [[x.mot, 1]] }); if (!g.length || g.some(x => !x.l.length)) return [];
     return g.length === 1 ? g[0].l.slice(0, 3).map(x => x[0]) : [g.map(x => x.l[0][0]).join(" ")];
   }
 
@@ -277,7 +277,7 @@ const symboles = (() => {
     },
     commons: {                         // la même banque que dans « Fichiers », dessins vectoriels seulement, gardés en vectoriel
       nom: "Wikimedia Commons", page: "https://commons.wikimedia.org",
-      async cherche(mots, signal, q, libre, page) { const r = await K.cherche("commons", { q, en: mots[0] || "", genre: "vecteur", libre, page: page || 1, signal }); this.suite = r.suite; return r.items.filter(x => x.svg).map(x => ({ banque: "commons", cle: "commons:" + x.id, titre: x.titre, mini: x.mini, r: x })); },
+      async cherche(mots, signal, q, libre, page, attend) { const r = await K.cherche("commons", { q, en: mots[0] || "", genre: "vecteur", libre, page: page || 1, signal, attend }); this.suite = r.suite; return r.items.filter(x => x.svg).map(x => ({ banque: "commons", cle: "commons:" + x.id, titre: x.titre, mini: x.mini, r: x })); },
       async data(x) {
         if (x.corps) return x.fait;
         const c = new AbortController(), t = setTimeout(() => c.abort(), 25000); let s;
@@ -347,7 +347,7 @@ const symboles = (() => {
     const nb_ = n => n.toLocaleString("fr");
 
     function peintOu() {
-      const e = (id, nom, n) => `<button role="tab" data-ou="${id}" aria-selected="${lieu === id}">${nom}${n != null ? ` <i>${n}</i>` : ""}</button>`, n = id => { const x = ligne[id]; return !mots ? null : !x || x.etat === "cherche" ? "…" : x.etat === "erreur" ? "!" : nb_(x.l.length) + (x.suite ? "+" : ""); };
+      const e = (id, nom, n) => `<button role="tab" data-ou="${id}" aria-selected="${lieu === id}">${nom}${n != null ? ` <i>${n}</i>` : ""}</button>`, n = id => { const x = ligne[id]; return !mots ? null : !x || x.etat === "dort" ? null : x.etat === "cherche" ? "…" : x.etat === "erreur" ? "!" : nb_(x.l.length) + (x.suite ? "+" : ""); };
       q(".sy-ou").innerHTML = e("appli", "Dans l'appli", mots ? nb_(res.l.filter(passe).length) : null) + e("iconify", "Iconify", n("iconify")) + e("commons", "Wikimedia Commons", n("commons"));
     }
     function peintFiltres() {
@@ -374,11 +374,21 @@ const symboles = (() => {
       if (l.length) suite(garde ? Math.max(LOTS, Math.ceil((L.scrollTop + L.clientHeight) / 78) * 12) : LOTS); else L.innerHTML = `<div class="sy-rien">${rien()}</div>`;
       peintPied();
     }
+    const enBas = () => L.scrollHeight - L.scrollTop - L.clientHeight < 500;
+    const delai = q => { const s = Math.max(1, Math.ceil((q - Date.now()) / 1000)); return s < 100 ? s + (s > 1 ? " secondes" : " seconde") : Math.ceil(s / 60) + " minutes"; };
+    function compte(e) {               // le temps qui reste se lit à l'écran, tant que la banque fait attendre
+      clearTimeout(rebours); if (fini || ligne[lieu] !== e || !(e.quand || e.jusque)) return;
+      const r = !l.length && L.querySelector(".sy-rien"); const encore = Math.max(e.quand || 0, e.jusque || 0) > Date.now(); if (r && !(encore && r.contains(R.getRootNode().activeElement))) { const h = rien(); if (r.innerHTML !== h) r.innerHTML = h; }
+      if (l.length) peintPied(); if (encore) rebours = setTimeout(compte, 1000, e); else if (l.length && enBas()) encorePage();
+    }
     function rien() {
       const e = lieu !== "appli" && ligne[lieu];
       if (lieu !== "appli") {
         if (!mots) return `<p>Écrire un mot en haut : ${lieu === "iconify" ? "Iconify réunit près de 300 collections de symboles libres" : "Wikimedia Commons garde plus de cinq millions de dessins vectoriels"}.</p>`;
-        if (!e || e.etat === "cherche") return "<p>Recherche…</p>";
+        if (e && e.quand > Date.now() && e.etat === "cherche") return `<p>${enLigne[lieu].nom} limite le nombre de recherches par minute.</p><p>Celle-ci part toute seule dans ${delai(e.quand)}.</p><p>En attendant, «&nbsp;Dans l'appli&nbsp;» et «&nbsp;Iconify&nbsp;» marchent.</p>`;
+        if (!e || e.etat === "cherche" || e.etat === "dort") return "<p>Recherche…</p>";
+        if (e.jusque > Date.now()) return `<p>${enLigne[lieu].nom} demande une pause : trop de recherches en peu de temps.</p><p>On pourra y chercher de nouveau dans ${delai(e.jusque)}. En attendant, «&nbsp;Dans l'appli&nbsp;» et «&nbsp;Iconify&nbsp;» marchent.</p><p><a href="https://commons.wikimedia.org/w/index.php?${esc(new URLSearchParams({ title: "Special:MediaSearch", type: "image", filemime: "svg", search: (e.mots || [])[0] || mots }))}" target="_blank" rel="noopener noreferrer">Voir cette recherche sur leur site</a></p>`;
+        if (e.jusque) return `<p>La pause de ${enLigne[lieu].nom} est finie.</p><button data-fait="encore">Chercher « ${esc(mots)} »</button>`;
         if (e.etat === "erreur") return `<p>${enLigne[lieu].nom} ne répond pas : ${navigator.onLine === false ? "il n'y a pas de connexion" : esc(e.erreur)}.</p><p>Les symboles rangés dans l'appli marchent sans connexion.</p><button data-fait="encore">Réessayer</button>`;
         return `<p>Rien pour « ${esc(mots)} » chez ${enLigne[lieu].nom}.</p>`;
       }
@@ -399,17 +409,18 @@ const symboles = (() => {
       manquent.forEach(id => paquet(id).then(() => neufs.forEach((x, k) => { if (x.i != null && B.cols[B.de[x.i]].id === id) met(x, k); }), () => { if (!fini) pied.textContent = "Une collection de symboles n'a pas pu se charger : fermer la fenêtre et réessayer."; }));
       const v = neufs.filter(x => x.banque === "iconify" && !x.corps && !x.rate); if (v.length) enLigne.iconify.dessins(v, stop && stop.signal).then(() => { neufs.forEach(met); peintPied(); }, () => {});
     }
-    L.addEventListener("scroll", () => { if (L.scrollHeight - L.scrollTop - L.clientHeight < 500) { if (montres < l.length) suite(); else encorePage(); } }, { passive: true });
+    L.addEventListener("scroll", () => { if (enBas()) { if (montres < l.length) suite(); else encorePage(); } }, { passive: true });
     async function encorePage() {      // Wikimedia Commons se lit page par page
-      const e = ligne.commons; if (lieu !== "commons" || !e || !e.suite || e.etat !== "ok") return;
-      e.etat = "suite"; try { const r = await enLigne.commons.cherche(e.mots, e.stop.signal, mots, gouts.libre, ++e.page), v = new Set(e.l.map(x => x.cle)); e.suite = enLigne.commons.suite; e.l.push(...r.filter(x => !v.has(x.cle))); } catch (x) { e.suite = false; }
-      e.etat = "ok"; if (lieu === "commons" && !fini) { l = contenu(); suite(); peintOu(); peintPied(); }
+      const e = ligne.commons; if (lieu !== "commons" || !e || !e.suite || e.etat !== "ok" || e.jusque > Date.now()) return;
+      e.etat = "suite"; e.jusque = 0; try { const r = await enLigne.commons.cherche(e.mots, e.stop.signal, mots, gouts.libre, e.page + 1, q => { e.quand = q; compte(e); }), v = new Set(e.l.map(x => x.cle)); e.suite = enLigne.commons.suite; e.page++; e.l.push(...r.filter(x => !v.has(x.cle))); } catch (x) { if (x.jusque) e.jusque = x.jusque; else e.suite = false; }
+      e.quand = 0; e.etat = "ok"; if (lieu === "commons" && !fini && ligne.commons === e) { l = contenu(); suite(); peintOu(); peintPied(); if (e.jusque) compte(e); }
     }
     function peintPied() {
       const s = [];
       if (lieu === "appli" && res.corrige && mots) s.push(`Compris : « ${esc(B.ecrits[res.corrige] || res.corrige)} »`);
       if (lieu === "appli" && res.partiel && mots) s.push("aucun symbole ne réunit tous ces mots : en voici qui en ont une partie");
       if (l.length) s.push(col ? `${nb_(l.length)} symboles de la collection ${esc(B.col[col].nom)}` : `${nb_(l.length)} symbole${l.length > 1 ? "s" : ""}`);
+      const e = lieu === "commons" && l.length && ligne.commons, q = e && Math.max(e.quand || 0, e.jusque || 0); if (q > Date.now()) s.push(`Wikimedia Commons limite les demandes : la suite dans ${delai(q)}`);
       s.push("Double-clic, ou glisser vers la page, pour poser");
       pied.innerHTML = s.join(" · ") + (col ? ` <button data-fait="sansCol">Quitter la collection</button>` : "");
     }
@@ -446,25 +457,32 @@ const symboles = (() => {
     /* ---------- chercher ---------- */
     async function cherche_(t, force) {
       t = t.trim(); if (t === mots && !force) return;
-      mots = t; if (t) col = ""; if (stop) stop.abort(); stop = new AbortController(); const moi = stop; Object.keys(ligne).forEach(k => delete ligne[k]);
+      mots = t; if (t) col = ""; if (stop) stop.abort(); clearTimeout(patiente); clearTimeout(rebours); enSuite = null; stop = new AbortController(); const moi = stop; Object.keys(ligne).forEach(k => delete ligne[k]);
       if (!B) return; res = t ? cherche(t) : { l: [] };
       if (!t) { toutPeint(); return; }
       ["iconify", "commons"].forEach(b => { ligne[b] = { etat: "cherche", l: [], page: 1, stop: moi }; });
       toutPeint();
-      let en = enAnglais(t); if (!en.length) { const e = navigator.onLine === false ? "" : await K.enAnglais(t).catch(() => ""); en = [e || nu(t)]; } if (moi !== stop || fini) return;
-      ["iconify", "commons"].forEach(async b => {
-        const e = ligne[b]; e.mots = en;
-        try { e.l = await enLigne[b].cherche(en, moi.signal, t, gouts.libre); e.suite = b === "commons" && enLigne.commons.suite; e.etat = "ok"; } catch (x) { if (x.arret || moi !== stop) return; e.etat = "erreur"; e.erreur = x.message; }
-        if (moi !== stop || fini) return;
-        peintOu(); if (lieu === b) peintListe();
-      });
+      enSuite = async () => {          // les banques en ligne, une fois le mot fini : elles comptent les demandes
+        let en = enAnglais(t); if (!en.length) { const e = navigator.onLine === false ? "" : await K.enAnglais(t).catch(() => ""); en = [e || nu(t)]; } if (moi !== stop || fini) return;
+        ligne.iconify.mots = ligne.commons.mots = en; enBanque("iconify");
+        if (lieu === "commons" || K.placeWiki() > 3) enBanque("commons"); else { ligne.commons.etat = "dort"; peintOu(); }      // presque plus de demandes pour cette minute : elles se gardent pour quand son onglet est ouvert
+      };
+      patiente = setTimeout(maintenant, force ? 0 : 600);
+    }
+    let enSuite = null, patiente = 0, rebours = 0;
+    function maintenant() { clearTimeout(patiente); const f = enSuite; enSuite = null; if (f && !fini) f(); }
+    async function enBanque(b) {
+      const e = ligne[b], moi = e.stop; e.etat = "cherche";
+      try { e.l = await enLigne[b].cherche(e.mots, moi.signal, mots, gouts.libre, 1, q => { e.quand = q; compte(e); }); e.suite = b === "commons" && enLigne.commons.suite; e.etat = "ok"; } catch (x) { if (x.arret || moi !== stop) return; e.etat = "erreur"; e.erreur = x.message; e.jusque = x.jusque; }
+      if (moi !== stop || fini) return;
+      e.quand = 0; peintOu(); if (lieu === b) { peintListe(); compte(e); }
     }
     saisie.addEventListener("input", () => { clearTimeout(attente); attente = setTimeout(() => cherche_(saisie.value), saisie.value.trim() ? 220 : 0); });
     /* ---------- les gestes ---------- */
     W.addEventListener("click", ev => {
       const b = ev.target.closest("button"); if (!b) return; const s = b.dataset;
       if (s.n != null) choisitTuile(l[+s.n], b);
-      else if (s.ou) { lieu = s.ou; toutPeint(); }
+      else if (s.ou) { lieu = s.ou; toutPeint(); maintenant(); const e = ligne[lieu]; if (e && e.etat === "dort") { enBanque(lieu); peintOu(); } else if (e) compte(e); }
       else if (s.sorte != null) { gouts.sorte = s.sorte; noteGouts(); peintOu(); peintFiltres(); peintListe(); }
       else if (s.fam) { gouts.fam = s.fam; noteGouts(); col = ""; lieu = "appli"; saisie.value = ""; cherche_(""); toutPeint(); }
       else if (s.fait) FAITS[s.fait](b);
@@ -472,7 +490,7 @@ const symboles = (() => {
     W.addEventListener("change", ev => { if (!("libre" in ev.target.dataset)) return; gouts.libre = ev.target.checked; noteGouts(); if (mots) cherche_(mots, true); else { peintOu(); peintListe(); } });
     L.addEventListener("dblclick", ev => { const b = ev.target.closest("[data-n]"); if (b) agit(l[+b.dataset.n], choisiPour ? remplace : pose); });
     W.addEventListener("keydown", ev => {
-      if (ev.target === saisie) { if (ev.key === "Enter" || ev.key === "ArrowDown") { ev.preventDefault(); clearTimeout(attente); cherche_(saisie.value); const b = L.querySelector("[data-n]"); if (b) choisitTuile(l[0], b); } return; }
+      if (ev.target === saisie) { if (ev.key === "Enter" || ev.key === "ArrowDown") { ev.preventDefault(); clearTimeout(attente); cherche_(saisie.value); maintenant(); const b = L.querySelector("[data-n]"); if (b) choisitTuile(l[0], b); } return; }
       const b = ev.target.closest(".sy-t"); if (!b && ev.target !== L) return;
       if (ev.key === "Enter") { ev.preventDefault(); agit(choisi, choisiPour ? remplace : pose); return; }
       const t = [...L.querySelectorAll("[data-n]")], i = t.indexOf(b), n = t.length ? Math.max(1, t.filter(x => x.offsetTop === t[0].offsetTop).length) : 1, v = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[ev.key]; if (!v) return;
@@ -486,7 +504,7 @@ const symboles = (() => {
     });
     L.addEventListener("dragend", () => setTimeout(() => { porte = null; }, 300));      // le lâcher sur la page arrive d'abord
     const taille = new ResizeObserver(() => W.classList.toggle("etroit", W.clientWidth < 690)); taille.observe(W);
-    R.addEventListener("atelier-ferme", () => { fini = true; taille.disconnect(); if (stop) stop.abort(); ici = null; });
+    R.addEventListener("atelier-ferme", () => { fini = true; taille.disconnect(); clearTimeout(patiente); clearTimeout(rebours); if (stop) stop.abort(); ici = null; });
     let choisiPour = false;            // ouverte par « Changer de symbole… » : le double-clic remplace celui de la page
     L.innerHTML = `<div class="sy-rien"><p>Les symboles arrivent…</p></div>`; peintFiltres(); peintFamilles(); peintFiche();
     const pret = base().then(() => { if (fini) return; if (!FAMILLES.some(f => f[0] === gouts.fam) && !/^(recents|favoris)$/.test(gouts.fam)) gouts.fam = "cirque"; const t = saisie.value.trim() || mots; mots = ""; if (t) cherche_(t, true); else toutPeint(); }, e => { L.innerHTML = `<div class="sy-rien"><p>Les symboles de l'appli n'ont pas pu se charger (${esc(e.message)}).</p></div>`; });
