@@ -896,6 +896,20 @@ range();
     tuiles()[0].click(); await suppose(60); X('[data-f="choisit"]').click();
     await attends(() => choix27, "l'adresse de la vidéo choisie");
     verifie(/^\.\.\/videos\/.+\.(mp4|m4v|mov|webm)$/.test(choix27) && !document.querySelector(".xp-voile") && !X().classList.contains("choisir"), "le choix rend l'adresse, puis la fenêtre redevient l'explorateur");
+    // l'aperçu de la fiche se manie comme une vignette : double-clic et barre d'espace l'ouvrent en grand
+    const prend27 = async s => { xpOuvre.instance().va(s); await attends(() => tuiles().length && tuiles().every(t => (xpMedias.media(t.dataset.cl.slice(2)) || {}).sorte === s), "les fichiers de la sorte « " + s + " »"); tuiles()[0].click(); await attends(() => X(".xp-fiche .xp-grand"), "l'aperçu, dans la fiche"); };
+    const touche27 = (e, k) => { e.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); return grand27(); }, clic27 = (e, t, n) => { e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, detail: n, view: window })); return grand27(); };
+    const grand27 = () => (document.querySelector(".xp .xp-scene video, .xp .xp-scene iframe") || { tagName: X(".xp-vis") ? "RIEN" : "-" }).tagName, sous27 = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };
+    await prend27("video"); const v27 = X(".xp-fiche video"), suite27 = [clic27(v27, "click", 1)], main27 = document.activeElement === X(".xp-liste");
+    suite27.push(touche27(document.activeElement, " "), touche27(X(), " "), touche27(v27, " "), touche27(X(), "Escape"), clic27(v27, "dblclick", 2), touche27(X(), "Escape"));
+    X(".xp-agrandir").click(); suite27.push(grand27(), touche27(X(), "Escape"));
+    verifie(main27 && suite27.join(" ") === "- VIDEO - VIDEO - VIDEO - VIDEO -", "sur l'aperçu d'une vidéo, la barre d'espace, un double-clic et son bouton l'ouvrent en grand (" + suite27.join(" ") + ")");
+    fen27.style.width = "557px"; await attends(() => X().classList.contains("etroit"), "la fenêtre étroite, une vidéo choisie");
+    verifie(sous27(X(".xp-agrandir")).closest(".xp-agrandir") && sous27(X('[data-f="refermeFiche"]')).closest('[data-f="refermeFiche"]'), "dans une fenêtre étroite, ce bouton et la croix de la fiche ne se cachent pas");
+    fen27.style.width = large27; await attends(() => !X().classList.contains("etroit"), "la fenêtre large, une vidéo choisie");
+    await prend27("doc"); X(".xp-fiche .xp-grand").click(); const pdf27 = [grand27()], cadre27 = X(".xp-scene iframe"); clic27(X(".xp-scene"), "click", 2); pdf27.push(grand27(), cadre27 && sous27(cadre27) !== cadre27); await suppose(1000); pdf27.push(cadre27 && sous27(cadre27) === cadre27, touche27(X(), "Escape"));
+    verifie(pdf27.join() === "IFRAME,IFRAME,true,true,-", "un pdf s'ouvre en grand, le second clic d'un double-clic ne lui donne pas le clavier, Échap le referme (" + pdf27 + ")");
+    xpOuvre.instance().va("tous"); await attends(() => tuiles().length > 60, "tous les fichiers");
     // importer : une grande photo, une image à trous, une vidéo, un fichier refusé
     jeton = "essai";
     const dessine = async (w, h, type, trous) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#9781ff"; g.fillRect(trous ? w / 4 : 0, 0, w / 2, h); if (!trous) { g.fillStyle = "#0b0a10"; g.fillRect(w / 2, 0, w / 2, h); } return new Promise(f => c.toBlob(f, type, 0.9)); };
