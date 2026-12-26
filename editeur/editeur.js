@@ -402,10 +402,21 @@ function boite(p, classe, nom, marge) {
   calque.appendChild(b);
   return b;
 }
+function peintGuides() {             // ce qui accompagne un geste : les traits d'alignement, l'étiquette de mesure
+  guides.forEach(l => {               // les repères aimantés : traits, et écarts égaux
+    const t = document.createElement("div"), u = l.x != null ? versScene(l.x, l.a) : versScene(l.a, l.y), v = l.x != null ? versScene(l.x, l.b) : versScene(l.b, l.y);
+    t.className = "guide" + (l.ecart ? " ecart" : "");
+    t.style.cssText = l.x != null ? `left:${u.x}px;top:${u.y}px;height:${v.y - u.y}px;width:0` : `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:0`;
+    if (l.ecart) t.innerHTML = `<b>${l.ecart}</b>`;
+    calque.appendChild(t);
+  });
+  if (bulle) { const t = document.createElement("div"); t.className = "bulle"; t.textContent = bulle.t; t.style.cssText = `left:${bulle.x + 14}px;top:${bulle.y + 16}px`; calque.appendChild(t); }
+}
 const POIGNEES = [["nw", -1, -1], ["n", 0, -1], ["ne", 1, -1], ["e", 1, 0], ["se", 1, 1], ["s", 0, 1], ["sw", -1, 1], ["w", -1, 0]];
 function calqueAJour() {              // redessine le cadre de sélection quand quelque chose a bougé
   if (!doc || mode !== "edit") { if (rec) finRec(true); if (signature || calque.firstChild) { calque.textContent = ""; signature = ""; } return; }
   if (rec) { recadreAJour(); return; }      // une image se recadre : ses poignées à elle (recadrer.js)
+  if (outil === "decouper" && decoupeAJour()) return;      // le contour de l'objet choisi, avec ses points (decouper.js)
   const e = sel && trouve(sel), a = ajout(), g = geo();
   const ps = survol && survol !== e && survol.isConnected && !(depart && depart.bouge) ? repere(survol) : null, p = e ? repere(e) : null;
   const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
@@ -416,18 +427,11 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   signature = sig; calque.textContent = "";
   if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
   autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
-  guides.forEach(l => {               // les repères aimantés : traits, et écarts égaux
-    const t = document.createElement("div"), u = l.x != null ? versScene(l.x, l.a) : versScene(l.a, l.y), v = l.x != null ? versScene(l.x, l.b) : versScene(l.b, l.y);
-    t.className = "guide" + (l.ecart ? " ecart" : "");
-    t.style.cssText = l.x != null ? `left:${u.x}px;top:${u.y}px;height:${v.y - u.y}px;width:0` : `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:0`;
-    if (l.ecart) t.innerHTML = `<b>${l.ecart}</b>`;
-    calque.appendChild(t);
-  });
+  peintGuides();
   if (cadreSel) {
     const u = versScene(Math.min(cadreSel.x0, cadreSel.x1), Math.min(cadreSel.y0, cadreSel.y1)), v = versScene(Math.max(cadreSel.x0, cadreSel.x1), Math.max(cadreSel.y0, cadreSel.y1)), t = document.createElement("div");
     t.className = "lasso"; t.style.cssText = `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:${v.y - u.y}px`; calque.appendChild(t);
   }
-  if (bulle) { const t = document.createElement("div"); t.className = "bulle"; t.textContent = bulle.t; t.style.cssText = `left:${bulle.x + 14}px;top:${bulle.y + 16}px`; calque.appendChild(t); }
   if (!p || p.rien) return;
   const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || survolMontre === sel) return;      // l'état survolé se regarde : ses poignées reviennent avec l'état ordinaire
@@ -745,7 +749,7 @@ function finTexte() {                  // ce qui était en cours sur la page se 
       for (let i = 0; i < p.length - 1 && o; i++) o = o[p[i]];
       if (o) o[p[p.length - 1]] = propre(e.innerHTML);
       a.__mepHtml = null;
-    } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); }
+    } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); if (texteFini(x)) return; }
   }
   else {
     const s = selecteur(e); sel = s; sels = [s]; const it = item(true);
@@ -866,7 +870,7 @@ function finCadre(d) {                // le cadre de sélection prend tous les o
   });
   sels = pris; sel = pris[pris.length - 1] || null; cote = "haut"; peint();
 }
-window.addEventListener("mouseup", lache);
+window.addEventListener("mouseup", () => { outilLache(); lache(); });
 function brancheCadre() {
   let d = null;
   try { d = frame.contentDocument; } catch (e) {}
@@ -895,9 +899,10 @@ function brancheCadre() {
     + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + CSS_EDITION_SEP                   // les séparateurs se cliquent là où ils sont peints (separateurs.js)
     + CSS_EDITION_LIGNE                 // les lignes, le long de leur tracé (lignes.js)
-    + CSS_EDITION_FEN;                  // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
+    + CSS_EDITION_FEN                   // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
+    + CSS_EDITION_OUTILS;               // la souris de chaque outil (outils.js)
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
-  doc.documentElement.classList.toggle("mep-edit", mode === "edit");
+  doc.documentElement.classList.toggle("mep-edit", mode === "edit"); peintOutils();
   doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
   if (coquePage(page)) doc.querySelectorAll('nav [aria-current="page"]').forEach(a => { if (!a.closest("mep-a")) a.removeAttribute("aria-current"); });      // la page de départ d'une copie est la page copiée : son menu ne dit pas « vous êtes ici »
@@ -911,6 +916,7 @@ function brancheCadre() {
     fermeMenu();
     if (mode !== "edit" || e.button) return;
     if (enTexte && enTexte.contains(e.target)) return;
+    if (outilPresse(e)) return;        // un autre outil que « Libre » est en main (outils.js)
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
     let t = cible(e);
@@ -932,12 +938,12 @@ function brancheCadre() {
     depart = Object.assign(ici, { cible: courant || t, deja: !!courant, sous });
   }, true);
   doc.addEventListener("mousemove", e => {
-    if (mode !== "edit") return;
+    if (mode !== "edit" || outilBouge(e)) return;
     if (!depart) { survol = cible(e); if (survol === doc.body || survol === doc.documentElement) survol = null; viseLigne(e); return; }
     futur = null;
     glisse(e);
   }, true);
-  doc.addEventListener("mouseup", lache, true);
+  doc.addEventListener("mouseup", () => { outilLache(); lache(); }, true);
   doc.addEventListener("mouseleave", () => { survol = null; futur = null; });
   doc.addEventListener("click", e => {
     if (mode === "edit") {
@@ -949,7 +955,7 @@ function brancheCadre() {
     const a = e.target.closest ? e.target.closest("a[href]") : null;   // en promenade, un lien vers l'extérieur s'ouvre à part
     if (a && /^https?:$/.test(a.protocol) && (a.origin !== win.location.origin || a.target === "_blank")) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); }
   }, true);
-  doc.addEventListener("dblclick", e => { if (mode !== "edit") return; e.preventDefault(); const t = cible(e); if (verrou(selecteur(t)) || retireSous(e)) return;
+  doc.addEventListener("dblclick", e => { if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return; e.preventDefault(); if (outil !== "libre") return; const t = cible(e); if (verrou(selecteur(t)) || retireSous(e)) return;
     const vise = e.target.nodeType === 1 ? e.target : e.target.parentElement; choisit(t, false, true);
     if (!vise.closest("[data-e]")) { const q = viseImage(t, vise); if (q ? recadre(sel, q.i, q.vue) : recadrable(sel) && recadre(sel)) return; }      // une image : on la recadre (recadrer.js)
     texte(t, vise); }, true);
@@ -961,7 +967,7 @@ function brancheCadre() {
     menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
-  doc.addEventListener("keydown", touche, true);
+  doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
   peint();
 }
@@ -1004,6 +1010,7 @@ function touche(e) {
   if (cmd && k === "0") return fait(() => zoome(0));
   if (!cmd && !e.altKey && e.shiftKey && k === "r") return fait(() => basculeRegles("on"));
   if (!cmd && !e.altKey && e.shiftKey && k === "g") return fait(() => basculeRegles("grille"));
+  if (toucheOutil(e, k, cmd)) return;      // les lettres des outils, la barre d'espace, les points d'une découpe (outils.js)
   if (mode !== "edit" || !doc) return;
   if (!cmd && !e.altKey && !e.shiftKey && k === "s") return fait(() => passeSurvol(!enSurvol));      // Normal / Survol (survol.js)
   if (jalonSel && !sel && toucheJalon(e)) { e.preventDefault(); return; }      // un repère posé est choisi : Suppr le retire, les flèches le déplacent, Échap le lâche
@@ -1035,7 +1042,7 @@ function touche(e) {
   });
   else if (e.key === "Backspace" || e.key === "Delete") fait(supprimer);
 }
-window.addEventListener("keydown", touche);
+window.addEventListener("keydown", touche); window.addEventListener("keyup", e => relache(e)); window.addEventListener("blur", () => relache());
 window.addEventListener("resize", taille);
 function pressePapier(n, e) {         // Copier, Couper, Coller venus des menus de l'appli ou du navigateur
   if (mode !== "edit" || enTexte || dansChamp(e) || !doc) return;
@@ -1116,7 +1123,7 @@ function collerStyle() {
     const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
     ["html", "src", "href", "alt", "bulle", "cible"].forEach(k => delete c[k]);
     Object.assign(it.c, c);
-    ["fs", "lh", "rot", "pad", "forme", "bords"].forEach(k => { if (g[k] != null) it[appareil][k] = copie({ v: g[k] }).v; });
+    ["fs", "lh", "rot", "pad", "forme", "tr", "bords"].forEach(k => { if (g[k] != null) it[appareil][k] = copie({ v: g[k] }).v; });
   });
   rendu(); valide(); peint();
 }
@@ -1429,10 +1436,11 @@ const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36)
 const largePage = () => doc.documentElement.getBoundingClientRect().width || doc.documentElement.clientWidth;      // la largeur où la page se met en page : sans la barre de défilement, ni la gouttière qu'un gabarit lui réserve (scrollbar-gutter)
 function ajoute(type, data, w, h, plus) {
   plus = plus || {};
-  let hote = section(h);
+  const ici = plus.ici;                 // l'outil « Texte » : { t, x, y }, là où on a cliqué dans la page (son élément, sa place à l'écran)
+  let hote = ici ? sectionDe(ici.t) : section(h);
   if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
   const r = hote.getBoundingClientRect(), id = nouvelId(), s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300), hp = Math.round(h * petit / w);
-  const milieu = (l, ici) => Math.round((ici ? largePage() / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
+  const milieu = (l, moi) => Math.round((moi ? largePage() / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
   const vu = (Math.max(r.top, 0) + Math.min(r.bottom, win.innerHeight)) / 2;      // le milieu de ce qu'on voit de la section (le milieu de l'écran, si elle le couvre)
   let y = Math.round(Math.min(Math.max(vu - r.top - h / 2, 0), Math.max(0, r.height - h)));
   const a = { id, dans: selecteur(hote), type, data };
@@ -1441,7 +1449,8 @@ function ajoute(type, data, w, h, plus) {
   const moi = appareil === "d" ? grand : mobile, gauche = r.width / 2 + moi.x, decor = /^(forme|ligne|separateur)$/;
   const voisins = [...(fenBoite() || doc).querySelectorAll("mep-a")].filter(n => (decor.test(type) || !decor.test(n.getAttribute("data-type"))) && win.getComputedStyle(n).position !== "fixed")      // tous les objets ajoutés, ceux qui peuvent dépasser compris ;
     .map(n => n.getBoundingClientRect()).filter(b => b.width && b.height);      // une bande ou une ligne ne gêne que ses pareilles : un texte se pose volontiers dessus
-  for (let yy = y, tour = 0; tour < 20; tour++) {      // la place est prise par un autre objet ajouté : le nouveau arrive dessous, tant que la section a de la place
+  if (ici) { grand.y = mobile.y = y = Math.round(ici.y - r.top); moi.x = Math.round(ici.x - r.left - r.width / 2); }
+  else for (let yy = y, tour = 0; tour < 20; tour++) {      // la place est prise par un autre objet ajouté : le nouveau arrive dessous, tant que la section a de la place
     const gene = voisins.find(b => b.top - r.top < yy + moi.h && b.bottom - r.top > yy && b.left - r.left < gauche + moi.w && b.right - r.left > gauche);
     if (!gene) { grand.y = mobile.y = y = yy; break; }
     yy = Math.round(gene.bottom - r.top + 14);
@@ -1567,6 +1576,12 @@ function listes() {
   peintPages(); peintSite();            // les fenêtres « Pages » et « Réglages du site », si elles sont ouvertes, montrent la même chose
 }
 function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
+function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
+  finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
+  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+  peint();
+  if (v === "edit") setTimeout(accrocheAnciens, 300);
+}
 async function demarre() {
   try {
     site = await (await fetch("site.json", { cache: "no-store" })).json();
@@ -1584,12 +1599,7 @@ async function demarre() {
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
   boutons("#appareil", v => { finTexte(); jalonSel = null; appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
-  boutons("#mode", v => {
-    finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
-    if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
-    peint();
-    if (v === "edit") setTimeout(accrocheAnciens, 300);
-  });
+  monteOutils();
   boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };

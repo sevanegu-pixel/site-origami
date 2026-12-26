@@ -1,6 +1,10 @@
 // Essai de l'éditeur dans l'appli Mac (donc dans WebKit, le moteur de Safari).
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
+const faits = [];
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (400 secondes) sans rien savoir.
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 360000))]);
+async function essai() {
 const attends = (ok, quoi) => new Promise((oui, non) => {
   const debut = Date.now();
   (function voir() {
@@ -9,7 +13,6 @@ const attends = (ok, quoi) => new Promise((oui, non) => {
     if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
   })();
 });
-const faits = [];
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -1515,33 +1518,68 @@ range();
   } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
 }
-// 58. le mode « Survol » : le bouton de la barre, tout le volet règle la version survolée, les points, ce qui est grisé, le retour en Normal
+// 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
-  choisit(null); const P58 = JSON.stringify(P), n58 = pile.length, cs58 = () => win.getComputedStyle(trouve(sel)), dort58 = ms => new Promise(f => setTimeout(f, ms));
-  const met58 = (k, v) => { const i = panneau.querySelector(`input[data-k="${k}"]:not([type=range])`); i.value = v; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t))); };
+  choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
+  const touche58 = (k, type) => document.body.dispatchEvent(new KeyboardEvent(type || "keydown", { key: k, bubbles: true, cancelable: true })), enMain58 = () => document.querySelector("#mode .on").dataset.v;
+  const appli58 = (t, x, y, c, plus) => (c || window).dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }, plus || {})));
+  const la58 = p => { const o = scene.getBoundingClientRect(), z = vueForme(trouve(sel)).vers(p); return [o.left + z[0], o.top + z[1]]; }, forme58 = () => formeDepart(sel), clip58 = () => win.getComputedStyle(trouve(sel)).clipPath;
+  const glisse58 = async (sur, a, b, plus) => { appli58("mousedown", a[0], a[1], sur, plus); if (b) { appli58("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli58("mousemove", b[0], b[1], null, plus); } appli58("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort58(60); };
+  const points58 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
+  try {
+    const lettres58 = ["t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
+    verifie(lettres58 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres58 + ")");
+    const image58 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image58, "center"); await dort58(120);
+    touche58("c"); const r58 = image58.getBoundingClientRect(), x58 = r58.left + r58.width / 2, y58 = r58.top + r58.height / 2, sur58 = doc.elementFromPoint(x58, y58); souris("mousedown", x58, y58, sur58, { detail: 1 }); souris("mouseup", x58, y58, sur58, { detail: 1 }); await dort58(80);
+    verifie(!!sel && points58().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P58, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points58().length, outil, sel, refusForme()].join(" ; ") + ")");
+    const p58 = la58([0, 0]); await glisse58(points58()[0], p58, [p58[0] + 40, p58[1] + 30], { metaKey: true });
+    const v58 = la58(forme58().p[0]); verifie(Math.hypot(v58[0] - p58[0] - 40, v58[1] - p58[1] - 30) < 2 && /^polygon/.test(clip58()) && JSON.stringify(P.el[sel].m.tr) === JSON.stringify(P.el[sel].d.tr), "un point suit la souris, la découpe aussi, et le téléphone suit l'ordinateur");
+    const c58 = la58([50, 100]); await glisse58(document.querySelectorAll("#calque .cote")[2], c58);
+    verifie(forme58().p.length === 5 && points58().length === 5, "un clic sur le contour pose un point"); document.querySelector('#dec-barre [data-dt="c"]').click(); await dort58(60);
+    verifie(forme58().p[3][2] === "c" && document.querySelectorAll("#calque .tige").length === 2, "ce point devient une courbe, avec ses deux tiges");
+    const b58 = forme58().p[3], u58 = la58([b58[0], b58[1]]); await glisse58(points58()[3], u58); await glisse58(points58()[3], u58, null, { detail: 2 }); verifie(forme58().p.length === 4, "un double-clic sur le point le retire");
+    document.querySelector('#dec-barre [data-d="formes"]').click(); document.querySelector('#dec-barre [data-df="ellipse"]').click(); await dort58(60);
+    verifie(forme58().p.length === 4 && forme58().p.every(p => p[2] === "c") && clip58().split(",").length > 30, "partir d'une forme : un ovale, en quatre courbes (" + clip58().split(",").length + " points à l'écran)");
+    document.querySelector('#dec-barre [data-d="sans"]').click(); await dort58(60); verifie(clip58() === "none" && points58().length === 4, "« Retirer la découpe » rend l'image entière");
+    document.querySelector('#dec-barre [data-d="ok"]').click(); verifie(enMain58() === "edit" && !!sel && document.querySelector("#dec-barre").hidden, "« Terminé » revient à « Libre »");
+    choisit(null); const y0_58 = win.scrollY; touche58(" "); const main58 = enMain58(); souris("mousedown", 300, 400, doc.body); souris("mousemove", 300, 300, doc.body); await dort58(60); const y1_58 = win.scrollY; souris("mouseup", 300, 300, doc.body); touche58(" ", "keyup");
+    verifie(main58 === "main" && enMain58() === "edit" && Math.abs(y1_58 - y0_58 - 100) < 2, "la barre d'espace tenue : la main tire la page (" + (y1_58 - y0_58) + " px)");
+    win.scrollTo({ top: 0, behavior: "instant" }); await dort58(80); const nb58 = P.aj.length; let vide58 = null; for (let y = 90; y < win.innerHeight - 60 && !vide58; y += 17) for (let x = 40; x < win.innerWidth - 400 && !vide58; x += 37) { const e = doc.elementFromPoint(x, y); if (e && e.closest("main") && !texteDirect(e) && !MEDIA.test(e.tagName) && !e.closest("a,button,nav,mep-a,svg")) vide58 = [x, y, e]; }
+    touche58("t"); souris("mousedown", ...vide58); souris("mouseup", ...vide58); await dort58(80);
+    const neuf58 = P.aj.length === nb58 + 1 && !!enTexte, pose58 = trouve(sel).getBoundingClientRect(); if (enTexte) enTexte.innerHTML = "Bonjour"; finTexte();
+    verifie(neuf58 && Math.abs(pose58.left - vide58[0]) < 3 && P.aj[nb58].data.html === "Bonjour" && enMain58() === "edit", "« Texte » : un clic dans le vide pose un texte là, et une fois écrit on revient à « Libre »");
+    touche58("t"); souris("mousedown", ...vide58); souris("mouseup", ...vide58); finTexte(); touche58("v");
+    verifie(P.aj.length <= nb58 + 1, "un texte neuf laissé tel quel ne reste pas");
+  } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P58 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
+}
+// 60. le mode « Survol » : le bouton de la barre, tout le volet règle la version survolée, les points, ce qui est grisé, le retour en Normal
+{
+  choisit(null); const P60 = JSON.stringify(P), n60 = pile.length, cs60 = () => win.getComputedStyle(trouve(sel)), dort60 = ms => new Promise(f => setTimeout(f, ms));
+  const met60 = (k, v) => { const i = panneau.querySelector(`input[data-k="${k}"]:not([type=range])`); i.value = v; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t))); };
   try {
     ajoute("bouton", { html: "Essai du survol", href: "#" }, 300, 60, { c: { color: "#ffffff", bg: "#9781ff", sv: { bdc: "#ff0000", duree: 0 } } });
-    await dort58(150); const s58 = sel;
-    document.querySelector('#etat-survol [data-v="sv"]').click(); await dort58(900);
+    await dort60(150); const s60 = sel;
+    document.querySelector('#etat-survol [data-v="sv"]').click(); await dort60(900);
     verifie(enSurvol && document.body.classList.contains("en-survol") && survolMontre === sel && !!panneau.querySelector(".sv-bandeau"), "bouton « Survol » : le mode, l'objet montré survolé, le bandeau");
     verifie(lire("c.bd.c") === "#ff0000", "la couleur de bordure d'un survol d'avant se lit dans « Bordure »");
-    met58("c.color", "#00ff00"); met58("g.fs", 33); await dort58(100);
-    const c58 = P.el[sel].c;
-    verifie(c58.color === "#ffffff" && c58.sv.color === "#00ff00" && c58.sv.fs === 33 && !((P.el[sel].d || {}).fs), "couleur et taille réglées en Survol : dans c.sv, l'allure normale intacte");
-    verifie(cs58().color === "rgb(0, 255, 0)" && cs58().fontSize === "33px", "la page montre la version survolée (" + cs58().color + ", " + cs58().fontSize + ")");
-    const pt58 = panneau.querySelector('[data-k="c.color"]').closest(".rang").querySelector(".sv-pt");
-    verifie(pt58 && !pt58.hidden, "un point sur la couleur réglée au survol");
-    const pl58 = panneau.querySelector('.grp[data-g="place"]'); verifie(!pl58 || pl58.inert, "« Place et taille » ne change pas au survol");
-    pt58.click(); await dort58(100);
-    verifie(P.el[sel].c.sv.color == null && cs58().color === "rgb(255, 255, 255)", "clic sur le point : la couleur de survol annulée");
-    const css58 = compile(P.el, P.aj, P.ord, P.sec).css;
-    verifie(/:hover\{[^}]*font-size:33px/.test(css58) && /:hover\{[^}]*border-color:#ff0000/.test(css58), "la page fabriquée : taille et bordure au survol");
-    choisit(null); choisit(trouve(s58)); verifie(enSurvol && survolMontre === sel, "choisi de nouveau : toujours montré survolé");
-    passeSurvol(false); await dort58(700);
-    verifie(!enSurvol && !survolMontre && cs58().fontSize !== "33px", "retour en Normal : l'allure normale");
+    met60("c.color", "#00ff00"); met60("g.fs", 33); await dort60(100);
+    const c60 = P.el[sel].c;
+    verifie(c60.color === "#ffffff" && c60.sv.color === "#00ff00" && c60.sv.fs === 33 && !((P.el[sel].d || {}).fs), "couleur et taille réglées en Survol : dans c.sv, l'allure normale intacte");
+    verifie(cs60().color === "rgb(0, 255, 0)" && cs60().fontSize === "33px", "la page montre la version survolée (" + cs60().color + ", " + cs60().fontSize + ")");
+    const pt60 = panneau.querySelector('[data-k="c.color"]').closest(".rang").querySelector(".sv-pt");
+    verifie(pt60 && !pt60.hidden, "un point sur la couleur réglée au survol");
+    const pl60 = panneau.querySelector('.grp[data-g="place"]'); verifie(!pl60 || pl60.inert, "« Place et taille » ne change pas au survol");
+    pt60.click(); await dort60(100);
+    verifie(P.el[sel].c.sv.color == null && cs60().color === "rgb(255, 255, 255)", "clic sur le point : la couleur de survol annulée");
+    const css60 = compile(P.el, P.aj, P.ord, P.sec).css;
+    verifie(/:hover\{[^}]*font-size:33px/.test(css60) && /:hover\{[^}]*border-color:#ff0000/.test(css60), "la page fabriquée : taille et bordure au survol");
+    choisit(null); choisit(trouve(s60)); verifie(enSurvol && survolMontre === sel, "choisi de nouveau : toujours montré survolé");
+    passeSurvol(false); await dort60(700);
+    verifie(!enSurvol && !survolMontre && cs60().fontSize !== "33px", "retour en Normal : l'allure normale");
     bilan.survol = "mode complet";
-  } finally { passeSurvol(false); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); peint(); }
-  verifie(JSON.stringify(P) === P58, "mode Survol : tout annulé, la page est comme avant");
+  } finally { passeSurvol(false); choisit(null); while (pile.length > n60) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P60, "mode Survol : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
@@ -1550,3 +1588,4 @@ verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.jo
 bilan.verifications = faits.length;
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
+}
