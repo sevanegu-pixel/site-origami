@@ -99,7 +99,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
-  $("#mep-css", doc).textContent = site.css + out.css;
+  { const f = $("#mep-css", doc), css = site.css + out.css; if (f.textContent !== css) f.textContent = css; }      // réécrite pour rien, la feuille ferait relire à WebKit les grandes photos de fond à chaque mouvement d'un curseur
   poseFiltres(doc, out.filtres);      // la chaîne des retouches : ses filtres SVG (textures.js)
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
     if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
