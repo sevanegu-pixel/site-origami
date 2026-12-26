@@ -57,6 +57,12 @@ const { atelierOuvre, atelierMontage } = (() => {
         if (!a.querySelector("b") || !a.querySelector("button") !== !arret) { a.classList.add("dessus"); a.innerHTML = `<p></p><i><b></b></i>${arret ? `<button>Arrêter</button>` : ""}`; }      // ensuite, seuls le mot et la barre changent : refait à chaque image, le bouton ne se laisserait pas cliquer
         a.querySelector("p").textContent = t; const i = a.querySelector("i"); i.className = part == null ? "" : "part"; i.firstElementChild.style.width = Math.round((part || 0) * 100) + "%"; if (arret) a.querySelector("button").onclick = arret;
       },
+      async meurt() {                 // le programme s'est arrêté net (mémoire pleine, défaut) : il ne répondra plus
+        if (S.mort || S.fini) return; S.mort = true; if (!S.ouvert) return;      // en démarrant, c'est « charge » qui le dit
+        S.attente(""); const v = q(".at-dial"); if (v) v.remove();
+        const { r } = await question(S, { titre: `${P.nom} s'est arrêté`, corps: `<p>${genre === "retouche" ? "Ce qui n'était pas encore enregistré est perdu. L'original, lui, n'a pas bougé." : "Ce qui n'était pas encore gardé est perdu. Les vidéos d'origine, elles, n'ont pas bougé."}</p>`, boutons: [["", "Fermer"], ["rouvre", "Rouvrir", "fort"]] });
+        const suite = S.reprise ? S.reprise() : [sources]; S.ferme(); if (r) atelierOuvre(genre, ...suite);
+      },
       async demandeFerme() {          // rend vrai si l'atelier s'est fermé
         if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
         if (S.change()) {
@@ -76,7 +82,7 @@ const { atelierOuvre, atelierMontage } = (() => {
     R0.addEventListener("atelier-ferme", () => S.ferme(), { once: true });
     ["keydown", "keyup", "keypress", "paste", "copy", "cut"].forEach(n => R.addEventListener(n, ev => ev.stopPropagation()));      // les raccourcis de la page n'entendent rien d'ici
     if (genre === "retouche") retouche(S); else montage(S, V);
-    try { await S.demarre(sources, repris); } catch (e) { if (!S.fini) rate(S, e, () => { S.ferme(); atelierOuvre(genre, sources, repris); }); }
+    try { await S.demarre(sources, repris); S.ouvert = true; if (S.mort) { S.mort = false; S.meurt(); } } catch (e) { if (!S.fini) rate(S, e, () => { S.ferme(); atelierOuvre(genre, sources, repris); }); }
     return S;
   }
   function rate(S, e, refait) {
@@ -89,7 +95,7 @@ const { atelierOuvre, atelierMontage } = (() => {
       S.cadre.src = new URL(`ateliers/${S.prog.dossier}/atelier.html${page}`, location.href).href;
       guet = setInterval(() => {
         if (S.fini) { clearInterval(guet); return; }
-        let p = ""; try { p = pret(S.w()); } catch (e) { p = ""; }
+        let p = ""; try { p = S.mort ? "Il s'est arrêté en s'ouvrant. Ce Mac ne sait peut-être pas le dessiner : fermer d'autres applis, puis réessayer." : pret(S.w()); } catch (e) { p = ""; }
         if (p === true) { clearInterval(guet); ok(); } else if (typeof p === "string" && p) { clearInterval(guet); non(new Error(p)); }
         else if (Date.now() - t0 > 180000) { clearInterval(guet); non(new Error("Il met trop de temps à se charger : la connexion est peut-être coupée.")); }
       }, 120);
@@ -97,7 +103,8 @@ const { atelierOuvre, atelierMontage } = (() => {
   }
   function branche(S) {
     const w = S.w(); let d = null;
-    const note = ev => { if (ev.isTrusted) S.touche = Date.now(); };
+    const note = ev => { if (ev.isTrusted) S.touche = Date.now(); }, erreur = w.console.error;
+    w.console.error = function (...a) { if (/\bpanicked at\b/.test(a.join(" "))) S.meurt(); return erreur.apply(this, a); };      // le dernier mot d'un programme Rust qui s'arrête
     w.addEventListener("keydown", note, true); w.addEventListener("pointerdown", ev => { note(ev); d = ev.isTrusted ? [ev.clientX, ev.clientY] : null; }, true);
     w.addEventListener("pointermove", ev => { if (d && ev.buttons && Math.hypot(ev.clientX - d[0], ev.clientY - d[1]) > 4) { S.tire = Date.now(); d = null; } }, true);      // un vrai geste, tiré
     // Les raccourcis ⌘ du programme (⌘Z, ⌘A, ⌘0…) lui suffisent : sans cela, les menus de l'appli Mac les entendraient aussi et changeraient la page dessous.
@@ -174,7 +181,7 @@ const { atelierOuvre, atelierMontage } = (() => {
         const l = [], noms = copies(sources.map(s => s.nom));
         for (let i = 0; i < sources.length; i++) { const s = sources[i], f = await lisible(await s.lis()); let n = noms[i]; while (ouverts.has(n)) n = `${noms[i]} ${++neuf + 1}`; ouverts.set(n, s); l.push({ nom: `${n}.${M.extDe(f.name) || "png"}`, blob: f }); }
         aDonner = l; touche("o", "KeyO", cmd());
-        if (!(await espere(() => !aDonner, 6000))) { aDonner = null; throw new Error("PhotoCraft n'a pas ouvert l'image"); }
+        if (!(await espere(() => !aDonner || S.mort, 6000)) || S.mort) { aDonner = null; vivant(); throw new Error("PhotoCraft n'a pas ouvert l'image"); }
         await attends(400); S.touche = S.tire = 0;
         S.q(".at-garde").disabled = S.q(".at-ordi").disabled = false; S.dernier = noms[noms.length - 1];
       } catch (e) { S.dit("L'image ne s'ouvre pas : " + raison(e), 9000); } finally { S.attente(""); S.clavier(); }
@@ -182,13 +189,14 @@ const { atelierOuvre, atelierMontage } = (() => {
     const passent = async (vrai, n) => {      // attend, au plus, que n images de l'écran passent chez lui : il traite un raccourci à l'image suivante, et un gros calcul la fait durer
       const w = S.w(); for (let i = 0; i < n && !vrai(); i++) await new Promise(r => { w.requestAnimationFrame(r); setTimeout(r, 400); }); return vrai();
     };
+    const vivant = () => { if (S.mort) throw new Error("PhotoCraft s'est arrêté"); };
     async function rend() {           // l'image telle qu'elle est, en png. PhotoCraft n'exporte rien tant qu'un texte ou un recadrage attend sa validation : on le valide pour elle
       const prise = () => recus.length > 0; recus.length = 0; aPrendre = true;
       try {
         for (const valide of [null, cmd(), {}]) {
           if (valide) { touche("Enter", "Enter", valide); await passent(prise, 12); }
           if (!prise()) touche("F9", "F9", cmd({ altKey: true, shiftKey: true }));
-          if (await passent(prise, 40)) return recus.pop();
+          if (await passent(prise, 40)) return recus.pop(); vivant();
         }
       } finally { aPrendre = false; }
       throw new Error("PhotoCraft attend encore une validation : terminer le geste en cours (Entrée), puis réessayer");
@@ -236,7 +244,7 @@ const { atelierOuvre, atelierMontage } = (() => {
     S.annule = () => x("edit.undo").catch(() => {}); S.refait = () => x("edit.redo").catch(() => {});
 
     const film = async () => { try { return await x("sequence.inspect"); } catch (e) { return null; } }, morceaux = s => s.video.flatMap(t => t.items);
-    S.film = film;
+    S.film = film; S.reprise = () => garde ? [[], garde] : [premiere ? [...sources_.values()] : []];
     S.demarre = async (sources, repris) => {
       await charge(S, "?host=parent", () => pret);
       await Promise.all(INUTILES.map(panel => ui("ui.panel.close", { panel }))); await x("prefs.set", { key: "media.defaultMediaScaling", value: "setToFrameSize" }).catch(() => {});      // une vidéo d'une autre taille s'ajuste au cadre
@@ -320,7 +328,7 @@ const { atelierOuvre, atelierMontage } = (() => {
     }
     async function sors(s, o) {       // FilmCraft rend le film par tranches d'images, l'encodeur de l'ordinateur en fait un mp4 ; rend un Blob
       const { num, den } = s.settings.frame_rate, L = pair(s.settings.width * o.taille), H = pair(s.settings.height * o.taille), total = s.durationFrames, tranche = Math.max(24, Math.min(240, Math.round(64e6 / (0.45 * L * H)))), t0 = Date.now(), n0 = ++rang;
-      const arret = { oui: false }, stoppe = () => { if (arret.oui) throw Object.assign(new Error("arrêté"), { arrete: true }); }; let faites = 0, travail = null;
+      const arret = { oui: false }, stoppe = () => { if (S.mort) throw new Error("FilmCraft s'est arrêté"); if (arret.oui) throw Object.assign(new Error("arrêté"), { arrete: true }); }; let faites = 0, travail = null;
       const dis = part => { const e = (Date.now() - t0) / 1000, reste = part > 0.04 ? e / part - e : 0; S.attente(reste > 1 ? `La vidéo se fabrique… encore ${duree_(reste)}` : "La vidéo se fabrique…", part, () => { arret.oui = true; if (travail) x("jobs.cancel", { job: travail }).catch(() => {}); }); };
       const rends = async (args, nom, suivi) => {      // un export de FilmCraft : ses octets arrivent par message
         let octets = null; recus.set(nom, u => { octets = u; });

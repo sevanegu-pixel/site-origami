@@ -34,29 +34,6 @@ const ouEnEst = () => {
 };
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre").catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
-// DIAGNOSTIC (à retirer) : comment PhotoCraft et FilmCraft démarrent dans ce moteur, selon la façon de dessiner.
-{
-  const t0 = Date.now(), s = () => +((Date.now() - t0) / 1000).toFixed(1), dors = n => new Promise(f => setTimeout(f, n)), sorties = [];
-  const espion = (w, note) => {
-    if (!w || w.__espion || !/\/ateliers\//.test(w.location.href)) return; w.__espion = 1;
-    for (const n of ["info", "log", "warn", "error"]) { const o = w.console[n]; w.console[n] = function (...a) { const t = a.map(String).join(" ").replace(/\s*\n\s*/g, " / ").replace(/^\[[^\]]*\]\s*/, "").replace(/\/\S*\/(?=[\w.-]+\/src\/)/g, "").replace(/at \S*wasm[^/]*\/ ?/g, ""); if (!/event handlers installed|RequestPaintWhileHidden|slow frame|instantiateStreaming/.test(t)) note(n[0] + ":" + t.slice(0, n === "error" ? 330 : 110)); return o.apply(this, a); }; }
-    w.addEventListener("error", e => note("ERREUR " + e.message)); w.addEventListener("unhandledrejection", e => note("REJET " + ((e.reason && e.reason.message) || e.reason)));
-  };
-  const essaie = async (adresse, ms, pret) => {
-    const j = [], f = document.createElement("iframe"), a = Date.now(), note = m => { if (j.length < 7) j.push(((Date.now() - a) / 1000).toFixed(1) + " " + m); }; f.style.cssText = "position:fixed;left:0;top:0;width:900px;height:600px;z-index:99999;background:#222;border:0";
-    const g = setInterval(() => { try { espion(f.contentWindow, note); } catch (e) {} }, 3); f.src = adresse; document.body.appendChild(f); let vu = 0;
-    while (Date.now() - a < ms) { await dors(100); const c = f.contentDocument && f.contentDocument.querySelector("canvas"); if (c && c.width !== 300) { if (!vu) vu = Date.now(); if (Date.now() - vu > 2500) break; } }
-    let n = 0; const w = f.contentWindow, k = () => { n++; w.requestAnimationFrame(k); }; w.requestAnimationFrame(k); await dors(1000);
-    const c = w.document.querySelector("canvas"), st = w.document.querySelector("#photocraft_stopped"); clearInterval(g);
-    sorties.push(adresse.replace(/^.*ateliers\//, "").replace("/atelier.html", "") + " : " + (vu ? "toile a " + ((vu - a) / 1000).toFixed(1) + " s" : "pas de toile") + " " + (c ? c.width + "x" + c.height : "") + " rAF " + n + (st && !st.hidden ? " ARRETE" : "") + " [" + j.join(" ; ") + "]"); f.remove(); await dors(300);
-  };
-  let gl = "", ad = "";
-  try { const x = document.createElement("canvas").getContext("webgl2"), e = x && x.getExtension("WEBGL_debug_renderer_info"); gl = x ? String(x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER)) : "non"; } catch (e) { gl = String(e); }
-  try { const a = navigator.gpu && await Promise.race([navigator.gpu.requestAdapter(), dors(4000)]); ad = a ? [a.info && a.info.vendor, a.info && a.info.architecture, a.isFallbackAdapter, a.limits.maxTextureDimension2D, [...a.features].length].join(",") : String(a); if (a) { const d = await a.requestDevice(); ad += " appareil " + !!d; const c = document.createElement("canvas"), x = c.getContext("webgpu"); ad += " toile " + !!x + " " + navigator.gpu.getPreferredCanvasFormat(); if (d.destroy) d.destroy(); } } catch (e) { ad += " " + String(e); }
-  const base = new URL("ateliers/", location.href).href;
-  for (const [q, ms] of [["photocraft/atelier.html", 14000], ["photocraft/atelier.html?webgl", 14000], ["photocraft/atelier.html?cpu", 14000], ["filmcraft/atelier.html?host=parent", 22000]]) await essaie(base + q, ms).catch(e => sorties.push(q + " " + e));
-  return "diagnostic gl2 " + gl + " ; gpu " + ad + " ; " + sorties.slice(0, 2).join(" ## ") + "\nréussi, suite : " + sorties.slice(2).join(" ## ") + " ; t " + s();
-}
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
 const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > doc.documentElement.clientWidth + 0.5 && win.getComputedStyle(e).position !== "fixed"; })
