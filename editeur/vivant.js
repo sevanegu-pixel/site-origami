@@ -92,6 +92,7 @@ function mepVit(doc) {
     r.addEventListener("mouseenter", function () { dessus = true; });
     r.addEventListener("mouseleave", function () { dessus = false; });
     montre(borne(etat.i || 0, 0, dernier()), true);
+    r.__mwCale = function () { montre(borne(i, 0, dernier()), true); };
     var duree = parseFloat(r.getAttribute("data-auto")) || 0, pause = r.getAttribute("data-pause") !== "0";
     if (duree > 0 && n > 1) var h = win.setInterval(function () {
       if (!r.isConnected) { win.clearInterval(h); return; }

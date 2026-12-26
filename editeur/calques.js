@@ -223,7 +223,7 @@ function peintAjouter() {
     image: '<i class="pi" style="rotate:3deg;clip-path:polygon(0 8%,100% 0,100% 100%,0 90%)"></i>', imageDroite: '<i class="pi"></i>', imageRonde: '<i class="pi" style="border-radius:50%;width:34px"></i>',
     forme: '<i class="pf" style="width:70px;height:16px;rotate:-5deg;clip-path:polygon(0 20%,18% 0,40% 25%,62% 5%,82% 22%,100% 8%,100% 86%,80% 100%,55% 80%,30% 100%,10% 82%,0 96%)"></i>', rectangle: '<i class="pf" style="width:52px;height:34px"></i>', cadre: '<i class="pf" style="width:52px;height:34px;background:none;border:2px solid #9781ff"></i>' };
   const trait = (d, plus) => `<svg viewBox="0 0 100 40" width="70" height="28"><path d="${d}" fill="none" stroke="#9781ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" ${plus || ""}/></svg>`;
-  Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="3 9"'), ligneVerticale: trait("M50 3L50 37") });
+  Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="0.01 10"'), ligneTirets: trait("M4 20L96 20", 'stroke-dasharray="11 10"'), ligneVerticale: trait("M50 3L50 37") });
   mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
   Object.keys(SEPARATEURS).forEach(k => { mini["sep:" + k] = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="74" height="30" style="border-bottom:1.5px solid #9781ff">${traceSeparateur({ forme: k, bord: "b", couleur: "#9781ff" })}</svg>`; });      // les séparateurs : leur forme, posée sur un bord
   const groupes = [
@@ -233,7 +233,7 @@ function peintAjouter() {
     ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
     ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
     ["Images", [["image", "Penchée"], ["imageDroite", "Droite"], ["imageRonde", "Ronde"]]],
-    ["Lignes", [["ligne", "Tordue"], ["ligneCourbe", "Courbe"], ["ligneDroite", "Droite"], ["lignePoints", "Pointillés"], ["ligneVerticale", "Verticale"]]],
+    ["Lignes", [["ligne", "Tordue"], ["ligneCourbe", "Courbe"], ["ligneDroite", "Droite"], ["lignePoints", "Pointillés"], ["ligneTirets", "Tirets"], ["ligneVerticale", "Verticale"]]],
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];

@@ -42,7 +42,7 @@ function mepApplique(doc, out, sauf) {
     }
     if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
     if (n.__mepHtml === undefined && n.hasAttribute("data-pose")) n.__mepHtml = x.html;      // déjà écrit dans la page par mep.py : on n'y retouche pas
-    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { n.innerHTML = x.html; n.__mepHtml = x.html; }
+    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { mepGarnit(n, x.html, n.__mepHtml); n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
     n.__mepAcc = x.acc || null;
     garde[x.id] = 1;
@@ -59,6 +59,51 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Garnit un ajout de son nouveau contenu. Refaites à chaque cran d'un curseur, les images d'une mosaïque attendraient leur tour d'être chargées,
+   et elle se fermerait pour se rouvrir ; un cadre (YouTube, une carte) repartirait de zéro. Donc, quand seule l'allure change (« style »), elle
+   change sur place ; sinon le contenu est refait, et les images et vidéos qui y étaient déjà passent telles quelles de l'ancien au nouveau.
+   « sizes » n'est pas récrit sur une image déjà chargée : Safari la viderait un instant, pour la choisir de nouveau.
+   avant : le contenu écrit la dernière fois. */
+function mepGarnit(n, html, avant) {
+  var vieux = [].slice.call(n.querySelectorAll("img,video"));
+  if (!vieux.length && !n.querySelector("iframe")) { n.innerHTML = html; return; }
+  var ailleurs = n.ownerDocument.implementation.createHTMLDocument(""), lit = function (h) { var d = ailleurs.createElement("div"); d.innerHTML = h; return d; };      // un document à part, où rien ne se charge
+  var d = lit(html), la = function (x) { return x.tagName === "IMG" && x.complete && x.naturalWidth > 0; };
+  if (avant && mepAllure(n, lit(avant), d, la)) return;
+  var pris = [];
+  [].forEach.call(d.querySelectorAll("img,video"), function (m) {
+    var i = vieux.findIndex(function (x) { return x && x.tagName === m.tagName && x.getAttribute("src") === m.getAttribute("src") && (x.getAttribute("srcset") || "") === (m.getAttribute("srcset") || "") && x.className === m.className && x.innerHTML === m.innerHTML; });
+    if (i < 0) return;
+    var x = vieux[i], place = ailleurs.createElement("i"); vieux[i] = null;
+    [].slice.call(x.attributes).forEach(function (a) { if (!m.hasAttribute(a.name)) x.removeAttribute(a.name); });
+    [].slice.call(m.attributes).forEach(function (a) { if (x.getAttribute(a.name) !== a.value && !(a.name === "sizes" && la(x))) x.setAttribute(a.name, a.value); });
+    m.parentNode.replaceChild(place, m); pris.push([place, x]);
+  });
+  n.textContent = "";
+  while (d.firstChild) n.appendChild(d.firstChild);
+  pris.forEach(function (p) { p[0].parentNode.replaceChild(p[1], p[0]); });
+}
+function mepAllure(n, v, r, la) {     // v : l'ancien contenu, r : le nouveau. S'ils ne diffèrent que par l'allure, la pose sur place et rend vrai
+  var nu = function (d) { var c = d.cloneNode(true); [].forEach.call(c.querySelectorAll("[style],[sizes]"), function (e) { e.removeAttribute("style"); e.removeAttribute("sizes"); }); return c.innerHTML; };
+  if (nu(v) !== nu(r)) return false;
+  var a = v.querySelectorAll("*"), b = r.querySelectorAll("*"), change = [], k, e, p, c;
+  for (k = 0; k < a.length; k++) {
+    if (a[k].getAttribute("style") === b[k].getAttribute("style") && a[k].getAttribute("sizes") === b[k].getAttribute("sizes")) continue;
+    for (c = [], p = a[k]; p !== v; p = p.parentNode) c.unshift([].indexOf.call(p.parentNode.children, p));      // le même élément dans la page : on y va par sa place (le script d'une galerie n'ajoute que ses points, à la fin)
+    for (e = n; e && c.length; ) e = e.children[c.shift()];
+    if (!e || e.tagName !== a[k].tagName) return false;
+    change.push([e, b[k]]);
+  }
+  change.forEach(function (x) {
+    ["style", "sizes"].forEach(function (t) {
+      var w = x[1].getAttribute(t);
+      if (t === "sizes" && la(x[0])) return;
+      if (w == null) x[0].removeAttribute(t); else if (x[0].getAttribute(t) !== w) x[0].setAttribute(t, w);
+    });
+  });
+  [].forEach.call(n.children, function (x) { if (x.__mwCale) x.__mwCale(); });      // un diaporama, une bande : l'image montrée reste en place dans son cadre (vivant.js)
+  return true;
 }
 /* Les sections ajoutées dans l'éditeur : des balises <mep-s data-id>, posées dans la page parmi les sections du gabarit
    (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour une section

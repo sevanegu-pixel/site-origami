@@ -45,27 +45,48 @@ function decoupe(bords) {             // le clip-path d'un élément d'après se
   dedans(o.gauche).reverse().forEach(p => pts.push(`${deb(p[1])} ${pc(p[0])}`));
   return `polygon(${pts.join(",")})`;
 }
-function traceLigne(d) {              // le dessin d'une ligne tordue (repère 0 à 100)
-  let pts = (d.pts || []).map(p => p.slice());
-  if (d.tremble > 0 && pts.length > 1) {
-    const h = alea(d.graine || 3), r = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], k = 5;
-      for (let j = 1; j < k; j++) r.push([a[0] + (b[0] - a[0]) * j / k + (h() - 0.5) * d.tremble * 0.3, a[1] + (b[1] - a[1]) * j / k + (h() - 0.5) * d.tremble * 2]);
-      r.push(b);
-    }
-    pts = r;
+/* Une ligne : ses points (de 0 à 100 dans son cadre), reliés tout droit ou par une courbe (d.courbe ; d.arr : de combien elle s'arrondit,
+   100 % d'office). d.tremble : une main qui hésite, en pixels sur ordinateur ; ses écarts sont pris le long de la courbe, entre les points :
+   elle garde donc ses arrondis (d.trn : combien d'hésitations d'un point au suivant, 5 d'office ; d.graine : lesquelles). */
+function segmentsLigne(d) {           // d'un point au suivant : [départ, deux points de contrôle, arrivée]
+  const p = d.pts || [], k = d.courbe ? Math.max(0, d.arr == null || d.arr === "" ? 100 : +d.arr) / 600 : 0;
+  return p.slice(1).map((b, i) => { const a = p[i], z = p[i - 1] || a, s = p[i + 2] || b; return [a, [a[0] + (b[0] - z[0]) * k, a[1] + (b[1] - z[1]) * k], [b[0] - (s[0] - a[0]) * k, b[1] - (s[1] - a[1]) * k], b]; });
+}
+const surLigne = (s, t, courbe) => [0, 1].map(i => { const u = 1 - t; return courbe ? u * u * u * s[0][i] + 3 * u * u * t * s[1][i] + 3 * u * t * t * s[2][i] + t * t * t * s[3][i] : s[0][i] + (s[3][i] - s[0][i]) * t; });
+function traceLigne(d, it) {          // le dessin d'une ligne (repère 0 à 100) ; it : ses réglages de place, pour compter son tremblé en pixels
+  let segs = segmentsLigne(d); if (!segs.length) return "";
+  if (d.tremble > 0) {
+    const g = (it && it.d) || {}, W = g.w > 0 ? g.w : 640, H = g.h > 0 ? g.h : 90, h = alea(d.graine || 3), n = Math.max(1, Math.min(40, Math.round(d.trn || 5))), r = [segs[0][0]];
+    const ecart = L => (h() - 0.5) * d.tremble * 1.8 / L * 100;
+    segs.forEach(s => { for (let j = 1; j < n; j++) { const q = surLigne(s, j / n, d.courbe); r.push([q[0] + ecart(W), q[1] + ecart(H)]); } r.push(s[3]); });
+    segs = segmentsLigne({ pts: r, courbe: d.courbe });
   }
-  const f = v => +v.toFixed(2);
-  if (!pts.length) return "";
-  let s = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 1; i < pts.length; i++) {
-    if (d.courbe) {
-      const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p2 = pts[i], p3 = pts[i + 1] || p2;
-      s += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
-    } else s += `L${f(pts[i][0])} ${f(pts[i][1])}`;
+  const f = q => `${+q[0].toFixed(2)} ${+q[1].toFixed(2)}`;
+  return "M" + f(segs[0][0]) + segs.map(s => d.courbe ? `C${f(s[1])} ${f(s[2])} ${f(s[3])}` : `L${f(s[3])}`).join("");
+}
+function boiteLigne(d) {              // la place que prend le dessin d'une ligne dans son cadre, sans son tremblé : [gauche, haut, droite, bas], de 0 à 100 (moins, plus : il en sort)
+  const qs = (d.pts || []).slice();
+  if (d.courbe) segmentsLigne(d).forEach(s => { for (let j = 1; j < 24; j++) qs.push(surLigne(s, j / 24, true)); });
+  return [Math.min(...qs.map(q => q[0])), Math.min(...qs.map(q => q[1])), Math.max(...qs.map(q => q[0])), Math.max(...qs.map(q => q[1]))];
+}
+/* Les sortes de trait (d.trait) : rien : plein ; points et carres (aussi larges que le trait) ; tirets ; longs ; mixte (tiret, point) ; mixte2
+   (tiret, deux points) ; perso (d.suite : « 12 6 2 6 », en pixels). d.tl : la longueur d'un tiret, d.te : l'écart entre deux signes, en pixels
+   (d'après l'épaisseur, d'office). Les deux sont comptés tels qu'on les voit : des bouts ronds ou carrés, qui dépassent du tiret, sont pris dedans. */
+const TRAITS = { points: "Points ronds", carres: "Points carrés", tirets: "Tirets", longs: "Longs tirets", mixte: "Tiret, point", mixte2: "Tiret, point, point", perso: "À ma façon" };
+function tiretsLigne(d) {             // { suite : pour stroke-dasharray, bout : la forme des bouts que ce trait impose, tl et te : ses mesures d'office }
+  const e = Math.max(0.5, +d.ep || 4), s = d.trait, rond = !d.bouts || d.bouts === "rond", r = {};
+  if (!s) return d.tirets > 0 ? { suite: `${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}` } : r;      // les lignes d'avant ces sortes de trait
+  r.tl = s === "longs" ? Math.max(24, Math.round(e * 7)) : Math.max(8, Math.round(e * 3));
+  r.te = s === "points" ? Math.max(3, Math.round(e * 1.2)) : s === "carres" ? Math.max(2, Math.round(e)) : s === "longs" ? Math.max(8, Math.round(e * 2.5)) : Math.max(5, Math.round(e * 1.8));
+  const v = (x, o) => Math.max(0, x == null || x === "" || isNaN(+x) ? o : +x), tl = v(d.tl, r.tl), te = v(d.te, r.te), dep = d.bouts === "butt" ? 0 : e, n = x => +Math.max(0.01, x).toFixed(2);
+  if (s === "points") { r.suite = `0.01 ${n(e + te)}`; r.bout = "round"; }
+  else if (s === "carres") { r.suite = `${n(e)} ${n(te)}`; r.bout = "butt"; }
+  else if (s === "perso") { const q = (String(d.suite || "").match(/\d+(?:[.,]\d+)?/g) || []).slice(0, 12).map(x => +x.replace(",", ".")); if (q.some(x => x > 0)) r.suite = q.join(" "); }
+  else {
+    const point = dep ? [0.01, n(te + dep)] : [n(e), n(te)];      // le point d'un trait mixte : rond, carré ou coupé net, comme les bouts des tirets
+    r.suite = [n(tl - dep), n(te + dep)].concat(s === "mixte" ? point : s === "mixte2" ? point.concat(point) : []).join(" ");
   }
-  return s;
+  return r;
 }
 /* Les formes de découpe toutes faites (en plus des bords tordus). */
 const etoile = (n, creux) => { const p = []; for (let i = 0; i < 2 * n; i++) { const a = Math.PI * i / n - Math.PI / 2, r = i % 2 ? creux : 50; p.push(`${+(50 + r * Math.cos(a)).toFixed(1)}% ${+(50 + r * Math.sin(a)).toFixed(1)}%`); } return `polygon(${p.join(",")})`; };
@@ -345,6 +366,8 @@ function declImage(c) {
   if (z) r += `transform-origin:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%!important;transform:scale(${z})` + I;
   return r;
 }
+const PLEIN_CADRE = /^(image|film|plan|code|galerie)$/;      // les ajouts dont le contenu remplit le cadre : il en prend les coins
+const aCoins = c => !!c && !!(c.rond || (c.rayons && c.rayons.some(v => v > 0)) || c.rayon > 0);
 const zoomImage = c => c && c.zoom > 0 && +c.zoom !== 100 ? +(c.zoom / 100).toFixed(4) : 0;      // 1,5 pour 150 % ; 0 : pas de zoom
 /* Un fond (image ou vidéo) et le défilement de la page : c.defil, noté sur la boîte qui porte le fond (celle que le gabarit fixe à l'écran ou
    étale derrière le contenu ; porteurFond, dans separateurs.js). t : "fixe" (il reste en place et la page défile par-dessus : sa bande est une
@@ -376,8 +399,8 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
     const i = `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`; return d.href ? `<a href="${esc(d.href)}"${lien} style="display:block;width:100%;height:100%">${i}</a>` : i;
   }
   if (a.type === "ligne") {
-    const c = esc(d.couleur || "#9781ff"), bout = d.bouts === "rond" || !d.bouts ? "round" : d.bouts;
-    return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${d.tirets ? ` stroke-dasharray="${d.tirets * 1} ${d.tirets * (d.vides == null ? 1.4 : d.vides)}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${bout === "round" ? "round" : "miter"}"/></svg>`;
+    const c = esc(d.couleur || "#9781ff"), k = tiretsLigne(d), bout = k.bout || (d.bouts === "rond" || !d.bouts ? "round" : d.bouts);
+    return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d, it)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${k.suite ? ` stroke-dasharray="${k.suite}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${d.courbe || bout === "round" ? "round" : "miter"}"/></svg>`;
   }
   if (a.type === "separateur") return htmlSeparateur(d);
   return "<div></div>";
@@ -497,9 +520,11 @@ function compile(el, aj, ord, sec) {
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
+  const sortes = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; });
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
     if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
     if (fens[s]) { const mf = margeFen(it); g += declFenGeo(it.d, "d", mf); p += declFenGeo(it.m, "m", mf); }
     if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
@@ -523,6 +548,10 @@ function compile(el, aj, ord, sec) {
       a += "pointer-events:none;";
       const garde = q => q && q.z < 0 && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
       grand += garde(it.d); petit += garde(it.m);
+    }
+    if (sortes[s] === "ligne") {       // une ligne est un décor : la souris passe au travers ; quand elle a un effet au survol, elle répond sur son tracé
+      a += "pointer-events:none;";
+      if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
     if (c.sansanim && !estAjout(s) && !(animeObjet(it) && !fens[s])) a += "animation:none" + I;      // l'animation que le gabarit donnait à l'élément (une animation choisie ici la remplace de toute façon)
     if (a) commun += `${s}{${a}}`;

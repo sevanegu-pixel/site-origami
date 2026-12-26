@@ -53,6 +53,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
       const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
       if (E && E.regle) E.regle(a, itemDe(s, true), k);
+      if (a && a.type === "ligne") regleLigne(s, a, k);
       if (e && k === "ouvert") delete e.__mwEtat;
       return;
     }
@@ -76,6 +77,42 @@ const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o 
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
 const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit le fond dans sa bande, autour du point de cadrage. Les cases « Cadrage » le promènent ensuite dans les deux sens" });
+/* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
+   réunis là où on les cherche. Une forme choisie ici vaut pour l'ordinateur et le téléphone. */
+const formeDe = (e, c, g) => {
+  if (g.forme && FORMES[g.forme]) return "autre";
+  if (c.rond || c.rayon != null || c.rayons) return c.rond ? "ronde" : aCoins(c) ? "arrondie" : "";
+  const r = win.getComputedStyle(e).borderTopLeftRadius, v = parseFloat(r) || 0;      // rien de choisi : ce que le gabarit lui donne
+  return !v ? "" : v >= (/%/.test(r) ? 50 : Math.min(e.offsetWidth, e.offsetHeight) / 2) ? "ronde" : "arrondie";
+};
+function reglagesForme(e, c, g) {
+  const f = formeDe(e, c, g), carre = Math.abs(e.offsetWidth - e.offsetHeight) < 2;
+  return `<div class="rang haut"><label>Forme</label><div class="traits formes4">${[["", "▭", "Rectangle"], ["arrondie", "▢", "Coins arrondis"], ["ronde", "◯", "Ronde"], ["autre", "✦", "Autre forme"]].map(x => `<button data-act="formeImage" data-v="${x[0]}" class="${x[0] === f ? "on" : ""}"><i>${x[1]}</i> ${x[2]}</button>`).join("")}</div></div>`
+    + (f === "arrondie" ? num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px", ph: Math.round(parseFloat(win.getComputedStyle(e).borderTopLeftRadius)) || 0 }) + `<p class="petit">Un coin à la fois : rubrique « Bordure ».</p>` : "")
+    + (f === "ronde" ? (carre ? `<p class="petit">Un cercle. Étirer le cadre d'un côté en fait un ovale.</p>` : `<div class="outils">${bouton("cercle", "En faire un cercle")}</div><p class="petit">Son cadre n'est pas carré : c'est un ovale.</p>`) : "")
+    + (f === "autre" ? `<div class="formes-choix">${Object.keys(FORMES).map(k => `<button data-act="formeAutre" data-v="${k}" class="${k === g.forme ? "on" : ""}" title="${esc(FORMES[k][0])}" aria-label="${esc(FORMES[k][0])}"><i style="clip-path:${FORMES[k][1]}"></i></button>`).join("")}</div>` : "");
+}
+const FAITS_FORME = {
+  formeImage: ev => {
+    const v = ev.currentTarget.dataset.v, tous = sels.length ? sels : [sel];
+    tous.forEach(s => {
+      const it = itemDe(s, true), c = it.c; ["d", "m"].forEach(q => { if (it[q] && it[q].forme !== "sans") delete it[q].forme; });
+      if (v !== "ronde") delete c.rond; if (v !== "arrondie") { delete c.rayon; delete c.rayons; }
+      if (v === "ronde") c.rond = true; if (v === "arrondie" && !aCoins(c)) c.rayon = 24;
+      if (v === "autre") ["d", "m"].forEach(q => { (it[q] = it[q] || {}).forme = "losange"; });
+    });
+    rendu();
+    if (!v) { const ronds = tous.filter(s => formeDe(trouve(s), itemDe(s).c || {}, {})); if (ronds.length) { ronds.forEach(s => { itemDe(s).c.rayon = 0; }); rendu(); } }      // le gabarit l'arrondissait : ses coins redeviennent droits
+    valide(); peint();
+  },
+  formeAutre: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = itemDe(s, true); ["d", "m"].forEach(q => { (it[q] = it[q] || {}).forme = v; }); }); rendu(); valide(); peint(); },
+  cercle: () => {                     // le plus petit côté pour les deux, le milieu ne bouge pas
+    const e = trouve(sel), g = geo(true), w = e.offsetWidth, h = e.offsetHeight, n = Math.min(w, h); rebase(sel);
+    if (ajout()) { g.x = Math.round((g.x || 0) + (w - n) / 2); g.y = Math.round((g.y || 0) + (h - n) / 2); }
+    g.w = g.h = n; const c = item(true).c; if (!c.fit && win.getComputedStyle(e.tagName === "MEP-A" ? e.querySelector("img,video") || e : e).objectFit === "fill") c.fit = "cover";
+    rendu(); if (accroche(sel)) rendu(); valide(); peint();
+  },
+};
 function reglagesFond(e) {            // une image ou une vidéo de fond : ce qu'elle fait quand la page défile, ce qu'on voit derrière elle
   const m = modeFond(e), bande = bandeDe(e);
   return sous("Quand la page défile")
@@ -216,14 +253,12 @@ function peint() {
     ${actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])}
     ${num("Niveau", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex, aide: "Plus le nombre est grand, plus l'objet passe devant" })}
     ${!a && un ? actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant son voisin du dessus"], ["1", "▼ Descendre", "Passer après son voisin du dessous"]]) : ""}`, true);
-  if (a && a.type === "ligne") h += groupe("ligne", "Ligne", `${couleur("Couleur", "a.couleur")}${num("Épaisseur", "a.ep", { min: 1, max: 60 })}${num("Tremblé", "a.tremble", { min: 0, max: 20, pas: 0.5 })}
-    ${num("Pointillés", "a.tirets", { min: 0, max: 60, aide: "Longueur des traits ; 0 : ligne pleine" })}${num("Espaces", "a.vides", { min: 0.2, max: 6, pas: 0.1, aide: "Longueur des vides, comparée aux traits" })}
-    ${choix("Bouts", "a.bouts", [["", "Ronds"], ["butt", "Coupés net"], ["square", "Carrés"]])}${coche("a.courbe", "Arrondir les angles")}
-    <div class="outils">${bouton("pointLigne", "Ajouter un point")}${bouton("graineLigne", "Autre tremblé")}</div><p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>`, true);
+  if (a && a.type === "ligne") h += groupeLigne(a);      // les lignes : voir lignes.js
   if (a && a.type === "separateur") h += groupeSepAjout(a);      // les séparateurs : voir separateurs.js
   else if (G === "sepsite") h += groupeSepSite(e, ou);
   h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
   if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}</div>
+    ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
     ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
@@ -232,8 +267,9 @@ function peint() {
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
       + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
-    <p class="petit">Couleurs, flou, noir et blanc : groupe « Effets ». Forme et bords : « Bords tordus et forme ».</p>`, true);
+    <p class="petit">Couleurs, flou, noir et blanc : rubrique « Effets ». Bords tordus : rubrique « Découpe ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
+    ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
     ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette vidéo est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
@@ -289,7 +325,7 @@ function peint() {
     ${num("Noir et blanc", "c.fil.gris", { min: 0, max: 100, u: "%" })}${num("Sépia", "c.fil.sep", { min: 0, max: 100, u: "%" })}${num("Teinte décalée", "c.fil.teinte", { min: 0, max: 360, u: "°" })}${num("Négatif", "c.fil.inv", { min: 0, max: 100, u: "%" })}${num("Flou", "c.fil.flou", { min: 0, max: 40, pas: 0.5, u: "px" })}
     ${retour("fil", "Filtres")}${num("Flou de ce qui est derrière", "c.bflou", { min: 0, max: 40, u: "px", aide: "Effet verre dépoli : il faut un fond en partie transparent" })}`, G === "image" || G === "video");
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
-  if (!corps) h += groupe("survol", "Au survol de la souris", `<p class="petit">Ce qui change quand la souris passe sur l'objet. À voir en mode « Naviguer ».</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
+  if (!corps) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
     ${num("Opacité", "c.sv.op", { min: 0, max: 1, pas: 0.05 })}${num("Grossit", "c.sv.sc", { min: 0.5, max: 2, pas: 0.01 })}${num("Glisse →", "c.sv.dx", { min: -60, max: 60, u: "px" })}${num("Glisse ↓", "c.sv.dy", { min: -60, max: 60, u: "px" })}${num("Tourne", "c.sv.rot", { min: -45, max: 45, u: "°" })}
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
@@ -424,8 +460,6 @@ function branchePanneau() {
     },
     graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },
     point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
-    pointLigne: () => { const p = ajout().data.pts; let m = -1, k = 1; for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (d > m) { m = d; k = i; } } p.splice(k, 0, [+((p[k][0] + p[k - 1][0]) / 2).toFixed(1), +((p[k][1] + p[k - 1][1]) / 2 + 12).toFixed(1)]); rendu(); valide(); },
-    graineLigne: () => { ajout().data.graine = 1 + Math.floor(Math.random() * 9999); rendu(); valide(); },
     photo: () => choisirPhoto(src => { const a = ajout(); if (a) a.data.src = src; else item(true).c.src = src; rendu(); valide(); }),
     video: () => choisirVideo(src => { item(true).c.src = src; rendu(); valide(); }),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
@@ -435,7 +469,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME);
   brancheFen(pour); brancheSep();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
