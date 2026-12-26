@@ -1259,10 +1259,35 @@ function dessus(e, sauf) {            // le plus haut niveau, dans la page, de c
   });
   return haut;
 }
+const plusHaut = (a, b) => niveauDe(a) - niveauDe(b) || (a.compareDocumentPosition(b) & 4 ? -1 : 1);      // positif : a est dessiné devant b (à niveau égal, le dernier de la page)
+function voisinsDePile(e) {            // les ajouts qui s'empilent avec lui, du fond vers le devant, sans lui
+  const seul = !boiteQuiEnferme(e), fixe = x => { const s = selecteur(x), it = P.el[s]; return !!(it && FIXES[geoVu(s).fixe]); };
+  return [...doc.querySelectorAll("mep-a")].filter(x => x !== e && !fixe(x) && x.closest("mep-f") === e.closest("mep-f") && (x.parentElement === e.parentElement || (seul && !boiteQuiEnferme(x)))).sort(plusHaut);
+}
+function posePile(e, b, avant) {       // juste devant (avant) ou juste derrière b ; ceux du dessus ne montent d'un niveau que s'il n'y a pas de place entre eux
+  const l = voisinsDePile(e), apres = (x, y) => !!(x.compareDocumentPosition(y) & 4), k = l.indexOf(b) + (avant ? 1 : 0), n = new Map(l.map(x => [x, niveauDe(x)]));
+  n.set(e, avant ? n.get(b) + (apres(b, e) ? 0 : 1) : n.get(b) - (apres(e, b) ? 0 : 1)); l.splice(k, 0, e);
+  for (let i = Math.max(1, k); i < l.length; i++) {
+    const x = l[i], d = l[i - 1], bas = n.get(d) + (apres(d, x) ? 0 : 1);
+    if (n.get(x) < bas) n.set(x, bas); else if (i > k) break;
+  }
+  n.forEach((z, x) => { if (x === e || z !== niveauDe(x)) geoDe(selecteur(x), true).z = z; });
+}
+function cran(e, sens) {              // derrière (-1) ou devant (1) le plus proche des objets qu'il touche ; null : il n'y en a plus de ce côté ; undefined : il n'en touche aucun
+  const r = rectPage(e), l = voisinsDePile(e).filter(x => { if (win.getComputedStyle(x).display === "none") return false; const q = rectPage(x); return q.r > r.l && q.l < r.r && q.b > r.t && q.t < r.b; });
+  if (!l.length) return undefined;
+  const c = l.filter(x => plusHaut(x, e) * sens > 0), b = sens > 0 ? c[0] : c[c.length - 1];
+  if (!b) return null;
+  posePile(e, b, sens > 0); return true;
+}
 function plan(quoi) {                 // avant · arriere · devant (d'un cran) · derriere (d'un cran)
-  let levee = false;
+  let levee = false, bout = "";
   cibles().forEach(s => {
     const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
+    if (/^de/.test(quoi) && ajoutDe(s) && !FIXES[g.fixe]) {      // d'un cran : derrière (ou devant) un objet de plus, pas un niveau de plus, qui ne changerait souvent rien à voir
+      const n = cran(e, quoi === "devant" ? 1 : -1); if (n === null) { bout = quoi; return; }
+      if (n) return;
+    }
     const autres = [...e.parentElement.children].filter(x => x !== e).map(niveauDe);
     g.z = quoi === "avant" ? Math.max(z, ...autres) + 1 : quoi === "arriere" ? Math.min(z, ...autres) - 1 : quoi === "devant" ? z + 1 : z - 1;
     if (quoi !== "avant" || !ajoutDe(s) || FIXES[g.fixe]) return;
@@ -1272,6 +1297,7 @@ function plan(quoi) {                 // avant · arriere · devant (d'un cran) 
     else if (B === S && secDe(selecteur(S)) && niveauDe(S) <= h) { geoDe(selecteur(S), true).z = h + 1; levee = true; }      // sa section le garde pour elle : c'est elle qui passe devant
   });
   rendu(); valide(); peint();
+  if (bout) dit(bout === "devant" ? "Il est déjà devant tout ce qu'il touche." : "Il est déjà derrière tout ce qu'il touche.");
   if (levee) dit("Toute la section passe devant ses voisines : décalée, transparente ou découpée, elle ne laisse pas un objet passer devant tout seul.");
 }
 function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(selecteur(e)).ancre || a.dans) || doc.body : e.parentElement; }
