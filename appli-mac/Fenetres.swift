@@ -62,22 +62,35 @@ extension Atelier {
 }
 
 /// Prévient quand un fichier du dossier du site change par le Finder ou une autre appli (pas par l'éditeur).
+/// Le service du Mac qui le dit (fseventsd) peut se faire attendre longtemps : tout se passe sur un fil à part, l'appli n'attend jamais après lui.
 final class Veille {
-    private var flux: FSEventStreamRef?
+    private static let fil = DispatchQueue(label: "atelier.veille", qos: .utility)
+    private var flux: FSEventStreamRef?      // sur ce fil seulement
     private let racine: String
-    private let geste: ([String]) -> Void
+    private var geste: (([String]) -> Void)?      // sur le fil principal seulement
 
     init(_ dossier: URL, _ geste: @escaping ([String]) -> Void) {
         racine = dossier.resolvingSymlinksInPath().path + "/"
         self.geste = geste
-        var contexte = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        Veille.fil.async { self.commence(dossier) }
+    }
+    private func commence(_ dossier: URL) {
+        var contexte = FSEventStreamContext(version: 0, info: Unmanaged.passRetained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)      // gardée jusqu'à « arrete »
         let rappel: FSEventStreamCallback = { _, info, _, chemins, _, _ in
             guard let info = info else { return }
             Unmanaged<Veille>.fromOpaque(info).takeUnretainedValue().recoit(unsafeBitCast(chemins, to: NSArray.self) as? [String] ?? [])
         }
         flux = FSEventStreamCreate(nil, rappel, &contexte, [dossier.path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 1.0,
                                    FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagIgnoreSelf))
-        if let f = flux { FSEventStreamSetDispatchQueue(f, .main); FSEventStreamStart(f) }
+        if let f = flux { FSEventStreamSetDispatchQueue(f, Veille.fil); FSEventStreamStart(f) }
+    }
+    /// Plus rien ne sera dit de ce dossier.
+    func arrete() {
+        geste = nil
+        Veille.fil.async {
+            if let f = self.flux { FSEventStreamStop(f); FSEventStreamInvalidate(f); FSEventStreamRelease(f); self.flux = nil }
+            Unmanaged.passUnretained(self).release()
+        }
     }
     private func recoit(_ chemins: [String]) {
         let l = Set(chemins.compactMap { c -> String? in
@@ -85,9 +98,8 @@ final class Veille {
             let court = String(c[r.upperBound...])
             return court.isEmpty || court.split(separator: "/").contains(where: { $0.hasPrefix(".") }) ? nil : court
         })
-        if !l.isEmpty { geste(l.sorted()) }
+        if !l.isEmpty { DispatchQueue.main.async { self.geste?(l.sorted()) } }
     }
-    deinit { if let f = flux { FSEventStreamStop(f); FSEventStreamInvalidate(f); FSEventStreamRelease(f) } }
 }
 
 /// Pendant un essai : si le fil principal reste bloqué, dit où (la commande « sample » de macOS), sans quoi l'essai finirait sans rien expliquer.

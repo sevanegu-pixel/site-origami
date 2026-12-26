@@ -142,6 +142,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         trace("titre posé")
         poseScripts(reprend)
         trace("scripts posés")
+        veille?.arrete()
         veille = Veille(s.dossier) { [weak self] chemins in self?.jsAvec("window.dispatchEvent(new CustomEvent('atelier-disque',{detail:{chemins:v}}))", chemins) }
         trace("ouverture de \(s.fiche.nom)")
         web.load(URLRequest(url: EDITEUR))
