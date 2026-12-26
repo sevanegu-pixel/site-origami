@@ -676,7 +676,10 @@ function declSurvolGeo(g, v) {        // déplacement, taille, rotation au survo
 }
 /* Un objet qui rétrécit ou s'écarte au survol quitterait la souris, qui le reprendrait aussitôt : il clignoterait. Survolé, il garde donc une zone
    invisible à la place exacte de son allure normale (sous son contenu, qui reste cliquable) : la souris y est encore sur lui. Les transformations
-   de l'objet survolé sont défaites pour elle, dans l'ordre inverse (déplacement, rotation, échelle ; la taille comptée depuis le coin haut gauche). */
+   de l'objet survolé sont défaites pour elle, dans l'ordre inverse (déplacement, rotation, échelle ; la taille comptée depuis le coin haut gauche).
+   La zone existe aussi hors survol (sans prendre la souris) et passe au même rythme que l'objet : pendant qu'il part, elle ne bouge pas (exact pour
+   un déplacement et une taille ; un peu plus grande pendant une rotation ou une réduction). Un objet qui rogne ce qui dépasse la rognerait : ses
+   coins vont alors à son contenu (compile). */
 function zoneSurvol(g, v) {
   g = g || {};
   if (g.incx || g.incy || g.pied || g.hp) return "";      // inclinaison, séparateur du bas : rien de sûr à défaire
@@ -972,7 +975,11 @@ function compile(el, aj, ord, sec) {
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
       x.r = declGeo(x.g, it, loupe); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
-    if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
+    const zone = estAjout(s) && sv && L.some(x => zoneSurvol(x.g, sv));      // il quitte sa place au survol : une zone invisible y reste (zoneSurvol)
+    if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) {
+      if (zone && !zoomImage(c)) commun += `${s}>*{border-radius:inherit!important;overflow:hidden!important;isolation:isolate!important}`;      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone
+      else a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
+    }
     L.forEach(x => {
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (hotes[s] && !(x.g || {}).hide) x.r += declAccroche(x.g);
@@ -1017,7 +1024,17 @@ function compile(el, aj, ord, sec) {
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
       if (+sv.retard > 0) commun += `${hors}{transition-delay:${Math.round(+sv.retard)}ms!important}`;      // le retard : la souris arrive, le passage attend ; elle repart, l'objet revient tout de suite
-      L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = estAjout(s) && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}}`; });
+      const ret = Math.max(0, Math.round(+sv.retard || 0)), u = `${sv.duree == null ? 200 : sv.duree}ms ${sv.courbe || "ease"}`;
+      L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = zone && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}${ret ? `transition-delay:${ret}ms!important;` : ""}}`; });
+      if (zone) commun += `${s}::after{content:""!important;position:absolute!important;left:0!important;top:0!important;width:100%;height:100%;z-index:-1!important;pointer-events:none;background:none!important;transform:none;transition:transform ${u},width ${u},height ${u}!important}`;      // la zone existe avant le survol et suit le passage de l'objet à rebours : pendant tout le trajet, elle reste à sa place
+    }
+    if (it.svx && it.svx !== s && c.svx && plein(c.svx)) {      // change au survol d'un autre objet (survol.js : svPin)
+      const T = it.svx, vx = c.svx, ts = ((el[T] || {}).c || {}).sv || {}, lu = (k, d) => vx[k] != null ? vx[k] : ts[k] != null ? ts[k] : d;
+      const u = `${lu("duree", 200)}ms ${lu("courbe", "") || "ease"}`, ret = Math.max(0, Math.round(+lu("retard", 0) || 0)), quand = `html:not(.mep-edit) body:has(${T}:hover)`, V = varsFond(c);
+      const tr = d => `transition:all ${u} ${d}ms${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u} ${d}ms`).join("") : ""}!important;`;      // comme declCommun : les variables nommées, l'image de fond sans fondu (Safari)
+      commun += `${quand} ${s}{${declSurvol(vx, c)}${tr(ret)}}`;      // l'arrivée : sa durée, son allure, son retard
+      L.forEach(x => { const vq = declSurvolGeo(x.g, vx); if (vq) sur[x.ou] += `${quand} ${s}${x.sel}{${vq}}`; });
+      if (!sv) commun += `${s}{${tr(0)}}`;      // le retour, sans retard ; un objet qui a son propre survol garde le sien
     }
     if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet
     if (estAjout(s)) continue;

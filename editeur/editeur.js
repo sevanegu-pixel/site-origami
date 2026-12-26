@@ -443,7 +443,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
     t.className = "lasso"; t.style.cssText = `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:${v.y - u.y}px`; calque.appendChild(t);
   }
   if (!p || p.rien) return;
-  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : ""), m), k = p.ech * zoom;
+  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
   const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
@@ -947,7 +947,7 @@ function brancheCadre() {
   if (!d || !d.body || !frame.contentWindow.location.host) { doc = null; survol = null; peint(); if (d === null) etat("Cette page ne peut pas s'afficher ici : choisir une page dans la liste."); return; }
   if (rec) { rec.hote.remove(); rec = null; }
   win = frame.contentWindow; survol = null; enTexte = null; depart = null; survolMontre = null; futur = null;
-  if (enSurvol) { enSurvol = false; peintBoutonSurvol(); }      // une autre page : on revient en « Normal » (survol.js)
+  if (enSurvol) { enSurvol = false; svPin = null; peintBoutonSurvol(); }      // une autre page : on revient en « Normal » (survol.js)
   const chemin = win.location.pathname, seg = chemin.split("/").filter(Boolean), pg = chemin.endsWith("/") ? "index.html" : seg.pop(), v = seg.pop();
   if (!/[?&]edition/.test(win.location.search) || v !== version || pg !== (coquePage(page) || page)) {   // on a suivi un lien en mode « Naviguer »
     doc = null;
@@ -1584,7 +1584,7 @@ const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36)
 const largePage = () => doc.documentElement.getBoundingClientRect().width || doc.documentElement.clientWidth;      // la largeur où la page se met en page : sans la barre de défilement, ni la gouttière qu'un gabarit lui réserve (scrollbar-gutter)
 function ajoute(type, data, w, h, plus) {
   plus = plus || {};
-  const par = enSurvol ? (estRevele(sel) ? P.el[sel].svpar : sel) : null;      // en mode Survol, ce qu'on ajoute n'apparaîtra qu'au survol de l'objet choisi, ou de celui qui fait apparaître l'objet choisi (survol.js)
+  const par = enSurvol ? (svPin || (estRevele(sel) ? P.el[sel].svpar : sel)) : null;      // en mode Survol, ce qu'on ajoute n'apparaîtra qu'au survol de l'objet épinglé (survol.js)
   const ici = plus.ici;                 // l'outil « Texte » : { t, x, y }, là où on a cliqué dans la page (son élément, sa place à l'écran)
   let hote = ici ? sectionDe(ici.t) : section(h);
   if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
