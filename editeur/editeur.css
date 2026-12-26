@@ -366,9 +366,14 @@ body.regles #fen-barre:not(.bas){top:30px}
 .rang.jl .duo{flex-wrap:nowrap}
 .rang.jl .duo button{padding:3px 7px}
 /* la barre du haut dans une fenêtre étroite : le mot d'état garde de quoi se lire en entier, les listes des versions et des pages se serrent pour lui, le zoom garde sa largeur ;
-   sous 1430 px la bascule Ordinateur, Téléphone passe en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
+   sous 1430 px la bascule Ordinateur, Tablette, Téléphone passe en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
    (le bouton « Enregistrer » s'allume quand il y a à enregistrer, et tout message se lit en entier au bas de la page) */
 #appareil button i{display:none;font-style:normal}
+#appareil svg{width:11px;height:15px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.4}
+.tab-etat{margin:0 12px 10px;padding:8px 10px;border-left:3px solid var(--lav);background:rgba(151,129,255,.1);font-size:12px;line-height:1.45}
+.tab-etat.a-part{border-left-color:#ffd84a;background:rgba(255,216,74,.09)}
+.tab-etat p{margin:0}
+.tab-etat button{margin-top:7px}
 #zoom{flex:none;width:80px}
 #version,#page{flex:0 1 170px}
 #barre>button,#barre>.groupe{flex:none}

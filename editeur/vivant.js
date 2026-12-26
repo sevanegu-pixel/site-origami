@@ -344,7 +344,7 @@ function mepVit(doc) {
     E.defait.forEach(function (f) { try { f(); } catch (e) {} }); E.defait = [];
     if (edition() || !liste.length) return;
     var q = function (sel) { try { return doc.querySelector(sel); } catch (e) { return null; } };
-    var petit = function () { return win.matchMedia("(max-width:760px)").matches; };
+    var petit = function () { return win.matchMedia("(max-width:760px)").matches; }, tab = function () { return win.matchMedia("(min-width:761px) and (max-width:1100px)").matches; };
     var hauteur = function (el, r) { return el.offsetHeight || r.height; };
 
     // apparition : la feuille de style tient l'objet dans son état de départ tant que la page porte « mep-anim » ;
@@ -451,7 +451,7 @@ function mepVit(doc) {
       attente = false;
       var y = win.pageYOffset, tel = petit();
       suivis.forEach(function (o) {
-        if (o.f) o.el.classList.toggle("mepe-attend", y < (tel ? o.f.m : o.f.d));
+        if (o.f) o.el.classList.toggle("mepe-attend", y < (tel ? o.f.m : o.f.t != null && tab() ? o.f.t : o.f.d));
         if (!o.d || !o.el.isConnected) return;
         var p = passage(o, hautPage(o) - y), v = borne(o.d.b && o.debut && o.p0 < 1 ? 0.5 + (p - o.p0) / (1 - o.p0) / 2 : p - o.p0 + 0.5, 0, 1);      // un fond visible dès l'ouverture part du milieu et finit sa course en quittant l'écran
         if (v !== o.p) { o.p = v; o.el.style.setProperty("--mw-p", v.toFixed(4)); o.dy = (v - 0.5) * (o.d.py || 0); }

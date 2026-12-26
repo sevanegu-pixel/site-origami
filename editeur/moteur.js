@@ -695,8 +695,8 @@ function declAccroche(g) {
    anim et dur (son apparition), part (son départ : rien = en fondu, retour = par où elle est arrivée, aucune = d'un coup), du et au (les
    jours, « 2027-01-31 », entre lesquels elle s'ouvre toute seule). Un lien vers #mep-fen-<id> l'ouvre, un lien vers #mep-ferme la ferme
    (vivant.js). */
-const FEN_VOILE = "#0b0a10b8", FEN_L = { d: 560, m: 340 }, FEN_ANIMS = { zoom: 1, haut: 1, bas: 1, gauche: 1, droite: 1 };
-const FEN_ECRAN = { d: 1280, m: 390 };      // l'écran pour lequel une fenêtre est dessinée dans l'éditeur : le plus étroit des ordinateurs, le téléphone
+const FEN_VOILE = "#0b0a10b8", FEN_L = { d: 560, t: 560, m: 340 }, FEN_ANIMS = { zoom: 1, haut: 1, bas: 1, gauche: 1, droite: 1 };
+const FEN_ECRAN = { d: 1280, t: 1280, m: 390 };      // l'écran pour lequel une fenêtre est dessinée dans l'éditeur : le plus étroit des ordinateurs (sur tablette, elle garde ses mesures et se réduit), le téléphone
 /* Le voile est posé au bout du corps de la page : ses règles de place sont « !important », pour qu'aucune règle du site
    (« body > * », par exemple) ne le déplace ni ne le montre. */
 const CSS_FENETRE = "mep-f{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;z-index:2147483550!important;box-sizing:border-box!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;border:0!important;transform:none!important;float:none!important;overflow:auto!important;overscroll-behavior:contain;opacity:1;visibility:visible}"
@@ -722,15 +722,15 @@ function declFenGeo(g, q, marge) {    // la boîte d'une fenêtre dans l'écran,
   else r += `width:${largeFen(g, q, marge)}px` + I;      // écrite après la largeur réglée (declGeo) : c'est elle qui compte
   return r;
 }
-function ajusteFen(b, g, q, marge) {  // sur un écran plus étroit qu'elle (une tablette, un petit téléphone), une fenêtre est réduite pour y tenir, par paliers (zoom et --mep-z, comme une section ajoutée sur tablette) ; sinon elle garde sa taille
+function ajusteFen(b, g, q, marge, de0 = 761, a0 = 1279.98) {  // sur un écran plus étroit qu'elle (une tablette, un petit téléphone), une fenêtre est réduite pour y tenir, par paliers (zoom et --mep-z, comme une section ajoutée sur tablette) ; sinon elle garde sa taille
   g = g || {};
   if (g.lp) return "";                 // toute la largeur : elle suit la réduction des sections ajoutées (mep.py, _reduit)
   const w = largeFen(g, q, marge), W = w + 2 * marge, z = v => Math.max(0.2, Math.floor((v - 2 * marge) / w * 10000) / 10000);
   const regle = (de, a, v) => `@media ${de ? `(min-width:${de}px) and ` : ""}(max-width:${+a.toFixed(2)}px){${b}{zoom:${v};--mep-z:${v}}}`;
   let r = "";
-  if (q === "d") {
-    r += regle(761, 1279.98, 1);
-    for (let v = 760; v < 1280 && v < W; v += 40) r += regle(Math.max(v, 761), Math.min(v + 40, W) - 0.02, z(Math.max(v, 761)));
+  if (q !== "m") {                     // de0, a0 : les écrans dont c'est la mise en page (tablette.js)
+    r += regle(de0, a0, 1);
+    for (let v = 760; v < 1280 && v < W; v += 40) { const d = Math.max(v, de0), a = Math.min(v + 40 - 0.02, W - 0.02, a0); if (a > d) r += regle(d, a, z(d)); }
   } else {
     r += regle(0, 359.98, 1);
     for (let v = 280; v <= 740 && v < W; v += 20) r += regle(v > 280 ? v : 0, Math.min(v + 20, W) - 0.02, z(v));
@@ -753,7 +753,7 @@ function cssFenetre(x, it) {          // le voile d'une fenêtre, sa croix, son 
   const dur = f.dur == null ? 300 : Math.max(0, +f.dur || 0);
   if (f.anim !== "aucune" && dur) r += `@media (prefers-reduced-motion:no-preference){${k}[data-ouvert]{animation:mepf-voile ${dur}ms ease both}` + (FEN_ANIMS[f.anim] ? `${k}[data-ouvert]>mep-s{animation:mepf-${f.anim} ${dur}ms cubic-bezier(.2,.8,.2,1) both}` : "") + "}";
   if (f.part === "retour" && FEN_ANIMS[f.anim]) r += `@media (prefers-reduced-motion:no-preference){${k}[data-ferme]>mep-s{animation:mepf-${f.anim}-p .18s ease-in forwards!important}}`;      // elle repart par où elle est arrivée, pendant que le voile s'efface
-  return r + ajusteFen(b, it.d, "d", marge) + ajusteFen(b, it.m, "m", marge);
+  return r + (it.t ? ajusteFen(b, it.t, "t", marge, TAB.de, TAB.a) + ajusteFen(b, it.d, "d", marge, TAB.a + 1) : ajusteFen(b, it.d, "d", marge)) + ajusteFen(b, it.m, "m", marge);
 }
 function donneesFen(it) {             // ce que le script de la page doit savoir d'une fenêtre (vivant.js) ; tout le reste est dans la feuille de style
   const f = (it.c || {}).fen || {}, o = { n: it.alias || "Fenêtre" }, ouv = { arrivee: "a", defile: "d", sortie: "s", repos: "r" }[f.ouv];
@@ -793,14 +793,15 @@ function declBouton(g, c, marge) {     // sur un appareil ; marge : le bouton a 
   return `justify-content:${COTE_TEXTE[al]}` + I + (m && (a || al === "left") ? "padding-left:1em" + I : "") + (m && (a || al === "right") ? "padding-right:1em" + I : "");
 }
 function compile(el, aj, ord, sec) {
-  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "", gabC = "";
+  let commun = "", animC = "", gabC = "";
+  const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
-    if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; }
+    if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; if (it.t) o.ancre.t = it.t.ancre || a.dans; }
     const acc = q => { const g = it[q] || {}; return FIXES[g.fixe] ? "gh" : (g.acc === "e" ? (etire(g) ? "e" : "g") : g.acc || "g") + (g.accy || "h"); };      // le point d'accroche de l'objet dans sa section (voir mepCale)
-    if (acc("d") !== "gh" || acc("m") !== "gh") o.acc = { d: acc("d"), m: acc("m") };
+    if (acc("d") !== "gh" || acc("m") !== "gh" || (it.t && acc("t") !== "gh")) { o.acc = { d: acc("d"), m: acc("m") }; if (it.t) o.acc.t = acc("t"); }
     return o;
   });
   const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
@@ -814,41 +815,43 @@ function compile(el, aj, ord, sec) {
       if (ch) commun += `${s}{isolation:isolate!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:-1!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
-    let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)), g = declGeo(it.d, it, loupe), p = declGeo(it.m, it, loupe);
+    const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
+    let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
+    L.forEach(x => { x.r = declGeo(x.g, it, loupe); });
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
-    const od = ombreDecoupee(s, sortes[s], donnees[s], c, a, g), om = ombreDecoupee(s, sortes[s], donnees[s], c, a, p);
-    if (od) { g = od.decl; grand += od.dedans; } if (om) { p = om.decl; petit += om.dedans; }
-    if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
-    if (fens[s]) { const mf = margeFen(it); g += declFenGeo(it.d, "d", mf); p += declFenGeo(it.m, "m", mf); }
+    L.forEach(x => {
+      const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
+      if (hotes[s] && !(x.g || {}).hide) x.r += declAccroche(x.g);
+      if (fens[s]) x.r += declFenGeo(x.g, x.q, margeFen(it));
+    });
     if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
     if (animeObjet(it) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js) ; une fenêtre surgissante a sa propre apparition
-      const A = animCompile(s, it);
-      g += A.grand.decl; p += A.petit.decl; animC += A.commun; animG += A.grand.anim; animP += A.petit.anim;
+      const A = animCompile(s, it, L);
+      animC += A.commun; L.forEach(x => { x.r += A.par[x.q].decl; animSur[x.ou] += A.par[x.q].anim; });
       if (A.donnee) anim.push(A.donnee);
       if (aEntree(c.an) || aBoucle(c.an)) {      // ce qu'une animation fait bouger ne peut pas rester « !important »
         let libre;
         [a, libre] = separeAnim(a); if (libre) commun += `${fort}${s}{${libre}}`;
-        [g, libre] = separeAnim(g); if (libre) grand += `${fort}${s}{${libre}}`;
-        [p, libre] = separeAnim(p); if (libre) petit += `${fort}${s}{${libre}}`;
+        L.forEach(x => { [x.r, libre] = separeAnim(x.r); if (libre) sur[x.ou] += `${fort}${s}{${libre}}`; });
       }
     }
     if (c.defil && !estAjout(s)) {     // un fond et le défilement de la page
-      const F = declFondDefile(s, c.defil), deja = F.donnee && anim.find(x => x.s === s);
-      const eg = declEffetsFond(it.d, c, c.defil), ep = declEffetsFond(it.m, c, c.defil);
-      if (c.defil.tel === false) { g += F.decl + eg; grand += F.autour; } else { a += F.decl; commun += F.autour; g += eg; p += ep; }
+      const F = declFondDefile(s, c.defil), deja = F.donnee && anim.find(x => x.s === s), sansTel = c.defil.tel === false;
+      if (!sansTel) { a += F.decl; commun += F.autour; }
+      L.forEach((x, i) => { if (sansTel && x.q === "m") return; x.r += (sansTel ? F.decl : "") + declEffetsFond(x.g, c, c.defil); if (sansTel && (i === 0 || L[i - 1].q !== x.q)) sur[x.ou] += F.autour; });
       if (deja) deja.d = Object.assign({}, F.donnee.d, deja.d); else if (F.donnee) anim.push(F.donnee);
     }
     if (seps[s]) {
       a += "pointer-events:none;";
       const garde = q => q && q.z < 0 && !q.hide && !FIXES[q.fixe] && !/^(body|html)$/.test(q.ancre || seps[s].dans) ? `${q.ancre || seps[s].dans}{isolation:isolate}` : "";      // glissé derrière le contenu de sa section (niveau négatif) : la section garde pour elle ce qui s'y empile, et il reste devant son fond
-      grand += garde(it.d); petit += garde(it.m);
+      L.forEach(x => { sur[x.ou] += garde(x.g); });
     }
     if (sortes[s] === "ligne") {       // une ligne est un décor : la souris passe au travers ; quand elle a un effet au survol, elle répond sur son tracé
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
-    const boite = sortes[s] === "bouton" ? `${s}>a` : c.alignf && !estAjout(s) ? s : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
-    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) : c.alignf === 2, bd = declBouton(it.d, c, marge), bm = declBouton(it.m, c, marge); if (bd) grand += `${boite}{${bd}}`; if (bm) petit += `${boite}{${bm}}`; }
+    const boite = sortes[s] === "bouton" ? ">a" : c.alignf && !estAjout(s) ? " " : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
+    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
@@ -856,13 +859,10 @@ function compile(el, aj, ord, sec) {
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
     if (img && estAjout(s)) commun += `${s} img,${s} .mepw-film>video{${img}}`;
-    if (g) grand += `${s}{${g}}`;
-    if (p) petit += `${s}{${p}}`;
+    L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     if (sv) {
-      const v = declSurvol(sv, c), vg = declSurvolGeo(it.d, sv), vp = declSurvolGeo(it.m, sv);
-      if (v) commun += `${hors}{${v}}`;
-      if (vg) grand += `${hors}{${vg}}`;
-      if (vp) petit += `${hors}{${vp}}`;
+      const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
+      L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; });
     }
     if (estAjout(s)) continue;
     if (c.html != null) out.textes[s] = c.html;
@@ -877,11 +877,13 @@ function compile(el, aj, ord, sec) {
   if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
-  out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
+  const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
+  out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
+  const nat = natures(el); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
   if (anim.length) out.anim = anim;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
-  if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
+  const animE = ecrans(animSur); if (anim.length || animC || animE) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}${animE}}`;
   return out;
 }

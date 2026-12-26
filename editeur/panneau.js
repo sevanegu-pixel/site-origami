@@ -111,7 +111,7 @@ function jeuCadrage() {               // une image qui remplit son cadre ne peut
 }
 const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit l'image dans son cadre, autour du point de cadrage. Les cases « Cadrage » la promènent ensuite dans les deux sens" }) + `<p class="petit" data-jeu hidden></p>`;
 /* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
-   réunis là où on les cherche. Une forme choisie ici vaut pour l'ordinateur et le téléphone. */
+   réunis là où on les cherche. Une forme choisie ici vaut pour tous les appareils. */
 const formeDe = (e, c, g) => {
   if (g.forme && FORMES[g.forme]) return "autre"; if (g.forme === "perso") return "perso";
   if (c.rond || c.rayon != null || c.rayons) return c.rond ? "ronde" : aCoins(c) ? "arrondie" : "";
@@ -130,16 +130,16 @@ const FAITS_FORME = {
   formeImage: ev => {
     const v = ev.currentTarget.dataset.v, tous = sels.length ? sels : [sel];
     tous.forEach(s => {
-      const it = itemDe(s, true), c = it.c; ["d", "m"].forEach(q => { if (it[q] && it[q].forme !== "sans") delete it[q].forme; });
+      const it = itemDe(s, true), c = it.c; chaqueGeo(it, g => { if (g.forme !== "sans") delete g.forme; });
       if (v !== "ronde") delete c.rond; if (v !== "arrondie") { delete c.rayon; delete c.rayons; }
       if (v === "ronde") c.rond = true; if (v === "arrondie" && !aCoins(c)) c.rayon = 24;
-      if (v === "autre") ["d", "m"].forEach(q => { (it[q] = it[q] || {}).forme = "losange"; });
+      if (v === "autre") placesDe(it).forEach(q => { (it[q] = it[q] || {}).forme = "losange"; });
     });
     rendu();
     if (!v) { const ronds = tous.filter(s => formeDe(trouve(s), itemDe(s).c || {}, {})); if (ronds.length) { ronds.forEach(s => { itemDe(s).c.rayon = 0; }); rendu(); } }      // le gabarit l'arrondissait : ses coins redeviennent droits
     valide(); peint();
   },
-  formeAutre: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = itemDe(s, true); ["d", "m"].forEach(q => { (it[q] = it[q] || {}).forme = v; }); }); rendu(); valide(); peint(); },
+  formeAutre: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const it = itemDe(s, true); placesDe(it).forEach(q => { (it[q] = it[q] || {}).forme = v; }); }); rendu(); valide(); peint(); },
   cercle: () => {                     // le plus petit côté pour les deux, le milieu ne bouge pas
     const e = trouve(sel), g = geo(true), w = e.offsetWidth, h = e.offsetHeight, n = Math.min(w, h); rebase(sel);
     if (ajout()) { g.x = Math.round((g.x || 0) + (w - n) / 2); g.y = Math.round((g.y || 0) + (h - n) / 2); }
@@ -250,14 +250,14 @@ function peint() {
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
   if (jadis) { peintJadis(); return; }      // un enregistrement d'avant : le volet dit lequel, ce qui diffère d'aujourd'hui, et propose de le reprendre (historique.js)
-  const e = sel && trouve(sel), a = ajout(), ou = appareil === "d" ? "ordinateur" : "téléphone", n = sels.length;
-  masques = Object.keys(P.el).filter(s => (P.el[s][appareil] || {}).hide && trouve(s));
+  const e = sel && trouve(sel), a = ajout(), ou = NOMS_APPAREIL[appareil], n = sels.length;
+  masques = Object.keys(P.el).filter(s => geoVu(s).hide && trouve(s));
   perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
   const caches = masques.length ? groupe("masques", `Masqués sur ${ou}`, `<div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].alias || P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'objet, puis décocher « Masquer ». L'œil des calques fait la même chose.</p>`, true) : "";
   const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
   if (!e && mode === "edit" && jalonChoisi()) { peintJalon(); return; }      // un repère posé est choisi : sa place, ce qu'il suit, le retirer (regles.js)
   if (!e) {
-    panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>
+    panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>${voletTablette([])}
       <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
       <p><b>Outils</b> : la barre à gauche de la page. Libre pour placer, Pousser pour écarter tout ce qui est dessous, Texte pour écrire d'un clic, Découper pour dessiner une forme, Main pour promener la page. Tout en bas, les Options.</p>
       <p><b>Déplacer</b> : glisser. Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
@@ -279,7 +279,7 @@ function peint() {
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion();
-  let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
+  let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>${voletTablette(sels)}
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
     ${dansZone.length ? `<div class="fil fonds" title="Les images et vidéos de cette zone : un clic pour en choisir une et la régler"><span>Dans cette zone</span>${dansZone.map((x, i) => `<button data-danszone="${i}" title="${esc(etiquette(x))}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière tout le contenu de la section, sur toute sa largeur : un clic pour en choisir une et la régler"><span>${G === "zone" ? "Fond de toute la section" : "Fond de la section"}</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
@@ -295,7 +295,7 @@ function peint() {
     ${it.partout ? actes("Place", "placeSection", [["haut", "Tout en haut", "Avant le reste, sur chaque page"], ["bas", "Tout en bas", "Après le reste, sur chaque page"]]) : ""}
     ${coche("c.colle", "Reste en haut de l'écran quand la page défile")}
     <div class="outils">${bouton("plusSection", "＋ Section après")}${appareil === "m" ? bouton("empile", "Empiler ses objets", ' title="Range les objets de la section les uns sous les autres, centrés, dans l\'ordre où ils se lisent sur ordinateur"') : ""}</div>
-    <p class="petit">La section tient toute la largeur de la page. Sa hauteur se règle à part pour ${ou === "ordinateur" ? "le téléphone" : "l'ordinateur"}. Fond, dégradé, image, bords tordus : plus bas.</p>`, true);
+    <p class="petit">La section tient toute la largeur de la page. Sa hauteur se règle à part ${ailleursQue(appareil)}. Fond, dégradé, image, bords tordus : plus bas.</p>`, true);
   else if (!corps) h += groupe("place", "Place et taille", `<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${n > 1 ? "de la sélection" : "de sa zone"}">${x[1]}</button>`).join("")}</div>
     ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de sa section" : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de sa section" : "Décalage depuis sa place d'origine" })}
     ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
@@ -504,6 +504,7 @@ function branchePanneau() {
   });
   const fait = {
     corps: () => choisit(doc.body), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
+    tabAuto: () => versAuto(sels), tabToutAuto: () => versAuto(reglesTablette()),
     parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
     zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
     aligne: ev => aligne(ev.currentTarget.dataset.v), plan: ev => plan(ev.currentTarget.dataset.v), ordre: ev => ordre(+ev.currentTarget.dataset.v),
@@ -521,8 +522,8 @@ function branchePanneau() {
     plusSection: () => ajouteSection(), empile: () => empileSection(sel),
     libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
       const a = ajout(), it = item(true);
-      if (ev.target.checked) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }
-      else { a.dans = it[appareil].ancre || a.dans; delete a.libre; delete it.d.ancre; delete it.m.ancre; }
+      if (ev.target.checked) { a.libre = true; chaqueGeo(it, g => { g.ancre = g.ancre || a.dans; }); }
+      else { a.dans = geoVu(sel).ancre || a.dans; delete a.libre; chaqueGeo(it, g => { delete g.ancre; }); }
       rendu(); valide(); peint();
     },
     graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },

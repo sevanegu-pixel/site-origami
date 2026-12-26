@@ -48,6 +48,7 @@ function mepApplique(doc, out, sauf) {
     garde[x.id] = 1;
   });
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
+  doc.__mepTab = out.tab || null; doc.__mepTabVu = "";
   mepCale(doc);
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
@@ -396,20 +397,54 @@ function mepMenu(doc, menu, ici, sauf) {
   });
   H.classList.remove("mep-menu");
 }
+/* Les éléments du site déplacés sur ordinateur, sur une tablette (out.tab : leur milieu et leur largeur sur ordinateur, en % de la page et en px).
+   Le gabarit y range parfois la page autrement : deux colonnes passent l'une sous l'autre. Chacun est mesuré à sa place naturelle (data-mep-nat="n") :
+   loin de celle de l'ordinateur, il la garde ; au même endroit avec la même taille en pixels, « p » ; sinon, rien : il suit la largeur de l'écran. */
+function mepTablette(doc, tab) {
+  var win = doc.defaultView, m = doc.__mepTab, W = doc.documentElement.clientWidth, vu = tab && m ? W + JSON.stringify(m) : "-";
+  if (doc.__mepTabVu === vu) return;
+  doc.__mepTabVu = vu;
+  doc.querySelectorAll("[data-mep-nat]").forEach(function (e) { e.removeAttribute("data-mep-nat"); });
+  if (!tab || !m) return;
+  var l = [], calme = doc.createElement("style"), s;
+  calme.textContent = "*,*::before,*::after{transition:none!important}"; doc.head.appendChild(calme);      // rien ne glisse pendant la mesure
+  for (s in m) { try { var e = doc.querySelector(s); if (e) { e.setAttribute("data-mep-nat", "n"); l.push([e, m[s]]); } } catch (err) {} }
+  l.forEach(function (x) { x.r = x[0].getBoundingClientRect(); });
+  l.forEach(function (x) {
+    var n = x[1], r = x.r, milieu = (r.left + r.width / 2 + win.pageXOffset) / W * 100, k = n[1] ? r.width / W * 100 / n[1] : 1, etat = "n";
+    if (!r.width || Math.abs(milieu - n[0]) <= 8) { if (Math.abs(r.width - n[2]) <= n[2] * 0.08 && n[1] < 60) etat = "p"; else if (k > 0.75 && k < 1.34) etat = ""; }
+    if (etat !== "n") { if (etat) x[0].setAttribute("data-mep-nat", etat); else x[0].removeAttribute("data-mep-nat"); }
+  });
+  void doc.body.offsetWidth; calme.remove();
+}
+function mepZoomVieux(doc) {          // vrai quand ce navigateur donne les mesures d'un élément réduit (« zoom ») sans sa réduction
+  if (doc.__mepZoomVieux === undefined) {
+    var d = doc.createElement("div"); d.style.cssText = "position:absolute!important;left:0;top:0;width:100px!important;height:1px;zoom:.5;visibility:hidden;transform:none!important"; doc.body.appendChild(d);
+    doc.__mepZoomVieux = d.getBoundingClientRect().width > 75; d.remove();
+  }
+  return doc.__mepZoomVieux;
+}
 /* Place chaque ajout sur son point d'accroche (le décalage choisi dans l'éditeur s'y ajoute en CSS).
    Le point d'accroche est un point de sa section, noté par appareil en deux lettres :
    g le bord gauche (aussi quand rien n'est noté), c le milieu, d le bord droit, e étiré d'un bord à l'autre (sa largeur suit celle de la section, --mw-l) ;
    puis h le haut (aussi quand rien n'est noté), m le milieu, b le bas. Accroché au milieu, un objet suit le contenu centré du site sur un écran plus large ou plus étroit. */
 function mepCale(doc) {
-  var win = doc.defaultView, petit = win.matchMedia("(max-width:760px)").matches, q = petit ? "m" : "d";
+  var win = doc.defaultView, petit = win.matchMedia("(max-width:760px)").matches, tab = win.matchMedia("(min-width:761px) and (max-width:1100px)").matches;
+  mepTablette(doc, tab);
+  var boite = function (e) {           // la boîte d'une section dans la page. Une section réduite (« zoom ») : les Safari d'avant 2025 donnent ses mesures sans la réduction
+    var r = e.getBoundingClientRect(), z = mepZoomVieux(doc) ? parseFloat(win.getComputedStyle(e).getPropertyValue("--mep-z")) || 1 : 1;
+    return z === 1 ? r : { left: r.left * z, top: r.top * z, right: r.right * z, bottom: r.bottom * z, width: r.width * z, height: r.height * z };
+  };
   doc.querySelectorAll("mep-a").forEach(function (n) {
-    var s = n.__mepAncre && n.__mepAncre[q], acc = (n.__mepAcc && n.__mepAcc[q]) || "", e = null, p = n.offsetParent, x = 0, y = 0, l = "";
+    var q = petit ? "m" : tab && ((n.__mepAncre && n.__mepAncre.t) || (n.__mepAcc && n.__mepAcc.t)) ? "t" : "d";      // sur tablette : sa place à part s'il en a une, sinon celle de l'ordinateur
+    var s = n.__mepAncre && (n.__mepAncre[q] || n.__mepAncre.d), acc = (n.__mepAcc && n.__mepAcc[q]) || "", e = null, p = n.offsetParent, x = 0, y = 0, l = "", z = 1;
     try { e = s ? doc.querySelector(s) : null; } catch (err) {}
     if (e && p) {
-      var r = e.getBoundingClientRect();
+      var r = boite(e);
       if (r.width || r.height) {
+        z = parseFloat(win.getComputedStyle(n).getPropertyValue("--mep-z")) || 1;      // réduit, lui ou sa section : sa place se compte dans son échelle
         var fixe = win.getComputedStyle(p).position === "static";   // pas d'ancêtre placé : on compte depuis le coin de la page
-        var o = fixe ? { left: -win.pageXOffset, top: -win.pageYOffset } : p.getBoundingClientRect();
+        var o = fixe ? { left: -win.pageXOffset, top: -win.pageYOffset } : boite(p);
         var h = acc.charAt(0), v = acc.charAt(1);
         x = (h === "c" ? r.left + r.width / 2 : h === "d" ? r.right : r.left + e.clientLeft) - o.left - (fixe ? 0 : p.clientLeft);
         y = (v === "m" ? r.top + r.height / 2 : v === "b" ? r.bottom : r.top + e.clientTop) - o.top - (fixe ? 0 : p.clientTop);
@@ -418,7 +453,7 @@ function mepCale(doc) {
         if (h === "e") l = (e.clientWidth || Math.round(r.width)) + "px";
       }
     }
-    x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
+    x = Math.round(x / z * 10) / 10; y = Math.round(y / z * 10) / 10;
     if (n.__mepX !== x) { n.style.left = x + "px"; n.__mepX = x; }
     if (n.__mepY !== y) { n.style.top = y + "px"; n.__mepY = y; }
     if ((n.__mepL || "") !== l) { if (l) n.style.setProperty("--mw-l", l); else n.style.removeProperty("--mw-l"); n.__mepL = l; }
