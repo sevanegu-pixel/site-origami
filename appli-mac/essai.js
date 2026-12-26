@@ -1685,6 +1685,8 @@ range();
     choisit(trouve(r60)); peint(); await dort60(300); const x60 = (P.el[r60].d || {}).x || 0;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await dort60(300);
     verifie(enSurvol && survolMontre === s60 && vu60() === "visible" && ((P.el[r60].d || {}).x || 0) === x60 + 1 && !((P.el[r60].c || {}).sv || {}).dx, "le texte qui apparaît, choisi en Survol : son bouton montré survolé, la flèche le déplace pour de vrai (" + [survolMontre === s60, vu60(), x60, (P.el[r60].d || {}).x] + ")");
+    P.el[r60].c.sv = Object.assign({}, P.el[r60].c.sv, { ap: "bas", duree: 300 }); rendu(); const L60 = liensSurvol();
+    verifie(compile(P.el, P.aj, P.ord, P.sec).css.includes(`${r60}:not([data-mep-vu]){transform:translateY(40px)!important}`) && L60 && L60.traits.some(t => t.sorte === "apparait"), "le texte qui apparaît : il monte en apparaissant, un trait pointillé le relie au bouton");
     choisit(trouve(s60));
     passeSurvol(false); await dort60(700);
     verifie(!enSurvol && !survolMontre && cs60().fontSize !== "33px", "retour en Normal : l'allure normale");
