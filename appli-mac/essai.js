@@ -1306,6 +1306,15 @@ range();
     else { const t40 = A40(".at-dial").textContent; verifie(/ne démarre pas/.test(t40) && /carte graphique/.test(t40) && !/stopped|failed/.test(t40), "sur ce Mac sans carte graphique, l'appli dit pourquoi PhotoCraft ne démarre pas (« " + t40.slice(0, 60) + "… »)"); A40('.at-dial [data-r=""]').click(); }
     await attends(() => !A40(), "la grande fenêtre refermée"); verifie(!atelierOuvre.seance() && X40('.xp-fiche [data-f="retouche"]'), "elle se referme sur « Fichiers », tel qu'il était");
     bilan.ateliers = S40.ouvert ? "ouverts" : "sans carte graphique";
+    // depuis la page : le bouton du volet, sur une image et sur une vidéo
+    xpOuvre.ferme(); const n40 = pile.length, p40 = JSON.stringify(P);
+    try {
+      ajoute("film", { source: "fichier", src: vi40.src, commandes: true }, 320, 180, { libre: true }); const f40 = [...panneau.querySelectorAll('[data-act="atelier"]')].map(b => b.dataset.genre).join();
+      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^montage/.test(f40) && b41 && b41.dataset.genre === "retouche", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
+      b41.click(); await attends(() => A40("iframe"), "PhotoCraft, ouvert depuis la page"); const T40 = atelierOuvre.seance(); await attends(() => T40.ouvert || A40(".at-dial"), "PhotoCraft, ou sa raison"); if (T40.ouvert && !T40.mort) await T40.demandeFerme(); else A40('.at-dial [data-r=""]').click();
+      await attends(() => !A40(), "la grande fenêtre refermée"); verifie(ajout().data.src === im40.src, "fermé sans rien enregistrer : l'image de la page ne bouge pas");
+    } finally { choisit(null); while (pile.length > n40) recule(pile, avenir); choisit(null); peint(); }
+    verifie(JSON.stringify(P) === p40, "tout annulé : la page est comme avant");
   } finally {
     xpOuvre.ferme(); [["mep-ateliers-doux", doux40], ["photocraft.preferences", prefs40]].forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
   }
