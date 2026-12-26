@@ -509,7 +509,8 @@ function declFond(c) {
     const t = tailleZoomee(c) || (c.bgs === "taille" ? `${c.bgsv == null ? 100 : c.bgsv}% auto` : c.bgs || "cover");
     couche(`url("${String(c.bgi).replace(/["\\\n]/g, "")}")`, t, `${c.bgx == null ? 50 : c.bgx}% ${c.bgy == null ? 50 : c.bgy}%`, c.bgr || "no-repeat", c.bga === "fixed" ? "fixed" : "scroll");
   }
-  if (c.deg && c.deg.c1 && c.deg.c2) {
+  const deg = !!(c.deg && c.deg.c1 && c.deg.c2);
+  if (deg) {
     const L = passe === "deg" ? arretsDeg(c.deg) : null;
     if (L) avant = L.map((x, i) => `${varFond(i)}:${x[0]}` + I).join("");
     if (degPousse(c.deg)) degradeImages(c.deg).forEach(i => couche(i, "100% 100%", "0 0", "no-repeat", "scroll"));
@@ -519,9 +520,9 @@ function declFond(c) {
   if (tex.length) { tex.reverse().forEach(t => { im.unshift(t.i); ta.unshift(t.s); po.unshift(t.p); re.unshift(t.r); at.unshift(t.a); }); tex.reverse(); }
   let r = avant;
   if (!im.length) { if (c.bg) r += `background:${c.bg}` + I; }
-  else r += (c.bg && !(passe === "deg" && arretsDeg(c.deg).every(x => /^(#[0-9a-f]{6}|var\(.*)$/i.test(x[0]))) ? `background-color:${c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I
+  else r += (deg || c.bg ? `background-color:${deg ? "transparent" : c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I
     + (tex.length ? `background-blend-mode:${tex.map(t => t.m).concat(im.slice(tex.length).flatMap(x => Array(nbCouches(x)).fill("normal"))).join(",")}` + I : "");      // une couche du dégradé peut en faire plusieurs : chacune a son « normal », sinon la liste recommencerait
-  // (la couleur posée sous un dégradé sans trou ne se voit jamais, sauf pendant ce passage : elle n'est pas écrite)
+  // (un dégradé remplace la couleur, celle de l'objet comme celle du gabarit : là où il est transparent, on voit ce qui est derrière l'objet)
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
@@ -985,7 +986,7 @@ function compile(el, aj, ord, sec) {
       const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
       if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = it.svpar && it.svpar !== s && rsep.sv ? sansSv(rsep) : rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
-    if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep), d = fsep.deg && fsep.deg.c1; commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${c.dv && d ? "background-color:transparent" + I : ""}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
+    if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep); commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
     const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
