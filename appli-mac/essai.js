@@ -1476,6 +1476,41 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
+// 56. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
+{
+  choisit(null); range(); const P56 = JSON.stringify(P), n56 = pile.length, dort56 = n => new Promise(f => setTimeout(f, n));
+  const touche56 = (k, type) => document.body.dispatchEvent(new KeyboardEvent(type || "keydown", { key: k, bubbles: true, cancelable: true })), enMain56 = () => document.querySelector("#mode .on").dataset.v;
+  const appli56 = (t, x, y, c, plus) => (c || window).dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }, plus || {})));
+  const la56 = p => { const o = scene.getBoundingClientRect(), z = vueForme(trouve(sel)).vers(p); return [o.left + z[0], o.top + z[1]]; }, forme56 = () => formeDepart(sel), clip56 = () => win.getComputedStyle(trouve(sel)).clipPath;
+  const glisse56 = async (sur, a, b, plus) => { appli56("mousedown", a[0], a[1], sur, plus); if (b) { appli56("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli56("mousemove", b[0], b[1], null, plus); } appli56("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort56(60); };
+  const points56 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
+  try {
+    const lettres56 = ["t", "c", "h", "n", "v"].map(k => { touche56(k); return enMain56(); }).join();
+    verifie(lettres56 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres56 + ")");
+    const image56 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image56, "center"); await dort56(120);
+    touche56("c"); const r56 = image56.getBoundingClientRect(), x56 = r56.left + r56.width / 2, y56 = r56.top + r56.height / 2, sur56 = doc.elementFromPoint(x56, y56); souris("mousedown", x56, y56, sur56, { detail: 1 }); souris("mouseup", x56, y56, sur56, { detail: 1 }); await dort56(80);
+    verifie(!!sel && points56().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P56, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + points56().length + ")");
+    const p56 = la56([0, 0]); await glisse56(points56()[0], p56, [p56[0] + 40, p56[1] + 30], { metaKey: true });
+    const v56 = la56(forme56().p[0]); verifie(Math.hypot(v56[0] - p56[0] - 40, v56[1] - p56[1] - 30) < 2 && /^polygon/.test(clip56()) && JSON.stringify(P.el[sel].m.tr) === JSON.stringify(P.el[sel].d.tr), "un point suit la souris, la découpe aussi, et le téléphone suit l'ordinateur");
+    const c56 = la56([50, 100]); await glisse56(document.querySelectorAll("#calque .cote")[2], c56);
+    verifie(forme56().p.length === 5 && points56().length === 5, "un clic sur le contour pose un point"); document.querySelector('#dec-barre [data-dt="c"]').click(); await dort56(60);
+    verifie(forme56().p[3][2] === "c" && document.querySelectorAll("#calque .tige").length === 2, "ce point devient une courbe, avec ses deux tiges");
+    const b56 = forme56().p[3], u56 = la56([b56[0], b56[1]]); await glisse56(points56()[3], u56); await glisse56(points56()[3], u56, null, { detail: 2 }); verifie(forme56().p.length === 4, "un double-clic sur le point le retire");
+    document.querySelector('#dec-barre [data-d="formes"]').click(); document.querySelector('#dec-barre [data-df="ellipse"]').click(); await dort56(60);
+    verifie(forme56().p.length === 4 && forme56().p.every(p => p[2] === "c") && clip56().split(",").length > 30, "partir d'une forme : un ovale, en quatre courbes (" + clip56().split(",").length + " points à l'écran)");
+    document.querySelector('#dec-barre [data-d="sans"]').click(); await dort56(60); verifie(clip56() === "none" && points56().length === 4, "« Retirer la découpe » rend l'image entière");
+    document.querySelector('#dec-barre [data-d="ok"]').click(); verifie(enMain56() === "edit" && !!sel && document.querySelector("#dec-barre").hidden, "« Terminé » revient à « Libre »");
+    choisit(null); const y0_56 = win.scrollY; touche56(" "); const main56 = enMain56(); souris("mousedown", 300, 400, doc.body); souris("mousemove", 300, 300, doc.body); await dort56(60); const y1_56 = win.scrollY; souris("mouseup", 300, 300, doc.body); touche56(" ", "keyup");
+    verifie(main56 === "main" && enMain56() === "edit" && Math.abs(y1_56 - y0_56 - 100) < 2, "la barre d'espace tenue : la main tire la page (" + (y1_56 - y0_56) + " px)");
+    win.scrollTo({ top: 0, behavior: "instant" }); await dort56(80); const nb56 = P.aj.length; let vide56 = null; for (let y = 90; y < win.innerHeight - 60 && !vide56; y += 17) for (let x = 40; x < win.innerWidth - 400 && !vide56; x += 37) { const e = doc.elementFromPoint(x, y); if (e && e.closest("main") && !texteDirect(e) && !MEDIA.test(e.tagName) && !e.closest("a,button,nav,mep-a,svg")) vide56 = [x, y, e]; }
+    touche56("t"); souris("mousedown", ...vide56); souris("mouseup", ...vide56); await dort56(80);
+    const neuf56 = P.aj.length === nb56 + 1 && !!enTexte, pose56 = trouve(sel).getBoundingClientRect(); if (enTexte) enTexte.innerHTML = "Bonjour"; finTexte();
+    verifie(neuf56 && Math.abs(pose56.left - vide56[0]) < 3 && P.aj[nb56].data.html === "Bonjour" && enMain56() === "edit", "« Texte » : un clic dans le vide pose un texte là, et une fois écrit on revient à « Libre »");
+    touche56("t"); souris("mousedown", ...vide56); souris("mouseup", ...vide56); finTexte(); touche56("v"); 
+    verifie(P.aj.length <= nb56 + 1, "un texte neuf laissé tel quel ne reste pas");
+  } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n56) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P56 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

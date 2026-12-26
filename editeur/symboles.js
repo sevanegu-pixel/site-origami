@@ -485,7 +485,7 @@ const symboles = (() => {
       const i = b.querySelector("img"); if (i && i.complete && ev.dataTransfer.setDragImage) ev.dataTransfer.setDragImage(i, i.width / 2, i.height / 2);
     });
     L.addEventListener("dragend", () => setTimeout(() => { porte = null; }, 300));      // le lâcher sur la page arrive d'abord
-    const taille = new ResizeObserver(() => W.classList.toggle("etroit", W.clientWidth < 690)); taille.observe(W);
+    const vitre = W.ownerDocument.defaultView || window, taille = new vitre.ResizeObserver(() => W.classList.toggle("etroit", W.clientWidth < 690)); taille.observe(W);      // le guetteur de sa propre fenêtre : celui de la fenêtre principale mesurerait une page qui ne se redessine pas en même temps qu'elle
     R.addEventListener("atelier-ferme", () => { fini = true; taille.disconnect(); if (stop) stop.abort(); ici = null; });
     let choisiPour = false;            // ouverte par « Changer de symbole… » : le double-clic remplace celui de la page
     L.innerHTML = `<div class="sy-rien"><p>Les symboles arrivent…</p></div>`; peintFiltres(); peintFamilles(); peintFiche();

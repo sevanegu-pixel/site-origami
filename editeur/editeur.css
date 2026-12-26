@@ -1,9 +1,9 @@
 :root{--noir:#0b0a10;--fond:#15131d;--trait:#2c2840;--lav:#9781ff;--txt:#eceaf6;--doux:#9d98b5;--rose:#ff4fd8}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:grid;grid-template:"rail barre barre barre" 46px "rail gauche scene panneau" 1fr / 58px 250px 1fr 322px;background:var(--noir);color:var(--txt);
+body{display:grid;grid-template:"rail barre barre barre barre" 46px "rail gauche outils scene panneau" 1fr / 58px 250px 52px 1fr 322px;background:var(--noir);color:var(--txt);
  font:13px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
-body.sans-gauche{grid-template-columns:58px 0 1fr 322px}
+body.sans-gauche{grid-template-columns:58px 0 52px 1fr 322px}
 body.sans-gauche #gauche{display:none}
 body.un-site #version,body.sans-depot #publier,html:not(.mac) #voir{display:none}
 button,select,input,textarea{font:inherit;color:inherit}
@@ -366,17 +366,17 @@ body.regles #fen-barre:not(.bas){top:30px}
 .rang.jl .duo{flex-wrap:nowrap}
 .rang.jl .duo button{padding:3px 7px}
 /* la barre du haut dans une fenêtre étroite : le mot d'état garde de quoi se lire en entier, les listes des versions et des pages se serrent pour lui, le zoom garde sa largeur ;
-   sous 1430 px les deux bascules passent en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
+   sous 1430 px la bascule Ordinateur, Téléphone passe en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
    (le bouton « Enregistrer » s'allume quand il y a à enregistrer, et tout message se lit en entier au bas de la page) */
-#appareil button i,#mode button i{display:none;font-style:normal}
+#appareil button i{display:none;font-style:normal}
 #zoom{flex:none;width:80px}
 #version,#page{flex:0 1 170px}
 #barre>button,#barre>.groupe{flex:none}
 #etat{min-width:88px}
-@media (max-width:1429px){
-  #appareil button i,#mode button i{display:inline}
-  #appareil button span,#mode button span{display:none}
-  #appareil button,#mode button{padding:5px 9px}
+@media (max-width:1289px){
+  #appareil button i{display:inline}
+  #appareil button span{display:none}
+  #appareil button{padding:5px 9px}
   #version,#page{min-width:74px}
 }
 @media (max-width:1219px){
