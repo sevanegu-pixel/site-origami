@@ -4,6 +4,7 @@
 "use strict";
 const ouverts = {};                   // l'élément déplié de chaque liste, par objet
 const apercu = v => { const n = String(v || "").split("/").pop(), s = tailles(v); return imports[n] || (s ? `${s.base}-${s.t[0]}${s.ext}` : adresse(v)); };
+const nomImage = (v, i) => { const n = nomFichier(v).replace(/(-\d+)?\.\w+$/, ""); return /^[0-9a-f]{4,}_[0-9a-f]{16,}/.test(n) ? `Image ${i + 1}` : n; };      // un nom de fichier fait de chiffres ne dit rien : son rang
 const nomFichier = v => esc(decodeURIComponent(String(v || "").split("/").pop().split("#")[0]));
 
 /* ---------- cases en plus de celles du volet ---------- */
@@ -13,10 +14,10 @@ const alerte = t => `<p class="petit alerte">${t}</p>`;
 function liste(chemin, items, o) {    // o : nom(x, i) · corps(base, x, i) · plus (texte du bouton d'ajout) · vignette(x) · autres (boutons en plus)
   const ici = ouverts[sel + "|" + chemin], n = items.length;
   const b = (act, i, t, titre, off) => `<button data-act="${act}" data-c="${chemin}" data-i="${i}" title="${titre}"${off ? " disabled" : ""}>${t}</button>`;
-  return `<div class="liste">${items.map((x, i) => {
+  return `<div class="liste" data-liste="${chemin}">${items.map((x, i) => {
     x = x || {};
     const on = ici === i, v = o.vignette && o.vignette(x);
-    return `<div class="item${on ? " on" : ""}"><div class="tete"><button class="nomi" data-act="itemOuvre" data-c="${chemin}" data-i="${i}" title="Ouvrir ou refermer ses réglages"><i>${on ? "▾" : "▸"}</i>${v ? `<img src="${esc(apercu(v))}" alt="">` : ""}<span>${esc(o.nom(x, i) || "(sans nom)")}</span></button>`
+    return `<div class="item${on ? " on" : ""}"><div class="tete">${n > 1 ? `<span class="prise-l" title="Glisser pour changer de place">⠿</span>` : ""}<button class="nomi" data-act="itemOuvre" data-c="${chemin}" data-i="${i}" title="Cliquer : ouvrir ou refermer ses réglages. Glisser : le changer de place"><i>${on ? "▾" : "▸"}</i>${v ? `<img src="${esc(apercu(v))}" alt="">` : ""}<span>${esc(o.nom(x, i) || "(sans nom)")}</span></button>`
       + b("itemMonte", i, "▲", "Monter", !i) + b("itemDescend", i, "▼", "Descendre", i === n - 1) + b("itemDouble", i, "⧉", "Dupliquer") + b("itemRetire", i, "✕", "Retirer")
       + `</div>${on ? `<div class="corpsi">${o.corps(`a.${chemin}.${i}`, x, i)}</div>` : ""}</div>`;
   }).join("")}<div class="outils">${bouton("itemAjoute", "＋ " + o.plus, ` data-c="${chemin}"`)}${o.autres || ""}</div></div>`;
@@ -25,7 +26,7 @@ const pastillesVolet = d => `${segs("Montrer", "a.aff", [["initiales", "Initiale
   ${num("Taille", "a.taille", { min: 20, max: 120, u: "px" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}${num("Taille du signe", "a.k", { min: 0.2, max: 0.8, pas: 0.02 })}${choix("Graisse", "a.gras", [["", "Grasse"], ["400", "Normale"], ["600", "Demi-grasse"], ["900", "Très grasse"]])}
   ${choix("Forme", "a.forme", [["", "Ronde"], ["arrondi", "Coins arrondis"], ["carre", "Carrée"], ["libre", "Arrondi choisi"]], true)}${d.forme === "libre" ? num("Arrondi", "a.rayon", { min: 0, max: 60, u: "px" }) : ""}
   ${couleur("Fond", "a.fond")}${couleur("Couleur", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 8, u: "px" })}${couleur("Couleur du contour", "a.bc")}
-  ${sous("Au survol")}${couleur("Fond", "a.fonds")}${couleur("Couleur", "a.couleurs")}`;
+  ${sous("Au survol")}${boutonSurvol()}${couleur("Fond", "a.fonds")}${couleur("Couleur", "a.couleurs")}`;
 const GRAISSES = [["", "Demi-grasse"], ["400", "Normale"], ["700", "Grasse"]], TROIS = [["g", "⇤"], ["c", "↔"], ["d", "⇥"]], TEXTE3 = [["left", "⇤"], ["center", "↔"], ["right", "⇥"]];
 
 /* ---------- le volet de chaque sorte : neuf(chemin) donne un nouvel élément de liste, volet(d, a) les groupes de réglages ---------- */
@@ -35,7 +36,7 @@ const REGLAGES = {
     volet(d) {
       const defile = /^(diapo|bande)$/.test(d.mode), items = d.items || (d.items = []);
       return groupe("w-images", `Images (${items.length})`, liste("items", items, {
-          nom: x => x.legende || x.alt || nomFichier(x.src).replace(/(-\d+)?\.\w+$/, ""), vignette: x => x.src,
+          nom: (x, i) => x.legende || x.alt || nomImage(x.src, i), vignette: x => x.src,
           corps: (b, x) => image("Image", b + ".src", x.src) + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
@@ -48,7 +49,7 @@ const REGLAGES = {
           ${num("Coins arrondis", "a.rayon", { min: 0, max: 80, u: "px" })}`, true)
         + groupe("w-clic", "Clic, survol, légendes", `${choix("Au clic", "a.clic", [["agrandir", "Agrandir l'image en plein écran"], ["lien", "Suivre le lien de l'image"], ["", "Rien"]], true)}
           ${d.clic === "agrandir" ? couleur("Fond du plein écran", "a.vf") : d.clic === "lien" ? `<p class="petit">Le lien de chaque image se donne dans la liste des images.</p>` : ""}
-          ${choix("Au survol", "a.survol", [["", "Rien"], ["zoom", "Léger zoom"], ["sombre", "Assombrir"], ["clair", "Éclaircir"], ["couleur", "Noir et blanc, puis couleur"]])}
+          ${choix("Au survol", "a.survol", [["", "Rien"], ["zoom", "Léger zoom"], ["sombre", "Assombrir"], ["clair", "Éclaircir"], ["couleur", "Noir et blanc, puis couleur"]])}${boutonSurvol()}
           ${sous("Légendes")}${choix("Affichage", "a.legendes", [["", "Seulement en plein écran"], ["dessous", "Sous l'image"], ["dessus", "Sur l'image"], ["survol", "Sur l'image, au survol"]], true)}
           ${d.legendes ? num("Taille", "a.lt", { min: 9, max: 40, u: "px" }) + couleur("Couleur", "a.lc") + (d.legendes !== "dessous" ? couleur("Fond", "a.lf") : "") + segs("Alignement", "a.la", TEXTE3) : ""}`)
         + (defile ? groupe("w-defile", "Défilement", `${coche("a.auto", "Défiler tout seul", true, true)}${d.auto !== false ? num("Durée par image", "a.duree", { min: 1, max: 30, pas: 0.5, u: "s" }) + coche("a.pause", "S'arrêter quand la souris est dessus", true) : ""}
@@ -94,11 +95,11 @@ const REGLAGES = {
           ${segs("Alignement", "a.al", TROIS.concat(d.sens === "v" ? [] : [["e", "⇹", "Répartis sur toute la largeur"]]))}
           ${num("Écart entre les liens", "a.gap", { min: 0, max: 120, u: "px" })}${d.sens === "v" ? "" : num("Écart entre les lignes", "a.gapv", { min: 0, max: 60, u: "px" }) + champ("Séparateur", "a.sep", "aucun ( | · / ✦ )")}
           ${num("Marge ↔ d'un lien", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕ d'un lien", "a.py", { min: 0, max: 40, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 40, u: "px" })}${couleur("Couleur des liens", "a.c")}
-          ${sous("Au survol")}${couleur("Couleur", "a.cs")}${couleur("Fond", "a.fs")}
+          ${sous("Au survol")}${boutonSurvol()}${couleur("Couleur", "a.cs")}${couleur("Fond", "a.fs")}
           ${sous("Page en cours")}${couleur("Couleur", "a.ca")}${couleur("Fond", "a.fa")}${choix("Graisse", "a.ga", [["", "Inchangée"], ["400", "Normale"], ["600", "Demi-grasse"], ["700", "Grasse"]])}
           ${sous("Trait animé")}${coche("a.trait", "Souligner au survol et sur la page en cours", false, true)}${d.trait ? num("Épaisseur", "a.te", { min: 1, max: 12, u: "px" }) + couleur("Couleur", "a.tc") : ""}
           ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${d.sens === "v" ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
-          <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; survol et page en cours se voient en mode « Naviguer ».</p>`, true)
+          <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; la page en cours se voit en mode « Naviguer ».</p>`, true)
         + groupe("w-burger", "Bouton ☰ et volet de téléphone", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["toujours", "Toujours"]], true)}
           ${d.burger ? `${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ("Mot à côté", "a.bl", "aucun (Menu)")}
             ${sous("Volet qui s'ouvre")}${choix("Arrive", "a.volet", [["", "Par la droite"], ["gauche", "Par la gauche"], ["plein", "Sur tout l'écran"]])}${num("Largeur", "a.vl", { min: 200, max: 700, u: "px" })}
@@ -240,7 +241,7 @@ const REGLAGES = {
           ${segs("Texte", "a.al", TEXTE3)}${num("Marge intérieure", "a.pad", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
           ${couleur("Fond des blocs", "a.fond")}${couleur("Couleur du texte", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur du contour", "a.bc")}
           ${sous("Images")}${segs("Place", "a.img", [["h", "En haut"], ["g", "À gauche"]], true)}${d.img === "g" ? num("Largeur", "a.il", { min: 10, max: 80, u: "%" }) : choix("Format", "a.ratio", [["", "Paysage 4:3"], ["1/1", "Carré"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]])}
-          ${choix("Remplissage", "a.fit", [["", "Remplir (rogne)"], ["contain", "Image entière"]])}${coche("a.zoom", "Léger zoom au survol")}
+          ${choix("Remplissage", "a.fit", [["", "Remplir (rogne)"], ["contain", "Image entière"]])}${coche("a.zoom", "Léger zoom au survol")}${boutonSurvol()}
           ${sous("Titres")}${num("Taille", "a.tt", { min: 10, max: 80, u: "px" })}${couleur("Couleur", "a.tc")}${sous("Textes")}${num("Taille", "a.xt", { min: 9, max: 40, u: "px" })}
           ${sous("Boutons")}${couleur("Fond", "a.bf")}${couleur("Texte", "a.bco")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${num("Marge intérieure", "a.bp", { min: 2, max: 30, u: "px" })}${num("Taille du texte", "a.bt", { min: 9, max: 40, u: "px" })}
           ${segs("Place", "a.bal", TROIS.concat([["e", "⇹", "Toute la largeur"]]))}${coche("a.tout", "Tout le bloc est cliquable")}`);
@@ -309,8 +310,48 @@ function reseauxDuSite() {            // les réseaux déjà cités dans la page
   return r.length ? r : [{ r: "instagram", href: "https://www.instagram.com/" }, { r: "facebook", href: "https://www.facebook.com/" }, { r: "youtube", href: "https://www.youtube.com/" }];
 }
 const mailDuSite = () => { const l = [].find.call(doc.querySelectorAll("a[href^='mailto:']"), x => !x.closest("mep-a")); return l ? decodeURIComponent(l.getAttribute("href").slice(7).split("?")[0]) : ""; };
+let itemTenu = false;                 // un élément de liste vient d'être glissé : le clic qui finit ce geste ne l'ouvre pas
+function glisseItem(ev, tete) {       // glisser un élément d'une liste du volet (image d'une galerie, lien, volet…) pour le changer de place
+  const item = tete.parentNode, hote = item.parentNode, chemin = hote.dataset.liste, freres = [...hote.children].filter(x => x.classList.contains("item")), i = freres.indexOf(item), pour = sel;
+  if (freres.length < 2) return;
+  let ici = null, copieVue = null, trait = null, vu = ev, tour = 0;
+  const place = () => {
+    const y = vu.clientY; let k = freres.findIndex(f => { const r = f.getBoundingClientRect(); return y < r.top + r.height / 2; }); if (k < 0) k = freres.length;
+    ici = k > i ? k - 1 : k;            // son rang une fois retiré de sa place
+    const r = hote.getBoundingClientRect(), a = freres[Math.min(k, freres.length - 1)].getBoundingClientRect(); trait.style.top = (k < freres.length ? a.top : a.bottom) - r.top - 3 + "px"; trait.hidden = ici === i;
+    copieVue.style.top = y - 14 + "px";
+  };
+  const barre = panneau.querySelector(".rubriques");
+  const roule = () => {                 // près du haut du volet (sous ses icônes) ou du bas, la liste défile
+    if (!copieVue) return;
+    const r = panneau.getBoundingClientRect(), haut = barre ? barre.getBoundingClientRect().bottom : r.top, pas = vu.clientY < haut + 24 ? -9 : vu.clientY > r.bottom - 40 ? 9 : 0;
+    if (pas) { panneau.scrollTop += pas; place(); }
+    tour = requestAnimationFrame(roule);
+  };
+  const bouge = e => {
+    vu = e;
+    if (!copieVue) {
+      if (Math.abs(e.clientY - ev.clientY) < 5) return;
+      if (document.activeElement && panneau.contains(document.activeElement)) document.activeElement.blur();
+      const r = tete.getBoundingClientRect(); copieVue = tete.cloneNode(true); copieVue.className = "tete item-vol"; copieVue.style.cssText = `left:${r.left}px;width:${r.width}px`; document.body.appendChild(copieVue);
+      trait = document.createElement("i"); trait.className = "item-trait"; hote.appendChild(trait); item.classList.add("tenu"); bouclier.hidden = false; bouclier.style.cursor = "grabbing"; roule();
+    }
+    e.preventDefault(); place();
+  };
+  const fin = e => {
+    ["pointermove", "pointerup", "pointercancel"].forEach(n => window.removeEventListener(n, n === "pointermove" ? bouge : fin, true)); cancelAnimationFrame(tour);
+    if (!copieVue) return;
+    copieVue.remove(); trait.remove(); item.classList.remove("tenu"); bouclier.hidden = true; itemTenu = true; setTimeout(() => { itemTenu = false; }, 0);
+    if (e.type === "pointercancel" || ici == null || ici === i || sel !== pour || !ajout()) return;
+    let L = ajout().data; chemin.split(".").forEach(k => { L = L && L[k]; }); if (!Array.isArray(L)) return;
+    const k = sel + "|" + chemin, ouvert = ouverts[k] != null ? L[ouverts[k]] : null; L.splice(ici, 0, L.splice(i, 1)[0]); ouverts[k] = ouvert ? L.indexOf(ouvert) : null; finListe();
+  };
+  window.addEventListener("pointermove", bouge, true); window.addEventListener("pointerup", fin, true); window.addEventListener("pointercancel", fin, true);
+}
+panneau.addEventListener("dragstart", ev => { if (ev.target.closest(".liste .tete")) ev.preventDefault(); });      // sinon le navigateur emporte la vignette elle-même
+panneau.addEventListener("pointerdown", ev => { const t = !ev.button && ev.target.closest(".liste .tete"); if (t && !(ev.target.closest("button") && !ev.target.closest(".nomi"))) glisseItem(ev, t); });
 const FAITS_ELEMENTS = {
-  itemOuvre: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },
+  itemOuvre: ev => { if (itemTenu) return; const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },
   itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; finListe(); },
   itemDescend: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i >= L.length - 1) return; L.splice(i + 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i + 1 : ouverts[k] === i + 1 ? i : ouverts[k]; finListe(); },
   itemDouble: ev => { const [L, i, c] = listeDe(ev); L.splice(i + 1, 0, copie(L[i])); ouverts[sel + "|" + c] = i + 1; finListe(); },

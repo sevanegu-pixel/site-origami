@@ -90,7 +90,11 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .poignee.ne,.poignee.sw{cursor:nesw-resize}
 .poignee.rot{left:50%;top:calc(100% + 22px);width:18px;height:18px;margin:-9px;border-radius:50%;cursor:grab;background:#fff}
 .poignee.rot::before{content:"↻";position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:#3b2a8a;font-style:normal;line-height:1}
+.poignee.depl{left:calc(50% + 26px);top:calc(100% + 22px);width:18px;height:18px;margin:-9px;border-radius:50%;cursor:move;background:#fff}
+.poignee.depl::before{content:"✥";position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:#3b2a8a;font-style:normal;line-height:1}
 .point{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffd84a;border:2px solid #0b0a10;pointer-events:auto;cursor:move}
+.point.futur{background:#ffd84a88;border:1.5px dashed #0b0a10;box-shadow:0 0 0 1px #ffd84a;pointer-events:none}
+.point.futur::before{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:700 12px/1 system-ui,sans-serif;color:#0b0a10}
 .guide{position:absolute;border-left:1px solid var(--rose);border-top:1px solid var(--rose);pointer-events:none}
 .guide.ecart{border-color:var(--rose);border-style:solid}
 .guide b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--rose);color:#fff;font-size:10px;font-weight:600;padding:0 4px;border-radius:3px;white-space:nowrap}
@@ -196,7 +200,23 @@ dialog a{color:var(--lav)}
 #panneau textarea.code{white-space:pre;overflow:auto}
 #panneau textarea:not(.code){font:inherit}
 #panneau input[type=datetime-local],#panneau input[type=date]{width:100%;background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:4px 6px;color-scheme:dark}
-.liste{margin:4px 0 8px}
+.traits{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;flex:1;min-width:0}
+.traits button{padding:5px 6px;background:var(--fond);border:1px solid var(--trait);border-radius:6px;color:var(--txt);line-height:0}
+.traits button svg{width:100%;height:12px;display:block}
+.traits button:hover{border-color:var(--lav)}
+.traits button.on{border-color:var(--lav);background:#34295f;color:#fff}
+.traits.formes4 button{display:flex;align-items:center;gap:6px;line-height:1.2;font-size:12px;text-align:left}
+.traits.formes4 i{font-style:normal;font-size:15px;color:var(--lav)}
+.formes-choix{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:4px 0 8px}
+.formes-choix button{aspect-ratio:1;padding:6px;background:var(--fond);border:1px solid var(--trait);border-radius:6px}
+.formes-choix button i{display:block;width:100%;height:100%;background:var(--lav)}
+.formes-choix button:hover{border-color:var(--lav)}
+.formes-choix button.on{border-color:var(--lav);background:#34295f}
+button.survole{flex:1}
+button.survole.on{background:#ffd84a;border-color:#ffd84a;color:#0b0a10}
+.boite.survole{border-color:#ffd84a}
+.boite.survole .nom{background:#ffd84a}
+.liste{margin:4px 0 8px;position:relative}
 .liste .item{border:1px solid var(--trait);border-radius:7px;margin:0 0 4px;overflow:hidden}
 .liste .item.on{border-color:var(--lav)}
 .liste .tete{display:flex;align-items:stretch}
@@ -205,7 +225,17 @@ dialog a{color:var(--lav)}
 .liste .tete button:disabled{opacity:.25}
 .liste .tete .nomi{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;font-size:12.5px;color:var(--txt)}
 .liste .tete .nomi i{flex:none;width:10px;font-style:normal;color:var(--doux)}
-.liste .tete .nomi img{flex:none;width:26px;height:26px;object-fit:cover;border-radius:3px}
+.liste .tete .nomi img,.item-vol .nomi img{flex:none;width:34px;height:34px;object-fit:cover;border-radius:3px}
+.liste .prise-l,.item-vol .prise-l{flex:none;width:18px;display:grid;place-items:center;color:#6a6390;cursor:grab;touch-action:none;font-size:13px}
+.liste .prise-l:hover{color:var(--lav)}
+.liste .prise-l+.nomi{padding-left:2px}
+.liste .item.tenu{opacity:.35}
+.item-trait{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--rose);z-index:2;pointer-events:none}
+.item-vol{position:fixed;z-index:60;display:flex;align-items:stretch;background:#34295f;border:1px solid var(--lav);border-radius:7px;box-shadow:0 8px 24px #000a;opacity:.95;pointer-events:none}
+.item-vol button{border:0;background:none;padding:5px 6px;font-size:11px;color:var(--doux);flex:none}
+.item-vol .nomi{flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;font-size:12.5px;color:var(--txt)}
+.item-vol .nomi i{width:10px;font-style:normal}
+.item-vol .nomi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liste .tete .nomi span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liste .corpsi{padding:4px 8px 8px;border-top:1px solid var(--trait);background:#ffffff08}
 .liste .liste{margin-left:0}

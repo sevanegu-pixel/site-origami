@@ -42,7 +42,7 @@ function mepApplique(doc, out, sauf) {
     }
     if (n.getAttribute("data-type") !== x.type) n.setAttribute("data-type", x.type);
     if (n.__mepHtml === undefined && n.hasAttribute("data-pose")) n.__mepHtml = x.html;      // déjà écrit dans la page par mep.py : on n'y retouche pas
-    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { n.innerHTML = x.html; n.__mepHtml = x.html; }
+    if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { mepGarnit(n, x.html, n.__mepHtml); n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
     n.__mepAcc = x.acc || null;
     garde[x.id] = 1;
@@ -59,6 +59,32 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Garnit un ajout de son nouveau contenu. Ce qui est déjà chargé et ne change pas (images, vidéos) passe tel quel de l'ancien contenu au
+   nouveau : refaites à chaque cran d'un curseur, les images d'une mosaïque attendraient leur tour d'être chargées, et elle se fermerait pour
+   se rouvrir. Un cadre (YouTube, une carte) repart de zéro dès qu'on le déplace : quand seule l'allure de l'objet change, on la change sur place.
+   avant : le contenu écrit la dernière fois. */
+function mepGarnit(n, html, avant) {
+  var vieux = [].slice.call(n.querySelectorAll("img,video")), cadres = n.querySelector("iframe");
+  if (!vieux.length && !cadres) { n.innerHTML = html; return; }
+  var ailleurs = n.ownerDocument.implementation.createHTMLDocument(""), lit = function (h) { var d = ailleurs.createElement("div"); d.innerHTML = h; return d; };      // un document à part, où rien ne se charge
+  var d = lit(html), r = d.firstElementChild, ici = n.firstElementChild;
+  if (cadres && avant && ici && r && d.children.length === 1) {
+    var v = lit(avant).firstElementChild, nu = function (e) { var c = e.cloneNode(true); c.removeAttribute("style"); return c.outerHTML; };
+    if (v && nu(v) === nu(r)) { if (r.hasAttribute("style")) ici.setAttribute("style", r.getAttribute("style")); else ici.removeAttribute("style"); return; }
+  }
+  var pris = [];
+  [].forEach.call(d.querySelectorAll("img,video"), function (m) {
+    var i = vieux.findIndex(function (x) { return x && x.tagName === m.tagName && x.getAttribute("src") === m.getAttribute("src") && (x.getAttribute("srcset") || "") === (m.getAttribute("srcset") || "") && x.className === m.className && x.innerHTML === m.innerHTML; });
+    if (i < 0) return;
+    var x = vieux[i], place = ailleurs.createElement("i"); vieux[i] = null;
+    [].slice.call(x.attributes).forEach(function (a) { if (!m.hasAttribute(a.name)) x.removeAttribute(a.name); });
+    [].slice.call(m.attributes).forEach(function (a) { if (x.getAttribute(a.name) !== a.value) x.setAttribute(a.name, a.value); });
+    m.parentNode.replaceChild(place, m); pris.push([place, x]);
+  });
+  n.textContent = "";
+  while (d.firstChild) n.appendChild(d.firstChild);
+  pris.forEach(function (p) { p[0].parentNode.replaceChild(p[1], p[0]); });
 }
 /* Les sections ajoutées dans l'éditeur : des balises <mep-s data-id>, posées dans la page parmi les sections du gabarit
    (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour une section
