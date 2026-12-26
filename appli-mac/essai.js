@@ -1653,6 +1653,19 @@ range();
   } finally { choisit(null); await vue61("d"); while (pile.length > n61) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P61 && appareil === "d", "tablettes : tout annulé, la page est comme avant");
 }
+// 62. un séparateur rempli d'un dégradé (libre, étiré), avec une texture : ses couches le portent, pas sa boîte
+{
+  choisit(null); const P62 = JSON.stringify(P), n62 = pile.length, dort62 = ms => new Promise(f => setTimeout(f, ms)), couches62 = () => [...trouve(sel).querySelectorAll("mep-i,.dv")].map(e => win.getComputedStyle(e));
+  try {
+    NOUVEAUX["sep:vague"](); await dort62(200); ecrire("a.couches", 2); rendu(); valide(); peint(); panneau.querySelector('[data-act="degrade"]').click(); await dort62(200);
+    let l62 = couches62(); verifie(l62.length === 2 && l62.every(c => /^linear-gradient/.test(c.backgroundImage) && /^polygon/.test(c.clipPath || c.webkitClipPath)) && win.getComputedStyle(trouve(sel)).backgroundImage === "none", "séparateur : le dégradé remplit la forme de chaque couche");
+    document.querySelector('.flot-corps.deg [data-t="lib"]').click(); await dort62(100); verifie(couches62().every(c => c.backgroundImage.match(/radial-gradient/g).length >= 2), "séparateur : dégradé libre");
+    ecrire("c.tex", [{ t: "grain", f: 40 }]); rendu(); valide(); peint(); l62 = couches62(); verifie(l62.every(c => /^url\(.*radial-gradient/.test(c.backgroundImage)), "séparateur : une texture par-dessus le dégradé");
+    choisit(null); const g62 = [...doc.querySelectorAll(".dvg")].find(x => estGroupeSep(x) && cadreSep(x));
+    if (g62) { choisit(g62); panneau.querySelector('[data-act="degrade"]').click(); await dort62(200); const d62 = lire("c.deg"); verifie(couches62().every(c => /^linear-gradient/.test(c.backgroundImage)) && d62.c1 !== d62.c2, "séparateur du site : le dégradé va à ses couches"); }
+  } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n62) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P62, "séparateur : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

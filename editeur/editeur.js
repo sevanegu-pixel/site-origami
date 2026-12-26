@@ -94,6 +94,7 @@ function amene(e, bloc) {             // amène un élément de la page sous les
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
+  marqueSeps();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
