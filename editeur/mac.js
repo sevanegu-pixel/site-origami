@@ -162,7 +162,7 @@
     if (dlg.hasAttribute("open") && !/^(pages|fichiers|symboles|polices|site)$/.test(n)) return dit("Finir d'abord ce que demande la fenêtre ouverte");
     if (/^ajoute:/.test(n)) {
       const quoi = n.slice(7);
-      if (!edite()) return dit("Repasser sur « Éditer » pour ajouter à la page");
+      if (!edite()) return dit("Repasser sur l'outil « Libre » pour ajouter à la page");
       const f = NOUVEAUX[AJOUTS[quoi] || quoi]; if (f) f();
       return;
     }
@@ -170,7 +170,7 @@
   };
   function etatMenus() {
     if (typeof site === "undefined" || !site) return null;
-    const coches = [appareil === "d" ? "ordinateur" : "telephone", mode === "edit" ? "editer" : "naviguer"], eteintes = [];
+    const coches = [appareil === "d" ? "ordinateur" : "telephone", mode !== "edit" ? "naviguer" : outil === "libre" ? "editer" : "outil-" + outil], eteintes = [];
     if (!document.body.classList.contains("sans-gauche")) coches.push("calques");
     fenetre.toutes().forEach(n => coches.push(n));
     if (!edite() || !sel) eteintes.push("dupliquer", "supprimer", "rien");

@@ -113,6 +113,48 @@ const FORMES = {
   drapeau: ["Fanion", "polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)"],
   dechire: ["Papier déchiré", "polygon(0 4%,9% 0,21% 5%,33% 1%,47% 6%,58% 2%,71% 6%,84% 1%,100% 5%,98% 30%,100% 55%,97% 78%,100% 96%,87% 100%,74% 95%,61% 100%,49% 94%,36% 99%,22% 95%,10% 100%,0 95%,3% 70%,0 48%,2% 24%)"],
 };
+/* Une forme dessinée à la main (g.forme = "perso", g.tr ; decouper.js) : ses points, dans l'ordre, de 0 à 100 dans le cadre de l'objet.
+     un point : [x, y] un angle, arrondi comme les autres (tr.r, de 0 à 100) ; [x, y, r] un angle à son arrondi à lui ;
+                [x, y, "c", x1, y1, x2, y2] une courbe : la tige d'avant, la tige d'après.
+     L'arrondi est une part du plus long arc possible (100 : il va jusqu'au milieu du plus petit des deux côtés).
+     tr.l, tr.h : la taille du cadre, en pixels, quand la forme a été dessinée : les arrondis y sont de vrais arcs de cercle. Un objet dont on
+     connaît la largeur et la hauteur garde ses arcs quand on l'étire (tailleTrace).
+     tr.trm, tr.trn, tr.gr : une main qui hésite (de combien de pixels, combien de fois d'un point au suivant, laquelle).
+   Elle sort en polygone, en % : elle suit donc la taille de l'objet sur tous les écrans. */
+const estCourbe = p => p[2] === "c";
+const surCourbe = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
+function cotesForme(tr) {             // les côtés de la forme, d'un point au suivant, une fois les angles arrondis : { i : après quel point, k : [départ, tige, tige, arrivée], coin : l'arrondi du point i }
+  const P = tr.p || [], n = P.length, L = tr.l > 0 ? tr.l : 100, H = tr.h > 0 ? tr.h : 100, r = [];
+  const long = (a, b) => Math.hypot((b[0] - a[0]) / 100 * L, (b[1] - a[1]) / 100 * H), vers = (a, b, d) => { const l = long(a, b) || 1; return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; };
+  const coins = P.map((p, i) => {     // l'arrondi de chaque angle : là où il commence, là où il finit
+    const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], v = typeof p[2] === "number" ? p[2] : +tr.r || 0;
+    if (estCourbe(p) || estCourbe(a) || estCourbe(b) || !(v > 0) || n < 3) return null;
+    const la = long(p, a), lb = long(p, b), d = Math.min(la, lb) / 2 * Math.min(100, v) / 100; if (d < 0.1) return null;
+    const cs = ((a[0] - p[0]) * (b[0] - p[0]) * L * L + (a[1] - p[1]) * (b[1] - p[1]) * H * H) / 1e4 / (la * lb), phi = Math.PI - Math.acos(Math.max(-1, Math.min(1, cs))); if (phi < 0.02) return null;
+    const h = d * (4 / 3) * Math.tan(phi / 4) / Math.tan(phi / 2), A = vers(p, a, d), B = vers(p, b, d);
+    return [A, vers(p, a, d - h), vers(p, b, d - h), B];
+  });
+  P.forEach((p, i) => {
+    const q = P[(i + 1) % n], c = coins[i], s = coins[(i + 1) % n];
+    if (c) r.push({ i, k: c, coin: true });
+    const a = c ? c[3] : p, d = s ? s[0] : q;
+    r.push({ i, k: [a, estCourbe(p) ? [p[5], p[6]] : a, estCourbe(q) ? [q[3], q[4]] : d, d], droit: !estCourbe(p) && !estCourbe(q) });
+  });
+  return r;
+}
+function contourForme(tr) {           // la forme en une suite de points serrés
+  const L = tr.l > 0 ? tr.l : 300, H = tr.h > 0 ? tr.h : 300, h = alea(tr.gr || 5), amp = +tr.trm || 0, n = Math.max(1, Math.min(40, Math.round(tr.trn || 5))), r = [];
+  const ecart = v => (h() - 0.5) * amp * 1.8 / v * 100;
+  cotesForme(tr).forEach(({ k, droit, coin }) => {
+    if (droit && !amp) { r.push(k[0]); return; }
+    const l = [0, 1, 2].reduce((s, j) => s + Math.hypot((k[j + 1][0] - k[j][0]) / 100 * L, (k[j + 1][1] - k[j][1]) / 100 * H), 0), pas = amp && !coin ? n : Math.max(3, Math.min(28, Math.ceil(l / 7)));
+    for (let j = 0; j < pas; j++) { const q = surCourbe(...k, j / pas); r.push(amp ? [q[0] + ecart(L), q[1] + ecart(H)] : q); }
+  });
+  return r;
+}
+const tailleTrace = (tr, g) => g && g.w > 0 && g.h > 0 && !g.hp ? Object.assign({}, tr, { l: g.w, h: g.h }) : tr;
+const traceForme = (tr, g) => tr && (tr.p || []).length > 2 ? `polygon(${contourForme(tailleTrace(tr, g)).map(q => `${+q[0].toFixed(2)}% ${+q[1].toFixed(2)}%`).join(",")})` : "";
+const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
 
 /* ---------- les séparateurs de section ---------- */
 /* Un séparateur (ajout « separateur ») borde le haut ou le bas de sa section, d'un bord à l'autre : une forme pleine collée à ce bord,
@@ -246,7 +288,7 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   if (g.pad != null) r += `padding:${g.pad}px` + I;
   [["pt", "padding-top"], ["pr", "padding-right"], ["pb", "padding-bottom"], ["pl", "padding-left"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
   if (g.vars) Object.keys(g.vars).forEach(k => { const v = g.vars[k]; if (/^--[a-zA-Z][\w-]*$/.test(k) && v != null && v !== "") r += `${k}:${propreCss(v)}` + I; });      // une variable que le gabarit donne à cet élément (la hauteur d'un séparateur du site, par exemple) : elle garde l'échelle du gabarit
-  const cp = g.forme === "sans" ? "none" : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // « sans » : la découpe que le gabarit donnait à l'élément s'en va
+  const cp = coupeDe(g);
   if (cp) { const v = loupe ? formeZoom(cp, it.c) : cp; r += `-webkit-clip-path:${v}!important;clip-path:${v}` + I; }
   return r;
 }
