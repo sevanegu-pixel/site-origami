@@ -1234,6 +1234,35 @@ range();
     xpOuvre.ferme(); [["mep-ateliers-doux", doux40], ["photocraft.preferences", prefs40]].forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
   }
 }
+// 41. les symboles : la collection livrée avec l'appli se lit (fichiers compressés), se cherche en français, se pose, se recolore ; les banques en ligne se taisent, comme sans connexion
+{
+  choisit(null);
+  const S41 = s => document.querySelector(".sy" + (s ? " " + s : "")), gouts41 = localStorage.getItem("mep-symboles"), P41 = JSON.stringify(P), sales41 = [...sales].sort().join(), n41 = pile.length, fetch41 = window.fetch, dehors41 = [];
+  const peints41 = () => { const l = [...document.querySelectorAll(".sy-t img")].slice(0, 20); return l.length === 20 && l.every(i => i.complete && i.naturalWidth); };
+  const cherche41 = t => { const c = S41("input[type=search]"); c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); };
+  window.fetch = (u, o) => /iconify|wikimedia/.test(u && u.url || u) ? (dehors41.push(u), Promise.reject(new TypeError("Load failed"))) : fetch41(u, o);
+  try {
+    const t41 = performance.now(); symbolesOuvre(); await attends(() => S41() && peints41(), "la fenêtre « Symboles » et ses premiers dessins"); const ouvre41 = Math.round(performance.now() - t41);
+    verifie(document.querySelectorAll(".sy-t").length > 60, "la fenêtre « Symboles » s'ouvre sur « Cirque et scène », " + document.querySelectorAll(".sy-t").length + " dessins peints, en " + ouvre41 + " ms");
+    const b41 = S41(".sy-liste").getBoundingClientRect(), v41 = S41(".sy-t").getBoundingClientRect(); verifie(b41.height > 200 && v41.width > 50 && v41.height > 50 && S41(".sy-pied").getBoundingClientRect().bottom <= S41().getBoundingClientRect().bottom + 1, "la liste, ses cases et le pied tiennent dans la fenêtre");
+    cherche41("chapitau"); await attends(() => /Compris : « chapiteau »/.test(S41(".sy-pied").textContent) && document.querySelectorAll(".sy-t").length > 5, "« chapitau », compris « chapiteau »");
+    cherche41("jongleuse"); await attends(() => /jugg/i.test((S41(".sy-t") || {}).title || ""), "« jongleuse », en français"); verifie(true, "la recherche en français répond, même avec une faute");
+    await attends(() => dehors41.length && [...document.querySelectorAll('.sy-ou [data-ou="iconify"] i,.sy-ou [data-ou="commons"] i')].map(i => i.textContent).join("") === "!!", "les banques en ligne muettes"); verifie(document.querySelectorAll(".sy-t").length > 0, "les deux banques en ligne sont cherchées en même temps ; quand elles ne répondent pas, leur onglet le montre et le reste marche");
+    const j41 = await symboles.dataDe("game-icons:juggler"), c41 = await symboles.dataDe("fluent-emoji-flat:circus-tent"); verifie(/currentColor/.test(j41.corps) && j41.credit && !/currentColor/.test(c41.corps), "un dessin d'une couleur, avec son auteur, et un en couleurs");
+    S41(".sy-t").click(); await attends(() => S41('.sy-fiche [data-fait="poser"]'), "la fiche du symbole"); S41('.sy-fiche [data-fait="poser"]').click();
+    await attends(() => sel && ajout() && ajout().type === "symbole" && trouve(sel) && trouve(sel).querySelector("svg"), "le symbole posé"); const e41 = trouve(sel).querySelector("svg"), r41 = e41.getBoundingClientRect(), f41 = e41.querySelector("path,circle,rect");
+    verifie(r41.width > 40 && r41.height > 40 && f41.getBBox().width > 0, "le symbole est posé sur la page, dessiné en vectoriel (" + Math.round(r41.width) + " × " + Math.round(r41.height) + ")");
+    ecrire("c.color", "#12ab34"); rendu(); verifie(win.getComputedStyle(trouve(sel).querySelector("svg")).color === "rgb(18, 171, 52)", "sa couleur se règle");
+    symbolesOuvre({ change: true }); cherche41("chapiteau"); await attends(() => [...document.querySelectorAll(".sy-t")].some(t => /circus-tent|circus tent/i.test(t.title)) && peints41(), "les chapiteaux"); [...document.querySelectorAll(".sy-t")].find(t => /circus-tent|circus tent/i.test(t.title)).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await attends(() => P.aj.filter(a => a.type === "symbole").length === 1 && /tent/i.test(ajout().data.nom), "le symbole changé"); verifie(true, "« Changer de symbole… » remplace le dessin, sans en poser un deuxième");
+    bilan.symboles = (await symboles.base()).de.length + " symboles, première ouverture en " + ouvre41 + " ms";
+  } finally {
+    window.fetch = fetch41; ATELIER_FENETRE.ferme("symboles"); gouts41 == null ? localStorage.removeItem("mep-symboles") : localStorage.setItem("mep-symboles", gouts41); choisit(null);
+    while (pile.length > n41) recule(pile, avenir);
+    choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P41 && [...sales].sort().join() === sales41, "tout annulé : la page est comme avant");
+}
 // 50. les polices du logiciel : la fenêtre « Polices », une police donnée à un texte puis reprise, la lecture d'un fichier de police
 {
   choisit(null); const P50 = JSON.stringify(P), n50 = pile.length, sales50 = [...sales].sort().join(), site50 = JSON.stringify(policesSite());
