@@ -326,7 +326,7 @@ function poseContenu(l, noms) {       // repose des ajouts copiés dont les hôt
     P.aj.push(a); P.el[s] = it; return s;
   });
 }
-const ancreNoms = (ss, noms) => ss.forEach(s => { const it = P.el[s]; if (it.svpar && noms[it.svpar]) it.svpar = noms[it.svpar]; });      // un objet qui apparaît au survol d'un autre copié avec lui suit la copie
+const ancreNoms = (ss, noms) => ss.forEach(s => { const it = P.el[s]; for (const k of ["svpar", "svx"]) if (it[k] && noms[it[k]]) it[k] = noms[it[k]]; });      // un objet qui apparaît (svpar) ou change (svx) au survol d'un autre copié avec lui suit la copie
 
 /* ---------- le volet de droite, le menu ---------- */
 let dansBoiteVus = [];

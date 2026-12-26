@@ -333,6 +333,19 @@ function mepVit(doc) {
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
   }
 
+  /* ----- images de fond zoomées : la hauteur de leur cadre (--mw-h), que CSS ne sait pas lire dans une largeur. Vaut aussi pendant qu'on édite ----- */
+  function fonds() {
+    var liste = doc.__mepFonds || [], F = doc.__mepFd || (doc.__mepFd = { cle: "[]", els: [], ro: null }), cle = JSON.stringify(liste);
+    if (cle === F.cle && F.els.every(function (e) { return e.isConnected; })) return;
+    if (F.ro) F.ro.disconnect();
+    F.els.forEach(function (e) { e.style.removeProperty("--mw-h"); });
+    F.cle = cle; F.els = []; F.ro = null;
+    liste.forEach(function (s) { try { var e = doc.querySelector(s); if (e) F.els.push(e); } catch (err) {} });
+    var pose = function (e) { e.style.setProperty("--mw-h", (e.clientHeight || e.offsetHeight) + "px"); };
+    F.els.forEach(pose);
+    if (win.ResizeObserver && F.els.length) { F.ro = new win.ResizeObserver(function (l) { l.forEach(function (x) { pose(x.target); }); }); F.els.forEach(function (e) { F.ro.observe(e); }); }
+  }
+
   /* ----- animations : apparition à l'écran, effets liés au défilement, objets épinglés qui attendent qu'on ait fait défiler -----
      La liste vient de la mise en page (doc.__mepAnim). Pendant qu'on édite, tout est défait : les objets restent à leur place, visibles. */
   function animations() {
@@ -617,6 +630,7 @@ function mepVit(doc) {
     if (im.__mw) return; im.__mw = 1;
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }], 0, null); });
   });
+  fonds();
   animations();
   fenetres();
   grandesDuSite();

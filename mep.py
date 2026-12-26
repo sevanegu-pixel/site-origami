@@ -616,6 +616,10 @@ def pose(html, version, page, pages=None, commune=""):
         data["attrs"].update(o.get("attrs", {}))
         data["ajouts"] += o.get("ajouts", [])
         data["anim"] += o.get("anim", [])
+        if o.get("fixes"):
+            data.setdefault("fixes", []).extend(o["fixes"])      # les images de fond qui restent en place : le script pose leur calque (mepFixes, dans applique.js)
+        if o.get("fonds"):
+            data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("sections"):
             data.setdefault("sections", []).extend(o["sections"])
         if o.get("ordre"):
@@ -646,7 +650,7 @@ def pose(html, version, page, pages=None, commune=""):
         attente += ('<script>document.documentElement.classList.add("mep-anim");'
                     'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
-    if data["anim"] or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
+    if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
