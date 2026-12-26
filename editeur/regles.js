@@ -350,7 +350,7 @@ frame.addEventListener("load", () => {     // où est la souris dans la page : l
   try {
     const d = frame.contentDocument, w = frame.contentWindow;
     d.addEventListener("mousemove", e => { sourisPage = { x: Math.round(e.clientX + w.scrollX), y: Math.round(e.clientY + w.scrollY) }; }, true);
-    d.addEventListener("mouseleave", () => { sourisPage = null; }, true);
+    d.addEventListener("mouseleave", e => { if (e.target === d || e.target === d.documentElement) sourisPage = null; }, true);      // quitter la page, pas un dessin animé qui file sous la souris
   } catch (e) {}
   sigRegles = sigJalons = "?";
 });
