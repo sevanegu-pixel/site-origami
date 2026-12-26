@@ -22,3 +22,4 @@
 .pol-bas .petit{line-height:1.25}
 .pol.lache{outline:2px dashed var(--lav);outline-offset:-4px}
 .pol-plus{flex:none;white-space:nowrap}
+.outils [data-act="polices"]{grid-column:1/-1}

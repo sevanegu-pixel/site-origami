@@ -55,7 +55,7 @@ const Degrades = (() => {
     if (!r) return;
     src = source || FOND;
     if (R !== r) {
-      R = r; r.classList.add("deg"); branche(r);
+      R = r; r.classList.add("deg"); branche(r); ecarteFenetre(r, "degrade");
       r.addEventListener("atelier-ferme", () => { if (R === r) R = src = D = null; }, { once: true });
     }
     relit(true);

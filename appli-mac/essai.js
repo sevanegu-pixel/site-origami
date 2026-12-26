@@ -1260,6 +1260,8 @@ range();
   const geste51 = async (el, x0, y0, x1, y1) => { const e = (t, x, y, sur) => sur.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1 })); e("pointerdown", x0, y0, el); e("pointermove", (x0 + x1) / 2, (y0 + y1) / 2, document.body); await new Promise(f => setTimeout(f, 60)); e("pointermove", x1, y1, document.body); e("pointerup", x1, y1, document.body); await new Promise(f => setTimeout(f, 60)); };
   try {
     NOUVEAUX.rectangle(); await new Promise(f => setTimeout(f, 200)); panneau.querySelector('[data-act="degrade"]').click(); await attends(() => D51(".deg-vue"), "la fenêtre « Dégradé »");
+    const f51 = D51(".deg-vue").closest(".flot"), o51 = trouve(sel).getBoundingClientRect(), c51 = frame.getBoundingClientRect(), g51 = c51.left + o51.left * zoom, d51 = c51.left + o51.right * zoom, w51 = f51 && f51.getBoundingClientRect(), s51b = $("#scene").getBoundingClientRect();
+    if (f51 && Math.max(g51 - s51b.left, s51b.right - d51) > w51.width + 30) verifie(w51.right <= g51 || w51.left >= d51, "la fenêtre « Dégradé » s'ouvre à côté de l'objet, pas dessus");
     const v51 = D51(".deg-vue").getBoundingClientRect(); await geste51(D51(".deg-vue"), v51.left + v51.width / 2, v51.bottom - 20, v51.right - 15, v51.top + v51.height / 2);
     verifie(lire("c.deg.a") === 90 && /90deg/.test(fond51()), "dégradé : la direction se tire à la souris, la page suit (" + lire("c.deg.a") + "°)");
     const q51 = D51(".deg-bande").getBoundingClientRect(), y51 = q51.top + 5; for (const k of [0.3, 0.7]) await geste51(D51(".deg-bande"), q51.left + q51.width * k, y51, q51.left + q51.width * k, y51);

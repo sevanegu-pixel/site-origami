@@ -155,7 +155,7 @@ const Polices = (() => {
     const r = await window.ATELIER_FENETRE("polices", "Polices", 400, 640);
     if (!r) return;
     if (R !== r) {
-      R = r; r.classList.add("pol"); branche(r);
+      R = r; r.classList.add("pol"); branche(r); if (!pour) ecarteFenetre(r, "polices");
       r.addEventListener("atelier-ferme", () => { if (R === r) { R = null; pour = null; essayee = ""; if (oeil) oeil.disconnect(); } }, { once: true });
     }
     await charge(); if (R !== r) return;
@@ -222,3 +222,17 @@ function posePolices() {              // les polices du site arrivent dans la pa
   if (Polices.catalogue()) Polices.poseTout(); else Polices.charge().then(Polices.poseTout);
 }
 const fenetrePolices = o => Polices.fenetre(o);
+
+/* une fenêtre qui règle l'objet choisi ne s'ouvre pas dessus : elle passe du côté où elle le cache le moins. Une fenêtre déjà placée à la main
+   (flottant.js garde sa place) reste où elle est ; dans une vraie fenêtre de l'appli Mac, il n'y a rien à écarter. */
+function ecarteFenetre(racine, nom) {
+  const F = racine.closest(".flot"), e = typeof sel === "string" && sel && trouve(sel);
+  let place = null; try { place = JSON.parse(localStorage.getItem("mep-fenetres") || "{}")[nom]; } catch (x) {}
+  if (!F || !e || (place && place.x != null)) return;
+  const f = frame.getBoundingClientRect(), s = document.getElementById("scene").getBoundingClientRect(), b = e.getBoundingClientRect(), marge = 16, w = F.offsetWidth;
+  const g = Math.max(s.left, f.left + b.left * zoom), d = Math.min(s.right, f.left + b.right * zoom), h = f.top + b.top * zoom, bas = f.top + b.bottom * zoom;
+  if (d <= g || bas <= F.offsetTop || h >= F.offsetTop + F.offsetHeight) return;      // l'objet n'est pas à la même hauteur : rien à cacher
+  const cache = x => Math.max(0, Math.min(x + w, d + marge) - Math.max(x, g - marge)), max = s.right - w - 8;
+  const x = [F.offsetLeft, max, g - marge - w, d + marge, s.left + 8].filter(v => v >= s.left && v <= Math.max(max, F.offsetLeft)).sort((a, b) => cache(a) - cache(b))[0];
+  if (x != null) F.style.left = Math.round(x) + "px";
+}
