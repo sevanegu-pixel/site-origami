@@ -1484,40 +1484,74 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
-// 56. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
+// 56. L'alignement du texte dans un bouton, que sa boîte tient au milieu.
 {
-  choisit(null); range(); const P56 = JSON.stringify(P), n56 = pile.length, dort56 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
-  const touche56 = (k, type) => document.body.dispatchEvent(new KeyboardEvent(type || "keydown", { key: k, bubbles: true, cancelable: true })), enMain56 = () => document.querySelector("#mode .on").dataset.v;
-  const appli56 = (t, x, y, c, plus) => (c || window).dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }, plus || {})));
-  const la56 = p => { const o = scene.getBoundingClientRect(), z = vueForme(trouve(sel)).vers(p); return [o.left + z[0], o.top + z[1]]; }, forme56 = () => formeDepart(sel), clip56 = () => win.getComputedStyle(trouve(sel)).clipPath;
-  const glisse56 = async (sur, a, b, plus) => { appli56("mousedown", a[0], a[1], sur, plus); if (b) { appli56("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli56("mousemove", b[0], b[1], null, plus); } appli56("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort56(60); };
-  const points56 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
+  const n56 = pile.length, P56 = JSON.stringify(P), marges56 = e => { const g = doc.createRange(); g.selectNodeContents(e.firstElementChild || e); const b = g.getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.left - q.left, q.right - b.right].map(Math.round); };
   try {
-    const lettres56 = ["t", "c", "h", "n", "v"].map(k => { touche56(k); return enMain56(); }).join();
-    verifie(lettres56 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres56 + ")");
-    const image56 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image56, "center"); await dort56(120);
-    touche56("c"); const r56 = image56.getBoundingClientRect(), x56 = r56.left + r56.width / 2, y56 = r56.top + r56.height / 2, sur56 = doc.elementFromPoint(x56, y56); souris("mousedown", x56, y56, sur56, { detail: 1 }); souris("mouseup", x56, y56, sur56, { detail: 1 }); await dort56(80);
-    verifie(!!sel && points56().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P56, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points56().length, outil, sel, refusForme()].join(" ; ") + ")");
-    const p56 = la56([0, 0]); await glisse56(points56()[0], p56, [p56[0] + 40, p56[1] + 30], { metaKey: true });
-    const v56 = la56(forme56().p[0]); verifie(Math.hypot(v56[0] - p56[0] - 40, v56[1] - p56[1] - 30) < 2 && /^polygon/.test(clip56()) && JSON.stringify(P.el[sel].m.tr) === JSON.stringify(P.el[sel].d.tr), "un point suit la souris, la découpe aussi, et le téléphone suit l'ordinateur");
-    const c56 = la56([50, 100]); await glisse56(document.querySelectorAll("#calque .cote")[2], c56);
-    verifie(forme56().p.length === 5 && points56().length === 5, "un clic sur le contour pose un point"); document.querySelector('#dec-barre [data-dt="c"]').click(); await dort56(60);
-    verifie(forme56().p[3][2] === "c" && document.querySelectorAll("#calque .tige").length === 2, "ce point devient une courbe, avec ses deux tiges");
-    const b56 = forme56().p[3], u56 = la56([b56[0], b56[1]]); await glisse56(points56()[3], u56); await glisse56(points56()[3], u56, null, { detail: 2 }); verifie(forme56().p.length === 4, "un double-clic sur le point le retire");
-    document.querySelector('#dec-barre [data-d="formes"]').click(); document.querySelector('#dec-barre [data-df="ellipse"]').click(); await dort56(60);
-    verifie(forme56().p.length === 4 && forme56().p.every(p => p[2] === "c") && clip56().split(",").length > 30, "partir d'une forme : un ovale, en quatre courbes (" + clip56().split(",").length + " points à l'écran)");
-    document.querySelector('#dec-barre [data-d="sans"]').click(); await dort56(60); verifie(clip56() === "none" && points56().length === 4, "« Retirer la découpe » rend l'image entière");
-    document.querySelector('#dec-barre [data-d="ok"]').click(); verifie(enMain56() === "edit" && !!sel && document.querySelector("#dec-barre").hidden, "« Terminé » revient à « Libre »");
-    choisit(null); const y0_56 = win.scrollY; touche56(" "); const main56 = enMain56(); souris("mousedown", 300, 400, doc.body); souris("mousemove", 300, 300, doc.body); await dort56(60); const y1_56 = win.scrollY; souris("mouseup", 300, 300, doc.body); touche56(" ", "keyup");
-    verifie(main56 === "main" && enMain56() === "edit" && Math.abs(y1_56 - y0_56 - 100) < 2, "la barre d'espace tenue : la main tire la page (" + (y1_56 - y0_56) + " px)");
-    win.scrollTo({ top: 0, behavior: "instant" }); await dort56(80); const nb56 = P.aj.length; let vide56 = null; for (let y = 90; y < win.innerHeight - 60 && !vide56; y += 17) for (let x = 40; x < win.innerWidth - 400 && !vide56; x += 37) { const e = doc.elementFromPoint(x, y); if (e && e.closest("main") && !texteDirect(e) && !MEDIA.test(e.tagName) && !e.closest("a,button,nav,mep-a,svg")) vide56 = [x, y, e]; }
-    touche56("t"); souris("mousedown", ...vide56); souris("mouseup", ...vide56); await dort56(80);
-    const neuf56 = P.aj.length === nb56 + 1 && !!enTexte, pose56 = trouve(sel).getBoundingClientRect(); if (enTexte) enTexte.innerHTML = "Bonjour"; finTexte();
-    verifie(neuf56 && Math.abs(pose56.left - vide56[0]) < 3 && P.aj[nb56].data.html === "Bonjour" && enMain56() === "edit", "« Texte » : un clic dans le vide pose un texte là, et une fois écrit on revient à « Libre »");
-    touche56("t"); souris("mousedown", ...vide56); souris("mouseup", ...vide56); finTexte(); touche56("v"); 
-    verifie(P.aj.length <= nb56 + 1, "un texte neuf laissé tel quel ne reste pas");
-  } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n56) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
-  verifie(JSON.stringify(P) === P56 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
+    for (const [nom56, genre56] of [["bouton", "plein"], ["boutonContour", "contour"], ["boutonRond", "arrondi"], ["boutonTexte", "lien"]]) {
+      NOUVEAUX[nom56](); ecrire("g.w", 420); ecrire("g.rot", 0); rendu(); peint();
+      const e56 = trouve(sel), vu56 = {};
+      ["left", "center", "right", "justify"].forEach(v => { panneau.querySelector(`[data-k="c.align"][data-v="${v}"]`).click(); vu56[v] = marges56(trouve(sel)); });
+      const nu56 = nom56 === "boutonTexte" ? 0 : 4;
+      verifie(vu56.left[0] >= nu56 && vu56.left[0] < 30 && vu56.left[1] > 150 && vu56.right[1] >= nu56 && vu56.right[1] < 30 && vu56.right[0] > 150 && Math.abs(vu56.center[0] - vu56.center[1]) <= 2 && vu56.justify[0] < 30, "bouton " + genre56 + " : le texte va à gauche, au milieu, à droite (" + JSON.stringify(vu56) + ")");
+      if (e56) { ecrire("g.pad", 0); ecrire("c.align", "right"); rendu(); verifie(marges56(trouve(sel))[1] <= 3, "bouton " + genre56 + " : une marge choisie à la main remplace celle de l'alignement"); }
+    }
+    NOUVEAUX.menu(); peint();
+    verifie(!panneau.querySelector('[data-k="c.align"]') && panneau.querySelectorAll('[data-k="a.al"][data-v="d"]').length === 2, "un menu : l'alignement de la rubrique « Texte » est celui du menu");
+    choisit(null);
+  } finally { choisit(null); while (pile.length > n56) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P56, "alignement : tout annulé, la page est comme avant");
+}
+// 57. Au survol, un dégradé se fond dans la couleur choisie : la couleur posée sous lui ne paraît pas le temps du passage.
+{
+  const n57 = pile.length, P57 = JSON.stringify(P);
+  try {
+    NOUVEAUX.bouton(); const c57 = itemDe(sel, true).c;
+    c57.deg = { t: "lin", a: 90, c1: "#101040", c2: "#400040" }; c57.sv = { bg: "#000000", duree: 300 }; rendu(); peint();
+    const e57 = trouve(sel), cs57 = () => win.getComputedStyle(e57), attend57 = async (f, ms) => { for (let t = 0; t < ms && !f(); t += 100) await new Promise(r => setTimeout(r, 100)); return f(); };
+    verifie(/rgb\(16, 16, 64\).*rgb\(64, 0, 64\)/.test(cs57().backgroundImage) && !/151, 129, 255/.test(cs57().backgroundColor), "bouton en dégradé : ses couleurs, et rien de plus clair dessous (" + cs57().backgroundImage + ", " + cs57().backgroundColor + ")");
+    montreSurvol(sel);
+    verifie(/--mep-f0/.test(cs57().transitionProperty) && /--mep-f1/.test(cs57().transitionProperty), "ses couleurs passent peu à peu (" + cs57().transitionProperty + ")");
+    verifie(await attend57(() => /rgb\(0, 0, 0\).*rgb\(0, 0, 0\)/.test(cs57().backgroundImage), 3000), "survolé : le dégradé est devenu la couleur du survol (" + cs57().backgroundImage + ")");
+    montreSurvol(null);
+    verifie(await attend57(() => /rgb\(16, 16, 64\).*rgb\(64, 0, 64\)/.test(cs57().backgroundImage), 3000), "la souris repart : le dégradé revient");
+  } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
+}
+// 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
+{
+  choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
+  const touche58 = (k, type) => document.body.dispatchEvent(new KeyboardEvent(type || "keydown", { key: k, bubbles: true, cancelable: true })), enMain58 = () => document.querySelector("#mode .on").dataset.v;
+  const appli58 = (t, x, y, c, plus) => (c || window).dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }, plus || {})));
+  const la58 = p => { const o = scene.getBoundingClientRect(), z = vueForme(trouve(sel)).vers(p); return [o.left + z[0], o.top + z[1]]; }, forme58 = () => formeDepart(sel), clip58 = () => win.getComputedStyle(trouve(sel)).clipPath;
+  const glisse58 = async (sur, a, b, plus) => { appli58("mousedown", a[0], a[1], sur, plus); if (b) { appli58("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli58("mousemove", b[0], b[1], null, plus); } appli58("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort58(60); };
+  const points58 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
+  try {
+    const lettres58 = ["t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
+    verifie(lettres58 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres58 + ")");
+    const image58 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image58, "center"); await dort58(120);
+    touche58("c"); const r58 = image58.getBoundingClientRect(), x58 = r58.left + r58.width / 2, y58 = r58.top + r58.height / 2, sur58 = doc.elementFromPoint(x58, y58); souris("mousedown", x58, y58, sur58, { detail: 1 }); souris("mouseup", x58, y58, sur58, { detail: 1 }); await dort58(80);
+    verifie(!!sel && points58().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P58, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points58().length, outil, sel, refusForme()].join(" ; ") + ")");
+    const p58 = la58([0, 0]); await glisse58(points58()[0], p58, [p58[0] + 40, p58[1] + 30], { metaKey: true });
+    const v58 = la58(forme58().p[0]); verifie(Math.hypot(v58[0] - p58[0] - 40, v58[1] - p58[1] - 30) < 2 && /^polygon/.test(clip58()) && JSON.stringify(P.el[sel].m.tr) === JSON.stringify(P.el[sel].d.tr), "un point suit la souris, la découpe aussi, et le téléphone suit l'ordinateur");
+    const c58 = la58([50, 100]); await glisse58(document.querySelectorAll("#calque .cote")[2], c58);
+    verifie(forme58().p.length === 5 && points58().length === 5, "un clic sur le contour pose un point"); document.querySelector('#dec-barre [data-dt="c"]').click(); await dort58(60);
+    verifie(forme58().p[3][2] === "c" && document.querySelectorAll("#calque .tige").length === 2, "ce point devient une courbe, avec ses deux tiges");
+    const b58 = forme58().p[3], u58 = la58([b58[0], b58[1]]); await glisse58(points58()[3], u58); await glisse58(points58()[3], u58, null, { detail: 2 }); verifie(forme58().p.length === 4, "un double-clic sur le point le retire");
+    document.querySelector('#dec-barre [data-d="formes"]').click(); document.querySelector('#dec-barre [data-df="ellipse"]').click(); await dort58(60);
+    verifie(forme58().p.length === 4 && forme58().p.every(p => p[2] === "c") && clip58().split(",").length > 30, "partir d'une forme : un ovale, en quatre courbes (" + clip58().split(",").length + " points à l'écran)");
+    document.querySelector('#dec-barre [data-d="sans"]').click(); await dort58(60); verifie(clip58() === "none" && points58().length === 4, "« Retirer la découpe » rend l'image entière");
+    document.querySelector('#dec-barre [data-d="ok"]').click(); verifie(enMain58() === "edit" && !!sel && document.querySelector("#dec-barre").hidden, "« Terminé » revient à « Libre »");
+    choisit(null); const y0_58 = win.scrollY; touche58(" "); const main58 = enMain58(); souris("mousedown", 300, 400, doc.body); souris("mousemove", 300, 300, doc.body); await dort58(60); const y1_58 = win.scrollY; souris("mouseup", 300, 300, doc.body); touche58(" ", "keyup");
+    verifie(main58 === "main" && enMain58() === "edit" && Math.abs(y1_58 - y0_58 - 100) < 2, "la barre d'espace tenue : la main tire la page (" + (y1_58 - y0_58) + " px)");
+    win.scrollTo({ top: 0, behavior: "instant" }); await dort58(80); const nb58 = P.aj.length; let vide58 = null; for (let y = 90; y < win.innerHeight - 60 && !vide58; y += 17) for (let x = 40; x < win.innerWidth - 400 && !vide58; x += 37) { const e = doc.elementFromPoint(x, y); if (e && e.closest("main") && !texteDirect(e) && !MEDIA.test(e.tagName) && !e.closest("a,button,nav,mep-a,svg")) vide58 = [x, y, e]; }
+    touche58("t"); souris("mousedown", ...vide58); souris("mouseup", ...vide58); await dort58(80);
+    const neuf58 = P.aj.length === nb58 + 1 && !!enTexte, pose58 = trouve(sel).getBoundingClientRect(); if (enTexte) enTexte.innerHTML = "Bonjour"; finTexte();
+    verifie(neuf58 && Math.abs(pose58.left - vide58[0]) < 3 && P.aj[nb58].data.html === "Bonjour" && enMain58() === "edit", "« Texte » : un clic dans le vide pose un texte là, et une fois écrit on revient à « Libre »");
+    touche58("t"); souris("mousedown", ...vide58); souris("mouseup", ...vide58); finTexte(); touche58("v");
+    verifie(P.aj.length <= nb58 + 1, "un texte neuf laissé tel quel ne reste pas");
+  } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P58 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

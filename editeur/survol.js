@@ -33,8 +33,9 @@ let passeSurvol = 0;
 function montreSurvol(s) {            // s : l'objet, ou null pour cacher ; le passage d'un état à l'autre se joue, à la durée réglée
   if (!doc || (s || null) === survolMontre) return;
   const H = doc.documentElement.classList; H.add("mep-passe"); void doc.body.offsetWidth;
+  const sv = ((P.el[s || survolMontre] || {}).c || {}).sv || {};
   survolMontre = s || null; survolAJour(); signature = "";
-  clearTimeout(passeSurvol); passeSurvol = setTimeout(() => H.remove("mep-passe"), 1200);
+  clearTimeout(passeSurvol); passeSurvol = setTimeout(() => H.remove("mep-passe"), Math.max(1200, (sv.duree || 0) + 200));      // un passage lent va jusqu'au bout
 }
 function cacheSurvol() {              // un geste commence, un autre objet est choisi : l'objet reprend son allure ordinaire, d'un coup
   if (!survolMontre) return;
