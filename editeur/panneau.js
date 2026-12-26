@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -308,7 +308,7 @@ function peint() {
   else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
   h += groupe("affichage", "Affichage", `${corps ? "" : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
     ${a && !fenDe(a.dans) ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
-    ${un && !S ? cocheAct("partout", it.partout, "Valable sur toutes les pages (menu, pied de page…)") : ""}
+    ${un && !S ? cocheAct("partout", it.partout || (!P.el[sel] && communAuSite(e)), "Valable sur toutes les pages (menu, pied de page…)") : ""}
     ${un && !corps ? reglagesFixe(g, ou) : ""}
     ${choix("Ce qui dépasse", "c.dep", [["", "D'origine"], ["visible", "Reste visible"], ["hidden", "Est coupé"], ["auto", "Défile dans le cadre"]])}
     ${choix("Curseur", "c.curseur", [["", "D'origine"], ["pointer", "Main (cliquable)"], ["default", "Flèche"], ["zoom-in", "Loupe"], ["grab", "Main ouverte"], ["crosshair", "Croix"], ["not-allowed", "Interdit"], ["none", "Aucun"]])}`);
@@ -345,6 +345,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
   champsAccroche();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
+  if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = P.el[sel] ? !!P.el[sel].partout : communAuSite(trouve(sel)); });      // un objet de l'en-tête ou du pied de page : coché d'office
 }
 function branchePanneau() {
   const q = s => panneau.querySelectorAll(s), pour = sel;      // une case de l'ancien volet qui se valide après coup (elle avait encore la main) ne règle pas le nouvel objet choisi

@@ -437,7 +437,10 @@ function mepVit(doc) {
     var peut = function (x) {            // la fréquence choisie permet-elle de l'ouvrir toute seule ?
       var f = x.fen.f || "", k = "mep-fen:" + x.id;
       if (vues[x.id]) return false;      // déjà ouverte toute seule depuis l'arrivée sur cette page
-      if (essai || f === "t") return true;
+      if (essai) return true;
+      var d = new Date(), jour = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      if ((x.fen.du && jour < x.fen.du) || (x.fen.au && jour > x.fen.au)) return false;      // hors des jours choisis, seul un lien l'ouvre
+      if (f === "t") return true;
       if (f === "f") return lit("localStorage", k + ":f") == null;
       if (!f) return lit("sessionStorage", k) == null;
       var t = +lit("localStorage", k) || 0;
@@ -451,7 +454,7 @@ function mepVit(doc) {
       tous(E.el, "video,audio").forEach(function (m) { try { m.pause(); } catch (e) {} });      // rien ne continue de jouer dans une fenêtre fermée
       tous(E.el, "iframe").forEach(function (f) { if (f.__mepAffiche && f.parentNode) f.parentNode.replaceChild(f.__mepAffiche, f); });
       var fin = function () { if (etatDe(E.x)) return; E.el.removeAttribute("data-ouvert"); E.el.removeAttribute("data-ferme"); };      // rouverte entre-temps : elle reste
-      if (calme || vite) fin(); else { E.el.setAttribute("data-ferme", ""); win.setTimeout(fin, 200); }
+      if (calme || vite || E.x.fen.q === 0) fin(); else { E.el.setAttribute("data-ferme", ""); win.setTimeout(fin, 200); }
       if (!E.x.fen.l && E.avant && E.avant !== doc.body && E.avant.focus && doc.documentElement.contains(E.avant)) { try { E.avant.focus({ preventScroll: true }); } catch (e) {} }
       if (!E.x.fen.l && enAttente.length && !vite) { var s = enAttente.shift(); win.setTimeout(function () { if (!devant() && peut(s)) ouvre(s, true); }, 400); }
     };

@@ -6,6 +6,7 @@ function mepApplique(doc, out, sauf) {
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
   mepOrdonne(doc, out.ordre, out.sections);      // d'abord les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
+  mepMenu(doc, out.menu, out.ici || mepIci(doc), sauf);      // puis les menus du gabarit, rangés d'après le plan du site
   for (s in out.textes || {}) {
     e = q(s);
     if (!e || e === sauf) continue;
@@ -147,6 +148,208 @@ function mepOrdonne(doc, ordre, sections) {
   });
   vus.forEach(function (p) { if (faits.indexOf(p) < 0 && p.isConnected) range(p, null, null); });
   doc.documentElement.classList.remove("mep-ordre");
+}
+/* Les menus du gabarit suivent le plan du site (fenêtre « Pages » de l'éditeur). menu : { plan: [{ f (une page) ou href (un lien libre), l (le nom
+   à écrire ; rien : le lien garde le texte du gabarit), n (nouvel onglet), sous: [pareil] }], sans: [les pages dont le lien quitte les menus] } ;
+   ici : la page affichée. Chaque menu (<nav> hors du contenu de la page) est rangé d'après ce qu'il était : ses liens changent de place (les mêmes
+   balises, avec leurs décors et ce que les scripts de la page y ont branché), ceux des pages cachées ou retirées sortent, une page créée y entre
+   comme copie d'un lien voisin (data-mep-p). Un menu à sous-menus suit le plan sur ses deux niveaux ; un menu d'un seul niveau montre les pages du
+   premier niveau et garde à plat les liens de sous-pages qu'il avait déjà. Sans menu (rien), tout revient comme le gabarit l'a fait.
+   On peut la relancer autant de fois qu'on veut : elle ne refait que ce qui a changé. */
+function mepIci(doc) { var p = doc.location.pathname.split("/").pop() || "index.html"; return /\./.test(p) ? p : p + ".html"; }
+function mepFichier(h) {               // la page du site que vise un lien (« x.html »), ou rien pour un lien vers ailleurs
+  if (!h || /^#|^[a-z][a-z0-9+.-]*:|^\/\//i.test(h)) return null;
+  h = h.split("#")[0].split("?")[0].replace(/^(\.\/)+/, "");
+  if (h === "") return "index.html";
+  return /^[^\/]+\.html$/.test(h) ? h : null;
+}
+function mepMenuNumero(a) {            // le numéro posé devant un lien de menu (« 1. »), s'il en a un
+  var r = null;
+  [].some.call(a.querySelectorAll("*"), function (x) { if (!x.firstElementChild && /^\d+\s*[.)]?$/.test(x.textContent.trim())) { r = x; return true; } return false; });
+  return r;
+}
+function mepMenuTexte(a) {             // le texte d'un lien de menu, sans ses décors (numéro, lettres doublées pour une animation)
+  var c = a.cloneNode(true), n;
+  [].forEach.call(c.querySelectorAll('[aria-hidden="true"]'), function (x) { x.remove(); });
+  while ((n = mepMenuNumero(c))) n.remove();
+  return c.textContent.replace(/\s+/g, " ").trim();
+}
+function mepMenuPur(a) {               // un lien de menu tel que le gabarit l'a écrit : son contenu, et ceux de ses attributs qu'un nom a changés
+  return { html: a.__mepNom0 !== undefined ? a.__mepNom0 : a.__mepOrig !== undefined ? a.__mepOrig : a.innerHTML, attrs: a.__mepNomA || {} };
+}
+function mepMenuNom(doc, a, nom, sauf) {      // écrit le nom d'une page dans son lien de menu, en gardant les décors du gabarit ; rien : le texte du gabarit
+  if (a.__mepOrig !== undefined || (sauf && (a === sauf || a.contains(sauf)))) return false;      // son texte a été récrit à la main dans l'éditeur : c'est lui qui se lit
+  if (a.__mepNom0 === undefined) { a.__mepNom0 = a.innerHTML; a.__mepNomA = {}; }
+  if ((a.__mepNom == null ? null : a.__mepNom) === nom) return true;
+  var k, vieux, textes = [], t, fait = false, w;
+  a.innerHTML = a.__mepNom0;
+  for (k in a.__mepNomA) a.setAttribute(k, a.__mepNomA[k]);
+  a.__mepNomA = {}; a.__mepNom = nom;
+  if (nom == null) return true;
+  vieux = mepMenuTexte(a);
+  w = doc.createTreeWalker(a, 4, null);      // 4 : les textes
+  while ((t = w.nextNode())) textes.push(t);
+  textes.forEach(function (x) {
+    if (!x.data.trim()) return;
+    var p = x.parentNode, q;
+    for (q = p; q && q !== a.parentNode; q = q.parentNode) if (q.getAttribute && q.getAttribute("aria-hidden") === "true") return;
+    if (p !== a && !p.firstElementChild && /^\d+\s*[.)]?$/.test(p.textContent.trim())) return;      // un numéro posé devant
+    if (fait) { x.data = ""; return; }
+    x.data = x.data.replace(/\S[\s\S]*\S|\S/, function () { return nom; }); fait = true;
+  });
+  [].forEach.call(a.querySelectorAll('[aria-hidden="true"]'), function (b) {      // des lettres animées une à une, cachées aux lecteurs d'écran : autant de lettres que le nouveau nom
+    var ls = b.children, m, suite = [];
+    if (ls.length < 2 || ![].every.call(ls, function (l) { return !l.firstElementChild && l.textContent.length <= 1; })) return;
+    if (b.textContent.replace(/\s/g, "") !== vieux.replace(/\s/g, "")) return;
+    m = ls[0];
+    Array.from(nom).forEach(function (c, i) {
+      var l = m.cloneNode(false); l.textContent = c === " " ? "\u00a0" : c;
+      if (l.style && l.style.getPropertyValue("--i") !== "") l.style.setProperty("--i", i);
+      suite.push(l);
+    });
+    b.textContent = ""; suite.forEach(function (l) { b.appendChild(l); });
+  });
+  ["data-t", "aria-label", "title"].forEach(function (c) { if (a.getAttribute(c) === vieux) { a.__mepNomA[c] = vieux; a.setAttribute(c, nom); } });
+  return true;
+}
+function mepMenuLit(doc, nav) {        // ce qu'est un menu du gabarit, noté à la première rencontre
+  var a0 = nav.querySelector("a[href]"), C = nav.querySelector("ul,ol"), N = { C: null, items: [], parF: {}, copies: {}, cp: [], sep: null, num: false, rang: false, modele: null, modeleSous: null, modeleS: null };
+  if (!a0) return N;
+  if (!C || !C.contains(a0)) C = a0.parentNode;
+  var lien = function (n) { return n.tagName === "A" ? (n.hasAttribute("href") ? n : null) : n.querySelector("a[href]"); };
+  N.C = C;
+  [].forEach.call(C.children, function (n) {
+    var a = lien(n), S = n.tagName === "A" ? null : n.querySelector("ul,ol");
+    if (!a || (S && S.contains(a))) return;
+    var it = { n: n, a: a, f: mepFichier(a.getAttribute("href")), S: S, sous: [] };
+    if (S) [].forEach.call(S.children, function (x) { var b = lien(x); if (b) it.sous.push({ n: x, a: b, f: mepFichier(b.getAttribute("href")), S: null, sous: [] }); });
+    N.items.push(it);
+  });
+  if (!N.items.length) return N;
+  N.items.forEach(function (it) { if (it.f && !N.parF[it.f]) N.parF[it.f] = it; });
+  N.items.forEach(function (it) { it.sous.forEach(function (x) { if (x.f && !N.parF[x.f]) N.parF[x.f] = x; }); });
+  var avec = N.items.filter(function (i) { return i.S; }), seuls = N.items.filter(function (i) { return !i.S; });
+  if (avec.length) {      // ce qui distingue, dans ce menu, un lien qui a un sous-menu : ses classes (« has-sub »…)
+    [].forEach.call(avec[0].n.classList, function (c) {
+      if (avec.every(function (i) { return i.n.classList.contains(c); }) && !seuls.some(function (i) { return i.n.classList.contains(c); })) N.cp.push(c);
+    });
+    N.modeleS = avec[0].S;
+    avec.forEach(function (i) { i.sous.forEach(function (x) { if (!N.modeleSous || (N.modeleSous.n.classList.length && !x.n.classList.length)) N.modeleSous = x; }); });
+  }
+  seuls.forEach(function (i) { if (i.f !== "index.html" || !N.modele) N.modele = i; });      // le lien qu'on copie pour une page créée : le dernier lien simple
+  if (!N.modele) N.modele = N.items[N.items.length - 1];
+  N.num = N.items.length > 1 && N.items.every(function (it, i) { var x = mepMenuNumero(it.a); return x && parseInt(x.textContent, 10) === i + 1; });
+  N.rang = N.items.length > 1 && N.items.every(function (it, i) { return it.n.style && it.n.style.getPropertyValue("--i").trim() === String(i); });
+  var t = N.items.length > 1 ? N.items[0].n.nextSibling : null;
+  if (t && t.nodeType === 3 && t.data.trim() && t.nextSibling === N.items[1].n) N.sep = t.data;      // un signe entre les liens (« · »)
+  C.__mepDebut = doc.createComment("menu"); C.insertBefore(C.__mepDebut, N.items[0].n);      // là où le menu commence
+  return N;
+}
+function mepMenusDe(doc) {             // les menus du gabarit de la page (<nav> hors de son contenu), lus une fois
+  var M = doc.__mepMenus, max = 0;
+  if (M) return M;
+  M = doc.__mepMenus = [].filter.call(doc.querySelectorAll("nav"), function (n) { return !n.closest("mep-a") && !n.closest("main"); }).map(function (n) { return mepMenuLit(doc, n); });
+  M.forEach(function (N) { N.pages = Object.keys(N.parF).length; if (N.pages > max) max = N.pages; });
+  M.principal = null;                  // le menu du site : celui qui mène au plus de pages (le premier, à égalité : même règle que menu_version, dans mep.py)
+  M.forEach(function (N) { if (!M.principal && N.pages > 0 && N.pages === max) M.principal = N; });
+  M.forEach(function (N) {             // un menu « suit » le plan s'il reprend au moins la moitié des liens de premier niveau du menu du site (menu du téléphone, rappel en pied de page) ; les autres (trois liens en bas de page) gardent leurs liens
+    var P0 = M.principal, haut = P0 ? P0.items.filter(function (i) { return i.f; }) : [], n = haut.filter(function (i) { return N.parF[i.f]; }).length;
+    N.suit = N === P0 || (n >= 2 && n * 2 >= haut.length);
+  });
+  return M;
+}
+function mepMenu(doc, menu, ici, sauf) {
+  var H = doc.documentElement, sig;
+  if (!menu && !doc.__mepMenuPose) { H.classList.remove("mep-menu"); return; }      // aucun plan n'a été posé sur cette page : ses menus sont ceux du gabarit, on n'y touche pas
+  sig = JSON.stringify([menu || null, ici || ""]);
+  if (doc.__mepMenuSig === sig) { H.classList.remove("mep-menu"); return; }
+  doc.__mepMenuSig = sig; doc.__mepMenuPose = !!menu;
+  mepMenusDe(doc);
+  var range = function (C, liste) {    // met des liens dans l'ordre voulu, en ne déplaçant que ceux qui ne sont pas à leur place
+    var d = C.__mepDebut, ref, suiv = function (x) { x = x.nextSibling; while (x && x.nodeType !== 1) x = x.nextSibling; return x; };
+    if (!d || d.parentNode !== C) { d = C.__mepDebut = doc.createComment("menu"); C.insertBefore(d, C.firstChild); }
+    ref = d;
+    liste.forEach(function (o) { if (suiv(ref) !== o.n) C.insertBefore(o.n, ref.nextSibling); ref = o.n; });
+  };
+  doc.__mepMenus.forEach(function (N) {
+    if (!N.items.length) return;
+    var haut = [], tous = [], voulus, cache = {}, otees = {}, hier = !!N.modeleS;
+    N.items.forEach(function (it) { tous.push(it); it.sous.forEach(function (x) { tous.push(x); }); });
+    Object.keys(N.copies).forEach(function (k) { tous.push(N.copies[k]); });
+    var noeud = function (x, niveau) {  // la balise d'une entrée du plan : celle du gabarit, ou la copie d'un lien voisin
+      var o = x.f ? N.parF[x.f] : null, cle = x.f || "@" + (x.href || "") + "|" + (x.l || ""), m, n, a, pur, k;
+      if (!o) {
+        o = N.copies[cle];
+        if (!o) {
+          m = niveau && N.modeleSous ? N.modeleSous : N.modele; n = m.n.cloneNode(true); a = n.tagName === "A" ? n : n.querySelector("a[href]"); pur = mepMenuPur(m.a);
+          [].forEach.call(n.querySelectorAll("ul,ol"), function (u) { u.remove(); });
+          [n].concat([].slice.call(n.querySelectorAll("[id]"))).forEach(function (e) { e.removeAttribute("id"); });
+          a.innerHTML = pur.html; for (k in pur.attrs) a.setAttribute(k, pur.attrs[k]);
+          a.__mepNom0 = pur.html; a.__mepNomA = {};
+          a.removeAttribute("aria-current"); n.setAttribute("data-mep-p", x.f || "lien");
+          N.cp.forEach(function (c) { n.classList.remove(c); });
+          o = N.copies[cle] = { n: n, a: a, f: x.f || null, S: null, sous: [], copie: 1 }; tous.push(o);
+        }
+        a = o.a; k = x.f || x.href || "#";
+        if (a.getAttribute("href") !== k) a.setAttribute("href", k);
+        if (x.n && !x.f) { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener"); } else { a.removeAttribute("target"); a.removeAttribute("rel"); }
+        if (!x.f && !x.href && !a.__mepTitre) { a.__mepTitre = 1; a.setAttribute("role", "button"); a.addEventListener("click", function (ev) { ev.preventDefault(); }); }      // un titre de sous-menu ne mène nulle part
+        if (x.f && x.f === ici) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      }
+      o.x = x; o.veut = [];
+      return o;
+    };
+    if (!menu) N.items.forEach(function (it) { it.x = null; it.veut = it.sous.slice(); it.sous.forEach(function (x) { x.x = null; x.veut = []; }); haut.push(it); });
+    else if (!N.suit) {                // un menu à part (quelques liens en pied de page) garde ses liens et leur ordre : seules les pages retirées du site le quittent, et les noms suivent
+      (menu.otees || []).forEach(function (f) { otees[f] = 1; });
+      var parPlan = {}, reste = function (o) { return !(o.f && otees[o.f]); };
+      (menu.plan || []).forEach(function (x) { if (x.f) parPlan[x.f] = x; (x.sous || []).forEach(function (y) { if (y.f) parPlan[y.f] = y; }); });
+      N.items.filter(reste).forEach(function (it) {
+        it.x = (it.f && parPlan[it.f]) || null; it.veut = it.sous.filter(reste);
+        it.veut.forEach(function (s) { s.x = (s.f && parPlan[s.f]) || null; s.veut = []; });
+        haut.push(it);
+      });
+    }
+    else {
+      (menu.sans || []).concat(menu.otees || []).forEach(function (f) { cache[f] = 1; });
+      var P0 = doc.__mepMenus.principal, omis = function (x) { return !!(x.f && N !== P0 && !N.parF[x.f] && P0 && P0.parF[x.f]); };      // une page du menu du site que ce menu-ci n'avait pas (l'accueil, souvent) : il ne la gagne pas
+      (menu.plan || []).forEach(function (x) {
+        if (x.f && cache[x.f]) return;
+        var titre = !x.f && !x.href, o = omis(x) || (titre && !hier) ? null : noeud(x, 0);      // un titre de sous-menu n'a pas sa place dans un menu d'un seul niveau
+        if (o) haut.push(o);
+        (x.sous || []).forEach(function (y) {
+          if ((y.f && cache[y.f]) || omis(y)) return;
+          if (hier && o) o.veut.push(noeud(y, 1));
+          else if (titre || (y.f && N.parF[y.f])) haut.push(noeud(y, 0));      // un menu d'un seul niveau garde à plat les liens de sous-pages qu'il avait, et ceux qu'un titre range (sans lui, rien n'y mènerait)
+        });
+      });
+    }
+    voulus = haut.slice(); haut.forEach(function (o) { o.veut.forEach(function (x) { voulus.push(x); }); });
+    tous.forEach(function (o) { if (voulus.indexOf(o) < 0 && o.n.parentNode) o.n.parentNode.removeChild(o.n); });
+    range(N.C, haut);
+    voulus.forEach(function (o) {      // les sous-menus : celui du gabarit, ou un pareil pour un lien qui n'en avait pas
+      var S = o.S || o.S1, parent = haut.indexOf(o) >= 0 && o.veut.length;
+      if (parent) {
+        if (!S) { S = o.S1 = N.modeleS.cloneNode(false); S.removeAttribute("id"); }
+        if (S.parentNode !== o.n) o.n.appendChild(S);
+        range(S, o.veut);
+      } else if (S && S.parentNode) S.parentNode.removeChild(S);
+      N.cp.forEach(function (c) { if (o.n.classList.contains(c) !== !!parent) o.n.classList.toggle(c, !!parent); });
+    });
+    if (N.sep) {                       // un signe entre les liens : un entre deux liens voisins, ni plus ni moins
+      var txt = [].filter.call(N.C.childNodes, function (t) { return t.nodeType === 3 && t.data.trim() === N.sep.trim(); });
+      var bon = txt.length === Math.max(0, haut.length - 1) && haut.every(function (o, i) { var t = o.n.previousSibling; return !i || (t && t.nodeType === 3 && t.data === N.sep && t.previousSibling === haut[i - 1].n); });
+      if (!bon) { txt.forEach(function (t) { N.C.removeChild(t); }); haut.forEach(function (o, i) { if (i) N.C.insertBefore(doc.createTextNode(N.sep), o.n); }); }
+    }
+    voulus.forEach(function (o) {
+      var x = o.x, k = haut.indexOf(o), num;
+      if (!mepMenuNom(doc, o.a, x && x.l ? x.l : o.copie ? (x && x.f) || "" : null, sauf)) doc.__mepMenuSig = null;      // un texte récrit à la main : on y reviendra
+      if (k < 0) return;
+      if (N.num && (num = mepMenuNumero(o.a)) && parseInt(num.textContent, 10) !== k + 1) num.textContent = num.textContent.replace(/\d+/, k + 1);
+      if (N.rang && o.n.style.getPropertyValue("--i").trim() !== String(k)) o.n.style.setProperty("--i", k);
+    });
+  });
+  H.classList.remove("mep-menu");
 }
 /* Place chaque ajout sur son point d'accroche (le décalage choisi dans l'éditeur s'y ajoute en CSS).
    Le point d'accroche est un point de sa section, noté par appareil en deux lettres :

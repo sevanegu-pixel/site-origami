@@ -49,6 +49,7 @@ function ouvre() {
   sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P); fenId = null;
   jalonSel = null; pileJ = []; avenirJ = [];
   frame.src = `../${version}/${coquePage(page) || page}?edition=1`;      // une page créée ici s'ouvre dans sa page de départ (voir pages.js)
+  peintPages();
 }
 function vide(it) {
   const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? decoupe(o.bords) || COTES.some(c => o.bords[c] && o.bords[c].type === "libre") : plein(o[k]));
@@ -69,10 +70,10 @@ function range() {                    // de la page ouverte vers le fichier (et 
   [[cle(), moi], [clePartout(), tous]].forEach(([k, v]) => {
     const pg = (store.pages[k] || {}).page;         // les réglages de la page elle-même (titre, description…) : voir pages.js
     if (pg) v.page = pg;
-    if (Object.keys(v.el).length || v.aj.length || v.ord || v.sec || v.page) { v.out = compile(v.el, v.aj, v.ord, v.sec); store.pages[k] = v; } else delete store.pages[k];
+    if (Object.keys(v.el).length || v.aj.length || v.ord || v.sec || v.page) { v.out = sortie(k, v); store.pages[k] = v; } else delete store.pages[k];
     if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k);   // revenu à ce qui est enregistré : plus rien à enregistrer
   });
-  noteBrouillon();
+  noteBrouillon(); peintPages();      // la fenêtre « Pages » liste aussi les fenêtres surgissantes
 }
 function etat(msg) {
   if (!msg) msg = motTenu; else if (msg !== motTenu) { motTenu = ""; clearTimeout(minuteur); }      // un mot de dit() tient son temps, même si la page se recharge ou se repeint entre-temps ; un autre message le remplace
@@ -91,7 +92,9 @@ function amene(e, bloc) {             // amène un élément de la page sous les
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
-  const out = provisoire(compile(P.el, P.aj, P.ord, P.sec));
+  const out = provisoire(compile(P.el, P.aj, P.ord, P.sec)), menus = menuSorti();
+  if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
+  out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
   $("#mep-css", doc).textContent = site.css + out.css;
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
@@ -132,7 +135,39 @@ function recule(de, vers) {
 
 /* ---------- repérer les éléments ---------- */
 function trouve(s) { try { return s && doc ? doc.querySelector(s) : null; } catch (e) { return null; } }
-function selecteur(el) {
+const guilCss = v => String(v).replace(/["\\]/g, "\\$&");
+function entreeMenu(el) {             // l'entrée d'un menu du gabarit dont el est le lien ou la balise (mepMenuLit, applique.js), si son adresse la désigne sans doute possible
+  if (!el.closest || !el.closest("nav")) return null;
+  for (const N of mepMenusDe(doc)) {
+    if (!N.C || !N.C.contains(el)) continue;
+    const tous = []; N.items.forEach(it => { tous.push(it); it.sous.forEach(x => tous.push(x)); }); Object.keys(N.copies).forEach(k => tous.push(N.copies[k]));
+    const o = tous.find(x => x.a === el || x.n === el), v = o ? o.a.getAttribute("href") : null;
+    if (v == null || N.C.querySelectorAll(`a[href="${guilCss(v)}"]`).length !== 1) return null;
+    return { C: N.C, a: o.a, v };
+  }
+  return null;
+}
+function entreeMenuDe(el) {           // l'entrée (lien ou balise de premier niveau, ou de sous-menu) d'un menu du site qui suit le plan, pour el : { N, o, sous }
+  if (!el || !el.closest || !el.closest("nav") || sansMenu()) return null;
+  for (const N of mepMenusDe(doc)) {
+    if (!N.suit || !N.C || !N.C.contains(el)) continue;
+    for (const it of N.items) { if (it.n === el) return { N, o: it }; const s = it.sous.find(x => x.n === el); if (s) return { N, o: s, sous: true }; }
+    const c = Object.keys(N.copies).map(k => N.copies[k]).find(x => x.n === el);
+    if (c) return { N, o: c, sous: c.n.parentNode !== N.C };
+  }
+  return null;
+}
+function rangeMenu(e, vers, avant) {  // dans la page ou dans les calques, un lien de menu glissé avant (ou après) son voisin : la même chose dans le plan du site
+  const a = entreeMenuDe(e), b = entreeMenuDe(vers), plan = planSite();
+  const lieu = m => { const h = m && m.o.a.getAttribute("href"), f = m && (m.o.f || mepFichier(h)); for (let i = 0; m && i < plan.length; i++) { const x = plan[i]; if (f ? x.f === f : !x.f && x.href === h) return { i }; const j = (x.sous || []).findIndex(y => f ? y.f === f : !y.f && y.href === h); if (j >= 0) return { i, j }; } return null; };
+  const la = lieu(a), lb = lieu(b);
+  if (!la || !lb || (la.j == null) !== (lb.j == null) || (la.j != null && la.i !== lb.i)) { dit("L'ordre du menu est celui des pages du site : il se règle dans la fenêtre « Pages »."); fenetrePages(); return; }
+  const liste = la.j != null ? plan[la.i].sous : plan, x = liste[la.j != null ? la.j : la.i], y = liste[lb.j != null ? lb.j : lb.i];
+  liste.splice(liste.indexOf(x), 1); liste.splice(liste.indexOf(y) + (avant ? 0 : 1), 0, x);
+  fixePlan(plan); apresPlan();
+  dit("Le menu suit le plan des pages : ce changement vaut pour toutes les pages du site.");
+}
+function selecteur(el, auRang) {      // le repère d'un élément. auRang : comme avant que les menus suivent le plan des pages (pour retrouver d'anciens réglages)
   if (el.tagName === "MEP-A") return `mep-a[data-id="${el.getAttribute("data-id")}"]`;
   if (el.tagName === "MEP-S") return `mep-s[data-id="${el.getAttribute("data-id")}"]`;
   const parts = [];
@@ -141,12 +176,54 @@ function selecteur(el) {
     if (el.id && doc.querySelectorAll("#" + CSS.escape(el.id)).length === 1) { parts.unshift("#" + CSS.escape(el.id)); return parts.join(">"); }
     const c = el.classList && el.classList[0];
     if (c && !/^(is-|on$|in$|vu$|visible|active|open|mep-)/.test(c)) { const s = tag + "." + CSS.escape(c); if (doc.querySelectorAll(s).length === 1) { parts.unshift(s); return parts.join(">"); } }
+    const m = auRang ? null : entreeMenu(el);      // un lien de menu se repère par son adresse, pas par son rang : ses réglages le suivent quand le plan des pages le déplace
+    if (m) {
+      const q = `a[href="${guilCss(m.v)}"]`, part = el === m.a ? q : m.a.parentNode === el ? `${tag}:has(>${q})` : null;
+      if (part) { parts.unshift(part); return selecteur(m.C) + " " + parts.join(">"); }
+    }
     let i = 1, f = el; while ((f = f.previousElementSibling)) if (f.tagName === el.tagName) i++;
     parts.unshift(`${tag}:nth-of-type(${i})`);
     el = el.parentElement;
   }
   parts.unshift("body");
   return parts.join(">");
+}
+/* Les liens des menus du gabarit se repéraient par leur rang ; depuis que les menus suivent le plan des pages, ils se repèrent par leur adresse.
+   carteMenu lit, sur la page ouverte, l'ancien repère de chaque élément d'un menu et le nouveau : à faire tant que les menus sont dans l'ordre
+   où ces anciens repères ont été notés, donc à l'ouverture de la page, avant qu'un plan soit posé. */
+const cartesMenu = {};                // par version : la carte lue sur une page du gabarit telle qu'il l'a faite (pour les autres pages de la version)
+function carteMenu() {
+  const c = {};
+  mepMenusDe(doc).forEach(N => { if (N.C) N.C.querySelectorAll("*").forEach(e => { if (e.closest("mep-a")) return; const a = selecteur(e, true), b = selecteur(e); if (a !== b) c[a] = b; }); });
+  return c;
+}
+function renommeCles(o, c) {          // dans une page ouverte (P) ou une entrée du fichier : les repères connus de la carte prennent leur nouveau nom. Rend leur nombre
+  let n = 0;
+  const neuf = s => (s && Object.prototype.hasOwnProperty.call(c, s) ? (n++, c[s]) : s);
+  if (o.el) { const el = {}; for (const s in o.el) el[Object.prototype.hasOwnProperty.call(c, s) && !(c[s] in o.el) ? (n++, c[s]) : s] = o.el[s]; o.el = el; }      // un réglage déjà noté sous le nouveau nom garde la place
+  for (const s in o.el || {}) ["d", "m"].forEach(q => { const g = o.el[s][q]; if (g && g.ancre) g.ancre = neuf(g.ancre); });
+  (o.aj || []).forEach(a => { if (a.dans) a.dans = neuf(a.dans); });
+  if (o.ord) { const ord = {}; for (const s in o.ord) ord[neuf(s)] = o.ord[s]; o.ord = ord; }
+  return n;
+}
+function normaliseMenus() {           // à l'ouverture d'une page, avant de rien poser : les anciens repères de ses liens de menu prennent leur nouveau nom
+  if (!doc || !mepMenusDe(doc).some(N => N.C)) return;
+  const pur = carteMenu();
+  if (!coquePage(page) && !cartesMenu[version]) cartesMenu[version] = pur;
+  let c = pur;
+  if (Object.keys(P.ord || {}).length) { const o = compile(P.el, P.aj, P.ord, P.sec); mepOrdonne(doc, o.ordre, o.sections); c = carteMenu(); }      // l'ordre des zones de cette page a été changé : ses repères ont été notés dans cet ordre-là
+  if (renommeCles(P, c)) dernier = JSON.stringify(P);      // sans pas de plus dans « Annuler » : rien n'a changé pour la personne
+  if (planGarde()) migreClesMenu();   // un plan est posé : aucune page de la version ne doit garder d'ancien repère (une reprise de l'historique a pu en ramener)
+}
+function migreClesMenu() {            // les autres pages de la version : mêmes menus, mêmes repères à renommer, et leurs réglages retraduits
+  const c = cartesMenu[version] || (doc && !coquePage(page) && !menuSorti() ? carteMenu() : null), v = version + "/";
+  if (!c || !Object.keys(c).length) return;
+  Object.keys(store.pages).forEach(k => {
+    if (k.indexOf(v) || k === cle() || k === clePartout()) return;      // la page ouverte et ce qui est commun à toutes passent par P
+    const e = store.pages[k];
+    if (renommeCles(e, c)) { e.out = sortie(k, e); marque(k); }
+  });
+  if (renommeCles(P, c)) { dernier = JSON.stringify(P); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
 const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
@@ -215,9 +292,14 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
   if (cs && cs.position === "static") it.zp = 1;
   if (e) it.nom = etiquette(e);
 }
+const communAuSite = e => !!e && !!doc && e !== doc.body && e !== doc.documentElement && doc.body.contains(e) && !!doc.querySelector("main") && !e.closest("main,mep-a,mep-s,mep-f,mep-c,mep-o");      // un élément du gabarit hors du contenu de la page : il est le même sur toutes les pages
 function itemDe(s, creer) {
   if (!s) return null;
-  if (!P.el[s] && creer) { P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], trouve(s)); }
+  if (!P.el[s] && creer) {
+    const e = trouve(s);
+    P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
+    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (la case « Valable sur toutes les pages » le défait)
+  }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
   return it;
@@ -765,7 +847,10 @@ function brancheCadre() {
   doc.documentElement.classList.toggle("mep-edit", mode === "edit");
   doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
+  if (coquePage(page)) doc.querySelectorAll('nav [aria-current="page"]').forEach(a => { if (!a.closest("mep-a")) a.removeAttribute("aria-current"); });      // la page de départ d'une copie est la page copiée : son menu ne dit pas « vous êtes ici »
+  normaliseMenus();
   rendu();
+  if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   win.addEventListener("load", () => setTimeout(accrocheAnciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
   if (doc.readyState === "complete") setTimeout(accrocheAnciens, 300);
   doc.addEventListener("mousedown", e => {
@@ -1034,6 +1119,7 @@ function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const
 function masque() { sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
 function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voisin « vers ». Les éléments changent vraiment de place dans la page :
   const p = e.parentElement, enf = mepEnfants(p);   // les repères qui passent par eux changent donc de nom, et on les suit.
+  if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
   if ((secDe(selecteur(e)) || {}).partout) { dit("Une section commune à toutes les pages se place tout en haut ou tout en bas : réglage « Place », dans le volet de droite."); return; }
   mepOrigine(p);
   const suite = enf.filter(x => x !== e); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, e);
@@ -1405,7 +1491,9 @@ async function publie() {
 /* ---------- barre du haut et démarrage ---------- */
 function listes() {
   $("#version").innerHTML = site.versions.map(v => `<option value="${v.nom}"${v.nom === version ? " selected" : ""}>${esc(v.titre)}${v.nom === site.public ? " (vrai site)" : ""}</option>`).join("");
-  $("#page").innerHTML = pagesVersion().map(p => `<option value="${esc(p)}"${p === page ? " selected" : ""}>${esc(estCreee(p) ? nomPage(p) : p === "index.html" ? "Accueil" : p.replace(".html", ""))}</option>`).join("");
+  const sous = new Set(); planSite().forEach(x => { if (x.f) (x.sous || []).forEach(y => { if (y.f) sous.add(y.f); }); });      // les sous-pages, en retrait sous leur page
+  $("#page").innerHTML = pagesVersion().map(p => `<option value="${esc(p)}"${p === page ? " selected" : ""}>${sous.has(p) ? "\u00a0\u00a0\u00a0" : ""}${esc(nomPage(p))}</option>`).join("");
+  peintPages();                        // la fenêtre « Pages », si elle est ouverte, montre la même chose
 }
 function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 async function demarre() {
