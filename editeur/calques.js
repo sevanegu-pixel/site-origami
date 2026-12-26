@@ -38,7 +38,8 @@ function ouvert(e, niv) {
   return niv === 1 && !estFond(e) && win.getComputedStyle(e).pointerEvents !== "none";
 }
 function cheminCalque(e) {            // les lignes à déplier pour voir celle d'un objet : sa section, puis les zones qui le contiennent
-  const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(geoVu(selecteur(e)).ancre || a.dans) : e.parentElement, r = [];
+  const r = []; while (enBoite(e)) r.push(e = e.parentElement);      // les boîtes où il est
+  const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(geoVu(selecteur(e)).ancre || a.dans) : e.parentElement;
   for (let p = a ? depuis && sectionDe(depuis) : depuis; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) r.push(p);
   return r;
 }
@@ -50,7 +51,7 @@ function replieTout() {               // tout refermer : il ne reste que la list
 function icone(e, niv) {
   if (e === doc.body) return "▤";
   if (e.tagName === "MEP-S") return e.parentElement && e.parentElement.tagName === "MEP-F" ? "❐" : "▬";
-  if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰", separateur: "◣" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
+  if (e.tagName === "MEP-A") { const t = e.getAttribute("data-type"); return { texte: "T", bouton: "▭", image: "▣", forme: "◆", ligne: "〰", separateur: "◣", boite: "⊡" }[t] || (ELEMENTS[t] && ELEMENTS[t].ic) || "✦"; }
   if (e.tagName === "IMG" || e.tagName === "PICTURE") return "▣";
   if (e.tagName === "VIDEO") return "▶";
   if (estSepSite(e)) return "◣";
@@ -67,6 +68,7 @@ function nomCalque(e, it, niv) {
   if (estCoucheSep(e)) return "Couche " + (1 + couchesDe(e.parentElement).indexOf(e));
   if (estSepAjout(e)) { const a = ajoutDe(selecteur(e)), d = (a && a.data) || {}; return (SEPARATEURS[d.forme === "dents" && +d.n === 1 ? "pointe" : d.forme] || SEPARATEURS.angle)[0] + " · " + (d.bord === "b" ? "en bas" : "en haut"); }      // un séparateur ajouté porte le nom de sa forme (une seule dent de scie : une pointe)
   let n = etiquette(e);
+  if (e.tagName === "MEP-A" && e.getAttribute("data-type") === "boite") { const x = e.querySelector('mep-a[data-type="texte"],mep-a[data-type="bouton"]'), t = x ? x.textContent.replace(/\s+/g, " ").trim() : ""; return n + (t ? " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t) : ""); }      // une boîte porte le nom de ce qu'on y lit
   if (!estFeuille(e)) {
     const h = e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit
     const t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
@@ -82,12 +84,12 @@ function peintCalques() {
   cles = new Map(); for (const s in P.el) { const e = trouve(s); if (e) cles.set(e, s); }
   ajoutsPar = new Map();
   P.aj.forEach(a => {
-    const s = cleAjout(a), n = trouve(s), anc = trouve(geoVu(s).ancre || a.dans), z = anc ? sectionDe(anc) : doc.body;
+    const s = cleAjout(a), n = trouve(s), anc = trouve(geoVu(s).ancre || a.dans), z = !anc ? doc.body : anc.tagName === "MEP-A" ? anc : sectionDe(anc);      // une boîte tient ses objets sous elle
     if (n) { if (!ajoutsPar.has(z)) ajoutsPar.set(z, []); ajoutsPar.get(z).push(n); }
   });
-  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|"), autour = new Set();
+  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.map(s => s + (boiteDe(s) || "")).join("|"), autour = new Set();
   choisis.forEach(e => cheminCalque(e).forEach(p => autour.add(p)));
-  if (choix !== dernierChoix) {       // la sélection a changé : on ouvre le chemin jusqu'à elle
+  if (choix !== dernierChoix) {       // la sélection a changé, ou elle est entrée dans une boîte : on ouvre le chemin jusqu'à elle
     dernierChoix = choix;
     if (!OPT.repli) autour.forEach(p => plis.set(p, true));      // sans le repli automatique : ce que la sélection ouvre reste ouvert
     else if (autour.size || [...choisis].some(e => tetes().includes(e))) {      // rien de choisi, toute la page, ou une enveloppe qui n'a pas de ligne (<main>) : la liste reste comme elle est
@@ -175,25 +177,34 @@ volet.addEventListener("dragover", ev => {
   const x = ligneDe(ev); if (!porte || !x || x.e === porte || x.e === doc.body) return;
   ev.preventDefault();
   const r = x.lg.getBoundingClientRect(), avant = ev.clientY < r.top + r.height / 2;
-  volet.querySelectorAll(".depot-haut,.depot-bas").forEach(l => l.classList.remove("depot-haut", "depot-bas"));
-  x.lg.classList.add(avant ? "depot-haut" : "depot-bas");
+  otDepots(); x.lg.classList.add(dansCalque(porte, x.e, ev, r) ? "depot-dedans" : avant ? "depot-haut" : "depot-bas");
 });
-volet.addEventListener("dragend", () => { porte = null; volet.querySelectorAll(".depot-haut,.depot-bas").forEach(l => l.classList.remove("depot-haut", "depot-bas")); });
+const otDepots = () => volet.querySelectorAll(".depot-haut,.depot-bas,.depot-dedans").forEach(l => l.classList.remove("depot-haut", "depot-bas", "depot-dedans"));
+/* Lâché au milieu de la ligne d'une boîte : il entre dedans (sur ses bords : devant ou derrière elle, comme pour tout objet). */
+const dansCalque = (e, vers, ev, r) => { const a = ajoutDe(selecteur(e)), B = selecteur(vers); return !!a && a.type !== "separateur" && estBoite(B) && !vers.contains(e) && !e.contains(vers) && Math.abs(ev.clientY - r.top - r.height / 2) < r.height / 4; };
+volet.addEventListener("dragend", () => { porte = null; otDepots(); });
 volet.addEventListener("drop", ev => {
   const x = ligneDe(ev), e = porte; porte = null;
   if (!e || !x || x.e === e) return;
   ev.preventDefault();
   const r = x.lg.getBoundingClientRect();
   deListe = true;
-  try { deplaceCalque(e, x.e, ev.clientY < r.top + r.height / 2); } finally { deListe = false; }
+  try { if (dansCalque(e, x.e, ev, r)) dansBoiteCalque(e, selecteur(x.e)); else deplaceCalque(e, x.e, ev.clientY < r.top + r.height / 2); } finally { deListe = false; }
 });
+function dansBoiteCalque(e, B) {      // un calque lâché sur une boîte
+  const s = selecteur(e), n = trouve(B); if (!changeBoite([s], B)) return;
+  plis.set(n, true); valide(); choisit(trouve(s), false, true); montre(trouve(s)); dit(`Dans la boîte « ${nomBoite(B)} »`);
+}
 function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de « vers » dans la liste
   const s = selecteur(e), a = ajoutDe(s);
   if (fenDe(s)) { dit("Une fenêtre surgissante ne se range pas parmi les sections : elle s'ouvre par-dessus la page."); return; }
   if (a) {
+    const C = vers.tagName === "MEP-A" ? boiteDe(selecteur(vers)) : null, change = C !== boiteDe(s);      // à côté d'un objet d'une boîte : dans cette boîte ; ailleurs : hors de la sienne (boites.js)
+    if (change && !changeBoite([s], C)) { dit("Une boîte ne va pas dans elle-même"); return; }
     if (vers.tagName === "MEP-A") {               // devant ou derrière un autre ajout (la liste va du dessus vers le fond)
       posePile(e, vers, avant);
     }
+    if (C) { rendu(); if (accroche(s)) rendu(); valide(); choisit(trouve(s), false, true); montre(trouve(s)); return; }
     const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);
     const g = geoDe(s, true), vieux = trouve(g.ancre || a.dans);
     if (zone && zone !== doc.body && vieux && zone !== sectionDe(vieux)) {     // il change de section : il s'y pose, à la même hauteur dans la zone
@@ -226,6 +237,7 @@ function peintAjouter() {
   const trait = (d, plus) => `<svg viewBox="0 0 100 40" width="70" height="28"><path d="${d}" fill="none" stroke="#9781ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" ${plus || ""}/></svg>`;
   Object.assign(mini, { ligne: trait("M4 24L22 8L40 30L60 12L78 28L96 16"), ligneCourbe: trait("M4 24C20 0 34 40 50 20S82 4 96 22"), ligneDroite: trait("M4 20L96 20"), lignePoints: trait("M4 20L96 20", 'stroke-dasharray="0.01 10"'), ligneTirets: trait("M4 20L96 20", 'stroke-dasharray="11 10"'), ligneVerticale: trait("M50 3L50 37") });
   mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
+  Object.assign(mini, MINIS_BOITES);   // les boîtes conteneurs (boites.js)
   Object.keys(SEPARATEURS).forEach(k => { mini["sep:" + k] = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="74" height="30" style="border-bottom:1.5px solid #9781ff">${traceSeparateur({ forme: k, bord: "b", couleur: "#9781ff" })}</svg>`; });      // les séparateurs : leur forme, posée sur un bord
   const groupes = [
     ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
@@ -235,6 +247,7 @@ function peintAjouter() {
     ["Boutons et liens", [["bouton", "Plein"], ["boutonContour", "Contour"], ["boutonRond", "Arrondi"], ["boutonTexte", "Lien"]]],
     ["Images", [["image", "Penchée"], ["imageDroite", "Droite"], ["imageRonde", "Ronde"]]],
     ["Lignes", [["ligne", "Tordue"], ["ligneCourbe", "Courbe"], ["ligneDroite", "Droite"], ["lignePoints", "Pointillés"], ["ligneTirets", "Tirets"], ["ligneVerticale", "Verticale"]]],
+    ["Boîtes", CATALOGUE_BOITES],
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]])],
   ];
@@ -242,7 +255,7 @@ function peintAjouter() {
   const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter"><div class="entrees"><button data-xp="tous" title="Les images, vidéos, sons et documents du site, et ceux de cet ordinateur">Mes fichiers…</button><button data-xp="banques" title="Chercher des images, des vidéos et des sons libres de droits, dans toutes les banques à la fois">Images libres…</button><button data-symboles title="Chercher un symbole vectoriel parmi 48 000 rangés dans l'appli, ou dans les banques en ligne">Symboles…</button></div>`
     + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section data-fam="${esc(t)}"${familleOuverte(t) ? "" : ' class="plie"'}><h2 title="Déplier ou replier cette famille">${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
-    + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Un séparateur se colle au bas de la section visible (au haut, si le bas en a déjà un). Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
+    + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Un séparateur se colle au bas de la section visible (au haut, si le bas en a déjà un). Une boîte tient ce qu'on y glisse : tout bouge avec elle ; tant qu'elle est choisie, ce qu'on ajoute y arrive. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   voletAjouter.querySelector("[data-symboles]").onclick = () => symbolesOuvre();      // la fenêtre des symboles vectoriels (symboles.js)
   voletAjouter.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => xpOuvre({ lieu: b.dataset.xp }));      // l'explorateur de fichiers et les banques d'images (explorateur.js)

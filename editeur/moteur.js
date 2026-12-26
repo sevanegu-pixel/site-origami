@@ -830,8 +830,20 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${traceLigne(d, it)}" fill="none" ${/^#[0-9a-f]{3,8}$/i.test(c) ? `stroke="${c}"` : `style="stroke:${c}"`} stroke-width="${d.ep || 4}"${k.suite ? ` stroke-dasharray="${k.suite}"` : ""} vector-effect="non-scaling-stroke" stroke-linecap="${bout}" stroke-linejoin="${d.courbe || bout === "round" ? "round" : "miter"}"/></svg>`;
   }
   if (a.type === "separateur") return htmlSeparateur(d, (it || {}).c);
+  if (a.type === "boite") return d.href ? `<a class="mepb-lien" href="${esc(d.href)}"${lien}${attr("aria-label", d.nomLien)}></a>` : "";      // une boîte : rien à elle que son lien, étalé derrière ses objets
   return "<div></div>";
 }
+/* Une boîte conteneur (type « boite ») porte d'autres ajouts : leur « dans » est son repère, et leur balise vit dans la sienne. Elle les emmène
+   donc quand elle bouge, tourne, grandit, se cache ou réagit au survol, et coupe ce qui dépasse d'elle (sauf « Ce qui dépasse »). Leur place se
+   dit en CSS, comptée depuis le bord intérieur de la boîte (declAccroche), comme dans une section ajoutée. */
+function rangeBoites(aj) {            // chaque boîte juste avant ce qu'elle contient : applique.js et mep.py posent les ajouts dans cet ordre
+  const cles = new Set(aj.filter(a => a.type === "boite").map(cleAjout)), par = {}, r = [];
+  const pose = a => { r.push(a); (par[cleAjout(a)] || []).forEach(pose); };
+  aj.forEach(a => { if (cles.has(a.dans)) (par[a.dans] = par[a.dans] || []).push(a); });
+  aj.forEach(a => { if (!cles.has(a.dans)) pose(a); });
+  return r;
+}
+const fondPeint = c => !!c && (!!c.bgi || !!(c.deg && c.deg.c1) || !!(c.tex && listeTextures(c).length) || (!!c.bg && !/^#[0-9a-f]{6}00$|^transparent$/i.test(c.bg)));
 /* Un ajout posé dans une section ajoutée : sa place se dit en CSS (son point d'accroche en pourcentage de la section), sans script.
    C'est ce qui permet à mep.py d'écrire une page créée de zéro toute faite dans son fichier. */
 function declAccroche(g) {
@@ -970,6 +982,7 @@ function compile(el, aj, ord, sec) {
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
+  aj = rangeBoites(aj);
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; if (it.t) o.ancre.t = it.t.ancre || a.dans; }
@@ -977,11 +990,13 @@ function compile(el, aj, ord, sec) {
     if (acc("d") !== "gh" || acc("m") !== "gh" || (it.t && acc("t") !== "gh")) { o.acc = { d: acc("d"), m: acc("m") }; if (it.t) o.acc.t = acc("t"); }
     return o;
   });
-  const hotes = {}; aj.forEach(a => { if (!a.libre && estSection(a.dans)) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée
+  const hotes = {}; aj.forEach(a => { if (!a.libre && (estSection(a.dans) || estAjout(a.dans))) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée, ou par une boîte
+  const declenche = new Set(); for (const s in el) if (el[s].svpar && el[s].svpar !== s) declenche.add(el[s].svpar);      // ceux dont le survol en fait apparaître d'autres
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
   const sortes = {}, donnees = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
+  const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
   const filtres = {};
   for (const s in el) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
@@ -1032,6 +1047,9 @@ function compile(el, aj, ord, sec) {
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
+    if (sortes[s] === "boite") a += `pointer-events:${fondPeint(c) || sv || donnees[s].href || declenche.has(s) ? "auto" : "none"};`;      // une boîte sans fond laisse passer la souris vers ce qui est dessous (ses objets, eux, la gardent)
+    if (sortes[s] === "forme" && (sv || declenche.has(s))) a += "pointer-events:auto;";      // une forme est un décor qui laisse passer la souris, sauf quand son survol change quelque chose
+    if (cliquees[s] && (sv || declenche.has(s))) a += "pointer-events:auto" + I;      // dans une boîte qui est un lien, un objet laisse passer la souris, sauf s'il répond au survol
     const boite = sortes[s] === "bouton" ? ">a" : c.alignf && !estAjout(s) ? " " : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
     if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
@@ -1044,7 +1062,7 @@ function compile(el, aj, ord, sec) {
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
-    if (img && estAjout(s)) commun += `${s} img,${s} .mepw-film>video{${img}}`;
+    if (img && estAjout(s) && sortes[s] !== "boite") commun += `${s} img,${s} .mepw-film>video{${img}}`;
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;

@@ -295,7 +295,7 @@ function finChoixPar(t) {             // t : l'élément cliqué (rien : on annu
   const s = choixPar; choixPar = null; document.body.classList.remove("choix-par");
   if (!s || !t) { if (s) dit("Il reste toujours visible."); return; }
   const T = selecteur(t), e = trouve(s);
-  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || t.contains(e)))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
+  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T))))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
   attachePar(s, T); rendu(); valide(); choisit(e); peint();
   dit(`Il apparaît maintenant au survol de « ${nomPar(T)} ».`);
 }
@@ -307,7 +307,7 @@ function groupeRevele() {             // la rubrique « Animation » d'un objet 
   const it = P.el[sel] || {}, par = it.svpar;
   return groupe("revele", "Apparaît au survol d'un autre objet", par
     ? `<p class="petit">Caché d'ordinaire, il apparaît quand la souris passe sur « ${esc(nomPar(par))} », et reste là tant que la souris est sur lui. Au toucher, un appui sur « ${esc(nomPar(par))} » le montre. Sans durée réglée ici, il prend celle du passage de « ${esc(nomPar(par))} ».</p>${casesApparition()}<div class="outils"><button data-act="parVoir" title="Choisir l'objet qui le fait apparaître">Aller à « ${esc(nomPar(par))} »</button><button data-act="parChoix" title="Cliquer ensuite sur un autre objet de la page">Changer d'objet</button><button data-act="parRetire" title="Il ne se cache plus">Toujours visible</button></div>`
-    : `<p class="petit">Toujours visible. Il peut aussi rester caché et n'apparaître que quand la souris passe sur un autre objet.</p><div class="outils"><button data-act="parChoix" title="Cliquer ensuite sur l'objet de la page qui doit le faire apparaître">Seulement au survol d'un objet…</button></div>`, !!par);
+    : `<p class="petit">Toujours visible. Il peut aussi rester caché et n'apparaître que quand la souris passe sur un autre objet.</p><div class="outils"><button data-act="parChoix" title="Cliquer ensuite sur l'objet de la page qui doit le faire apparaître">Seulement au survol d'un objet…</button>${boiteDe(sel) ? bouton("parBoite", "Seulement au survol de sa boîte") : ""}</div>`, !!par);
 }
 const FAITS_SURVOL = { passeSurvol: () => passeSurvol(true), voirSurvol: voirPassage,
   parChoix: () => { if (sel) demandePar(sel); },

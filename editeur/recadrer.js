@@ -284,7 +284,7 @@ function rogneRec(ev, f, q, l0, [, hx, hy]) {      // un bord du cadre : l'image
     if (rec.v.e < 1 && rec.v.e > 0.985) rec.v.e = 1;
     if (g) {                          // le milieu voulu, mesuré après coup : quelle que soit l'accroche de l'objet, il tombe juste
       g.x = x0; g.y = y0; rec.gele = n; ecrisRec(); rec.gele = null;
-      const p = repere(trouve(rec.s)), kz = zoom * zoomSel(rec.s); g.x = Math.round(x0 + (n.cx - p.cx) / kz); g.y = Math.round(y0 + (n.cy - p.cy) / kz); if (!g.x) delete g.x; if (!g.y) delete g.y;
+      const p = repere(trouve(rec.s)), [ex, ey] = versPlace(trouve(rec.s), (n.cx - p.cx) / zoom, (n.cy - p.cy) / zoom); g.x = Math.round(x0 + ex); g.y = Math.round(y0 + ey); if (!g.x) delete g.x; if (!g.y) delete g.y;
       rec.gele = n;
     }
   }, () => { rec.gele = null; if (rec.vue === "grand") { ecrisRec(); } });
