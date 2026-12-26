@@ -76,7 +76,7 @@ const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o
 const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
-const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit le fond dans sa bande, autour du point de cadrage. Les cases « Cadrage » le promènent ensuite dans les deux sens" });
+const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit l'image dans son cadre, autour du point de cadrage. Les cases « Cadrage » la promènent ensuite dans les deux sens" });
 /* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
    réunis là où on les cherche. Une forme choisie ici vaut pour l'ordinateur et le téléphone. */
 const formeDe = (e, c, g) => {
@@ -257,21 +257,21 @@ function peint() {
   if (a && a.type === "separateur") h += groupeSepAjout(a);      // les séparateurs : voir separateurs.js
   else if (G === "sepsite") h += groupeSepSite(e, ou);
   h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
-  if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}</div>
+  if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser l\'image dans son cadre, la zoomer, la rogner (ou double-clic sur l\'image)"') : ""}</div>
     ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"], ["fill", "Étirée"], ["none", "Taille réelle"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${zoomFond()}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette image est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
     ${!a && mediaDeFond(e) ? `<p class="petit">Image de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
-      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}
+      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
     <p class="petit">Couleurs, flou, noir et blanc : rubrique « Effets ». Bords tordus : rubrique « Découpe ».</p>`, true);
-  if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}</div>
+  if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}</div>
     ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
     ${choix("Remplissage", "c.fit", [["", "D'origine"], ["cover", "Remplir le cadre (rogne)"], ["contain", "Entière dans le cadre"]])}
-    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${!a && mediaDeFond(e) ? zoomFond() : ""}
+    ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${zoomFond()}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette vidéo est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
     ${!a && mediaDeFond(e) ? `<p class="petit">Vidéo de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}`, true);
@@ -375,6 +375,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? (v == null && i.dataset.or != null ? i.dataset.or === "1" : v !== false) : !!v;
     else if (i.type === "color") i.value = hexCouleur(v) || (i.dataset.or || "").slice(0, 7) || "#9781ff";
     else if (i.type === "range") i.value = v == null ? departCase(i) : v;
+    else if (i.type === "number" && typeof v === "number" && v % 1 && !(+i.step < 1)) i.value = +v.toFixed(Math.abs(v) >= 100 ? 0 : 1);      // une valeur posée à la souris garde sa finesse ; la case, étroite, en montre l'essentiel
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
@@ -460,8 +461,12 @@ function branchePanneau() {
     },
     graine: () => { ecrire("b.graine", 1 + Math.floor(Math.random() * 9999)); rendu(); valide(); },
     point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
-    photo: () => choisirPhoto(src => { const a = ajout(); if (a) a.data.src = src; else item(true).c.src = src; rendu(); valide(); }),
-    video: () => choisirVideo(src => { item(true).c.src = src; rendu(); valide(); }),
+    photo: () => choisirPhoto(src => {
+      const a = ajout(), c = a ? a.data : item(true).c, e = trouve(sel); c.src = src;
+      if (!a && grandeDuSite(e)) c.full = grandFichier(src); else delete c.full; delete c.cag;      // une vignette du site : l'image ouverte en grand change avec elle ; un cadrage fait pour l'ancienne image ne va plus
+      ["posx", "posy", "zoom"].forEach(k => delete item(true).c[k]); rendu(); valide(); peint();
+    }),
+    video: () => choisirVideo(src => { const c = item(true).c; c.src = src; ["posx", "posy", "zoom"].forEach(k => delete c[k]); rendu(); valide(); peint(); }),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     degrade: () => { const d = accentsTheme({ c1: "#9781ff", c2: "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); },
@@ -469,7 +474,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_RECADRE);
   brancheFen(pour); brancheSep();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

@@ -7,7 +7,7 @@ function prepareAimants(exclus) {     // relève, au début d'un geste, ce à qu
   const rects = [], H = win.innerHeight, vus = new Set();
   const dedans = e => exclus.some(x => x === e || x.contains(e));
   const prend = (e, zone) => {
-    const r = e.getBoundingClientRect();
+    const r = rectNet(e);
     if (r.width < 6 || r.height < 6 || r.bottom < -H || r.top > 2 * H) return;
     rects.push({ l: r.left + win.scrollX, t: r.top + win.scrollY, r: r.right + win.scrollX, b: r.bottom + win.scrollY, zone });
   };
