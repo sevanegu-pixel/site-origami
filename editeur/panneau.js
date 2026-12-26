@@ -3,7 +3,7 @@
    (g. : place et taille de l'appareil · c. : allure · a. : contenu d'un ajout · b. : le bord tordu choisi ·
    s. : un séparateur du site ou la bande d'un fond, lus et écrits par separateurs.js). */
 "use strict";
-let perdus = [], masques = [], plage = null, fondsVus = [];
+let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
 const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
@@ -76,7 +76,21 @@ const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o
 const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
-const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit l'image dans son cadre, autour du point de cadrage. Les cases « Cadrage » la promènent ensuite dans les deux sens" });
+function mediasDe(Z) {                 // les images et vidéos d'une zone (pas les fonds de la section) ; au-delà de quatre, les calques s'y prêtent mieux
+  const l = [].filter.call(Z.querySelectorAll("img,video,iframe"), x => !x.closest("mep-a") && x.getClientRects().length && win.getComputedStyle(x).visibility !== "hidden" && !mediaDeFond(x));
+  return l.length > 4 ? [] : l;
+}
+function jeuCadrage() {               // une image qui remplit son cadre ne peut glisser que dans le sens où elle dépasse : dire pourquoi une case « Cadrage » ne fait rien
+  const p = panneau.querySelector("[data-jeu]"), e = sel && trouve(sel); if (!p) return;
+  const m = e && (e.tagName === "MEP-A" ? e.querySelector("img,video") : e), nw = m && (m.naturalWidth || m.videoWidth), nh = m && (m.naturalHeight || m.videoHeight), w = m && m.offsetWidth, h = m && m.offsetHeight;
+  let t = "";
+  if (nw && nh && w && h && (+lire("c.zoom") || 100) <= 100 && win.getComputedStyle(m).objectFit === "cover") {
+    const k = Math.max(w / nw, h / nh), x = nw * k - w < 2, y = nh * k - h < 2, quoi = m.tagName === "VIDEO" ? "la vidéo" : "l'image";
+    if (x || y) t = `Ici, ${quoi} tient juste ${x && y ? "dans son cadre" : x ? "en largeur" : "en hauteur"} : ${x && y ? "le cadrage agit" : x ? "« Cadrage ↔ » agit" : "« Cadrage ↕ » agit"} dès que « Zoom » dépasse 100 %.`;
+  }
+  p.textContent = t; p.hidden = !t;
+}
+const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit l'image dans son cadre, autour du point de cadrage. Les cases « Cadrage » la promènent ensuite dans les deux sens" }) + `<p class="petit" data-jeu hidden></p>`;
 /* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
    réunis là où on les cherche. Une forme choisie ici vaut pour l'ordinateur et le téléphone. */
 const formeDe = (e, c, g) => {
@@ -239,13 +253,15 @@ function peint() {
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") fil.unshift(x);      // le voile d'une fenêtre surgissante ne se choisit pas : c'est sa fenêtre qu'on règle
   const lettres = /^(texte|lien|bouton)$/.test(G), contient = /^(zone|section|page)$/.test(G) || !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].texte), bords = geo().bords || {}, b = bords[cote] || {}, c = it.c || {}, g = geo();
   fondsVus = un && !a && !corps && /^(section|zone)$/.test(G) ? fondsDe(sectionDe(e)).filter(x => x !== e) : [];      // une section ou une zone est choisie : ses fonds (image, vidéo) s'atteignent d'ici
+  dansZone = un && !a && !corps && G === "zone" ? mediasDe(e) : [];      // une zone est choisie : ses propres images et vidéos d'abord, pour ne pas les confondre avec le fond de toute la section
   sepsVus = un && !a && !corps && G === "section" && !(S && S.fen) ? sepsDe(e) : null;      // une section est choisie : ses séparateurs aussi, et de quoi en poser un
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion();
   let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " : ""}réglages pour ${ou}</small></div></div>
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
-    ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière le contenu de cette section : un clic pour en choisir une et la régler"><span>Fond de la section</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
+    ${dansZone.length ? `<div class="fil fonds" title="Les images et vidéos de cette zone : un clic pour en choisir une et la régler"><span>Dans cette zone</span>${dansZone.map((x, i) => `<button data-danszone="${i}" title="${esc(etiquette(x))}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
+    ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière tout le contenu de la section, sur toute sa largeur : un clic pour en choisir une et la régler"><span>${G === "zone" ? "Fond de toute la section" : "Fond de la section"}</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${rangSeps()}
     ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (a || S ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div><!--rubriques-->`;
   if (n > 1) h += groupe("plusieurs", "Ranger ensemble", actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]])
@@ -392,7 +408,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
-  champsAccroche();
+  champsAccroche(); jeuCadrage();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
   if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = P.el[sel] ? !!P.el[sel].partout : communAuSite(trouve(sel)); });      // un objet de l'en-tête ou du pied de page : coché d'office
@@ -422,7 +438,7 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
+    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
     i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k) || adopte) champs();
       adopte = false; if (i.dataset.n && i.type === "number" && i.value === "") { const v = lire(k); if (v != null) i.value = v; } };      // une case vidée qui est revenue à la valeur du gabarit la montre
   });
@@ -445,7 +461,11 @@ function branchePanneau() {
     if (etait) { regleOption("volet", ""); peint(); } else rangeRubriques(true);
   });
   q("[data-fil]").forEach(b => b.onclick = () => { const f = []; for (let x = trouve(sel); x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") f.unshift(x); choisit(f[+b.dataset.fil], false, true); });
-  q("[data-fond]").forEach(b => b.onclick = () => { const x = fondsVus[+b.dataset.fond]; if (x && x.isConnected) { choisit(x, false, true); montre(x); } });
+  [["fond", fondsVus], ["danszone", dansZone]].forEach(([k, l]) => q(`[data-${k}]`).forEach(b => {      // le nom survolé, l'objet s'encadre dans la page : on voit lequel c'est avant de cliquer
+    const x = l[+b.dataset[k]];
+    b.onclick = () => { survol = null; if (x && x.isConnected) { choisit(x, false, true); montre(x); } };
+    b.onmouseenter = () => { survol = x && x.isConnected && mode === "edit" ? x : null; }; b.onmouseleave = () => { survol = null; };
+  }));
   q("[data-cote]").forEach(b => b.onclick = () => { cote = b.dataset.cote; peint(); });
   q("[data-masque]").forEach(b => b.onclick = () => { finTexte(); sel = masques[+b.dataset.masque]; sels = [sel]; cote = "haut"; plisG.affichage = true; rubVoulue = "plus"; peint(); });
   q("[data-oublie]").forEach(b => b.onclick = () => { delete P.el[perdus[+b.dataset.oublie]]; valide(); peint(); });

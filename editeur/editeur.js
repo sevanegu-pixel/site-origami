@@ -259,7 +259,7 @@ function fondsDe(S) {                 // les images et vidéos de fond d'une sec
   if (!r.length) S.querySelectorAll("*").forEach(x => { if (!x.closest("mep-a") && !bruit(x) && estFond(x) && win.getComputedStyle(x).display !== "none") r.push(x); });
   return r.slice(0, 4);
 }
-function partVue(el, r) {             // ce qu'on voit d'un élément que sa section découpe (image fixée à l'écran, fond bien plus grand que sa bande) ; rien s'il se voit en entier ou presque
+function partVue(el, r) {             // ce qu'on voit d'un élément que sa section découpe (image fixée à l'écran, fond plus grand que sa bande) ; rien s'il se voit en entier ou presque
   let l = r.left, t = r.top, d = r.right, b = r.bottom, fixe = false;
   const S = sectionDe(el);
   for (let x = el; x && x !== doc.body && x !== doc.documentElement; x = x.parentElement) {
@@ -270,7 +270,7 @@ function partVue(el, r) {             // ce qu'on voit d'un élément que sa sec
   }
   if (d - l < 2 || b - t < 2) return null;
   const part = (d - l) * (b - t) / Math.max(1, r.width * r.height);
-  return part < 0.98 && (fixe || (part < 0.5 && mediaDeFond(el))) ? { left: l, top: t, width: d - l, height: b - t } : null;      // tout autre objet que sa section découpe garde son cadre entier et ses poignées
+  return part < 0.98 && (fixe || mediaDeFond(el)) ? { left: l, top: t, width: d - l, height: b - t } : null;      // tout autre objet que sa section découpe garde son cadre entier et ses poignées
 }
 function estObjet(e) {                // un objet « au bout » : texte, image, bouton, ajout… (pas une zone, pas un morceau de texte)
   if (estSep(e)) return false;        // un séparateur tient au bord de sa section : ni le cadre de sélection ni les repères aimantés ne le prennent (separateurs.js)
@@ -379,7 +379,7 @@ function repere(el) {                 // centre, taille, angle et échelle d'un 
     return { cx: f.left - s.left + (r.left + r.width / 2 - dx * ca + dy * sa) * zoom, cy: f.top - s.top + (r.top + r.height / 2 - dx * sa - dy * ca) * zoom, w, h, ang, ech: k, rien: !r.width && !r.height };
   }
   const vu = el.tagName !== "MEP-A" && el.tagName !== "MEP-S" && el !== doc.body && Math.abs(ang) < 1e-3 && r.width && r.height ? partVue(el, r) : null;
-  if (vu) return { cx: f.left - s.left + (vu.left + vu.width / 2) * zoom, cy: f.top - s.top + (vu.top + vu.height / 2) * zoom, w: vu.width / ech, h: vu.height / ech, ang: 0, ech, rien: false, coupe: 1 };      // un fond fixé à l'écran, ou bien plus grand que sa bande : le cadre entoure ce qu'on en voit
+  if (vu) return { cx: f.left - s.left + (vu.left + vu.width / 2) * zoom, cy: f.top - s.top + (vu.top + vu.height / 2) * zoom, w: vu.width / ech, h: vu.height / ech, ang: 0, ech, rien: false, coupe: 1 };      // un fond fixé à l'écran, ou plus grand que sa bande : le cadre entoure ce qu'on en voit, et ne grandit pas quand on le zoome
   return { cx: f.left - s.left + (r.left + r.width / 2) * zoom, cy: f.top - s.top + (r.top + r.height / 2) * zoom, w, h, ang, ech, rien: !r.width && !r.height };
 }
 function pointDe(p, ux, uy) {         // un point du cadre d'un élément (ux, uy de -1 à 1 depuis son centre), dans la scène
@@ -777,8 +777,20 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
 const cible = e => {
   let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
   if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
-  return viseSep(e, t.closest("mep-a") || t.ownerSVGElement || t);      // les séparateurs : voir separateurs.js
+  return viseSep(e, videoSous(e, t.closest("mep-a") || t.ownerSVGElement || t));      // les séparateurs : voir separateurs.js
 };
+function videoSous(e, t) {            // pendant l'édition, les vidéos et les cadres du site laissent passer la souris (leurs boutons de lecture la prendraient), et le gabarit y rend sourdes certaines images : le clic arrive à la zone, on le rend à ce qui est sous le pointeur
+  if (e.clientX == null || t === doc.body || t === doc.documentElement || estFeuille(t)) return t;
+  const sous = q => e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom;
+  const l = [].filter.call(t.querySelectorAll("video,iframe,img"), x => {
+    if (!sous(x.getBoundingClientRect()) || x.closest("mep-a") || bruit(x)) return false;
+    const cs = win.getComputedStyle(x);
+    if (cs.pointerEvents !== "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+    for (let p = x.parentElement; p && p !== t; p = p.parentElement) { const o = win.getComputedStyle(p); if (+o.opacity === 0 || ((o.overflowX !== "visible" || o.overflowY !== "visible") && !sous(p.getBoundingClientRect()))) return false; }      // caché, ou coupé par sa boîte à cet endroit
+    return true;
+  });
+  return l.pop() || t;
+}
 function glisse(e) {                  // la souris bouge, bouton enfoncé, dans la page
   const d = depart; d.vu = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey };
   let dx = e.clientX - d.x + win.scrollX - d.sx, dy = e.clientY - d.y + win.scrollY - d.sy;
