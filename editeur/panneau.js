@@ -72,6 +72,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
       return;
     }
     for (let i = pile.length - 1; i >= 0; i--) if (!plein(pile[i][0][pile[i][1]])) delete pile[i][0][pile[i][1]];      // un groupe vidé disparaît
+    if (p[0] === "c" && p[1] === "svx") lieSvx(s);      // ce qu'il devient au survol d'un autre objet : attaché à cet objet (survol.js)
     if (p[0] === "b" && k === "type" && v === "libre" && !(o.pts && o.pts.length)) o.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
   });
 }
@@ -549,7 +550,7 @@ function branchePanneau() {
     bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(DEGRADE_FOND),
     degrade: () => { const c1 = estSep(trouve(sel)) && couleurSep() || "#9781ff", d = accentsTheme({ c1, c2: /^(#ed11ff|var\(--mep-c5\b.*)$/i.test(c1) ? "#9781ff" : "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(DEGRADE_FOND); },
-    degretire: () => { sels.forEach(s => { const it = P.el[s], c = it && it.c && (svRegle(s) ? it.c.sv : it.c); if (c) delete c.deg; if (svRegle(s) && it && it.c && it.c.sv && !plein(it.c.sv)) delete it.c.sv; }); rendu(); valide(); peint(); },
+    degretire: () => { sels.forEach(s => { const it = P.el[s], q = svCle(s), c = it && it.c && (svRegle(s) ? it.c[q] : it.c); if (c) delete c.deg; if (svRegle(s) && it && it.c && it.c[q] && !plein(it.c[q])) { delete it.c[q]; if (q === "svx") lieSvx(s); } }); rendu(); valide(); peint(); },
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };

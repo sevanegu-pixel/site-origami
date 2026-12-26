@@ -476,7 +476,9 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .boite.sv-fantome{border:1.5px dashed rgba(255,216,74,.9);box-shadow:none;background:rgba(255,216,74,.08)}      /* mode Survol : la place normale de l'objet montré survolé */
 .boite.sv-fantome .nom{background:none;color:#ffd84a;font-size:10px;padding:0 0 1px;text-shadow:0 0 3px #0b0a10}
 #calque .sv-liens{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.sv-liens line{stroke:#ffd84a;stroke-width:1.5;fill:none}
+.sv-liens line{stroke-width:1.5;fill:none}
 .sv-liens line.va{stroke-dasharray:6 4}
 .sv-liens line.apparait{stroke-dasharray:1.5 4;stroke-linecap:round;stroke-width:2}
-.sv-liens circle{fill:#ffd84a}
+.sv-liens line.change{stroke-dasharray:10 3 2 3;stroke-width:1.8}
+#panneau .sv-bandeau.sv-autre{border-color:#5be7c4}      /* mode Survol : un objet que le survol de l'épinglé change */
+.sv-bandeau .sv-aide{display:block;margin-top:4px;opacity:.8}
