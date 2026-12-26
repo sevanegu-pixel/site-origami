@@ -99,7 +99,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
-  $("#mep-css", doc).textContent = site.css + out.css;
+  { const f = $("#mep-css", doc), css = site.css + out.css; if (f.textContent !== css) f.textContent = css; }      // réécrite pour rien, la feuille ferait relire à WebKit les grandes photos de fond à chaque mouvement d'un curseur
   poseFiltres(doc, out.filtres);      // la chaîne des retouches : ses filtres SVG (textures.js)
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
     if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
@@ -1234,8 +1234,14 @@ function recolle(e) {                 // la section et celles qui la suivent ave
   for (let x = e; x && decalage(x) === y; x = voisine(x, 1)) { const s = selecteur(x); chaqueGeo(P.el[s], g => { delete g.y; }); if (vide(P.el[s])) delete P.el[s]; }
   return true;
 }
+const tientTout = e => !!e && (e === doc.body || e.id === "mep-page" || e.tagName === "MAIN" || !!e.querySelector("#mep-page,main"));      // la zone qui contient toutes les sections
+function gardeTout() {                // elle ne se supprime pas et ne se masque pas : la page entière disparaîtrait, avec tout ce qu'on y ajoute ensuite. Rend vrai s'il ne reste rien à faire
+  const garde = sels.filter(s => { const e = trouve(s); return !e || !tientTout(e); }); if (garde.length === sels.length) return false;
+  if (garde.length) { sels = garde; sel = garde[garde.length - 1]; return false; }
+  dit("Cette zone contient toutes les sections de la page : elle ne se supprime pas. Choisir une section, puis la supprimer.", 7000); return true;
+}
 function supprimer() {                // un ajout disparaît ; un objet du site est masqué (il revient par l'œil des calques)
-  let masques = 0, sections = 0, partis = 0, fens = 0;
+  let masques = 0, sections = 0, partis = 0, fens = 0; if (gardeTout()) return;
   sels.slice().forEach(s => {
     const a = ajoutDe(s), x = secDe(s);
     if (estAjout(s) && !a) return;      // parti avec sa section
@@ -1262,13 +1268,61 @@ function toutChoisir() {              // tous les objets de la section sous les 
 }
 
 /* ---------- ranger : plans, alignement, groupes, verrou ---------- */
+const niveauDe = e => { const s = selecteur(e), z = s && P.el[s] ? geoVu(s).z : null; return z != null ? z : parseInt(win.getComputedStyle(e).zIndex) || 0; };      // le niveau choisi (celui qui s'écrit peut être renuméroté : plansBas, moteur.js)
+function enferme(e) {                 // cet élément garde-t-il ses objets pour lui ? (décalé, tourné, transparent, découpé, filtré… : le navigateur les range alors tous ensemble)
+  const c = win.getComputedStyle(e), oui = v => !!v && v !== "none";
+  return (c.zIndex !== "auto" && c.position !== "static") || /fixed|sticky/.test(c.position) || c.opacity < 1 || c.isolation === "isolate" || (c.mixBlendMode && c.mixBlendMode !== "normal") || [c.transform, c.translate, c.rotate, c.scale, c.filter, c.backdropFilter || c.webkitBackdropFilter, c.clipPath, c.maskImage || c.webkitMaskImage, c.perspective].some(oui) || /transform|opacity|filter/.test(c.willChange || "");
+}
+const boiteQuiEnferme = e => { let r = null; for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (enferme(p)) r = p; return r; };      // la plus grande
+function dessus(e, sauf) {            // le plus haut niveau, dans la page, de ce qui touche cet objet hors de « sauf » ; null : rien ne le touche
+  const r = rectPage(e); let haut = null;
+  doc.querySelectorAll("mep-a,mep-s").forEach(x => {
+    if (x === e || sauf.contains(x) || x.contains(e) || x.closest("mep-f")) return;
+    const q = rectPage(x), b = boiteQuiEnferme(x) || x; if (q.r <= r.l || q.l >= r.r || q.b <= r.t || q.t >= r.b || /fixed|sticky/.test(win.getComputedStyle(b).position)) return;
+    haut = Math.max(haut == null ? -Infinity : haut, niveauDe(b));
+  });
+  return haut;
+}
+const plusHaut = (a, b) => niveauDe(a) - niveauDe(b) || (a.compareDocumentPosition(b) & 4 ? -1 : 1);      // positif : a est dessiné devant b (à niveau égal, le dernier de la page)
+function voisinsDePile(e) {            // les ajouts qui s'empilent avec lui, du fond vers le devant, sans lui
+  const seul = !boiteQuiEnferme(e), fixe = x => { const s = selecteur(x), it = P.el[s]; return !!(it && FIXES[geoVu(s).fixe]); };
+  return [...doc.querySelectorAll("mep-a")].filter(x => x !== e && !fixe(x) && x.closest("mep-f") === e.closest("mep-f") && (x.parentElement === e.parentElement || (seul && !boiteQuiEnferme(x)))).sort(plusHaut);
+}
+function posePile(e, b, avant) {       // juste devant (avant) ou juste derrière b ; ceux du dessus ne montent d'un niveau que s'il n'y a pas de place entre eux
+  const l = voisinsDePile(e), apres = (x, y) => !!(x.compareDocumentPosition(y) & 4), k = l.indexOf(b) + (avant ? 1 : 0), n = new Map(l.map(x => [x, niveauDe(x)]));
+  n.set(e, avant ? n.get(b) + (apres(b, e) ? 0 : 1) : n.get(b) - (apres(e, b) ? 0 : 1)); l.splice(k, 0, e);
+  for (let i = Math.max(1, k); i < l.length; i++) {
+    const x = l[i], d = l[i - 1], bas = n.get(d) + (apres(d, x) ? 0 : 1);
+    if (n.get(x) < bas) n.set(x, bas); else if (i > k) break;
+  }
+  n.forEach((z, x) => { if (x === e || z !== niveauDe(x)) geoDe(selecteur(x), true).z = z; });
+}
+function cran(e, sens) {              // derrière (-1) ou devant (1) le plus proche des objets qu'il touche ; null : il n'y en a plus de ce côté ; undefined : il n'en touche aucun
+  const r = rectPage(e), l = voisinsDePile(e).filter(x => { if (win.getComputedStyle(x).display === "none") return false; const q = rectPage(x); return q.r > r.l && q.l < r.r && q.b > r.t && q.t < r.b; });
+  if (!l.length) return undefined;
+  const c = l.filter(x => plusHaut(x, e) * sens > 0), b = sens > 0 ? c[0] : c[c.length - 1];
+  if (!b) return null;
+  posePile(e, b, sens > 0); return true;
+}
 function plan(quoi) {                 // avant · arriere · devant (d'un cran) · derriere (d'un cran)
+  let levee = false, bout = "";
   cibles().forEach(s => {
     const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
-    const autres = [...e.parentElement.children].filter(x => x !== e).map(x => parseInt(win.getComputedStyle(x).zIndex) || 0);
+    if (/^de/.test(quoi) && ajoutDe(s) && !FIXES[g.fixe]) {      // d'un cran : derrière (ou devant) un objet de plus, pas un niveau de plus, qui ne changerait souvent rien à voir
+      const n = cran(e, quoi === "devant" ? 1 : -1); if (n === null && secDe(selecteur(sectionDe(e)))) { bout = quoi; return; }      // parmi le contenu du site, le niveau continue : c'est lui qui passe derrière ou devant ce contenu
+      if (n) return;
+    }
+    const autres = [...e.parentElement.children].filter(x => x !== e).map(niveauDe);
     g.z = quoi === "avant" ? Math.max(z, ...autres) + 1 : quoi === "arriere" ? Math.min(z, ...autres) - 1 : quoi === "devant" ? z + 1 : z - 1;
+    if (quoi !== "avant" || !ajoutDe(s) || FIXES[g.fixe]) return;
+    const S = sectionDe(e), h = dessus(e, S || e); if (h == null) return;      // il déborde sur ses voisines : devant elles aussi
+    const B = boiteQuiEnferme(e);
+    if (!B) g.z = Math.max(g.z, h + 1);
+    else if (B === S && secDe(selecteur(S)) && niveauDe(S) <= h) { geoDe(selecteur(S), true).z = h + 1; levee = true; }      // sa section le garde pour elle : c'est elle qui passe devant
   });
   rendu(); valide(); peint();
+  if (bout) dit(bout === "devant" ? "Il est déjà devant tout ce qu'il touche." : "Il est déjà derrière tout ce qu'il touche.");
+  if (levee) dit("Toute la section passe devant ses voisines : décalée, transparente ou découpée, elle ne laisse pas un objet passer devant tout seul.");
 }
 function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(selecteur(e)).ancre || a.dans) || doc.body : e.parentElement; }
 function aligne(quoi) {               // g c d (gauche, centre, droite) · h m b (haut, milieu, bas) ; un seul objet : dans sa zone
@@ -1305,7 +1359,7 @@ function memeTaille(quoi) {           // w, h ou wh : la taille de l'objet princ
 function grouper() { if (sels.length < 2) return; const id = "g" + nouvelId(); sels.forEach(s => { itemDe(s, true).grp = id; }); valide(); peint(); dit("Groupés : ils se choisissent et se déplacent ensemble"); }
 function degrouper() { sels.forEach(s => { if (P.el[s]) delete P.el[s].grp; }); valide(); peint(); }
 function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
-function masque() { sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
+function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
 function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voisin « vers ». Les éléments changent vraiment de place dans la page :
   const p = e.parentElement, enf = mepEnfants(p);   // les repères qui passent par eux changent donc de nom, et on les suit.
   if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
@@ -1420,6 +1474,7 @@ function creeSection(it, ref, plus) { // pose une section après la zone « ref 
   else if (ref !== doc.body && ref.tagName === "MAIN" && !ref.firstElementChild) p = ref;      // une page encore vide
   else if (ref !== doc.body && ref.parentElement) { p = ref.parentElement; apres = ref; }
   else { const m = doc.querySelector("main"); p = m && !texteDirect(m) ? m : doc.body; }
+  for (let z = p; z && z !== doc.body; z = z.parentElement) { const k = selecteur(z), g = P.el[k] && geoVu(k); if (g && g.hide) { delete geoDe(k, true).hide; dit("La zone de la page était masquée : elle se montre de nouveau, avec ses sections."); } }      // sinon la section arriverait invisible
   const id = "s" + nouvelId(), s = cleSection({ id });
   P.sec.push(Object.assign({ id, dans: selecteur(p) }, plus || {}));
   P.el[s] = Object.assign({ d: { h: 520 }, m: { h: 460 }, c: {}, nom: "Section ajoutée" }, copie(it));

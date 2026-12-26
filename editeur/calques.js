@@ -18,10 +18,12 @@ function tetes() {                    // les grandes zones de la page, dans l'or
   return r;
 }
 const masquee = e => { const s = cles.get(e), it = s && P.el[s]; return !!(it && geoVu(s).hide); };
-function enfants(e) {                 // du dessus vers le fond : les ajouts, puis le contenu dans l'ordre de lecture, puis les séparateurs, puis les fonds
+function enfants(e) {                 // du dessus vers le fond : les ajouts comme ils sont empilés à l'écran, puis le contenu dans l'ordre de lecture, puis les séparateurs (et les ajouts passés tout derrière), puis les fonds
   if (e === doc.body) return [];
   if (estGroupeSep(e) && couchesDe(e).length < 2) return [];      // un séparateur du site d'une seule couche : rien à déplier
-  const aj = (ajoutsPar.get(e) || []).slice().reverse(), r = aj.filter(x => !estSepAjout(x)), seps = aj.filter(estSepAjout), fonds = [];
+  const r = (ajoutsPar.get(e) || []).slice().sort((a, b) => plusHaut(b, a)), fonds = []; let k = r.length;
+  while (k && (estSepAjout(r[k - 1]) || niveauDe(r[k - 1]) < 0)) k--;
+  const seps = r.splice(k);
   if (e.tagName !== "MEP-A" && !estFeuille(e)) [...e.children].forEach(x => {
     if (bruit(x) || x.tagName === "MEP-A") return;
     if (win.getComputedStyle(x).display === "none" && !masquee(x)) return;
@@ -64,7 +66,7 @@ function nomCalque(e, it, niv) {
   if (e === doc.body) return "Toute la page";
   if (estGroupeSep(e)) return "Séparateur · " + (coinSep(e)[0] === "b" ? "en bas" : "en haut");
   if (estCoucheSep(e)) return "Couche " + (1 + couchesDe(e.parentElement).indexOf(e));
-  if (estSepAjout(e)) { const a = ajoutDe(selecteur(e)), d = (a && a.data) || {}; return (SEPARATEURS[d.forme] || SEPARATEURS.angle)[0] + " · " + (d.bord === "b" ? "en bas" : "en haut"); }      // un séparateur ajouté porte le nom de sa forme
+  if (estSepAjout(e)) { const a = ajoutDe(selecteur(e)), d = (a && a.data) || {}; return (SEPARATEURS[d.forme === "dents" && +d.n === 1 ? "pointe" : d.forme] || SEPARATEURS.angle)[0] + " · " + (d.bord === "b" ? "en bas" : "en haut"); }      // un séparateur ajouté porte le nom de sa forme (une seule dent de scie : une pointe)
   let n = etiquette(e);
   if (e.tagName === "MEP-A" && e.getAttribute("data-type") === "boite") { const x = e.querySelector('mep-a[data-type="texte"],mep-a[data-type="bouton"]'), t = x ? x.textContent.replace(/\s+/g, " ").trim() : ""; return n + (t ? " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t) : ""); }      // une boîte porte le nom de ce qu'on y lit
   if (!estFeuille(e)) {
@@ -110,7 +112,7 @@ function peintCalques() {
     if (o) enf.forEach(x => rang(x, niv + 1));
   };
   rang(doc.body, 0);
-  (ajoutsPar.get(doc.body) || []).slice().reverse().forEach(n => rang(n, 0));
+  (ajoutsPar.get(doc.body) || []).slice().sort((a, b) => plusHaut(b, a)).forEach(n => rang(n, 0));
   tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e)) rang(e, 0); });
   const fens = fensPage().map(x => trouve(cleSection(x))).filter(Boolean);      // les fenêtres surgissantes : cachées dans la page, toujours dans la liste ; un clic les ouvre
   if (fens.length) { h += `<div class="titre-calques" title="Un clic sur une fenêtre l'ouvre dans la page, pour la composer">Fenêtres surgissantes</div>`; fens.forEach(e => rang(e, 0)); }
@@ -142,7 +144,7 @@ volet.addEventListener("click", ev => {
     peintCalques(); return;
   }
   const s = selecteur(x.e);
-  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else g.hide = true; rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); return; }
   if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;
@@ -200,8 +202,7 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
     const C = vers.tagName === "MEP-A" ? boiteDe(selecteur(vers)) : null, change = C !== boiteDe(s);      // à côté d'un objet d'une boîte : dans cette boîte ; ailleurs : hors de la sienne (boites.js)
     if (change && !changeBoite([s], C)) { dit("Une boîte ne va pas dans elle-même"); return; }
     if (vers.tagName === "MEP-A") {               // devant ou derrière un autre ajout (la liste va du dessus vers le fond)
-      const g = geoDe(s, true), z = parseInt(win.getComputedStyle(vers).zIndex) || 0;
-      g.z = avant ? z + 1 : z - 1;
+      posePile(e, vers, avant);
     }
     if (C) { rendu(); if (accroche(s)) rendu(); valide(); choisit(trouve(s), false, true); montre(trouve(s)); return; }
     const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);

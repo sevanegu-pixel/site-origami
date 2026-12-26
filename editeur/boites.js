@@ -56,10 +56,10 @@ function partDans(r, B) {             // quelle part d'un cadre de la page (l, t
   return Math.max(0, Math.min(d, W / 2) - Math.max(l, -W / 2)) * Math.max(0, Math.min(f, H / 2) - Math.max(t, -H / 2)) / ((d - l) * (f - t));
 }
 function boiteDevant(a, b) {          // positif : la boîte a est au-dessus de b (ou dedans)
-  const chaine = s => { const r = []; for (let e = trouve(s); e && e.tagName === "MEP-A"; e = e.parentElement) r.unshift(e); return r; }, A = chaine(a), B = chaine(b), z = e => parseInt(win.getComputedStyle(e).zIndex) || 0;
+  const chaine = s => { const r = []; for (let e = trouve(s); e && e.tagName === "MEP-A"; e = e.parentElement) r.unshift(e); return r; }, A = chaine(a), B = chaine(b);
   let i = 0; while (A[i] && A[i] === B[i]) i++;
   if (!A[i] || !B[i]) return A.length - B.length;
-  return z(A[i]) - z(B[i]) || (A[i].compareDocumentPosition(B[i]) & 4 ? -1 : 1);
+  return plusHaut(A[i], B[i]);
 }
 /* La boîte où va un objet : celle, la plus au-dessus, où tombe plus de la moitié de lui. Un peu plus pour y entrer que pour y rester : sur le bord,
    il n'hésite pas entre les deux. Une image plus grande que la boîte n'y entre donc pas en passant dessus. */
