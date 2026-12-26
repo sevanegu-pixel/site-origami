@@ -1405,6 +1405,13 @@ range();
     const b51 = document.querySelectorAll(".deg-arrets b")[1], r51 = b51.getBoundingClientRect(); await geste51(b51, r51.left + 10, r51.top + 12, r51.left + 10, r51.top + 110);
     verifie(!lire("c.deg").s && lire("c.deg.c3"), "une couleur tirée hors de la bande s'en va");
     D51('[data-t="con"]').click(); verifie(/conic-gradient/.test(fond51()), "dégradé en éventail");
+    D51('[data-t="lib"]').click(); await new Promise(f => setTimeout(f, 60)); const p51 = lire("c.deg").pts.length, w51b = D51(".deg-vue").getBoundingClientRect(), x51 = w51b.left + w51b.width * 0.5, z51 = w51b.top + w51b.height * 0.25; await geste51(D51(".deg-vue"), x51, z51, x51, z51);
+    const l51 = lire("c.deg").pts; verifie(l51.length === p51 + 1 && Math.abs(l51[p51].x - 50) < 2 && Math.abs(l51[p51].y - 25) < 2 && fond51().match(/radial-gradient/g).length === p51 + 1, "dégradé libre : un clic pose un point de couleur (" + l51.length + " points)");
+    D51('[data-volet="def"]').click(); await geste51(D51(".deg-vue"), x51, z51, x51 + w51b.width * 0.2, z51 + w51b.height * 0.4);
+    const e51 = fond51(), m51 = new Image(); m51.src = e51.replace(/^url\("?|"?\)$/g, ""); await m51.decode(); const t51 = document.createElement("canvas"); t51.width = m51.naturalWidth; t51.height = m51.naturalHeight; const u51 = t51.getContext("2d"); u51.drawImage(m51, 0, 0);
+    const i51 = u51.getImageData(0, 0, t51.width, t51.height).data, n51b = new Set(); for (let k = 0; k < i51.length; k += 400) n51b.add(i51[k] + "," + i51[k + 1] + "," + i51[k + 2]);
+    verifie(lire("c.deg.def").p.length === 1 && /^url\("?data:image\/png/.test(e51) && n51b.size > 20, "dégradé étiré à la souris : une image peinte (" + t51.width + " × " + t51.height + ", " + n51b.size + " couleurs, " + Math.round(e51.length / 1024) + " Ko)");
+    D51('[data-t=""]').click(); D51('[data-f="lisse"]').click(); verifie(/^linear-gradient/.test(fond51()), "sans déformation, le dégradé redevient du CSS (" + fond51().slice(0, 60) + ")");
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n51) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P51, "dégradé : tout annulé, la page est comme avant");
 }
@@ -1518,6 +1525,28 @@ range();
   } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
 }
+// 70. Un réglage en pixels va plus loin que son curseur : l'arrondi des coins au-delà de 200 px.
+{
+  const n70 = pile.length, P70 = JSON.stringify(P), curseur70 = k => panneau.querySelector(`input[type=range][data-k="${k}"]`), case70 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
+  const met70 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    NOUVEAUX.bouton(); ecrire("g.w", 1200); ecrire("g.h", 1000); rendu(); peint();
+    met70(curseur70("c.rayon"), 200);
+    verifie(+curseur70("c.rayon").max === 300, "arrondi : lâché au bout, le curseur s'allonge (" + curseur70("c.rayon").max + ")");
+    met70(curseur70("c.rayon"), 300);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "300px" && +case70("c.rayon").value === 300, "arrondi de 300 px au curseur");
+    met70(case70("c.rayon"), 480);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "480px" && +curseur70("c.rayon").value === 480, "arrondi de 480 px tapé dans la case, le curseur suit");
+    peint();
+    verifie(+curseur70("c.rayon").value === 480 && +curseur70("c.rayon").max > 480, "le volet redessiné garde la valeur");
+    met70(case70("c.rayon"), "");
+    verifie(+curseur70("c.rayon").max === 200, "case vidée : le curseur reprend sa longueur");
+    met70(case70("c.rayons.0"), 700);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "700px", "un coin seul, à 700 px");
+    verifie(+curseur70("c.op").max === 1 && !curseur70("c.op").dataset.etend, "l'opacité garde ses bornes");
+  } finally { choisit(null); while (pile.length > n70) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P70, "curseurs : tout annulé, la page est comme avant");
+}
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
   choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
@@ -1527,8 +1556,8 @@ range();
   const glisse58 = async (sur, a, b, plus) => { appli58("mousedown", a[0], a[1], sur, plus); if (b) { appli58("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli58("mousemove", b[0], b[1], null, plus); } appli58("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort58(60); };
   const points58 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
   try {
-    const lettres58 = ["t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
-    verifie(lettres58 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres58 + ")");
+    const lettres58 = ["p", "t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
+    verifie(lettres58 === "pousser,texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 6, "la barre d'outils et ses lettres (" + lettres58 + ")");
     const image58 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image58, "center"); await dort58(120);
     touche58("c"); const r58 = image58.getBoundingClientRect(), x58 = r58.left + r58.width / 2, y58 = r58.top + r58.height / 2, sur58 = doc.elementFromPoint(x58, y58); souris("mousedown", x58, y58, sur58, { detail: 1 }); souris("mouseup", x58, y58, sur58, { detail: 1 }); await dort58(80);
     verifie(!!sel && points58().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P58, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points58().length, outil, sel, refusForme()].join(" ; ") + ")");
@@ -1553,27 +1582,31 @@ range();
   } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P58 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
 }
-// 59. Un réglage en pixels va plus loin que son curseur : l'arrondi des coins au-delà de 200 px.
+// 59. « Pousser » (dans le vide, par un objet, la section seule, en remontant, Échap) et « Options » (écritures et cadre, cadres montrés)
 {
-  const n59 = pile.length, P59 = JSON.stringify(P), curseur59 = k => panneau.querySelector(`input[type=range][data-k="${k}"]`), case59 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
-  const met59 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  choisit(null); range(); const P59 = JSON.stringify(P), n59 = pile.length, opt59 = Object.assign({}, OPT), haut59 = e => rectPage(e).t, avant59 = () => { while (pile.length > n59) recule(pile, avenir); };
+  const H59 = [...doc.querySelectorAll("main p")].find(e => { const p = e.previousElementSibling, S = sectionDe(e); return texteDirect(e) && p && texteDirect(p) && win.getComputedStyle(p).position === "static" && S && S.nextElementSibling && e.offsetHeight > 20 && !e.closest("mep-a"); });
+  const s59 = selecteur(H59), S59 = sectionDe(H59), t59 = () => trouve(s59), apres59 = S59.nextElementSibling, bas59 = () => rectPage(S59).b, mesure59 = () => [haut59(t59()), haut59(t59().previousElementSibling), bas59(), haut59(apres59)].map(v => Math.round(v * 10) / 10);
+  const tire59 = (y, dy, plus) => { const x = rectPage(t59()).l + 20, e = doc.elementFromPoint(x, y - win.scrollY); souris("mousemove", x, y - win.scrollY, e); souris("mousedown", x, y - win.scrollY, e); souris("mousemove", x, y - win.scrollY + dy / 2, e, plus); souris("mousemove", x, y - win.scrollY + dy, e, plus); };
+  const lache59 = () => souris("mouseup", 10, 10, doc.body), pres59 = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1.2);
   try {
-    NOUVEAUX.bouton(); ecrire("g.w", 1200); ecrire("g.h", 1000); rendu(); peint();
-    met59(curseur59("c.rayon"), 200);
-    verifie(+curseur59("c.rayon").max === 300, "arrondi : lâché au bout, le curseur s'allonge (" + curseur59("c.rayon").max + ")");
-    met59(curseur59("c.rayon"), 300);
-    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "300px" && +case59("c.rayon").value === 300, "arrondi de 300 px au curseur");
-    met59(case59("c.rayon"), 480);
-    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "480px" && +curseur59("c.rayon").value === 480, "arrondi de 480 px tapé dans la case, le curseur suit");
-    peint();
-    verifie(+curseur59("c.rayon").value === 480 && +curseur59("c.rayon").max > 480, "le volet redessiné garde la valeur");
-    met59(case59("c.rayon"), "");
-    verifie(+curseur59("c.rayon").max === 200, "case vidée : le curseur reprend sa longueur");
-    met59(case59("c.rayons.0"), 700);
-    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "700px", "un coin seul, à 700 px");
-    verifie(+curseur59("c.op").max === 1 && !curseur59("c.op").dataset.etend, "l'opacité garde ses bornes");
-  } finally { choisit(null); while (pile.length > n59) recule(pile, avenir); choisit(null); peint(); }
-  verifie(JSON.stringify(P) === P59, "curseurs : tout annulé, la page est comme avant");
+    win.scrollTo({ top: Math.max(0, haut59(H59) - 300), behavior: "instant" }); prendOutil("pousser"); const A59 = mesure59();
+    tire59(A59[0] + 8, 60); lache59(); const B59 = mesure59();
+    verifie(pres59(B59, [A59[0] + 60, A59[1], A59[2] + 60, A59[3] + 60]), "« Pousser » : pris par un texte, il descend avec tout ce qui est dessous, la section s'allonge (" + A59 + " ; " + B59 + ")");
+    tire59(B59[0] + 8, -400); const libre59 = poussee.K.libre, dy59 = poussee.dy; lache59(); const C59 = mesure59();
+    verifie(dy59 === -libre59 && libre59 > 0 && libre59 < 400 && Math.abs(C59[0] - B59[0] + libre59) < 1.2 && Math.abs(C59[1] - A59[1]) < 1.2, "en remontant, il s'arrête sous ce qui est au-dessus (" + libre59 + " px ; " + C59 + ")"); avant59();
+    tire59(A59[0] + 8, 80); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); lache59();
+    verifie(pres59(mesure59(), A59) && pile.length === n59 && outil === "pousser", "Échap pendant le geste : tout revient");
+    win.scrollTo({ top: Math.max(0, A59[2] - 400), behavior: "instant" }); tire59(A59[2] - 3, 50); lache59(); const D59 = mesure59();
+    verifie(pres59(D59, [A59[0], A59[1], A59[2] + 50, A59[3] + 50]), "près du bas : la section s'étire, son contenu ne bouge pas (" + D59 + ")"); avant59(); prendOutil("edit");
+    await Options.ouvre(); const F59 = window.ATELIER_FENETRE.ouverte("options"), clic59 = q => F59.querySelector(q).click();
+    const taille59 = (cl, dx, dy, plus) => { win.scrollTo({ top: Math.max(0, haut59(t59()) - 300), behavior: "instant" }); choisit(t59()); calqueAJour(); const h = document.querySelector("#calque .poignee." + cl), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, c, X, Y) => c.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); const f = parseFloat(win.getComputedStyle(t59()).fontSize); avant59(); return f; };
+    const f59 = parseFloat(win.getComputedStyle(t59()).fontSize), un59 = [taille59("se", 40, 10), taille59("e", 40, 0), taille59("e", 40, 0, { shiftKey: true })]; clic59('[data-oc="txt"][data-v="bords"]'); const deux59 = taille59("e", 40, 0); clic59('[data-oc="txt"][data-v="non"]'); const trois59 = taille59("se", 40, 10);
+    verifie(un59[0] > f59 && un59[1] === f59 && un59[2] > f59 && deux59 > f59 && trois59 === f59, "« Options » : les écritures grandissent par les coins, par tous les bords, ou jamais (" + [f59, un59, deux59, trois59] + ")");
+    clic59('[data-ob="cadres"]'); verifie(win.getComputedStyle(t59()).outlineStyle === "dashed", "« Options » : les cadres de tous les objets se montrent"); clic59("[data-od]");
+    verifie(OPT.txt === "coins" && !OPT.cadres && win.getComputedStyle(t59()).outlineStyle !== "dashed", "« Remettre comme au départ »");
+  } finally { window.ATELIER_FENETRE.ferme("options"); Object.keys(OPT).forEach(k => regleOption(k, opt59[k])); montreCadres(); prendOutil("edit"); avant59(); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P59 && outil === "libre", "« Pousser » et « Options » : tout annulé, la page est comme avant");
 }
 // 60. le mode « Survol » : le bouton de la barre, tout le volet règle la version survolée, les points, ce qui est grisé, le retour en Normal
 {

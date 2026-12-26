@@ -296,6 +296,7 @@ function arretsDeg(d) {                // ses couleurs et leurs places : [[coule
   return Array.isArray(d.s) && d.s.length > 1 ? d.s : d.c3 ? [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 50 : d.p2], [d.c3, d.p3 == null ? 100 : d.p3]] : [[d.c1, d.p1 == null ? 0 : d.p1], [d.c2, d.p2 == null ? 100 : d.p2]];
 }
 function degrade(d, couleurs) {        // couleurs : à la place des siennes (voir passageFond)
+  if (degPousse(d)) return degradeImages(d).join(",");      // points libres, déformations, répétitions… : degrades-css.js ; plusieurs images parfois, à poser à la taille « 100% 100% »
   const arrets = arretsDeg(d).map((x, i) => `${couleurs ? couleurs[i] : x[0]} ${x[1]}%`).join(",");
   if (d.t === "rad") return `radial-gradient(circle at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
   if (d.t === "con") return `conic-gradient(from ${d.a || 0}deg at ${d.x == null ? 50 : d.x}% ${d.y == null ? 50 : d.y}%,${arrets})`;
@@ -320,7 +321,8 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
    passent par des variables déclarées (@property, voir compile) : seules celles-là savent passer peu à peu d'une valeur à l'autre. */
 function passageFond(c) {              // → "deg" (les couleurs du dégradé changent), "voile" (une couleur vient par-dessus l'image) ou ""
   const v = c && c.sv && c.sv.bg; if (!v || c.sv.deg || c.sv.bgi) return "";      // un dégradé ou une image au survol remplacent le fond : rien à fondre
-  if (c.bgi) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
+  const pousse = c.deg && c.deg.c1 && c.deg.c2 && degPousse(c.deg);      // un dégradé poussé peut être fait de plusieurs images : ses couleurs ne changent pas une à une
+  if (c.bgi || pousse) return /^#[0-9a-f]{6}(ff)?$/i.test(v) || /^var\(/.test(v) ? "voile" : "";      // une couleur en partie transparente laisserait voir l'image
   return c.deg && c.deg.c1 && c.deg.c2 ? "deg" : "";
 }
 const varFond = i => `--mep-f${i}`;
@@ -420,7 +422,8 @@ function declFond(c) {
   if (c.deg && c.deg.c1 && c.deg.c2) {
     const L = passe === "deg" ? arretsDeg(c.deg) : null;
     if (L) avant = L.map((x, i) => `${varFond(i)}:${x[0]}` + I).join("");
-    couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
+    if (degPousse(c.deg)) degradeImages(c.deg).forEach(i => couche(i, "100% 100%", "0 0", "no-repeat", "scroll"));
+    else couche(degrade(c.deg, L && L.map((x, i) => `var(${varFond(i)})`)), "auto", "0 0", "no-repeat", "scroll");
   }
   const tex = couchesTextures(c);      // les textures passent par-dessus tout le reste du fond
   if (tex.length) { tex.reverse().forEach(t => { im.unshift(t.i); ta.unshift(t.s); po.unshift(t.p); re.unshift(t.r); at.unshift(t.a); }); tex.reverse(); }
@@ -449,12 +452,12 @@ function valFx(x, k) { const d = defFx(x.t)[2][k], v = x[k] == null || x[k] === 
 function hashTexte(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }
 function filtreChaine(c) {            // → { id, svg } : le filtre SVG de toute la chaîne, ou null
   const l = listeFx(c).filter(x => !x.cache); if (!l.length) return null;
-  let cur = "SourceGraphic", h = "", flou = false;
+  let cur = "SourceGraphic", h = "", flou = false, marge = 0;
   const rgb = f => ["R", "G", "B"].map(k => `<feFunc${k} ${f}/>`).join("");
   l.forEach((x, i) => {
     const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`;
     if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
-      if (x.doux && c.fxo !== "fond") h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`;
+      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${n3(f)}'/>`; }      // le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
       else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${n3(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
     }
     else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
@@ -474,7 +477,10 @@ function filtreChaine(c) {            // → { id, svg } : le filtre SVG de tout
     cur = `s${i}`;
   });
   if (!h) return null;
-  const corps = `<filter id='ID'${flou ? " x='0' y='0' width='1' height='1'" : ""} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
+  /* « Bords fondus » : la zone par défaut du filtre (10 % autour de l'objet) coupait net le flou qui déborde (Sévane, 26.12, force au bout) ; elle
+     s'agrandit alors de tout le débord, en pixels, de chaque côté (100 000 px de large : la taille de l'objet n'est pas connue ici). */
+  const zone = marge ? ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou ? " x='0' y='0' width='1' height='1'" : "";
+  const corps = `<filter id='ID'${zone} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
   return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
 }
 function listeFiltres(c) {

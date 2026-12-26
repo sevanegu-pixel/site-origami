@@ -1,13 +1,32 @@
 /* Origami Atelier : la barre d'outils (outils.js) et l'outil « Découper » (decouper.js) */
-#outils{grid-area:outils;border-right:1px solid var(--trait);background:#0f0d16;overflow:hidden auto;scrollbar-width:none;padding:8px 3px}
+#outils{grid-area:outils;display:flex;flex-direction:column;justify-content:space-between;gap:10px;border-right:1px solid var(--trait);background:#0f0d16;overflow:hidden auto;scrollbar-width:none;padding:8px 3px}
 #mode{display:flex;flex-direction:column;gap:3px}
-#mode button{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:7px 0 5px;border:1px solid transparent;border-radius:8px;background:none;color:var(--doux);line-height:1}
-#mode button svg{width:20px;height:20px;display:block;color:var(--txt)}
-#mode button span{font-size:9.2px;letter-spacing:-.01em}
-#mode button:hover:not(:disabled){border-color:var(--trait);background:var(--fond);color:var(--txt)}
+#mode button,#options{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:7px 0 5px;border:1px solid transparent;border-radius:8px;background:none;color:var(--doux);line-height:1}
+#mode button svg,#options svg{width:20px;height:20px;display:block;color:var(--txt)}
+#mode button span,#options span{font-size:9.2px;letter-spacing:-.01em}
+#mode button:hover:not(:disabled),#options:hover{border-color:var(--trait);background:var(--fond);color:var(--txt)}
 #mode button.on,#mode button.on:hover:not(:disabled){background:var(--lav);border-color:var(--lav);color:#0b0a10}
 #mode button.on svg{color:#0b0a10}
 #mode hr{width:26px;border:0;border-top:1px solid var(--trait);margin:4px auto}
+/* la fenêtre « Options » (options.js) */
+.flot-corps.opt{padding:12px 14px 16px}
+.opt h3{margin:16px 0 6px}
+.opt .petit{margin:0;line-height:1.4}
+.opt-c{margin:9px 0}
+.opt-c>p:first-child{margin:0 0 6px}
+.opt-c>label{display:grid;grid-template-columns:auto 1fr;gap:7px;align-items:start;cursor:pointer}
+.opt-c>label+.petit{margin:2px 0 0 23px}
+.opt-c .segs+.petit{margin-top:5px}
+.opt-l{display:flex;align-items:center;gap:6px;margin:7px 0}
+.opt-l label{flex:1}
+.opt-l input{width:58px}
+.opt .outils{margin-top:16px}
+/* l'outil « Pousser » : la coupure sous la souris, puis l'espace qu'on ouvre ou qu'on reprend */
+.pousse{position:absolute;pointer-events:none;border-top:2px dashed var(--lav);box-sizing:border-box;min-height:2px}
+.pousse.bord{border-top-style:solid}
+.pousse b{position:absolute;right:8px;bottom:6px;padding:2px 7px;border-radius:6px;background:var(--lav);color:#0b0a10;font-size:11px;font-weight:600;white-space:nowrap}
+.pousse.va{border-bottom:2px solid var(--lav);background:repeating-linear-gradient(-45deg,rgba(151,129,255,.28) 0 6px,rgba(151,129,255,.1) 6px 12px)}
+.pousse.remonte{border-top-style:solid;border-bottom-style:dashed;background:none}
 /* le contour et ses points, par-dessus la page */
 .dec-fantome,.dec-traits{position:absolute;pointer-events:none}
 .dec-fantome{opacity:.34}
