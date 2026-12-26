@@ -138,7 +138,7 @@
   let emporte = false;                // « Enregistrer sous » vient de réussir : ce qui n'était pas enregistré est parti dans la copie, l'original reste à son dernier enregistrement
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
-  const sortie_ = quoi => window.fabrique ? fabrique[quoi]() : dit("Cette commande arrive avec la prochaine version de l'appli");
+  const sortie_ = quoi => fabrique[quoi]();
   window.atelierMenu = (n, nomFenetre) => {
     if (n === "annuler" || n === "retablir") {      // dans une fenêtre à part : ses champs d'abord, puis ce que cette fenêtre sait défaire
       const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f, a = f && f.document.activeElement;
@@ -161,9 +161,8 @@
     fenetre.toutes().forEach(n => coches.push(n));
     if (!edite() || !sel) eteintes.push("dupliquer", "supprimer", "rien");
     if (!edite()) ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].forEach(x => eteintes.push("ajoute:" + x));
-    if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "connexion");
+    if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "connexion", "voir", "exporter");
     if (!site.depot) eteintes.push("envoyer", "publier", "connexion");
-    if (!window.fabrique) eteintes.push("voir", "exporter");
     if (!window.fenetreSite) eteintes.push("site");
     return { modifie: sales.size > 0, coches, eteintes };
   }

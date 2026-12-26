@@ -2,7 +2,7 @@
 // Une vraie fenêtre autour de l'éditeur (dossier editeur/ du dépôt), qui vit entièrement sur le Mac : le logiciel, ses polices et le site y sont
 // copiés à la première ouverture, puis tenus à jour quand il y a une connexion (Copie.swift). Tout le reste marche sans réseau.
 //   Sites.swift : où vivent les fichiers, un site · Service.swift : l'adresse atelier://localhost/ · Pont.swift : ce que l'éditeur demande à l'appli
-//   Fenetres.swift : les fenêtres à part (« Pages », « Fichiers »…) · ici : la fenêtre du site, les menus, les questions, l'essai automatique.
+//   Fenetres.swift : les fenêtres à part (« Pages », « Fichiers »…) · Serveur.swift : le site vu dans le navigateur · ici : la fenêtre du site, les menus, les questions, l'essai automatique.
 // Fabrication : sh fabrique.sh
 
 import Cocoa
@@ -27,6 +27,9 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     let copie = Copie()
     var veille: Veille?
     var filles: [String: Fille] = [:]
+    /// « Voir le site dans le navigateur » : une adresse à chaque site, pour que deux sites ouverts dans le navigateur ne se mélangent pas.
+    private var serveurs: [String: Serveur] = [:]
+    func serveur(_ s: Site) -> Serveur { if let x = serveurs[s.fiche.id] { return x }; let x = Serveur(); serveurs[s.fiche.id] = x; return x }
     /// Ce que l'éditeur dit de lui : { modifie, coches: [commandes cochées], eteintes: [commandes sans effet pour l'instant] }.
     var etat: [String: Any] = [:] { didSet { fenetre?.isDocumentEdited = etat["modifie"] as? Bool ?? false } }
     private var aOuvrir: URL?
@@ -265,7 +268,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         ordre(f, "Importer des fichiers…", "importer", "i")
         ligne(f, "Montrer le dossier du site dans le Finder", #selector(montre(_:)), moi: true)
         f.addItem(.separator())
-        ordre(f, "Voir le site dans le navigateur", "voir", "b")
+        ordre(f, "Voir le site dans le navigateur, depuis cet ordinateur", "voir", "b")
         ordre(f, "Exporter le site…", "exporter", "e")
         ordre(f, "Envoyer en ligne maintenant", "envoyer")
         ordre(f, "Publier…", "publier")

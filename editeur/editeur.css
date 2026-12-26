@@ -5,7 +5,7 @@ body{display:grid;grid-template:"rail barre barre barre" 46px "rail gauche scene
  font:13px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 body.sans-gauche{grid-template-columns:58px 0 1fr 322px}
 body.sans-gauche #gauche{display:none}
-body.un-site #version,body.sans-depot #publier,body.sans-depot #reglages{display:none}
+body.un-site #version,body.sans-depot #publier,body.sans-depot #reglages,html:not(.mac) #voir{display:none}
 button,select,input,textarea{font:inherit;color:inherit}
 button{background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:5px 10px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--lav)}

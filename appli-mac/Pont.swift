@@ -200,6 +200,17 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
             if f == "sortie.ecrit" { let t = texte(2); loin { try Lieux.cree(u.deletingLastPathComponent()); try Data(t.utf8).write(to: u, options: .atomic); return true }; return }
             guard let de = carte.lit(texte(2)) else { replyHandler(nil, "fichier introuvable : \(texte(2))"); return }
             loin { guard Lieux.existe(de) else { return false }; try Lieux.cree(u.deletingLastPathComponent()); if !Lieux.existe(u) { try FileManager.default.copyItem(at: de, to: u) }; return true }
+        case "sortie.montre":      // les pages de passage, la version dont elles viennent, la page à montrer d'abord : le navigateur les reçoit de Serveur.swift
+            guard let pages = sorties[texte(0)], let s = carte.site, !texte(1).contains("/"), !texte(1).contains("..") else { replyHandler(nil, "exportation inconnue"); return }
+            let autour = s.pages.appendingPathComponent(texte(1), isDirectory: true), dossier = s.dossier, polices = Lieux.logiciel.appendingPathComponent("editeur", isDirectory: true)
+            do {
+                let u = try appli.serveur(s).montre(Serveur.Vue(pages: pages) { c in
+                    let d = c.split(separator: "/").first.map(String.init) ?? ""
+                    return (MEDIAS.contains(d) ? dossier : d == "polices" ? polices : autour).appendingPathComponent(c)
+                }, texte(2))
+                if !appli.enEssai { NSWorkspace.shared.open(u) }
+                replyHandler(u.absoluteString, nil)
+            } catch { replyHandler(nil, error.localizedDescription) }
         case "sortie.ouvre":
             guard let racine = sorties[texte(0)] else { replyHandler(nil, "exportation inconnue"); return }
             if appli.enEssai { replyHandler(racine.path, nil); return }
@@ -217,6 +228,17 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
         case "essai.copie" where appli.enEssai:
             guard let de = carte.lit(texte(0)), let vers = carte.ecrit(texte(1)) else { replyHandler(nil, "chemins d'essai refusés"); return }
             loin { let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/cp"); p.arguments = [de.path, vers.path]; try p.run(); p.waitUntilExit(); return p.terminationStatus == 0 }
+        case "essai.web" where appli.enEssai:      // ce que recevrait le navigateur : curl, avec ces options
+            let adresse = texte(0), options = a.dropFirst().compactMap { $0 as? String }
+            guard adresse.hasPrefix("http://127.0.0.1:") else { replyHandler(nil, "adresse d'essai refusée"); return }
+            loin {
+                let p = Process(), s = Pipe()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/curl"); p.arguments = ["-s", "-i", "--max-time", "10"] + options + [adresse]; p.standardOutput = s
+                try p.run()
+                let d = s.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                return String(decoding: d.prefix(400_000), as: UTF8.self)
+            }
         default: replyHandler(nil, "l'appli ne connaît pas « \(f) »")
         }
     }

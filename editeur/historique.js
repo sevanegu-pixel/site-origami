@@ -167,7 +167,7 @@ function nommeJadis(l, v) {           // le nom d'une version s'écrit dans sa l
 function habilleJadis() {             // l'appli montre qu'on regarde le passé (ou qu'on en revient) : une pastille sur la page, et ce qui modifie est éteint
   const j = !!jadis, b = $("#hist-barre");
   document.body.classList.toggle("jadis", j);
-  ["#pages", "#theme", "#reglages", "#enregistrer", "#publier"].forEach(s => { $(s).disabled = j; });
+  ["#pages", "#theme", "#voir", "#reglages", "#enregistrer", "#publier"].forEach(s => { $(s).disabled = j; });
   $("#mode").querySelectorAll("button").forEach(x => { x.disabled = j; x.classList.toggle("on", x.dataset.v === mode); });
   $("#gauche").inert = j;
   b.hidden = !j;
