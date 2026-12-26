@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.trm|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -559,7 +559,7 @@ function branchePanneau() {
 // Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
 document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target); if (enTexte && !tientTexte) finTexte(); }, true);
 function raccourcis() {
-  const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
+  const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Découper : choisir plusieurs points, tous les points", "Maj + clic, ⌘A"], ["Découper : déplacer un côté droit en entier", "⌥ en glissant le côté"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"], ["Un texte : grossir ses lettres, ou son cadre seul", "Maj sur sa poignée : l'inverse de l'option"], ["Pousser : par dizaines, par-dessus ce qui est au-dessus", "Maj, ⌘ en glissant"],
     ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],

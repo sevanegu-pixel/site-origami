@@ -1043,7 +1043,7 @@ function touche(e) {
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
   }
   if (cmd && k === "v") return fait(() => e.altKey ? collerStyle() : coller());
-  if (cmd && k === "a") return fait(toutChoisir);
+  if (cmd && k === "a") return fait(() => { if (!(outil === "decouper" && tousLesPoints())) toutChoisir(); });      // dans la découpe : tous les points de la forme (decouper.js)
   if (!sel) return;
   if (cmd && k === "c") return fait(() => e.altKey ? copierStyle() : copier());
   if (cmd && k === "x") return fait(couper);
