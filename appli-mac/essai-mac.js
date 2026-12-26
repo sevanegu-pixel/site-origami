@@ -134,7 +134,9 @@ await D.ecrit("travail/montages/essai/note.txt", "à côté"); verifie(!atelierM
 verifie(await range9({ id: "essai", nom: "Montage d'essai", quand: 1, projet: "{}", sources: [{ n: film, nom: "Film", sorte: "video", k: clef9 }], sorties: [clef9] }), "un montage rapporté par le Finder dans travail/montages");
 await attends(() => atelierMontage(clef9) === "essai", "l'éditeur le relie à sa vidéo", 15000);
 const g9 = await tour6("fichiers", "Fichiers", ".xp-t"); xpOuvre.instance().montre(clef9);
-await attends(() => g9.r.querySelector('.xp-fiche [data-f="montage"]') && g9.r.querySelector('.xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); verifie(/Montrer dans le Finder/.test(g9.r.querySelector(".xp-fiche").innerHTML), "la fiche propose « Montrer dans le Finder »");
+await attends(() => g9.r.querySelector('.xp-fiche [data-f="montage"]') && g9.r.querySelector('.xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); 
+g9.r.querySelector(".xp-t.on, .xp-t").dispatchEvent(new g9.w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, view: g9.w, clientX: 200, clientY: 200 }));
+await attends(() => /Montrer dans le Finder/.test((g9.r.querySelector(".xp-menu") || {}).textContent) && !/Ouvrir à part/.test(g9.r.querySelector(".xp-menu").textContent), "le clic droit propose « Montrer dans le Finder »", 6000); g9.r.dispatchEvent(new g9.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 g9.r.querySelector('.xp-fiche [data-f="montage"]').click(); await attends(() => document.querySelector("body > .at-plein iframe"), "« Monter » ouvre FilmCraft dans la fenêtre du site");
 await attends(async () => { const l = await fenetres(); return l.length > 1 && l.every(f => !f.attachee); }, "FilmCraft passe devant « Fichiers »", 6000);
 await attendsMenu("Titre", m => !m.actif, "les menus de la page s'éteignent"); await attendsMenu("Enregistrer", m => m.actif, "« Enregistrer » reste, pour le montage");
