@@ -121,6 +121,7 @@ function surveilleOrigine() {         // après un choix, la page peut encore bo
   veilleOrigine = setTimeout(tour, 450);
 }
 function valeurOrigine(O, k) {        // la valeur de départ d'un réglage (« c.bd.e », « g.fs »…), ou rien
+  const m = /^a\.coul\.x([0-9a-f]{6})$/.exec(k); if (m) return "#" + m[1];      // une couleur du dessin d'un symbole : son réglage porte son nom (symboles.js)
   if (!O) return undefined;
   const p = k.split(".");
   if (p[0] === "g") return p.length === 2 && (p[1] === "fs" || p[1] === "lh") ? O[p[1]] : undefined;

@@ -649,9 +649,9 @@ const { xpMonte, xpOuvre } = (() => {
       try { await M.efface(oui); choisitObjets([]); mot(oui.length > 1 ? oui.length + " fichiers effacés" : "Fichier effacé"); } catch (e) { mot("Pas effacé : " + e.message); }
     }
     async function credits() {
-      const ms = M.medias().filter(m => m.f.credit && m.f.credit.citer && !m.f.corbeille), servent = ms.filter(m => M.emplois(m).length), l = (servent.length ? servent : ms).map(m => m.f.credit);
-      if (!l.length) { demande({ titre: "Crédits", seul: true, ok: "D'accord", corps: "<p>Aucune image du site ne demande qu'on cite son auteur. Celles qu'on rapporte d'une banque avec cette condition apparaîtront ici.</p>" }); return; }
-      const r = await demande({ titre: "Les auteurs à citer", ok: "Poser sur la page", autre: "Copier la liste", corps: `<p>${servent.length ? "Pour les images qui servent sur une page :" : "Ces images ne servent encore sur aucune page :"}</p><ul>${l.map(c => `<li>${K.phraseHtml(c)}</li>`).join("")}</ul>` });
+      const ms = M.medias().filter(m => m.f.credit && m.f.credit.citer && !m.f.corbeille), servent = ms.filter(m => M.emplois(m).length), signes = symboles.aCiter(), l = (servent.length || signes.length ? servent : ms).map(m => m.f.credit).concat(signes);
+      if (!l.length) { demande({ titre: "Crédits", seul: true, ok: "D'accord", corps: "<p>Aucune image ni aucun symbole du site ne demande qu'on cite son auteur. Ceux qu'on rapporte d'une banque avec cette condition apparaîtront ici.</p>" }); return; }
+      const r = await demande({ titre: "Les auteurs à citer", ok: "Poser sur la page", autre: "Copier la liste", corps: `<p>${servent.length || signes.length ? `Pour ${[servent.length ? "les images" : "", signes.length ? "les symboles" : ""].filter(Boolean).join(" et ")} qui servent sur une page :` : "Ces images ne servent encore sur aucune page :"}</p><ul>${l.map(c => `<li>${K.phraseHtml(c)}</li>`).join("")}</ul>` });
       if (r === "autre") copie_(l.map(K.phrase).join("\n"), "Les crédits sont copiés"); else if (r) poseCredit(l);
     }
     function copie_(t, dis) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }).then(() => mot(dis)); }
@@ -937,6 +937,7 @@ const { xpMonte, xpOuvre } = (() => {
     if (/^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio)$/.test(a.type)) d.execCommand(ordre); else fait();
   };
   window.atelier = Object.assign({}, page_, { annuler: menu_("annuler", "undo", M.annule), retablir: menu_("retablir", "redo", M.refait) });
+  xpOuvre.poseCredit = poseCredit;
   return { xpMonte, xpOuvre };
 })();
 
