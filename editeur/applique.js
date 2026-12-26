@@ -113,8 +113,8 @@ function mepFixes(doc, liste) {
   };
   F.regarde = regarde; F.suit = suit;
   if (F.l.length && !F.ecoute) {
-    F.ecoute = 1; var va = false;
-    win.addEventListener("scroll", function () { if (va || !F.l.length) return; va = true; win.requestAnimationFrame(function () { va = false; F.suit(); }); }, { passive: true, capture: true });
+    F.ecoute = 1;
+    win.addEventListener("scroll", function () { F.suit(); }, { passive: true, capture: true });      // tout de suite : le navigateur n'annonce qu'un défilement par image, et attendre la suivante laisserait l'image en retard
     ["resize", "load"].forEach(function (n) { win.addEventListener(n, function () { F.regarde(); }); });
     if (win.ResizeObserver) new win.ResizeObserver(function () { F.regarde(); }).observe(doc.body);
   }
