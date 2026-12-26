@@ -1407,6 +1407,18 @@ range();
   } finally { choisit(null); while (pile.length > n52) recule(pile, avenir); choisit(null); peint(); win.scrollTo(0, y52); }
   verifie(JSON.stringify(P) === P52, "vidéo : tout annulé, la page est comme avant");
 }
+// 53. l'ombre d'une image dont les bords sont penchés, puis remis à 0
+{
+  choisit(null); const P53 = JSON.stringify(P), n53 = pile.length, clip53 = e => win.getComputedStyle(e).clipPath, style53 = () => win.getComputedStyle(trouve(sel));
+  try {
+    ajoute("image", { src: [].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).find(s => /photos\//.test(s || "")) }, 380, 270, { g: { bords: { haut: { type: "penche", inc: 14 }, bas: { type: "penche", inc: -18 } } }, c: { omb: { x: 8, y: 25, c: "#ffffff" }, bd: { e: 1, c: "#ffffff" }, rayon: 40 } });
+    await new Promise(f => setTimeout(f, 200)); const e53 = trouve(sel);
+    verifie(clip53(e53) === "none" && /polygon/.test(clip53(e53.firstElementChild)) && /drop-shadow/.test(style53().filter) && style53().boxShadow === "none" && style53().borderTopWidth === "0px" && win.getComputedStyle(e53.firstElementChild).borderTopWidth === "1px", "une image penchée : son ombre suit la découpe, rien ne la rogne (" + style53().filter + ")");
+    const b53 = geo(true).bords; b53.haut.inc = 0; b53.bas.inc = 0; rendu(); valide(); peint();
+    verifie(clip53(trouve(sel)) === "none" && clip53(trouve(sel).firstElementChild) === "none" && /25px/.test(style53().boxShadow) && geo().bords.haut.type === "penche", "ses bords remis à 0 : plus de découpe, l'ombre est entière (" + style53().boxShadow + ")");
+  } finally { choisit(null); while (pile.length > n53) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P53, "ombre : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
