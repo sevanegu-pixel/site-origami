@@ -30,7 +30,7 @@ COLLECTIONS = [
     dict(id="game-icons", v="1.2.4", nom="Game Icons", auteur="Lorc, Delapouite et d'autres", licence="CC-BY-3.0", page="https://game-icons.net/", sorte="plein"),
     dict(id="fluent-emoji-flat", v="1.2.6", nom="Fluent Emoji", auteur="Microsoft", licence="MIT", page="https://github.com/microsoft/fluentui-emoji", sorte="couleur", laisse=TEINTES, emoji=True),
     dict(id="streamline-freehand", v="1.2.1", nom="Freehand", auteur="Streamline", licence="CC-BY-4.0", page="https://www.streamlinehq.com/icons/freehand", sorte="trait", main=True),
-    dict(id="streamline-freehand-color", v="1.2.2", nom="Freehand en couleurs", auteur="Streamline", licence="CC-BY-4.0", page="https://www.streamlinehq.com/icons/freehand-duotone", sorte="couleur", main=True),
+    dict(id="streamline-freehand-color", v="1.2.2", nom="Freehand en couleurs", auteur="Streamline", licence="CC-BY-4.0", page="https://www.streamlinehq.com/icons/freehand-duotone", sorte="couleur", main=True, trait="#020202"),
     dict(id="ph", v="1.2.2", nom="Phosphor", auteur="Phosphor Icons", licence="MIT", page="https://phosphoricons.com/", sorte="trait", sauf=("-fill", "plein"), laisse=r"-(thin|light|bold)$"),
     dict(id="tabler", v="1.2.54", nom="Tabler", auteur="Paweł Kuna", licence="MIT", page="https://tabler.io/icons", sorte="trait", sauf=("-filled", "plein")),
     dict(id="fluent-emoji-high-contrast", v="1.2.6", nom="Fluent Emoji, une couleur", auteur="Microsoft", licence="MIT", page="https://github.com/microsoft/fluentui-emoji", sorte="plein", laisse=TEINTES, emoji=True),
@@ -135,7 +135,7 @@ def collection(c, pays):
     for nom, i in j["icons"].items():
         if i.get("hidden") or (laisse and laisse.search(nom)) or INTERDIT.search(i["body"]):
             continue
-        d = {"b": i["body"]}
+        d = {"b": i["body"].replace(c["trait"], "currentColor") if c.get("trait") else i["body"]}      # trait : le noir d'un dessin à deux couleurs devient la couleur choisie (illisible sur un fond sombre)
         d.update({k: i[n] for k, n in (("w", "width"), ("h", "height"), ("l", "left"), ("t", "top")) if n in i})
         dessins[nom] = d
         l = pays.get(nom) if c.get("drapeaux") else nom_emoji(nom) if c.get("emoji") else None

@@ -38,8 +38,11 @@
 .sy .sy-t{position:relative;padding:12px;border-color:transparent;background:#1a1725;border-radius:9px;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
 .sy-t img{display:block;width:100%;height:46px;object-fit:contain;-webkit-user-drag:none}
 .sy-t i{width:22px;height:22px;border-radius:50%;background:#2c2840}
+.sy :is(.sy-t,.sy-grand).clair{background:#e6e1f5}
 .sy .sy-t:hover{background:#262138;border-color:transparent}
 .sy .sy-t[aria-selected=true]{background:#34295f;border-color:var(--lav)}
+.sy .sy-t.clair:hover{background:#fff}
+.sy .sy-t.clair[aria-selected=true]{background:#cfc4ff;box-shadow:0 0 0 2px var(--lav)}
 .sy-rien{grid-column:1/-1;padding:40px 20px;text-align:center;color:var(--doux);user-select:text;-webkit-user-select:text}
 .sy-fiche{grid-area:fiche;overflow:auto;padding:12px;border-left:1px solid var(--trait);background:#0f0d16}
 .sy-grand{height:170px;padding:14px;border-radius:9px;background:#1a1725;display:grid;place-items:center}
