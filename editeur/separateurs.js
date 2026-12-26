@@ -100,13 +100,15 @@ function tireSep(ev, e, bas) {        // la poignée d'un séparateur du site ; 
     const p = sourisScene(m); bulle = { x: p.x, y: p.y, t: H + " px de haut" };
   });
 }
-/* Ce que vise la souris. Un séparateur est un décor : sous lui, un texte, une image ou un bouton gardent le clic ; et il le prend
+/* Ce que vise la souris. Un séparateur ajouté dont on voit le tracé devant se choisit d'un clic, comme tout objet (⌘ : ce qui est derrière ; le vide autour
+   du tracé laisse passer). Un séparateur du gabarit est un décor : sous lui, un texte, une image ou un bouton gardent le clic. Et il le prend
    là où il est peint sous une zone vide et transparente (dans le gabarit, le contenu d'une section passe devant ses séparateurs). */
 function viseSep(e, t) {
   const monte = x => estCoucheSep(x) ? x.parentElement : x;      // une couche : c'est son séparateur entier qu'on choisit
   if (!doc.elementsFromPoint || e.clientX == null || !doc.querySelector('.dvg>.dv,mep-a[data-type="separateur"]')) return monte(t);
   const duSep = x => estSep(x) || !!(x.closest && x.closest('mep-a[data-type="separateur"]'));
-  if (estSep(t)) {
+  if (t.tagName === "MEP-A") { if (estSep(t)) return t; }
+  else if (estSep(t)) {
     for (const x of doc.elementsFromPoint(e.clientX, e.clientY)) {
       if (duSep(x)) continue;
       const o = x.closest("mep-a") || x.ownerSVGElement || x;
