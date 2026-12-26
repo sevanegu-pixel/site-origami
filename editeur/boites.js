@@ -224,7 +224,7 @@ function logeNeuf(s, ici) {           // un objet qu'on vient d'ajouter dans une
 }
 
 /* ---------- les commandes ---------- */
-const FORMES_BOITE = { bg: "#9781ff" };
+const FORMES_BOITE = { bg: "#281467" };      // plus sombre que les boutons et les formes : ce qu'on y pose s'y voit
 Object.assign(NOUVEAUX, {
   boite: () => ajoute("boite", {}, 420, 280),
   boiteCadre: () => ajoute("boite", {}, 420, 280, { nom: "Boîte encadrée", c: { bd: { e: 2, c: "#9781ff" } } }),
@@ -234,14 +234,14 @@ Object.assign(NOUVEAUX, {
   boiteBiais: () => ajoute("boite", {}, 460, 260, { nom: "Boîte en biais", g: { forme: "parallelogramme" }, c: copie(FORMES_BOITE) }),
   boiteVerre: () => ajoute("boite", {}, 420, 280, { nom: "Boîte en verre dépoli", c: { bg: "#ffffff22", bflou: 12, rayon: 18, bd: { e: 1, c: "#ffffff55" } } }),
   boiteImage: () => choisirPhoto(src => ajoute("boite", {}, 460, 300, { nom: "Boîte sur image", c: { bgi: src, voile: "#0b0a1066" } })),
-  boiteSurvol: () => ajoute("boite", {}, 420, 280, { nom: "Boîte qui réagit", c: { bg: "#1b1530", bd: { e: 2, c: "#9781ff" }, sv: { bg: "#9781ff", sc: 1.03, duree: 250 } } }),
+  boiteSurvol: () => ajoute("boite", {}, 420, 280, { nom: "Boîte qui réagit", c: { bg: "#1b1530", bd: { e: 2, c: "#9781ff" }, sv: { bg: "#3d2596", sc: 1.03, duree: 250 } } }),
 });
 const CATALOGUE_BOITES = [["boite", "Invisible", "conteneur zone container groupe transparente"], ["boiteCadre", "Encadrée", "conteneur zone cadre contour"], ["boiteFond", "Pleine", "conteneur zone fond couleur"], ["boiteRonde", "Arrondie", "conteneur zone carte coins"], ["boiteTordue", "Tordue", "conteneur zone bords tremblés penchés"],
   ["boiteBiais", "En biais", "conteneur zone parallelogramme penchee"], ["boiteVerre", "Verre dépoli", "conteneur zone flou transparent"], ["boiteImage", "Sur image", "conteneur zone photo fond"], ["boiteSurvol", "Réagit au survol", "conteneur zone hover survol"]];
 const miniBoite = plus => `<i class="pf" style="width:56px;height:36px;display:grid;place-items:center;${plus}"><i style="width:22px;height:4px;border-radius:2px;background:currentColor;box-shadow:0 8px currentColor"></i></i>`;
-const MINIS_BOITES = { boite: miniBoite("background:none;border:1.5px dashed #9781ff;color:#9781ff"), boiteCadre: miniBoite("background:none;border:2px solid #9781ff;color:#9781ff"), boiteFond: miniBoite("color:#0b0a10"), boiteRonde: miniBoite("color:#0b0a10;border-radius:11px"),
-  boiteTordue: miniBoite("color:#0b0a10;clip-path:polygon(0 0,100% 16%,96% 50%,100% 82%,0 100%,4% 45%)"), boiteBiais: miniBoite("color:#0b0a10;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)"), boiteVerre: miniBoite("background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);border-radius:8px;color:#fff"),
-  boiteImage: miniBoite("background:linear-gradient(160deg,#3b2a8a,#ed11ff88);color:#fff"), boiteSurvol: miniBoite("background:linear-gradient(105deg,#1b1530 50%,#9781ff 50%);border:1.5px solid #9781ff;color:#fff") };
+const MINIS_BOITES = { boite: miniBoite("background:none;border:1.5px dashed #9781ff;color:#9781ff"), boiteCadre: miniBoite("background:none;border:2px solid #9781ff;color:#9781ff"), boiteFond: miniBoite("background:#281467;color:#fff"), boiteRonde: miniBoite("background:#281467;color:#fff;border-radius:11px"),
+  boiteTordue: miniBoite("background:#281467;color:#fff;clip-path:polygon(0 0,100% 16%,96% 50%,100% 82%,0 100%,4% 45%)"), boiteBiais: miniBoite("background:#281467;color:#fff;clip-path:polygon(16% 0,100% 0,84% 100%,0 100%)"), boiteVerre: miniBoite("background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);border-radius:8px;color:#fff"),
+  boiteImage: miniBoite("background:linear-gradient(160deg,#3b2a8a,#ed11ff88);color:#fff"), boiteSurvol: miniBoite("background:linear-gradient(105deg,#1b1530 50%,#3d2596 50%);border:1.5px solid #9781ff;color:#fff") };
 const niveauxDe = ss => ss.map(s => parseInt(win.getComputedStyle(trouve(s)).zIndex) || 0);
 function encadre() {                  // « Mettre dans une boîte » : une boîte neuve, juste autour de ce qui est choisi, sur chaque appareil
   const tous = sansContenu(cibles()), ss = tous.filter(s => { const a = ajoutDe(s); return a && a.type !== "separateur" && cleHote(a) === cleHote(ajoutDe(tous.find(ajoutDe))); });
