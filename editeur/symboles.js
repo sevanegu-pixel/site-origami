@@ -342,6 +342,7 @@ const symboles = (() => {
     const deMemoire = x => B.rang.has(x.c) ? objet(B.rang.get(x.c)) : x.d ? { cle: x.c, titre: x.d.titre, mem: x.d } : null;
     const data = async x => x.mem ? copie(x.mem) : x.i != null ? dataDe(x.i) : enLigne[x.banque].data(x);
     const src = x => x.mem ? enImage(x.mem) : x.i != null ? vignette(x.i) : x.mini || (x.corps ? enImage(x) : "");
+    const clair = (x, d) => { d = d || x.mem; return (d ? (d.credit || {}).banque === "Wikimedia Commons" && !/currentColor/.test(d.corps) : x.mini) ? " clair" : ""; };      // un dessin de Commons est souvent tracé en noir : il se montre sur fond clair
     const passe = i => (!gouts.sorte || (gouts.sorte === "main" ? B.cols[B.de[i]].main : sorteDe(i) === gouts.sorte)) && !(gouts.libre && B.cols[B.de[i]].citer);
     const nb_ = n => n.toLocaleString("fr");
 
@@ -366,7 +367,7 @@ const symboles = (() => {
       if (gouts.fam === "recents" || gouts.fam === "favoris") return (gouts.fam === "recents" ? gouts.rec : gouts.fav).map(deMemoire).filter(Boolean);
       return tri(famille(gouts.fam));
     }
-    const tuile = (x, n) => `<button class="sy-t" role="option" data-n="${n}" draggable="true" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" aria-selected="${!!choisi && choisi.cle === x.cle}">${src(x) ? `<img src="${esc(src(x))}" alt="" draggable="false" loading="lazy">` : "<i></i>"}</button>`;
+    const tuile = (x, n) => `<button class="sy-t${clair(x)}" role="option" data-n="${n}" draggable="true" title="${esc(x.titre)}" aria-label="${esc(x.titre)}" aria-selected="${!!choisi && choisi.cle === x.cle}">${src(x) ? `<img src="${esc(src(x))}" alt="" draggable="false" loading="lazy">` : "<i></i>"}</button>`;
     function peintListe(garde) {
       if (!B || fini) return;
       l = contenu(); montres = 0; L.innerHTML = ""; if (!garde) L.scrollTop = 0;
@@ -417,16 +418,17 @@ const symboles = (() => {
       choisi = x; L.querySelectorAll('[aria-selected="true"]').forEach(e => e.setAttribute("aria-selected", "false")); if (b) { b.setAttribute("aria-selected", "true"); b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); }
       peintFiche();
     }
+    const nuances = d => { const n = couleursDe(d.corps).length, une = /currentColor/.test(d.corps); return une && !n ? "D'une seule couleur, à choisir une fois posé." : n + une < 2 ? "D'une seule couleur, qui se change une fois posé." : `${n + une} couleurs, chacune se change une fois posé.`; };
     async function peintFiche() {
       const moi = ++fiche_, x = choisi; W.classList.toggle("avec-fiche", !!x);
       if (!x) { F.innerHTML = `<p class="sy-petit">Un clic sur un symbole montre ici son dessin, son auteur et sa licence.</p>`; return; }
-      let d = null, rate = ""; const lent = setTimeout(() => { if (moi === fiche_) F.innerHTML = `<div class="sy-grand">${src(x) ? `<img src="${esc(src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4><p class="sy-petit">Le dessin arrive…</p>`; }, 120);
+      let d = null, rate = ""; const lent = setTimeout(() => { if (moi === fiche_) F.innerHTML = `<div class="sy-grand${clair(x)}">${src(x) ? `<img src="${esc(src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4><p class="sy-petit">Le dessin arrive…</p>`; }, 120);
       try { d = await data(x); } catch (e) { rate = e.message; } clearTimeout(lent);
       if (moi !== fiche_ || fini) return;
       const c = d && d.credit || {}, a = choisiIci(), lien = (t, u) => { u = O.sain(u); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); }, id = x.i != null ? B.cols[B.de[x.i]].id : "";
-      F.innerHTML = `<div class="sy-grand">${d || src(x) ? `<img src="${esc(d ? enImage(d) : src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4>`
+      F.innerHTML = `<div class="sy-grand${clair(x, d)}">${d || src(x) ? `<img src="${esc(d ? enImage(d) : src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4>`
         + (rate ? `<p class="sy-petit">${esc(majuscule(rate))}.</p>` : `<div class="sy-actes"><button class="fort" data-fait="poser">Poser sur la page</button>${a ? `<button data-fait="remplacer">Remplacer celui de la page</button>` : ""}<button data-fait="favori" aria-pressed="${estFavori(x.cle)}">${estFavori(x.cle) ? "★ En favori" : "☆ Garder en favori"}</button></div>
-          <p class="sy-petit">${/currentColor/.test(d.corps) ? "D'une seule couleur, à choisir une fois posé." : `${couleursDe(d.corps).length} couleurs, chacune se change une fois posé.`}</p>
+          <p class="sy-petit">${nuances(d)}</p>
           <dl>${c.auteur ? `<dt>Auteur</dt><dd>${lien(c.auteur, c.lienAuteur)}</dd>` : ""}<dt>Licence</dt><dd>${lien(c.licence, c.lienLicence)}<br>${c.citer ? "<b>Auteur à citer</b>" : "Rien à citer"}</dd><dt>Source</dt><dd>${id ? `<button data-fait="collection" data-id="${id}" title="Voir toute cette collection">${esc(c.banque)}</button>` : lien(c.banque, c.page)}</dd></dl>`);
     }
     const rang_ = x => { gouts.rec = [enMemoire(x.cle, x.d)].concat(gouts.rec.filter(y => y.c !== x.cle)).slice(0, 48); noteGouts(); };
