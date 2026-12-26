@@ -618,7 +618,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    plus dx, dy, rot, sc (declSurvolGeo), duree et courbe (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|rot|sc|duree|courbe|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
 function declSurvol(v, c) {
   c = c || {}; const n = {}, m = {}; let r0 = "";
   for (const k in v) if (!SV_HORS.test(k)) n[k] = v[k];
@@ -640,10 +640,26 @@ function declSurvol(v, c) {
   if (v.lh) r += `line-height:${v.lh}` + I;
   return r;
 }
-function declSurvolGeo(g, v) {        // déplacement, taille, rotation au survol : s'ajoutent à la place de l'appareil
-  if (!(v.dx || v.dy || v.rot || (v.sc != null && v.sc !== 1))) return "";
-  const [sx, sy] = echelles(g || {}), k = v.sc == null ? 1 : v.sc; g = g || {};
-  return `translate:${(g.x || 0) + (v.dx || 0)}px ${(g.y || 0) + (v.dy || 0)}px!important;rotate:${(g.rot || 0) + (v.rot || 0)}deg!important;scale:${+(sx * k).toFixed(4)} ${+(sy * k).toFixed(4)}` + I;
+function declSurvolGeo(g, v) {        // déplacement, taille, rotation au survol : s'ajoutent à la place de l'appareil (dw, dh : la largeur et la hauteur, en plus ou en moins)
+  g = g || {};
+  const tourne = v.dx || v.dy || v.rot || (v.sc != null && v.sc !== 1), dw = v.dw && g.w != null ? v.dw : 0, dh = v.dh && g.h != null && !g.hp ? v.dh : 0;
+  let r = "";
+  if (tourne) { const [sx, sy] = echelles(g), k = v.sc == null ? 1 : v.sc; r += `translate:${(g.x || 0) + (v.dx || 0)}px ${(g.y || 0) + (v.dy || 0)}px!important;rotate:${(g.rot || 0) + (v.rot || 0)}deg!important;scale:${+(sx * k).toFixed(4)} ${+(sy * k).toFixed(4)}` + I; }
+  if (dw) r += (etire(g) ? `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px ${dw < 0 ? "-" : "+"} ${Math.abs(dw)}px)` : `width:${Math.max(1, g.w + dw)}px`) + I;
+  if (dh) r += `height:${Math.max(1, g.h + dh)}px` + I;
+  return r;
+}
+/* Un objet qui rétrécit ou s'écarte au survol quitterait la souris, qui le reprendrait aussitôt : il clignoterait. Survolé, il garde donc une zone
+   invisible à la place exacte de son allure normale (sous son contenu, qui reste cliquable) : la souris y est encore sur lui. Les transformations
+   de l'objet survolé sont défaites pour elle, dans l'ordre inverse (déplacement, rotation, échelle ; la taille comptée depuis le coin haut gauche). */
+function zoneSurvol(g, v) {
+  g = g || {};
+  if (g.incx || g.incy || g.pied || g.hp) return "";      // inclinaison, séparateur du bas : rien de sûr à défaire
+  const dw = v.dw && g.w != null ? v.dw : 0, dh = v.dh && g.h != null ? v.dh : 0, k = v.sc == null ? 1 : v.sc;
+  if (!(v.dx || v.dy || v.rot || k < 1 || dw < 0 || dh < 0)) return "";      // plus grand, au même endroit : il couvre déjà sa place normale
+  const [sx, sy] = echelles(g), r0 = g.rot || 0, r1 = r0 + (v.rot || 0), n = x => +x.toFixed(4);
+  const t = `translate(${n(dw / 2)}px,${n(dh / 2)}px) scale(${n(1 / (sx * k))},${n(1 / (sy * k))}) rotate(${n(-r1)}deg) translate(${n(-dw / 2 - (v.dx || 0))}px,${n(-dh / 2 - (v.dy || 0))}px) rotate(${n(r0)}deg) scale(${n(sx)},${n(sy)})`;
+  return `content:""!important;position:absolute!important;left:0!important;top:0!important;width:calc(100% - ${dw}px)!important;height:calc(100% - ${dh}px)!important;z-index:-1!important;transform:${t}!important;pointer-events:auto!important;background:none!important;`;
 }
 function declImage(c) {
   if (!c) return "";
@@ -939,7 +955,7 @@ function compile(el, aj, ord, sec) {
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
-      L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; });
+      L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = estAjout(s) && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}}`; });
     }
     if (estAjout(s)) continue;
     if (c.html != null) out.textes[s] = c.html;

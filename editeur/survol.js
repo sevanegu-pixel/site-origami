@@ -2,9 +2,10 @@
    En mode Survol, l'objet choisi se montre comme quand la souris passe dessus, et tout le volet de droite règle cette version-là :
    les cases d'allure (couleurs, fond, dégradé, police, bordure, coins, ombre, filtres…) écrivent dans c.sv au lieu de c (lire et
    ecrire, panneau.js). Une case sans réglage de survol montre la valeur normale, en pâle ; un point marque chaque réglage qui diffère
-   du normal, un clic sur le point l'annule. Ce qui ne doit pas changer au survol (le texte, le lien, la place, la taille) est grisé :
-   un objet qui bouge trop échappe à la souris et clignote. Le mode revient en « Normal » quand on change de page, quand on passe en
-   « Naviguer » et quand un geste déplace ou découpe un objet.
+   du normal, un clic sur le point l'annule. La place et la taille survolées se règlent aussi, dans « Place et taille » et avec les poignées,
+   le glisser et les flèches (geoSurvol) ; la page fabriquée garde alors une zone invisible à la place normale, pour que l'objet ne
+   clignote pas (zoneSurvol, moteur.js). Ce qui ne change pas au survol (le texte, le lien, aligner, le plan) est grisé. Le mode revient en
+   « Normal » quand on change de page, quand on passe en « Naviguer », et pour les outils qui règlent la version normale (Découper…).
    Un vrai survol ne se garde pas : la souris est au volet, pas sur l'objet. Les règles « :hover » de la page (celles des réglages comme
    celles du gabarit) sont donc recopiées dans une feuille à part, écrites pour un attribut que l'objet montré porte (et les zones qui le
    contiennent : une zone est survolée quand ce qu'elle contient l'est). Rien de tout cela n'est enregistré, ni fabriqué. */
@@ -19,10 +20,49 @@ const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgr|voile|bgtexte|font|gras
 const SV_G = { "g.fs": "c.sv.fs", "g.lh": "c.sv.lh" };
 const SV_A = /^a\.(fonds|couleurs|survol|cs|fs|ts|zoom|trait|te)$/;
 const SV_ANCIENS = { "c.sv.bd.c": "c.sv.bdc", "c.sv.fil.lum": "c.sv.lum" };      // deux réglages d'avant ce mode, gardés tels quels : la couleur de bordure et la luminosité au survol
+/* La place et la taille au survol : des écarts avec la place normale, communs aux appareils (c.sv.dx, dy, rot, sc, et dw, dh pour la largeur
+   et la hauteur, en pixels). En mode Survol, les cases « Place et taille » et les poignées montrent et règlent la place survolée elle-même
+   (lireGeoSv, ecrireGeoSv, geoSurvol) ; les objets autour ne bougent pas. */
+const SV_GEO = { "g.x": "dx", "g.y": "dy", "g.w": "dw", "g.h": "dh", "g.rot": "rot", "g.sc": "sc" };
 function cheminSv(k) {                // le chemin que règle la case k en mode Survol ; "" : elle ne change pas au survol
+  if (SV_GEO[k]) return "sv:" + k;      // lu et écrit à part : lireGeoSv, ecrireGeoSv
   if (/^c\.sv\./.test(k) || SV_A.test(k)) return k;
   if (SV_C.test(k)) return "c.sv." + k.slice(2);
   return SV_G[k] || "";
+}
+function lireGeoSv(k, s) {            // la place survolée ; rien tant qu'elle ne diffère pas de la normale
+  const it = P.el[s]; if (!it) return undefined;
+  const sv = (it.c || {}).sv || {}, d = SV_GEO[k], v = sv[d]; if (v == null) return undefined;
+  const b = lireIci(k, s);
+  if (d === "sc") return +((b == null ? 1 : b) * v).toFixed(3);
+  if (d === "dw" || d === "dh") return b == null ? undefined : b + v;
+  return (b || 0) + v;
+}
+function ecrireGeoSv(k, v, s) {       // v : la valeur survolée voulue (undefined : comme la normale)
+  const it = itemDe(s, true), d = SV_GEO[k]; it.c = it.c || {}; const sv = it.c.sv = it.c.sv || {};
+  if (v == null || isNaN(v)) delete sv[d];
+  else if (d === "sc") { const b = lireIci(k, s); sv[d] = +(v / (b || 1)).toFixed(3); if (sv[d] === 1) delete sv[d]; }
+  else if (d === "dw" || d === "dh") {
+    const g = geoDe(s, true), n = d === "dw" ? "w" : "h", e = trouve(s);
+    if (d === "dh" && g.hp) return;      // une hauteur qui suit la largeur : elle suit aussi au survol
+    if (g[n] == null) { if (!e) return; g[n] = Math.round((d === "dw" ? e.offsetWidth : e.offsetHeight) - (sv[d] || 0)); }      // une taille qui suivait le gabarit : elle se note telle qu'on la voit, pour que le survol parte d'elle
+    sv[d] = Math.round(v - lireIci(k, s)); if (!sv[d]) delete sv[d];
+  }
+  else { const b = lireIci(k, s) || 0; sv[d] = +(v - b).toFixed(1); if (!sv[d]) delete sv[d]; }
+  if (!Object.keys(sv).length) delete it.c.sv;
+}
+function geoSurvol(s) {               // pour les gestes (poignées, glisser, flèches) : la place de l'appareil, vue et réglée au survol
+  const g = geoDe(s, true), cle = k => "g." + k, a = { fs: "c.sv.fs", lh: "c.sv.lh" };
+  return new Proxy(g, {
+    get: (o, k) => SV_GEO[cle(k)] ? (P.el[s] && (P.el[s].c || {}).sv && P.el[s].c.sv[SV_GEO[cle(k)]] != null ? (k === "x" || k === "y" ? lireGeoSv(cle(k), s) - (decalAccroche(s)[k === "x" ? 0 : 1] || 0) : lireGeoSv(cle(k), s)) : o[k])
+      : a[k] ? (lireIci(a[k], s) != null ? lireIci(a[k], s) : o[k]) : o[k],
+    set: (o, k, v) => {
+      if (SV_GEO[cle(k)]) ecrireGeoSv(cle(k), k === "x" || k === "y" ? v + (decalAccroche(s)[k === "x" ? 0 : 1] || 0) : v, s);
+      else if (a[k]) { const it = itemDe(s, true); it.c = it.c || {}; it.c.sv = it.c.sv || {}; it.c.sv[k] = v; }
+      return true;      // le reste (accroche, hauteur qui suit la largeur…) appartient à la place normale : un geste au survol n'y touche pas
+    },
+    deleteProperty: (o, k) => { if (SV_GEO[cle(k)]) ecrireGeoSv(cle(k), undefined, s); else if (a[k] && P.el[s] && P.el[s].c && P.el[s].c.sv) delete P.el[s].c.sv[k]; return true; }
+  });
 }
 function vueSurvol(c) {               // l'allure de l'objet telle qu'on la voit au survol (pour le volet : le dégradé montré, l'image de fond…)
   if (!enSurvol || !c || !c.sv) return c;
@@ -85,6 +125,7 @@ function passeSurvol(on, pourquoi) {  // on : vrai pour le mode Survol ; pourquo
   on = !!on;
   if (on && (mode !== "edit" || !doc || jadis)) { if (on !== enSurvol) dit(jadis ? "Un enregistrement d'avant se regarde sans se régler" : "Le survol se règle en mode « Éditer »"); peintBoutonSurvol(); return; }
   if (on === enSurvol) { peintBoutonSurvol(); return; }
+  if (on && typeof outil !== "undefined" && outil !== "libre" && outil !== "texte") prendOutil("edit");      // Pousser, Découper… règlent la version normale : on reprend « Libre »
   enSurvol = on; peintBoutonSurvol(); clearTimeout(voirMinute);
   if (doc) { if (pourquoi) cacheSurvol(); else montreSurvol(on ? sel : null); }
   if (pourquoi) dit(pourquoi);
@@ -101,7 +142,7 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   panneau.classList.toggle("en-survol", enSurvol);
   if (!enSurvol || !sel) return;
   const tete = panneau.querySelector(".entete");
-  if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau"><b>Survol</b><span>Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal.</span><div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button></div></div>`);
+  if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau"><b>Survol</b><span>Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal.</span><div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button></div>${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}</div>`);      // le temps du passage : les mêmes cases que dans « Animation »
   const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); }
   panneau.querySelectorAll("[data-act=passeSurvol]").forEach(x => x.closest(".outils").remove());
   panneau.querySelectorAll(".grp").forEach(g => {
@@ -109,8 +150,12 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
     if (ks.some(i => cheminSv(i.dataset.k))) return;
     g.classList.add("sv-non"); g.inert = true;      // rien là-dedans ne change au survol : le texte, le lien, la place, les marges…
     const t = g.querySelector("h2"); if (t && !t.querySelector(".sv-dit")) t.insertAdjacentHTML("beforeend", `<small class="sv-dit">ne change pas au survol</small>`);
-    if (g.dataset.g === "place" && t) t.insertAdjacentHTML("afterend", `<p class="petit sv-ou">Glisser, tourner ou grossir au survol : rubrique « Animation », « Au survol de la souris ».</p>`);
   });
+  const pl = panneau.querySelector('.grp[data-g="place"]');
+  if (pl) {      // la place survolée : les cases et les poignées de l'objet la règlent ; aligner, le plan, l'ordre restent ceux de la version normale
+    pl.querySelectorAll("[data-act]").forEach(b => { b.disabled = true; b.title = "Ne change pas au survol"; });
+    const t = pl.querySelector("h2"); if (t && !pl.querySelector(".sv-ou")) t.insertAdjacentHTML("afterend", `<p class="petit sv-ou">La place et la taille quand la souris passe dessus : ces cases, ou les poignées de l'objet sur la page. Les objets autour ne bougent pas.</p>`);
+  }
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (cheminSv(i.dataset.k)) return;
     i.disabled = true; const r = i.closest(".rang"); if (r) { r.classList.add("sv-non"); r.title = "Ne change pas au survol"; }
