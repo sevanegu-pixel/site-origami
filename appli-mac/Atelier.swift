@@ -31,7 +31,8 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     private var serveurs: [String: Serveur] = [:]
     func serveur(_ s: Site) -> Serveur { if let x = serveurs[s.fiche.id] { return x }; let x = Serveur(); serveurs[s.fiche.id] = x; return x }
     /// Ce que l'éditeur dit de lui : { modifie, coches: [commandes cochées], eteintes: [commandes sans effet pour l'instant] }.
-    var etat: [String: Any] = [:] { didSet { fenetre?.isDocumentEdited = etat["modifie"] as? Bool ?? false } }
+    var etat: [String: Any] = [:] { didSet { fenetre?.isDocumentEdited = etat["modifie"] as? Bool ?? false; complete(etat["menus"] as? [[String: Any]] ?? []) } }
+    private var complements: NSArray = []
     private var aOuvrir: URL?
     private var enMarche = false
     private var occupe = false             // une vérification est en cours
@@ -336,6 +337,37 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         ligne(w, "Réduire/agrandir", #selector(NSWindow.performZoom(_:)))
         NSApp.mainMenu = barre
         NSApp.windowsMenu = w
+    }
+
+    /// Ce que l'éditeur ajoute aux menus : il se met à jour tout seul, l'appli non. Une commande nouvelle y arrive donc sans refabriquer l'appli (atelierCommande, dans mac.js).
+    /// [{ menu, titre, nom, apres (la commande qui précède ; sinon à la fin), touche, avec: "maj alt ctrl" }]. Sans titre : un trait. Un menu inconnu se crée, avant « Fenêtre ».
+    private func complete(_ l: [[String: Any]]) {
+        if complements.isEqual(to: l) { return }
+        complements = l as NSArray
+        menus()
+        guard let barre = NSApp.mainMenu else { return }
+        let clefs: [(String, NSEvent.ModifierFlags)] = [("maj", .shift), ("alt", .option), ("ctrl", .control)]
+        for x in l {
+            guard let t = x["menu"] as? String else { continue }
+            var m = barre.items.compactMap { $0.submenu }.first { $0.title == t }
+            if m == nil {
+                let i = NSMenuItem()
+                i.submenu = NSMenu(title: t)
+                barre.insertItem(i, at: max(1, barre.items.count - 1))
+                m = i.submenu
+            }
+            guard let menu = m else { continue }
+            var i = NSMenuItem.separator()
+            if let titre = x["titre"] as? String, let nom = x["nom"] as? String {
+                if menu.items.contains(where: { $0.representedObject as? String == nom }) { continue }
+                i = NSMenuItem(title: titre, action: #selector(commande(_:)), keyEquivalent: x["touche"] as? String ?? "")
+                i.keyEquivalentModifierMask = [.command]
+                for (mot, clef) in clefs where (x["avec"] as? String ?? "").contains(mot) { i.keyEquivalentModifierMask.insert(clef) }
+                i.target = self
+                i.representedObject = nom
+            }
+            if let a = x["apres"] as? String, let k = menu.items.firstIndex(where: { $0.representedObject as? String == a }) { menu.insertItem(i, at: k + 1) } else { menu.addItem(i) }
+        }
     }
 
     func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }

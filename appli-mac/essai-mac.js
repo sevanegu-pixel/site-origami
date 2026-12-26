@@ -64,6 +64,11 @@ const avant = P.aj.length; await menu("Titre", true); await attends(() => P.aj.l
 await attendsMenu("Dupliquer l'objet", m => m.actif, "« Dupliquer » possible"); await menu("Dupliquer l'objet", true); await attends(() => P.aj.length === avant + 2, "le menu duplique");
 await menu("Annuler", true); await attends(() => P.aj.length === avant + 1, "le menu annule"); await menu("Rétablir", true); await attends(() => P.aj.length === avant + 2, "le menu rétablit"); await menu("Annuler", true); await attends(() => P.aj.length === avant + 1, "le menu annule encore");
 verifie(true, "les menus du haut de l'écran agissent sur la page");
+let jouees = 0;      // une commande que l'éditeur ajoute lui-même aux menus, dans un menu d'ici puis dans un menu à elle
+atelierCommande({ menu: "Présentation", apres: "telephone", titre: "Commande d'essai", nom: "essai-a", touche: "9", avec: "maj" }, () => jouees++);
+atelierCommande({ menu: "Outils d'essai", titre: "Autre commande d'essai", nom: "essai-b" }, () => jouees += 10);
+await attendsMenu("Commande d'essai", m => m.actif && m.touche === "9", "une commande nouvelle est dans les menus"); await menu("Commande d'essai", true); await menu("Autre commande d'essai", true);
+await attends(() => jouees === 11, "les commandes nouvelles agissent"); verifie((await menu("Téléphone")).actif && (await menu("Pages")).actif, "les menus reçoivent les commandes nouvelles de l'éditeur, à côté des leurs");
 await attends(async () => (await fenetres()).some(f => f.modifie), "la fenêtre du Mac dit qu'il y a des modifications", 6000);
 
 // 5. enregistrer, dans l'ordinateur
@@ -98,7 +103,8 @@ const tour6 = async (nom, commande, plein) => {
   const r = await attends(() => { const x = F.ouverte(nom); return x && x.childElementCount && (!plein || x.querySelector(plein)) && x; }, "la fenêtre « " + commande + " » remplie");
   const w = r.ownerDocument.defaultView, b = r.getBoundingClientRect();
   verifie(w !== window && b.width === w.innerWidth && b.height === w.innerHeight && w.innerWidth >= 300, "« " + commande + " » remplit sa fenêtre", [b.width, w.innerWidth, b.height, w.innerHeight]);
-  verifie([...r.ownerDocument.styleSheets].length >= document.styleSheets.length - 2 && w.getComputedStyle(r).color === getComputedStyle(document.body).color, "« " + commande + " » a les couleurs de l'éditeur");
+  const feuilles = d => [...d.querySelectorAll('link[rel="stylesheet"]')], sans = feuilles(document).filter(l => !feuilles(r.ownerDocument).some(x => x.href === l.href && x.sheet)).map(l => l.href), teintes = [r, document.body].map(e => e.ownerDocument.defaultView.getComputedStyle(e).color);
+  verifie(!sans.length && teintes[0] === teintes[1], "« " + commande + " » a les couleurs de l'éditeur", [sans, teintes]);
   const l = await fenetres(); verifie(l.length === avant_ + 1 && l.some(f => f.titre === w.document.title && f.attachee), "« " + commande + " » est une vraie fenêtre du Mac", l);
   await attendsMenu(commande, m => m.coche, "« " + commande + " » cochée"); await menu(commande, true); await new Promise(o => setTimeout(o, 250)); verifie((await fenetres()).length === avant_ + 1, "« " + commande + " » ne s'ouvre pas deux fois");
   return { r, w, nom, commande };

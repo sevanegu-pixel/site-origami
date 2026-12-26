@@ -200,7 +200,7 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
                 let n = UUID().uuidString; sorties[n] = u; replyHandler(["id": n, "nom": u.lastPathComponent], nil)
             } catch { replyHandler(nil, error.localizedDescription) }
         case "sortie.ecrit", "sortie.copie":
-            guard let racine = sorties[texte(0)], !texte(1).split(separator: "/").contains(where: { $0.hasPrefix(".") }), !texte(1).isEmpty else { replyHandler(nil, "exportation inconnue"); return }
+            guard let racine = sorties[texte(0)], texte(1) == ".htaccess" || !texte(1).split(separator: "/").contains(where: { $0.hasPrefix(".") }), !texte(1).isEmpty else { replyHandler(nil, "exportation inconnue"); return }
             let u = racine.appendingPathComponent(texte(1))
             if f == "sortie.ecrit" { let t = texte(2); loin { try Lieux.cree(u.deletingLastPathComponent()); try Data(t.utf8).write(to: u, options: .atomic); return true }; return }
             guard let de = carte.lit(texte(2)) else { replyHandler(nil, "fichier introuvable : \(texte(2))"); return }

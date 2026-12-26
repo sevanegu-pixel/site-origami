@@ -74,12 +74,12 @@
   function racineNeuve(f, nom, titre) {      // la page de la fenêtre est là : on y pose les styles de l'éditeur et une racine
     const d = f.document;
     d.title = titre || nom; d.body.dataset.nom = nom;
-    document.querySelectorAll('link[rel="stylesheet"]').forEach(l => { const n = d.createElement("link"); n.rel = "stylesheet"; n.href = l.href; d.head.appendChild(n); });
+    const vetue = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => new Promise(ok => { const n = d.createElement("link"); n.rel = "stylesheet"; n.onload = n.onerror = ok; n.href = l.href; d.head.appendChild(n); })));
     const r = d.createElement("div"); r.className = "flot-corps"; d.body.appendChild(r);
     ["keydown", "keyup"].forEach(n => d.addEventListener(n, ev => ev.stopPropagation()));
     f.addEventListener("dragover", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });      // un fichier lâché à côté n'ouvre pas ce fichier à la place de la fenêtre
     f.addEventListener("drop", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });
-    return r;
+    return Promise.race([vetue, new Promise(ok => setTimeout(ok, 4000))]).then(() => r);      // on n'y peint rien tant que ses styles ne sont pas là : elle se remplit d'un coup, déjà habillée
   }
   function native(nom, titre, largeur, hauteur) {
     const o = ouvertes[nom];
@@ -89,11 +89,15 @@
     if (!f) return Promise.resolve(enPage.ouvre(nom, titre, largeur, hauteur));      // la fenêtre n'a pas pu naître : un panneau dans la page fait l'affaire
     const x = ouvertes[nom] = { f, cle };
     x.pret = new Promise((ok, non) => {
-      const limite = Date.now() + 8000, guette = () => {
+      const limite = Date.now() + 8000, rate = () => { if (ouvertes[nom] === x) delete ouvertes[nom]; non(new Error("la fenêtre ne s'est pas ouverte")); };
+      const guette = () => {
         let prete = false;
         try { prete = !!f.document.body && f.document.body.id === "fenetre-atelier" && f.document.readyState !== "loading"; } catch (e) {}
-        if (prete) { x.racine = racineNeuve(f, nom, titre); f.addEventListener("pagehide", () => fermee(nom, x)); return ok(x.racine); }
-        if (f.closed || Date.now() > limite) { delete ouvertes[nom]; return non(new Error("la fenêtre ne s'est pas ouverte")); }
+        if (prete) {
+          f.addEventListener("pagehide", () => fermee(nom, x));
+          return racineNeuve(f, nom, titre).then(r => { if (ouvertes[nom] === x && !f.closed) ok(x.racine = r); else rate(); });
+        }
+        if (f.closed || Date.now() > limite) return rate();
         setTimeout(guette, 15);
       };
       guette();
@@ -135,6 +139,10 @@
     pages: () => fenetrePages(), fichiers: () => xpOuvre(), symboles: () => symbolesOuvre(), polices: () => fenetrePolices(), theme: clique("#theme"),
     retouche: () => atelierOuvre("retouche", []), montage: () => atelierOuvre("montage", []),
   };
+  /* une commande nouvelle, dans les menus du haut de l'écran, sans refabriquer l'appli :
+     atelierCommande({ menu: "Présentation", apres: "telephone", titre: "Tablette", nom: "tablette", touche: "3", avec: "maj alt ctrl" }, () => …) ; { menu, apres } seul : un trait */
+  const nouvelles = [];
+  window.atelierCommande = (ligne, fn) => { if (ligne.nom) COMMANDES[ligne.nom] = fn; nouvelles.push(ligne); };
   let emporte = false;                // « Enregistrer sous » vient de réussir : ce qui n'était pas enregistré est parti dans la copie, l'original reste à son dernier enregistrement
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
@@ -164,7 +172,7 @@
     if (jadis) eteintes.push("enregistrer", "publier", "sous", "theme", "pages", "connexion", "voir", "exporter");
     if (!site.depot) eteintes.push("envoyer", "publier", "connexion");
     if (!window.fenetreSite) eteintes.push("site");
-    return { modifie: sales.size > 0, coches, eteintes };
+    return { modifie: sales.size > 0, coches, eteintes, menus: nouvelles };
   }
   let ditDernier = "";
   setInterval(() => { const e = etatMenus(), j = JSON.stringify(e); if (e && j !== ditDernier) { ditDernier = j; demande("appli.etat", e).catch(() => {}); } }, 400);
