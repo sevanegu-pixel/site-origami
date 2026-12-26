@@ -16,6 +16,7 @@ const { xpMonte, xpOuvre } = (() => {
     coeur: "M12 20s-7.5-4.8-7.5-10.4A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.4C19.500 15.200 12 20 12 20z", vrac: "M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z", corbeille: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", dossier: "M3 6h6l2 2h10v11H3z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.500 3.500 3.500 14.500 0 18M12 3c-3.500 3.500-3.500 14.500 0 18",
     ordi: "M5 5h14v10H5zM2.500 19h19", loupe: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 20 20", liste: "M4 6h16M4 12h16M4 18h16", plus: "M12 5v14M5 12h14", importe: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4", telecharge: "M12 4v12M7 11l5 5 5-5M4 20h16", ferme: "M6 6l12 12M18 6 6 18", oeil: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z",
     gauche: "M15 5l-7 7 7 7", droite: "M9 5l7 7-7 7", grand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7", volet: "M4 5h16v14H4zM9.500 5v14", points: "M5.500 12h.01M12 12h.01M18.500 12h.01", lien: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5", coche: "M5 12.500l4.500 4.500L19 7.500", fleche: "M12 5v14M6 13l6 6 6-6", page: "M4 4h16v16H4zM4 9h16M9 9v11",
+    retouche: "M7 3v14h14M3 7h14v14", montage: "M6 6.500a2.500 2.500 0 1 0 0 .1M6 17.500a2.500 2.500 0 1 0 0 .1M8 8l12 9M8 16l12-9",
   };
   const ic = n => `<svg class="xp-ic${n === "points" ? " gros" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[n] || TRACES.doc}"/></svg>`;
   const SORTES = { image: "Images", video: "Vidéos", son: "Sons", doc: "Documents" }, UNE = { image: "Image", video: "Vidéo", son: "Son", doc: "Document" };
@@ -346,6 +347,17 @@ const { xpMonte, xpOuvre } = (() => {
       const r = ms.length === 1 && ms[0].m ? recoit(ms[0].m) : null, ims = ms.every(o => sorteDe_(o) === "image");
       return ms.length > 1 ? (ims ? `<button class="fort" data-f="galerie">Ajouter en galerie</button>` : "") + `<button${ims ? "" : ' class="fort"'} data-f="poser">${ims ? "Une par une" : "Ajouter à la page"}</button>` : `<button class="fort" data-f="poser">Ajouter à la page</button>${r ? `<button data-f="remplacer">${esc(r.mot)}</button>` : ""}`;
     }
+    /* Retoucher dans PhotoCraft, monter dans FilmCraft (ateliers.js) : les fichiers du site et ceux de l'ordinateur, jamais un résultat de banque avant qu'il soit sur le site. */
+    const RETOUCHABLE = /^(pcraft|psd|psb|xcf|kra|ora|dng|cr[23]|nef|nrw|arw|raf|orf|rw2|pef|tga|exr|hdr)$/i;      // les documents de PhotoCraft, de Photoshop, de GIMP ou de Krita et les photos brutes d'un appareil, que l'explorateur range parmi les documents
+    const sourceDe = o => o.m ? atelierOuvre.deMedia(o.m) : { nom: o.n.nom.replace(/\.[^.]+$/, ""), sorte: o.n.sorte, lis: () => o.n.lire() };
+    const atelierDe = os => {
+      if (choix || lieu === "corbeille" || !os.length || !os.every(o => o.m || (o.n && !o.n.dossier))) return "";
+      const s = os.map(o => sorteDe_(o) === "doc" && RETOUCHABLE.test((o.m || o.n).ext) ? "image" : sorteDe_(o));
+      return s.every(x => x === "image") ? "retouche" : s.includes("video") && !s.includes("doc") ? "montage" : "";
+    };
+    const montageDe = os => os.length === 1 ? atelierMontage(os[0].m ? os[0].m.k : "ordi:" + sourceDe(os[0]).nom) : "";      // le montage gardé qui part de cette vidéo, ou dont elle sort
+    const motAtelier = (a, nb) => a === "retouche" ? "Retoucher" : nb > 1 ? "Monter ensemble" : "Monter";
+    const boutonAtelier = os => { const a = atelierDe(os), k = a === "montage" && montageDe(os); return a ? `<button data-f="${a}" title="${a === "retouche" ? "Rogner et traiter l'image dans PhotoCraft ; l'original reste" : "Couper, rogner, assembler dans FilmCraft ; l'original reste"}">${ic(a)} ${motAtelier(a, os.length)}</button>${k ? `<button data-f="reprise" title="Rouvrir le montage gardé avec cette vidéo, là où il en était">Reprendre le montage</button>` : ""}` : ""; };
     const lignes = t => Math.min(4, Math.ceil(t.length / 30));      // un nom long se lit en entier
     const ligneInfo = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : "";
     function blocCredit(c) {
@@ -356,14 +368,14 @@ const { xpMonte, xpOuvre } = (() => {
       if (!os.length) return `<div class="xp-vide">${estBanque() ? `<h4>Libres de droits</h4><p>Ces images peuvent servir sur le site, dans une affiche, et être retouchées. Certaines demandent de citer leur auteur : l'explorateur garde le crédit avec l'image et sait le poser sur la page.</p><p>Une personne reconnaissable garde son droit à l'image : éviter de lui faire dire quelque chose.</p>` : estOrdi() ? `<h4>Cet ordinateur</h4><p>Choisir un fichier pour le voir ici. Il n'est mis sur le site qu'avec « Ajouter ».</p>` : `<h4>Choisir un fichier</h4><p>Un clic le montre ici, un double-clic ou la barre d'espace l'ouvre en grand.</p><p>Il se glisse sur la page, ou dans un dossier à gauche. Des fichiers du Finder se déposent n'importe où dans cette fenêtre.</p><p>Tout ce qui est sur le site est public : ni contrats, ni fiches de salaire.</p>`}</div>`;
       if (os.length > 1) {
         const ms = os.filter(x => x.m), po = ms.reduce((s, x) => s + x.m.poids, 0);
-        return `<div class="xp-pile">${os.slice(0, 9).map(x => vue(x)).join("")}</div><h4>${compte(os.length, "élément")} ${os.length > 1 ? "choisis" : "choisi"}</h4>${po ? `<p class="xp-petit">${M.taille(po)}</p>` : ""}<div class="xp-gestes">${os.some(x => x.d) ? "" : gestesPage(os)}${os.every(x => x.r || x.n) && !choix ? `<button data-f="garder">Ajouter au site</button>` : ""}</div>
+        return `<div class="xp-pile">${os.slice(0, 9).map(x => vue(x)).join("")}</div><h4>${compte(os.length, "élément")} ${os.length > 1 ? "choisis" : "choisi"}</h4>${po ? `<p class="xp-petit">${M.taille(po)}</p>` : ""}<div class="xp-gestes">${os.some(x => x.d) ? "" : gestesPage(os)}${boutonAtelier(os)}${os.every(x => x.r || x.n) && !choix ? `<button data-f="garder">Ajouter au site</button>` : ""}</div>
           ${ms.length === os.length && !choix ? `<div class="xp-gestes"><button data-f="ranger">${ic("dossier")} Ranger dans…</button><button data-f="motscles">Mots-clés…</button><button data-f="favori">${ic("coeur")} Favoris</button>${lieu === "corbeille" ? `<button data-f="remettre">Remettre</button><button data-f="effacer">Effacer…</button>` : `<button data-f="jeter">${ic("corbeille")} Corbeille</button>`}</div>` : ""}`;
       }
       if (!o) return "";
       if (o.d) { const nb = M.medias().filter(x => !x.f.corbeille && M.dedans(o.d.id).has(x.dossier)).length; return `${apercu(o)}<textarea class="xp-titre" data-dosnom rows="${lignes(o.d.nom)}" aria-label="Nom du dossier">${esc(o.d.nom)}</textarea><p class="xp-petit">${compte(nb, "fichier")}, ${compte(M.sousDossiers(o.d.id).length, "sous-dossier")}</p><div class="xp-gestes"><button class="fort" data-lieu="dossier:${esc(o.d.id)}">Ouvrir</button><button data-f="rangerDossier">Déplacer…</button><button data-f="retirerDossier">Supprimer</button></div>`; }
       if (o.n) {
         return o.n.dossier ? `${apercu(o)}<h4>${esc(o.n.nom)}</h4><div class="xp-gestes"><button class="fort" data-f="ordiEntre">Ouvrir</button></div>`
-          : `${apercu(o)}<h4>${esc(o.n.nom)}</h4><div class="xp-gestes">${gestesPage(os)}${choix ? "" : `<button data-f="garder">Ajouter au site</button>`}</div><dl>${ligneInfo("Sorte", UNE[o.n.sorte] + " " + esc(o.n.ext.toUpperCase()))}${ligneInfo("Dimensions", `<span data-dimensions></span>`)}${ligneInfo("Poids", o.n.taille ? M.taille(o.n.taille) : "")}${ligneInfo("Modifié", o.n.modifie ? new Date(o.n.modifie).toLocaleDateString("fr", { dateStyle: "long" }) : "")}</dl>`;
+          : `${apercu(o)}<h4>${esc(o.n.nom)}</h4><div class="xp-gestes">${gestesPage(os)}${choix ? "" : `<button data-f="garder">Ajouter au site</button>`}${boutonAtelier(os)}</div><dl>${ligneInfo("Sorte", UNE[o.n.sorte] + " " + esc(o.n.ext.toUpperCase()))}${ligneInfo("Dimensions", `<span data-dimensions></span>`)}${ligneInfo("Poids", o.n.taille ? M.taille(o.n.taille) : "")}${ligneInfo("Modifié", o.n.modifie ? new Date(o.n.modifie).toLocaleDateString("fr", { dateStyle: "long" }) : "")}</dl>`;
       }
       if (o.r) {
         const r = o.r; return `${apercu(o)}<h4>${esc(r.titre)}</h4><p class="xp-petit">${r.auteur ? (r.lienAuteur ? `<a href="${src(r.lienAuteur)}" target="_blank" rel="noopener noreferrer">${esc(r.auteur)}</a>` : esc(r.auteur)) + " · " : ""}<a href="${src(r.page)}" target="_blank" rel="noopener noreferrer">${esc(K.BANQUES[r.banque].nom)}${r.source ? " (" + esc(r.source) + ")" : ""}</a></p>
@@ -373,7 +385,7 @@ const { xpMonte, xpOuvre } = (() => {
       }
       const m = o.m, l = M.emplois(m), ici = l.filter(x => x.v === version), ailleurs_ = new Set(l.filter(x => x.v !== version).map(x => x.v)).size;
       return `${apercu(o)}<textarea class="xp-titre" data-m="nom" rows="${lignes(m.titre)}" aria-label="Nom du fichier">${esc(m.titre)}</textarea>
-        <div class="xp-gestes">${gestesPage(os)}<button data-f="favori" class="${m.f.favori ? "on" : ""}" title="Favori" aria-pressed="${!!m.f.favori}">${ic("coeur")}</button><button data-f="menu" title="Autres gestes" aria-label="Autres gestes">${ic("points")}</button></div>
+        <div class="xp-gestes">${gestesPage(os)}${boutonAtelier(os)}<button data-f="favori" class="${m.f.favori ? "on" : ""}" title="Favori" aria-pressed="${!!m.f.favori}">${ic("coeur")}</button><button data-f="menu" title="Autres gestes" aria-label="Autres gestes">${ic("points")}</button></div>
         ${m.sorte === "image" ? `<label>Description<textarea data-m="alt" rows="2" placeholder="Ce que montre l'image, pour Google et les personnes aveugles">${esc(m.f.alt || "")}</textarea></label>` : ""}
         <label>Mots-clés<input data-m="mots" value="${esc((m.f.mots || []).join(", "))}" placeholder="scène, 2026, portrait…"></label>
         <label>Dossier<button data-f="ranger" class="xp-ou">${ic("dossier")}<span>${esc(M.cheminDossier(m.dossier).map(d => d.nom).join(" › ") || "Non classé")}</span></button></label>
@@ -433,10 +445,10 @@ const { xpMonte, xpOuvre } = (() => {
     /* ---------- la visionneuse ---------- */
     function ouvreVis(cl) {
       fermeVis(); const l = affiches.filter(o => sorteDe_(o) !== "dossier"), v = D.createElement("div"); if (!l.some(o => o.cl === cl)) return;
-      v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="page">Ajouter à la page</button><button data-v="dehors" title="Ouvrir à part" aria-label="Ouvrir à part">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
+      v.className = "xp-vis"; v.innerHTML = `<header><b></b><small></small><span></span><button data-v="atelier"></button><button data-v="page">Ajouter à la page</button><button data-v="dehors" title="Ouvrir à part" aria-label="Ouvrir à part">${ic("lien")}</button><button data-v="ferme" title="Fermer (Échap ou barre d'espace)" aria-label="Fermer">${ic("ferme")}</button></header><button data-v="avant" class="xp-fleche" title="Précédent (←)" aria-label="Précédent">${ic("gauche")}</button><div class="xp-scene"></div><button data-v="apres" class="xp-fleche d" title="Suivant (→)" aria-label="Suivant">${ic("droite")}</button>`;
       const f = q(".xp-fiche video,.xp-fiche audio"), ou = f ? { src: f.currentSrc.split("#")[0], t: f.currentTime } : null; if (f) f.pause();      // ce qui jouait dans l'aperçu continue en grand, sans jouer deux fois
       v.addEventListener("click", ev => { if (ev.detail > 1 && vis && Date.now() - vis.ne < 900) { ev.preventDefault(); ev.stopPropagation(); } }, true);      // un double-clic sur l'aperçu : son second clic tombe ici, il n'y fait rien
-      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), ne: Date.now(), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
+      R.appendChild(v); vis = { v, l, i: l.findIndex(o => o.cl === cl), ne: Date.now(), loupe: xpLoupe(v.querySelector(".xp-scene"), { clic: true }) }; v.onclick = ev => { const b = ev.target.closest("[data-v]"); if (b) ({ page: () => (choix ? valideUn(vis.l[vis.i]) : FAITS.poser()), atelier: () => { const o = vis.l[vis.i]; fermeVis(); atelierOuvre(atelierDe([o]), [sourceDe(o)]); }, dehors: () => dehors(vis.l[vis.i]), ferme: fermeVis, avant: () => tourneVis(-1), apres: () => tourneVis(1) })[b.dataset.v](); else if (ev.target.classList.contains("xp-scene")) fermeVis(); };
       vis.ou = ou; peintVis();
     }
     const valideUn = o => { if (!choix.plusieurs) { choisitObjets([o.cl], o.cl); fermeVis(); valideChoix(); } else { if (!choisis.includes(o.cl)) choisitObjets(choisis.concat(o.cl), o.cl); peintVis(); } };
@@ -446,6 +458,7 @@ const { xpMonte, xpOuvre } = (() => {
       const o = vis.l[vis.i], S = vis.v.querySelector(".xp-scene"), s = sorteDe_(o), x = o.m || o.r, moi = vis;
       vis.v.querySelector("b").textContent = nomDe_(o); vis.v.querySelector("small").textContent = `${vis.i + 1} / ${vis.l.length}` + (o.r ? ` · ${o.r.auteur || K.BANQUES[o.r.banque].nom} · ${o.r.licence}` : "");
       const b = vis.v.querySelector('[data-v="page"]'); b.textContent = choix ? (choix.plusieurs ? (choisis.includes(o.cl) ? "Cochée" : "Cocher") : "Choisir") : "Ajouter à la page"; b.className = "fort";
+      const t = vis.v.querySelector('[data-v="atelier"]'), a = atelierDe([o]); t.hidden = !a; if (a) t.innerHTML = ic(a) + " " + motAtelier(a, 1);
       vis.v.querySelector('[data-v="avant"]').disabled = !vis.i; vis.v.querySelector('[data-v="apres"]').disabled = vis.i === vis.l.length - 1;
       S.className = "xp-scene"; S.innerHTML = `<p class="xp-petit">Un instant…</p>`;
       let u = x ? (o.m ? o.m.url : s === "image" ? o.r.moyen : o.r.film) : ""; if (o.n) try { u = await adresseNoeud(o.n); } catch (e) { S.innerHTML = `<p>Ce fichier ne se lit pas.</p>`; return; }
@@ -654,9 +667,10 @@ const { xpMonte, xpOuvre } = (() => {
       const os = objetsChoisis(), o = unSeul(), ms = mediasChoisis(); if (!os.length) return;
       if (o && o.d) return menuA(x, y, [{ l: "Ouvrir", f: () => ouvreObjet(o) }, { l: "Renommer…", f: FAITS.renommer }, { l: "Nouveau dossier dedans…", f: () => nommer("Nouveau dossier", "", "Créer").then(n => { if (n) M.nouveauDossier(n, o.d.id); }) }, { l: "Déplacer…", f: FAITS.rangerDossier }, "-", { l: "Supprimer le dossier", f: FAITS.retirerDossier }]);
       if (os.every(z => z.n && z.n.dossier)) return menuA(x, y, [{ l: "Ouvrir", f: () => ouvreObjet(o) }]);
+      const at = atelierDe(os), atelier = at ? [{ l: motAtelier(at, os.length) + "…", f: FAITS[at] }] : [];
       const r = o && o.m && !choix ? recoit(o.m) : null, page = choix ? [{ l: "Choisir", f: valideChoix }] : [{ l: "Ajouter à la page", f: FAITS.poser }, os.length > 1 && os.every(z => sorteDe_(z) === "image") && { l: "Ajouter en galerie", f: FAITS.galerie }, r && { l: r.mot, f: FAITS.remplacer }];
-      if (ms.length !== os.length) return menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, choix ? [] : [{ l: "Ajouter au site", f: FAITS.garder }], o && o.r ? ["-", { l: "Voir chez " + K.BANQUES[o.r.banque].nom, f: FAITS.chez }] : []));
-      menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, ["-", o && { l: "Renommer…", k: "F2", f: FAITS.renommer }, { l: "Ranger dans…", f: FAITS.ranger }, { l: "Mots-clés…", f: FAITS.motscles }, { l: ms.every(m => m.f.favori) ? "Retirer des favoris" : "Mettre en favori", f: FAITS.favori }, "-", o && { l: "Télécharger", f: FAITS.telecharger }, o && { l: "Copier l'adresse", f: FAITS.copieAdresse }, o && { l: "Ouvrir à part", f: () => dehors(o) }], choix ? [] : ["-", lieu === "corbeille" ? { l: "Remettre", f: FAITS.remettre } : { l: "Mettre à la corbeille", k: "⌫", f: FAITS.jeter }, lieu === "corbeille" && { l: "Effacer pour de bon…", f: FAITS.effacer }]));
+      if (ms.length !== os.length) return menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, choix ? [] : [{ l: "Ajouter au site", f: FAITS.garder }], o && o.r ? ["-", { l: "Voir chez " + K.BANQUES[o.r.banque].nom, f: FAITS.chez }] : []));
+      menuA(x, y, [o && { l: "Voir en grand", k: "Espace", f: FAITS.voir }].concat(page, atelier, ["-", o && { l: "Renommer…", k: "F2", f: FAITS.renommer }, { l: "Ranger dans…", f: FAITS.ranger }, { l: "Mots-clés…", f: FAITS.motscles }, { l: ms.every(m => m.f.favori) ? "Retirer des favoris" : "Mettre en favori", f: FAITS.favori }, "-", o && { l: "Télécharger", f: FAITS.telecharger }, o && { l: "Copier l'adresse", f: FAITS.copieAdresse }, o && { l: "Ouvrir à part", f: () => dehors(o) }], choix ? [] : ["-", lieu === "corbeille" ? { l: "Remettre", f: FAITS.remettre } : { l: "Mettre à la corbeille", k: "⌫", f: FAITS.jeter }, lieu === "corbeille" && { l: "Effacer pour de bon…", f: FAITS.effacer }]));
     }
 
     /* ---------- choisir un fichier pour un réglage ---------- */
@@ -689,6 +703,7 @@ const { xpMonte, xpOuvre } = (() => {
       poser: async () => { const os = vis ? [vis.l[vis.i]] : objetsChoisis().filter(valable), ms = await convertit(os); if (ms && await posePage(ms)) { fermeVis(); apresPose(ms, sel); } },
       galerie: async () => { const ms = await convertit(objetsChoisis().filter(valable)); if (ms && await posePage(ms, { galerie: true })) apresPose(ms, sel); },
       remplacer: () => { const m = mediasChoisis()[0], r = m && recoit(m); if (r) { r.fait(); apresPose([m], sel); } },
+      retouche: () => atelierOuvre("retouche", objetsChoisis().map(sourceDe)), montage: () => atelierOuvre("montage", objetsChoisis().map(sourceDe)), reprise: () => atelierOuvre.reprend(montageDe(objetsChoisis())),
       garder: () => depose(objetsChoisis().filter(valable)), chez: () => window.open(unSeul().r.page, "_blank", "noopener"),
       favori: () => { const ms = mediasChoisis(), oui = !ms.every(m => m.f.favori); pourTous(ms, { favori: oui ? 1 : null }); peintFiche(); },
       menu: b => { const r = b.getBoundingClientRect(); menuObjet(r.left, r.bottom + 4); },
@@ -850,7 +865,7 @@ const { xpMonte, xpOuvre } = (() => {
     const RO = (D.defaultView || window).ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
     R.addEventListener("pointerenter", () => { const o = unSeul(), g = F.querySelector(".xp-gestes"); if (o && o.m && g && !choix && !F.contains(D.activeElement)) { const r = recoit(o.m), b = g.querySelector('[data-f="remplacer"]'); if ((r ? r.mot : "") !== (b ? b.textContent : "")) peintFiche(); } });      // l'objet choisi sur la page a pu changer depuis
     const moi = {
-      va, choisir, renonce, convertit, duFichier, apresPose, racine, R, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
+      va, choisir, renonce, convertit, duFichier, apresPose, racine, R, montre: k => { const m = M.media(k); if (!m || choix) return; const cl = clM(m); if (!affiches.some(o => o.cl === cl)) va(m.dossier ? "dossier:" + m.dossier : "tous"); if (connus.has(cl)) { choisitObjets([cl], cl); montreTuile(cl); } }, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
       ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); R.remove(); },
     };
     B.genre = gouts.genre; R.classList.toggle("sans-volet", !gouts.volet); if (/^(ordi|corbeille)$/.test(lieu)) lieu = "tous"; largeurs();
