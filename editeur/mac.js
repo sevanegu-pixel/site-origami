@@ -120,7 +120,7 @@
   const edite = () => mode === "edit" && !!doc && !jadis;
   const COMMANDES = {
     enregistrer: () => enregistre(), historique: clique("#historique"), voir: () => sortie_("voir"), exporter: () => sortie_("exporter"),
-    sous: async () => { finTexte(); if (doc) range(); if (await demande("site.sous", JSON.stringify(store, null, 1) + "\n")) emporte = true; },
+    sous: async () => { finTexte(); if (doc) range(); await Polices.rapatrie().catch(() => {}); if (await demande("site.sous", JSON.stringify(store, null, 1) + "\n")) emporte = true; },
     importer: async () => {
       const l = await demande("ordi.fichiers"); if (!l || !l.length) return;
       const i = await xpOuvre(), f = [];

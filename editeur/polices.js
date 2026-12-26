@@ -3,6 +3,9 @@
    Les polices de la personne (« Ajouter mes polices ») sont des fichiers du site comme les autres, dans fichiers/.
    Ce que le site emploie en plus des polices de sa version est noté dans pages["<version>/*"].page.polices :
    { n } (une police du logiciel) ou { n, f: [{ u : "../fichiers/x.woff2", w : "400" ou "100 900", i : 1 si italique }] } (une police à soi).
+   Dans l'appli Mac, une police ajoutée à un site est aussi rangée dans commun/polices/ (commun/polices.json : [{ n, f: [{ u: "x.woff2", w, i }] }]) :
+   la fenêtre la propose dans tous les autres sites. Tant qu'on l'essaie là-bas, elle se lit dans commun/ ; ses fichiers viennent dans le site quand on
+   enregistre, qu'on le montre dans le navigateur ou qu'on l'exporte (Polices.rapatrie).
    D'anciennes entrées portent aussi « q » (les graisses demandées à Google) : il ne sert plus si la police est au catalogue.
    La fenêtre « Polices » (ATELIER_FENETRE, flottant.js) les montre toutes, chacune écrite avec ses lettres. Un clic la donne au texte choisi, ou au
    style du thème pour lequel on l'a ouverte, et l'ajoute au site ; une police seulement essayée en repart quand on passe à la suivante. */
@@ -22,7 +25,9 @@ const Polices = (() => {
   const nu = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const auCatalogue = n => cat && cat.find(x => x.n === n);
   const absolue = c => new URL(c, location.href).href;
-  const voir = u => { const n = u.split("/").pop(); return imports[n] || absolue("../fichiers/" + n); };      // un fichier tout juste envoyé n'est pas encore dans l'aperçu
+  const D = window.ATELIER_DISQUE, COMMUNES = "commun/polices.json", AILLEURS = /^\.\.\/commun\/polices\//;
+  let communes = [];                  // les polices de la personne, dans tous ses sites (appli Mac)
+  const voir = u => { if (AILLEURS.test(u)) return absolue(u); const n = u.split("/").pop(); return imports[n] || absolue("../fichiers/" + n); };      // un fichier tout juste envoyé n'est pas encore dans l'aperçu
   function charge() {
     return attente || (attente = fetch("polices/catalogue.json").then(r => { if (!r.ok) throw new Error("catalogue des polices : " + r.status); return r.json(); }).then(l => { cat = l; }, e => { attente = null; cat = cat || []; console.warn(e.message); }));
   }
@@ -88,6 +93,7 @@ const Polices = (() => {
     });
     Object.keys(store.pages).forEach(k => ((store.pages[k].page || {}).polices || []).forEach(p => { if (p.f) met(p); }));
     Object.keys(orphelines).forEach(n => { const x = orphelines[n]; if (x) met({ n: x.n, f: [{ u: "../fichiers/" + n, w: x.w, i: x.i }] }); });
+    communes.forEach(c => { if (!par[c.n]) par[c.n] = { n: c.n, ailleurs: 1, f: c.f.map(x => Object.assign({}, x, { u: "../commun/polices/" + x.u })) }; });
     return Object.values(par).sort((a, b) => a.n.localeCompare(b.n, "fr"));
   }
   async function lisOrphelines() {
@@ -96,6 +102,48 @@ const Polices = (() => {
     for (const n of l) try { const r = await fetch(voir("../fichiers/" + n)); if (r.ok) orphelines[n] = nomLibre(await lisPolice(await r.arrayBuffer(), n)); } catch (e) {}
     liste();
   }
+
+  /* ---------- mes polices, dans tous mes sites (appli Mac) ---------- */
+  const face = x => x.w + (x.i ? "i" : "");
+  async function lisCommunes() {
+    let l = []; try { l = JSON.parse(await D.texte(COMMUNES) || "[]"); } catch (e) {}
+    return (Array.isArray(l) ? l : []).filter(p => p && typeof p.n === "string" && Array.isArray(p.f)).map(p => ({ n: p.n, f: p.f.filter(x => x && /^[\w-]+\.(ttf|otf|woff2?)$/i.test(x.u)) })).filter(p => p.f.length);
+  }
+  async function partage(neuves) {    // les polices que ce site emploie rejoignent celles de tous les sites ; neuves : les noms de celles qu'on vient d'ajouter, qui remplacent leurs pareilles
+    if (!D) return;
+    const l = await lisCommunes(), du = {}; let change = false;
+    Object.values(store.pages).forEach(e => ((e.page || {}).polices || []).forEach(p => { if (p.f) (du[p.n] = du[p.n] || []).push(...p.f); }));
+    for (const n in du) for (const x of du[n]) {
+      if (AILLEURS.test(x.u)) continue;
+      const c = l.find(p => p.n === n) || { n, f: [] }, la = c.f.find(y => face(y) === face(x)); if (la && !(neuves || []).includes(n)) continue;
+      const b = await D.lit("fichiers/" + x.u.split("/").pop()); if (!b) continue;
+      const u = [dossierPolice(n), String(x.w).replace(/ /g, "-")].concat(x.i ? "i" : []).join("-") + "." + x.u.split(".").pop().toLowerCase();
+      await D.ecrit("commun/polices/" + u, b); if (la && la.u !== u) await D.retire("commun/polices/" + la.u).catch(() => {});
+      c.f = c.f.filter(y => y !== la).concat(Object.assign({ u, w: x.w }, x.i ? { i: 1 } : {})); if (!l.includes(c)) l.push(c); change = true;
+    }
+    if (change) await D.ecrit(COMMUNES, JSON.stringify(l, null, 1) + "\n");
+    communes = l; if (R) liste();
+  }
+  async function rapatrie() {         // celles d'un autre site dont celui-ci se sert : leurs fichiers viennent dans « fichiers », comme si on les y avait ajoutés
+    if (!D) return;
+    const lues = () => Object.keys(store.pages).map(k => ((store.pages[k] || {}).page || {}).polices || []).reduce((a, b) => a.concat(b), []).reduce((a, p) => a.concat((p.f || []).map(x => [p, x])), []).filter(x => AILLEURS.test(x[1].u));
+    const venus = {};
+    for (const [p, x] of lues()) {
+      if (x.u in venus) continue;
+      const nom = x.u.split("/").pop(), b = await D.lit(x.u.slice(3)); venus[x.u] = ""; if (!b) continue;
+      if ((site.fichiers || []).includes(nom) && synchro.poids["fichiers/" + nom] === b.size) { venus[x.u] = "../fichiers/" + nom; continue; }      // déjà venue une autre fois
+      const r = await xpMedias.importe([{ fichier: new File([b], nom, { type: b.type }), fiche: { nom: p.n, mots: ["police"] } }]); if (r.par[0]) venus[x.u] = "../" + r.par[0];
+    }
+    const l = lues(); l.forEach(([, x]) => { if (venus[x.u]) x.u = venus[x.u]; }); if (l.length) posePolices();
+  }
+  async function oublie(n) {          // plus proposée dans les autres sites ; ceux qui s'en servent ont ses fichiers
+    if (!confirm(`Retirer « ${n} » de tes polices ? Elle ne sera plus proposée dans tes autres sites. Ceux qui s'en servent déjà la gardent.`)) return;
+    const l = await lisCommunes(), c = l.find(p => p.n === n);
+    await D.ecrit(COMMUNES, JSON.stringify(l.filter(p => p !== c), null, 1) + "\n");
+    for (const x of c ? c.f : []) await D.retire("commun/polices/" + x.u).catch(() => {});
+    communes = l.filter(p => p !== c); liste();
+  }
+
   const nomLibre = x => { if (auCatalogue(x.n)) x.n += " perso"; return x; };      // une police à soi qui porte le nom d'une police du logiciel : les deux restent distinctes
   async function ajoute(fichiers) {
     const l = [...fichiers], bons = [], rates = [];
@@ -117,6 +165,7 @@ const Polices = (() => {
         let p = P_.find(y => y.f && y.n === b.x.n); if (!p) P_.push(p = { n: b.x.n, f: [] });
         p.f = p.f.filter(y => y.w !== b.x.w || !!y.i !== !!b.x.i).concat([Object.assign({ u: "../" + k, w: b.x.w }, b.x.i ? { i: 1 } : {})]);      // la même graisse déposée une deuxième fois remplace la première
       }));
+      partage(bons.filter((b, i) => r.par[i]).map(b => b.x.n)).catch(e => console.warn(e));
       const n = Object.keys(r.par).length; if (n) { vue = "miennes"; mots = ""; dit(n > 1 ? `${n} fichiers de police ajoutés au site. « Enregistrer » pour les garder.` : `« ${bons[+Object.keys(r.par)[0]].x.n} » est ajoutée au site. « Enregistrer » pour la garder.`, 8000); }
     } catch (e) { rates.push(e.message); }
     occupe = ""; if (R) peintTout();
@@ -158,7 +207,7 @@ const Polices = (() => {
       R = r; r.classList.add("pol"); branche(r); if (!pour) ecarteFenetre(r, "polices");
       r.addEventListener("atelier-ferme", () => { if (R === r) { R = null; pour = null; essayee = ""; if (oeil) oeil.disconnect(); } }, { once: true });
     }
-    await charge(); if (R !== r) return;
+    await charge(); if (D && !communes.length) communes = await lisCommunes().catch(() => []); if (R !== r) return;
     peintTout(); lisOrphelines();
   }
   function peintTout() {
@@ -167,7 +216,7 @@ const Polices = (() => {
       <div class="pol-bas"><button class="fort" data-ajoute>Ajouter mes polices…</button><input type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden><span class="petit" data-mot></span></div>`;
     liste(); bas();
   }
-  function bas() { const m = R && R.querySelector("[data-mot]"); if (!m) return; m.textContent = occupe || "Fichiers .ttf, .otf, .woff, .woff2. À vérifier : leur licence doit permettre un usage sur un site."; R.querySelector("[data-ajoute]").disabled = !!occupe; }
+  function bas() { const m = R && R.querySelector("[data-mot]"); if (!m) return; m.textContent = occupe || "Fichiers .ttf, .otf, .woff, .woff2. " + (D ? "Une fois ajoutées, elles se retrouvent dans tous tes sites. " : "") + "À vérifier : leur licence doit permettre un usage sur un site."; R.querySelector("[data-ajoute]").disabled = !!occupe; }
   function apercu() { if (phrase.trim()) return phrase.trim(); const e = !pour && sel && trouve(sel), t = e && panneau.querySelector('[data-k="c.font"]') ? e.textContent.replace(/\s+/g, " ").trim() : ""; return t && t.length < 200 ? t.slice(0, 42) : "Compagnie Origami"; }
   function liste() {
     const L = R && R.querySelector(".pol-liste"); if (!L || !cat) return;
@@ -177,7 +226,7 @@ const Polices = (() => {
     let l = vue === "miennes" ? mie : vue === "site" ? site_.map(p => auCatalogue(p.n) || p).concat(gab.map(n => ({ n, gabarit: 1 }))) : vue ? cat.filter(x => x.f === vue) : mie.concat(cat);
     const m = nu(mots).split(/\s+/).filter(Boolean); if (m.length) l = l.filter(x => m.every(y => nu(x.n).includes(y)));
     const t = esc(apercu()), garde = L.__vue === vue + "|" + mots ? L.scrollTop : 0; L.__vue = vue + "|" + mots;
-    L.innerHTML = l.map(x => `<div class="pol-l${x.n === actuelle ? " on" : ""}" data-n="${esc(x.n)}"><button data-donne title="${esc(c ? "Donner cette police à " + c.nom : "Ajouter cette police au site")}"><small>${esc(x.n)}${x.gabarit ? " · de cette version" : nmie.has(x.n) ? " · à moi" : ""}</small><b style="font-family:'${esc(x.n)}',monospace">${t}</b></button>${noms.has(x.n) ? `<button data-ote title="Dans le site. Un clic la retire">✓</button>` : ""}</div>`).join("")
+    L.innerHTML = l.map(x => `<div class="pol-l${x.n === actuelle ? " on" : ""}" data-n="${esc(x.n)}"><button data-donne title="${esc(c ? "Donner cette police à " + c.nom : "Ajouter cette police au site")}"><small>${esc(x.n)}${x.gabarit ? " · de cette version" : x.ailleurs ? " · à moi, d'un autre site" : nmie.has(x.n) ? " · à moi" : ""}</small><b style="font-family:'${esc(x.n)}',monospace">${t}</b></button>${noms.has(x.n) ? `<button data-ote title="Dans le site. Un clic la retire">✓</button>` : x.ailleurs ? `<button data-oublie title="La retirer de mes polices">×</button>` : ""}</div>`).join("")
       || `<p class="petit">${vue === "miennes" && !m.length ? "Aucune pour l'instant. Glisser ici des fichiers de police, ou « Ajouter mes polices… »." : "Aucune police de ce nom."}</p>`;
     L.scrollTop = garde;
     if (oeil) oeil.disconnect();      // une police ne se charge que quand sa ligne arrive à l'écran
@@ -200,6 +249,7 @@ const Polices = (() => {
       else if (b.hasAttribute("data-ajoute")) r.querySelector("input[type=file]").click();
       else if (b.hasAttribute("data-donne")) donne(L.dataset.n);
       else if (b.hasAttribute("data-ote")) ote(L.dataset.n);
+      else if (b.hasAttribute("data-oublie")) oublie(L.dataset.n);
     });
     r.addEventListener("dragover", ev => { if ([...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); r.classList.add("lache"); } });
     r.addEventListener("dragleave", ev => { if (!r.contains(ev.relatedTarget)) r.classList.remove("lache"); });
@@ -216,7 +266,7 @@ const Polices = (() => {
     if (sel && pour) pour = null;
     liste();
   }
-  return { charge, poseTout, fenetre, suit, ajoute, lisPolice, devine, miennes, catalogue: () => cat };
+  return { charge, poseTout, fenetre, suit, ajoute, partage, rapatrie, lisPolice, devine, miennes, catalogue: () => cat };
 })();
 function posePolices() {              // les polices du site arrivent dans la page ouverte et dans l'appli (sur le site, c'est mep.py qui les pose)
   if (Polices.catalogue()) Polices.poseTout(); else Polices.charge().then(Polices.poseTout);
