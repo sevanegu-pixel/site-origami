@@ -28,7 +28,7 @@ function fenAJour() {                 // en mode « Éditer », montre dans la p
   });
   const x = mode === "edit" && fenId ? fensPage().find(y => y.id === fenId) : null, t = x ? `Fenêtre surgissante « ${nomFen(x)} »` : "";
   if (barreFen.hidden !== !x) barreFen.hidden = !x;
-  if (x) barreFen.classList.toggle("bas", (FIXES[((P.el[cleSection(x)] || {})[appareil] || {}).fp] || "mc")[0] === "h");      // une fenêtre rangée en haut de l'écran : la barre passe en bas, pour ne pas la couvrir
+  if (x) barreFen.classList.toggle("bas", (FIXES[geoVu(cleSection(x)).fp] || "mc")[0] === "h");      // une fenêtre rangée en haut de l'écran : la barre passe en bas, pour ne pas la couvrir
   if (x && barreFen.firstElementChild.textContent !== t) barreFen.firstElementChild.textContent = t;
 }
 function suitFen() {                  // la fenêtre ouverte est celle de l'objet choisi ; rien de choisi : elle reste ouverte
@@ -77,7 +77,7 @@ function creeFen(it, plus) {          // crée une fenêtre surgissante, l'ouvre
   P.sec.push(Object.assign({ id, dans: "body", fen: 1 }, plus || {}));
   const o = P.el[s] = Object.assign({ d: {}, m: {}, c: {}, nom: "Fenêtre surgissante" }, copie(it));
   o.d = Object.assign({ w: FEN_L.d, h: 380 }, o.d); o.m = Object.assign({ w: FEN_L.m, h: 380 }, o.m);
-  ["d", "m"].forEach(q => { if (o[q].lp) delete o[q].w; if (o[q].hv != null) delete o[q].h; });
+  chaqueGeo(o, g => { if (g.lp) delete g.w; if (g.hv != null) delete g.h; });
   o.c.fen = Object.assign({ fond: FEN_VOILE }, o.c.fen);
   o.alias = nom;
   if (plus && plus.partout) o.partout = true;
@@ -100,22 +100,22 @@ function partageFen(s, oui) {         // une fenêtre commune à toutes les page
   enfantsSection(s).forEach(a => suitPartage(cleAjout(a)));
   rendu(); valide(); peint();
 }
-function entreFen(a, it, cle) {       // un objet entre dans une fenêtre (collé pendant qu'elle est ouverte, glissé sur elle dans les calques) : pour de bon et sur les deux appareils
+function entreFen(a, it, cle) {       // un objet entre dans une fenêtre (collé pendant qu'elle est ouverte, glissé sur elle dans les calques) : pour de bon et sur tous les appareils
   const B = P.el[cle] || {};          // (un objet « qui peut dépasser » vivrait dans la page, accroché à une fenêtre cachée), au milieu de sa largeur (elle coupe ce qui dépasse sur les côtés)
   a.dans = cle; delete a.libre;
-  ["d", "m"].forEach(q => {
-    const g = it[q] = it[q] || {}, hs = (B[q] || {}).h;
+  placesDe(it).forEach(q => {
+    const g = it[q] = it[q] || {}, hs = (B[q] || (q === "t" && B.d) || {}).h;
     delete g.ancre; delete g.wl; g.acc = "c"; g.x = -Math.round((g.w || 200) / 2);
     if (g.accf) { g.accf = g.accf.replace("x", ""); if (!g.accf) delete g.accf; }
     if (FIXES[g.fixe]) delete g.fixe;
-    if (q !== appareil && hs && !g.accy) { g.y = Math.max(0, Math.min(g.y || 0, hs - (g.h || 60))); if (!g.y) delete g.y; }      // sur l'autre appareil, il reste dans la hauteur de la fenêtre
+    if (q !== appareil && hs && !g.accy) { g.y = Math.max(0, Math.min(g.y || 0, hs - (g.h || 60))); if (!g.y) delete g.y; }      // sur les autres appareils, il reste dans la hauteur de la fenêtre
   });
 }
 function tireFen(ev, el, axe) {       // les poignées d'une fenêtre : sa largeur, sa hauteur. Rangée au milieu de l'écran, elle grandit des deux côtés à la fois
-  const g = geo(true), p = FIXES[g.fp] || "mc", w0 = el.offsetWidth, h0 = el.offsetHeight, max = largeMaxFen(sel);
+  const g = geo(true), p = FIXES[g.fp] || "mc", w0 = el.offsetWidth, h0 = el.offsetHeight, max = largeMaxFen(sel), kz = zoom * zoomDe(el);
   const kx = p[1] === "c" ? 2 : p[1] === "d" ? -1 : 1, ky = p[0] === "m" ? 2 : p[0] === "b" ? -1 : 1;
   geste(ev, (dx, dy, e) => {
-    if (axe === "w") g.w = Math.min(max, Math.max(Math.min(120, max), Math.round(w0 + kx * dx / zoom))); else { g.h = Math.max(40, Math.round(h0 + ky * dy / zoom)); delete g.hv; }
+    if (axe === "w") g.w = Math.min(max, Math.max(Math.min(120, max), Math.round(w0 + kx * dx / kz))); else { g.h = Math.max(40, Math.round(h0 + ky * dy / kz)); delete g.hv; }
     rendu(); champs();
     const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: axe === "w" ? g.w + " px de large" : g.h + " px de haut" };
   });
@@ -211,7 +211,7 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
     ${num("Marge au bord de l'écran", "c.fen.marge", { min: 0, max: 80, u: "px", ph: 16, re: 1 })}
     ${cocheAct("fenPartout", it.partout, "Sur toutes les pages du site")}
     ${appareil === "m" ? `<div class="outils">${bouton("empile", "Empiler ses objets", ' title="Range les objets de la fenêtre les uns sous les autres, centrés, dans l\'ordre où ils se lisent sur ordinateur"')}</div>` : ""}
-    <p class="petit">Elle se compose comme une section : les objets du volet « Ajouter » y arrivent tant qu'elle est ouverte. Sa taille et sa place se règlent à part pour ${ou === "ordinateur" ? "le téléphone" : "l'ordinateur"}. Sur un écran plus étroit qu'elle, elle est réduite pour tenir. Fond, bordure, coins, ombre, bords tordus : plus bas.</p>`, true);
+    <p class="petit">Elle se compose comme une section : les objets du volet « Ajouter » y arrivent tant qu'elle est ouverte. Sa taille et sa place se règlent à part ${ailleursQue(appareil)}. Sur un écran plus étroit qu'elle, elle est réduite pour tenir. Fond, bordure, coins, ombre, bords tordus : plus bas.</p>`, true);
   h += groupe("fenouv", "Ouverture", `${choix("S'ouvre", "c.fen.ouv", [["", "Par un lien ou un bouton"], ["arrivee", "À l'arrivée sur la page"], ["defile", "Quand la page a défilé"], ["sortie", "Quand la souris quitte la page"], ["repos", "Après un moment sans rien faire"]], true)}
     ${f.ouv === "arrivee" ? num("Après", "c.fen.delai", { min: 0, max: 60, pas: 0.5, u: "s", ph: 0 }) : ""}
     ${f.ouv === "defile" ? num("Défilement", "c.fen.pct", { min: 0, max: 100, pas: 5, u: "%", ph: 50, aide: "La part de la page que le visiteur a fait défiler" }) : ""}
@@ -264,7 +264,7 @@ const FAITS_FEN = {
   if (!i || !i.matches || !i.matches('input[type=number][data-k="g.w"]') || !sel || !fenDe(sel)) return;
   const max = largeMaxFen(sel);
   if (parseFloat(i.value) > max) { i.value = max; i.dataset.borne = "1"; }
-  if (i.dataset.borne) setTimeout(() => dit(`Une fenêtre ne dépasse pas l'écran : ${max} px au plus sur ${appareil === "d" ? "ordinateur" : "téléphone"}, avec ses marges`), 0);      // après ce que le volet écrit lui-même dans la barre
+  if (i.dataset.borne) setTimeout(() => dit(`Une fenêtre ne dépasse pas l'écran : ${max} px au plus sur ${NOMS_APPAREIL[appareil]}, avec ses marges`), 0);      // après ce que le volet écrit lui-même dans la barre
   if (n === "change") delete i.dataset.borne;
 }, true));
 function brancheFen(pour) {           // les cases du volet qui ne passent pas par data-k : le nom de la fenêtre, la liste « Ouvre la fenêtre »

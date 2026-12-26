@@ -66,7 +66,7 @@ function placeLibre(S, C, grandit, suivent) { // de combien on peut remonter : l
   C.dessous.forEach(x => { const a = R.get(x); l = Math.min(l, a.t - bas.t);
     C.boites.forEach(b => { if (b.contains(x)) l = Math.min(l, a.t - R.get(b).t); });
     C.restent.forEach(z => { const b = R.get(z); if (z !== grandit && b.b <= a.t + 1 && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1) l = Math.min(l, a.t - b.b); }); });
-  if (grandit) l = Math.min(l, grandit.offsetHeight - 8);
+  if (grandit) l = Math.min(l, (grandit.offsetHeight - 8) * zoomDe(grandit));
   [...C.boites, S].forEach(b => { const q = b === S ? bas : R.get(b); let m = q.b - q.t - 8;
     C.restent.forEach(z => { const k = R.get(z); if (z === grandit || !(b === S || b.contains(z)) || k.b > q.b + 1) return; m = Math.min(m, suivent.has(z) ? k.b - k.t - suivent.get(z) : q.b - k.b); });
     boites.set(b, Math.max(0, Math.floor(m))); });
@@ -89,12 +89,12 @@ function preparePousse(S, y, o) {     // o : { bord (étirer la section seule), 
   const pose = (U, dy) => {
     remet();
     U.forEach(u => {
-      const g = garde_(u.s), d = pour(u.x, dy);
-      if (u.k === "y") { g.y = Math.round((g.y || 0) + dy); if (!g.y) delete g.y; }
+      const g = garde_(u.s), d = pour(u.x, dy), z = zoomDe(u.x);      // z : réduit pour la tablette, il se règle dans son échelle à lui
+      if (u.k === "y") { g.y = Math.round((g.y || 0) + dy / z); if (!g.y) delete g.y; }
       else if (u.k === "mt") g.mt = Math.round(marge.get(u.x) + u.c + dy);
       else if (u.k === "bande") poseHauteurBande(S, h0.get(S) + d);
       else if (u.k === "pb") g.pb = Math.max(0, Math.round(u.pb + d));
-      else { const H = Math.max(8, Math.round(h0.get(u.x) + u.c + d)); if (u.k === "minh") g.minh = H; else { g.h = H; delete g.hv; if (g.hp) g.hl = u.x.offsetWidth; if (g.minh != null || u.min > H) g.minh = H; } }
+      else { const H = Math.max(8, Math.round(h0.get(u.x) + (u.c + d) / z)); if (u.k === "minh") g.minh = H; else { g.h = H; delete g.hv; if (g.hp) g.hl = u.x.offsetWidth; if (g.minh != null || u.min > H) g.minh = H; } }
     });
     rendu();
   };
@@ -135,13 +135,13 @@ function preparePousse(S, y, o) {     // o : { bord (étirer la section seule), 
   L = placeLibre(S, C, o.grandit, suivent); const libre = L.libre;
   let sens = "";
   const K = {
-    S, y, libre, suite: dy => pour(S, dy), bord: !!o.bord, haut: h0.get(S), n: C.dessous.length,
+    S, y, libre, suite: dy => pour(S, dy), bord: !!o.bord, haut: h0.get(S) * zoomDe(S), n: C.dessous.length,
     va(dy) {
       if (!dy) { remet(); rendu(); sens = ""; return; }
       sens = dy > 0 ? "p" : "n"; const U = recette(dy); cale(); pose(U, dy);
-      ["minh", "h"].forEach(k => { let n = 0; [...C.boites, S].forEach(x => { const d = pour(x, dy) - allonge(x); if (Math.abs(d) <= 0.6 || (x === S && vide)) return; const g = garde_(selecteur(x)), H = Math.max(8, Math.round(h0.get(x) + pour(x, dy))); g.minh = H; if (k === "h" || g.h != null) { g.h = H; delete g.hv; } n++; }); if (n) rendu(); });      // une hauteur minimale du gabarit, atteinte en route
+      ["minh", "h"].forEach(k => { let n = 0; [...C.boites, S].forEach(x => { const d = pour(x, dy) - allonge(x); if (Math.abs(d) <= 0.6 || (x === S && vide)) return; const g = garde_(selecteur(x)), H = Math.max(8, Math.round(h0.get(x) + pour(x, dy) / zoomDe(x))); g.minh = H; if (k === "h" || g.h != null) { g.h = H; delete g.hv; } n++; }); if (n) rendu(); });      // une hauteur minimale du gabarit, atteinte en route
       const suit = o.grandit && o.grandit !== S ? [o.grandit] : []; let n = 0;      // ce qui s'écarte encore (un objet calé au milieu ou en bas de sa section) est remis à sa place
-      [[C.dessous, dy], [[...C.restent.filter(x => x !== o.grandit), ...suit], 0]].forEach(([l, v]) => l.forEach(x => { const d = Math.round(v - bouge(x)); if (!d) return; const g = garde_(selecteur(x)); g.y = Math.round((g.y || 0) + d); if (!g.y) delete g.y; n++; }));
+      [[C.dessous, dy], [[...C.restent.filter(x => x !== o.grandit), ...suit], 0]].forEach(([l, v]) => l.forEach(x => { const d = Math.round(v - bouge(x)); if (!d) return; const g = garde_(selecteur(x)); g.y = Math.round((g.y || 0) + d / zoomDe(x)); if (!g.y) delete g.y; n++; }));
       if (n) rendu();
       const e = apres ? pour(S, dy) - bouge(apres) : 0; if (Math.abs(e) > 0.6) { const g = garde_(selecteur(S)); g.mb = Math.round(Math.max(parseFloat(win.getComputedStyle(S).marginBottom) || 0, parseFloat(win.getComputedStyle(apres).marginTop) || 0) + e); rendu(); }      // une marge du bas que la hauteur fixée retient à l'intérieur
     },

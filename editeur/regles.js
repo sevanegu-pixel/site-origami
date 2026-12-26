@@ -10,7 +10,7 @@
    Dans le code, un repère posé s'appelle « jalon » : « guides » et « repere » ont déjà un sens dans editeur.js. */
 "use strict";
 const CLE_REGLES = "mep-regles", EP_REGLE = 20;
-const GRILLE0 = { d: { on: false, n: 12, e: 20, m: 40, l: 1200 }, m: { on: false, n: 4, e: 12, m: 16, l: 0 } };
+const GRILLE0 = { d: { on: false, n: 12, e: 20, m: 40, l: 1200 }, t: { on: false, n: 8, e: 16, m: 24, l: 0 }, m: { on: false, n: 4, e: 12, m: 16, l: 0 } };
 const RG = (() => {                   // on : règles et repères montrés · verrou : repères qu'on ne peut plus prendre · obj, rep : à quoi les objets s'aimantent
   let r = null;
   try { r = JSON.parse(localStorage.getItem(CLE_REGLES) || "{}"); } catch (e) {}
@@ -98,7 +98,7 @@ function ancreJalon(q, a) {           // un repère vertical se compte depuis le
 function effaceJalons() {             // ceux de cette page, pour cet appareil ; ceux de toutes les pages restent
   const l = listeJalons(cle()), n = l.v.length + l.h.length;
   if (!n) { dit("Cette page n'a pas de repère à elle"); return; }
-  if (!confirm(`Effacer ${n > 1 ? "les " + n + " repères" : "le repère"} de cette page (${appareil === "d" ? "ordinateur" : "téléphone"}) ?`)) return;
+  if (!confirm(`Effacer ${n > 1 ? "les " + n + " repères" : "le repère"} de cette page (${NOMS_APPAREIL[appareil]}) ?`)) return;
   l.v.length = 0; l.h.length = 0; jalonSel = null; gardeRegles(); peint();
 }
 
@@ -262,7 +262,7 @@ function menuRegles(x, y, ici) {      // le menu « Affichage » (bouton 📏, c
 
 /* ---------- le volet de droite ---------- */
 function groupeRegles() {             // le groupe « Règles, repères et grille », quand rien n'est choisi
-  const g = grille(), L = jalons(), ou = appareil === "d" ? "ordinateur" : "téléphone";
+  const g = grille(), L = jalons(), ou = NOMS_APPAREIL[appareil];
   const coche = (k, t, v, aide) => `<div class="rang seul"${aide ? ` title="${esc(aide)}"` : ""}><label><input type="checkbox" data-rg="${k}"${v ? " checked" : ""}> ${t}</label></div>`;
   const ligne = (q, i) => `<div class="rang jl"><label>${q.axe === "v" ? "Vertical" : "Horizontal"}${q.tous ? " ✱" : ""}</label><div class="duo"><input type="number" data-rgj="${i}" value="${Math.round(q.x)}" min="0" title="Sa place, en pixels depuis ${q.axe === "v" ? "le bord gauche" : "le haut"} de la page"><span class="petit">px</span><button data-rgc="${i}" title="Choisir ce repère">◎</button><button data-rgx="${i}" title="Retirer ce repère">✕</button></div></div>`;
   const nb = (k, t, v, plus) => `<div class="rang"><label>${t}</label><div class="duo"><input type="number" data-rgg="${k}" value="${v}" ${plus}><span class="petit">${k === "n" ? "" : "px"}</span></div></div>`;
@@ -277,7 +277,7 @@ function groupeRegles() {             // le groupe « Règles, repères et grill
     <h3>Grille de colonnes <span class="petit">(${ou})</span></h3>
     ${coche("grille", "Montrer la grille <span class=\"petit\">(Maj+G)</span>", g.on)}
     ${nb("n", "Colonnes", g.n, 'min="1" max="24"')}${nb("e", "Écart", g.e, 'min="0"')}${nb("m", "Marges", g.m, 'min="0"')}${nb("l", "Largeur max.", g.l || "", 'min="0" placeholder="toute"')}
-    <div class="rang"><label>Toutes faites</label><div class="segs">${(appareil === "d" ? [["12", "12 col."], ["6", "6"], ["3", "3"], ["2", "2"]] : [["4", "4 col."], ["2", "2"], ["1", "1"]]).map(o => `<button data-rgp="${o[0]}">${o[1]}</button>`).join("")}</div></div>
+    <div class="rang"><label>Toutes faites</label><div class="segs">${(appareil === "d" ? [["12", "12 col."], ["6", "6"], ["3", "3"], ["2", "2"]] : appareil === "t" ? [["8", "8 col."], ["4", "4"], ["3", "3"], ["2", "2"]] : [["4", "4 col."], ["2", "2"], ["1", "1"]]).map(o => `<button data-rgp="${o[0]}">${o[1]}</button>`).join("")}</div></div>
     <p class="petit">La grille vaut pour toutes les pages de cette version du site.</p>
     <h3>Aimantation</h3>
     ${coche("obj", "Aux autres objets", RG.obj, "Bords, milieux et écarts égaux des objets et des zones voisines")}${coche("rep", "Aux repères et à la grille", RG.rep)}
@@ -350,7 +350,7 @@ frame.addEventListener("load", () => {     // où est la souris dans la page : l
   try {
     const d = frame.contentDocument, w = frame.contentWindow;
     d.addEventListener("mousemove", e => { sourisPage = { x: Math.round(e.clientX + w.scrollX), y: Math.round(e.clientY + w.scrollY) }; }, true);
-    d.addEventListener("mouseleave", () => { sourisPage = null; }, true);
+    d.addEventListener("mouseleave", e => { if (e.target === d || e.target === d.documentElement) sourisPage = null; }, true);      // quitter la page, pas un dessin animé qui file sous la souris
   } catch (e) {}
   sigRegles = sigJalons = "?";
 });

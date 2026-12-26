@@ -86,7 +86,7 @@ function ecritIci(e, t) {
     if (verrou(selecteur(t))) { choisit(t, false, true); dit("Ce texte est verrouillé : ⌘L le déverrouille"); return; }
     choisit(t, false, true); texte(t, vise); curseurLa(e); return;
   }
-  const S = dessousDe(e.clientX, e.clientY), fs = appareil === "d" ? 22 : 18;      // un texte neuf, posé dans la section qu'on voit là (jamais dans un menu qui tient à l'écran)
+  const S = dessousDe(e.clientX, e.clientY), fs = appareil === "m" ? 18 : 22;      // un texte neuf, posé dans la section qu'on voit là (jamais dans un menu qui tient à l'écran)
   ajoute("texte", { html: "Texte" }, 320, 34, { ici: { t: fenBoite() || S, x: e.clientX, y: e.clientY - fs * 0.75 }, g: { fs, lh: 1.4 }, c: { color: "#ffffff", font: policeDe("main p,p") } });
   const el = trouve(sel); if (!el) return;
   texteNeuf = { id: ajout().id, html: "Texte" }; texte(el);

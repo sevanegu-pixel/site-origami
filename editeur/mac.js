@@ -142,7 +142,7 @@
     retouche: () => atelierOuvre("retouche", []), montage: () => atelierOuvre("montage", []),
   };
   /* une commande nouvelle, dans les menus du haut de l'écran, sans refabriquer l'appli :
-     atelierCommande({ menu: "Présentation", apres: "telephone", titre: "Tablette", nom: "tablette", touche: "3", avec: "maj alt ctrl" }, () => …) ; { menu, apres } seul : un trait */
+     atelierCommande({ menu: "Présentation", apres: "telephone", titre: "Tablette", nom: "tablette" }, () => …), avec { touche: "3", avec: "maj alt ctrl" } pour un raccourci ; { menu, apres } seul : un trait */
   const nouvelles = [];
   window.atelierCommande = (ligne, fn) => { if (ligne.nom) COMMANDES[ligne.nom] = fn; nouvelles.push(ligne); };
   let emporte = false;                // « Enregistrer sous » vient de réussir : ce qui n'était pas enregistré est parti dans la copie, l'original reste à son dernier enregistrement
@@ -170,7 +170,7 @@
   };
   function etatMenus() {
     if (typeof site === "undefined" || !site) return null;
-    const coches = [appareil === "d" ? "ordinateur" : "telephone", mode !== "edit" ? "naviguer" : outil === "libre" ? "editer" : "outil-" + outil], eteintes = [];
+    const coches = [{ d: "ordinateur", t: "tablette", m: "telephone" }[appareil], mode !== "edit" ? "naviguer" : outil === "libre" ? "editer" : "outil-" + outil], eteintes = [];
     if (!document.body.classList.contains("sans-gauche")) coches.push("calques");
     fenetre.toutes().forEach(n => coches.push(n));
     if (!edite() || !sel) eteintes.push("dupliquer", "supprimer", "rien");

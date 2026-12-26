@@ -28,7 +28,7 @@ function cadreSep(e) {                // le cadre qui entoure les couches d'un s
 const coinGabarit = x => { const k = Object.keys(COINS_GABARIT).find(n => x.classList.contains(n)); return k ? COINS_GABARIT[k] : "hg"; };
 function coinSep(e) {                 // hg, hd, bg ou bd : le coin du gabarit, retourné comme on l'a réglé ici (g.mh, g.mv : les miroirs de la pièce)
   const x = couchesDe(e)[0]; if (!x) return "hg";
-  const o = coinGabarit(x), g = (P.el[selecteur(x)] || {})[appareil] || {};
+  const o = coinGabarit(x), g = geoVu(selecteur(x));
   return ((o[0] === "h") !== !!g.mv ? "h" : "b") + ((o[1] === "g") !== !!g.mh ? "g" : "d");
 }
 function suitPieces(e, px, u) {       // ce que le gabarit dessine avec les couches (un trait le long du biais) prend la hauteur de la plus haute
@@ -80,11 +80,11 @@ function ecritSep(k, v) {
   const hs = xs.map(hautCouche), max = Math.max(...hs);
   if (k === "h") { if (v == null) return; const u = uniteGabarit(e.parentElement); xs.forEach((x, i) => poseHautCouche(x, hs[i] + v - max, u)); suitPieces(e, v, u); }      // toutes les couches montent ou descendent ensemble
   else if (k === "ecart") { if (v == null) return; const u = uniteGabarit(e.parentElement); hs.map((h, i) => [h, i]).sort((a, b) => b[0] - a[0]).forEach((r, j) => poseHautCouche(xs[r[1]], max - j * Math.max(0, v), u)); }      // la plus haute ne bouge pas, les autres se resserrent ou s'écartent
-  else if (k === "coin") {              // changer de coin : chaque pièce est retournée (elle garde la forme que lui donne le gabarit) et, s'il le faut, passe sur l'autre bord ; pareil sur les deux appareils
+  else if (k === "coin") {              // changer de coin : chaque pièce est retournée (elle garde la forme que lui donne le gabarit) et, s'il le faut, passe sur l'autre bord ; pareil sur tous les appareils
     if (!/^[hb][gd]$/.test(v || "")) return;
     piecesDe(e).forEach(x => {
       const it = itemDe(selecteur(x), true), o = coinGabarit(x);
-      ["d", "m"].forEach(q => { const g = it[q] = it[q] || {}; if (v[1] !== o[1]) g.mh = true; else delete g.mh; if (v[0] !== o[0]) g.mv = true; else delete g.mv; });
+      placesDe(it).forEach(q => { const g = it[q] = it[q] || {}; if (v[1] !== o[1]) g.mh = true; else delete g.mh; if (v[0] !== o[0]) g.mv = true; else delete g.mv; });
       if (v[0] !== o[0]) it.c.bordv = v[0]; else delete it.c.bordv;
     });
   }
@@ -144,13 +144,13 @@ function geoSep(large, haut, bas, suit, niveau) {      // la place d'un séparat
   if (bas) { g.accy = "b"; g.pied = 1; }
   return g;
 }
-const sepTendu = s => { const a = ajoutDe(s), g = a && a.type === "separateur" && P.el[s] ? P.el[s][appareil] : null; return !!g && g.acc === "e" && !g.rot; };      // tendu d'un bord à l'autre de sa section, pas tourné
+const sepTendu = s => { const a = ajoutDe(s), g = a && a.type === "separateur" && P.el[s] ? geoVu(s) : null; return !!g && g.acc === "e" && !g.rot; };      // tendu d'un bord à l'autre de sa section, pas tourné
 function sepsDe(S) {                  // les séparateurs d'une section, ceux du site puis ceux qu'on a ajoutés : [{ e, bas }]
   const r = [];
   S.querySelectorAll(".dvg").forEach(x => { if (estGroupeSep(x) && sectionDe(x) === S && cadreSep(x)) r.push({ e: x, bas: coinSep(x)[0] === "b" }); });
   P.aj.forEach(a => {
     if (a.type !== "separateur") return;
-    const s = cleAjout(a), n = trouve(s), g = (P.el[s] || {})[appareil] || {};
+    const s = cleAjout(a), n = trouve(s), g = geoVu(s);
     if (n && trouve(g.ancre || a.dans) === S) r.push({ e: n, bas: a.data.bord === "b" });
   });
   return r;
@@ -230,15 +230,15 @@ function sondeStructure(Z) {          // niveau par niveau : parmi les contenus 
 }
 function regleNiveauSep(s, seul) {    // seul : pour l'écran regardé seulement (la case « Niveau » qu'on vide)
   const a = ajoutDe(s), it = P.el[s], e0 = trouve(s); if (!e0 || !a || a.libre || !it || !doc.elementsFromPoint) return;
-  const hote = () => trouve((it[appareil] || {}).ancre || a.dans), Z0 = hote(); if (!Z0 || Z0 === doc.body) return;
-  const niveau = z => { (seul ? [appareil] : ["d", "m"]).forEach(q => { if (it[q]) it[q].z = z; }); rendu(); };
-  if (Z0.tagName === "MEP-S") { if ((seul ? [appareil] : ["d", "m"]).some(q => it[q] && it[q].z !== 2)) niveau(2); return; }      // dans une section ajoutée, tout le contenu est fait d'objets ajoutés, au-dessus du niveau 2
+  const hote = () => trouve(geoVu(s).ancre || a.dans), Z0 = hote(); if (!Z0 || Z0 === doc.body) return;
+  const places = seul ? [geoDe(s, true)] : placesDe(it).map(q => it[q]).filter(Boolean), niveau = z => { places.forEach(g => { g.z = z; }); rendu(); };
+  if (Z0.tagName === "MEP-S") { if (places.some(g => g.z !== 2)) niveau(2); return; }      // dans une section ajoutée, tout le contenu est fait d'objets ajoutés, au-dessus du niveau 2
   const y0 = win.scrollY, q0 = e0.getBoundingClientRect(), bilan = { vus: [] };
   win.scrollTo({ top: Math.max(0, y0 + q0.top + q0.height / 2 - win.innerHeight / 2), behavior: "instant" });      // l'ordre d'empilement ne se lit qu'à l'écran
   const st = bilan.structure = sondeStructure(Z0), net = NIVEAUX_SEP.find(n => st[n].vus && !st[n].dessous);
   let z = 2, fait = false;
   if (net != null) {
-    if ((it[appareil] || {}).z !== net) niveau(net);
+    if (geoVu(s).z !== net) niveau(net);
     const e = trouve(s), Z = hote(), r = e && Z ? sondeSep(e, Z) : null;
     if (r) bilan.vus.push(Object.assign({ z: net }, r));
     if (!r || !r.peints || r.cache < r.peints * 0.9) { z = net; fait = true; }
@@ -246,7 +246,7 @@ function regleNiveauSep(s, seul) {    // seul : pour l'écran regardé seulement
   if (!fait) {
     let choix = null;
     for (const n of NIVEAUX_SEP) {    // plus le niveau baisse, moins le séparateur couvre de contenu, et plus il est caché
-      if ((it[appareil] || {}).z !== n) niveau(n);
+      if (geoVu(s).z !== n) niveau(n);
       const e = trouve(s), Z = hote(), r = e && Z ? sondeSep(e, Z) : null;
       if (!r || !r.peints) break;     // rien à sonder (séparateur hors de l'écran, tracé vide)
       const note = r.peints - r.cache - 3 * r.couvre;      // ce qu'on en voit, moins trois fois ce qu'il couvre : couvrir un texte est pire que passer derrière un bloc
@@ -256,7 +256,7 @@ function regleNiveauSep(s, seul) {    // seul : pour l'écran regardé seulement
     }
     z = choix ? choix.z : 2;
   }
-  if ((it[appareil] || {}).z !== z) niveau(z);
+  if (geoVu(s).z !== z) niveau(z);
   win.scrollTo({ top: y0, behavior: "instant" });
   return bilan;                       // ce qui a été mesuré (pour les essais)
 }
@@ -270,7 +270,7 @@ function sectionChoisie() {           // la section de ce qui est choisi (rien s
 function autreBordSep(a, it) {        // le même séparateur, sur l'autre bord de sa section (a : l'ajout, it : ses réglages)
   const bas = a.data.bord !== "b";
   if (bas) a.data.bord = "b"; else delete a.data.bord;
-  ["d", "m"].forEach(q => { const g = it[q]; if (!g) return; delete g.y; if (bas) { g.accy = "b"; g.pied = 1; } else { delete g.accy; delete g.pied; } });
+  chaqueGeo(it, g => { delete g.y; if (bas) { g.accy = "b"; g.pied = 1; } else { delete g.accy; delete g.pied; } });
 }
 function couleurVoisine(S, bas) {     // la couleur de fond de la section d'avant (ou d'après) : celle qu'un séparateur prolonge d'habitude
   const pleine = x => { const c = enHex(win.getComputedStyle(x).backgroundColor); return /^#\w{6}$/.test(c) || (/^#\w{8}$/.test(c) && !/00$/.test(c)) ? c : ""; };
@@ -351,9 +351,9 @@ function voirFond() {                 // « Voir » : la bande traverse l'écran
 }
 function tireBande(ev, e) {           // la poignée du bas d'une bande d'image
   const S = bandeDe(e); if (!S) return;
-  const h0 = S.offsetHeight;
+  const h0 = S.offsetHeight, kz = zoom * zoomDe(S);
   geste(ev, (dx, dy, m) => {
-    poseHauteurBande(S, h0 + dy / zoom);
+    poseHauteurBande(S, h0 + dy / kz);
     rendu(); champs();
     const p = sourisScene(m); bulle = { x: p.x, y: p.y, t: Math.round(S.offsetHeight) + " px de haut" };
   });
@@ -417,7 +417,7 @@ const FAITS_SEP = {
     const e = trouve(sel), f = e && ficheSepSite(e); if (!f) return;
     const id = nouvelId(), s = `mep-a[data-id="${id}"]`, vieux = itemDe(sel, true);
     f.a.id = id; P.aj.push(f.a); P.el[s] = f.it;
-    vieux.d.hide = true; vieux.m.hide = true;
+    chaqueGeo(vieux, g => { g.hide = true; });
     suitPartage(s);
     sel = s; sels = [s]; rubVoulue = "contenu"; rendu(); valide(); peint();
     dit("Séparateur libéré : sa forme se choisit à droite. Celui du site est masqué ; l'œil, dans les calques, le fait revenir.", 8000);
