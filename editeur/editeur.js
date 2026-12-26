@@ -28,8 +28,9 @@ let jadis = null;                     // l'enregistrement d'avant qu'on regarde 
 let jalonSel = null, pileJ = [], avenirJ = [];      // le repère posé qui est choisi : { k, axe, i } ; ce qu'étaient les repères avant chaque geste, pour « Annuler » et « Rétablir » (regles.js)
 let jeton = localStorage.getItem(JETON) || "";
 /* Les options de travail : comment l'appli se comporte (rien du site). Gardées sur cet ordinateur (localStorage "mep-options").
-   repli : dans les calques, ce que la sélection a ouvert se referme quand on choisit ailleurs. */
-const OPT = (() => { let o = null; try { o = JSON.parse(localStorage.getItem("mep-options") || "{}"); } catch (e) {} return Object.assign({ repli: 1 }, o && typeof o === "object" ? o : {}); })();
+   Elles se règlent dans la fenêtre « Options » (options.js, qui les décrit) et se lisent là où elles jouent. */
+const OPT_DEPART = { repli: 1, txt: "coins", images: 1, pas: 1, pas10: 10 };
+const OPT = (() => { let o = null; try { o = JSON.parse(localStorage.getItem("mep-options") || "{}"); } catch (e) {} return Object.assign({}, OPT_DEPART, o && typeof o === "object" ? o : {}); })();
 function regleOption(k, v) { OPT[k] = v; try { localStorage.setItem("mep-options", JSON.stringify(OPT)); } catch (e) {} }
 const imports = {};                   // fichiers tout juste importés (mediatheque.js) : leur adresse provisoire, en attendant que l'aperçu en ligne les ait
 const ouvreDlg = () => { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); };
@@ -422,11 +423,12 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
   const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
   const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
-  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel)]);
+  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP()]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
   if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
   autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
+  if (outil === "pousser") peintLigneP();      // la coupure, et l'espace qu'elle ouvre (pousser.js)
   peintGuides();
   if (cadreSel) {
     const u = versScene(Math.min(cadreSel.x0, cadreSel.x1), Math.min(cadreSel.y0, cadreSel.y1)), v = versScene(Math.max(cadreSel.x0, cadreSel.x1), Math.max(cadreSel.y0, cadreSel.y1)), t = document.createElement("div");
@@ -439,6 +441,10 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
   if (p.coupe) {                        // un fond dont on ne voit qu'une part : il se cadre en le glissant, ou dans le volet ; la poignée du bas règle la hauteur de sa bande
     if (bandeDe(e)) poignee("s", 50, 100, "Hauteur de la bande", ev => tireBande(ev, e));
+    return;
+  }
+  if (outil === "pousser" && !fenDe(sel)) {      // une seule poignée : agrandir, et pousser ce qui est dessous
+    if (!FIXES[g.fixe] && !tientEcran(e) && !(a && /^(ligne|separateur)$/.test(a.type))) poignee("s", 50, 100, sectionDe(e) === e ? "Hauteur de la section" : "Agrandir, et pousser ce qui est dessous", ev => tirePousse(ev, e));
     return;
   }
   if (e.tagName === "MEP-S") {          // une section ajoutée : seule sa hauteur se règle à la main ; une fenêtre surgissante : sa hauteur et sa largeur
@@ -534,22 +540,27 @@ const sourisScene = e => { const s = scene.getBoundingClientRect(); return { x: 
 const estTexte = (e, a) => a ? a.type === "texte" : !MEDIA.test(e.tagName) && texteDirect(e);
 const garde = (e, a) => a ? /^(image|film)$/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
 const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
+  if (OPT.pousse && hy > 0 && !hx && !FIXES[geo().fixe] && !tientEcran(el) && !fenDe(sel)) return tirePousse(ev, el);
   const g = geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
-  const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, txt = coin && estTexte(el, a);
+  const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, avant = ["w", "h", "fs", "lh"].map(n => [n, g[n]]), lh0 = parseFloat(win.getComputedStyle(el).lineHeight) / fs0;
+  const grossit = e => estTexte(el, a) && (OPT.txt === "bords" || (OPT.txt !== "non" && !!coin)) !== e.shiftKey;      // les écritures suivent-elles le cadre ? (« Options » ; Maj : l'inverse)
   const fixe = pointDe(p, -hx, -hy), r0 = rectPage(el), pris = sel;
   rebase(pris);
   prepareAimants([el]);
   geste(ev, (dx, dy, e) => {
     let lx = (dx * c - dy * s) / k, ly = (dx * s + dy * c) / k;
+    const txt = grossit(e); avant.forEach(([n, v]) => { if (v == null) delete g[n]; else g[n] = v; });
     guides = [];
     if (!p.ang && !(e.metaKey || e.ctrlKey)) {          // le bord qu'on tire s'aimante aux repères (objet non tourné)
-      const m = aimante({ l: r0.l + (hx < 0 ? lx * p.ech : 0), r: r0.r + (hx > 0 ? lx * p.ech : 0), t: r0.t + (hy < 0 ? ly * p.ech : 0), b: r0.b + (hy > 0 ? ly * p.ech : 0) }, { x: hx < 0 ? ["l"] : hx > 0 ? ["r"] : [], y: txt ? [] : hy < 0 ? ["t"] : hy > 0 ? ["b"] : [] });
+      const m = aimante({ l: r0.l + (hx < 0 ? lx * p.ech : 0), r: r0.r + (hx > 0 ? lx * p.ech : 0), t: r0.t + (hy < 0 ? ly * p.ech : 0), b: r0.b + (hy > 0 ? ly * p.ech : 0) }, { x: hx < 0 ? ["l"] : hx > 0 ? ["r"] : [], y: txt && hx ? [] : hy < 0 ? ["t"] : hy > 0 ? ["b"] : [] });
       lx += m.dx / p.ech; ly += m.dy / p.ech; guides = m.lignes;
     }
     let w = Math.max(8, w0 + hx * lx), h = Math.max(8, h0 + hy * ly);
-    if (txt) { g.w = Math.round(w); g.fs = +(fs0 * w / (w0 || 1)).toFixed(1); }      // comme dans Canva : le coin d'un texte grossit le texte
+    if (txt) {                          // comme dans Canva : le texte grossit avec son cadre, sans se couper autrement
+      const f = hx ? w / (w0 || 1) : h / (h0 || 1); g.w = Math.round(w0 * f); g.fs = +(fs0 * f).toFixed(1); if (g.h != null) g.h = Math.round(h0 * f); if (g.lh == null && lh0) g.lh = +lh0.toFixed(3);      // l'interligne du gabarit, souvent en pixels, grandit avec les lettres
+    }
     else {
-      if (coin && (garde(el, a) !== e.shiftKey)) { if (Math.abs(lx) * ratio >= Math.abs(ly)) h = w * ratio; else w = h / (ratio || 1); }
+      if (coin && ((garde(el, a) && !!OPT.images) !== e.shiftKey)) { if (Math.abs(lx) * ratio >= Math.abs(ly)) h = w * ratio; else w = h / (ratio || 1); }
       if (hx) g.w = Math.round(w);
       if (hy && !hautAuto(a)) g.h = Math.round(h);        // un élément qui prend la hauteur de son contenu ne se règle qu'en largeur
       if (g.hp) { g.h = Math.round(h); g.hl = Math.round(w); }      // sa hauteur suit sa largeur (un séparateur) : elle se note pour la largeur qu'il a maintenant
@@ -899,7 +910,8 @@ function brancheCadre() {
     + CSS_EDITION_SEP                   // les séparateurs se cliquent là où ils sont peints (separateurs.js)
     + CSS_EDITION_LIGNE                 // les lignes, le long de leur tracé (lignes.js)
     + CSS_EDITION_FEN                   // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
-    + CSS_EDITION_OUTILS;               // la souris de chaque outil (outils.js)
+    + CSS_EDITION_OUTILS                // la souris de chaque outil (outils.js)
+    + CSS_EDITION_CADRES;               // l'option « Montrer le cadre de tous les objets » (options.js)
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit"); peintOutils();
   doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
@@ -1029,7 +1041,7 @@ function touche(e) {
   if (cmd && e.key === "ArrowUp") return fait(() => plan(e.shiftKey ? "avant" : "devant"));
   if (cmd && e.key === "ArrowDown") return fait(() => plan(e.shiftKey ? "arriere" : "derriere"));
   if (cmd) return;
-  const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
+  const pas = (e.shiftKey ? OPT.pas10 : OPT.pas) || 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
   if (f) fait(() => {
     cibles().forEach(s => {
       const droit = sepTendu(s) || estSepSite(trouve(s)); if (droit && !f[1]) return;      // un séparateur va d'un bord à l'autre : les flèches ne le poussent que vers le haut ou le bas

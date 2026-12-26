@@ -1527,8 +1527,8 @@ range();
   const glisse58 = async (sur, a, b, plus) => { appli58("mousedown", a[0], a[1], sur, plus); if (b) { appli58("mousemove", (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, null, plus); appli58("mousemove", b[0], b[1], null, plus); } appli58("mouseup", (b || a)[0], (b || a)[1], null, plus); await dort58(60); };
   const points58 = () => [...document.querySelectorAll("#calque .point:not(.futur)")];
   try {
-    const lettres58 = ["t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
-    verifie(lettres58 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres58 + ")");
+    const lettres58 = ["p", "t", "c", "h", "n", "v"].map(k => { touche58(k); return enMain58(); }).join();
+    verifie(lettres58 === "pousser,texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 6, "la barre d'outils et ses lettres (" + lettres58 + ")");
     const image58 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image58, "center"); await dort58(120);
     touche58("c"); const r58 = image58.getBoundingClientRect(), x58 = r58.left + r58.width / 2, y58 = r58.top + r58.height / 2, sur58 = doc.elementFromPoint(x58, y58); souris("mousedown", x58, y58, sur58, { detail: 1 }); souris("mouseup", x58, y58, sur58, { detail: 1 }); await dort58(80);
     verifie(!!sel && points58().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P58, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points58().length, outil, sel, refusForme()].join(" ; ") + ")");
@@ -1552,6 +1552,32 @@ range();
     verifie(P.aj.length <= nb58 + 1, "un texte neuf laissé tel quel ne reste pas");
   } finally { outilTenu = null; prendOutil("edit"); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P58 && outil === "libre", "barre d'outils : tout annulé, la page est comme avant");
+}
+// 59. « Pousser » (dans le vide, par un objet, la section seule, en remontant, Échap) et « Options » (écritures et cadre, cadres montrés)
+{
+  choisit(null); range(); const P59 = JSON.stringify(P), n59 = pile.length, opt59 = Object.assign({}, OPT), haut59 = e => rectPage(e).t, avant59 = () => { while (pile.length > n59) recule(pile, avenir); };
+  const H59 = [...doc.querySelectorAll("main p")].find(e => { const p = e.previousElementSibling, S = sectionDe(e); return texteDirect(e) && p && texteDirect(p) && win.getComputedStyle(p).position === "static" && S && S.nextElementSibling && e.offsetHeight > 20 && !e.closest("mep-a"); });
+  const s59 = selecteur(H59), S59 = sectionDe(H59), t59 = () => trouve(s59), apres59 = S59.nextElementSibling, bas59 = () => rectPage(S59).b, mesure59 = () => [haut59(t59()), haut59(t59().previousElementSibling), bas59(), haut59(apres59)].map(v => Math.round(v * 10) / 10);
+  const tire59 = (y, dy, plus) => { const x = rectPage(t59()).l + 20, e = doc.elementFromPoint(x, y - win.scrollY); souris("mousemove", x, y - win.scrollY, e); souris("mousedown", x, y - win.scrollY, e); souris("mousemove", x, y - win.scrollY + dy / 2, e, plus); souris("mousemove", x, y - win.scrollY + dy, e, plus); };
+  const lache59 = () => souris("mouseup", 10, 10, doc.body), pres59 = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1.2);
+  try {
+    win.scrollTo({ top: Math.max(0, haut59(H59) - 300), behavior: "instant" }); prendOutil("pousser"); const A59 = mesure59();
+    tire59(A59[0] + 8, 60); lache59(); const B59 = mesure59();
+    verifie(pres59(B59, [A59[0] + 60, A59[1], A59[2] + 60, A59[3] + 60]), "« Pousser » : pris par un texte, il descend avec tout ce qui est dessous, la section s'allonge (" + A59 + " ; " + B59 + ")");
+    tire59(B59[0] + 8, -400); const libre59 = poussee.K.libre, dy59 = poussee.dy; lache59(); const C59 = mesure59();
+    verifie(dy59 === -libre59 && libre59 > 0 && libre59 < 400 && Math.abs(C59[0] - B59[0] + libre59) < 1.2 && Math.abs(C59[1] - A59[1]) < 1.2, "en remontant, il s'arrête sous ce qui est au-dessus (" + libre59 + " px ; " + C59 + ")"); avant59();
+    tire59(A59[0] + 8, 80); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); lache59();
+    verifie(pres59(mesure59(), A59) && pile.length === n59 && outil === "pousser", "Échap pendant le geste : tout revient");
+    win.scrollTo({ top: Math.max(0, A59[2] - 400), behavior: "instant" }); tire59(A59[2] - 3, 50); lache59(); const D59 = mesure59();
+    verifie(pres59(D59, [A59[0], A59[1], A59[2] + 50, A59[3] + 50]), "près du bas : la section s'étire, son contenu ne bouge pas (" + D59 + ")"); avant59(); prendOutil("edit");
+    await Options.ouvre(); const F59 = window.ATELIER_FENETRE.ouverte("options"), clic59 = q => F59.querySelector(q).click();
+    const taille59 = (cl, dx, dy, plus) => { win.scrollTo({ top: Math.max(0, haut59(t59()) - 300), behavior: "instant" }); choisit(t59()); calqueAJour(); const h = document.querySelector("#calque .poignee." + cl), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, c, X, Y) => c.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); const f = parseFloat(win.getComputedStyle(t59()).fontSize); avant59(); return f; };
+    const f59 = parseFloat(win.getComputedStyle(t59()).fontSize), un59 = [taille59("se", 40, 10), taille59("e", 40, 0), taille59("e", 40, 0, { shiftKey: true })]; clic59('[data-oc="txt"][data-v="bords"]'); const deux59 = taille59("e", 40, 0); clic59('[data-oc="txt"][data-v="non"]'); const trois59 = taille59("se", 40, 10);
+    verifie(un59[0] > f59 && un59[1] === f59 && un59[2] > f59 && deux59 > f59 && trois59 === f59, "« Options » : les écritures grandissent par les coins, par tous les bords, ou jamais (" + [f59, un59, deux59, trois59] + ")");
+    clic59('[data-ob="cadres"]'); verifie(win.getComputedStyle(t59()).outlineStyle === "dashed", "« Options » : les cadres de tous les objets se montrent"); clic59("[data-od]");
+    verifie(OPT.txt === "coins" && !OPT.cadres && win.getComputedStyle(t59()).outlineStyle !== "dashed", "« Remettre comme au départ »");
+  } finally { window.ATELIER_FENETRE.ferme("options"); Object.keys(OPT).forEach(k => regleOption(k, opt59[k])); montreCadres(); prendOutil("edit"); avant59(); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P59 && outil === "libre", "« Pousser » et « Options » : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
