@@ -156,7 +156,7 @@ function passeSurvol(on, pourquoi) {  // on : vrai pour le mode Survol ; pourquo
   if (typeof peint === "function") peint();
 }
 const quitteSurvol = quoi => { if (enSurvol) passeSurvol(false, `Retour en « Normal » : ${quoi} change la version normale`); };      // un geste qui déplace, étire ou découpe
-function epingle(s) {                 // « Son survol à lui » : l'objet choisi devient le déclencheur épinglé
+function epingleSurvol(s) {              // « Son survol à lui » : l'objet choisi devient le déclencheur épinglé
   if (!enSurvol || !s) return;
   svPin = s; survolMontre = null; suitSurvol(); peint();
 }
@@ -172,7 +172,7 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   const tete = panneau.querySelector(".entete");
   const tq = estTouche(sel), pin = tq ? esc(nomPar(svPin)) : "", tsv = tq ? (((P.el[svPin] || {}).c || {}).sv || {}) : {};
   if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau${tq ? " sv-autre" : ""}"><b>${tq ? `Survol de « ${pin} »` : "Survol"}</b><span${tq ? ' class="sv-par"' : ""}>${tq ? `Ce que devient cet objet quand la souris passe sur « ${pin} ». Un point : différent du normal.` : "Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal."}</span>${!tq && !estRevele(sel) && sel === svPin ? `<span class="petit sv-aide">Clique un autre objet pour régler ce qu'il devient au survol de celui-ci.</span>` : ""}<div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button>${tq ? `<button data-sv="lui" title="Régler plutôt ce qui change quand la souris passe sur cet objet lui-même">Son survol à lui</button>` : ""}</div>${estRevele(sel) ? casesApparition() : tq ? casesPassage("svx", tsv) : casesPassage()}</div>`);      // le temps du passage (ou de l'apparition) : les mêmes cases que dans « Animation »
-  const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); const l = b.querySelector('[data-sv="lui"]'); if (l) l.onclick = () => epingle(sel); }
+  const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); const l = b.querySelector('[data-sv="lui"]'); if (l) l.onclick = () => epingleSurvol(sel); }
   if (tq) { const g = panneau.querySelector('.grp[data-g="survol"]'); if (g) g.remove(); }      // « Au survol de la souris » : son survol à lui, pas celui de l'épinglé
   panneau.querySelectorAll("[data-act=passeSurvol]").forEach(x => x.closest(".outils").remove());
   if (estRevele(sel)) {      // un objet qui n'apparaît qu'au survol : rien n'est grisé, tout le volet le règle tel qu'il apparaît ; la durée et l'allure sont celles de son apparition
