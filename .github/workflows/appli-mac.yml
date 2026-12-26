@@ -1,7 +1,8 @@
 name: Appli Mac
-# Fabrique « Origami Atelier.app » (dossier appli-mac/) et l'essaie avec l'éditeur de ce commit (appli-mac/essai.js).
-# Le résultat de l'essai est écrit en annotation de la fabrication. Si les sources de l'appli elle-même ont changé
-# (ou si on lance la fabrication à la main), l'appli est rangée en zip et en image disque dans un brouillon de version.
+# Fabrique « Origami Atelier.app » (dossier appli-mac/) et l'essaie avec l'éditeur de ce commit : ce que l'appli fait de plus (essai-mac*.js),
+# puis l'éditeur (essai.js), deux fois : avec les fichiers de l'ordinateur, et comme en ligne.
+# Le résultat des essais (ou les erreurs du compilateur) est écrit en annotation de la fabrication. Sur main, si les sources de l'appli
+# elle-même ont changé (ou si on lance la fabrication à la main), l'appli est rangée en zip et en image disque dans un brouillon de version.
 on:
   push:
     paths: ['appli-mac/**', '.github/workflows/appli-mac.yml']
@@ -13,7 +14,7 @@ jobs:
     # Un Mac Intel de GitHub : le 25.12.2026, les Mac Apple Silicon (macos-latest) n'étaient pas disponibles (trois fabrications annulées
     # faute de machine). L'appli est fabriquée pour les deux familles de Mac de toute façon (voir fabrique.sh), et l'essai porte sur WebKit.
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,46 +30,70 @@ jobs:
           APPLI=oui
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$AVANT" ] && [ "$AVANT" != "0000000000000000000000000000000000000000" ]; then
             if FICHIERS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$AVANT...$GITHUB_SHA" --jq '.files[].filename'); then
-              echo "$FICHIERS" | grep -Eq '^appli-mac/(Atelier\.swift|Info\.plist|fabrique\.sh|icone-1024\.png)$' || APPLI=non
+              echo "$FICHIERS" | grep -Eq '^appli-mac/([A-Za-z]+\.swift|Info\.plist|fabrique\.sh|icone-1024\.png)$' || APPLI=non
             fi
           fi
+          [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF" = "refs/heads/main" ] || APPLI=non      # sur une branche : la fabriquer et l'essayer, sans la ranger
           echo "appli=$APPLI" >> "$GITHUB_OUTPUT"
-          echo "Sources de l'appli changées : $APPLI"
+          echo "Appli à ranger : $APPLI"
       - name: Fabriquer l'appli
+        id: fabrique
         shell: bash
         run: |
           set -o pipefail
           sw_vers | tee "$RUNNER_TEMP/fabrique.log"
           swiftc --version 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
-          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
+          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log" || {
+            ERREURS=$(grep -E "error:|fatal|ld: " "$RUNNER_TEMP/fabrique.log" | sed 's#^.*/appli-mac/##' | sort -u | head -n 80 | cut -c1-420 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=fabrique::${ERREURS:-la fabrication a échoué sans dire pourquoi}"
+            exit 1
+          }
+          { grep -E "warning:" "$RUNNER_TEMP/fabrique.log" || true; } | sed 's#^.*/appli-mac/##' | sort -u | head -n 40 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0} END {if (NR) print ""}' | sed 's/^/::notice title=avertissements::/'
           lipo -info "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" | tee -a "$RUNNER_TEMP/fabrique.log"
-      - name: Essayer l'appli avec l'éditeur de ce commit
+      - name: Fabriquer le site à copier
         shell: bash
         run: |
-          set -o pipefail
           python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
-          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
-          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
-            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
-      # Le même essai avec l'éditeur en ligne, à la vraie adresse de l'appli. Pour information :
-      # il ne peut réussir qu'une fois cet éditeur publié sur main.
-      - name: Essayer l'appli avec l'éditeur en ligne
+          { echo "APPLI=$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier"
+            echo "ATELIER_SOURCE=file://$RUNNER_TEMP/site/apercu/"
+            echo "ATELIER_APPUI=$RUNNER_TEMP/appui"
+            echo "ATELIER_SITES=$RUNNER_TEMP/Origami Atelier"; } >> "$GITHUB_ENV"
+      # Première ouverture, puis tout ce que l'appli fait de plus que l'éditeur en ligne : fichiers du dossier, fenêtres, menus, historique, autres sites.
+      - name: Essayer l'appli
+        shell: bash
+        run: |
+          E="$PWD/appli-mac"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-mac.png" ATELIER_ESSAI_JS="$E/essai-mac.js:$E/essai-mac-2.js:$E/essai-mac-3.js:$E/essai-mac-4.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-mac.log"
+      - name: Essayer l'éditeur, dans l'ordinateur
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai.log"
+      - name: Essayer l'éditeur, comme en ligne
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          ATELIER_ESSAI_WEB=1 ATELIER_ESSAI="$RUNNER_TEMP/essai-web.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-web.log"
+      # La toute première ouverture, comme chez Sévane : l'appli copie tout depuis le site en ligne, puis s'ouvre. Pour information :
+      # cela ne peut réussir qu'une fois cet éditeur publié sur main.
+      - name: Essayer la première ouverture depuis le site en ligne
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
-          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
-            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai-en-ligne.log"
+          unset ATELIER_SOURCE
+          export ATELIER_APPUI="$RUNNER_TEMP/appui-en-ligne" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier en ligne"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-ouverture.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-en-ligne.log"
       - name: Résultat des essais, en annotations
         if: always()
         shell: bash
         run: |
-          for f in essai essai-en-ligne; do
+          for f in essai-mac essai essai-web essai-en-ligne; do
             [ -f "$RUNNER_TEMP/$f.log" ] || continue
-            { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 2 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
+            { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 4 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
               case "$ligne" in
                 *réussi*) echo "::notice title=$f::$ligne" ;;
-                *) if [ "$f" = "essai" ]; then echo "::error title=$f::$ligne"; else echo "::warning title=$f::$ligne"; fi ;;
+                *) if [ "$f" = "essai-en-ligne" ]; then echo "::warning title=$f::$ligne"; else echo "::error title=$f::$ligne"; fi ;;
               esac
             done
           done
@@ -92,6 +117,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           FICHIERS=""
-          for f in Origami-Atelier.dmg Origami-Atelier.zip essai.png essai.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
           gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS

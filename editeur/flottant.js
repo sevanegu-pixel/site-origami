@@ -7,7 +7,8 @@
    Ici, la fenêtre est un panneau flottant de la page : on le déplace par sa barre, on le redimensionne par son coin, il garde sa place
    et sa taille d'une fois à l'autre (localStorage "mep-fenetres"). Les touches frappées dedans y restent : les raccourcis de l'éditeur
    (Suppr, flèches, ⌘Z…) ne touchent pas à la page pendant qu'on travaille dans une fenêtre. L'appli Mac remplace cette fonction par de
-   vraies fenêtres, sans rien changer pour ceux qui s'en servent : un script qui a déjà posé window.ATELIER_FENETRE garde la sienne. */
+   vraies fenêtres (mac.js), qui mettent un instant à naître : elle rend alors une promesse de la racine, et tout le monde l'attend (await).
+   Un script qui a déjà posé window.ATELIER_FENETRE garde la sienne. */
 "use strict";
 (() => {
   const CLE = "mep-fenetres", ouvertes = {}, pile = [];      // pile : les fenêtres ouvertes, de la plus en arrière à celle de devant
@@ -65,10 +66,11 @@
     ["keydown", "keyup"].forEach(n => F.addEventListener(n, ev => ev.stopPropagation()));
     return racineDe(F);
   }
+  const ouverte = nom => { const F = ouvertes[nom]; return F && F.isConnected ? racineDe(F) : null; };
   addEventListener("resize", () => pile.forEach(F => { if (F.isConnected) cale(F); }));
   if (!window.ATELIER_FENETRE) {
     window.ATELIER_FENETRE = ouvre;
     window.ATELIER_FENETRE.ferme = ferme;
-    window.ATELIER_FENETRE.ouverte = nom => { const F = ouvertes[nom]; return F && F.isConnected ? racineDe(F) : null; };
-  }
+    window.ATELIER_FENETRE.ouverte = ouverte;
+  } else if (window.ATELIER_FENETRE.enPage) window.ATELIER_FENETRE.enPage({ ouvre, ferme, ouverte });      // l'appli Mac (mac.js) garde dans la page ce qui règle l'objet choisi
 })();

@@ -1,0 +1,8 @@
+{
+ "nom": "Pyodide",
+ "version": "314.0.8",
+ "paquet": "pyodide-314.0.8.tgz",
+ "sha256": "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb",
+ "source": "https://registry.npmjs.org/pyodide/-/pyodide-314.0.8.tgz",
+ "garde": ["README.md", "package.json", "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"]
+}
