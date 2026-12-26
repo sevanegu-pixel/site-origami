@@ -1722,6 +1722,27 @@ range();
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n62) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P62, "séparateur : tout annulé, la page est comme avant");
 }
+// 75. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
+{
+  choisit(null); const P75 = JSON.stringify(P), n75 = pile.length, y75 = win.scrollY, dort75 = ms => new Promise(f => setTimeout(f, ms));
+  const im75 = [...doc.images].map(i => i.currentSrc || i.src).find(x => /\.(webp|jpe?g|png)/i.test(x));
+  try {
+    ajouteSection({ d: { h: 900 }, m: { h: 700 }, c: { bgi: im75, deg: { t: "droit", a: 180, c1: "#000000", c2: "#221166" } } }); const S75 = sel; ajouteSection({ d: { h: 1400 }, m: { h: 1400 }, c: {} }); const T75 = sel;
+    choisit(trouve(S75)); peint();
+    const case75 = panneau.querySelector('input[type="number"][data-k="c.bgz"]'); case75.value = "150"; case75.dispatchEvent(new Event("input", { bubbles: true })); case75.dispatchEvent(new Event("change", { bubbles: true }));
+    for (let i = 0; i < 40 && !lire("c.bgn"); i++) await dort75(100);
+    verifie(lire("c.bgz") === 150 && lire("c.bgn.w") > 0 && /calc|max/.test(win.getComputedStyle(trouve(S75)).backgroundSize), "image de fond d'une section : « Zoom » (" + win.getComputedStyle(trouve(S75)).backgroundSize + ")");
+    const liste75 = panneau.querySelector('select[data-k="c.bga"]'); liste75.value = "fixed"; liste75.dispatchEvent(new Event("change", { bubbles: true })); await dort75(100);
+    choisit(trouve(T75)); ajoute("forme", { forme: "rect" }, 500, 700, { c: { bgi: im75, bga: "fixed" } }); const R75 = sel; choisit(null);
+    const haut75 = trouve(S75).getBoundingClientRect().top + win.scrollY, tenue75 = s => { const r = trouve(s).querySelector(":scope>mep-b>i").getBoundingClientRect(); return Math.abs(r.left) < 1 && Math.abs(r.top) < 1 && Math.abs(r.width - doc.documentElement.clientWidth) < 1 && Math.abs(r.height - win.innerHeight) < 2; };
+    const suite75 = []; for (const v of [0, 130, 260, 900]) { win.scrollTo({ top: haut75 + v, behavior: "instant" }); await dort75(120); suite75.push([Math.round(win.scrollY - haut75), tenue75(S75), tenue75(R75)]); }
+    verifie(suite75.every(x => x[1]) && suite75[1][0] > suite75[0][0], "« Reste en place » : l'image tient à l'écran pendant que la page défile (" + JSON.stringify(suite75) + ")");
+    verifie(suite75.every(x => x[2]), "« Reste en place » dans un rectangle déplacé");
+    choisit(trouve(S75)); const l75 = panneau.querySelector('select[data-k="c.bga"]'); l75.value = ""; l75.dispatchEvent(new Event("change", { bubbles: true })); await dort75(50);
+    verifie(!trouve(S75).querySelector("mep-b") && !trouve(S75).hasAttribute("data-mepb"), "« Suit la page » : le calque s'en va");
+  } finally { choisit(null); while (pile.length > n75) recule(pile, avenir); choisit(null); win.scrollTo({ top: y75, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P75 && !doc.querySelector("mep-b"), "image de fond : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

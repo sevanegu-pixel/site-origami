@@ -349,6 +349,23 @@ function voirFond() {                 // « Voir » : la bande traverse l'écran
   };
   requestAnimationFrame(pas);
 }
+function voirFondFixe() {             // « Voir » pour une image de fond qui reste en place : la page défile sous nos yeux puis revient, même si elle est trop courte pour défiler
+  const e = trouve(sel); if (!e) return;
+  if (voirFondFixe.fin) voirFondFixe.fin();
+  const w = win, R = doc.documentElement, r = e.getBoundingClientRect(), y0 = w.scrollY, haut = r.top + y0, avant = R.style.minHeight, debut = performance.now(), pour = sel;
+  const de = Math.max(0, Math.min(y0, haut)), a = haut + r.height * 0.8, va = y => w.scrollTo({ left: w.scrollX, top: y, behavior: "instant" });
+  R.style.minHeight = Math.ceil(a + w.innerHeight) + "px";
+  let fini = false;
+  const fin = voirFondFixe.fin = () => { if (fini) return; fini = true; voirFondFixe.fin = null; va(y0); R.style.minHeight = avant; };
+  const pas = t => {
+    if (fini) return;
+    const p = (t - debut) / 3600;
+    if (p >= 1 || mode !== "edit" || win !== w || sel !== pour) return fin();
+    va(de + (a - de) * (0.5 - 0.5 * Math.cos(2 * Math.PI * Math.max(0, p))));      // aller, puis retour
+    requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
+}
 function tireBande(ev, e) {           // la poignée du bas d'une bande d'image
   const S = bandeDe(e); if (!S) return;
   const h0 = S.offsetHeight, kz = zoom * zoomDe(S);
@@ -407,7 +424,7 @@ function groupeSepSite(e, ou) {       // un séparateur du site (toutes ses couc
     <p class="petit">${tout && n > 1 ? `Ce séparateur est fait de ${n} couches de plus en plus légères : elles se règlent ensemble ici, ou une à une depuis les calques.` : tout ? "Un séparateur du site : un biais posé dans un coin de sa section." : "Une des couches d'un séparateur du site."} Sa hauteur se règle à part pour ${ou === "ordinateur" ? "le téléphone" : "l'ordinateur"}.</p>`, true);
 }
 const FAITS_SEP = {
-  fondVoir: voirFond,
+  fondVoir: voirFond, fondFixeVoir: voirFondFixe,
   fondSansEffet: () => { const e = trouve(sel); if (!e) return; regleFond(e, { ef: null }); rendu(); valide(); peint(); },
   sepPlus: ev => { const e = trouve(sel); if (e) ajouteSeparateur("angle", { bord: ev.currentTarget.dataset.v, hote: sectionDe(e) }); },
   sepBord: ev => { const a = ajout(); if (!a || (a.data.bord === "b") === (ev.currentTarget.dataset.v === "b")) return; autreBordSep(a, item(true)); rendu(); regleNiveauSep(sel); valide(); peint(); },      // autre bord, autre voisinage : le niveau se choisit de nouveau

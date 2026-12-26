@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.bga|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -118,6 +118,22 @@ function jeuCadrage() {               // une image qui remplit son cadre ne peut
   }
   p.textContent = t; p.hidden = !t;
 }
+function mesureFonds() {              // les dimensions des images de fond zoomées : la feuille de style en a besoin (tailleZoomee, moteur.js)
+  for (const s in P.el) [P.el[s].c, (P.el[s].c || {}).sv].forEach(c => {
+    if (!c || !c.bgi || !c.bgz) { if (c) delete c.bgn; return; }
+    const src = c.bgi, pour = win; if ((c.bgn && c.bgn.s === src) || mesureFonds.va[src]) return;
+    const fait = (w, h) => {
+      if (!w || !h) return;      // image introuvable ou sans dimensions : elle garde sa taille, on ne la redemande pas
+      delete mesureFonds.va[src]; if (win !== pour) return;
+      for (const k in P.el) [P.el[k].c, (P.el[k].c || {}).sv].forEach(x => { if (x && x.bgz && x.bgi === src) x.bgn = { s: src, w, h }; });      // l'annulation a pu remplacer les réglages entre-temps : on les relit
+      rendu();
+    };
+    const i = new win.Image(); mesureFonds.va[src] = 1;
+    i.onload = () => fait(i.naturalWidth, i.naturalHeight); i.onerror = () => fait(0, 0); i.src = src;
+  });
+}
+mesureFonds.va = {};
+const aideFondFixe = () => `<div class="outils">${bouton("fondFixeVoir", "▶ Voir")}</div><p class="petit">L'image tient à l'écran et la section glisse dessus, comme une fenêtre. Elle remplit donc tout l'écran, pas seulement la section : « Zoom » et « Cadrage » la règlent.${doc.documentElement.scrollHeight <= win.innerHeight + 1 ? " <b>Ici, la page tient tout entière dans le cadre : rien ne défile, donc rien ne se voit encore. Ajouter une section dessous, ou cliquer sur « Voir ».</b>" : ""}</p>`;
 const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit l'image dans son cadre, autour du point de cadrage. Les cases « Cadrage » la promènent ensuite dans les deux sens" }) + `<p class="petit" data-jeu hidden></p>`;
 /* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
    réunis là où on les cherche. Une forme choisie ici vaut pour tous les appareils. */
@@ -369,9 +385,10 @@ function peint() {
     ${sepa ? "" : blocDegrade(c)}
     ${sous("Image de fond")}<div class="outils">${bouton("bgphoto", c.bgi ? "Changer l'image…" : "Choisir une image…")}${c.bgi ? bouton("bgretire", "Retirer") + atelierBoutons("c.bgi") : ""}</div>
     ${c.bgi ? `${choix("Taille", "c.bgs", [["", "Remplir (rogne)"], ["contain", "Entière"], ["auto", "Taille réelle"], ["taille", "Largeur choisie"]])}${c.bgs === "taille" ? num("Largeur", "c.bgsv", { min: 5, max: 300, u: "%" }) : ""}
+      ${c.bgs === "taille" ? "" : num("Zoom", "c.bgz", { min: 20, max: 400, pas: 5, u: "%", ph: 100, aide: "Grossit ou réduit l'image autour du point de cadrage. En dessous de 100 %, elle peut ne plus couvrir tout le fond : la couleur ou le dégradé paraît autour" })}
       ${num("Cadrage ↔", "c.bgx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.bgy", { min: 0, max: 100, u: "%" })}
       ${choix("Répétition", "c.bgr", [["", "Une seule fois"], ["repeat", "En mosaïque"], ["repeat-x", "En frise horizontale"], ["repeat-y", "En frise verticale"]])}
-      ${choix("Au défilement", "c.bga", [["", "Suit la page"], ["fixed", "Reste fixe (la page glisse dessus)"]])}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
+      ${choix("Quand la page défile", "c.bga", [["", "Suit la page"], ["fixed", "Reste en place"]])}${c.bga === "fixed" ? aideFondFixe() : ""}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
     ${groupeTextures(c, O)}
     ${sepa ? "" : coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme");
   h += groupe("bordure", "Bordure", `${num("Épaisseur", "c.bd.e", { min: 0, max: 40, u: "px" })}${choix("Trait", "c.bd.s", [["", "Plein"], ["dashed", "Tirets"], ["dotted", "Points"], ["double", "Double"], ["groove", "En creux"], ["ridge", "En relief"]])}${couleur("Couleur", "c.bd.c")}
@@ -427,7 +444,7 @@ function peint() {
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const COURBES_SURVOL = [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]];
-const DEPART = { "c.zoom": 100, "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
+const DEPART = { "c.zoom": 100, "g.sc": 1, "c.op": 1, "c.posx": 50, "c.posy": 50, "c.bgx": 50, "c.bgy": 50, "c.bgz": 100, "c.fil.lum": 100, "c.fil.con": 100, "c.fil.sat": 100, "c.sv.sc": 1, "c.sv.lum": 100, "c.sv.op": 1, "c.deg.a": 180, "c.deg.x": 50, "c.deg.y": 50, "c.deg.p3": 100, "c.sv.duree": 200, "a.vides": 1.4, "g.lh": 1.4 };
 function departCase(i) {              // i : une case à chiffre du volet, ou son curseur
   const c = i.type === "range" ? i.nextElementSibling : i;
   if (c && c.dataset && c.dataset.or != null && !isNaN(+c.dataset.or)) return +c.dataset.or;      // la valeur que le gabarit donne à cet élément (origine.js)
@@ -546,7 +563,7 @@ function branchePanneau() {
     point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
     photo: () => choisirPhoto(src => changeMedia(src)), video: () => choisirVideo(src => changeMedia(src)),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
-    bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
+    bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgz", "bgn", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(DEGRADE_FOND),
     degrade: () => { const c1 = estSep(trouve(sel)) && couleurSep() || "#9781ff", d = accentsTheme({ c1, c2: /^(#ed11ff|var\(--mep-c5\b.*)$/i.test(c1) ? "#9781ff" : "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(DEGRADE_FOND); },
     degretire: () => { sels.forEach(s => { const it = P.el[s], c = it && it.c && (svRegle(s) ? it.c.sv : it.c); if (c) delete c.deg; if (svRegle(s) && it && it.c && it.c.sv && !plein(it.c.sv)) delete it.c.sv; }); rendu(); valide(); peint(); },
