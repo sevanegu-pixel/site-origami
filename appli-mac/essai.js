@@ -1525,6 +1525,28 @@ range();
   } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
 }
+// 70. Un réglage en pixels va plus loin que son curseur : l'arrondi des coins au-delà de 200 px.
+{
+  const n70 = pile.length, P70 = JSON.stringify(P), curseur70 = k => panneau.querySelector(`input[type=range][data-k="${k}"]`), case70 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
+  const met70 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    NOUVEAUX.bouton(); ecrire("g.w", 1200); ecrire("g.h", 1000); rendu(); peint();
+    met70(curseur70("c.rayon"), 200);
+    verifie(+curseur70("c.rayon").max === 300, "arrondi : lâché au bout, le curseur s'allonge (" + curseur70("c.rayon").max + ")");
+    met70(curseur70("c.rayon"), 300);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "300px" && +case70("c.rayon").value === 300, "arrondi de 300 px au curseur");
+    met70(case70("c.rayon"), 480);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "480px" && +curseur70("c.rayon").value === 480, "arrondi de 480 px tapé dans la case, le curseur suit");
+    peint();
+    verifie(+curseur70("c.rayon").value === 480 && +curseur70("c.rayon").max > 480, "le volet redessiné garde la valeur");
+    met70(case70("c.rayon"), "");
+    verifie(+curseur70("c.rayon").max === 200, "case vidée : le curseur reprend sa longueur");
+    met70(case70("c.rayons.0"), 700);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "700px", "un coin seul, à 700 px");
+    verifie(+curseur70("c.op").max === 1 && !curseur70("c.op").dataset.etend, "l'opacité garde ses bornes");
+  } finally { choisit(null); while (pile.length > n70) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P70, "curseurs : tout annulé, la page est comme avant");
+}
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
   choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente

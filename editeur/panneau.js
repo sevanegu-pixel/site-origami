@@ -78,7 +78,14 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
 function rang(label, corps, aide) { return `<div class="rang"${aide ? ` title="${esc(aide)}"` : ""}><label>${label}</label><div class="duo">${corps}</div></div>`; }
 const RE = ' data-re="1"';             // une case dont le changement fait apparaître ou disparaître d'autres cases : le volet se redessine
 const AIDE_CASE = ' title="Glisser vers le haut ou le bas : la valeur monte ou descend (⇧ : plus vite, ⌥ : plus finement). Double-clic : valeur de départ."';
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+/* Un curseur en pixels n'est qu'un point de départ (data-etend) : la case accepte plus, et le curseur s'allonge dès que la valeur arrive au bout.
+   Les pourcentages, les angles, les durées gardent leurs bornes. */
+function etendCurseur(i, v) {          // i : le curseur ; v : la valeur du réglage
+  if (!i.dataset.etend) return;
+  const [a, b] = i.dataset.etend.split(",").map(Number), plus = x => { const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.ceil(x * 1.5 / p) * p; };
+  i.max = v >= b ? plus(v) : b; if (a < 0) i.min = v <= a ? -plus(-v) : a;
+}
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
@@ -430,7 +437,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     if (i.tagName === "BUTTON") i.classList.toggle("on", v != null && String(v) === i.dataset.v);
     else if (i.type === "checkbox") i.checked = i.dataset.faux ? (v == null && i.dataset.or != null ? i.dataset.or === "1" : v !== false) : !!v;
     else if (i.type === "color") i.value = hexCouleur(v) || (i.dataset.or || "").slice(0, 7) || "#9781ff";
-    else if (i.type === "range") i.value = v == null ? departCase(i) : v;
+    else if (i.type === "range") { const x = v == null ? departCase(i) : v; etendCurseur(i, x); i.value = x; }
     else if (i.type === "number" && typeof v === "number" && v % 1 && !(+i.step < 1)) i.value = +v.toFixed(Math.abs(v) >= 100 ? 0 : 1);      // une valeur posée à la souris garde sa finesse ; la case, étroite, en montre l'essentiel
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
@@ -465,8 +472,9 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") j.value = i.value === "" && j.type === "range" ? departCase(j) : i.value; }); };
+    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") { const x = i.value === "" && j.type === "range" ? departCase(j) : i.value; if (j.type === "range") etendCurseur(j, +x); j.value = x; } }); };
     i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k) || adopte) champs();
+      if (i.type === "range" && i.isConnected) { const x = +i.value; etendCurseur(i, x); i.value = x; }      // lâché au bout : la prochaine prise ira plus loin
       adopte = false; if (i.dataset.n && i.type === "number" && i.value === "") { const v = lire(k); if (v != null) i.value = v; } };      // une case vidée qui est revenue à la valeur du gabarit la montre
   });
   q("[data-alpha]").forEach(i => {     // l'opacité d'une couleur : deux chiffres de plus au bout de la couleur

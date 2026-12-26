@@ -1,7 +1,7 @@
 /* Origami Atelier : les gestes sur les cases de valeur (les cases à chiffre et leurs curseurs), partout dans l'appli.
    - Glisser sur une case à chiffre : vers le haut la valeur monte, vers le bas elle descend. ⇧ : dix fois plus vite ; ⌥ : quatre fois plus
      finement. Un clic sans glisser reste un clic (on tape la valeur comme avant), un glissé de côté sélectionne le texte comme avant. La
-     valeur s'arrête aux bornes de la case, sinon à celles de son curseur (sauf si on avait tapé une valeur au-delà : elle peut en revenir).
+     valeur s'arrête aux bornes de la case, sinon à celles de son curseur, qui s'allonge pour les pixels (sauf si on avait tapé une valeur au-delà : elle peut en revenir).
    - Double-clic sur une case du volet de droite, ou sur son curseur : la valeur revient à son point de départ. La case se vide : c'est 0
      pour un décalage, 100 % pour une luminosité, la valeur du gabarit pour une taille (departCase, dans panneau.js).
    Les cases ne savent rien de ces gestes : ils leur envoient les événements « input » puis « change » de la frappe, et tout un glissé ne
@@ -31,8 +31,9 @@
     let min = nombre(i.min), max = nombre(i.max), px = 2;
     if (c) {
       const a = nombre(c.min), b = nombre(c.max);
-      if (min == null && a != null) min = Math.min(a, v);
-      if (max == null && b != null) max = Math.max(b, v);
+      const libre = !!c.dataset.etend;      // un réglage en pixels : son curseur s'allonge, il ne borne pas (etendCurseur, panneau.js)
+      if (min == null && a != null && !(libre && a < 0)) min = Math.min(a, v);
+      if (max == null && b != null && !libre) max = Math.max(b, v);
       if (a != null && b != null && b > a) px = Math.max(2, Math.min(8, 240 / ((b - a) / pas)));      // tout le curseur tient dans 240 px de chemin au moins
     }
     Object.assign(g, { parti: true, v, v0: i.value, pas, min, max, px, reste: 0, y: g.y0, dec: Math.max(decimales(pas), decimales(v)) });
