@@ -155,6 +155,40 @@ def garde_brutes(dossier, brutes):
             shutil.copyfile(os.path.join(dossier, f), os.path.join(brutes, f))
 
 
+MEDIAS = ("photos", "videos", "fichiers")      # communs à toutes les versions (voir medias.py)
+INVISIBLE = '<meta name="robots" content="noindex, nofollow">'
+
+
+def formulaires(mail):
+    """Le site n'a pas de serveur (GitHub Pages) : ses formulaires ouvrent un mail déjà rempli, adressé à « mail »."""
+    return """<script data-formulaires>
+document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
+ e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
+ d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
+ location.href="mailto:%s?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
+ var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent="Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
+},true);
+</script>""" % mail
+
+
+def a_la_racine(s, f, r, base="/"):
+    """Une page (ou une feuille de style) comme le vrai site la sert : tout y est à la racine, « ../photos/ » devient « photos/ ».
+    r, ce que ce site a de particulier : mail (celui de ses formulaires), adresse (celle écrite dans ses pages), provisoire (celle à mettre à la place
+    tant que le site se cache de Google ; vide ensuite), anciennes (adresses d'avant → page, renvoyées par la page 404)."""
+    for d in MEDIAS + ("polices",):
+        s = s.replace(f"../{d}/", f"{d}/")
+    if f.endswith(".html"):
+        if r.get("mail"):
+            s = s.replace("</body>", formulaires(r["mail"]) + "</body>", 1)
+        if r.get("provisoire") and f != "404.html":
+            s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + INVISIBLE, 1))
+            s = s.replace(r["adresse"], r["provisoire"])
+    if f == "404.html":  # servie à n'importe quelle adresse ; renvoie aussi les anciennes
+        old = json.dumps({a: b.strip("/") for a, b in (r.get("anciennes") or {}).items()})
+        s = s.replace("<head>", f'<head><base href="{base}">{INVISIBLE}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/\\/$/,"");if(r[p])location.replace(b+r[p])}})()</script>', 1)
+    return s
+
+
 def retire_pages(dossier, version, pages=None):
     """Ôte du vrai site les pages du gabarit supprimées dans l'éditeur (fiche « retiree »). L'accueil et la page d'erreur restent toujours."""
     pages = charge() if pages is None else pages
@@ -509,14 +543,32 @@ def deballe_ateliers(dest):
         open(os.path.join(racine, "atelier.html"), "w", encoding="utf-8").write(html.replace("<head>", "<head>" + ligne, 1))
 
 
-def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", branche="main"):
-    """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages)."""
+def deballe_python(dest):
+    """Python pour navigateur (voir python/LISEZMOI.md), à côté de mep.py : de quoi refabriquer le vrai site dans l'appli Mac, sans connexion."""
+    import hashlib, shutil, tarfile
+    src, vers = os.path.join(HERE, "python"), os.path.join(dest, "fabrique")
+    with open(os.path.join(src, "paquet.json"), encoding="utf-8") as f:
+        p = json.load(f)
+    paquet = os.path.join(src, p["paquet"])
+    if hashlib.sha256(open(paquet, "rb").read()).hexdigest() != p["sha256"]:
+        raise SystemExit(f"python/{p['paquet']} n'est pas le paquet officiel noté dans paquet.json")
+    os.makedirs(os.path.join(vers, "pyodide"))
+    with tarfile.open(paquet) as t:
+        for nom in p["garde"]:
+            with t.extractfile("package/" + nom) as a, open(os.path.join(vers, "pyodide", nom), "wb") as b:
+                shutil.copyfileobj(a, b, 1 << 20)
+    shutil.copyfile(os.path.join(HERE, "mep.py"), os.path.join(vers, "mep.py"))
+
+
+def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-origami", branche="main"):
+    """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages). fabrique : voir a_la_racine."""
     import shutil
     dest = os.path.join(out, "editeur")
     shutil.copytree(os.path.join(HERE, "editeur"), dest, ignore=shutil.ignore_patterns("fabrique.py"))
     deballe_ateliers(dest)
+    deballe_python(dest)
     site = {
-        "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
+        "depot": depot, "branche": branche, "public": public, "css": BASE_CSS, "fabrique": fabrique,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),
                       "creees": sorted(k.split("/", 1)[1] for k, p in charge().items() if k.startswith(v + "/") and ((p or {}).get("page") or {}).get("cree")),
                       "gabarit": os.path.exists(os.path.join(out, v, GABARIT)), "menu": menu_version(os.path.join(out, v))} for v, t in versions],
@@ -556,7 +608,7 @@ def modele_neuf(out, nettoie):
         f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#1b1b22"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>')
     site = json.load(open(os.path.join(dest, "site.json"), encoding="utf-8"))
     vierge = next(v for v in site["versions"] if v["nom"] == "vierge")
-    neuve = {"depot": "", "branche": "", "public": "vierge", "css": site["css"], "photos": [], "videos": [], "fichiers": [],
+    neuve = {"depot": "", "branche": "", "public": "vierge", "css": site["css"], "fabrique": {}, "photos": [], "videos": [], "fichiers": [],
              "versions": [dict(vierge, titre="Site", creees=[], pages=[p for p in vierge["pages"] if p not in vierge["creees"]])]}
     json.dump(neuve, open(os.path.join(neuf, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"rangement": {"dossiers": {}, "fiches": {}}, "medias": {}, "pages": {}}, open(os.path.join(neuf, "medias.json"), "w", encoding="utf-8"))

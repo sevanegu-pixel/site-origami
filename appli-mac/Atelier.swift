@@ -139,9 +139,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         carte.site = s
         Recents.note(s)
         titre()
-        trace("titre posé")
         poseScripts(reprend)
-        trace("scripts posés")
         veille?.arrete()
         veille = Veille(s.dossier) { [weak self] chemins in self?.jsAvec("window.dispatchEvent(new CustomEvent('atelier-disque',{detail:{chemins:v}}))", chemins) }
         trace("ouverture de \(s.fiche.nom)")
@@ -154,7 +152,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     }
     func titre() {
         fenetre.title = carte.site?.fiche.nom ?? NOM
-        fenetre.representedURL = carte.site?.dossier
+        if !enEssai { fenetre.representedURL = carte.site?.dossier }      // l'icône du dossier, à côté du titre ; sur les Mac de GitHub, le service des icônes ne répond pas et la fenêtre attendrait sans fin
     }
 
     /// Ce que l'éditeur trouve en s'ouvrant : le site, et, la première fois, les réglages et la clé que gardait l'ancienne appli.
