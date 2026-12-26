@@ -64,6 +64,7 @@
     choisir: () => demande("ordi.choisir"),
     lister: id => demande("ordi.liste", id),
     lire: async id => { const b = await lit("ordi/" + id); if (!b) throw new Error("ce fichier ne se lit plus"); return b; },
+    ...(MAC.version > 2 ? { montre: id => demande("ordi.montre", id).catch(e => dit("" + (e && e.message || e))) } : {}),      // dans le Finder ; une appli d'avant la 2.1 ne le sait pas
   };
 
   /* ---------- de vraies fenêtres ---------- */

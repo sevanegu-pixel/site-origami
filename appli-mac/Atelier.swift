@@ -122,6 +122,8 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             do {
                 let f = try copie.fiche()
                 let site = try sitesRanges().first(where: { $0.fiche.depot == f.depot }) ?? Site.cree(Lieux.place(f.nom, dans: Lieux.sites), nom: f.nom, id: "origami", depot: f.depot)
+                copie.patiente = { s in DispatchQueue.main.async { self.trace("le site en ligne demande d'attendre : pause de \(Int(s)) s"); self.js("window.patiente&&patiente(\(Int(s.rounded(.up))))") } }
+                defer { copie.patiente = nil }
                 _ = try copie.metAJour(site) { fait, total in
                     guard dernier.passe(fait == total) else { return }
                     DispatchQueue.main.async { self.js("window.avance&&avance(\(fait),\(total))") }
@@ -169,7 +171,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             c.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         guard let s = carte.site, env["ATELIER_ESSAI_WEB"] == nil else { return }
-        let moi: [String: Any] = ["version": 2, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
+        let moi: [String: Any] = ["version": 3, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
         c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')window.ATELIER_MAC=\(json(moi));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let r = reprend {
             c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')(function(r){for(var k in r)if(localStorage.getItem(k)===null)localStorage.setItem(k,r[k])})(\(r));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
