@@ -1366,6 +1366,24 @@ range();
   } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n51) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P51, "dégradé : tout annulé, la page est comme avant");
 }
+// 52. une vidéo du site se choisit d'un clic comme une image ; sa zone la propose à part du fond de toute la section ; le cadre d'un fond zoomé ne grandit pas
+{
+  choisit(null); const P52 = JSON.stringify(P), n52 = pile.length, y52 = win.scrollY, V52 = [].find.call(doc.querySelectorAll("video"), v => !v.closest("mep-a") && !mediaDeFond(v) && v.offsetWidth);
+  if (V52) try {
+    V52.scrollIntoView({ block: "center", behavior: "instant" }); await new Promise(f => setTimeout(f, 250));
+    const r52 = V52.getBoundingClientRect(), x52 = r52.left + r52.width / 2, h52 = Math.min(win.innerHeight, r52.bottom) - 40, vise52 = doc.elementFromPoint(x52, h52), clic52 = t => vise52.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, clientX: x52, clientY: h52, button: 0, detail: 1 }));
+    clic52("mousemove"); verifie(survol === V52, "la vidéo survolée s'encadre"); clic52("mousedown"); clic52("mouseup"); clic52("click");
+    verifie(sel && trouve(sel) === V52, "un clic sur une vidéo du site la choisit, pas sa zone (" + (sel && nomDe(trouve(sel))) + ")");
+    choisit(V52.parentElement); await attends(() => panneau.querySelector("[data-danszone]"), "« Dans cette zone »");
+    const fond52 = panneau.querySelector("[data-fond]"); verifie(!fond52 || /toute la section/.test(fond52.parentElement.textContent), "le fond de la section se nomme à part");
+    if (fond52) {
+      fond52.click(); await new Promise(f => setTimeout(f, 300)); const c52 = repere(trouve(sel)); ecrire("c.zoom", 130); rendu(); await new Promise(f => setTimeout(f, 200)); const d52 = repere(trouve(sel));
+      verifie(mediaDeFond(trouve(sel)) && Math.abs(c52.w * c52.ech - d52.w * d52.ech) < 3 && Math.abs(c52.h * c52.ech - d52.h * d52.ech) < 3, "le fond zoomé à 130 % garde le cadre de sa bande (" + Math.round(d52.h * d52.ech) + " px)");
+      valide();
+    }
+  } finally { choisit(null); while (pile.length > n52) recule(pile, avenir); choisit(null); peint(); win.scrollTo(0, y52); }
+  verifie(JSON.stringify(P) === P52, "vidéo : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
