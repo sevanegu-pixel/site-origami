@@ -350,7 +350,7 @@ const symboles = (() => {
       q(".sy-ou").innerHTML = e("appli", "Dans l'appli", mots ? nb_(res.l.filter(passe).length) : null) + e("iconify", "Iconify", n("iconify")) + e("commons", "Wikimedia Commons", n("commons"));
     }
     function peintFiltres() {
-      const s = [["", "Tous"], ["trait", "Au trait"], ["plein", "Pleins"], ["couleur", "En couleurs"], ["main", "Dessinés à la main"]];
+      const s = [["", "Tous"], ["trait", "Au trait"], ["plein", "Pleins"], ["couleur", "En couleurs"], ["main", "À la main"]];
       q(".sy-filtres").innerHTML = (lieu === "appli" ? `<div class="sy-segs">${s.map(x => `<button data-sorte="${x[0]}" class="${gouts.sorte === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>` : "") + `<label><input type="checkbox" data-libre${gouts.libre ? " checked" : ""}> Sans auteur à citer</label>`;
     }
     function peintFamilles() {
