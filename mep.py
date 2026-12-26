@@ -411,7 +411,8 @@ def pose(html, version, page, pages=None):
         attente += ('<script>document.documentElement.classList.add("mep-anim");'
                     'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
-    if data["anim"] or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]):
+    if data["anim"] or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
+            or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

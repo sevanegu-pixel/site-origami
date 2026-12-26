@@ -14,12 +14,19 @@ function mepVit(doc) {
     var o = doc.createElement("mep-o"), avant = doc.documentElement.style.overflow, x0 = null;
     o.className = "mepw-vis"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Image agrandie");
     if (depuis && depuis.style) o.style.cssText = depuis.style.cssText;
-    o.innerHTML = '<span class="n"></span><img alt=""><p></p><button type="button" class="f" aria-label="Fermer">×</button>'
+    o.innerHTML = '<span class="n"></span><span class="c"><img alt=""></span><p></p><button type="button" class="f" aria-label="Fermer">×</button>'
       + (liste.length > 1 ? '<button type="button" class="p" aria-label="Image précédente">‹</button><button type="button" class="s" aria-label="Image suivante">›</button>' : "");
     var img = o.querySelector("img"), p = o.querySelector("p"), n = o.querySelector(".n");
+    var c = o.querySelector(".c"), cadre = function () {      // une image recadrée pour le plein écran : son cadre prend la place qu'elle aurait eue entière
+      var v = cadrage(liste[i].cag), m = v && mesure(v, img);
+      if (v) c.setAttribute("data-r", ""); else c.removeAttribute("data-r");
+      c.style.cssText = m ? "aspect-ratio:" + v.r + ";width:" + m : "";
+      img.style.cssText = v ? "object-position:" + v.p + ";transform-origin:" + v.p + ";scale:" + v.z : "";
+    };
+    img.addEventListener("load", cadre);
     var va = function (k) {
       i = (k + liste.length) % liste.length;
-      img.src = liste[i].src; img.alt = liste[i].alt || "";
+      img.src = liste[i].src; img.alt = liste[i].alt || ""; cadre();
       p.textContent = liste[i].leg || ""; p.style.display = liste[i].leg ? "" : "none";
       n.textContent = liste.length > 1 ? (i + 1) + " / " + liste.length : "";
     };
@@ -40,20 +47,57 @@ function mepVit(doc) {
     doc.documentElement.style.overflow = "hidden";
     va(i); doc.body.appendChild(o); o.querySelector(".f").focus();
   }
-  var grande = function (img) { return img.getAttribute("data-grand") || img.currentSrc || img.src; };
+  var grande = function (img) { return img.getAttribute("data-autre") || img.getAttribute("data-grand") || img.currentSrc || img.src; };
+  /* Le cadrage d'une image ouverte en grand, écrit « x y zoom format » par l'éditeur. */
+  function cadrage(t) {
+    var v = String(t || "").split(" ").map(parseFloat);
+    return v.length === 4 && v.every(isFinite) && v[2] > 0 && v[3] > 0 ? { x: v[0], y: v[1], z: v[2], r: v[3], p: v[0] + "% " + v[1] + "%" } : null;
+  }
+  function mesure(v, im) {               // sa largeur : ce que l'écran permet, sans étirer la part gardée à plus du double de ses vrais pixels
+    var l = "92vw,calc(84vh*" + v.r + ")", w = im.naturalWidth, h = im.naturalHeight;
+    if (w && h) l += "," + Math.round(2 * Math.min(w, h * v.r) / v.z) + "px";
+    return "min(" + l + ")";
+  }
+  /* Les galeries du gabarit ouvrent elles-mêmes leurs images en grand (l'adresse est dans « data-full »). Quand une de leurs images a été
+     changée ou recadrée pour le plein écran dans l'éditeur, on suit ce que leur script montre, et on y met la bonne image, avec son cadrage. */
+  function grandesDuSite() {
+    if (doc.__mwGrandes || !win.MutationObserver || !doc.querySelector("[data-full] [data-mep-cag],[data-full] [data-mep-full]")) return;
+    doc.__mwGrandes = 1;
+    var pose = function (li, im) {
+      var v = im && cadrage(im.getAttribute("data-mep-cag"));
+      if (li.__mwAvant != null) { li.style.cssText = li.__mwAvant; li.__mwAvant = null; }
+      if (!v) return;
+      li.__mwAvant = li.style.cssText;
+      var k = 1 - 1 / v.z, f = function (n) { return (n * k).toFixed(3) + "%"; }, d = function (n) { return ((1 - v.z) * (n - 50)).toFixed(3) + "%"; };
+      var regle = function (n, t) { li.style.setProperty(n, t, "important"); };
+      regle("width", mesure(v, li)); regle("height", "auto"); regle("max-width", "none"); regle("max-height", "none"); regle("aspect-ratio", String(v.r)); regle("object-fit", "cover"); regle("object-position", v.p);
+      if (v.z !== 1) { regle("transform", "translate(" + d(v.x) + "," + d(v.y) + ") scale(" + v.z + ")"); regle("clip-path", "inset(" + [f(v.y), f(100 - v.x), f(100 - v.y), f(v.x)].join(" ") + ")"); }
+    };
+    new win.MutationObserver(function (l) {
+      l.forEach(function (m) {
+        var li = m.target, src = li.getAttribute("src");
+        if (li.tagName !== "IMG" || li.closest("[data-full],mep-a,mep-o") || li.__mwPose === src) { if (li.tagName === "IMG") li.__mwPose = null; return; }
+        var b = src && tous(doc, "[data-full]").filter(function (x) { return x.tagName !== "IMG" && x.getAttribute("data-full") === src; })[0], im = b && b.querySelector("img"), full = im && im.getAttribute("data-mep-full");
+        if (full && full !== src) { li.__mwPose = full; li.setAttribute("src", full); }
+        pose(li, im);
+        if (im && im.hasAttribute("data-mep-cag") && !li.complete) li.addEventListener("load", function () { if (li.__mwAvant != null) pose(li, im); }, { once: true });
+      });
+    }).observe(doc.body, { attributes: true, attributeFilter: ["src"], subtree: true });
+  }
 
   /* ----- galerie : agrandissement, diaporama, bande qui défile ----- */
   function galerie(r, etat) {
     var piste = r.querySelector(".mepw-piste"), ims = tous(r, ".mepw-im"), n = ims.length, mode = r.getAttribute("data-mode");
     if (!piste || !n) return;
     if (r.getAttribute("data-clic") === "agrandir") {
-      var liste = ims.map(function (f) { var im = f.querySelector("img"); return { src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "" }; });
+      var liste = ims.map(function (f) { var im = f.querySelector("img"); return { src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }; });
       ims.forEach(function (f, k) { f.querySelector(".mepw-cadre").addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse(liste, k, r); }); });
     }
     if (mode !== "diapo" && mode !== "bande") return;
     r.classList.add("mepw-js");
     var fondu = r.getAttribute("data-effet") === "fondu", boucle = r.getAttribute("data-boucle") !== "0", i = 0, attente = 0, dessus = false;
     var points = r.querySelector(".mepw-points"), cpt = r.querySelector(".mepw-cpt"), prec = r.querySelector(".mepw-prec"), suiv = r.querySelector(".mepw-suiv");
+    var bande = r.querySelector(".mepw-vigs"), vigs = bande ? tous(bande, "button") : [];
     var visibles = function () { return fondu ? 1 : Math.max(1, Math.round(parseFloat(win.getComputedStyle(r).getPropertyValue("--mw-vis")) || 1)); };
     var dernier = function () { return Math.max(0, n - visibles()); };
     var marque = function () {
@@ -61,6 +105,10 @@ function mepVit(doc) {
         var m = dernier() + 1;
         if (points.children.length !== m) { points.innerHTML = ""; for (var k = 0; k < m; k++) { var b = doc.createElement("button"); b.type = "button"; b.setAttribute("data-mepw-nav", ""); b.setAttribute("aria-label", "Image " + (k + 1)); points.appendChild(b); } }
         tous(points, "button").forEach(function (b, k) { b.classList.toggle("on", k === i); });
+      }
+      vigs.forEach(function (b, k) { b.classList.toggle("on", k === i); });
+      if (vigs[i]) {                     // la vignette de l'image montrée reste en vue dans sa bande (sans faire défiler la page)
+        var v = vigs[i]; bande.scrollLeft = v.offsetLeft - (bande.clientWidth - v.offsetWidth) / 2; bande.scrollTop = v.offsetTop - (bande.clientHeight - v.offsetHeight) / 2;
       }
       if (cpt) cpt.textContent = (i + 1) + " / " + n;
       if (!boucle) { if (prec) prec.disabled = i <= 0; if (suiv) suiv.disabled = i >= dernier(); }
@@ -77,18 +125,20 @@ function mepVit(doc) {
       }
       marque();
     };
-    if (prec) prec.addEventListener("click", function () { montre(i - 1); });
-    if (suiv) suiv.addEventListener("click", function () { montre(i + 1); });
-    if (points) points.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) montre([].indexOf.call(points.children, b)); });
+    var choix = 0, choisit = function (k) { choix = Date.now(); montre(k); };      // une image choisie par le visiteur reste au moins une durée entière avant que le défilement automatique reprenne
+    if (prec) prec.addEventListener("click", function () { choisit(i - 1); });
+    if (suiv) suiv.addEventListener("click", function () { choisit(i + 1); });
+    vigs.forEach(function (b, k) { b.addEventListener("click", function () { choisit(k); }); });
+    if (points) points.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) choisit([].indexOf.call(points.children, b)); });
     if (!fondu) piste.addEventListener("scroll", function () {      // on a fait glisser la bande au doigt : les points suivent
       win.clearTimeout(attente);
       attente = win.setTimeout(function () {
         var pas = n > 1 ? ims[1].offsetLeft - ims[0].offsetLeft : 0; if (!pas) return;
         var k = borne(Math.round(piste.scrollLeft / pas), 0, dernier());
-        if (k !== i) { i = etat.i = k; marque(); }
+        if (k !== i) { choix = Date.now(); i = etat.i = k; marque(); }
       }, 120);
     });
-    r.addEventListener("keydown", function (ev) { if (ev.key === "ArrowRight") montre(i + 1); else if (ev.key === "ArrowLeft") montre(i - 1); });
+    r.addEventListener("keydown", function (ev) { if (ev.key === "ArrowRight") choisit(i + 1); else if (ev.key === "ArrowLeft") choisit(i - 1); });
     r.addEventListener("mouseenter", function () { dessus = true; });
     r.addEventListener("mouseleave", function () { dessus = false; });
     montre(borne(etat.i || 0, 0, dernier()), true);
@@ -96,7 +146,7 @@ function mepVit(doc) {
     var duree = parseFloat(r.getAttribute("data-auto")) || 0, pause = r.getAttribute("data-pause") !== "0";
     if (duree > 0 && n > 1) var h = win.setInterval(function () {
       if (!r.isConnected) { win.clearInterval(h); return; }
-      if (edition() || doc.hidden || (dessus && pause) || doc.querySelector("mep-o")) return;
+      if (edition() || doc.hidden || (dessus && pause) || doc.querySelector("mep-o") || Date.now() - choix < duree * 1000) return;
       montre(i + 1);
     }, Math.max(1, duree) * 1000);
     if (win.addEventListener) win.addEventListener("resize", function () { if (r.isConnected) montre(borne(i, 0, dernier()), true); });
@@ -557,10 +607,11 @@ function mepVit(doc) {
   });
   tous(doc, "mep-a img.mepw-zoom").forEach(function (im) {      // une image seule qui s'agrandit au clic
     if (im.__mw) return; im.__mw = 1;
-    im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "" }], 0, null); });
+    im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }], 0, null); });
   });
   animations();
   fenetres();
+  grandesDuSite();
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}

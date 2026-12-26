@@ -37,7 +37,7 @@ const REGLAGES = {
       const defile = /^(diapo|bande)$/.test(d.mode), items = d.items || (d.items = []);
       return groupe("w-images", `Images (${items.length})`, liste("items", items, {
           nom: (x, i) => x.legende || x.alt || nomImage(x.src, i), vignette: x => x.src,
-          corps: (b, x) => image("Image", b + ".src", x.src) + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
+          corps: (b, x, i) => image("Image", b + ".src", x.src) + recadreItem(sel, i) + (d.clic === "agrandir" ? rang("Autre image", `<button data-act="imageChoisit" data-pour="${b}.full" title="Ouvrir une autre image en grand que celle de la miniature">${x.full ? "Changer…" : "En grand…"}</button>${x.full ? `<button data-act="imageRetire" data-pour="${b}.full" title="Ouvrir la même image">✕</button>` : ""}`) : "") + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
         + groupe("w-galerie", "Présentation", `${choix("Disposition", "a.mode", [["grille", "Grille régulière"], ["mosaique", "Mosaïque (hauteurs libres)"], ["diapo", "Diaporama (une image à la fois)"], ["bande", "Bande qui défile"]], true)}
@@ -55,6 +55,7 @@ const REGLAGES = {
         + (defile ? groupe("w-defile", "Défilement", `${coche("a.auto", "Défiler tout seul", true, true)}${d.auto !== false ? num("Durée par image", "a.duree", { min: 1, max: 30, pas: 0.5, u: "s" }) + coche("a.pause", "S'arrêter quand la souris est dessus", true) : ""}
           ${coche("a.boucle", "Revenir au début après la dernière", true)}
           ${d.mode === "diapo" ? choix("Passage", "a.effet", [["", "Glissement"], ["fondu", "Fondu"]], true) + (d.effet === "fondu" ? num("Durée du fondu", "a.fd", { min: 0.1, max: 4, pas: 0.1, u: "s" }) : "") : ""}
+          ${d.mode === "diapo" ? sous("Vignettes") + choix("Où", "a.vig", [["", "Aucune"], ["b", "Sous l'image"], ["h", "Au-dessus"], ["g", "À gauche"], ["d", "À droite"]], true) + (d.vig ? num("Taille", "a.vigt", { min: 30, max: 200, u: "px", ph: 64 }) + choix("Format", "a.vigr", [["", "Carré"], ["4/3", "Paysage 4:3"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]]) + num("Écart", "a.vigg", { min: 0, max: 40, u: "px", ph: 8 }) + num("Coins arrondis", "a.vign", { min: 0, max: 100, u: "px" }) + num("Opacité des autres", "a.vigo", { min: 0.1, max: 1, pas: 0.05, ph: 0.55 }) + couleur("Cadre de l'image montrée", "a.vigc") : "") : ""}
           ${sous("Flèches")}${coche("a.fleches", "Montrer les flèches", true, true)}${d.fleches !== false ? choix("Dessin", "a.fl", [["", "‹ ›"], ["fleche", "← →"], ["triangle", "◀ ▶"], ["gras", "❮ ❯"]]) + num("Taille", "a.ft", { min: 20, max: 90, u: "px" }) + couleur("Couleur", "a.fc") + couleur("Fond", "a.ff") : ""}
           ${sous("Repères")}${coche("a.points", "Montrer les points", true)}${couleur("Couleur des points", "a.pc")}${coche("a.compteur", "Montrer le compteur (3 / 12)")}
           <p class="petit">Sur la page : un clic sur une flèche ou un point change d'image. Le défilement automatique se voit en mode « Naviguer ».</p>`, true) : "");
@@ -65,13 +66,13 @@ const REGLAGES = {
       const s = d.source || "fichier", ext = s !== "fichier", qui = s === "vimeo" ? "Vimeo" : "YouTube";
       return groupe("w-film", "Vidéo", `${choix("Source", "a.source", [["fichier", "Fichier du site"], ["youtube", "YouTube"], ["vimeo", "Vimeo"]], true)}
         ${ext ? champ("Adresse", "a.url", s === "youtube" ? "https://youtu.be/…" : "https://vimeo.com/…", null, true) + (d.url && !filmAdresse(d) ? alerte("Cette adresse n'est pas reconnue : coller celle de la page de la vidéo.") : "")
-          : `<div class="outils">${bouton("filmChoisit", d.src ? "Changer la vidéo…" : "Choisir la vidéo…")}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}`}
+          : `<div class="outils">${bouton("filmChoisit", d.src ? "Changer la vidéo…" : "Choisir la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}`}
         ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}${image("Image d'attente", "a.poster", d.poster)}
         ${sous("Lecture")}${coche("a.auto", "Démarrer toute seule (sans le son : les navigateurs l'exigent)", false, true)}${d.auto ? "" : coche("a.muet", "Sans le son")}
         ${coche("a.boucle", "En boucle")}${coche("a.commandes", "Montrer les commandes (lecture, son, plein écran)", true)}${num("Début à", "a.debut", { min: 0, max: 36000, u: "s" })}
         ${ext ? (d.auto ? "" : coche("a.auclic", `Ne charger la vidéo qu'au clic (rien ne part chez ${qui} avant)`, false, true))
             + (d.auclic && !d.auto ? sous("Bouton de lecture") + num("Taille", "a.pt", { min: 30, max: 160, u: "px" }) + couleur("Couleur", "a.pc") + couleur("Fond", "a.pf") : "")
-          : choix("Remplissage", "a.fit", [["contain", "Vidéo entière"], ["cover", "Remplir le cadre (rogne)"]])}
+          : choix("Remplissage", "a.fit", [["contain", "Vidéo entière"], ["cover", "Remplir le cadre (rogne)"]]) + (d.src ? num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%", ph: 50 }) + num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%", ph: 50 }) + zoomFond() : "")}
         <p class="petit">La vidéo se regarde en mode « Naviguer ».</p>`, true);
     },
   },
@@ -234,7 +235,7 @@ const REGLAGES = {
     volet(d) {
       const items = d.items || (d.items = []);
       return groupe("w-blocs-l", `Blocs (${items.length})`, liste("items", items, { nom: x => x.t || brut(x.texte).slice(0, 30), vignette: x => x.img,
-          corps: (b, x) => image("Image", b + ".img", x.img) + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
+          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
             + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un bloc" })
           + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes.</p>`, true)
         + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
@@ -350,6 +351,7 @@ function glisseItem(ev, tete) {       // glisser un élément d'une liste du vol
 }
 panneau.addEventListener("dragstart", ev => { if (ev.target.closest(".liste .tete")) ev.preventDefault(); });      // sinon le navigateur emporte la vignette elle-même
 panneau.addEventListener("pointerdown", ev => { const t = !ev.button && ev.target.closest(".liste .tete"); if (t && !(ev.target.closest("button") && !ev.target.closest(".nomi"))) glisseItem(ev, t); });
+const sansCadrage = k => { const m = /^(a\.items\.\d+)\.(src|img|full)$/.exec(k); if (m) (m[2] === "full" ? ["cag"] : ["cad", "cav", "cag"]).forEach(c => { if (lire(m[1] + "." + c)) ecrire(m[1] + "." + c, undefined); }); };      // une autre image : le cadrage de l'ancienne ne va plus
 const FAITS_ELEMENTS = {
   itemOuvre: ev => { if (itemTenu) return; const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },
   itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; finListe(); },
@@ -362,9 +364,9 @@ const FAITS_ELEMENTS = {
     const [L] = listeDe(ev); L.push(R.neuf(c.replace(/\.\d+\./g, ".")));
     ouverts[sel + "|" + c] = L.length - 1; finListe();
   },
-  imageChoisit: ev => { const k = ev.currentTarget.dataset.pour; choisirPhoto(src => { ecrire(k, src); finListe(); }); },
-  imageRetire: ev => { ecrire(ev.currentTarget.dataset.pour, undefined); finListe(); },
-  filmChoisit: () => choisirVideo(src => { ecrire("a.src", src); finListe(); }),
+  imageChoisit: ev => { const k = ev.currentTarget.dataset.pour; choisirPhoto(src => { sansCadrage(k); ecrire(k, /\.full$/.test(k) ? grandFichier(src) : src); finListe(); }); },
+  imageRetire: ev => { const k = ev.currentTarget.dataset.pour; sansCadrage(k); ecrire(k, undefined); finListe(); },
+  filmChoisit: () => choisirVideo(src => { ecrire("a.src", src); ["posx", "posy", "zoom"].forEach(k => delete item(true).c[k]); finListe(); }),
   sonChoisit: () => choisirFichier(src => { ecrire("a.src", src); finListe(); }, "son"),
   codeFichier: () => choisirFichier(src => { ecrire("a.url", src); finListe(); }),
   menuPages: () => { ajout().data.items = menuDuSite(); ouverts[sel + "|items"] = null; finListe(); },

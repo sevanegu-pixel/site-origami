@@ -217,7 +217,7 @@ const htmlSeparateur = d => `<svg viewBox="0 0 1000 100" preserveAspectRatio="no
 const I = "!important;";
 function echelles(g) { const s = g.sc == null ? 1 : g.sc; return [s * (g.mh ? -1 : 1), s * (g.mv ? -1 : 1)]; }
 const etire = g => g.acc === "e" && g.w != null && g.wl != null && !FIXES[g.fixe];      // un ajout étiré d'un bord à l'autre de sa section : g.w vaut pour une section large de g.wl
-function declGeo(g, it) {             // ce qui dépend de l'appareil : place, taille, marges, découpe
+function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : place, taille, marges, découpe
   if (!g) return "";
   if (g.hide) return "display:none!important;";
   let r = "";
@@ -229,7 +229,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
   const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
-  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${zoomImage(it.c) ? ` scale(${zoomImage(it.c)})` : ""}` + I;
+  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${loupe ? " " + transfoZoom(it.c) : ""}` + I;
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
   else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
@@ -247,7 +247,7 @@ function declGeo(g, it) {             // ce qui dépend de l'appareil : place, t
   [["pt", "padding-top"], ["pr", "padding-right"], ["pb", "padding-bottom"], ["pl", "padding-left"]].forEach(([k, p]) => { if (g[k] != null) r += `${p}:${g[k]}px` + I; });
   if (g.vars) Object.keys(g.vars).forEach(k => { const v = g.vars[k]; if (/^--[a-zA-Z][\w-]*$/.test(k) && v != null && v !== "") r += `${k}:${propreCss(v)}` + I; });      // une variable que le gabarit donne à cet élément (la hauteur d'un séparateur du site, par exemple) : elle garde l'échelle du gabarit
   const cp = g.forme === "sans" ? "none" : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // « sans » : la découpe que le gabarit donnait à l'élément s'en va
-  if (cp) r += `-webkit-clip-path:${cp}!important;clip-path:${cp}` + I;
+  if (cp) { const v = loupe ? formeZoom(cp, it.c) : cp; r += `-webkit-clip-path:${v}!important;clip-path:${v}` + I; }
   return r;
 }
 function degrade(d) {
@@ -362,9 +362,28 @@ function declImage(c) {
   let r = "";
   if (c.fit) r += `object-fit:${c.fit}` + I;
   if (c.posx != null || c.posy != null) r += `object-position:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%` + I;
-  const z = zoomImage(c);              // le zoom grossit l'image autour du point de cadrage : « Cadrage » la promène alors dans les deux sens
-  if (z) r += `transform-origin:${c.posx == null ? 50 : c.posx}% ${c.posy == null ? 50 : c.posy}%!important;transform:scale(${z})` + I;
+  if (zoomImage(c)) r += `transform:${transfoZoom(c)}` + I;
   return r;
+}
+/* Le zoom grossit l'image autour de son point de cadrage : « Cadrage » la promène alors dans les deux sens. Il se dit par un décalage plus
+   une échelle, sans toucher à « transform-origin » : une image tournée garde le milieu de son cadre pour pivot. */
+const pointCadre = c => [c.posx == null ? 50 : +c.posx, c.posy == null ? 50 : +c.posy];
+function transfoZoom(c) { const z = zoomImage(c), d = v => +((1 - z) * (v - 50)).toFixed(3) + "%", p = pointCadre(c); return (p[0] === 50 && p[1] === 50 ? "" : `translate(${d(p[0])},${d(p[1])}) `) + `scale(${z})`; }
+/* Une image du site n'a pas de cadre autour d'elle : grossie, elle déborderait. On la découpe donc à la place de son cadre, coins compris
+   (la découpe se dit dans les mesures de l'image avant qu'elle soit grossie, d'où les divisions par le zoom). */
+function cadreZoom(it) {
+  const c = it.c || {}, z = zoomImage(c); if (!z) return "";
+  const [x, y] = pointCadre(c), k = 1 - 1 / z, f = v => +(v * k).toFixed(3) + "%", r = v => +(v / z).toFixed(2) + "px";
+  const coins = c.rond ? "50%" : c.rayons && c.rayons.some(v => v != null) ? [0, 1, 2, 3].map(i => r(c.rayons[i] == null ? c.rayon || 0 : c.rayons[i])).join(" ") : c.rayon != null ? r(c.rayon) : it.rz ? r(it.rz) : "";
+  const cp = `inset(${f(y)} ${f(100 - x)} ${f(100 - y)} ${f(x)}${coins ? " round " + coins : ""})`;
+  return `-webkit-clip-path:${cp}!important;clip-path:${cp}` + I;
+}
+const coupeHaut = (t, sep) => { const r = []; let n = 0, d = 0; [...t].forEach((x, i) => { if (x === "(") n++; else if (x === ")") n--; else if (!n && sep.test(x)) { if (i > d) r.push(t.slice(d, i)); d = i + 1; } }); if (d < t.length) r.push(t.slice(d)); return r.map(v => v.trim()).filter(Boolean); };      // coupe un texte CSS sans entrer dans ses parenthèses
+function formeZoom(cp, c) {           // une forme ou des bords tordus sur une image du site grossie : la même forme, ramenée à la place du cadre
+  const z = zoomImage(c), p = pointCadre(c), m = /^(polygon|ellipse)\((.*)\)$/.exec(cp); if (!z || !m) return cp;
+  const point = (t, i) => { const v = /^-?[\d.]+%?$/.test(t) && (/%$/.test(t) || +t === 0) ? parseFloat(t) : null; return v == null ? `calc(${p[i]}% + (${t} - ${p[i]}%) / ${z})` : +(p[i] + (v - p[i]) / z).toFixed(3) + "%"; };
+  if (m[1] === "polygon") { const l = coupeHaut(m[2], /,/), r = /^(evenodd|nonzero)$/.test(l[0]) ? [l.shift()] : []; return `polygon(${r.concat(l.map(q => coupeHaut(q, /\s/).map(point).join(" "))).join(",")})`; }
+  const e = coupeHaut(m[2], /\s/), at = e.indexOf("at"); return `ellipse(${e.slice(0, at).map(t => +(parseFloat(t) / z).toFixed(3) + "%").join(" ")} at ${e.slice(at + 1).map(point).join(" ")})`;
 }
 const PLEIN_CADRE = /^(image|film|plan|code|galerie)$/;      // les ajouts dont le contenu remplit le cadre : il en prend les coins
 const aCoins = c => !!c && !!(c.rond || (c.rayons && c.rayons.some(v => v > 0)) || c.rayon > 0);
@@ -395,7 +414,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
   if (a.type === "texte") return `<div>${d.html || ""}</div>`;
   if (a.type === "bouton") return `<a href="${esc(d.href || "#")}"${lien}>${d.html || ""}</a>`;
   if (a.type === "image") {
-    if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(s.base)}-${s.t[s.t.length - 1]}${s.ext}"` : ""}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}>`; }
+    if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(d.full || `${s.base}-${s.t[s.t.length - 1]}${s.ext}`)}"` : attr("data-grand", d.full)}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}${attr("data-cag", texteCag(d.cag))}>`; }
     const i = `<img src="${esc(d.src || "")}" alt="${esc(d.alt || "")}">`; return d.href ? `<a href="${esc(d.href)}"${lien} style="display:block;width:100%;height:100%">${i}</a>` : i;
   }
   if (a.type === "ligne") {
@@ -523,7 +542,8 @@ function compile(el, aj, ord, sec) {
   const sortes = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; });
   for (const s in el) {
     const it = el[s], c = it.c || {}, img = declImage(c), sv = c.sv && plein(c.sv) ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;
-    let a = declCommun(c) + (estAjout(s) ? "" : img), g = declGeo(it.d, it), p = declGeo(it.m, it);
+    const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
+    let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)), g = declGeo(it.d, it, loupe), p = declGeo(it.m, it, loupe);
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
     if (hotes[s]) { if (!(it.d || {}).hide) g += declAccroche(it.d); if (!(it.m || {}).hide) p += declAccroche(it.m); }
     if (fens[s]) { const mf = margeFen(it); g += declFenGeo(it.d, "d", mf); p += declFenGeo(it.m, "m", mf); }
@@ -556,7 +576,7 @@ function compile(el, aj, ord, sec) {
     if (c.sansanim && !estAjout(s) && !(animeObjet(it) && !fens[s])) a += "animation:none" + I;      // l'animation que le gabarit donnait à l'élément (une animation choisie ici la remplace de toute façon)
     if (a) commun += `${s}{${a}}`;
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`; }      // les décors du gabarit (origine.js)
-    if (img && estAjout(s)) commun += `${s} img{${img}}`;
+    if (img && estAjout(s)) commun += `${s} img,${s} .mepw-film>video{${img}}`;
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;
     if (sv) {
@@ -572,6 +592,8 @@ function compile(el, aj, ord, sec) {
     if (c.alt != null) attr(s, "alt", c.alt);
     if (c.bulle != null) attr(s, "title", c.bulle);
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
+    if (c.full) attr(s, "data-mep-full", c.full);      // l'image que le site ouvre en grand quand on clique sur celle-ci, et son cadrage (vivant.js)
+    if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
   }
   if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)

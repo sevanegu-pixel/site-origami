@@ -37,6 +37,13 @@ function img(src, alt, largeurs, plus) {      // largeurs : [largeur affichée s
   const l = largeurs || [600, 300], f = w => `${esc(s.base)}-${w}${s.ext}`;
   return `<img src="${f(s.t.includes(900) ? 900 : s.t[0])}" srcset="${s.t.map(w => `${f(w)} ${w}w`).join(", ")}" sizes="(max-width:760px) ${Math.max(1, Math.round(l[1]))}px, ${Math.max(1, Math.round(l[0]))}px" data-grand="${f(s.t[s.t.length - 1])}"${a}>`;
 }
+/* Le cadrage d'une image dans son cadre (recadrer.js) : x, y : son point de cadrage en %, z : son zoom (1 : elle remplit son cadre),
+   f : "contain" quand elle s'y voit entière (z compte alors depuis cette taille), r : largeur ÷ hauteur du cadre, là où il se choisit.
+   Le zoom passe par « scale », pas par « transform » : l'effet de survol d'une galerie garde sa place. */
+const sinon = (v, d) => v == null || v === "" || isNaN(v) ? d : +v;
+const styleCad = v => v ? { "object-fit": v.f === "contain" ? "contain" : "cover", "object-position": `${sinon(v.x, 50)}% ${sinon(v.y, 50)}%`, "transform-origin": sinon(v.z, 1) !== 1 ? `${sinon(v.x, 50)}% ${sinon(v.y, 50)}%` : null, scale: sinon(v.z, 1) !== 1 ? sinon(v.z, 1) : null } : {};
+const texteCag = v => v && sinon(v.r, 0) > 0 ? [sinon(v.x, 50), sinon(v.y, 50), sinon(v.z, 1), v.r].join(" ") : "";      // le cadrage de l'image ouverte en grand, lu par vivant.js
+const grossie = (larg, v) => larg.map(l => l * Math.max(1, v ? sinon(v.z, 1) : 1));      // une image grossie demande un fichier plus grand
 function filmAdresse(d, lance) {      // l'adresse du lecteur de YouTube ou de Vimeo ; lance : la vidéo démarre tout de suite (après un clic)
   const u = String(d.url || "").trim(), q = [];
   if (d.source === "youtube") {
@@ -83,17 +90,21 @@ const ELEMENTS = {
       const vis = mode === "bande" ? bornes(d.vis, 1, 12, 3) : 1, vism = mode === "bande" ? bornes(d.vism, 1, 6, 1) : 1, cols = bornes(d.cols, 1, 12, 3), colsm = bornes(d.colsm, 1, 6, 2);
       const wd = (it && it.d && it.d.w) || 640, wm = (it && it.m && it.m.w) || 300, larg = defile ? [wd / vis, wm / vism] : [wd / cols, wm / colsm], leg = d.legendes || "";
       const cases = items.map(x => {
-        const dans = img(x.src, x.alt || x.legende, larg, attr("data-leg", x.legende)) + (x.legende && (leg === "dessus" || leg === "survol") ? `<span class="mepw-leg">${esc(x.legende)}</span>` : "");
-        const cadre = d.clic === "lien" && x.href ? `<a class="mepw-cadre" href="${esc(adresse(x.href))}"${ailleurs(x)}>${dans}</a>` : `<span class="mepw-cadre">${dans}</span>`;
+        const taille = mode === "mosaique" && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
+        const dans = img(x.src, x.alt || x.legende, grossie(larg, x.cad), attr("data-leg", x.legende) + attr("data-autre", x.full ? adresse(x.full) : "") + attr("data-cag", texteCag(x.cag)) + st(Object.assign(styleCad(x.cad), taille ? { height: "100%" } : {}))) + (x.legende && (leg === "dessus" || leg === "survol") ? `<span class="mepw-leg">${esc(x.legende)}</span>` : "");
+        const cadre = d.clic === "lien" && x.href ? `<a class="mepw-cadre" href="${esc(adresse(x.href))}"${ailleurs(x)}${st({ "aspect-ratio": taille || null })}>${dans}</a>` : `<span class="mepw-cadre"${st({ "aspect-ratio": taille || null })}>${dans}</span>`;
         return `<figure class="mepw-im">${cadre}${x.legende && leg === "dessous" ? `<figcaption class="mepw-leg">${esc(x.legende)}</figcaption>` : ""}</figure>`;
       }).join("");
       const f = FLECHES[d.fl] || FLECHES.chevron, plusieurs = items.length > 1;
-      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}`
+      const vig = mode === "diapo" && plusieurs && /^[bhgd]$/.test(d.vig) ? d.vig : "", vigt = bornes(d.vigt, 20, 240, 64), vigk = (([a, b]) => a / b)((/^\d+\/\d+$/.test(d.vigr) ? d.vigr : "1/1").split("/"));      // les vignettes d'un diaporama : sous l'image, au-dessus, à gauche ou à droite
+      const vigs = vig ? `<div class="mepw-vigs">${items.map((x, i) => `<button type="button" data-mepw-nav aria-label="Image ${i + 1}">${img(x.src, "", grossie([vigt * vigk, vigt * vigk], x.cav || x.cad), st(styleCad(x.cav || (x.cad ? { x: x.cad.x, y: x.cad.y, z: x.cad.f === "contain" ? 1 : x.cad.z } : null))))}</button>`).join("")}</div>` : "";
+      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}`
         + (defile ? `${attr("data-effet", fondu ? "fondu" : "")}${attr("data-auto", d.auto !== false && plusieurs ? bornes(d.duree, 1, 60, 4) : "")}${d.boucle === false ? ' data-boucle="0"' : ""}${d.pause === false ? ' data-pause="0"' : ""} tabindex="0"` : "")
-        + st({ "--mw-c": cols, "--mw-cm": colsm, "--mw-v": vis, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null })
+        + st({ "--mw-c": cols, "--mw-cm": colsm, "--mw-v": vis, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null,
+          "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null })
         + `><div class="mepw-piste">${cases}</div>`
         + (defile && plusieurs && d.fleches !== false ? `<button type="button" class="mepw-fl mepw-prec" data-mepw-nav aria-label="Image précédente">${f[0]}</button><button type="button" class="mepw-fl mepw-suiv" data-mepw-nav aria-label="Image suivante">${f[1]}</button>` : "")
-        + (defile && plusieurs && d.points !== false ? `<div class="mepw-points"></div>` : "") + (defile && d.compteur ? `<span class="mepw-cpt"></span>` : "") + `</div>`;
+        + vigs + (defile && plusieurs && d.points !== false ? `<div class="mepw-points"></div>` : "") + (defile && d.compteur ? `<span class="mepw-cpt"></span>` : "") + `</div>`;
     },
   },
   film: {
@@ -253,7 +264,7 @@ const ELEMENTS = {
       return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}`
         + st({ "--mw-c": cols, "--mw-cm": colsm, "--mw-gap": px(d.gap), "--mw-f": d.fond, "--mw-co": d.couleur, "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-al": d.al, "--mw-ratio": d.ratio, "--mw-fit": d.fit, "--mw-il": d.img === "g" ? bornes(d.il, 10, 80, 40) + "%" : null, "--mw-p": px(d.pad),
           "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal] })
-        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, [wd / cols * k, wm / colsm * k])}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
+        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
     },
   },
   tableau: {
@@ -294,12 +305,19 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-gal-fondu .mepw-piste{display:block;position:relative;overflow:hidden}mep-a .mepw-gal-fondu .mepw-im{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity var(--mw-fd,.8s) ease}`
     + `mep-a .mepw-gal-fondu .mepw-im:first-child,mep-a .mepw-gal-fondu .mepw-im.on{opacity:1}mep-a .mepw-gal-fondu.mepw-js .mepw-im:not(.on){opacity:0;pointer-events:none}`
     + `mep-a .mepw-gal .mepw-fl{position:absolute;top:50%;margin-top:calc(var(--mw-ft,40px)/-2);width:var(--mw-ft,40px);height:var(--mw-ft,40px);border-radius:50%;background:var(--mw-ff,#00000080);color:var(--mw-fc,#fff);display:flex;align-items:center;justify-content:center;font:400 calc(var(--mw-ft,40px)*.5)/1 system-ui,sans-serif;z-index:2}`
-    + `mep-a .mepw-gal .mepw-prec{left:10px}mep-a .mepw-gal .mepw-suiv{right:10px}mep-a .mepw-gal .mepw-fl:disabled{opacity:.3;cursor:default}`
-    + `mep-a .mepw-gal .mepw-points{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:7px;z-index:2;pointer-events:none}`
+    + `mep-a .mepw-gal[data-vig]{--mw-e:calc(var(--mw-vt,64px) + var(--mw-vg,8px));--mw-eb:0px;--mw-eh:0px;--mw-eg:0px;--mw-ed:0px;padding:var(--mw-eh) var(--mw-ed) var(--mw-eb) var(--mw-eg)}mep-a .mepw-gal[data-vig="b"]{--mw-eb:var(--mw-e)}mep-a .mepw-gal[data-vig="h"]{--mw-eh:var(--mw-e)}`
+    + `mep-a .mepw-gal[data-vig="g"],mep-a .mepw-gal[data-vig="d"]{--mw-e:calc(var(--mw-vt,64px)*var(--mw-vk,1) + var(--mw-vg,8px))}mep-a .mepw-gal[data-vig="g"]{--mw-eg:var(--mw-e)}mep-a .mepw-gal[data-vig="d"]{--mw-ed:var(--mw-e)}`
+    + `mep-a .mepw-gal .mepw-vigs{position:absolute;left:0;right:0;bottom:0;height:var(--mw-vt,64px);display:flex;justify-content:safe center;gap:var(--mw-vg,8px);overflow:auto;scrollbar-width:none;overscroll-behavior:contain}mep-a .mepw-gal .mepw-vigs::-webkit-scrollbar{display:none}mep-a .mepw-gal[data-vig="h"] .mepw-vigs{bottom:auto;top:0}`
+    + `mep-a .mepw-gal[data-vig="g"] .mepw-vigs,mep-a .mepw-gal[data-vig="d"] .mepw-vigs{top:0;height:auto;right:auto;width:calc(var(--mw-vt,64px)*var(--mw-vk,1));flex-direction:column}mep-a .mepw-gal[data-vig="d"] .mepw-vigs{left:auto;right:0}`
+    + `mep-a .mepw-gal .mepw-vigs button{flex:none;position:relative;display:block;overflow:hidden;height:var(--mw-vt,64px);width:calc(var(--mw-vt,64px)*var(--mw-vk,1));margin:0;padding:0;border:0;border-radius:var(--mw-vr,0px);background:none;opacity:var(--mw-vo,.55);cursor:pointer;transition:opacity .2s}`
+    + `mep-a .mepw-gal .mepw-vigs button.on,${H} .mepw-gal .mepw-vigs button:hover{opacity:1}mep-a .mepw-gal .mepw-vigs button.on::after{content:"";position:absolute;inset:0;border:2px solid var(--mw-vc,currentColor);border-radius:inherit}mep-a .mepw-gal .mepw-vigs img{display:block;width:100%;height:100%;object-fit:cover}`
+    + `mep-a .mepw-gal[data-vig] .mepw-fl{top:calc(var(--mw-eh) + (100% - var(--mw-eh) - var(--mw-eb))/2)}`
+    + `mep-a .mepw-gal .mepw-prec{left:calc(10px + var(--mw-eg,0px))}mep-a .mepw-gal .mepw-suiv{right:calc(10px + var(--mw-ed,0px))}mep-a .mepw-gal .mepw-fl:disabled{opacity:.3;cursor:default}`
+    + `mep-a .mepw-gal .mepw-points{position:absolute;left:var(--mw-eg,0px);right:var(--mw-ed,0px);bottom:calc(10px + var(--mw-eb,0px));display:flex;justify-content:center;gap:7px;z-index:2;pointer-events:none}`
     + `mep-a .mepw-gal .mepw-points button{width:9px;height:9px;border-radius:50%;background:var(--mw-pc,#fff);opacity:.45;pointer-events:auto}mep-a .mepw-gal .mepw-points button.on{opacity:1}`
-    + `mep-a .mepw-gal .mepw-cpt{position:absolute;right:12px;top:10px;z-index:2;font:500 13px/1 system-ui,sans-serif;padding:.4em .7em;border-radius:20px;background:var(--mw-ff,#00000080);color:var(--mw-fc,#fff)}`,
+    + `mep-a .mepw-gal .mepw-cpt{position:absolute;right:calc(12px + var(--mw-ed,0px));top:calc(10px + var(--mw-eh,0px));z-index:2;font:500 13px/1 system-ui,sans-serif;padding:.4em .7em;border-radius:20px;background:var(--mw-ff,#00000080);color:var(--mw-fc,#fff)}`,
   vis: `mep-o.mepw-vis{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--mw-vf,#000000eb);color:#fff;font:15px/1.4 system-ui,-apple-system,sans-serif;animation:mepw-fondu .25s}`
-    + `mep-o.mepw-vis img{display:block;max-width:92vw;max-height:84vh;width:auto;height:auto;object-fit:contain}mep-o.mepw-vis p{margin:.9em 1em 0;max-width:80ch;text-align:center}`
+    + `mep-o.mepw-vis img{display:block;max-width:92vw;max-height:84vh;width:auto;height:auto;object-fit:contain}mep-o.mepw-vis .c{display:contents}mep-o.mepw-vis .c[data-r]{display:block;flex:none;overflow:hidden}mep-o.mepw-vis .c[data-r] img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}mep-o.mepw-vis p{margin:.9em 1em 0;max-width:80ch;text-align:center}`
     + `mep-o.mepw-vis button{position:absolute;width:56px;height:56px;padding:0;border:0;background:none;color:#fff;font:400 34px/1 system-ui,sans-serif;cursor:pointer;opacity:.85}mep-o.mepw-vis button:hover{opacity:1}`
     + `mep-o.mepw-vis .f{top:8px;right:8px}mep-o.mepw-vis .p{left:6px;top:50%;margin-top:-28px}mep-o.mepw-vis .s{right:6px;top:50%;margin-top:-28px}mep-o.mepw-vis .n{position:absolute;left:18px;top:20px;font-size:13px;opacity:.7}`
     + `mep-a img.mepw-zoom{cursor:zoom-in}`,

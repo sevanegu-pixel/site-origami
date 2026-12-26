@@ -72,6 +72,38 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #cadre{position:absolute;top:0;left:0;transform-origin:0 0;background:#000;box-shadow:0 0 0 1px var(--trait)}
 #frame{display:block;border:0;width:100%;height:100%;background:#000}
 #calque{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* recadrer une image (recadrer.js) */
+#recadre{position:absolute;inset:0;overflow:hidden;outline:none;z-index:3;cursor:grab;user-select:none;-webkit-user-select:none}
+#recadre.tire{cursor:grabbing}
+#recadre .rec-t{position:absolute}
+#recadre .rec-hors,#recadre .rec-dans,#recadre .rec-cadre{position:absolute}
+#recadre .rec-hors{opacity:.42}
+#recadre .rec-hors>*{display:block;width:100%;height:100%}
+#recadre .rec-dans{overflow:hidden}
+#recadre .rec-dans>*{position:absolute;display:block;max-width:none}
+#recadre .rec-cadre{border:2px solid #ffd84a;margin:-2px;box-sizing:content-box;box-shadow:0 0 0 1px rgba(11,10,16,.55),inset 0 0 0 1px rgba(11,10,16,.45);pointer-events:none}
+#recadre .rec-cadre i{position:absolute;background:rgba(255,255,255,.7);box-shadow:0 0 1px rgba(0,0,0,.8);opacity:0;transition:opacity .15s}
+#recadre.tire .rec-cadre i{opacity:1}
+#recadre .rec-cadre i:nth-child(1){left:33.33%;top:0;bottom:0;width:1px}
+#recadre .rec-cadre i:nth-child(2){left:66.66%;top:0;bottom:0;width:1px}
+#recadre .rec-cadre i:nth-child(3){top:33.33%;left:0;right:0;height:1px}
+#recadre .rec-cadre i:nth-child(4){top:66.66%;left:0;right:0;height:1px}
+.rec-coin,.rec-bord{position:absolute;box-sizing:border-box}
+.rec-coin{width:16px;height:16px;margin:-8px;border-radius:50%;background:#fff;border:2px solid var(--lav);box-shadow:0 0 0 1px rgba(11,10,16,.5)}
+.rec-coin.nw,.rec-coin.se,.rec-bord.nw,.rec-bord.se{cursor:nwse-resize}
+.rec-coin.ne,.rec-coin.sw,.rec-bord.ne,.rec-bord.sw{cursor:nesw-resize}
+.rec-bord{width:14px;height:14px;margin:-7px;background:#ffd84a;border:1.5px solid #0b0a10;border-radius:3px}
+.rec-bord.n,.rec-bord.s{width:28px;height:10px;margin:-5px -14px;cursor:ns-resize}
+.rec-bord.e,.rec-bord.w{width:10px;height:28px;margin:-14px -5px;cursor:ew-resize}
+.rec-barre{position:absolute;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 16px);box-sizing:border-box;padding:7px 9px;border-radius:12px;background:var(--fond);border:1px solid var(--trait);box-shadow:0 8px 30px rgba(0,0,0,.5);cursor:default}
+.rec-l{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.rec-barre .groupe{display:flex;align-items:center}
+.rec-barre button{white-space:nowrap}
+.rec-barre input[type=range]{width:120px;min-width:60px}
+.rec-barre output{min-width:46px;text-align:right;color:var(--doux);font-variant-numeric:tabular-nums}
+.rec-barre .rec-n{padding:0 8px;color:var(--doux);white-space:nowrap}
+.rec-barre select{width:auto}
+.rec-mot{position:absolute;left:0;right:0;top:8px;margin:0;text-align:center;color:#fff;font-size:12px;opacity:.75;pointer-events:none}
 /* l'ascenseur : la barre de défilement de la page, dessinée par l'appli (dans le cadre, la page n'en a pas : elle garde toute sa largeur) */
 #ascenseur{position:absolute;top:0;bottom:0;width:12px;pointer-events:none}
 #ascenseur i{position:absolute;right:2px;width:6px;border-radius:5px;background:rgba(151,129,255,.6);box-shadow:0 0 0 1px rgba(11,10,16,.6);pointer-events:auto;transition:width .12s,background-color .12s}

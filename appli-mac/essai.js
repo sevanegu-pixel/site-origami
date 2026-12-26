@@ -1213,6 +1213,71 @@ range();
   }
   verifie(JSON.stringify(P) === P31 && [...sales].sort().join() === sales31, "tout annulé : la page est comme avant");
 }
+// 32. recadrer une image à la souris : une image ajoutée, une image du site grossie dans son cadre, une image d'une galerie et son affichage en grand.
+{
+  const P32 = JSON.stringify(P), sales32 = [...sales].sort().join(), n32 = pile.length, photo32 = choisirPhoto, y32 = win.scrollY;
+  const souris32 = (t, x, y, c) => (c || window).dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }));
+  const tire32 = (x, y, dx, dy, c) => { souris32("mousedown", x, y, c || document.querySelector("#recadre")); for (let i = 1; i <= 4; i++) souris32("mousemove", x + dx * i / 4, y + dy * i / 4); souris32("mouseup", x + dx, y + dy); };
+  const milieu32 = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const pale32 = () => { const r = document.querySelector(".rec-hors").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, cadre32 = () => { const r = document.querySelector(".rec-cadre").getBoundingClientRect(); return [r.left + 2, r.top + 2, r.width - 4, r.height - 4]; };
+  const dessin32 = i => {              // l'image telle que la page la dessine, lue dans ses styles, en pixels de la fenêtre
+    const F = frame.getBoundingClientRect(), cs = win.getComputedStyle(i), g = i.closest(".mepw-gal"); let r = i.getBoundingClientRect();
+    if (g) {      // dans une galerie, l'image remplit sa case puis grossit autour de son point ; dans les colonnes d'une mosaïque, WebKit donne à une image grossie le contour de deux colonnes : on part de la case
+      const c = i.parentElement.getBoundingClientRect(), z = parseFloat(cs.scale) || 1, [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat), k = c.width / i.offsetWidth;
+      r = { left: c.left + ox * k * (1 - z), top: c.top + oy * k * (1 - z), width: c.width * z, height: c.height * z };
+    }
+    const u = (cs.objectFit === "contain" ? Math.min : Math.max)(r.width / i.naturalWidth, r.height / i.naturalHeight), w = i.naturalWidth * u, h = i.naturalHeight * u, p = cs.objectPosition.split(" ").map(parseFloat);
+    return [F.left + (r.left + (r.width - w) * p[0] / 100) * zoom, F.top + (r.top + (r.height - h) * p[1] / 100) * zoom, w * zoom, h * zoom];
+  };
+  const pres32 = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= (t || 1.6)), dit32 = a => a.map(Math.round).join(" "), ouvert32 = () => attends(() => rec && rec.v, "le recadrage ouvert");
+  try {
+    const photos32 = [...new Set([].map.call(doc.querySelectorAll("main img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos32, photos32.map(() => null)) : suite(photos32[0], null);
+    choisit(null); win.scrollTo({ top: 0, behavior: "instant" });
+    // une image ajoutée : zoom, glissé, bord rogné
+    ajoute("image", { src: photos32[0], alt: "" }, 420, 300); const I32 = sel, img32 = () => trouve(I32).querySelector("img");
+    await attends(() => img32().complete && img32().naturalWidth, "l'image"); const b32 = img32().getBoundingClientRect(), f32 = frame.getBoundingClientRect(), n0 = pile.length;
+    img32().dispatchEvent(new (win.MouseEvent)("dblclick", { bubbles: true, cancelable: true, clientX: b32.left + 50, clientY: b32.top + 50, view: win })); await ouvert32();
+    verifie(pres32(cadre32(), [f32.left + b32.left * zoom, f32.top + b32.top * zoom, b32.width * zoom, b32.height * zoom]) && pres32(pale32(), dessin32(img32())), "double-clic : l'image entière paraît autour de son cadre (" + dit32(cadre32()) + " ; " + dit32(pale32()) + ")");
+    const c32 = milieu32(".rec-coin.se"), a32 = pale32(); tire32(c32[0], c32[1], 90, 90, document.querySelector(".rec-coin.se"));
+    verifie(pale32()[2] > a32[2] + 40 && Math.abs(pale32()[0] - a32[0]) < 1.6 && pres32(pale32(), dessin32(img32())), "son coin tiré : elle grossit, la page suit (" + dit32(a32) + " puis " + dit32(pale32()) + ", page " + dit32(dessin32(img32())) + ")");
+    const m32 = milieu32(".rec-cadre"), a33 = pale32(); tire32(m32[0], m32[1], -25, -20);
+    verifie(pres32(pale32(), [a33[0] - 25, a33[1] - 20, a33[2], a33[3]]) && pres32(pale32(), dessin32(img32())), "glissée : elle se promène dans son cadre (" + dit32(pale32()) + ")");
+    const d32 = milieu32(".rec-bord.e"), a34 = pale32(), k34 = cadre32(); tire32(d32[0], d32[1], -50, 0, document.querySelector(".rec-bord.e"));
+    verifie(Math.abs(cadre32()[2] - k34[2] + 50) < 1.6 && Math.abs(cadre32()[0] - k34[0]) < 1.6 && pres32(pale32(), a34) && pres32(dessin32(img32()), a34), "son bord droit tiré : elle est rognée sans bouger (" + dit32(k34) + " puis " + dit32(cadre32()) + ")");
+    document.querySelector('.rec-barre [data-rec="ok"]').click();
+    verifie(!rec && !document.querySelector("#recadre") && pile.length === n0 + 1, "« Terminé » : un seul pas pour annuler (" + (pile.length - n0) + ")");
+    // une image du site : elle grossit sans sortir de son cadre
+    const S32 = [...doc.querySelectorAll("main img")].find(e => { const r = e.getBoundingClientRect(); return r.width > 150 && r.height > 120 && !e.closest("mep-a") && !mediaDeFond(e) && recadrable(selecteur(e)); });
+    S32.loading = "eager"; S32.scrollIntoView({ block: "center", behavior: "instant" }); await attends(() => S32.complete && S32.naturalWidth, "l'image du site"); choisit(S32); recadre(sel); await ouvert32();
+    const k35 = cadre32(); ["plus", "plus", "plus", "plus"].forEach(b => document.querySelector(`.rec-barre [data-rec="${b}"]`).click()); recadreAJour();
+    verifie(pres32(cadre32(), k35) && pres32(pale32(), dessin32(S32)) && /^inset\(/.test(win.getComputedStyle(S32).clipPath) && S32.getBoundingClientRect().width > k35[2] / zoom * 1.3, "une image du site grossit dans son cadre, qui ne bouge pas (" + dit32(k35) + " ; " + win.getComputedStyle(S32).clipPath + ")");
+    document.querySelector('.rec-barre [data-rec="annule"]').click();
+    verifie(!rec && win.getComputedStyle(S32).clipPath === "none" && !zoomImage((P.el[selecteur(S32)] || {}).c), "« Annuler » : elle est comme avant");
+    // une galerie : une image, puis la même en grand
+    choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.galerie(); ajout().data.mode = "mosaique"; ajout().data.clic = "agrandir"; finListe(); const G32 = sel, im36 = i => trouve(G32).querySelectorAll(".mepw-cadre img")[i];
+    await attends(() => [...trouve(G32).querySelectorAll("img")].every(i => i.complete && i.naturalWidth), "les images de la galerie"); trouve(G32).scrollIntoView({ block: "center", behavior: "instant" });
+    recadre(G32, 1); await ouvert32(); document.querySelector('.rec-barre [data-rec="plus"]').click(); document.querySelector('.rec-barre [data-rec="plus"]').click(); recadreAJour();
+    const h36 = im36(1).parentElement.offsetHeight, s36 = milieu32(".rec-bord.s"); tire32(s36[0], s36[1], 0, -20, document.querySelector(".rec-bord.s"));
+    verifie(pres32(pale32(), dessin32(im36(1)), 2) && im36(1).parentElement.offsetHeight < h36 - 10 && !ajoutDe(G32).data.items[0].cad, "une image d'une mosaïque : zoomée, et moins haute (" + h36 + " puis " + im36(1).parentElement.offsetHeight + " px ; " + dit32(pale32()) + " ; page " + dit32(dessin32(im36(1))) + ")");
+    document.querySelector('.rec-barre [data-rec="vue"][data-v="grand"]').click(); await ouvert32();
+    const s37 = document.querySelector(".rec-barre select"); s37.value = "1"; s37.dispatchEvent(new Event("change", { bubbles: true })); recadreAJour(); const k37 = cadre32();
+    verifie(Math.abs(k37[2] / k37[3] - 1) < 0.02 && ajoutDe(G32).data.items[1].cag.r === 1, "la même, ouverte en grand : un cadrage à part, au carré (" + dit32(k37) + ")");
+    document.querySelector('.rec-barre [data-rec="ok"]').click();
+    const it37 = ajoutDe(G32).data.items[1]; mode = "nav"; doc.documentElement.classList.remove("mep-edit");
+    try {
+      im36(1).parentElement.click(); await attends(() => { const c = doc.querySelector(".mepw-vis .c"); return c && c.querySelector("img").naturalWidth && c.getBoundingClientRect().width > 50; }, "l'image en grand");
+      const v37 = doc.querySelector(".mepw-vis .c").getBoundingClientRect(); verifie(Math.abs(v37.width / v37.height - 1) < 0.02, "un visiteur la voit au carré (" + Math.round(v37.width) + " × " + Math.round(v37.height) + ")"); doc.querySelector(".mepw-vis .f").click();
+    } finally { mode = "edit"; doc.documentElement.classList.add("mep-edit"); doc.querySelectorAll(".mepw-vis").forEach(e => e.remove()); }
+    bilan.recadrage = "image ajoutée, image du site, mosaïque (" + JSON.stringify(it37.cad) + "), en grand";
+  } finally {
+    if (rec) finRec(false);
+    choisirPhoto = photo32; choisit(null);
+    while (pile.length > n32) recule(pile, avenir);
+    choisit(null); peint(); win.scrollTo({ top: y32, behavior: "instant" });
+  }
+  verifie(JSON.stringify(P) === P32 && [...sales].sort().join() === sales32, "tout annulé : la page est comme avant");
+}
 // 40. PhotoCraft et FilmCraft : les boutons de « Fichiers », la grande fenêtre. Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
 {
   choisit(null);
