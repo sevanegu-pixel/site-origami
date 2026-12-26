@@ -1515,6 +1515,28 @@ range();
   } finally { montreSurvol(null); choisit(null); while (pile.length > n57) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P57, "survol d'un dégradé : tout annulé, la page est comme avant");
 }
+// 58. Un réglage en pixels va plus loin que son curseur : l'arrondi des coins au-delà de 200 px.
+{
+  const n58 = pile.length, P58 = JSON.stringify(P), curseur58 = k => panneau.querySelector(`input[type=range][data-k="${k}"]`), case58 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
+  const met58 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    NOUVEAUX.bouton(); ecrire("g.w", 1200); ecrire("g.h", 1000); rendu(); peint();
+    met58(curseur58("c.rayon"), 200);
+    verifie(+curseur58("c.rayon").max === 300, "arrondi : lâché au bout, le curseur s'allonge (" + curseur58("c.rayon").max + ")");
+    met58(curseur58("c.rayon"), 300);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "300px" && +case58("c.rayon").value === 300, "arrondi de 300 px au curseur");
+    met58(case58("c.rayon"), 480);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "480px" && +curseur58("c.rayon").value === 480, "arrondi de 480 px tapé dans la case, le curseur suit");
+    peint();
+    verifie(+curseur58("c.rayon").value === 480 && +curseur58("c.rayon").max > 480, "le volet redessiné garde la valeur");
+    met58(case58("c.rayon"), "");
+    verifie(+curseur58("c.rayon").max === 200, "case vidée : le curseur reprend sa longueur");
+    met58(case58("c.rayons.0"), 700);
+    verifie(win.getComputedStyle(trouve(sel)).borderTopLeftRadius === "700px", "un coin seul, à 700 px");
+    verifie(+curseur58("c.op").max === 1 && !curseur58("c.op").dataset.libre, "l'opacité garde ses bornes");
+  } finally { choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P58, "curseurs : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
