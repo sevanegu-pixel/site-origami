@@ -16,6 +16,14 @@
   const demande = (f, ...a) => window.webkit.messageHandlers.atelier.postMessage({ f, a });
   document.documentElement.classList.add("mac");
 
+  /* ---------- une nouvelle version en ligne : l'appli ne regarde d'elle-même qu'à l'ouverture et toutes les 20 minutes (Atelier.swift, verifie) ;
+     on lui demande aussi de regarder quand on revient sur la fenêtre, au plus toutes les 2 minutes. Ce qui arrive est annoncé par atelierNouveau (synchro.js). */
+  if (!window.opener && window.top === window) {
+    let vu = Date.now();      // l'appli vient de regarder en ouvrant l'éditeur
+    const regarde = () => { if (document.hidden || !navigator.onLine || Date.now() - vu < 120000) return; vu = Date.now(); demande("appli.verifie").catch(() => {}); };
+    window.addEventListener("focus", regarde); document.addEventListener("visibilitychange", regarde); window.addEventListener("online", () => { vu = 0; regarde(); });
+  }
+
   /* ---------- ce que l'éditeur garde (localStorage) est à une seule adresse pour tous les sites : ce qui est propre à un site change avec lui ---------- */
   const PAR_SITE = ["mep-brouillon", "mep-version", "mep-versions", "mep-rangement", "mep-recents"];
   try {

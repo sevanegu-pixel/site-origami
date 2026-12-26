@@ -471,6 +471,10 @@ body.en-survol #cadre{box-shadow:0 0 0 3px #ffd84a}
 #panneau .rubriques button.sv-mod{position:relative}
 #panneau .rubriques button.sv-mod::after{content:"";position:absolute;top:3px;right:6px;width:6px;height:6px;border-radius:50%;background:#ffd84a}
 
+/* une nouvelle version de l'appli Mac, téléchargée, attend ⌘R (synchro.js) */
+#nouvelle-version{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:10px;background:var(--lav,#9781ff);color:#0b0a10;font:500 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#nouvelle-version b{font-weight:700}
+#nouvelle-version button{border:0;background:rgba(11,10,16,.15);color:#0b0a10;width:24px;height:24px;border-radius:6px;font:700 15px/1 system-ui,sans-serif;cursor:pointer;padding:0}
 /* un objet qui n'apparaît qu'au survol d'un autre (survol.js) */
 body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .sv-bandeau .sv-par{display:block;margin-top:4px;font-weight:600}
