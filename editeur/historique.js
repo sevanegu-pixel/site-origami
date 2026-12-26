@@ -26,6 +26,7 @@ async function ghLit(chemin) {        // avec la clé s'il y en a une ; sans ell
   return r.json();
 }
 async function fichierDu(ref) {       // mise-en-page.json tel qu'il était à un enregistrement
+  if (/^local:/.test(ref)) return synchro.version(ref);      // un enregistrement gardé dans l'ordinateur (appli Mac)
   let j = await ghLit("/contents/mise-en-page.json?ref=" + encodeURIComponent(ref));
   if (!j.content) j = await ghLit("/git/blobs/" + j.sha);      // au-delà d'1 Mo, GitHub donne le contenu à part
   let d;
@@ -48,11 +49,17 @@ async function publications() {       // l'enregistrement que montre le vrai sit
 }
 async function litHistoire(suite) {   // les enregistrements, du plus récent au plus ancien, 30 à la fois
   const b = encodeURIComponent(site.branche), p = suite && histoire ? histoire.page + 1 : 1;
-  const [l, pub] = await Promise.all([ghLit(`/commits?path=mise-en-page.json&sha=${b}&per_page=${PAR_PAGE_JADIS}&page=${p}`), p === 1 ? publications() : null]);
+  let l = [], pub = null, sans = "";
+  if (site.depot) try { [l, pub] = await Promise.all([ghLit(`/commits?path=mise-en-page.json&sha=${b}&per_page=${PAR_PAGE_JADIS}&page=${p}`), p === 1 ? publications() : null]); }
+  catch (e) { if (!synchro || p > 1) throw e; sans = e.message; }      // dans l'appli Mac, sans connexion : il reste ceux de l'ordinateur
   if (!Array.isArray(l)) throw new Error("réponse inattendue de GitHub");
   if (p === 1 || !histoire) histoire = Object.assign({ liste: [], page: 0, fini: false, enLigne: "", publies: [] }, pub);
   l.forEach(c => { if (c && c.sha && !histoire.liste.some(x => x.sha === c.sha)) histoire.liste.push({ sha: c.sha, quand: dateCommit(c), msg: (c.commit || {}).message || "", qui: ((c.commit || {}).author || {}).name || "" }); });
-  histoire.page = p; histoire.fini = l.length < PAR_PAGE_JADIS;
+  if (synchro && p === 1) (await synchro.histoire()).forEach(x => { if (!histoire.liste.some(y => y.sha === x.sha)) histoire.liste.push(x); });
+  if (synchro) {                      // l'envoi en ligne d'un ou plusieurs enregistrements d'ici ne se montre pas en double
+    const partis = new Set(histoire.liste.map(x => x.commit).filter(Boolean)); histoire.liste = histoire.liste.filter(x => !partis.has(x.sha)).sort((x, y) => y.quand - x.quand);
+  }
+  histoire.sans = sans; histoire.page = p; histoire.fini = l.length < PAR_PAGE_JADIS;
 }
 
 /* ---------- dire une date, un enregistrement ---------- */
@@ -80,7 +87,7 @@ function quoiJadis(v) {               // ce qu'un enregistrement a touché, d'ap
   return (t || "mise en page") + (m[2] ? " · " + m[2] : "");
 }
 function pastilleJadis(v, i) {        // « en ligne sur le vrai site » pour l'enregistrement que le vrai site montre ; « publiée le … » pour ceux qu'il a montrés avant
-  if (v.sha === histoire.enLigne) return { en: true, t: "en ligne sur le vrai site" };
+  if ((v.commit || v.sha) === histoire.enLigne && !(i && v.commit && histoire.liste[i - 1].commit === v.commit)) return { en: true, t: "en ligne sur le vrai site" };
   const suivant = i ? histoire.liste[i - 1].quand : null;      // jusqu'à l'enregistrement suivant, celui-ci était le dernier en date : une publication faite entre les deux l'a mis en ligne
   const p = histoire.publies.slice(histoire.enLigne ? 1 : 0).find(q => q >= v.quand && (!suivant || q < suivant));
   return p ? { t: "publiée " + (/^(aujourd|hier)/.test(jourJadis(p)) ? "" : "le ") + jourJadis(p) } : null;
@@ -116,6 +123,7 @@ function peintHistoire(haut) {        // haut : où en était la liste (elle ne 
     ${R && !jadis ? `<div class="avis"><span>La version ${esc(R.de)} est reprise, et pas encore enregistrée.</span><button data-sans-reprise>Annuler la reprise</button></div>` : !jadis && sales.size ? `<p class="petit">En ce moment, des modifications ne sont pas encore enregistrées : elles entreront dans l'historique au prochain « Enregistrer ». Pour les abandonner : « Voir » le dernier enregistrement, puis « Reprendre… ».</p>` : ""}
     <div class="groupe filtre">${[["", "Tous"], ["nom", "Nommés"], ["pub", "Publiés"]].map(f => `<button data-f="${f[0]}" class="${filtreJadis === f[0] ? "on" : ""}">${f[1]}</button>`).join("")}</div>
     <div class="pages hist">${vus.map(ligne).join("") || `<p class="petit">${!H.liste.length ? "Aucun enregistrement pour l'instant." : filtreJadis === "nom" ? "Aucune version nommée parmi celles-ci. Le crayon ✎ d'une version lui donne un nom." : "Aucune version publiée parmi celles-ci."}</p>`}</div>
+    ${H.sans ? `<p class="petit">Sans connexion : voici les enregistrements gardés dans cet ordinateur.</p>` : ""}
     ${H.fini ? "" : `<div class="suite"><button data-plus>Plus anciens…</button></div>`}
     <p class="petit">« Voir » montre une version dans l'appli sans rien modifier ; de là, on peut la reprendre, en entier ou page par page. L'historique garde ce que vous enregistrez ici ; les gabarits du site, que fabrique Claude, restent ceux d'aujourd'hui.</p>
     <div class="pied">${jadis ? `<button data-retour>Revenir à maintenant</button>` : ""}<button data-x>Fermer</button></div>`;
@@ -197,6 +205,7 @@ const triJadis = o => JSON.stringify(o, (k, v) => v && typeof v === "object" && 
 function nuJadis(e) {                 // une entrée sans ce qui s'en déduit (la traduction « out », la feuille du thème), les clés dans l'ordre : deux entrées égales se disent pareil
   if (!e) return "null";
   const c = copie(e); delete c.out;
+  if (c.el && !Object.keys(c.el).length) delete c.el; if (c.aj && !c.aj.length) delete c.aj;      // rien, ou une liste vide : pareil
   if (c.page && c.page.theme) delete c.page.theme.css;
   return triJadis(c);
 }

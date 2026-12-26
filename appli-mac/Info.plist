@@ -8,8 +8,8 @@
 	<key>CFBundleExecutable</key><string>Origami Atelier</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>2.0</string>
+	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleDevelopmentRegion</key><string>fr</string>
 	<key>CFBundleLocalizations</key><array><string>fr</string></array>
@@ -18,6 +18,23 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key><string>Compagnie Origami</string>
+	<key>CFBundleDocumentTypes</key>
+	<array><dict>
+		<key>CFBundleTypeName</key><string>Site Origami Atelier</string>
+		<key>CFBundleTypeRole</key><string>Editor</string>
+		<key>LSHandlerRank</key><string>Owner</string>
+		<key>LSItemContentTypes</key><array><string>com.cie-origami.atelier.site</string></array>
+	</dict></array>
+	<key>UTExportedTypeDeclarations</key>
+	<array><dict>
+		<key>UTTypeIdentifier</key><string>com.cie-origami.atelier.site</string>
+		<key>UTTypeDescription</key><string>Site Origami Atelier</string>
+		<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+		<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>atelier</string></array></dict>
+	</dict></array>
+	<key>NSDesktopFolderUsageDescription</key><string>Pour montrer les fichiers du Bureau dans « Fichiers » et les ajouter au site.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Pour montrer les fichiers de Documents dans « Fichiers » et les ajouter au site.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Pour montrer les fichiers de Téléchargements dans « Fichiers » et y enregistrer ce que l'appli exporte.</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>

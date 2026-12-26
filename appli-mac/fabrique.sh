@@ -11,7 +11,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/fr.lproj"
 
 # le programme, pour les Mac Apple Silicon et Intel
 for ARCH in arm64 x86_64; do
-  swiftc -O -parse-as-library -target "$ARCH-apple-macos11.0" -framework Cocoa -framework WebKit Atelier.swift -o "$SORTIE/atelier-$ARCH"
+  swiftc -O -parse-as-library -target "$ARCH-apple-macos11.0" -framework Cocoa -framework WebKit *.swift -o "$SORTIE/atelier-$ARCH"
 done
 lipo -create "$SORTIE/atelier-arm64" "$SORTIE/atelier-x86_64" -output "$APP/Contents/MacOS/$NOM"
 rm "$SORTIE"/atelier-*

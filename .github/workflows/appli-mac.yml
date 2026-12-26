@@ -1,7 +1,7 @@
 name: Appli Mac
 # Fabrique « Origami Atelier.app » (dossier appli-mac/) et l'essaie avec l'éditeur de ce commit (appli-mac/essai.js).
-# Le résultat de l'essai est écrit en annotation de la fabrication. Si les sources de l'appli elle-même ont changé
-# (ou si on lance la fabrication à la main), l'appli est rangée en zip et en image disque dans un brouillon de version.
+# Le résultat de l'essai (ou les erreurs du compilateur) est écrit en annotation de la fabrication. Sur main, si les sources de l'appli
+# elle-même ont changé (ou si on lance la fabrication à la main), l'appli est rangée en zip et en image disque dans un brouillon de version.
 on:
   push:
     paths: ['appli-mac/**', '.github/workflows/appli-mac.yml']
@@ -29,35 +29,42 @@ jobs:
           APPLI=oui
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$AVANT" ] && [ "$AVANT" != "0000000000000000000000000000000000000000" ]; then
             if FICHIERS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$AVANT...$GITHUB_SHA" --jq '.files[].filename'); then
-              echo "$FICHIERS" | grep -Eq '^appli-mac/(Atelier\.swift|Info\.plist|fabrique\.sh|icone-1024\.png)$' || APPLI=non
+              echo "$FICHIERS" | grep -Eq '^appli-mac/([A-Za-z]+\.swift|Info\.plist|fabrique\.sh|icone-1024\.png)$' || APPLI=non
             fi
           fi
+          [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF" = "refs/heads/main" ] || APPLI=non      # sur une branche : la fabriquer et l'essayer, sans la ranger
           echo "appli=$APPLI" >> "$GITHUB_OUTPUT"
-          echo "Sources de l'appli changées : $APPLI"
+          echo "Appli à ranger : $APPLI"
       - name: Fabriquer l'appli
         shell: bash
         run: |
           set -o pipefail
           sw_vers | tee "$RUNNER_TEMP/fabrique.log"
           swiftc --version 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
-          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log"
+          sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" 2>&1 | tee -a "$RUNNER_TEMP/fabrique.log" || {
+            ERREURS=$(grep -E "error:|fatal|ld: " "$RUNNER_TEMP/fabrique.log" | sed 's#^.*/appli-mac/##' | sort -u | head -n 80 | cut -c1-420 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=fabrique::${ERREURS:-la fabrication a échoué sans dire pourquoi}"
+            exit 1
+          }
+          grep -E "warning:" "$RUNNER_TEMP/fabrique.log" | sed 's#^.*/appli-mac/##' | sort -u | head -n 40 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0} END {if (NR) print ""}' | sed 's/^/::notice title=avertissements::/'
           lipo -info "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" | tee -a "$RUNNER_TEMP/fabrique.log"
       - name: Essayer l'appli avec l'éditeur de ce commit
         shell: bash
         run: |
           set -o pipefail
           python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
-          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
+          export ATELIER_SOURCE="file://$RUNNER_TEMP/site/apercu/" ATELIER_APPUI="$RUNNER_TEMP/appui" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier"
           ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
             "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
-      # Le même essai avec l'éditeur en ligne, à la vraie adresse de l'appli. Pour information :
-      # il ne peut réussir qu'une fois cet éditeur publié sur main.
-      - name: Essayer l'appli avec l'éditeur en ligne
+      # La toute première ouverture, comme chez Sévane : l'appli copie tout depuis le site en ligne, puis s'ouvre. Pour information :
+      # cela ne peut réussir qu'une fois cet éditeur publié sur main.
+      - name: Essayer la première ouverture depuis le site en ligne
         continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
-          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" \
+          export ATELIER_APPUI="$RUNNER_TEMP/appui-en-ligne" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier en ligne" ATELIER_ESSAI_LIMITE=400
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-en-ligne.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-ouverture.js" \
             "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai-en-ligne.log"
       - name: Résultat des essais, en annotations
         if: always()

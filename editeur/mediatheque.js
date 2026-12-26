@@ -10,6 +10,8 @@ const xpMedias = (() => {
   const EXTENSIONS = { image: "webp jpg jpeg png gif svg avif", video: "mp4 m4v mov webm", son: "mp3 m4a aac ogg oga opus wav flac" };
   const PERMIS = "pdf doc docx odt rtf txt md csv xls xlsx ods ppt pptx odp key pages numbers epub zip ics vcf gpx json ttf otf woff woff2 stl step stp dwg dxf ai eps psd indd mid midi srt vtt";      // les documents qu'on peut déposer ; jamais ce qui exécuterait du code à l'adresse du site (html, js, xml…)
   const LOURD = 40e6;                 // au-delà, GitHub refuse un envoi depuis l'appli
+  const disque = window.ATELIER_DISQUE;      // l'appli Mac : les fichiers et leur rangement vivent dans le dossier du site, synchro.js les envoie en ligne
+  const peut = () => !!(disque || jeton);
   const lit = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (e) { return null; } };
   const note = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {} };
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -60,7 +62,7 @@ const xpMedias = (() => {
     const x = de.pop(); if (!x) return false;
     vers.push(x); ecart = cumule(ecart, x[sens]); garde(); avise(); prevois(); return true;
   }
-  function prevois() { clearTimeout(minuteur); if (jeton) minuteur = setTimeout(() => enregistre(), essais ? Math.min(120000, 8000 * essais) : 4000); }
+  function prevois() { clearTimeout(minuteur); if (disque) minuteur = setTimeout(() => enregistre(), 300); else if (jeton) minuteur = setTimeout(() => enregistre(), essais ? Math.min(120000, 8000 * essais) : 4000); }
 
   /* ---------- GitHub ---------- */
   function refus(code, attente) {
@@ -103,6 +105,7 @@ const xpMedias = (() => {
     } catch (e) { if (e.code === 404) return vide(); throw e; }
   }
   async function pousse(o) {          // un seul enregistrement chez GitHub : des fichiers en plus (plus), en moins (moins), et l'écart du rangement (gestes)
+    if (disque) return forme(await synchro.pose(r => applique(r, o.gestes), o.moins));      // dans l'ordinateur, les fichiers en plus sont déjà écrits
     for (let tour = 1; ; tour++) {
       const tete = (await api("/git/ref/heads/" + site.branche)).object.sha, arbre = (await api("/git/commits/" + tete)).tree.sha;
       const la = await litDistant(tete), neuf = applique(la, o.gestes);
@@ -118,7 +121,7 @@ const xpMedias = (() => {
   function enregistre() {             // le rangement part tout seul ; « [skip ci] » : pas la peine de refabriquer le site pour cela
     clearTimeout(minuteur);
     return aSonTour(async () => {
-      if (!plein_(ecart) || !jeton) return;
+      if (!plein_(ecart) || !peut()) return;
       envol = ecart; ecart = vide(); avise();
       try { base = await insiste(() => pousse({ gestes: envol, message: "Rangement des fichiers du site [skip ci]" })); envol = null; erreur = ""; essais = 0; }
       catch (e) { ecart = cumule(envol, ecart); envol = null; erreur = e.message; essais++; if (e.code !== 401 && e.code !== 403 && e.code !== 404) prevois(); }
@@ -143,10 +146,14 @@ const xpMedias = (() => {
       if (!deployes) recents();
       try { const j = await (await fetch("medias.json", { cache: "no-store" })).json(); infos = { medias: j.medias || {}, pages: j.pages || {} }; base = forme(j.rangement); } catch (e) {}
       avise();
-      if (jeton) await rafraichit();
+      if (peut()) await rafraichit();
     })());
   }
-  async function rafraichit() {       // avec la clé : le rangement et la liste tels qu'ils sont maintenant chez GitHub, même si le site n'est pas refabriqué
+  async function rafraichit() {       // dans l'appli Mac : le dossier du site tel qu'il est ; sinon, avec la clé : le rangement et la liste tels qu'ils sont maintenant chez GitHub, même si le site n'est pas refabriqué
+    if (disque) {
+      base = forme(await synchro.rangement()); poids = await synchro.listeFichiers(); if (plein_(ecart)) prevois();
+      avise(); return;
+    }
     try {
       const [r, a] = await Promise.all([litDistant(site.branche), api(`/git/trees/${site.branche}?recursive=1`)]);
       base = r; if (plein_(ecart)) prevois();
@@ -277,7 +284,7 @@ const xpMedias = (() => {
     const sorte = /^image\//.test(f.type) || sorteDe(f.name) === "image" || /\.(hei[cf]|tiff?|bmp)$/i.test(f.name) ? "image" : /^video\//.test(f.type) && sorteDe(f.name) !== "son" ? "video" : sorteDe(f.name), x = extDe(f.name);
     const racine = `${propreNom(f.name)}-${(Date.now() + n).toString(36)}`;
     if (sorte === "image") return prepareImage(f, "ajout-" + racine);
-    if (f.size > LOURD) throw new Error(`${taille_(f.size)}, c'est trop lourd pour partir d'ici (40 Mo au plus)` + (sorte === "video" ? " : la mettre sur YouTube ou Vimeo, puis l'ajouter par « Vidéo »" : ""));
+    if (f.size > LOURD && site.depot) throw new Error(`${taille_(f.size)}, c'est trop lourd pour aller en ligne (40 Mo au plus)` + (sorte === "video" ? " : la mettre sur YouTube ou Vimeo, puis l'ajouter par « Vidéo »" : ""));
     if (sorte === "video") {
       const ext = EXTENSIONS.video.split(" ").includes(x) ? x : /webm/.test(f.type) ? "webm" : "mp4", i = await imageVideo(f), avis = await hevc(f) ? "vidéo au format HEVC (iPhone) : beaucoup de visiteurs ne la verront pas. L'exporter en H.264 (QuickTime, « Exporter en 1080p »), puis la reprendre" : "";
       return { pieces: [{ chemin: `videos/${racine}.${ext}`, blob: f }].concat(i ? [{ chemin: `videos/${racine}.jpg`, blob: i.blob }] : []), dim: i && i.dim, duree: i && i.duree, avis };
@@ -293,7 +300,7 @@ const xpMedias = (() => {
      Rend { cles: [les médias arrivés], rates: [{ nom, raison }], avis: [phrases] }. Les fichiers partent par paquets : un accident en route ne perd pas ce qui est déjà arrivé. */
   function importe(liste, o) {
     o = o || {};
-    if (!jeton) return Promise.reject(Object.assign(new Error("relier d'abord l'appli au site"), { cle: true }));
+    if (!peut()) return Promise.reject(Object.assign(new Error("relier d'abord l'appli au site"), { cle: true }));
     return aSonTour(async () => {
       const r = { cles: [], par: {}, rates: [], avis: [] }, pris = new Set(), PAQUET = 12;      // par : le média né du fichier de tel rang
       for (let i = 0; i < liste.length; i += PAQUET) {
@@ -303,7 +310,7 @@ const xpMedias = (() => {
           try {
             dis(0);
             const p = await prepare(f, j, pris), total = p.pieces.reduce((s, x) => s + x.blob.size, 0) || 1; let parti = 0;
-            for (const x of p.pieces) { x.sha = await televerse(x.blob, k => dis((parti + k * x.blob.size) / total)); parti += x.blob.size; }
+            for (const x of p.pieces) { const suivi = k => dis((parti + k * x.blob.size) / total); if (disque) await disque.ecrit(x.chemin, x.blob, suivi); else x.sha = await televerse(x.blob, suivi); parti += x.blob.size; }
             const t = p.pieces[0].chemin, m = LARGEURS.exec(t), k = /^photos/.test(t) && m ? t.replace(LARGEURS, "." + m[2]) : t;
             plus.push(...p.pieces.map(x => ({ chemin: x.chemin, sha: x.sha })));
             neufs.fiches[k] = Object.assign({ nom: String(f.name || "").replace(/\.[^.]+$/, "").trim() || undefined, ajoute: Math.round(Date.now() / 1000), dim: p.dim, duree: p.duree }, liste[j].fiche);
@@ -317,8 +324,8 @@ const xpMedias = (() => {
           base = await insiste(() => pousse({ plus, gestes: cumule(envol, neufs), message: (faits.length > 1 ? faits.length + " fichiers ajoutés" : "Fichier ajouté") + " depuis l'éditeur" + (i + PAQUET < liste.length ? " [skip ci]" : "") }));
           envol = null;
           const rec = lit(RECENTS) || {};
-          faits.forEach(([k, pieces, j]) => { r.cles.push(k); r.par[j] = k; pieces.forEach(x => { const [d, n] = x.chemin.split("/"); imports[n] = URL.createObjectURL(x.blob); if (!site[d].includes(n)) site[d].push(n); poids[x.chemin] = x.blob.size; rec[x.chemin] = Date.now(); }); });
-          note(RECENTS, rec);
+          faits.forEach(([k, pieces, j]) => { r.cles.push(k); r.par[j] = k; pieces.forEach(x => { const [d, n] = x.chemin.split("/"); if (!disque) { imports[n] = URL.createObjectURL(x.blob); rec[x.chemin] = Date.now(); } if (!site[d].includes(n)) site[d].push(n); poids[x.chemin] = x.blob.size; }); });
+          if (!disque) note(RECENTS, rec);
         } catch (e) { ecart = cumule(envol, ecart); envol = null; faits.forEach(([k]) => r.rates.push({ nom: neufs.fiches[k].nom || k, raison: e.message })); }
         garde(); avise();
       }
@@ -331,7 +338,7 @@ const xpMedias = (() => {
     const n = [...new Set(l.map(x => x.titre))]; return `il sert encore (${n.slice(0, 3).join(", ")}${n.length > 3 ? "…" : ""})`;
   }
   function efface(liste) {            // pour de bon, chez GitHub
-    if (!jeton) return Promise.reject(Object.assign(new Error("relier d'abord l'appli au site"), { cle: true }));
+    if (!peut()) return Promise.reject(Object.assign(new Error("relier d'abord l'appli au site"), { cle: true }));
     return aSonTour(async () => {
       const gestes = { dossiers: {}, fiches: {} }, moins = [];
       liste.forEach(m => { gestes.fiches[m.k] = null; m.fichiers.forEach(n => moins.push(`${m.d}/${n}`)); });
@@ -350,6 +357,6 @@ const xpMedias = (() => {
     deSrc: src => { const m = /(photos|videos|fichiers)\/([^/?#]+)$/.exec(src || ""); if (!m) return null; return medias().par.get(`${m[1]}/${LARGEURS.test(m[2]) ? m[2].replace(LARGEURS, ".$2") : m[2]}`) || null; },
     change, annule: () => rejoue(pileR, avenirR, "avant"), refait: () => rejoue(avenirR, pileR, "apres"), idDossier, nouveauDossier, retireDossier, deplace, importe, efface, effacable,
     ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, enregistre, nu, extDe, sorteDe, accepte: ext => PERMIS.split(" ").includes(ext), taille: taille_,
-    etat: () => ({ clef: !!jeton, attend: plein_(ecart) || !!envol, part: !!envol, erreur }),
+    peut, televerse, etat: () => ({ clef: peut(), attend: plein_(ecart) || !!envol, part: !!envol, erreur }),
   };
 })();

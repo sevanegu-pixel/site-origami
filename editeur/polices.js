@@ -101,7 +101,7 @@ const Polices = (() => {
     const l = [...fichiers], bons = [], rates = [];
     if (!l.length || occupe) return;
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour ajouter une police."); return; }
-    if (!jeton) { relier(false); return; }
+    if (!xpMedias.peut()) { relier(false); return; }
     await charge();
     const mot = t => { occupe = t; bas(); };
     mot("Lecture des polices…");

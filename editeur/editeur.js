@@ -77,8 +77,9 @@ function range() {                    // de la page ouverte vers le fichier (et 
 }
 function etat(msg) {
   if (!msg) msg = motTenu; else if (msg !== motTenu) { motTenu = ""; clearTimeout(minuteur); }      // un mot de dit() tient son temps, même si la page se recharge ou se repeint entre-temps ; un autre message le remplace
-  const long = jadis ? "Vous regardez une version d'avant : rien n'est modifié" : sales.size ? "Des modifications ne sont pas encore enregistrées" : "Tout est enregistré";
-  $("#etat").textContent = msg || (jadis ? "Historique" : sales.size ? "À enregistrer" : "Enregistré"); $("#etat").title = msg || long;      // dans la barre, la place est comptée : l'état tient en un mot
+  const fait = synchro && site ? synchro.mot() : ["Enregistré", "Tout est enregistré"];      // dans l'appli Mac : enregistré ici, et parti en ligne ou pas encore (synchro.js)
+  const long = jadis ? "Vous regardez une version d'avant : rien n'est modifié" : sales.size ? "Des modifications ne sont pas encore enregistrées" : fait[1];
+  $("#etat").textContent = msg || (jadis ? "Historique" : sales.size ? "À enregistrer" : fait[0]); $("#etat").title = msg || long;      // dans la barre, la place est comptée : l'état tient en un mot
   const m = $("#mot"); m.textContent = msg || ""; m.hidden = !msg;      // un message se lit en entier au bas de la page
   $("#enregistrer").classList.toggle("fort", sales.size > 0 && !jadis);
   $("#annuler").disabled = !(pile.length || pileJ.length) || !!jadis; $("#retablir").disabled = !(avenir.length || avenirJ.length) || !!jadis;
@@ -1503,7 +1504,8 @@ async function distant() {
 async function enregistre() {
   if (jadis) { dit("Vous regardez une version d'avant : « Revenir à maintenant » ou « Reprendre… » d'abord"); return false; }
   finTexte(); if (doc) range();
-  if (!sales.size) { etat("Tout est déjà enregistré"); return true; }
+  if (!sales.size) { if (synchro) synchro.passe(); dit(synchro ? synchro.mot()[1] : "Tout est déjà enregistré"); return true; }
+  if (synchro) return synchro.enregistre();      // dans l'appli Mac : d'abord dans l'ordinateur, puis en ligne quand il y a une connexion
   if (!jeton) { relier(true); return false; }
   try {
     etat("Enregistrement…");
@@ -1517,11 +1519,12 @@ async function enregistre() {
   } catch (e) { etat(); alert("Pas enregistré : " + e.message + ". Vos modifications restent gardées sur cet ordinateur."); return false; }
 }
 function relier(pourEnregistrer) {
+  if (!site.depot) { dit("Ce site vit seulement sur cet ordinateur : il n'est relié à aucune adresse en ligne", 8000); return; }
   const [proprio, depot] = site.depot.split("/");   // la page de GitHub arrive préremplie : nom, compte, durée d'un an, permission d'écrire les fichiers
   const lien = "https://github.com/settings/personal-access-tokens/new?name=Origami+Atelier&description=" + encodeURIComponent("Enregistrer la mise en page du site depuis l'appli Origami Atelier")
     + "&target_name=" + encodeURIComponent(proprio) + "&expires_in=366&contents=write";
   dlg.innerHTML = `<h3>Relier l'appli au site</h3>
-    <p>Pour enregistrer dans le site, l'appli a besoin d'une clé GitHub, à créer une fois par an. Elle reste sur cet ordinateur.</p>
+    <p>Pour ${synchro ? "envoyer en ligne ce qui est enregistré ici" : "enregistrer dans le site"}, l'appli a besoin d'une clé GitHub, à créer une fois par an. Elle reste sur cet ordinateur.</p>
     <ol><li>Ouvrir <a href="${esc(lien)}" target="_blank" rel="noopener">la page de création de clé</a>, connectée au compte GitHub du site (<b>${esc(proprio)}</b>). Le nom, la durée et la permission (« Contents » en écriture) y sont déjà remplis.</li>
     <li>Sous « Repository access », choisir <b>Only select repositories</b>, puis <b>${esc(depot)}</b>.</li>
     <li>Tout en bas, « Generate token », puis copier la clé (elle commence par github_pat_) et la coller ici.</li></ol>
@@ -1532,16 +1535,18 @@ function relier(pourEnregistrer) {
   if ($("[data-f]", dlg)) $("[data-f]", dlg).onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type: "application/json" })); a.download = "mise-en-page.json"; document.body.appendChild(a); a.click(); a.remove(); fermeDlg(); };
   $("[data-ok]", dlg).onclick = async () => {
     const v = $("input", dlg).value.trim(), ancien = jeton; jeton = v;
-    try { await distant(); localStorage.setItem(JETON, v); fermeDlg(); if (pourEnregistrer) enregistre(); else etat("Appli reliée au site"); }
+    try { await distant(); localStorage.setItem(JETON, v); fermeDlg(); if (synchro) synchro.passe({ insiste: true }); else if (pourEnregistrer) enregistre(); else etat("Appli reliée au site"); }
     catch (e) { jeton = ancien; alert("Cette clé ne marche pas : " + e.message + "."); }
   };
   ouvreDlg();
 }
 async function publie() {
   if (jadis) { dit("Vous regardez une version d'avant : « Revenir à maintenant » d'abord"); return; }
+  if (!site.depot) { dit("Ce site vit seulement sur cet ordinateur : « Fichier, Exporter le site… » en fait un dossier à mettre en ligne", 9000); return; }
   if (!jeton) { relier(false); return; }
   if (sales.size && !confirm("Des modifications ne sont pas enregistrées. Les enregistrer puis publier ?")) return;
   if (sales.size && !(await enregistre())) return;
+  if (synchro && !(await synchro.passe({ insiste: true }))) return;      // le vrai site prend ce qui est en ligne : tout doit y être
   if (!confirm("Publier ? Le vrai site prendra l'état actuel de l'aperçu, toutes pages confondues, y compris les travaux en cours qui s'y trouvent.")) return;
   try {
     etat("Publication…");
@@ -1562,9 +1567,9 @@ function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.oncli
 async function demarre() {
   try {
     site = await (await fetch("site.json", { cache: "no-store" })).json();
-    store = await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
-  } catch (e) { $("#etat").textContent = "L'éditeur n'a pas pu se charger : vérifier la connexion, puis recharger."; return; }
-  if (jeton) try { store = (await distant()).d; } catch (e) {}
+    store = synchro ? await synchro.prepare() : await (await fetch("mise-en-page.json", { cache: "no-store" })).json(); store.pages = store.pages || {};
+  } catch (e) { $("#etat").textContent = "L'éditeur n'a pas pu se charger : " + (synchro ? e.message : "vérifier la connexion, puis recharger."); return; }
+  if (jeton && !synchro) try { store = (await distant()).d; } catch (e) {}
   xpMedias.recents();
   for (const k in store.pages) base[k] = JSON.stringify(store.pages[k]);
   try { const b = JSON.parse(localStorage.getItem(BROUILLON) || "{}"); for (const k in b) { if (b[k]) store.pages[k] = b[k]; else delete store.pages[k]; sales.add(k); } } catch (e) {}
@@ -1589,4 +1594,6 @@ async function demarre() {
   $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme(); $("#historique").onclick = () => fenetreHistoire(!!jadis);
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();
+  document.body.classList.toggle("un-site", site.versions.length < 2);      // un site créé ici n'a qu'une version : pas de choix à montrer
+  if (synchro) setTimeout(() => synchro.passe(), 1500);
 }

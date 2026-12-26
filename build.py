@@ -9,7 +9,7 @@ Les textes et données sont communs : content.py.
 Pour ajouter une version : copier un dossier de versions/, puis l'ajouter à VERSIONS.
 Pour en supprimer une : retirer sa ligne de VERSIONS et son dossier.
 """
-import importlib.util, json, os, re, shutil, sys
+import importlib.util, json, os, re, shutil, sys, tempfile
 
 from content import SITE, REDIRECTS
 import mep
@@ -66,13 +66,14 @@ def bar(current):
             f'<button type="button" aria-label="Réduire ou ouvrir le choix de version" title="Réduire">◐</button></div>{BAR_JS}')
 
 
-def build_version(name):
+def build_version(name, brutes):
     path = os.path.join(HERE, "versions", name, "build.py")
     spec = importlib.util.spec_from_file_location(f"version_{name}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.DIST = os.path.join(DIST, name)
     mod.build()
+    mep.garde_brutes(mod.DIST, os.path.join(brutes, name))    # les pages telles que le gabarit les fait, pour l'appli Mac
     mep.cree_pages(mod.DIST, name)    # les pages créées dans l'éditeur, et ses deux pages de départ
     mep.pose_dossier(mod.DIST, name)  # la mise en page faite dans l'éditeur
     for f in os.listdir(mod.DIST):
@@ -80,7 +81,6 @@ def build_version(name):
             p = os.path.join(mod.DIST, f)
             s = open(p, encoding="utf-8").read()
             s = s.replace("</body>", bar(name) + "</body>", 1)
-            s = s.replace('"origami-vu"', f'"origami-vu-{name}"')  # l'ouverture se joue une fois par visite et par version
             open(p, "w", encoding="utf-8").write(s)
     # fichiers propres à la racine du site : gérés plus bas
     for f in ("_redirects", "sitemap.xml", "robots.txt"):
@@ -120,14 +120,27 @@ def build_apercu(out):
     global DIST
     DIST = out
     os.makedirs(out)
-    for name, _ in VERSIONS:
-        build_version(name)
-        edit(os.path.join(out, name), lambda s, f: s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1) if f.endswith(".html") else s)
-    copy_medias(out)
-    mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
-    mep.copie_editeur(out, VERSIONS, PUBLIC)
+    with tempfile.TemporaryDirectory() as brutes:
+        dossiers = []
+        for name, _ in VERSIONS:
+            build_version(name, brutes)
+
+            def fix(s, f):
+                if f.endswith(".html"):      # l'ouverture se joue une fois par visite et par version
+                    s = s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1).replace('"origami-vu"', f'"origami-vu-{name}"')
+                return s
+            for d in (os.path.join(out, name), os.path.join(brutes, name)):
+                edit(d, fix)
+                dossiers.append(d)
+        copy_medias(out)
+        mep.polices_ici(dossiers)
+        mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
+        mep.copie_editeur(out, VERSIONS, PUBLIC)
+        shutil.copytree(brutes, os.path.join(out, "editeur", "brut"))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
+    mep.modele_neuf(out, lambda s: s.replace(FORMS_JS, ""))
+    mep.inventaire(out, SITE["name"])      # en dernier : la liste de tout ce qui précède
 
 
 def build_public(out, base="/"):
