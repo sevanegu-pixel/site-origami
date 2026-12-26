@@ -1182,6 +1182,8 @@ range();
     const voit31 = () => { const l = imgs31(); pire31 = Math.min(pire31, ...l.map(i => i.offsetHeight)); refaites31 += l.filter(i => !avant31.includes(i)).length; };
     for (const [k, v] of [["a.cols", 4], ["a.cols", 2], ["a.gap", 20], ["a.gap", 3], ["a.rayon", 12], ["a.cols", 3]]) { pose(k, v); voit31(); await new Promise(f => setTimeout(f, 30)); voit31(); }
     verifie(pire31 > 10 && !refaites31, "une mosaïque qu'on règle : aucune image ne se ferme ni n'est refaite (la plus basse : " + pire31 + " px, " + refaites31 + " refaites)");
+    const reste31 = pire31; pose("a.clic", ajout().data.clic === "agrandir" ? "" : "agrandir"); const refaite31 = Math.min(...imgs31().map(i => i.offsetHeight)); await new Promise(f => setTimeout(f, 60)); const apres31 = Math.min(...imgs31().map(i => i.offsetHeight));      // ce réglage-là refait le contenu : ses images y passent telles quelles
+    verifie(imgs31().every(i => avant31.includes(i)) && apres31 > 10, "un réglage qui refait la mosaïque garde ses images (la plus basse : " + reste31 + " px, puis " + refaite31 + ", puis " + apres31 + ")");
     calqueAJour();
     const e31 = document.querySelector("#calque .boite .poignee.e"), h31 = e31.getBoundingClientRect(), w31 = trouve(G31).offsetWidth; pire31 = Infinity;
     fenetre31("mousedown", h31.left + 3, h31.top + 3, 1, e31);
@@ -1203,7 +1205,7 @@ range();
     verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole") && !document.querySelector("#calque .poignee"), "« Montrer le survol » : le bouton a son allure de survol (" + f0 + " puis " + f1 + ")");
     bouton31().click(); await new Promise(f => setTimeout(f, 1350));
     verifie(fond31() === f0 && !doc.getElementById("mep-survol") && !doc.querySelector("[data-mep-survol]"), "« Cacher le survol » : il n'en reste rien");
-    bilan.lignes = "cadre, prise, points, tremblé, pointillés ; mosaïque : la plus basse image à " + pire31 + " px";
+    bilan.lignes = "cadre, prise, points, tremblé, pointillés ; mosaïque : la plus basse image à " + pire31 + " px, refaite à " + refaite31 + " puis " + apres31;
   } finally {
     choisirPhoto = photo31; cacheSurvol(); choisit(null);
     while (pile.length > n31) recule(pile, avenir);
