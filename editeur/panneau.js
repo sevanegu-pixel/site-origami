@@ -261,7 +261,7 @@ function peint() {
   if (!doc) { panneau.innerHTML = ""; return; }
   if (jadis) { peintJadis(); return; }      // un enregistrement d'avant : le volet dit lequel, ce qui diffère d'aujourd'hui, et propose de le reprendre (historique.js)
   const e = sel && trouve(sel), a = ajout(), ou = NOMS_APPAREIL[appareil], n = sels.length;
-  masques = Object.keys(P.el).filter(s => geoVu(s).hide && trouve(s));
+  masques = Object.keys(P.el).filter(s => geoVu(s).hide && s !== "#mep-page" && trouve(s));
   perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
   const caches = masques.length ? groupe("masques", `Masqués sur ${ou}`, `<div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].alias || P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'objet, puis décocher « Masquer ». L'œil des calques fait la même chose.</p>`, true) : "";
   const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
@@ -410,7 +410,7 @@ function peint() {
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
   else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
-  h += groupe("affichage", "Affichage", `${corps ? "" : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
+  h += groupe("affichage", "Affichage", `${corps || (tientTout(e) && !geo().hide) ? "" : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
     ${a && !fenDe(a.dans) ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
     ${un && !S ? cocheAct("partout", it.partout || (!P.el[sel] && communAuSite(e)), "Valable sur toutes les pages (menu, pied de page…)") : ""}
     ${un && !corps ? reglagesFixe(g, ou) : ""}
