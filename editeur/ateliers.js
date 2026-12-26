@@ -100,7 +100,9 @@ const { atelierOuvre, atelierMontage } = (() => {
       S.cadre.src = new URL(`ateliers/${S.prog.dossier}/atelier.html${page}`, location.href).href;
       guet = setInterval(() => {
         if (S.fini) { clearInterval(guet); return; }
-        let p = ""; try { p = S.mort ? "Il a besoin de la carte graphique, et n'arrive pas à s'en servir ici. Fermer d'autres applis, puis réessayer." : pret(S.w()); } catch (e) { p = ""; }
+        let p = ""; try { p = pret(S.w()); } catch (e) { p = ""; }
+        if (/wgpu|webgpu|webgl/i.test(p)) S.mort = true;
+        if (S.mort) p = "Il a besoin de la carte graphique, et n'arrive pas à s'en servir ici. Fermer d'autres applis, puis réessayer.";
         if (p === true) { clearInterval(guet); ok(); } else if (typeof p === "string" && p) { clearInterval(guet); non(new Error(p)); }
         else if (Date.now() - t0 > 180000) { clearInterval(guet); non(new Error("Il met trop de temps à se charger : la connexion est peut-être coupée.")); }
       }, 120);
@@ -135,6 +137,11 @@ const { atelierOuvre, atelierMontage } = (() => {
   }
   const montre = k => { const i = xpOuvre.instance(); if (i && i.montre) i.montre(k); };
   function voir(S, k) { return ["Voir dans « Fichiers »", async () => { if (await S.demandeFerme()) { await xpOuvre(); montre(k); } }]; }
+  async function cherche(S, titre, corps, sites, accept) {      // d'autres fichiers, de l'ordinateur ou du site, pour l'atelier ouvert
+    const { r } = await question(S, { titre, corps: `<p>${corps}</p>`, boutons: [["", "Annuler"], ["ordi", "De l'ordinateur…"], ...sites] });
+    if (r === "ordi") { const i = S.D.createElement("input"); i.type = "file"; i.multiple = true; i.accept = accept; i.onchange = () => { const l = [...i.files].map(deFichier); if (l.length) S.ajoute(l); }; i.click(); }
+    else if (r) { document.body.classList.add("at-choix"); const fin = () => document.body.classList.remove("at-choix"); xpOuvre({ choisir: { sorte: r, plusieurs: true, suite: ms => { fin(); S.ajoute(ms.map(deMedia)); }, annule: fin } }); }      // la fenêtre « Fichiers » passe devant, le temps de choisir
+  }
   const copies = l => { const vus = {}; return l.map(s => { const n = nomFichier(s); vus[n] = (vus[n] || 0) + 1; return vus[n] > 1 ? `${n} ${vus[n]}` : n; }); };      // deux fichiers ouverts ensemble ne portent jamais le même nom
 
   /* ---------- PhotoCraft : les images ---------- */
@@ -144,13 +151,13 @@ const { atelierOuvre, atelierMontage } = (() => {
       const c = "photocraft.preferences", p = JSON.parse(localStorage.getItem(c) || "{}"); p.interface = Object.assign({ language: "fr" }, p.interface); p.shortcuts = Object.assign({}, p.shortcuts, { "file.export.quickExportAsPng": "Cmd+Alt+Shift+F9" }); localStorage.setItem(c, JSON.stringify(p));
     } catch (e) {}
     S.q(".at-garde").textContent = "Enregistrer sur le site";
-    S.q(".at-gestes").innerHTML = `<button data-a="rogne" title="Tirer les bords, puis Entrée (touche C)">${ic("rogne")}<span>Rogner</span></button><button data-a="tout" title="Voir l'image en entier (⌘0)">${ic("tout")}<span>Voir en entier</span></button>`;
+    S.q(".at-gestes").innerHTML = `<button data-a="ouvre" title="Ouvrir une autre image, à côté de celle-ci">${ic("plus")}<span>Ouvrir…</span></button><button data-a="rogne" title="Tirer les bords, puis Entrée (touche C)">${ic("rogne")}<span>Rogner</span></button><button data-a="tout" title="Voir l'image en entier (⌘0)">${ic("tout")}<span>Voir en entier</span></button>`;
     S.q(".at-ferme").insertAdjacentHTML("beforebegin", `<button class="at-ordi" disabled title="Une copie en png, dans « Téléchargements »">Garder sur l'ordinateur</button>`);
     const toile = () => S.w().document.querySelector("#photocraft_canvas"), cmd = o => Object.assign(MAC ? { metaKey: true } : { ctrlKey: true }, o);
     const touche = (key, code, o) => { const w = S.w(), t = toile(); t.focus({ preventScroll: true }); const envoie = (n, x) => t.dispatchEvent(new w.KeyboardEvent(n, Object.assign({ bubbles: true, cancelable: true }, x))); envoie("keydown", Object.assign({ key, code }, o)); envoie("keyup", Object.assign({ key, code }, o)); envoie("keyup", { key: "Shift", code: "ShiftLeft" }); };      // le dernier relâche ⌘, ⌥ et ⇧ : il les croirait encore tenues
     S.touches = touche;
     const G = { rogne: () => touche("c", "KeyC", {}), tout: () => touche("0", "Digit0", cmd()) };
-    S.q(".at-gestes").onclick = ev => { const b = ev.target.closest("[data-a]"); if (b && !S.occupe) { G[b.dataset.a](); S.clavier(); } };
+    S.q(".at-gestes").onclick = ev => { const b = ev.target.closest("[data-a]"); if (!b || S.occupe) return; if (b.dataset.a === "ouvre") cherche(S, "Ouvrir une image", "Elle s'ouvre dans PhotoCraft, à côté de celles qui y sont déjà.", [["image", "Une image du site", "fort"]], "image/*,.psd,.psb,.xcf,.kra,.ora,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.tga,.exr,.hdr,.pcraft"); else { G[b.dataset.a](); S.clavier(); } };
     S.annule = () => touche("z", "KeyZ", cmd()); S.refait = () => touche("z", "KeyZ", cmd({ shiftKey: true }));
     S.surCharge = w => {
       w.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && /^s$/i.test(ev.key)) { ev.preventDefault(); ev.stopImmediatePropagation(); S.enregistre(); } }, true);      // ⌘S : le même bouton. « Fichier > Enregistrer sous » garde, lui, l'image et ses calques sur l'ordinateur
@@ -172,8 +179,12 @@ const { atelierOuvre, atelierMontage } = (() => {
       try { const w = S.w(), e = new w.Event("beforeunload", { cancelable: true }); w.dispatchEvent(e); return e.defaultPrevented; } catch (e) { return false; }
     };
     S.demarre = async sources => {
-      await charge(S, "", w => { const d = w.document; const arret = d.querySelector("#photocraft_stopped"); if (arret && !arret.hidden) return arret.textContent.trim(); return !!d.querySelector("#photocraft_canvas") && !d.querySelector("#photocraft_loading"); });
-      await attends(150); S.attente(""); if (sources.length) await S.ajoute(sources); S.clavier();
+      await charge(S, "", w => {
+        const d = w.document, arret = d.querySelector("#photocraft_stopped"), arrive = d.querySelector("#photocraft_loading");
+        if (arret && !arret.hidden) return arret.textContent.trim(); if (arrive && /failed to start/.test(arrive.textContent)) return arrive.textContent.trim();
+        return !!d.querySelector("#photocraft_canvas") && !arrive;
+      });
+      await attends(150); S.attente(""); S.q(".at-garde").disabled = S.q(".at-ordi").disabled = false; if (sources.length) await S.ajoute(sources); S.clavier();      // sans image, il s'ouvre vide : « Fichier > Nouveau » y dessine à partir de rien
     };
     async function lisible(f) {       // PhotoCraft ne lit pas l'avif : il le reçoit en png
       if (!/^(avif|jfif|jpe)$/.test(M.extDe(f.name))) return f;
@@ -188,7 +199,6 @@ const { atelierOuvre, atelierMontage } = (() => {
         aDonner = l; touche("o", "KeyO", cmd());
         if (!(await espere(() => !aDonner || S.mort, 6000)) || S.mort) { aDonner = null; vivant(); throw new Error("PhotoCraft n'a pas ouvert l'image"); }
         await attends(400); S.touche = S.tire = 0;
-        S.q(".at-garde").disabled = S.q(".at-ordi").disabled = false; S.dernier = noms[noms.length - 1];
       } catch (e) { S.dit("L'image ne s'ouvre pas : " + raison(e), 9000); } finally { S.attente(""); S.clavier(); }
     };
     const passent = async (vrai, n) => {      // attend, au plus, que n images de l'écran passent chez lui : il traite un raccourci à l'image suivante, et un gros calcul la fait durer
@@ -204,7 +214,7 @@ const { atelierOuvre, atelierMontage } = (() => {
           if (await passent(prise, 40)) return recus.pop(); vivant();
         }
       } finally { aPrendre = false; }
-      throw new Error("PhotoCraft attend encore une validation : terminer le geste en cours (Entrée), puis réessayer");
+      throw new Error("rien n'est sorti de PhotoCraft. Ouvrir une image, ou terminer le geste en cours (Entrée), puis réessayer");
     }
     S.rend = rend;
     const source = nom => ouverts.get(nom.replace(/\.\w+$/, "")) || null, titre = (nom, s) => nomLibre(s ? s.nom : nom.replace(/\.\w+$/, ""), "retouche");
@@ -284,9 +294,7 @@ const { atelierOuvre, atelierMontage } = (() => {
       coupe: () => x("sequence.addEdit").catch(() => S.dit("Placer d'abord le curseur sur la vidéo", 5000)),
       retire: () => x("edit.rippleDelete").then(async () => { const s = await film(), { frame } = await x("playhead.step", { frames: 0 }); if (s && s.durationFrames && frame >= s.durationFrames) await x("playhead.set", { frame: s.durationFrames - 1 }); }).catch(() => S.dit("Choisir d'abord un morceau, dans la ligne de temps", 5000)),      // le curseur reste sur une image du film
       async ajoute() {
-        const { r } = await question(S, { titre: "Ajouter au montage", corps: "<p>Une vidéo ou une image se place à la fin du film, un son au début.</p>", boutons: [["", "Annuler"], ["ordi", "De l'ordinateur…"], ["image", "Une image du site"], ["son", "Un son du site"], ["video", "Une vidéo du site", "fort"]] });
-        if (r === "ordi") { const i = S.D.createElement("input"); i.type = "file"; i.multiple = true; i.accept = "video/*,image/*,audio/*"; i.onchange = () => { const l = [...i.files].map(deFichier); if (l.length) S.ajoute(l); }; i.click(); }
-        else if (r) { document.body.classList.add("at-choix"); const fin = () => document.body.classList.remove("at-choix"); xpOuvre({ choisir: { sorte: r, plusieurs: true, suite: ms => { fin(); S.ajoute(ms.map(deMedia)); }, annule: fin } }); }      // la fenêtre « Fichiers » passe devant, le temps de choisir
+        await cherche(S, "Ajouter au montage", "Une vidéo ou une image se place à la fin du film, un son au début.", [["image", "Une image du site"], ["son", "Un son du site"], ["video", "Une vidéo du site", "fort"]], "video/*,image/*,audio/*");
       },
       async montages() {
         const l = (await reserve(b => b.getAll()).catch(() => [])).sort((a, b) => b.quand - a.quand), quand = d => new Date(d).toLocaleString("fr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), poids = m => m.sources.reduce((n, s) => n + (s.fichier ? s.fichier.size : 0), 0);

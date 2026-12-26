@@ -1132,6 +1132,27 @@ range();
   await new Promise(f => setTimeout(f, 400));
   verifie(JSON.stringify(store.pages) === pages30 && lit30("nav.nav-box a").includes("contact.html"), "tout remis : le plan et les menus sont ceux d'avant");
 }
+// 40. PhotoCraft et FilmCraft : les boutons de « Fichiers », la grande fenêtre. Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
+{
+  choisit(null);
+  const A40 = s => document.querySelector(".at" + (s ? " " + s : "")), X40 = s => document.querySelector(".xp " + s), doux40 = localStorage.getItem("mep-ateliers-doux"), prefs40 = localStorage.getItem("photocraft.preferences");
+  try {
+    await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
+    const im40 = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), vi40 = xpMedias.medias().find(m => m.sorte === "video");
+    xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="montage"]'), "le bouton « Monter »");
+    verifie(!X40('.xp-fiche [data-f="retouche"]'), "une vidéo de « Fichiers » se monte, elle ne se retouche pas");
+    xpOuvre.instance().montre(im40.k); await attends(() => X40('.xp-fiche [data-f="retouche"]'), "le bouton « Retoucher »"); X40('.xp-fiche [data-f="retouche"]').click();
+    await attends(() => A40("iframe"), "la grande fenêtre"); const b40 = A40().getBoundingClientRect(), e40 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    verifie(b40.width === innerWidth && b40.height === innerHeight && e40 && e40.closest(".at"), "« Retoucher » ouvre PhotoCraft dans une grande fenêtre, par-dessus « Fichiers »");
+    const S40 = atelierOuvre.seance(); await attends(() => S40.ouvert || A40(".at-dial"), "PhotoCraft, ou sa raison de ne pas s'ouvrir");
+    if (S40.ouvert && !S40.mort) { const r40 = await S40.rend(); verifie(r40.b.size > 1000, "PhotoCraft ouvre l'image du site et la rend (" + Math.round(r40.b.size / 1024) + " Ko)"); await S40.demandeFerme(); }
+    else { const t40 = A40(".at-dial").textContent; verifie(/ne démarre pas/.test(t40) && /carte graphique/.test(t40), "sur ce Mac sans carte graphique, l'appli dit pourquoi PhotoCraft ne démarre pas (« " + t40.slice(0, 60) + "… »)"); A40('.at-dial [data-r=""]').click(); }
+    await attends(() => !A40(), "la grande fenêtre refermée"); verifie(!atelierOuvre.seance() && X40('.xp-fiche [data-f="retouche"]'), "elle se referme sur « Fichiers », tel qu'il était");
+    bilan.ateliers = S40.ouvert ? "ouverts" : "sans carte graphique";
+  } finally {
+    xpOuvre.ferme(); [["mep-ateliers-doux", doux40], ["photocraft.preferences", prefs40]].forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  }
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
