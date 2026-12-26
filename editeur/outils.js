@@ -42,6 +42,7 @@ function prendOutil(v) {              // v : edit (« Libre »), nav, ou le nom 
   if (jadis) return;
   const m = v === "nav" ? "nav" : "edit";
   finTexte(); outilTenu = null; mainPrise = null; outil = m === "nav" || v === "edit" ? "libre" : v; survol = null; futur = null; ptForme = null; futurForme = null; ligneP = null; signature = "";
+  if (outil !== "libre" && outil !== "texte") quitteSurvol("cet outil");      // Découper, Main… travaillent sur la version normale (survol.js)
   if (m !== mode) passeMode(m); else { cacheSurvol(); peint(); }
   peintOutils();
 }
