@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -98,6 +98,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
   $("#mep-css", doc).textContent = site.css + out.css;
+  poseFiltres(doc, out.filtres);      // la chaîne des retouches : ses filtres SVG (textures.js)
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
     if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
     if (e.__mepAttrs) { const v = out.attrs[e.__mepSel] || {}; for (const a in e.__mepAttrs) if (!(a in v)) { e.__mepAttrs[a] == null ? e.removeAttribute(a) : e.setAttribute(a, e.__mepAttrs[a]); delete e.__mepAttrs[a]; } }
