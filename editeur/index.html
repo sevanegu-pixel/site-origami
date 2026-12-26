@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="icone.png">
 <meta name="theme-color" content="#0b0a10">
 <link rel="stylesheet" href="editeur.css">
+<link rel="stylesheet" href="outils.css">
 <link rel="stylesheet" href="polices.css">
 <link rel="stylesheet" href="degrades.css">
 <link rel="stylesheet" href="reglages-site.css">
@@ -35,10 +36,6 @@
     <button data-v="d" class="on" title="Mise en page sur ordinateur"><i>🖥</i><span>Ordinateur</span></button>
     <button data-v="m" title="Mise en page sur téléphone"><i>📱</i><span>Téléphone</span></button>
   </div>
-  <div class="groupe" id="mode">
-    <button data-v="edit" class="on" title="Éditer : cliquer pour choisir, glisser pour déplacer"><i>✎</i><span>Éditer</span></button>
-    <button data-v="nav" title="Naviguer : se promener dans le site comme un visiteur"><i>▶</i><span>Naviguer</span></button>
-  </div>
   <button id="annuler" title="Annuler (⌘Z)">↶</button>
   <button id="retablir" title="Rétablir (⇧⌘Z)">↷</button>
   <select id="zoom" title="Zoom (⌘+, ⌘−, ⌘0)">
@@ -61,6 +58,7 @@
   <div id="calques"></div>
   <div id="ajouter" hidden></div>
 </aside>
+<nav id="outils" aria-label="Outils"><div id="mode"></div></nav>
 <main id="scene">
   <div id="vue"><div id="cadre"><iframe id="frame" title="Page en cours"></iframe></div></div>
   <div id="jalons"></div>
@@ -71,6 +69,7 @@
   <button id="regle-coin" title="Règles, repères, grille, aimantation">▾</button>
   <div id="fen-barre" hidden><span></span><button title="Refermer la fenêtre dans l'appli et revenir à la page (Échap, quand rien n'est choisi)">Revenir à la page</button></div>
   <div id="hist-barre" hidden><span></span><button data-h="reprendre" title="Choisir quoi reprendre de cet enregistrement">Reprendre…</button><button data-h="retour" title="Quitter cet enregistrement sans rien changer">Revenir à maintenant</button></div>
+  <div id="dec-barre" hidden></div>
   <div id="mot" hidden></div>
   <div id="bouclier" hidden></div>
 </main>
@@ -101,6 +100,8 @@
 <script src="lignes.js"></script>
 <script src="survol.js"></script>
 <script src="recadrer.js"></script>
+<script src="outils.js"></script>
+<script src="decouper.js"></script>
 <script src="historique.js"></script>
 <script src="mediatheque.js"></script>
 <script src="loupe.js"></script>

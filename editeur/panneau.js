@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.trm|c\.bgs|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -32,6 +32,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
   const p = chemin.split("."), k = p[p.length - 1];
   if (p[0] === "s") { ecritSep(k, v); return; }
+  if (p[0] === "g" && p[1] === "tr") { (sels.length ? sels : [sel]).forEach(s => regleTrace(s, k, v)); return; }      // une forme dessinée à la main : decouper.js
   if (p[0] === "c" && p.length === 3 && PRIS[p[1]]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecritPris(s, p, v); }); return; }      // bordure, ombre, filtres… : origine.js
   (p[0] === "g" || p[0] === "c" ? (sels.length ? sels : [sel]) : [sel]).forEach(s => {
     if (!s) return;
@@ -106,7 +107,7 @@ const zoomFond = () => num("Zoom", "c.zoom", { min: 100, max: 400, pas: 5, u: "%
 /* La forme d'une image ou d'une vidéo, en tête de ses réglages : ce sont les mêmes que sous « Bordure » (coins) et « Découpe » (formes),
    réunis là où on les cherche. Une forme choisie ici vaut pour l'ordinateur et le téléphone. */
 const formeDe = (e, c, g) => {
-  if (g.forme && FORMES[g.forme]) return "autre";
+  if (g.forme && FORMES[g.forme]) return "autre"; if (g.forme === "perso") return "perso";
   if (c.rond || c.rayon != null || c.rayons) return c.rond ? "ronde" : aCoins(c) ? "arrondie" : "";
   const r = win.getComputedStyle(e).borderTopLeftRadius, v = parseFloat(r) || 0;      // rien de choisi : ce que le gabarit lui donne
   return !v ? "" : v >= (/%/.test(r) ? 50 : Math.min(e.offsetWidth, e.offsetHeight) / 2) ? "ronde" : "arrondie";
@@ -116,7 +117,8 @@ function reglagesForme(e, c, g) {
   return `<div class="rang haut"><label>Forme</label><div class="traits formes4">${[["", "▭", "Rectangle"], ["arrondie", "▢", "Coins arrondis"], ["ronde", "◯", "Ronde"], ["autre", "✦", "Autre forme"]].map(x => `<button data-act="formeImage" data-v="${x[0]}" class="${x[0] === f ? "on" : ""}"><i>${x[1]}</i> ${x[2]}</button>`).join("")}</div></div>`
     + (f === "arrondie" ? num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px", ph: Math.round(parseFloat(win.getComputedStyle(e).borderTopLeftRadius)) || 0 }) + `<p class="petit">Un coin à la fois : rubrique « Bordure ».</p>` : "")
     + (f === "ronde" ? (carre ? `<p class="petit">Un cercle. Étirer le cadre d'un côté en fait un ovale.</p>` : `<div class="outils">${bouton("cercle", "En faire un cercle")}</div><p class="petit">Son cadre n'est pas carré : c'est un ovale.</p>`) : "")
-    + (f === "autre" ? `<div class="formes-choix">${Object.keys(FORMES).map(k => `<button data-act="formeAutre" data-v="${k}" class="${k === g.forme ? "on" : ""}" title="${esc(FORMES[k][0])}" aria-label="${esc(FORMES[k][0])}"><i style="clip-path:${FORMES[k][1]}"></i></button>`).join("")}</div>` : "");
+    + (f === "autre" ? `<div class="formes-choix">${Object.keys(FORMES).map(k => `<button data-act="formeAutre" data-v="${k}" class="${k === g.forme ? "on" : ""}" title="${esc(FORMES[k][0])}" aria-label="${esc(FORMES[k][0])}"><i style="clip-path:${FORMES[k][1]}"></i></button>`).join("")}</div>` : "")
+    + `<div class="outils">${bouton("dessineForme", "✎ Dessiner la forme", ` class="${f === "perso" ? "on" : ""}" title="Des points à tirer sur son contour, à partir de la forme qu'elle a maintenant"`)}</div>` + (f === "perso" ? reglagesTrace(g.tr || {}) : "");
 }
 const FAITS_FORME = {
   formeImage: ev => {
@@ -251,6 +253,7 @@ function peint() {
   if (!e) {
     panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>
       <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
+      <p><b>Outils</b> : la barre à gauche de la page. Libre pour placer, Texte pour écrire d'un clic, Découper pour dessiner une forme, Main pour promener la page.</p>
       <p><b>Déplacer</b> : glisser. Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
       <p><b>Règles et repères</b> : le bouton 📏, en haut, ou Maj+R. Un repère se tire d'une règle ; les objets s'y aimantent.</p>
       <p><b>Taille et rotation</b> : les 8 poignées blanches, la poignée ronde. Le coin d'un texte grossit le texte.</p>
@@ -375,13 +378,14 @@ function peint() {
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
     ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]])}`);
   if (!(O && O.anim)) h += anim;
-  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
-    ${g.forme === "sans" ? `<p class="petit">La découpe que le gabarit donnait à cet objet est retirée, sur ${ou}. Pour la retrouver, remettre « Aucune ».</p>` : g.forme ? `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
+  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], g.tr ? [["perso", "Dessinée à la main"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
+    ${g.forme === "sans" ? `<p class="petit">La découpe que le gabarit donnait à cet objet est retirée, sur ${ou}. Pour la retrouver, remettre « Aucune ».</p>` : g.forme ? (g.forme === "perso" ? reglagesTrace(g.tr || {}) : "") + `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
     ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
     ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
     ${b.type === "main" ? bouton("graine", "Autre tracé au hasard") : ""}
-    ${b.type === "libre" ? bouton("point", "Ajouter un point") + `<p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}`}`, G === "section" || G === "forme");
+    ${b.type === "libre" ? bouton("point", "Ajouter un point") + `<p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}`}
+    ${refusForme() ? "" : `<div class="outils">${bouton("dessineForme", g.forme === "perso" ? "✎ Reprendre ses points" : "✎ Dessiner la forme", ` title="Des points à tirer sur le contour de l'objet, à partir de la forme qu'il a maintenant (outil « Découper », C)"`)}${g.forme === "perso" ? bouton("retireForme", "Retirer la découpe") : ""}</div>`}`, G === "section" || G === "forme");
   if (!a && !corps) h += groupe("marges", "Marges", `${quatre("Autour (dehors)", ["g.mt", "g.mr", "g.mb", "g.ml"], [parseInt(cs.marginTop) || 0, parseInt(cs.marginRight) || 0, parseInt(cs.marginBottom) || 0, parseInt(cs.marginLeft) || 0])}
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
@@ -524,7 +528,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_RECADRE, FAITS_TEXTURES);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, FAITS_RECADRE, FAITS_TEXTURES);
   brancheFen(pour); brancheSep();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
@@ -546,7 +550,7 @@ function branchePanneau() {
 // Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
 document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target); if (enTexte && !tientTexte) finTexte(); }, true);
 function raccourcis() {
-  const L = [["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
+  const L = [["Outils : Libre, Texte, Découper, Main, Naviguer", "V, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"],
     ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
