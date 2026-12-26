@@ -4,7 +4,7 @@
    Il part de la forme que l'objet a déjà : une forme toute faite, des bords tordus, des coins arrondis, la découpe du gabarit, ou son cadre.
    Rien ne change tant qu'on n'y touche pas ; ensuite la forme est rangée dans g.tr (g.forme = "perso"), et moteur.js en fait la découpe.
    L'image, elle, reste entière : ce qui est coupé se voit en transparence, et revient si l'on tire un point ou si l'on retire la découpe.
-   Dessinée sur ordinateur, elle vaut aussi pour le téléphone tant que celui-ci avait la même forme. */
+   Dessinée sur ordinateur, elle vaut aussi pour la tablette et le téléphone tant qu'ils avaient la même forme. */
 "use strict";
 let ptForme = null;                   // le point choisi : { s, i }
 let futurForme = null;                // l'endroit du contour où un clic poserait un point : { j, t, x, y }
@@ -86,14 +86,14 @@ const formeEnMain = () => outil === "decouper" && mode === "edit" && !!doc && !r
 /* ---------- ranger la forme ---------- */
 const etatForme = g => JSON.stringify([(g || {}).forme || "", (g || {}).forme === "perso" ? g.tr : 0, (g || {}).forme ? 0 : (g || {}).bords || 0]);
 function ecrisForme(s, tr) {
-  const it = itemDe(s, true), q = appareil, autre = q === "d" ? "m" : "d", g = it[q] = it[q] || {}, avant = etatForme(g), c = it.c, e = trouve(s), [w, h] = tailleForme(e);
-  const suit = q === "d" && etatForme(it.m) === avant, r = g.forme === "perso" ? 0 : rayonsForme(e);
-  if (r === "ovale" || (r && r.some(v => v > 0))) {      // ses coins arrondis passent dans la forme ; ils valaient pour les deux appareils : l'autre les garde ainsi
-    if (!suit && !(it[autre] || {}).forme) Object.assign(it[autre] = it[autre] || {}, { forme: "perso", tr: formeDepart(s) });
+  const it = itemDe(s, true), g = geoDe(s, true), avant = etatForme(g), c = it.c, e = trouve(s), [w, h] = tailleForme(e);
+  const autres = placesDe(it).filter(q => q !== appareil), suivent = appareil === "d" ? autres.filter(q => etatForme(it[q]) === avant) : [], r = g.forme === "perso" ? 0 : rayonsForme(e);
+  if (r === "ovale" || (r && r.some(v => v > 0))) {      // ses coins arrondis passent dans la forme ; ils valaient pour tous les appareils : les autres les gardent ainsi
+    autres.forEach(q => { if (!suivent.includes(q) && !(it[q] || {}).forme) Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: formeDepart(s) }); });
     delete c.rond; delete c.rayons; c.rayon = 0;
   }
   tr.l = Math.round(w); tr.h = Math.round(h); g.forme = "perso"; g.tr = tr;
-  if (suit) Object.assign(it.m = it.m || {}, { forme: "perso", tr: copie(tr) });
+  suivent.forEach(q => Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: copie(tr) }));
 }
 function poseLaForme(s, tr) { ecrisForme(s, tr); rendu(); valide(); peint(); }      // un changement d'un coup (pas un glissé)
 function regleTrace(s, k, v) {        // une case du volet : arrondi de tous les angles, tremblé…
@@ -103,7 +103,7 @@ function regleTrace(s, k, v) {        // une case du volet : arrondi de tous les
   ecrisForme(s, tr);
 }
 function retireForme() {              // l'objet entier, sans découpe (celle du gabarit comprise)
-  const it = itemDe(sel, true), avant = etatForme(it[appareil]), qs = appareil === "d" && etatForme(it.m) === avant ? ["d", "m"] : [appareil];
+  const it = itemDe(sel, true), avant = etatForme(geoDe(sel, true)), qs = placesDe(it).filter(q => q === appareil || (appareil === "d" && etatForme(it[q]) === avant));
   ptForme = null; qs.forEach(q => { const g = it[q] = it[q] || {}; delete g.forme; delete g.tr; delete g.bords; }); rendu();
   const cp = win.getComputedStyle(trouve(sel)).clipPath; if (cp && cp !== "none") { qs.forEach(q => { it[q].forme = "sans"; }); rendu(); }
   valide(); peint();
@@ -139,7 +139,7 @@ function vueForme(e) {                // d'un point de la forme (0 à 100) à la
   let m = new DOMMatrix(); if (cs.rotate && cs.rotate !== "none") m = m.rotate(angleDe(cs.rotate) * 180 / Math.PI);
   if (cs.scale && cs.scale !== "none") { const s = cs.scale.split(" ").map(Number); m = m.scale(s[0], s[1] == null ? s[0] : s[1]); }
   if (cs.transform && cs.transform !== "none") m = m.multiply(new DOMMatrix(cs.transform));
-  const k = loupe ? 1 / loupe : 1, [a, b, c, d] = [m.a * k, m.b * k, m.c * k, m.d * k].map(v => v * zoom), D = a * d - b * c || 1, p = loupe ? repere(e) : null, o = p ? { x: p.cx, y: p.cy } : versScene(r.left + r.width / 2 + win.scrollX, r.top + r.height / 2 + win.scrollY);      // une image grossie dans son cadre : son cadre
+  const k = loupe ? 1 / loupe : 1, [a, b, c, d] = [m.a * k, m.b * k, m.c * k, m.d * k].map(v => v * zoom * zoomDe(e)), D = a * d - b * c || 1, p = loupe ? repere(e) : null, o = p ? { x: p.cx, y: p.cy } : versScene(r.left + r.width / 2 + win.scrollX, r.top + r.height / 2 + win.scrollY);      // une image grossie dans son cadre : son cadre
   return { w, h, cx: o.x, cy: o.y, m: [a, b, c, d], droit: Math.abs(b) < 1e-4 && Math.abs(c) < 1e-4, ux: Math.hypot(a, b) * w / 100 || 1, uy: Math.hypot(c, d) * h / 100 || 1,
     vers: q => { const x = (q[0] - 50) / 100 * w, y = (q[1] - 50) / 100 * h; return [o.x + a * x + c * y, o.y + b * x + d * y]; },
     depuis: (X, Y) => { const u = X - o.x, v = Y - o.y; return [(d * u - c * v) / D / w * 100 + 50, (a * v - b * u) / D / h * 100 + 50]; } };

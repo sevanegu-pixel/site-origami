@@ -80,8 +80,8 @@ const ELEMENTS = {
     nom: "Galerie", ic: "▦", texte: true, css: ["galerie", "vis"],
     auto: d => !/^(diapo|bande)$/.test(d.mode),
     regle(a, it) {                    // grille et mosaïque prennent la hauteur de leurs images ; diaporama et bande ont un cadre
-      if (this.auto(a.data)) { delete it.d.h; delete it.m.h; return; }
-      ["d", "m"].forEach(q => { if (it[q].h == null) it[q].h = Math.round((it[q].w || 300) * (a.data.mode === "bande" ? 0.36 : 0.62)); });
+      if (this.auto(a.data)) { chaqueGeo(it, g => { delete g.h; }); return; }
+      chaqueGeo(it, g => { if (g.h == null) g.h = Math.round((g.w || 300) * (a.data.mode === "bande" ? 0.36 : 0.62)); });
     },
     html(d, a, it) {
       const items = (d.items || []).filter(x => x && x.src);

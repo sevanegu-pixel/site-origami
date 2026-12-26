@@ -598,7 +598,7 @@ def pose(html, version, page, pages=None, commune=""):
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres", "tab")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -611,6 +611,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("sections", []).extend(o["sections"])
         if o.get("ordre"):
             data.setdefault("ordre", {}).update(o["ordre"])
+        if o.get("tab"):          # les éléments du gabarit déplacés : leur place sur tablette dépend de la façon dont la page s'y range (mepTablette, dans applique.js)
+            data.setdefault("tab", {}).update(o["tab"])
     fil = [x for x in data.get("sections") or [] if not x.get("fen")]      # les sections du fil de la page (les fenêtres surgissantes restent cachées jusqu'à leur ouverture)
     ecrite = ecrit_sections(html, data) if fil else None
     if ecrite:

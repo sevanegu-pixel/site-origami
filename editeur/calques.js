@@ -17,7 +17,7 @@ function tetes() {                    // les grandes zones de la page, dans l'or
   });
   return r;
 }
-const masquee = e => { const s = cles.get(e), it = s && P.el[s]; return !!(it && (it[appareil] || {}).hide); };
+const masquee = e => { const s = cles.get(e), it = s && P.el[s]; return !!(it && geoVu(s).hide); };
 function enfants(e) {                 // du dessus vers le fond : les ajouts, puis le contenu dans l'ordre de lecture, puis les séparateurs, puis les fonds
   if (e === doc.body) return [];
   if (estGroupeSep(e) && couchesDe(e).length < 2) return [];      // un séparateur du site d'une seule couche : rien à déplier
@@ -36,7 +36,7 @@ function ouvert(e, niv) {
   return niv === 1 && !estFond(e) && win.getComputedStyle(e).pointerEvents !== "none";
 }
 function cheminCalque(e) {            // les lignes à déplier pour voir celle d'un objet : sa section, puis les zones qui le contiennent
-  const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(((P.el[selecteur(e)] || {})[appareil] || {}).ancre || a.dans) : e.parentElement, r = [];
+  const a = e.tagName === "MEP-A" ? ajoutDe(selecteur(e)) : null, depuis = a ? trouve(geoVu(selecteur(e)).ancre || a.dans) : e.parentElement, r = [];
   for (let p = a ? depuis && sectionDe(depuis) : depuis; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) r.push(p);
   return r;
 }
@@ -80,7 +80,7 @@ function peintCalques() {
   cles = new Map(); for (const s in P.el) { const e = trouve(s); if (e) cles.set(e, s); }
   ajoutsPar = new Map();
   P.aj.forEach(a => {
-    const s = cleAjout(a), n = trouve(s), anc = trouve(((P.el[s] || {})[appareil] || {}).ancre || a.dans), z = anc ? sectionDe(anc) : doc.body;
+    const s = cleAjout(a), n = trouve(s), anc = trouve(geoVu(s).ancre || a.dans), z = anc ? sectionDe(anc) : doc.body;
     if (n) { if (!ajoutsPar.has(z)) ajoutsPar.set(z, []); ajoutsPar.get(z).push(n); }
   });
   const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|"), autour = new Set();
@@ -194,10 +194,10 @@ function deplaceCalque(e, vers, avant) {         // « avant » : au-dessus de �
       g.z = avant ? z + 1 : z - 1;
     }
     const zone = sectionDe(vers.tagName === "MEP-A" ? trouve(geoDe(selecteur(vers)).ancre || ajoutDe(selecteur(vers)).dans) || doc.body : vers);
-    const it = itemDe(s, true), g = it[appareil], vieux = trouve(g.ancre || a.dans);
+    const g = geoDe(s, true), vieux = trouve(g.ancre || a.dans);
     if (zone && zone !== doc.body && vieux && zone !== sectionDe(vieux)) {     // il change de section : il s'y pose, à la même hauteur dans la zone
       versSection(s, zone); delete g.accy;      // compté depuis le haut de sa nouvelle section
-      g.y = Math.round(Math.max(0, Math.min(g.y || 0, zone.getBoundingClientRect().height - e.offsetHeight)));
+      g.y = Math.round(Math.max(0, Math.min(g.y || 0, zone.getBoundingClientRect().height / zoomDe(e) - e.offsetHeight)));
     }
     rendu(); if (accroche(s)) rendu(); valide(); choisit(trouve(s), false, true); montre(trouve(s)); return;
   }

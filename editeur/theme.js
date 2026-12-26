@@ -166,7 +166,7 @@ function appliqueStyle(id) {          // le style remplace les rÃ©glages faits Ã
     if (!id) { delete it.c.st; return; }
     it.c.st = id;
     ["font", "gras", "ital", "maj", "ls", "color"].forEach(k => delete it.c[k]);
-    ["d", "m"].forEach(q => { if (it[q]) { delete it[q].fs; delete it[q].lh; } });
+    chaqueGeo(it, g => { delete g.fs; delete g.lh; });
   });
   rendu(); valide(); peint();
 }

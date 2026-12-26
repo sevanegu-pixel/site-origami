@@ -118,8 +118,8 @@ function separeAnim(decl) {
 }
 /* Le CSS d'animation d'un objet. → { commun, grand, petit, donnee } ; grand et petit : { decl (s'ajoute à la place de l'objet), anim }.
    « commun » et « anim » ne valent que si le visiteur n'a pas demandé moins de mouvement. */
-function animCompile(s, it) {
-  const c = it.c || {}, an = c.an || {}, h = cleAnim(s), r = { commun: "", grand: { decl: "", anim: "" }, petit: { decl: "", anim: "" }, donnee: null }, hors = "html:not(.mep-edit) ";
+function animCompile(s, it, L) {        // L : ses places par appareil (voir compile)
+  const c = it.c || {}, an = c.an || {}, h = cleAnim(s), r = { commun: "", par: {}, donnee: null }, hors = "html:not(.mep-edit) ";
   const E = aEntree(an) ? valE(an.e) : null, B = aBoucle(an) ? valB(an.b) : null, S = aDefile(an) ? an.s : null, d = { s };
   const images = (nom, L) => `@keyframes ${nom}{${L.map(x => `${x[0]}%{${texteImage(x[1])}}`).join("")}}`;
   const boucle = [];                   // [nom et réglages, composition]
@@ -132,8 +132,8 @@ function animCompile(s, it) {
     });
   }
   const regle = (cible, liste) => `${cible}{animation:${liste.map(x => x[0]).join(",")};animation-composition:${liste.map(x => x[1]).join(",")}}`;
-  [["d", r.grand], ["m", r.petit]].forEach(([q, o]) => {
-    const g = it[q] || {};
+  L.forEach(x => {
+    const q = x.q, g = x.g || {}, o = r.par[q] = { decl: "", anim: "" };
     if (g.hide) return;
     if (S) o.decl += declDefile(g, c, S);
     if (boucle.length) o.anim += regle(`${hors}${s}${B.survol ? ":hover" : ""}`, boucle);
@@ -150,11 +150,11 @@ function animCompile(s, it) {
   if (E) { d.e = { seuil: Math.max(0, Math.min(100, E.seuil)) / 100, fois: E.fois === "toujours" ? 1 : 0 }; if (E.dx) d.e.dx = E.dx; if (E.dy) d.e.dy = E.dy; }      // le décalage de départ : le script du site compte l'objet à sa place d'arrivée
   if (S) d.d = { py: S.py || 0, zone: Math.max(0, Math.min(100, S.zone == null || S.zone === "" ? 35 : S.zone)) / 100, sortie: S.sortie ? 1 : 0, q: (S.k != null && S.k !== "" && S.k !== 100) || (S.op != null && S.op !== "" && S.op !== 1) || S.flou ? 1 : 0 };
   const apres = q => (it[q] && FIXES[it[q].fixe] && it[q].apres > 0 ? it[q].apres : 0);
-  if (apres("d") || apres("m")) d.f = { d: apres("d"), m: apres("m") };
+  if (apres("d") || apres("m") || apres("t")) { d.f = { d: apres("d"), m: apres("m") }; if (it.t) d.f.t = apres("t"); }
   if (d.e || d.d || d.f) r.donnee = d;
   return r;
 }
-const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || ["d", "m"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
+const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || ["d", "m", "t"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
 const CSS_ANIM = "html.mep-anim .mepe-j{animation-play-state:running!important}.mepe-pin{transition:opacity .35s ease}html:not(.mep-edit) .mepe-attend{opacity:0!important;pointer-events:none!important}";
 
 /* ---------- les animations que le gabarit donne lui-même ----------
@@ -245,7 +245,7 @@ function epingle(v) {
     rebase(sel);                         // épinglé, il ne s'étire plus avec sa section : il garde sa largeur de maintenant
     const W = doc.documentElement.clientWidth, H = win.innerHeight, visible = avant[0] >= 0 && avant[0] <= W && avant[1] >= 0 && avant[1] <= H;
     g.fixe = v;
-    if (a && !a.libre) { a.libre = true; it.d.ancre = it.d.ancre || a.dans; it.m.ancre = it.m.ancre || a.dans; }      // dans le calque de la page : une section découpée ou tordue ne le coupe pas
+    if (a && !a.libre) { a.libre = true; chaqueGeo(it, x => { x.ancre = x.ancre || a.dans; }); }      // dans le calque de la page : une section découpée ou tordue ne le coupe pas
     if (visible && zoneEcran(avant[0], avant[1]) === v) rattrape(sel, g, avant);
     else { g.x = v[1] === "g" ? 24 : v[1] === "d" ? -24 : 0; g.y = v[0] === "h" ? 24 : v[0] === "b" ? -24 : 0; if (!g.x) delete g.x; if (!g.y) delete g.y; }
   }
@@ -265,7 +265,7 @@ function voirAnim() {
   const e = trouve(sel), it = P.el[sel], an = it && it.c && it.c.an; if (!e || !an || !e.animate) return;
   (e.__mepVoir || []).forEach(x => { try { x.cancel(); } catch (err) {} }); e.__mepVoir = [];
   const tour = e.__mepVoirN = (e.__mepVoirN || 0) + 1;      // un deuxième « Voir » arrête la traversée du premier
-  const g = it[appareil] || {}, c = it.c, S = aDefile(an) ? an.s : null, joue = (images, o) => { try { e.__mepVoir.push(e.animate(images, o)); } catch (err) { try { e.__mepVoir.push(e.animate(images, Object.assign({}, o, { easing: "ease-out" }))); } catch (err2) {} } };
+  const g = geoDe(selecteur(e)), c = it.c, S = aDefile(an) ? an.s : null, joue = (images, o) => { try { e.__mepVoir.push(e.animate(images, o)); } catch (err) { try { e.__mepVoir.push(e.animate(images, Object.assign({}, o, { easing: "ease-out" }))); } catch (err2) {} } };
   let attente = 150;
   if (aEntree(an)) {
     const v = valE(an.e), [de, a] = imagesEntree(v, g, c, S), courbe = (COURBES[v.ease] || COURBES.doux)[1], o = { duration: v.dur * 1000, delay: attente + v.del * 1000, easing: courbe, fill: "backwards" };

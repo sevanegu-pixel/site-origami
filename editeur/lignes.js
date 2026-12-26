@@ -25,14 +25,14 @@ function cadreLigne(g, F) {           // la place et la taille du nouveau cadre 
   const [a, b, c, d] = penteDe(g), [tx, ty] = tenuDe(g);
   return { w, h, x: (g.x || 0) + a * u + c * v + tx * (w - g.w), y: (g.y || 0) + b * u + d * v + ty * (h - g.h) };
 }
-const etatLigne = s => ({ d: copie(P.el[s].d), m: copie(P.el[s].m), pts: ajoutDe(s).data.pts.map(p => p.slice()) });
+const etatLigne = s => ({ d: copie(P.el[s].d), t: P.el[s].t && copie(P.el[s].t), m: copie(P.el[s].m), pts: ajoutDe(s).data.pts.map(p => p.slice()) });
 function recadreLigne(s, depuis, pts) {      // depuis : l'état (etatLigne) où pts est compté ; d'office, celui d'aujourd'hui. Rend vrai si le cadre a changé
   const a = ajoutDe(s), it = P.el[s]; if (!a || a.type !== "ligne" || !it) return false;
-  const B = depuis || etatLigne(s), qs = ["d", "m"].filter(q => B[q].w > 0 && B[q].h > 0); pts = pts || B.pts;
+  const B = depuis || etatLigne(s), qs = placesDe(it).filter(q => B[q] && B[q].w > 0 && B[q].h > 0); pts = pts || B.pts;
   if (!qs.length || pts.length < 2) { a.data.pts = pts; return false; }
   const moi = qs.includes(appareil) ? appareil : qs[0], G = B[moi];
   const [x0, y0, x1, y1] = boiteLigne(Object.assign({}, a.data, { pts }));
-  const etendue = (u0, u1, k) => Math.max(u1 - u0, ...qs.map(q => LIGNE_MINCE / B[q][k] * 100));      // une ligne toute droite garde un peu d'épaisseur, sur les deux appareils
+  const etendue = (u0, u1, k) => Math.max(u1 - u0, ...qs.map(q => LIGNE_MINCE / B[q][k] * 100));      // une ligne toute droite garde un peu d'épaisseur, sur tous les appareils
   const W = Math.max(1, Math.round(etendue(x0, x1, "w") / 100 * G.w)), H = Math.max(1, Math.round(etendue(y0, y1, "h") / 100 * G.h));
   const F = (cx, cy) => { const l = W / G.w * 50, t = H / G.h * 50; return [cx - l, cy - t, cx + l, cy + t]; };
   let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = cadreLigne(G, F(cx, cy));
@@ -76,7 +76,7 @@ function prisesLignes() {
   });
 }
 function vueLigne(s) {                // les points d'une ligne sur la scène : vers([x, y] de 0 à 100) → [x, y] en pixels, et l'inverse
-  const e = trouve(s), p = repere(e), [a, b, c, d] = penteDe(geoDe(s) || {}), D = a * d - b * c || 1, w = p.w || 1, h = p.h || 1;
+  const e = trouve(s), p = repere(e), k = zoomDe(e), [a, b, c, d] = penteDe(geoDe(s) || {}).map(v => v * k), D = a * d - b * c || 1, w = p.w || 1, h = p.h || 1;
   return { p, vers: q => { const x = (q[0] - 50) / 100 * w * zoom, y = (q[1] - 50) / 100 * h * zoom; return [p.cx + a * x + c * y, p.cy + b * x + d * y]; },
     depuis: (X, Y) => { const u = (X - p.cx) / zoom, v = (Y - p.cy) / zoom; return [(d * u - c * v) / D / w * 100 + 50, (a * v - b * u) / D / h * 100 + 50]; } };
 }

@@ -1614,6 +1614,23 @@ range();
   } finally { passeSurvol(false); choisit(null); while (pile.length > n60) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P60, "mode Survol : tout annulé, la page est comme avant");
 }
+// 61. les tablettes : tout seul, réglé à part, retour à l'automatique
+{
+  choisit(null); range(); const P61 = JSON.stringify(P), n61 = pile.length, vue61 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort61(350); }, dort61 = ms => new Promise(f => setTimeout(f, ms));
+  const boite61 = s => { const r = rectPage(trouve(s)); return { l: r.l, t: r.t, w: r.r - r.l }; }, dit61 = () => (document.querySelector(".tab-etat") || {}).textContent || "";
+  try {
+    ajouteSection(); const S61 = sel, pose61 = (x, y, acc) => { choisit(trouve(S61)); ajoute("forme", { forme: "rect" }, 300, 160, { c: { bg: "#9781ff" } }); const s = sel, g = P.el[s].d; Object.assign(g, { x, y, acc }); delete g.accy; return s; };
+    trouve(S61).scrollIntoView({ behavior: "instant" }); const a61 = pose61(-600, 60, "c"), b61 = pose61(-340, 60, "d"); rendu(); valide(); choisit(null);
+    const dans61 = () => { const S = boite61(S61), A = boite61(a61), B = boite61(b61); return A.l >= S.l - 1 && B.l + B.w <= S.l + S.w + 1 && A.l + A.w <= B.l; }, large61 = boite61(a61).w;
+    await vue61("t"); const auto61 = boite61(a61);
+    verifie(win.innerWidth === 820 && dans61() && auto61.w < large61 - 20 && !P.el[a61].t, "« Tablette » : à 820 px, la section se réduit juste assez, rien n'est réglé à part (" + Math.round(auto61.w) + " px au lieu de " + Math.round(large61) + ")");
+    choisit(trouve(a61)); peint(); const avant61 = dit61(); geoDe(a61, true).y += 50; rendu(); valide(); peint(); const la61 = boite61(a61);
+    verifie(/Automatique/.test(avant61) && /à part/.test(dit61()) && P.el[a61].t && la61.t > auto61.t + 20 && Math.abs(la61.l - auto61.l) < 1.5, "déplacé là, il garde sa place à lui sur tablette (" + Math.round(la61.t - auto61.t) + " px plus bas)");
+    await vue61("d"); const ordi61 = P.el[a61].d.y === 60 && P.el[a61].m.y !== undefined; await vue61("t"); choisit(trouve(a61)); peint(); document.querySelector('[data-act="tabAuto"]').click(); await dort61(60); const fin61 = boite61(a61);
+    verifie(ordi61 && !P.el[a61].t && Math.abs(fin61.t - auto61.t) < 1.5 && Math.abs(fin61.l - auto61.l) < 1.5, "l'ordinateur n'a pas bougé, et « Revenir à l'automatique » le remet à sa place");
+  } finally { choisit(null); await vue61("d"); while (pile.length > n61) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P61 && appareil === "d", "tablettes : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
