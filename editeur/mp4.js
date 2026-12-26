@@ -89,11 +89,41 @@ const { mp4Lis, mp4Ecris, mp4Encodeur } = (() => {
   }
 
   /* ---------- encoder les images ---------- */
-  const COULEURS = { primaries: { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 }, transfer: { bt709: 1, smpte170m: 6, linear: 8, "iec61966-2-1": 13, pq: 16, hlg: 18 }, matrix: { rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6, "bt2020-ncl": 9 } };
-  function avc1(conf, l, h) {         // la fiche de la piste : taille, réglages du décodeur, couleurs
-    const d = conf.description, avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength), c = conf.colorSpace || {}, n = k => (COULEURS[k][c[k]] == null ? 2 : COULEURS[k][c[k]]);
-    return boite("avc1", o32(0), o16(0), o16(1), o32(0), o32(0), o32(0), o32(0), o16(l), o16(h), o32(0x480000), o32(0x480000), o32(0), o16(1), new Uint8Array(32), o16(24), o16(0xffff), boite("avcC", avcC),
-      ...(c.matrix ? [boite("colr", lettres("nclx"), o16(n("primaries")), o16(n("transfer")), o16(n("matrix")), [c.fullRange ? 128 : 0])] : []));
+  const COULEURS = { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false };      // celles des images données à l'encodeur
+  function fiche709(fiche, menteur) { // la fiche H.264 (« avcC ») et ce qu'elle dit des couleurs : BT.709, et la plage « télé » quand l'encodeur annonce l'autre à tort ; rend { fiche, plein }
+    const n = fiche[6] << 8 | fiche[7], nu = [], sort = []; let z = 0, p = 8;
+    for (const o of fiche.subarray(8, 8 + n)) { if (z > 1 && o === 3) { z = 0; continue; } nu.push(o); z = o ? 0 : z + 1; }      // un 3 glissé après deux zéros ne compte pas
+    const bit = () => nu[p >> 3] >> 7 - (p++ & 7) & 1, b = k => { let x = 0; while (k--) x = x * 2 + bit(); return x; }, ue = () => { let k = 0; while (k < 32 && !bit()) k++; return 2 ** k - 1 + b(k); }, se = () => { const x = ue(); return x & 1 ? (x + 1) / 2 : -x / 2; };
+    const met = (k, v) => { while (k--) { const m = 128 >> (p & 7); nu[p >> 3] = v >> k & 1 ? nu[p >> 3] | m : nu[p >> 3] & ~m; p++; } };
+    const profil = b(8); b(16); ue();
+    if ([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135].includes(profil)) {
+      const c = ue(); if (c === 3) bit(); ue(); ue(); bit();
+      if (bit()) for (let i = 0; i < (c === 3 ? 12 : 8); i++) if (bit()) for (let j = 0, a = 8, s = 8; j < (i < 6 ? 16 : 64); j++) { if (s) s = (a + se() + 256) % 256; a = s || a; }
+    }
+    ue(); const ordre = ue(); if (!ordre) ue(); else if (ordre === 1) { bit(); se(); se(); for (let k = ue(); k--;) se(); }
+    ue(); bit(); ue(); ue(); if (!bit()) bit(); bit(); if (bit()) for (let k = 4; k--;) ue();
+    if (!bit()) return { fiche, plein: false };
+    if (bit() && b(8) === 255) b(32); if (bit()) bit();
+    if (!bit()) return { fiche, plein: false };
+    b(3); const plein = !!bit() && !menteur; p--; met(1, +plein); if (bit()) met(24, 0x010101);
+    z = 0; for (const o of nu) { if (z > 1 && o < 4) { sort.push(3); z = 0; } sort.push(o); z = o ? 0 : z + 1; }
+    return { fiche: colle([fiche.subarray(0, 6), o16(sort.length), sort, fiche.subarray(8 + n)]), plein };
+  }
+  function avc1(conf, l, h, menteur) {      // la fiche de la piste : taille, réglages du décodeur, couleurs
+    const d = conf.description, c = fiche709(new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength), menteur);
+    return boite("avc1", o32(0), o16(0), o16(1), o32(0), o32(0), o32(0), o32(0), o16(l), o16(h), o32(0x480000), o32(0x480000), o32(0), o16(1), new Uint8Array(32), o16(24), o16(0xffff), boite("avcC", c.fiche), boite("colr", lettres("nclx"), o16(1), o16(1), o16(1), [c.plein ? 128 : 0]));
+  }
+  const trame = (yuv, l, h, t, d) => new VideoFrame(yuv, { format: "I420", codedWidth: l, codedHeight: h, timestamp: t, duration: d, colorSpace: COULEURS });
+  async function ment(conf) {         // l'encodeur de Safari range nos images telles quelles, mais les annonce en « plage entière » : la vidéo sortirait terne. Une image noire et blanche, encodée puis relue, le dit : le noir n'y est plus noir
+    const l = conf.width, h = conf.height, u = new Uint8Array(l * h * 3 / 2).fill(128); for (let y = 0; y < h; y++) u.fill(16, y * l, y * l + l / 2).fill(235, y * l + l / 2, y * l + l);
+    let o = null, fiche = null, vue = null, enc = null, dec = null;
+    try {
+      enc = new VideoEncoder({ output: (m, i) => { if (o) return; o = new Uint8Array(m.byteLength); m.copyTo(o); fiche = i.decoderConfig.description; }, error() {} }); enc.configure(conf);
+      const f = trame(u, l, h, 0, 40000); enc.encode(f, { keyFrame: true }); f.close(); await enc.flush();
+      dec = new VideoDecoder({ output: x => { if (vue) x.close(); else vue = x; }, error() {} }); dec.configure({ codec: conf.codec, description: fiche }); dec.decode(new EncodedVideoChunk({ type: "key", timestamp: 0, data: o })); await dec.flush();
+      const lu = new Uint8Array(vue.allocationSize()), p = (await vue.copyTo(lu))[0], rouge = /^(RGB|BGR)/.test(vue.format);
+      return (rouge || vue.colorSpace.fullRange) && lu[p.offset + (h >> 1) * p.stride + (l >> 2) * (rouge ? 4 : 1)] > 8;
+    } catch (e) { return true; } finally { [enc, dec, vue].forEach(x => { try { x.close(); } catch (e) {} }); }
   }
   function enVideo(d, l, h, r) {      // les couleurs de l'écran (rouge, vert, bleu) deviennent celles de la vidéo (BT.709, plage « télé »). Fait ici plutôt que par l'encodeur : chaque navigateur a sa façon, et la vidéo sortirait plus claire que l'original
     const L = l / 2, U = l * h, V = U + L * h / 2;
@@ -121,7 +151,7 @@ const { mp4Lis, mp4Ecris, mp4Encodeur } = (() => {
       output: (m, info) => { if (info && info.decoderConfig && info.decoderConfig.description) fiche = fiche || info.decoderConfig; const o = new Uint8Array(m.byteLength); m.copyTo(o); tous.push({ o, i: Math.round(m.timestamp * ips / 1e6), cle: m.type === "key" }); },
       error: e => { panne = e; },
     });
-    enc.configure(conf);
+    enc.configure(conf); const menteur = await ment(conf);
     const t = document.createElement("canvas"); t.width = largeur; t.height = hauteur;
     const x = t.getContext("2d", { alpha: false, willReadFrequently: true }), yuv = new Uint8Array(largeur * hauteur * 3 / 2); x.imageSmoothingQuality = "high";
     const verifie = () => { if (panne) throw new Error("l'encodeur vidéo de l'ordinateur s'est arrêté (" + panne.message + ")"); };
@@ -130,7 +160,7 @@ const { mp4Lis, mp4Ecris, mp4Encodeur } = (() => {
         while (enc.encodeQueueSize > 8 && !panne) await new Promise(f => setTimeout(f, 3));
         verifie();
         x.drawImage(source, 0, 0, largeur, hauteur); enVideo(x.getImageData(0, 0, largeur, hauteur).data, largeur, hauteur, yuv);
-        const f = new VideoFrame(yuv, { format: "I420", codedWidth: largeur, codedHeight: hauteur, timestamp: temps(n), duration: temps(1), colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } });
+        const f = trame(yuv, largeur, hauteur, temps(n), temps(1));
         try { enc.encode(f, { keyFrame: n % repere === 0 }); } finally { f.close(); }
         n++;
       },
@@ -138,7 +168,7 @@ const { mp4Lis, mp4Ecris, mp4Encodeur } = (() => {
         verifie(); await enc.flush(); verifie(); enc.close();
         if (!fiche || tous.length !== n) throw new Error("l'encodeur vidéo de l'ordinateur n'a pas tout rendu");
         const retard = Math.max(0, ...tous.map((x, k) => k - x.i));      // des images peuvent sortir dans un autre ordre que celui où elles se voient
-        return { sorte: "video", largeur, hauteur, echelle, entree: avc1(fiche, largeur, hauteur), debut: retard * pas, echantillons: tous.map((x, k) => ({ o: x.o, d: pas, c: (x.i - k + retard) * pas, cle: x.cle })) };
+        return { sorte: "video", largeur, hauteur, echelle, entree: avc1(fiche, largeur, hauteur, menteur), debut: retard * pas, echantillons: tous.map((x, k) => ({ o: x.o, d: pas, c: (x.i - k + retard) * pas, cle: x.cle })) };
       },
       arrete() { try { enc.close(); } catch (e) {} },
     };

@@ -13,6 +13,11 @@ L'appli ouvre deux logiciels libres tout faits : **PhotoCraft** pour retoucher u
 1. Télécharger le zip « web » de la page des versions (adresse dans `programmes.json`) et remplacer l'ancien.
 2. Mettre à jour `version`, `zip`, `sha256` et `source`.
 3. Essayer dans l'appli : ouvrir une image, la rogner, l'enregistrer ; ouvrir deux vidéos, couper, enregistrer. `editeur/ateliers.js` s'appuie sur leurs raccourcis (PhotoCraft) et sur leurs commandes (FilmCraft).
+4. Pousser `essai.js` (une ligne changée suffit) : le workflow « Essai des ateliers » les ouvre dans l'appli Mac, sur un Mac Apple Silicon, retouche et rogne une image, monte une vidéo, la sort en mp4 et compare ses couleurs à celles de l'original. Le résultat s'écrit en annotations, sous le titre « ateliers ».
+
+## La carte graphique
+
+Les deux dessinent leur fenêtre avec la carte graphique, par WebGPU, sinon par WebGL 2. Sans elle (certaines machines virtuelles, dont les Mac Intel de GitHub), ils s'arrêtent en démarrant : l'appli dit alors pourquoi. Quand WebGPU les arrête, l'appli les relance par WebGL (`?webgl`) et garde ce choix un mois.
 
 ## Ce que ces versions ne savent pas faire
 
