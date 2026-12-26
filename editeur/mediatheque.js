@@ -9,6 +9,7 @@ const xpMedias = (() => {
   const LARGEURS = /-(500|900|1800)\.(webp|jpe?g|png)$/;      // une photo gardée en plusieurs largeurs est un seul média
   const EXTENSIONS = { image: "webp jpg jpeg png gif svg avif", video: "mp4 m4v mov webm", son: "mp3 m4a aac ogg oga opus wav flac" };
   const PERMIS = "pdf doc docx odt rtf txt md csv xls xlsx ods ppt pptx odp key pages numbers epub zip ics vcf gpx json ttf otf woff woff2 stl step stp dwg dxf ai eps psd indd mid midi srt vtt";      // les documents qu'on peut déposer ; jamais ce qui exécuterait du code à l'adresse du site (html, js, xml…)
+  const ICONES = /^icone-[0-9a-f]+(-tel)?\.png$/;      // les fichiers que l'appli fait de l'icône du site (reglages-site.js) : rien à y choisir ni à y ranger
   const LOURD = 40e6;                 // au-delà, GitHub refuse un envoi depuis l'appli
   const disque = window.ATELIER_DISQUE;      // l'appli Mac : les fichiers et leur rangement vivent dans le dossier du site, synchro.js les envoie en ligne
   const peut = () => !!(disque || jeton);
@@ -170,7 +171,7 @@ const xpMedias = (() => {
     if (listeFaite) return listeFaite;
     const r = vue(), par = new Map(), sansNom = {};
     DOSSIERS.forEach(d => (site[d] || []).forEach(n => {
-      if (/^\./.test(n)) return;
+      if (/^\./.test(n) || (d === "fichiers" && ICONES.test(n))) return;
       const t = d === "photos" && LARGEURS.exec(n), k = `${d}/${t ? n.replace(LARGEURS, "." + t[2]) : n}`;
       if (!par.has(k)) par.set(k, { k, d, fichiers: [], tailles: {}, sorte: sorteDe(n), ext: extDe(n) });
       par.get(k).fichiers.push(n); if (t) par.get(k).tailles[t[1]] = n;
@@ -210,7 +211,7 @@ const xpMedias = (() => {
   function emplois(m) {               // les pages qui s'en servent : dans le dernier aperçu fabriqué, et dans la mise en page ouverte ici
     const r = new Set(m.usages.filter(u => /\.html$/.test(u))), noms = m.fichiers.map(n => "/" + n);
     for (const k in store.pages) { const j = JSON.stringify(store.pages[k]); if (noms.some(n => j.includes(n))) r.add(k); }
-    return [...r].map(u => { const [v, p] = u.split("/"); return { v, p, titre: p === "*" ? "Toutes les pages" : infos.pages[u] || ((store.pages[u] || {}).page || {}).nom || p.replace(".html", "") }; });
+    return [...r].map(u => { const [v, p] = u.split("/"); return { v, p, titre: u === CLE_SITE ? "Réglages du site" : p === "*" ? "Toutes les pages" : infos.pages[u] || ((store.pages[u] || {}).page || {}).nom || p.replace(".html", "") }; });
   }
 
   /* ---------- dossiers ---------- */
@@ -296,7 +297,8 @@ const xpMedias = (() => {
     return { pieces: [{ chemin: `fichiers/${nom}.${x}`, blob: f }] };
   }
   const taille_ = o => o >= 1e6 ? (o / 1e6).toLocaleString("fr", { maximumFractionDigits: o < 1e7 ? 1 : 0 }) + " Mo" : o >= 1e3 ? Math.round(o / 1e3) + " Ko" : o + " octets";
-  /* liste : [{ fichier: File, fiche: { nom, alt, dossier, credit, mots } }] ; o.suivi({ fait, total, part, nom }) : la progression.
+  /* liste : [{ fichier: File, fiche: { nom, alt, dossier, credit, mots }, tel }] ; tel : le fichier se range sous son nom, tel quel et sans fiche (l'icône
+     du site). o.suivi({ fait, total, part, nom }) : la progression. o.suite : un enregistrement suit, qui refera le site.
      Rend { cles: [les médias arrivés], rates: [{ nom, raison }], avis: [phrases] }. Les fichiers partent par paquets : un accident en route ne perd pas ce qui est déjà arrivé. */
   function importe(liste, o) {
     o = o || {};
@@ -309,11 +311,11 @@ const xpMedias = (() => {
           const f = liste[j].fichier, dis = part => { if (o.suivi) o.suivi({ fait: j, total: liste.length, part, nom: f.name }); };
           try {
             dis(0);
-            const p = await prepare(f, j, pris), total = p.pieces.reduce((s, x) => s + x.blob.size, 0) || 1; let parti = 0;
+            const p = liste[j].tel ? { pieces: [{ chemin: "fichiers/" + f.name, blob: f }] } : await prepare(f, j, pris), total = p.pieces.reduce((s, x) => s + x.blob.size, 0) || 1; let parti = 0;
             for (const x of p.pieces) { const suivi = k => dis((parti + k * x.blob.size) / total); if (disque) await disque.ecrit(x.chemin, x.blob, suivi); else x.sha = await televerse(x.blob, suivi); parti += x.blob.size; }
             const t = p.pieces[0].chemin, m = LARGEURS.exec(t), k = /^photos/.test(t) && m ? t.replace(LARGEURS, "." + m[2]) : t;
             plus.push(...p.pieces.map(x => ({ chemin: x.chemin, sha: x.sha })));
-            neufs.fiches[k] = Object.assign({ nom: String(f.name || "").replace(/\.[^.]+$/, "").trim() || undefined, ajoute: Math.round(Date.now() / 1000), dim: p.dim, duree: p.duree }, liste[j].fiche);
+            if (!liste[j].tel) neufs.fiches[k] = Object.assign({ nom: String(f.name || "").replace(/\.[^.]+$/, "").trim() || undefined, ajoute: Math.round(Date.now() / 1000), dim: p.dim, duree: p.duree }, liste[j].fiche);
             if (p.avis) r.avis.push(`${f.name} : ${p.avis}`);
             faits.push([k, p.pieces, j]);
           } catch (e) { r.rates.push({ nom: f.name || "fichier", raison: e.message }); if (e.code === 401 || e.code === 403 || e.code === 404 || e.message === "pas de connexion") { liste.slice(j + 1).forEach(x => r.rates.push({ nom: x.fichier.name, raison: e.message })); i = liste.length; break; } }
@@ -321,12 +323,12 @@ const xpMedias = (() => {
         if (!faits.length) continue;
         envol = ecart; ecart = vide();
         try {
-          base = await insiste(() => pousse({ plus, gestes: cumule(envol, neufs), message: (faits.length > 1 ? faits.length + " fichiers ajoutés" : "Fichier ajouté") + " depuis l'éditeur" + (i + PAQUET < liste.length ? " [skip ci]" : "") }));
+          base = await insiste(() => pousse({ plus, gestes: cumule(envol, neufs), message: (faits.length > 1 ? faits.length + " fichiers ajoutés" : "Fichier ajouté") + " depuis l'éditeur" + (o.suite || i + PAQUET < liste.length ? " [skip ci]" : "") }));
           envol = null;
           const rec = lit(RECENTS) || {};
           faits.forEach(([k, pieces, j]) => { r.cles.push(k); r.par[j] = k; pieces.forEach(x => { const [d, n] = x.chemin.split("/"); if (!disque) { imports[n] = URL.createObjectURL(x.blob); rec[x.chemin] = Date.now(); } if (!site[d].includes(n)) site[d].push(n); poids[x.chemin] = x.blob.size; }); });
           if (!disque) note(RECENTS, rec);
-        } catch (e) { ecart = cumule(envol, ecart); envol = null; faits.forEach(([k]) => r.rates.push({ nom: neufs.fiches[k].nom || k, raison: e.message })); }
+        } catch (e) { ecart = cumule(envol, ecart); envol = null; faits.forEach(([k]) => r.rates.push({ nom: (neufs.fiches[k] || {}).nom || k, raison: e.message })); }
         garde(); avise();
       }
       return r;

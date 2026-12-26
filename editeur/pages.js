@@ -211,7 +211,9 @@ function peintPages() {
     <h4>Polices du site</h4>
     <p class="petit">En plus de celles de la version. Elles paraissent ensuite dans la liste « Police » du volet de droite, sur toutes les pages.</p>
     <div class="fil">${pol.map((p, i) => `<button data-sans="${i}" title="Retirer cette police du site">${esc(p.n)} ✕</button>`).join("") || `<span class="petit">Aucune police ajoutée pour l'instant.</span>`}</div>
-    <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>`;
+    <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>
+    <h4>Tout le site</h4>
+    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button></div>`;
   if (R.__html === html && R.firstChild) return;      // rien n'a changé : on ne repeint pas (un bouton remplacé entre l'appui et le relâchement de la souris perd son clic)
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
@@ -334,6 +336,7 @@ function branchePages(R) {
     else if (b.hasAttribute("data-lien")) fenetreLien();
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
     else if (b.hasAttribute("data-polices")) fenetrePolices();
+    else if (b.hasAttribute("data-site")) fenetreSite();
     else if (b.hasAttribute("data-sans")) policeSite(l => l.splice(+b.dataset.sans, 1));
     else if (a === "erreur") { if (page !== ERREUR) ouvrePage(ERREUR); }
     else if (a === "regler-erreur") fenetreReglages(ERREUR);
@@ -384,6 +387,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Valider</button></div>`;
   const lu = () => { dlg.querySelectorAll("[data-c]").forEach(c => p[c.dataset.c] = c.type === "checkbox" ? c.checked : c.value.trim()); return p; };
+  const T = $('[data-c="titre"]', dlg); ReglagesSite.titreSansLeSien(f, version).then(t => { if (t && T.isConnected) T.placeholder = t; });      // le titre qu'elle a si on n'en donne pas : il finit par le nom du site
   $("[data-x]", dlg).onclick = fermeDlg;
   $("[data-image]", dlg).onclick = () => { lu(); choisirPhoto(src => { p.image = src; fenetreReglages(f, p); ouvreDlg(); }); };
   if ($("[data-sans-image]", dlg)) $("[data-sans-image]", dlg).onclick = () => { lu(); delete p.image; fenetreReglages(f, p); };
@@ -400,7 +404,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }
 function renommePage(f, g) {          // change l'adresse d'une page créée ; les liens posés dans l'appli (menus, boutons, images, textes…) et le plan suivent, sur toutes les pages
-  const v = version + "/", motif = new RegExp('"' + f.replace(/[.]/g, "\\.") + '(\\\\?["#?])', "g"), pl = planGarde();
+  const v = version + "/", motif = new RegExp('"' + f.replace(/[.]/g, "\\.") + '(\\\\?["#?])', "g"), pl = planGarde(), connue = !!base[v + f];
   let relire = false;
   store.pages[v + g] = store.pages[v + f]; delete store.pages[v + f]; marque(v + f); marque(v + g);
   if (page === f) page = g;
@@ -412,7 +416,7 @@ function renommePage(f, g) {          // change l'adresse d'une page créée ; l
     [e.el, e.aj] = JSON.parse(apres); e.out = sortie(k, e); marque(k);
     if (k === cle() || k === clePartout()) relire = true;
   });
-  fixePlan(planSite());
+  fixePlan(planSite()); redirigeAncienne(f, g, connue);
   if (relire) { listes(); ouvre(); } else apresPlan();      // la page ouverte n'est relue que si ses liens ont changé
 }
 function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon une page neuve)

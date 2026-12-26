@@ -900,7 +900,7 @@ function brancheCadre() {
   doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
   if (coquePage(page)) doc.querySelectorAll('nav [aria-current="page"]').forEach(a => { if (!a.closest("mep-a")) a.removeAttribute("aria-current"); });      // la page de départ d'une copie est la page copiée : son menu ne dit pas « vous êtes ici »
-  normaliseMenus();
+  poseMail(); normaliseMenus();
   rendu();
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
@@ -1508,7 +1508,7 @@ async function enregistre() {
   if (synchro) return synchro.enregistre();      // dans l'appli Mac : d'abord dans l'ordinateur, puis en ligne quand il y a une connexion
   if (!jeton) { relier(true); return false; }
   try {
-    etat("Enregistrement…");
+    etat("Enregistrement…"); await avantSortie();
     const r = await distant();
     sales.forEach(k => { if (store.pages[k]) r.d.pages[k] = store.pages[k]; else delete r.d.pages[k]; });
     await gh("/contents/mise-en-page.json", { method: "PUT", body: JSON.stringify({ message: "Mise en page : " + [...sales].join(", ") + noteReprise(), content: b64(JSON.stringify(r.d, null, 1) + "\n"), sha: r.sha, branch: site.branche }) });
@@ -1561,7 +1561,7 @@ function listes() {
   $("#version").innerHTML = site.versions.map(v => `<option value="${v.nom}"${v.nom === version ? " selected" : ""}>${esc(v.titre)}${v.nom === site.public ? " (vrai site)" : ""}</option>`).join("");
   const sous = new Set(); planSite().forEach(x => { if (x.f) (x.sous || []).forEach(y => { if (y.f) sous.add(y.f); }); });      // les sous-pages, en retrait sous leur page
   $("#page").innerHTML = pagesVersion().map(p => `<option value="${esc(p)}"${p === page ? " selected" : ""}>${sous.has(p) ? "\u00a0\u00a0\u00a0" : ""}${esc(nomPage(p))}</option>`).join("");
-  peintPages();                        // la fenêtre « Pages », si elle est ouverte, montre la même chose
+  peintPages(); peintSite();            // les fenêtres « Pages » et « Réglages du site », si elles sont ouvertes, montrent la même chose
 }
 function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 async function demarre() {
@@ -1591,7 +1591,7 @@ async function demarre() {
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };
   $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
-  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => relier(false); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme(); $("#historique").onclick = () => fenetreHistoire(!!jadis);
+  $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => fenetreSite(site.depot && !jeton && !synchro ? "connexion" : ""); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme(); $("#historique").onclick = () => fenetreHistoire(!!jadis);
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();
   document.body.classList.toggle("un-site", site.versions.length < 2);      // un site créé ici n'a qu'une version : pas de choix à montrer

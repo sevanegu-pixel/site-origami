@@ -130,7 +130,7 @@ const REGLAGES = {
         + groupe("w-envoi", "Envoi", `${choix("Le message part", "a.envoi", [["", "Par la messagerie du visiteur"], ["service", "Par un service d'envoi"]], true)}
           ${service ? champ("Adresse du service", "a.service", "https://…", null, true) + (d.service && !/^https:\/\//i.test(d.service.trim()) ? alerte("L'adresse doit commencer par https://") : "")
               + `<p class="petit">L'adresse que donne un service de formulaires (Formspree, Web3Forms, Basin…) ou un script Google. Le site n'a pas de serveur : c'est ce service qui reçoit le message et vous le transmet.</p>`
-            : champ("Envoyer à", "a.mail", "nom@exemple.ch", null, true) + (String(d.mail || "").trim() ? "" : alerte("Indiquer l'adresse qui reçoit les messages.")) + champ("Objet du mail", "a.objet", "Message depuis le site")
+            : champ("Envoyer à", "a.mail", mailSite() || "nom@exemple.ch", null, true) + (String(d.mail || "").trim() ? "" : mailSite() ? `<p class="petit">Laissé vide : l'adresse de contact du site (Réglages du site).</p>` : alerte("Indiquer l'adresse qui reçoit les messages.")) + champ("Objet du mail", "a.objet", "Message depuis le site")
               + `<p class="petit">Le visiteur voit s'ouvrir son logiciel de mail, le message déjà écrit : il lui reste à l'envoyer.</p>`}
           ${champ("Texte du bouton", "a.bouton", "Envoyer")}${zone("Message après l'envoi", "a.merci", { rangs: 2, ph: service ? "Merci, votre message est bien parti." : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer." })}
           ${service ? zone("Message si l'envoi échoue", "a.erreur", { rangs: 2, ph: "Le message n'a pas pu partir. Merci de réessayer ou d'écrire directement." }) : ""}
@@ -310,7 +310,7 @@ function reseauxDuSite() {            // les réseaux déjà cités dans la page
   doc.querySelectorAll("a[href^='http']").forEach(l => { if (l.closest("mep-a")) return; const h = l.getAttribute("href"); for (const k in domaines) if (domaines[k].test(h) && !vus[k]) { vus[k] = 1; r.push({ r: k, href: h }); } });
   return r.length ? r : [{ r: "instagram", href: "https://www.instagram.com/" }, { r: "facebook", href: "https://www.facebook.com/" }, { r: "youtube", href: "https://www.youtube.com/" }];
 }
-const mailDuSite = () => { const l = [].find.call(doc.querySelectorAll("a[href^='mailto:']"), x => !x.closest("mep-a")); return l ? decodeURIComponent(l.getAttribute("href").slice(7).split("?")[0]) : ""; };
+const mailDuSite = () => { if (mailSite()) return mailSite(); const l = [].find.call(doc.querySelectorAll("a[href^='mailto:']"), x => !x.closest("mep-a")); return l ? decodeURIComponent(l.getAttribute("href").slice(7).split("?")[0]) : ""; };
 let itemTenu = false;                 // un élément de liste vient d'être glissé : le clic qui finit ce geste ne l'ouvre pas
 function glisseItem(ev, tete) {       // glisser un élément d'une liste du volet (image d'une galerie, lien, volet…) pour le changer de place
   const item = tete.parentNode, hote = item.parentNode, chemin = hote.dataset.liste, freres = [...hote.children].filter(x => x.classList.contains("item")), i = freres.indexOf(item), pour = sel;

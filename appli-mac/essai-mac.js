@@ -81,6 +81,7 @@ await attends(async () => !(await fenetres()).some(f => f.modifie), "la fenêtre
 await attends(() => synchro.mot()[0] === "À envoyer", "à envoyer quand il y aura une connexion"); bilan.etat = synchro.mot()[1];
 
 // 5 bis. « Voir le site dans le navigateur » et « Exporter le site… » : le vrai site, fabriqué ici sans connexion
+regleSite(s => { s.nom = "Cirque d'essai"; s.icone = { s: "lettres", l: "É", font: '"Anton"', gras: "400", color: "#0b0a10", fond: "#9781ff", r: 22 }; s.anciennes = [{ de: "/vieille-page", vers: "contact.html" }]; });      // « Réglages du site »
 const t5 = Date.now(), u5 = await fabrique.voir();
 verifie(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(u5 || ""), "le site fabriqué dans l'ordinateur est montré au navigateur", u5); bilan.fabrique = Date.now() - t5;
 const web5 = async (c, ...o) => { const r = await essai("web", u5 + c, ...o), i = r.indexOf("\r\n\r\n"); return { tete: r.slice(0, i), corps: r.slice(i + 4) }; };
@@ -93,9 +94,15 @@ for (const [c, o, attendu, quoi] of [["videos/" + encodeURIComponent(film5), ["-
   ["", ["-H", "Host: ailleurs.example"], /^HTTP\/1\.1 403 /, "un autre site qui se fait passer pour l'appli : non"], ["", ["-X", "POST"], /^HTTP\/1\.1 405 /, "écrire : non"]]) {
   const r = await web5(c, ...o); verifie(attendu.test(r.tete), "le navigateur demande " + quoi, r.tete);
 }
+const c5 = await web5("contact"), i5 = /<link rel="icon" href="(fichiers\/icone-[0-9a-f]{12})\.png"/.exec(c5.corps);
+verifie(/<title>[^<]*Cirque d(&#x27;|&#39;|')essai<\/title>/.test(c5.corps) && !!i5, "les réglages du site : son nom finit le titre des pages, son icône est la sienne", c5.corps.slice(0, 900));
+for (const [n5, l5_] of [[".png", 192], ["-tel.png", 180]]) { const b = await createImageBitmap(await (await fetch("../" + i5[1] + n5)).blob()), q = Object.assign(document.createElement("canvas"), { width: b.width, height: b.height }).getContext("2d"); q.drawImage(b, 0, 0); const d = q.getImageData(0, 0, b.width, b.height).data, f = d[3], m = [0, 1, 2].map(j => d[(b.width * 8 + b.width / 2) * 4 + j]); let encre = 0; for (let j = 0; j < d.length; j += 4) if (d[j] < 60 && d[j + 2] < 80 && d[j + 3] > 200) encre++;
+  verifie(b.width === l5_ && f === (l5_ === 180 ? 255 : 0) && Math.abs(m[0] - 151) < 4 && Math.abs(m[2] - 255) < 4 && encre > 1000, "son dessin en " + l5_ + " pixels", [b.width, f, m, encre]); }
+verifie(/"\/vieille-page": ?"contact\.html"/.test((await web5("vieille-page")).corps), "une ancienne adresse renvoie vers sa page");
 const x5 = await fabrique.exporter(); verifie(x5 && !x5.manque.length, "le site s'exporte", x5);
 const l5 = await essai("sortie"), dans5 = c => l5.some(x => x === c || x.startsWith(c + "/")); bilan.exporte = l5.length;
-verifie(["index.html", "404.html", "robots.txt", "style.css", "photos/" + site.photos[0], "videos/" + film5, "polices/pages"].every(dans5) && !l5.some(x => /^_|\.atelier|\/\./.test(x)) && l5.length > 300, "le dossier exporté est complet", [l5.length, l5.slice(0, 12)]);
+verifie(["index.html", "404.html", "robots.txt", "_redirects", ".htaccess", i5[1] + ".png", "style.css", "photos/" + site.photos[0], "videos/" + film5, "polices/pages"].every(dans5) && !l5.some(x => /^_(?!redirects$)|\.atelier|\/\./.test(x)) && l5.length > 300, "le dossier exporté est complet", [l5.length, l5.slice(0, 12)]);
+regleSite(s => { for (const k in s) delete s[k]; }); verifie(!store.pages["*/*"] && !sales.size, "les réglages du site remis comme avant", [...sales]);
 
 // 6. les fenêtres à part
 const tour6 = async (nom, commande, plein) => {

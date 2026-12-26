@@ -36,10 +36,10 @@
       if (a != null && b != null && b > a) px = Math.max(2, Math.min(8, 240 / ((b - a) / pas)));      // tout le curseur tient dans 240 px de chemin au moins
     }
     Object.assign(g, { parti: true, v, v0: i.value, pas, min, max, px, reste: 0, y: g.y0, dec: Math.max(decimales(pas), decimales(v)) });
-    if (document.activeElement === i) i.blur();      // la case ne garde pas la main : le texte ne se sélectionne pas pendant le geste
-    const s = getSelection(); if (s) s.removeAllRanges();
+    const d = i.ownerDocument; if (d.activeElement === i) i.blur();      // la case ne garde pas la main : le texte ne se sélectionne pas pendant le geste
+    const s = d.getSelection(); if (s) s.removeAllRanges();
     try { i.setPointerCapture(g.id); } catch (e) {}  // le geste continue hors de la case, et au-dessus de la page
-    document.documentElement.classList.add("glisse-case");
+    d.documentElement.classList.add("glisse-case");
   }
   function bouge(ev) {
     if (!g || ev.pointerId !== g.id) return;
@@ -64,33 +64,37 @@
   function finit() {
     const f = g; g = null;
     if (!f || !f.parti) return;
-    document.documentElement.classList.remove("glisse-case");
+    f.i.ownerDocument.documentElement.classList.remove("glisse-case");
     try { f.i.releasePointerCapture(f.id); } catch (e) {}
     if (f.i.isConnected && f.i.value !== f.v0) envoie(f.i, "change");
   }
-  document.addEventListener("pointerdown", ev => {
-    if (g) finit();
-    const i = ev.target;
-    if (ev.button || !ev.isPrimary || !estChiffre(i) || surFleches(i, ev)) return;
-    g = { i, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY };
-  }, true);
-  document.addEventListener("pointermove", bouge, true);
-  ["pointerup", "pointercancel"].forEach(n => document.addEventListener(n, ev => { if (g && ev.pointerId === g.id) finit(); }, true));
-  addEventListener("blur", () => { if (g) finit(); });
-  document.addEventListener("dragstart", ev => { if (estChiffre(ev.target)) ev.preventDefault(); }, true);      // un chiffre sélectionné ne s'emporte pas à la souris : le geste reste un glissé de valeur
-
-  /* le double-clic : la valeur de départ. Seulement là où une case vide veut dire « d'origine » : les cases du volet (data-k, data-alpha). */
+  /* ---------- où on les écoute : la page de l'appli, et chaque fenêtre à part de l'appli Mac, qui est un document à elle (mac.js) ---------- */
+  function ecoute(d) {
+    d.addEventListener("pointerdown", ev => {
+      if (g) finit();
+      const i = ev.target;
+      if (ev.button || !ev.isPrimary || !estChiffre(i) || surFleches(i, ev)) return;
+      g = { i, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY };
+    }, true);
+    d.addEventListener("pointermove", bouge, true);
+    ["pointerup", "pointercancel"].forEach(n => d.addEventListener(n, ev => { if (g && ev.pointerId === g.id) finit(); }, true));
+    d.defaultView.addEventListener("blur", () => { if (g) finit(); });
+    d.addEventListener("dragstart", ev => { if (estChiffre(ev.target)) ev.preventDefault(); }, true);      // un chiffre sélectionné ne s'emporte pas à la souris : le geste reste un glissé de valeur
+    /* le double-clic : la valeur de départ. Seulement là où une case vide veut dire « d'origine » : les cases du volet (data-k, data-alpha). */
+    d.addEventListener("dblclick", ev => {
+      const i = ev.target;
+      if (!estChiffre(i) || !(i.dataset.k || i.dataset.alpha) || surFleches(i, ev)) return;      // deux clics pressés sur les petites flèches ne sont pas un double-clic sur la valeur
+      ev.preventDefault(); revient(i);
+    });
+    d.addEventListener("mousedown", ev => {     // sur un curseur, le second clic ne le déplace pas une fois de plus : il le ramène
+      const i = ev.target;
+      if (ev.button || ev.detail !== 2 || !i || i.tagName !== "INPUT" || i.type !== "range" || i.disabled) return;
+      const c = voisine(i, "number");
+      if (!c) return;
+      ev.preventDefault(); revient(c);
+    }, true);
+  }
   const revient = c => { if (c.value === "") return; c.value = ""; envoie(c, "input"); envoie(c, "change"); };
-  document.addEventListener("dblclick", ev => {
-    const i = ev.target;
-    if (!estChiffre(i) || !(i.dataset.k || i.dataset.alpha) || surFleches(i, ev)) return;      // deux clics pressés sur les petites flèches ne sont pas un double-clic sur la valeur
-    ev.preventDefault(); revient(i);
-  });
-  document.addEventListener("mousedown", ev => {     // sur un curseur, le second clic ne le déplace pas une fois de plus : il le ramène
-    const i = ev.target;
-    if (ev.button || ev.detail !== 2 || !i || i.tagName !== "INPUT" || i.type !== "range" || i.disabled) return;
-    const c = voisine(i, "number");
-    if (!c) return;
-    ev.preventDefault(); revient(c);
-  }, true);
+  ecoute(document);
+  window.casesDans = ecoute;
 })();

@@ -234,7 +234,8 @@ function mepVit(doc) {
           .then(function () { if (bouton) bouton.disabled = false; });
         return;
       }
-      var m = ""; try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
+      var m = "", F = doc.querySelector("script[data-formulaires]"); try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
+      if (!m && F) m = F.getAttribute("data-mail") || "";      // un formulaire sans adresse à lui écrit à celle du site (« Réglages du site », Contact)
       win.location.href = "mailto:" + m + "?subject=" + encodeURIComponent(f.getAttribute("data-objet") || "Message depuis le site") + "&body=" + encodeURIComponent(lignes.join("\n"));
       dit(f.getAttribute("data-merci") || "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.");
     });
