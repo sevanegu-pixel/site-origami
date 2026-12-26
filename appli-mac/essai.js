@@ -1561,6 +1561,19 @@ range();
   } finally { choisit(null); while (pile.length > n71) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P71, "section raccourcie : tout annulé, la page est comme avant");
 }
+// 72. « Pousser » : un objet que la ligne traverse part en entier avec ce qui est dessous, et se montre avant qu'on tire ; ⌥ le laisse en place.
+{
+  choisit(null); const P72 = JSON.stringify(P), n72 = pile.length, haut72 = s => Math.round(rectPage(trouve(s)).t);
+  try {
+    NOUVEAUX.section(); const S72 = sel; ajoute("bouton", { html: "Au-dessus", href: "#" }, 200, 40); const b72 = sel; ajoute("forme", { forme: "rect" }, 200, 200); const f72 = sel;
+    [[b72, 300, 40], [f72, -300, 60]].forEach(([s, x, y]) => { const g = P.el[s][appareil]; g.x = x - 100; g.y = y; g.acc = "c"; delete g.accy; }); rendu(); valide(); choisit(null); prendOutil("pousser");
+    win.scrollTo({ top: Math.max(0, haut72(S72) - 200), behavior: "instant" }); const r72 = rectPage(trouve(S72)), x72 = (r72.l + r72.r) / 2, y72 = r72.t + 160 - win.scrollY, A72 = [haut72(b72), haut72(f72), trouve(S72).offsetHeight];
+    const tire72 = plus => { const e = doc.elementFromPoint(x72, y72); souris("mousemove", x72, y72, e, plus); calqueAJour(); const n = document.querySelectorAll("#calque .pousse-part.traverse").length; souris("mousedown", x72, y72, e, plus); souris("mousemove", x72, y72 + 30, e, plus); souris("mousemove", x72, y72 + 60, e, plus); souris("mouseup", x72, y72 + 60, e, plus); return [n, haut72(b72) - A72[0], haut72(f72) - A72[1], trouve(S72).offsetHeight - A72[2]].join(); };
+    const un72 = tire72(); verifie(un72 === "1,0,60,60", "« Pousser » : l'objet traversé par la ligne est entouré et descend en entier, ce qui est au-dessus reste (" + un72 + ")"); recule(pile, avenir);
+    const deux72 = tire72({ altKey: true }); verifie(deux72 === "0,0,0,60", "⌥ : il reste en place, la section s'allonge (" + deux72 + ")");
+  } finally { prendOutil("edit"); choisit(null); while (pile.length > n72) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P72, "« Pousser » : tout annulé, la page est comme avant");
+}
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
   choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
