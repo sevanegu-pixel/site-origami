@@ -267,6 +267,7 @@ function declDecor(d) {               // un décor du gabarit (::before, ::after
   if (d.bdc) r += `border-color:${d.bdc}` + I;
   if (d.color) r += `color:${d.color}` + I;
   if (d.op != null) r += `opacity:${d.op}` + I;
+  if (d.sansanim) r += "animation:none" + I; else if (d.ga) r += animGabarit(d.ga, "").decl;
   return r;
 }
 function declFond(c) {
@@ -536,7 +537,7 @@ function ombreDecoupee(s, type, data, c, a, decl) {
     dedans: `${s}>*{-webkit-clip-path:${v}!important;clip-path:${v}!important;${trait}${bord ? "border-radius:inherit" + I : ""}}` };
 }
 function compile(el, aj, ord, sec) {
-  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "";
+  let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "", gabC = "";
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   out.ajouts = aj.map(a => {
@@ -585,9 +586,12 @@ function compile(el, aj, ord, sec) {
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
-    if (c.sansanim && !estAjout(s) && !(animeObjet(it) && !fens[s])) a += "animation:none" + I;      // l'animation que le gabarit donnait à l'élément (une animation choisie ici la remplace de toute façon)
+    const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
+    if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
-    if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`; }      // les décors du gabarit (origine.js)
+    if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
+      [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
+    }      // les décors du gabarit (origine.js)
     if (img && estAjout(s)) commun += `${s} img,${s} .mepw-film>video{${img}}`;
     if (g) grand += `${s}{${g}}`;
     if (p) petit += `${s}{${p}}`;
@@ -612,6 +616,7 @@ function compile(el, aj, ord, sec) {
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + (grand ? `@media (min-width:761px){${grand}}` : "") + (petit ? `@media (max-width:760px){${petit}}` : "");
   if (anim.length) out.anim = anim;
+  if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   if (anim.length || animC || animG || animP) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}@media (min-width:761px){${animG}}@media (max-width:760px){${animP}}}`;
   return out;
 }
