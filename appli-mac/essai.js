@@ -1419,24 +1419,51 @@ range();
   } finally { choisit(null); while (pile.length > n53) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P53, "ombre : tout annulé, la page est comme avant");
 }
-// 54. « Réglages du site » : le nom qu'on tape finit le titre des pages, l'icône en lettres se dessine, l'adresse de contact change partout, une ancienne adresse collée
+// 54. L'animation que le gabarit donne à un objet : le volet en montre les vraies valeurs, et les règle.
 {
-  choisit(null); range(); const P54 = JSON.stringify(P), sales54 = [...sales].sort().join(), site54 = JSON.stringify(store.pages["*/*"] || null), n54 = pile.length;
+  const n54 = pile.length, P54 = JSON.stringify(P), e54 = doc.querySelector(".h-star-svg"), cs54 = () => win.getComputedStyle(e54), case54 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`);
   try {
-    await fenetreSite("site"); const R54 = ATELIER_FENETRE.ouverte("site"), D54 = s => R54.querySelector(s), va54 = r => D54('[data-rub="' + r + '"]').click();
-    const met54 = (s, v) => { const i = D54(s); i.focus(); i.value = v; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t, { bubbles: true }))); return new Promise(f => setTimeout(f, 60)); };
-    await attends(() => D54(".rgs-onglet [data-titre]").textContent !== "Sans titre", "les titres du gabarit");
-    await met54('[data-c="nom"]', "Cirque d'essai"); const t54 = [...R54.querySelectorAll(".rgs-onglet [data-titre]")].map(e => e.textContent);
-    verifie(reglagesSite().nom === "Cirque d'essai" && t54.some(t => /Cirque d'essai$/.test(t)), "le nom du site finit le titre des pages (" + t54.join(" / ") + ")");
-    va54("icone"); D54('[data-sorte="lettres"]').click();
-    const vu54 = () => { const c = D54("[data-scene]"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let fond = 0, encre = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) d[i] < 60 && d[i + 2] < 80 ? encre++ : fond++; } return d[3] === 0 && fond > 60000 && encre > 3000; };
-    await attends(vu54, "l'icône en lettres"); verifie(reglagesSite().icone.l === "C" || reglagesSite().icone.l === "D", "l'icône : l'initiale du nom, dessinée, ses coins arrondis (" + reglagesSite().icone.l + ")");
-    const avant54 = mailSite(); va54("contact"); await met54('[data-c="mail"]', "essai@exemple.ch");
-    verifie(mailSite() === "essai@exemple.ch" && doc.querySelector("script[data-formulaires]").getAttribute("data-mail") === "essai@exemple.ch" && (!avant54 || !doc.body.innerHTML.includes(avant54)), "l'adresse de contact change dans la page ouverte");
-    va54("anciennes"); const k54 = anciennesSite().length; D54('[data-a="plus"]').click(); await met54('[data-i="' + k54 + '"] [data-de]', "https://www.exemple.ch/Vieille Page/"); await met54('[data-i="' + k54 + '"] [data-vers]', "contact.html");
-    verifie(JSON.stringify(anciennesSite()[k54]) === '{"de":"/Vieille%20Page","vers":"contact.html"}', "une ancienne adresse collée entière mène à une page (" + JSON.stringify(anciennesSite()[k54]) + ")");
-  } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site54) || {}).page || {}).site); }); }
-  verifie(JSON.stringify(P) === P54 && pile.length === n54 && [...sales].sort().join() === sales54 && JSON.stringify(store.pages["*/*"] || null) === site54, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
+    verifie(forceImages("0%{transform: translate3d(-4%, 2px, 0px) rotate(10deg) scale(1.08); opacity: 0.5;}", 0.5) === "0%{transform: translate3d(-2%, 1px, 0px) rotate(5deg) scale(1.04); opacity: 0.75;}", "force d'une animation : déplacement, rotation, taille et opacité vont à mi-chemin");
+    const cadre54 = "0%{transform: translate(3px, 0px); background-position: 0% 50%;}";
+    verifie(forceImages(cadre54, 1) === cadre54 && forceImages(cadre54, 0) === "0%{transform: translate(0px, 0px); background-position: 50% 50%;}", "force d'une animation : à 100 % rien ne change, à 0 plus rien ne bouge");
+    if (e54 && cs54().animationName === "twinkle") {
+      choisit(e54);
+      const O54 = origineDe(sel);
+      verifie(O54 && O54.ga && O54.ga.dur === 3.5 && O54.ga.fois === 0 && O54.ga.force === 100, "l'étoile qui scintille : sa durée, sa force et ses passages sont lus sur la page (" + JSON.stringify(O54 && O54.ga) + ")");
+      verifie(case54("c.ga.dur") && case54("c.ga.dur").placeholder === "3.5" && case54("c.ga.force") && case54("c.ga.force").placeholder === "100", "le volet montre les valeurs de l'animation du gabarit, pas des zéros");
+      verifie(/lente, vive, lente/.test(panneau.querySelector('select[data-k="c.ga.ease"]').options[0].textContent), "l'allure d'origine est nommée");
+      ecrire("c.ga.dur", 8); ecrire("c.ga.force", 50); ecrire("c.ga.dir", "alternate"); rendu(); valide(); peint();
+      verifie(cs54().animationDuration === "8s" && cs54().animationDirection === "alternate", "durée et sens changés sur la page (" + cs54().animationDuration + ", " + cs54().animationDirection + ")");
+      const regle54 = compile(P.el, P.aj, P.ord, P.sec).css;
+      verifie(/@media \(prefers-reduced-motion:no-preference\)\{@keyframes mepg[^}]*\{/.test(regle54) && /5px/.test(imagesDe(/@keyframes (mepg\w+)/.exec(regle54)[1])), "force à 50 % : le halo de l'étoile est deux fois plus petit, et seulement chez qui accepte le mouvement");
+      ecrire("c.ga.force", 100);
+      verifie(!P.el[sel].c.ga.im && P.el[sel].c.ga.force === undefined, "force remise à 100 % : rien n'est gardé");
+      panneau.querySelector('[data-act="gaOublie"]').click();
+      verifie(cs54().animationDuration === "3.5s" && !(P.el[sel] && P.el[sel].c.ga), "« Animation du gabarit » : l'animation d'origine revient");
+      bilan.animationGabarit = "réglable";
+    }
+    choisit(null);
+  } finally { choisit(null); while (pile.length > n54) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P54, "animation du gabarit : tout annulé, la page est comme avant");
+}
+// 55. « Réglages du site » : le nom qu'on tape finit le titre des pages, l'icône en lettres se dessine, l'adresse de contact change partout, une ancienne adresse collée
+{
+  choisit(null); range(); const P55 = JSON.stringify(P), sales55 = [...sales].sort().join(), site55 = JSON.stringify(store.pages["*/*"] || null), n55 = pile.length;
+  try {
+    await fenetreSite("site"); const R55 = ATELIER_FENETRE.ouverte("site"), D55 = s => R55.querySelector(s), va55 = r => D55('[data-rub="' + r + '"]').click();
+    const met55 = (s, v) => { const i = D55(s); i.focus(); i.value = v; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t, { bubbles: true }))); return new Promise(f => setTimeout(f, 60)); };
+    await attends(() => D55(".rgs-onglet [data-titre]").textContent !== "Sans titre", "les titres du gabarit");
+    await met55('[data-c="nom"]', "Cirque d'essai"); const t55 = [...R55.querySelectorAll(".rgs-onglet [data-titre]")].map(e => e.textContent);
+    verifie(reglagesSite().nom === "Cirque d'essai" && t55.some(t => /Cirque d'essai$/.test(t)), "le nom du site finit le titre des pages (" + t55.join(" / ") + ")");
+    va55("icone"); D55('[data-sorte="lettres"]').click();
+    const vu55 = () => { const c = D55("[data-scene]"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let fond = 0, encre = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) d[i] < 60 && d[i + 2] < 80 ? encre++ : fond++; } return d[3] === 0 && fond > 60000 && encre > 3000; };
+    await attends(vu55, "l'icône en lettres"); verifie(reglagesSite().icone.l === "C" || reglagesSite().icone.l === "D", "l'icône : l'initiale du nom, dessinée, ses coins arrondis (" + reglagesSite().icone.l + ")");
+    const avant55 = mailSite(); va55("contact"); await met55('[data-c="mail"]', "essai@exemple.ch");
+    verifie(mailSite() === "essai@exemple.ch" && doc.querySelector("script[data-formulaires]").getAttribute("data-mail") === "essai@exemple.ch" && (!avant55 || !doc.body.innerHTML.includes(avant55)), "l'adresse de contact change dans la page ouverte");
+    va55("anciennes"); const k55 = anciennesSite().length; D55('[data-a="plus"]').click(); await met55('[data-i="' + k55 + '"] [data-de]', "https://www.exemple.ch/Vieille Page/"); await met55('[data-i="' + k55 + '"] [data-vers]', "contact.html");
+    verifie(JSON.stringify(anciennesSite()[k55]) === '{"de":"/Vieille%20Page","vers":"contact.html"}', "une ancienne adresse collée entière mène à une page (" + JSON.stringify(anciennesSite()[k55]) + ")");
+  } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
+  verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

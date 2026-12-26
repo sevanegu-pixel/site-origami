@@ -20,6 +20,20 @@ function animeesDe(e) {               // ce qu'une animation en cours du gabarit
   } catch (x) {}
   return A;
 }
+function imagesDe(nom) {               // les images d'une animation (@keyframes) de la page, en texte ; la dernière écrite l'emporte
+  let r = "";
+  const lit = L => [].forEach.call(L || [], x => { if (x.name === nom && x.cssRules && /^@(-webkit-)?keyframes/.test(x.cssText)) r = [].map.call(x.cssRules, i => `${i.keyText}{${i.style.cssText}}`).join(""); else if (x.cssRules && !x.selectorText) lit(x.cssRules); });
+  [].forEach.call(doc.styleSheets, f => { try { lit(f.cssRules); } catch (x) {} });      // une feuille venue d'ailleurs ne se laisse pas lire
+  return r;
+}
+function litAnimation(cs) {            // l'animation que le gabarit donne à un élément ou à un décor (voir reglagesGabarit, animations.js)
+  if (!cs.animationName || cs.animationName === "none") return undefined;
+  const un = v => String(v || "").split(/,(?![^(]*\))/)[0].trim(), s = v => Math.round((/ms$/.test(v) ? parseFloat(v) / 1000 : parseFloat(v) || 0) * 100) / 100, nom = un(cs.animationName);
+  if (cs.animationName.includes(",")) return { nom, plusieurs: 1 };      // plusieurs à la fois : on peut seulement les arrêter
+  const im = imagesDe(nom), a = forceImages(im, 0.5), g = { nom, dur: s(un(cs.animationDuration)), del: s(un(cs.animationDelay)), ease: un(cs.animationTimingFunction), dir: un(cs.animationDirection), fois: un(cs.animationIterationCount) === "infinite" ? 0 : parseFloat(cs.animationIterationCount) || 1 };
+  if (a !== forceImages(im, 1)) { g.force = 100; g.im = im; g.max = forceImages(im, 2) === forceImages(im, 1) ? 100 : 300; }      // sa force ne se règle que si elle déplace, grossit, tourne, éclaire ou floute
+  return g;
+}
 function litOrigine(e) {              // ce que la page dessine pour cet élément, dans les mots des réglages (c.bd, c.omb, c.fil…)
   const cs = win.getComputedStyle(e), n = v => Math.round((parseFloat(v) || 0) * 100) / 100, o = {}, A = animeesDe(e);
   const fixe = (...ps) => !ps.some(p => A.has(p)), L = p => A.has(p) ? "" : cs[p] || "", animee = re => [...A].some(p => re.test(p));      // L : la valeur d'une propriété, ou rien si une animation la fait varier
@@ -71,7 +85,7 @@ function litOrigine(e) {              // ce que la page dessine pour cet éléme
   if (cs.overflowX === cs.overflowY) o.dep = cs.overflowX;
   if (L("clipPath") && cs.clipPath !== "none") o.decoupe = cs.clipPath;
   if (((cs.maskImage || cs.webkitMaskImage || "none") + "") !== "none") o.masque = 1;
-  if (cs.animationName && cs.animationName !== "none") o.anim = cs.animationName.split(",")[0].trim();
+  o.ga = litAnimation(cs); if (o.ga) o.anim = o.ga.nom; else delete o.ga;
   [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => {      // les décors : ce que le gabarit dessine avant ou après le contenu de l'élément, sans en faire un objet
     const p = win.getComputedStyle(e, q);
     if (!p || /^(none|normal|)$/.test(p.content || "") || p.display === "none") return;
@@ -82,7 +96,7 @@ function litOrigine(e) {              // ce que la page dessine pour cet éléme
     if (bord) d.bdc = bord;
     if (texte && !/^(counter|attr|url)\(/.test(texte)) d.texte = texte.slice(0, 16);
     if (+p.opacity < 1) d.op = n(p.opacity);
-    if (p.animationName && p.animationName !== "none") d.anim = 1;
+    if (p.animationName && p.animationName !== "none") { d.anim = 1; d.ga = litAnimation(p); }
     if (d.bg || d.img || d.bdc || d.texte) o[k] = d;      // un décor qui ne dessine rien (une zone de survol, par exemple) ne se montre pas
   });
   return o;
@@ -128,6 +142,7 @@ function valeurOrigine(O, k) {        // la valeur de départ d'un réglage (« 
   if (p[0] !== "c") return undefined;
   if (p.length === 2) return /^(av|ap|bd|omb|ombt|fil|contour|rayons)$/.test(p[1]) ? undefined : O[p[1]];
   if (p[1] === "rayons") return O.rayons ? O.rayons[+p[2]] : undefined;
+  if (p[p.length - 2] === "ga") { const a = p.length === 4 ? (O[p[1]] || {}).ga : O.ga, x = p[p.length - 1]; return !a || x === "fois" ? undefined : a[x]; }      // l'animation du gabarit, sur l'objet ou sur un décor
   const d = O[p[1]];
   return d && typeof d === "object" && p.length === 3 ? d[p[2]] : undefined;
 }
@@ -146,6 +161,8 @@ function ecritPris(s, p, v) {         // écrit c.<groupe>.<case> pour l'éléme
 
 /* ---------- dans le volet ---------- */
 const DIT_ORIGINE = {
+  "c.ga.ease": { ease: "douce", linear: "régulière", "ease-in": "démarre lentement", "ease-out": "finit lentement", "ease-in-out": "lente, vive, lente", autre: "propre au gabarit" },
+  "c.ga.dir": { normal: "recommence du début", reverse: "à l'envers", alternate: "aller-retour", "alternate-reverse": "aller-retour" },
   "c.bd.s": { dashed: "tirets", dotted: "points", double: "double", groove: "en creux", ridge: "en relief", inset: "en creux", outset: "en relief" },
   "c.fit": { cover: "remplit le cadre", contain: "entière dans le cadre", fill: "étirée", none: "taille réelle", "scale-down": "entière dans le cadre" },
   "c.dep": { visible: "reste visible", hidden: "coupé", clip: "coupé", auto: "défile dans le cadre", scroll: "défile dans le cadre" },
@@ -162,10 +179,10 @@ function poseOrigines() {             // les valeurs du gabarit dans le volet, a
     if (i.type === "checkbox") { if (/^c\.bd\.[hdbg]$/.test(k) && O && O.bd && !c.bd) i.dataset.or = O.bd[p[2]] === false ? "0" : "1"; else delete i.dataset.or; return; }
     if (i.type === "color") { if (typeof v0 === "string" && /^#[0-9a-f]{6}/i.test(v0) && !pris) i.dataset.or = v0; else delete i.dataset.or; return; }
     if (i.tagName === "SELECT") {
-      const dit = DIT_ORIGINE[k] || (k === "c.font" ? {} : null), o0 = i.options[0];
+      const dit = DIT_ORIGINE[k.replace(/^c\.a[vp]\.ga/, "c.ga")] || (k === "c.font" ? {} : null), o0 = i.options[0];
       if (!dit || !o0 || o0.value !== "") return;
       if (o0.dataset.t == null) o0.dataset.t = o0.textContent;
-      const mot = v0 == null || pris ? "" : k === "c.font" ? String(v0) : dit[v0] || "";
+      const mot = v0 == null || pris ? "" : k === "c.font" ? String(v0) : dit[v0] || dit.autre || "";
       o0.textContent = mot ? `D'origine (${mot})` : o0.dataset.t;
       return;
     }
@@ -182,7 +199,7 @@ const ditDecor = d => (d.texte ? `« ${d.texte} »` : d.img ? "un dégradé ou u
 function groupeDecors(O) {            // les décors que le gabarit ajoute à l'objet choisi : les masquer, les recolorer
   if (!O || (!O.av && !O.ap)) return "";
   const un = (k, d, ou) => !d ? "" : sous(`Décor ${ou} : ${esc(ditDecor(d))}`) + coche(`c.${k}.hide`, "Masquer ce décor")
-    + (d.texte ? couleur("Couleur", `c.${k}.color`) : couleur("Couleur", `c.${k}.bg`)) + (d.bdc ? couleur("Trait", `c.${k}.bdc`) : "") + num("Opacité", `c.${k}.op`, { min: 0, max: 1, pas: 0.05 });
+    + (d.texte ? couleur("Couleur", `c.${k}.color`) : couleur("Couleur", `c.${k}.bg`)) + (d.bdc ? couleur("Trait", `c.${k}.bdc`) : "") + num("Opacité", `c.${k}.op`, { min: 0, max: 1, pas: 0.05 }) + reglagesGabarit(d.ga, "c." + k, ((P.el[sel] || {}).c || {})[k]);
   return groupe("decors", "Décors du gabarit", un("av", O.av, "derrière le contenu") + un("ap", O.ap, "devant le contenu")
     + `<p class="petit">Un décor est un dessin que le gabarit ajoute à cet objet (puce, trait, voile, reflet) sans en faire un objet à part. Choisir une couleur remplace son dessin d'origine.</p>`);
 }

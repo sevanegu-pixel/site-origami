@@ -157,10 +157,53 @@ function animCompile(s, it) {
 const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || ["d", "m"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
 const CSS_ANIM = "html.mep-anim .mepe-j{animation-play-state:running!important}.mepe-pin{transition:opacity .35s ease}html:not(.mep-edit) .mepe-attend{opacity:0!important;pointer-events:none!important}";
 
+/* ---------- les animations que le gabarit donne lui-même ----------
+   origine.js en lit les valeurs (O.ga, et O.av.ga ou O.ap.ga pour un décor) ; ce qu'on y change est rangé dans c.ga :
+   { force (%), dur, del (s), ease, dir, fois, im (les images d'origine, gardées dès que la force change) }. */
+const NOMS_GAB = { drift: "dérive de la lumière", beam: "faisceau de lumière", changing_background: "fond qui glisse", blockGlow: "fond qui glisse", kenburns: "zoom lent", twinkle: "scintillement", blurIn: "sort du flou", heroVideo: "fond qui ondule", sweep: "reflet qui passe", qdraw: "cadre qui se dessine", qin: "apparition", qline: "trait qui se dessine", lpwrite: "titre qui s'écrit", hach: "hachures qui défilent" };
+const NOMBRE = /-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g;
+/* Les images d'une animation, plus ou moins fortes : à 1 elles ne changent pas, à 0 plus rien ne bouge. */
+function forceImages(im, k) {
+  const fois = t => t.replace(NOMBRE, n => nb(n * k)), autour = t => t.replace(/(-?[\d.]+(?:e-?\d+)?)(%?)/g, (x, n, u) => { const un = u ? 100 : 1; return nb(Math.max(0, un + (n - un) * k)) + u; });
+  return im
+    .replace(/\b(translate(?:3d|X|Y|Z)?|rotate[XYZ]?|skew[XY]?|hue-rotate|blur)\(([^()]*)\)/g, (x, f, v) => `${f}(${fois(v)})`)
+    .replace(/\b(scale(?:3d|X|Y|Z)?|brightness|contrast|saturate|opacity)\(([^()]*)\)/g, (x, f, v) => `${f}(${autour(v)})`)
+    .replace(/drop-shadow\((?:[^()]|\([^()]*\))*\)/g, x => x.replace(/(-?[\d.]+)px/g, (y, n) => nb(n * k) + "px"))
+    .replace(/([{;]\s*)(translate|rotate):([^;}]*)/g, (x, d, p, v) => /none/.test(v) ? x : `${d}${p}:${fois(v)}`)
+    .replace(/([{;]\s*)scale:([^;}]*)/g, (x, d, v) => /none/.test(v) ? x : `${d}scale:${autour(v)}`)
+    .replace(/([{;]\s*)opacity:([^;}]*)/g, (x, d, v) => `${d}opacity:${autour(v).replace(NOMBRE, n => Math.min(1, n))}`)
+    .replace(/([{;]\s*)(background-position(?:-[xy])?):([^;}]*)/g, (x, d, p, v) => `${d}${p}:${v.replace(/(-?[\d.]+)%/g, (y, n) => nb(Math.max(0, Math.min(100, 50 + (n - 50) * k))) + "%")}`);
+}
+function animGabarit(g, s) {           // → { decl, images, nom } : « images » et « nom » ne valent que si le visiteur n'a pas demandé moins de mouvement
+  let decl = "", images = "", nom = "";
+  if (g.dur > 0) decl += `animation-duration:${duree(g.dur)}` + I;
+  if (g.del != null) decl += `animation-delay:${duree(g.del)}` + I;
+  if (COURBES[g.ease]) decl += `animation-timing-function:${COURBES[g.ease][1]}` + I;
+  if (/^(normal|reverse|alternate)$/.test(g.dir || "")) decl += `animation-direction:${g.dir}` + I;
+  if (g.fois > 0) decl += `animation-iteration-count:${g.fois}!important;animation-fill-mode:forwards` + I;      // elle s'arrête où elle en est, sans saut
+  if (g.im && g.force != null && g.force !== 100) { const n = "mepg" + cleAnim(s); images = `@keyframes ${n}{${forceImages(g.im, Math.max(0, g.force) / 100)}}`; nom = `animation-name:${n}` + I; }
+  return { decl, images, nom };
+}
+
 /* ---------- le volet de droite ---------- */
-function groupeAnim(it) {
+function reglagesGabarit(ga, k, r) {   // les cases de l'animation du gabarit ; k : « c » pour l'objet, « c.av » ou « c.ap » pour un décor ; r : ses réglages
+  if (!ga) return "";
+  const infinie = ga.fois === 0, courbes = Object.keys(COURBES).filter(x => x !== "rebond").map(x => [x, COURBES[x][0]]);
+  let h = sous(`Animation du gabarit : ${esc(NOMS_GAB[ga.nom] || "« " + ga.nom + " »")}`);
+  if (!(r || {}).sansanim && !ga.plusieurs) h += `<p class="petit">${infinie ? "Le gabarit fait bouger cet objet sans fin, aussi pendant qu'on édite." : "Le gabarit la joue une fois, à l'ouverture de la page."} En gris : ses valeurs d'origine.</p>`
+    + (ga.max ? num("Force", `${k}.ga.force`, { min: 0, max: ga.max, pas: 5, u: "%", ph: 100, aide: "100 % : comme dans le gabarit. Plus bas, le mouvement est plus discret ; à 0, plus rien ne bouge." }) : "")
+    + num(infinie ? "Durée d'un passage" : "Durée", `${k}.ga.dur`, { min: 0.1, max: infinie ? 60 : 10, pas: 0.1, u: "s", ph: ga.dur })
+    + (infinie ? "" : num("Retard", `${k}.ga.del`, { min: 0, max: 10, pas: 0.05, u: "s", ph: ga.del }))
+    + choix("Allure", `${k}.ga.ease`, [["", "D'origine"]].concat(courbes))
+    + (infinie ? choix("Sens", `${k}.ga.dir`, [["", "D'origine"], ["alternate", "Aller-retour"], ["normal", "Recommence du début"], ["reverse", "À l'envers"]]) + num("Nombre de passages", `${k}.ga.fois`, { ph: "∞", aide: "Vide : sans fin." }) : "")
+    + `<div class="outils">${bouton("gaVoir", "▶ Voir", ` data-v="${k}"`)}${bouton("gaOublie", "↺ Animation du gabarit", ` data-v="${k}" title="Oublier ces réglages : retrouver l'animation d'origine"`)}</div>`;
+  return h + coche(`${k}.sansanim`, `Arrêter l'animation du gabarit (« ${esc(ga.nom)} »)`, false, true);
+}
+function groupeAnim(it, O) {
   const an = (it.c && it.c.an) || {}, E = aEntree(an) ? valE(an.e) : null, B = aBoucle(an) ? valB(an.b) : null, courbes = Object.keys(COURBES).map(k => [k, COURBES[k][0]]);
-  let h = `<p class="petit">Rien ne bouge pendant qu'on édite : « Voir » joue l'animation ici, le mode « Naviguer » la montre comme sur le site.</p>`;
+  const ga = O && O.ga;
+  let h = ga ? (E || (B && !B.survol) ? `<p class="petit">L'animation que le gabarit donnait à cet objet est remplacée par celle choisie ci-dessous.</p>` : reglagesGabarit(ga, "c", it.c)) + sous("Animations à ajouter") : "";
+  h += `<p class="petit">${ga ? "Celles-ci s'ajoutent à l'objet : tant qu'elles sont sur « Aucune » ou à zéro, elles ne font rien. " : ""}${ga ? "Elles ne bougent pas" : "Rien ne bouge"} pendant qu'on édite : « Voir » joue l'animation ici, le mode « Naviguer » la montre comme sur le site.</p>`;
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) h += `<p class="petit">Cet ordinateur est réglé sur « Réduire les animations » : pour lui, le mode « Naviguer » et le site restent immobiles (c'est voulu, par égard pour les visiteurs que le mouvement gêne). Les autres visiteurs verront les animations, et « Voir » les joue ici.</p>`;
   h += sous("Apparition, quand l'objet arrive à l'écran") + choix("Modèle", "c.an.e.t", [["", "Aucune"]].concat(Object.keys(ENTREES).map(k => [k, ENTREES[k][0]])), true);
   if (E) h += num("Durée", "c.an.e.dur", { min: 0.1, max: 5, pas: 0.05, u: "s", ph: E.dur }) + num("Retard", "c.an.e.del", { min: 0, max: 5, pas: 0.05, u: "s", ph: 0 })
@@ -254,6 +297,12 @@ function voirAnim() {
 }
 const FAITS_ANIM = {
   anVoir: voirAnim,
+  gaVoir: ev => {                       // rejoue l'animation du gabarit depuis son début
+    const b = ev.currentTarget, e = trouve(sel), q = { "c.av": "::before", "c.ap": "::after" }[b.dataset.v] || null; if (!e || !e.getAnimations) return;
+    const L = e.getAnimations({ subtree: true }).filter(x => x.animationName && x.effect && x.effect.target === e && (x.effect.pseudoElement || null) === q);
+    if (L.length) L.forEach(x => { x.currentTime = 0; x.play(); }); else dit("Cet ordinateur demande moins de mouvement, ou l'animation ne joue qu'à un autre moment (au survol, par exemple)");
+  },
+  gaOublie: ev => { const k = ev.currentTarget.dataset.v.split(".")[1], c = (P.el[sel] || {}).c || {}, o = k ? c[k] : c; if (!o || !o.ga) return; delete o.ga; if (k && !plein(o)) delete c[k]; rendu(); valide(); peint(); },
   anRetire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.an; }); rendu(); valide(); peint(); },
   fixe: ev => epingle(ev.currentTarget.dataset.v),
 };
