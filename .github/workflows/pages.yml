@@ -25,12 +25,13 @@ jobs:
           python-version: "3.13"
       - id: pages
         uses: actions/configure-pages@v5
-      - name: Fabriquer le vrai site (commit noté dans PUBLIE) et l'aperçu
+      - name: Fabriquer le vrai site (commit noté dans PUBLIE, ou écran « en construction ») et l'aperçu
         env:
           BASE: ${{ steps.pages.outputs.base_path }}
         run: |
           git worktree add ../publie "$(cat PUBLIE)"
           python3 ../publie/build.py public "$PWD/_site" "$BASE"
+          sh en-construction/pose.sh "$PWD/_site"
           python3 build.py apercu "$PWD/_site/apercu"
       - uses: actions/upload-pages-artifact@v3
         with:
