@@ -640,10 +640,10 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   return r;
 }
 /* L'allure quand la souris passe dessus (c.sv) : les mêmes réglages que l'allure ordinaire (le mode « Survol » de l'éditeur les règle tous),
-   plus dx, dy, rot, sc (declSurvolGeo), duree et courbe (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
+   plus dx, dy, rot, sc (declSurvolGeo), duree, courbe et retard (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
 function declSurvol(v, c) {
   c = c || {}; const n = {}, m = {}; let r0 = "";
   for (const k in v) if (!SV_HORS.test(k)) n[k] = v[k];
@@ -692,13 +692,16 @@ function zoneSurvol(g, v) {
    Il n'a pas de survol à lui (l'éditeur le règle tel qu'il apparaît). Au toucher, un appui sur le déclencheur le montre (un écran tactile donne
    le survol à ce qui se touche comme un bouton : d'où le curseur de main). */
 const sansSv = c => { const o = Object.assign({}, c); delete o.sv; return o; };
-function revele(s, it, el) {          // le temps de l'apparition : celui de l'objet (son c.sv : duree, courbe), sinon celui du passage de son déclencheur
+const APPARAIT = { bas: "translateY(40px)", haut: "translateY(-40px)", droite: "translateX(40px)", gauche: "translateX(-40px)", grandit: "scale(.8)", retrecit: "scale(1.15)" };      // l'effet d'apparition (c.sv.ap) : d'où il arrive ; rien : un fondu
+function revele(s, it, el) {          // le temps de l'apparition : celui de l'objet (son c.sv : duree, courbe, retard, ap), sinon celui du passage de son déclencheur
   const T = it.svpar, st = ((el[T] || {}).c || {}).sv || {}, ap = ((it.c || {}).sv) || {}, lu = (k, d) => ap[k] != null ? ap[k] : st[k] != null ? st[k] : d;
-  const ms = Math.max(0, +lu("duree", 200) || 0), u = `${ms}ms ${lu("courbe", "") || "ease"}`;
-  const c = it.c || {}, op = c.op != null ? c.op : 1;
+  const ms = Math.max(0, +lu("duree", 200) || 0), u = `${ms}ms ${lu("courbe", "") || "ease"}`, ret = Math.max(0, Math.round(+lu("retard", 0) || 0));
+  const penche = ["d", "m", "t"].some(q => { const g = it[q] || {}; return g.incx || g.incy || g.pied; }), fx = !penche && APPARAIT[ap.ap] || "";      // un objet penché (skew) porte déjà une transformation : il apparaît en fondu
+  const c = it.c || {}, op = c.op != null ? c.op : 1, tc = ["opacity"].concat(fx ? ["transform"] : []);
   const vu = [`${T}:hover`, `${s}:hover`, `${T}:focus-within`, `${s}:focus-within`].map(x => `html:not(.mep-edit) body:has(${x}) ${s}`).join(",");
-  return `${s}{opacity:0!important;visibility:hidden!important;transition:opacity ${u},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
-    + `${vu}{opacity:${op}!important;visibility:visible!important;transition:opacity ${u},visibility 0s!important}`
+  return `${s}{opacity:0!important;visibility:hidden!important;transition:${tc.map(x => `${x} ${u}`).join(",")},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
+    + (fx ? `${s}:not([data-mep-vu]){transform:${fx}!important}` : "")      // caché, il attend à son point de départ (dans l'éditeur aussi, pour « ▶ Voir » ; sauf choisi en Normal, où il se voit en pâle à sa place)
+    + `${vu}{opacity:${op}!important;visibility:visible!important;${fx ? "transform:none!important;" : ""}transition:${tc.map(x => `${x} ${u} ${ret}ms`).join(",")},visibility 0s ${ret}ms!important}`
     + `@media (hover:none){html:not(.mep-edit) ${T}{cursor:pointer}}`;
 }
 function declImage(c) {
@@ -995,6 +998,7 @@ function compile(el, aj, ord, sec) {
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
+      if (+sv.retard > 0) commun += `${hors}{transition-delay:${Math.round(+sv.retard)}ms!important}`;      // le retard : la souris arrive, le passage attend ; elle repart, l'objet revient tout de suite
       L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = estAjout(s) && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}}`; });
     }
     if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet

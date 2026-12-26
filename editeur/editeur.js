@@ -428,11 +428,13 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
   const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
   const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
-  const sig = JSON.stringify([ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu()]);
+  const LS = liensSurvol();      // en mode Survol : la place normale, la flèche vers la place survolée, les traits vers ce qui apparaît (survol.js)
+  const sig = JSON.stringify([LS, ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu()]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
   if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
   autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
+  peintLiensSurvol(LS);
   if (outil === "pousser") peintLigneP();      // la coupure, et l'espace qu'elle ouvre (pousser.js)
   if (p && !p.rien && !enTexte) peintFxAu();      // la flèche des retouches, quand la rubrique « Effets » est ouverte (textures.js)
   peintGuides();

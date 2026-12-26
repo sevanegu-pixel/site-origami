@@ -392,11 +392,11 @@ function peint() {
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
   const anim = !corps && !(S && S.fen) ? groupe("anim", "Animation", groupeAnim(it, O)) : "";      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
   if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord
-  if (!corps) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
+  if (!corps && !(un && estRevele(sel))) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
     ${num("Opacité", "c.sv.op", { min: 0, max: 1, pas: 0.05 })}${num("Grossit", "c.sv.sc", { min: 0.5, max: 2, pas: 0.01 })}${num("Glisse →", "c.sv.dx", { min: -60, max: 60, u: "px" })}${num("Glisse ↓", "c.sv.dy", { min: -60, max: 60, u: "px" })}${num("Tourne", "c.sv.rot", { min: -45, max: 45, u: "°" })}
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
-    ${sous("Passage")}${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}`);
+    ${sous("Passage")}${casesPassage()}`);
   if (!corps && un && !estSection(sel) && !fenDe(sel)) h += groupeRevele();      // n'apparaître qu'au survol d'un autre objet (survol.js)
   if (!(O && O.anim)) h += anim;
   if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], g.tr ? [["perso", "Dessinée à la main"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
