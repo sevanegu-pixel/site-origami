@@ -685,6 +685,18 @@ function zoneSurvol(g, v) {
   const t = `translate(${n(dw / 2)}px,${n(dh / 2)}px) scale(${n(1 / (sx * k))},${n(1 / (sy * k))}) rotate(${n(-r1)}deg) translate(${n(-dw / 2 - (v.dx || 0))}px,${n(-dh / 2 - (v.dy || 0))}px) rotate(${n(r0)}deg) scale(${n(sx)},${n(sy)})`;
   return `content:""!important;position:absolute!important;left:0!important;top:0!important;width:calc(100% - ${dw}px)!important;height:calc(100% - ${dh}px)!important;z-index:-1!important;transform:${t}!important;pointer-events:auto!important;background:none!important;`;
 }
+/* Un objet qui n'apparaît qu'au survol d'un autre (it.svpar, son déclencheur) : caché d'ordinaire, montré quand la souris est sur le déclencheur
+   ou sur lui (une galerie qui apparaît se fait défiler), ou quand l'un d'eux a la main (clavier). Il s'efface à la durée et à l'allure du passage
+   du déclencheur, et reste visible le temps de s'effacer : la souris a le temps d'aller du déclencheur à lui. Au toucher, un appui sur le
+   déclencheur le montre (un écran tactile donne le survol à ce qui se touche comme un bouton : d'où le curseur de main). */
+function revele(s, it, el) {
+  const T = it.svpar, sv = ((el[T] || {}).c || {}).sv || {}, ms = Math.max(0, +(sv.duree == null ? 200 : sv.duree) || 0), u = `${ms}ms ${sv.courbe || "ease"}`;
+  const c = it.c || {}, op = c.op != null ? c.op : 1, propre = c.sv && plein(c.sv) ? `all ${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"},` : "";      // son propre survol garde son passage
+  const vu = [`${T}:hover`, `${s}:hover`, `${T}:focus-within`, `${s}:focus-within`].map(x => `html:not(.mep-edit) body:has(${x}) ${s}`).join(",");
+  return `${s}{opacity:0!important;visibility:hidden!important;transition:${propre}opacity ${u},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
+    + `${vu}{opacity:${op}!important;visibility:visible!important;transition:${propre}opacity ${u},visibility 0s!important}`
+    + `@media (hover:none){html:not(.mep-edit) ${T}{cursor:pointer}}`;
+}
 function declImage(c) {
   if (!c) return "";
   let r = "";
@@ -981,6 +993,7 @@ function compile(el, aj, ord, sec) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
       L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = estAjout(s) && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}}`; });
     }
+    if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet
     if (estAjout(s)) continue;
     if (c.html != null) out.textes[s] = c.html;
     if (c.src) attr(s, "src", c.src);

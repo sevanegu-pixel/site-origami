@@ -116,6 +116,7 @@ function cacheSurvol() {              // un geste commence, on écrit un texte :
 function suitSurvol() {               // un autre objet est choisi : en mode Survol, c'est lui qu'on montre survolé
   if (enSurvol) { clearTimeout(voirMinute); if (survolMontre !== sel) { if (doc) doc.documentElement.classList.remove("mep-passe"); survolMontre = sel || null; survolAJour(); signature = ""; } }
   else if (survolMontre && survolMontre !== sel) cacheSurvol();
+  marqueVus();
 }
 function peintBoutonSurvol() {
   const g = document.getElementById("etat-survol"); document.body.classList.toggle("en-survol", enSurvol);
@@ -127,7 +128,7 @@ function passeSurvol(on, pourquoi) {  // on : vrai pour le mode Survol ; pourquo
   if (on === enSurvol) { peintBoutonSurvol(); return; }
   if (on && typeof outil !== "undefined" && outil !== "libre" && outil !== "texte") prendOutil("edit");      // Pousser, Découper… règlent la version normale : on reprend « Libre »
   enSurvol = on; peintBoutonSurvol(); clearTimeout(voirMinute);
-  if (doc) { if (pourquoi) cacheSurvol(); else montreSurvol(on ? sel : null); }
+  if (doc) { if (pourquoi) cacheSurvol(); else montreSurvol(on ? sel : null); marqueVus(); }
   if (pourquoi) dit(pourquoi);
   if (typeof peint === "function") peint();
 }
@@ -145,7 +146,10 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau"><b>Survol</b><span>Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal.</span><div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button></div>${num("Durée", "c.sv.duree", { min: 0, max: 2000, pas: 10, u: "ms", ph: 200 })}${choix("Allure", "c.sv.courbe", COURBES_SURVOL)}</div>`);      // le temps du passage : les mêmes cases que dans « Animation »
   const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); }
   panneau.querySelectorAll("[data-act=passeSurvol]").forEach(x => x.closest(".outils").remove());
+  const par = P.el[sel] && P.el[sel].svpar;
+  if (par && b && !b.querySelector(".sv-par")) b.querySelector("span").insertAdjacentHTML("afterend", `<span class="sv-par">Cet objet n'apparaît qu'au survol de « ${esc(nomPar(par))} ».</span>`);
   panneau.querySelectorAll(".grp").forEach(g => {
+    if (g.dataset.g === "revele") return;      // s'attacher à un autre objet : se règle aussi en mode Survol
     const ks = [...g.querySelectorAll("[data-k]")];
     if (ks.some(i => cheminSv(i.dataset.k))) return;
     g.classList.add("sv-non"); g.inert = true;      // rien là-dedans ne change au survol : le texte, le lien, la place, les marges…
@@ -189,4 +193,46 @@ const DEGRADE_FOND = {
   lit: () => { const c = vueSurvol((P.el[sel] || {}).c); return c && c.deg && c.deg.c1 && c.deg.c2 ? c.deg : null; },
   ecrit: d => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const c = itemDe(s, true).c; if (enSurvol) (c.sv = c.sv || {}).deg = copie(d); else c.deg = copie(d); }); },
 };
-const FAITS_SURVOL = { passeSurvol: () => passeSurvol(true), voirSurvol: voirPassage };
+/* Un objet qui n'apparaît qu'au survol d'un autre (P.el[s].svpar : le sélecteur de cet autre objet, son « déclencheur ») : caché d'ordinaire,
+   il se montre quand la souris passe sur le déclencheur, à la durée et à l'allure de son passage, et reste là tant que la souris est sur lui
+   (revele, moteur.js). Ajouté en mode Survol, un objet s'attache à l'objet choisi ; rien de choisi : l'appli demande lequel (choixPar).
+   Dans l'éditeur, il se voit quand son déclencheur est montré survolé, ou quand on le choisit (en pâle en mode Normal : marqueVus). */
+let choixPar = null;                  // l'objet qui attend qu'on clique sur son déclencheur
+function marqueVus() {                // l'objet choisi qui n'apparaît qu'au survol : on le voit quand même, en pâle, pour le régler
+  if (!doc) return;
+  const e = sel && P.el[sel] && P.el[sel].svpar && !enSurvol ? trouve(sel) : null;
+  doc.querySelectorAll("[data-mep-vu]").forEach(x => { if (x !== e) x.removeAttribute("data-mep-vu"); });
+  if (e && !e.hasAttribute("data-mep-vu")) e.setAttribute("data-mep-vu", "");
+}
+const nomPar = s => { const e = s && trouve(s); return e ? ((P.el[s] || {}).alias || nomDe(e)) : "un objet retiré"; };
+function attachePar(s, par) {         // par : le sélecteur du déclencheur ; rien : l'objet redevient toujours visible
+  const it = itemDe(s, true); if (!it) return;
+  if (par && par !== s) it.svpar = par; else delete it.svpar;
+}
+function demandePar(s) {              // la prochaine fois qu'on clique un objet sur la page, il devient le déclencheur de s
+  choixPar = s; document.body.classList.add("choix-par");
+  dit("Clique sur l'objet qui doit le faire apparaître au survol. Échap : il reste toujours visible.", 15000);
+}
+function finChoixPar(t) {             // t : l'élément cliqué (rien : on annule)
+  const s = choixPar; choixPar = null; document.body.classList.remove("choix-par");
+  if (!s || !t) { if (s) dit("Il reste toujours visible."); return; }
+  const T = selecteur(t), e = trouve(s);
+  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || t.contains(e)))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
+  attachePar(s, T); rendu(); valide(); choisit(e); peint();
+  dit(`Il apparaît maintenant au survol de « ${nomPar(T)} ».`);
+}
+function attacheNeuf(s, par) {        // un objet ajouté en mode Survol (ajoute, editeur.js)
+  if (par && par !== s && trouve(par)) { attachePar(s, par); rendu(); dit(`Ajouté : il n'apparaîtra qu'au survol de « ${nomPar(par)} ».`, 7000); }
+  else demandePar(s);
+}
+function groupeRevele() {             // la rubrique « Animation » d'un objet : apparaître seulement au survol d'un autre
+  const it = P.el[sel] || {}, par = it.svpar;
+  return groupe("revele", "Apparaît au survol d'un autre objet", par
+    ? `<p class="petit">Caché d'ordinaire, il apparaît quand la souris passe sur « ${esc(nomPar(par))} », à la durée et à l'allure de son passage, et reste là tant que la souris est sur lui. Au toucher, un appui sur « ${esc(nomPar(par))} » le montre.</p><div class="outils"><button data-act="parVoir" title="Choisir l'objet qui le fait apparaître">Aller à « ${esc(nomPar(par))} »</button><button data-act="parChoix" title="Cliquer ensuite sur un autre objet de la page">Changer d'objet</button><button data-act="parRetire" title="Il ne se cache plus">Toujours visible</button></div>`
+    : `<p class="petit">Toujours visible. Il peut aussi rester caché et n'apparaître que quand la souris passe sur un autre objet.</p><div class="outils"><button data-act="parChoix" title="Cliquer ensuite sur l'objet de la page qui doit le faire apparaître">Seulement au survol d'un objet…</button></div>`, !!par);
+}
+const FAITS_SURVOL = { passeSurvol: () => passeSurvol(true), voirSurvol: voirPassage,
+  parChoix: () => { if (sel) demandePar(sel); },
+  parRetire: () => { if (sel) { attachePar(sel, null); rendu(); valide(); peint(); } },
+  parVoir: () => { const T = sel && P.el[sel] && P.el[sel].svpar, e = T && trouve(T); if (e) { choisit(e); peint(); } },
+};
