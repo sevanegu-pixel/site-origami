@@ -1,0 +1,41 @@
+/* Origami Atelier : la barre d'outils (outils.js) et l'outil « Découper » (decouper.js) */
+#outils{grid-area:outils;border-right:1px solid var(--trait);background:#0f0d16;overflow:hidden auto;scrollbar-width:none;padding:8px 3px}
+#mode{display:flex;flex-direction:column;gap:3px}
+#mode button{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:7px 0 5px;border:1px solid transparent;border-radius:8px;background:none;color:var(--doux);line-height:1}
+#mode button svg{width:20px;height:20px;display:block;color:var(--txt)}
+#mode button span{font-size:9.2px;letter-spacing:-.01em}
+#mode button:hover:not(:disabled){border-color:var(--trait);background:var(--fond);color:var(--txt)}
+#mode button.on,#mode button.on:hover:not(:disabled){background:var(--lav);border-color:var(--lav);color:#0b0a10}
+#mode button.on svg{color:#0b0a10}
+#mode hr{width:26px;border:0;border-top:1px solid var(--trait);margin:4px auto}
+/* le contour et ses points, par-dessus la page */
+.dec-fantome,.dec-traits{position:absolute;pointer-events:none}
+.dec-fantome{opacity:.34}
+.dec-fantome>*{display:block;width:100%;height:100%;max-width:none}
+.dec-traits{inset:0}
+.dec-traits svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none}
+.dec-traits .cadre{stroke:rgba(255,255,255,.55);stroke-width:1;stroke-dasharray:3 4}
+.dec-traits .ombre{stroke:rgba(11,10,16,.6);stroke-width:4;stroke-linejoin:round}
+.dec-traits .trait{stroke:#ffd84a;stroke-width:2;stroke-linejoin:round}
+.dec-traits .tige-l{stroke:#fff;stroke-width:1.2;filter:drop-shadow(0 0 1px #0b0a10)}
+.dec-traits .cote{stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:copy}
+.point.a{border-radius:3px}
+.point.c{background:#fff;border-color:var(--lav)}
+.point.choisi{box-shadow:0 0 0 3px var(--rose)}
+.tige{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--rose);border:2px solid #fff;box-shadow:0 0 0 1px rgba(11,10,16,.6);pointer-events:auto;cursor:move}
+/* la barre de l'outil, au bas de la page */
+#dec-barre{position:absolute;left:14px;right:14px;bottom:14px;width:fit-content;margin:0 auto;z-index:6;display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--lav);border-radius:12px;background:rgba(21,19,29,.96);box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#dec-barre.haut{bottom:auto;top:14px}
+body.regles #dec-barre.haut{top:30px}
+#dec-barre p{margin:0;font-size:12.5px;text-align:center}
+.dec-l{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.dec-l>span,.dec-l label{color:var(--doux);font-size:12px}
+.dec-l label{display:flex;align-items:center;gap:7px}
+.dec-l input[type=range]{width:100px;accent-color:var(--lav)}
+.dec-l button{white-space:nowrap}
+.dec-l>button.on{border-color:var(--lav);color:var(--lav)}
+.dec-formes{width:330px;max-width:100%;margin:0;grid-template-columns:repeat(11,minmax(0,1fr))}
+.dec-formes button{padding:5px}
+body.decoupe #dec-barre:not(.haut)~#mot{bottom:auto;top:14px}
+body.decoupe #fen-barre{display:none}
+#panneau .outils button.on{border-color:var(--lav);background:#34295f;color:#fff}

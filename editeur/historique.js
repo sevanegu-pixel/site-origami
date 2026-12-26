@@ -172,7 +172,7 @@ function habilleJadis() {             // l'appli montre qu'on regarde le passé 
   const j = !!jadis, b = $("#hist-barre");
   document.body.classList.toggle("jadis", j);
   ["#pages", "#theme", "#voir", "#reglages", "#enregistrer", "#publier"].forEach(s => { $(s).disabled = j; });
-  $("#mode").querySelectorAll("button").forEach(x => { x.disabled = j; x.classList.toggle("on", x.dataset.v === mode); });
+  peintOutils();
   $("#gauche").inert = j;
   b.hidden = !j;
   if (j) { const n = nomsJadis()[jadis.v.sha]; b.firstElementChild.textContent = "🕘 " + (n ? "« " + n + " », " + quandJadis(jadis.v.quand) : "Enregistrement " + duJadis(jadis.v.quand)); }
