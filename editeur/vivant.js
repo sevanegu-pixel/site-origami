@@ -125,19 +125,20 @@ function mepVit(doc) {
       }
       marque();
     };
-    if (prec) prec.addEventListener("click", function () { montre(i - 1); });
-    if (suiv) suiv.addEventListener("click", function () { montre(i + 1); });
-    vigs.forEach(function (b, k) { b.addEventListener("click", function () { montre(k); }); });
-    if (points) points.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) montre([].indexOf.call(points.children, b)); });
+    var choix = 0, choisit = function (k) { choix = Date.now(); montre(k); };      // une image choisie par le visiteur reste au moins une durée entière avant que le défilement automatique reprenne
+    if (prec) prec.addEventListener("click", function () { choisit(i - 1); });
+    if (suiv) suiv.addEventListener("click", function () { choisit(i + 1); });
+    vigs.forEach(function (b, k) { b.addEventListener("click", function () { choisit(k); }); });
+    if (points) points.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) choisit([].indexOf.call(points.children, b)); });
     if (!fondu) piste.addEventListener("scroll", function () {      // on a fait glisser la bande au doigt : les points suivent
       win.clearTimeout(attente);
       attente = win.setTimeout(function () {
         var pas = n > 1 ? ims[1].offsetLeft - ims[0].offsetLeft : 0; if (!pas) return;
         var k = borne(Math.round(piste.scrollLeft / pas), 0, dernier());
-        if (k !== i) { i = etat.i = k; marque(); }
+        if (k !== i) { choix = Date.now(); i = etat.i = k; marque(); }
       }, 120);
     });
-    r.addEventListener("keydown", function (ev) { if (ev.key === "ArrowRight") montre(i + 1); else if (ev.key === "ArrowLeft") montre(i - 1); });
+    r.addEventListener("keydown", function (ev) { if (ev.key === "ArrowRight") choisit(i + 1); else if (ev.key === "ArrowLeft") choisit(i - 1); });
     r.addEventListener("mouseenter", function () { dessus = true; });
     r.addEventListener("mouseleave", function () { dessus = false; });
     montre(borne(etat.i || 0, 0, dernier()), true);
@@ -145,7 +146,7 @@ function mepVit(doc) {
     var duree = parseFloat(r.getAttribute("data-auto")) || 0, pause = r.getAttribute("data-pause") !== "0";
     if (duree > 0 && n > 1) var h = win.setInterval(function () {
       if (!r.isConnected) { win.clearInterval(h); return; }
-      if (edition() || doc.hidden || (dessus && pause) || doc.querySelector("mep-o")) return;
+      if (edition() || doc.hidden || (dessus && pause) || doc.querySelector("mep-o") || Date.now() - choix < duree * 1000) return;
       montre(i + 1);
     }, Math.max(1, duree) * 1000);
     if (win.addEventListener) win.addEventListener("resize", function () { if (r.isConnected) montre(borne(i, 0, dernier()), true); });

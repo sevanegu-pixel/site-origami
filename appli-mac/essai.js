@@ -1221,7 +1221,12 @@ range();
   const milieu32 = s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const pale32 = () => { const r = document.querySelector(".rec-hors").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }, cadre32 = () => { const r = document.querySelector(".rec-cadre").getBoundingClientRect(); return [r.left + 2, r.top + 2, r.width - 4, r.height - 4]; };
   const dessin32 = i => {              // l'image telle que la page la dessine, lue dans ses styles, en pixels de la fenêtre
-    const r = i.getBoundingClientRect(), F = frame.getBoundingClientRect(), cs = win.getComputedStyle(i), u = (cs.objectFit === "contain" ? Math.min : Math.max)(r.width / i.naturalWidth, r.height / i.naturalHeight), w = i.naturalWidth * u, h = i.naturalHeight * u, p = cs.objectPosition.split(" ").map(parseFloat);
+    const F = frame.getBoundingClientRect(), cs = win.getComputedStyle(i), g = i.closest(".mepw-gal"); let r = i.getBoundingClientRect();
+    if (g) {      // dans une galerie, l'image remplit sa case puis grossit autour de son point ; dans les colonnes d'une mosaïque, WebKit donne à une image grossie le contour de deux colonnes : on part de la case
+      const c = i.parentElement.getBoundingClientRect(), z = parseFloat(cs.scale) || 1, [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat), k = c.width / i.offsetWidth;
+      r = { left: c.left + ox * k * (1 - z), top: c.top + oy * k * (1 - z), width: c.width * z, height: c.height * z };
+    }
+    const u = (cs.objectFit === "contain" ? Math.min : Math.max)(r.width / i.naturalWidth, r.height / i.naturalHeight), w = i.naturalWidth * u, h = i.naturalHeight * u, p = cs.objectPosition.split(" ").map(parseFloat);
     return [F.left + (r.left + (r.width - w) * p[0] / 100) * zoom, F.top + (r.top + (r.height - h) * p[1] / 100) * zoom, w * zoom, h * zoom];
   };
   const pres32 = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= (t || 1.6)), dit32 = a => a.map(Math.round).join(" "), ouvert32 = () => attends(() => rec && rec.v, "le recadrage ouvert");
