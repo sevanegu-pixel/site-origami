@@ -333,7 +333,7 @@ function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou reti
     const gs = new Set(sels.map(x => (P.el[x] || {}).grp).filter(Boolean));
     if (gs.size) for (const x in P.el) if (gs.has(P.el[x].grp) && !sels.includes(x) && trouve(x)) sels.push(x);
   }
-  if (survolMontre && survolMontre !== sel) cacheSurvol();
+  suitSurvol();                       // en mode Survol, l'objet choisi se montre survolé (survol.js)
   cote = "haut";
   peint();
   surveilleOrigine();                 // la page peut encore bouger juste après (origine.js)
@@ -798,7 +798,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   if (!d.bouge && Math.hypot(dx, dy) < 4) return;
   if (d.cadre) { d.bouge = true; cadreSel = { x0: d.x + d.sx, y0: d.y + d.sy, x1: e.clientX + win.scrollX, y1: e.clientY + win.scrollY }; return; }
   if (!d.bouge) {
-    d.bouge = true; cacheSurvol();
+    d.bouge = true; quitteSurvol("déplacer l'objet"); cacheSurvol();
     const cs_ = cibles(), seul = cs_.length === 1 ? trouve(cs_[0]) : null;
     if (seul && mediaDeFond(seul)) {    // une image ou une vidéo de fond ne se déplace pas : la glisser la recadre dans sa bande
       const c = itemDe(cs_[0], true).c, pos = win.getComputedStyle(seul).objectPosition.split(" ").map(parseFloat), lu = (v, i) => v == null ? (isNaN(pos[i]) ? 50 : pos[i]) : v;
@@ -873,6 +873,7 @@ function brancheCadre() {
   if (!d || !d.body || !frame.contentWindow.location.host) { doc = null; survol = null; peint(); if (d === null) etat("Cette page ne peut pas s'afficher ici : choisir une page dans la liste."); return; }
   if (rec) { rec.hote.remove(); rec = null; }
   win = frame.contentWindow; survol = null; enTexte = null; depart = null; survolMontre = null; futur = null;
+  if (enSurvol) { enSurvol = false; peintBoutonSurvol(); }      // une autre page : on revient en « Normal » (survol.js)
   const chemin = win.location.pathname, seg = chemin.split("/").filter(Boolean), pg = chemin.endsWith("/") ? "index.html" : seg.pop(), v = seg.pop();
   if (!/[?&]edition/.test(win.location.search) || v !== version || pg !== (coquePage(page) || page)) {   // on a suivi un lien en mode « Naviguer »
     doc = null;
@@ -1004,6 +1005,7 @@ function touche(e) {
   if (!cmd && !e.altKey && e.shiftKey && k === "r") return fait(() => basculeRegles("on"));
   if (!cmd && !e.altKey && e.shiftKey && k === "g") return fait(() => basculeRegles("grille"));
   if (mode !== "edit" || !doc) return;
+  if (!cmd && !e.altKey && !e.shiftKey && k === "s") return fait(() => passeSurvol(!enSurvol));      // Normal / Survol (survol.js)
   if (jalonSel && !sel && toucheJalon(e)) { e.preventDefault(); return; }      // un repère posé est choisi : Suppr le retire, les flèches le déplacent, Échap le lâche
   if (e.key === "Escape") {
     fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
@@ -1024,6 +1026,7 @@ function touche(e) {
   if (cmd) return;
   const pas = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-pas, 0], ArrowRight: [pas, 0], ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
   if (f) fait(() => {
+    quitteSurvol("déplacer l'objet");
     cibles().forEach(s => {
       const droit = sepTendu(s) || estSepSite(trouve(s)); if (droit && !f[1]) return;      // un séparateur va d'un bord à l'autre : les flèches ne le poussent que vers le haut ou le bas
       const g = geoDe(s, true); if (!droit) g.x = (g.x || 0) + f[0]; g.y = (g.y || 0) + f[1]; if (!g.x) delete g.x; if (!g.y) delete g.y;

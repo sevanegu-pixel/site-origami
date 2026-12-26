@@ -1481,6 +1481,34 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
+// 58. le mode « Survol » : le bouton de la barre, tout le volet règle la version survolée, les points, ce qui est grisé, le retour en Normal
+{
+  choisit(null); const P58 = JSON.stringify(P), n58 = pile.length, cs58 = () => win.getComputedStyle(trouve(sel)), dort58 = ms => new Promise(f => setTimeout(f, ms));
+  const met58 = (k, v) => { const i = panneau.querySelector(`input[data-k="${k}"]:not([type=range])`); i.value = v; ["input", "change"].forEach(t => i.dispatchEvent(new Event(t))); };
+  try {
+    ajoute("bouton", { html: "Essai du survol", href: "#" }, 300, 60, { c: { color: "#ffffff", bg: "#9781ff", sv: { bdc: "#ff0000", duree: 0 } } });
+    await dort58(150); const s58 = sel;
+    document.querySelector('#etat-survol [data-v="sv"]').click(); await dort58(900);
+    verifie(enSurvol && document.body.classList.contains("en-survol") && survolMontre === sel && !!panneau.querySelector(".sv-bandeau"), "bouton « Survol » : le mode, l'objet montré survolé, le bandeau");
+    verifie(lire("c.bd.c") === "#ff0000", "la couleur de bordure d'un survol d'avant se lit dans « Bordure »");
+    met58("c.color", "#00ff00"); met58("g.fs", 33); await dort58(100);
+    const c58 = P.el[sel].c;
+    verifie(c58.color === "#ffffff" && c58.sv.color === "#00ff00" && c58.sv.fs === 33 && !((P.el[sel].d || {}).fs), "couleur et taille réglées en Survol : dans c.sv, l'allure normale intacte");
+    verifie(cs58().color === "rgb(0, 255, 0)" && cs58().fontSize === "33px", "la page montre la version survolée (" + cs58().color + ", " + cs58().fontSize + ")");
+    const pt58 = panneau.querySelector('[data-k="c.color"]').closest(".rang").querySelector(".sv-pt");
+    verifie(pt58 && !pt58.hidden, "un point sur la couleur réglée au survol");
+    const pl58 = panneau.querySelector('.grp[data-g="place"]'); verifie(!pl58 || pl58.inert, "« Place et taille » ne change pas au survol");
+    pt58.click(); await dort58(100);
+    verifie(P.el[sel].c.sv.color == null && cs58().color === "rgb(255, 255, 255)", "clic sur le point : la couleur de survol annulée");
+    const css58 = compile(P.el, P.aj, P.ord, P.sec).css;
+    verifie(/:hover\{[^}]*font-size:33px/.test(css58) && /:hover\{[^}]*border-color:#ff0000/.test(css58), "la page fabriquée : taille et bordure au survol");
+    choisit(null); choisit(trouve(s58)); verifie(enSurvol && survolMontre === sel, "choisi de nouveau : toujours montré survolé");
+    passeSurvol(false); await dort58(700);
+    verifie(!enSurvol && !survolMontre && cs58().fontSize !== "33px", "retour en Normal : l'allure normale");
+    bilan.survol = "mode complet";
+  } finally { passeSurvol(false); choisit(null); while (pile.length > n58) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P58, "mode Survol : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
