@@ -295,9 +295,10 @@ const { xpMonte, xpOuvre } = (() => {
       L.scrollTop = garde === "haut" ? 0 : haut;
       peintTuiles(); peintOutils(); peintPied();
     }
-    const guet = W_() ? new (W_())(l => l.forEach(x => { if (!x.isIntersecting) return; guet.unobserve(x.target); const o = affiches.find(y => y.n && y.n.id === x.target.dataset.vig); if (o) vignette(o.n).then(u => { if (u) x.target.src = u; else x.target.parentNode.innerHTML = ic("image"); }); }), { root: L, rootMargin: "200px" }) : null;
+    const pose_ = i => { const o = [...connus.values()].find(y => y.n && y.n.id === i.dataset.vig); i.dataset.lue = "1"; if (o) vignette(o.n).then(u => { if (u) i.src = u; else if (i.parentNode) i.parentNode.innerHTML = ic("image"); }); };
+    const guet = W_() ? new (W_())(l => l.forEach(x => { if (!x.isIntersecting) return; guet.unobserve(x.target); pose_(x.target); }), { root: L, rootMargin: "200px" }) : null;
     function W_() { return (D.defaultView || window).IntersectionObserver || window.IntersectionObserver; }
-    function observe() { if (guet) qa("img[data-vig]").forEach(i => guet.observe(i)); }
+    function observe() { qa("img[data-vig]:not([data-lue])").forEach(i => { if (!L.contains(i)) pose_(i); else if (guet) guet.observe(i); }); }      // dans la liste, à mesure qu'on défile ; dans la fiche et dans le panier, tout de suite
     function peintTuiles() { qa(".xp-t").forEach(e => { const on = choisis.includes(e.dataset.cl); if (e.classList.contains("on") === on) return; e.classList.toggle("on", on); e.setAttribute("aria-selected", on); const c = e.querySelector(".xp-ok"); if (on && !c) e.insertAdjacentHTML("beforeend", `<i class="xp-ok">${ic("coche")}</i>`); else if (!on && c) c.remove(); }); }
 
     /* la barre au-dessus de la liste, et le fil d'Ariane */
