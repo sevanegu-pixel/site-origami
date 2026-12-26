@@ -264,44 +264,11 @@ def pose_dossier(dossier, version, pages=None):
             open(p, "w", encoding="utf-8").write(pose(s, version, f, pages))
 
 
-# Ce que PhotoCraft et FilmCraft ont le droit de charger : leurs propres fichiers, et rien d'autre. Ils vivent à la même
-# adresse que l'éditeur, qui garde la clé du site : même un défaut chez eux ne pourrait rien envoyer dehors.
-ATELIER_CSP = ("default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; "
-               "connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'")
-
-
-def deballe_ateliers(dest):
-    """PhotoCraft et FilmCraft, déballés à côté de l'éditeur tels qu'ils sortent de leur paquet officiel (voir ateliers/LISEZMOI.md)."""
-    import hashlib, shutil, zipfile
-    src = os.path.join(HERE, "ateliers")
-    for p in json.load(open(os.path.join(src, "programmes.json"), encoding="utf-8")):
-        paquet, racine = os.path.join(src, p["zip"]), os.path.join(dest, "ateliers", p["dossier"])
-        if hashlib.sha256(open(paquet, "rb").read()).hexdigest() != p["sha256"]:
-            raise SystemExit(f"ateliers/{p['zip']} n'est pas le paquet officiel noté dans programmes.json")
-        with zipfile.ZipFile(paquet) as z:
-            for i in z.infolist():
-                nom = i.filename.partition("/")[2]      # sans le dossier du paquet
-                if i.is_dir() or not nom or ".." in nom.split("/"):
-                    continue
-                f = os.path.join(racine, nom)
-                os.makedirs(os.path.dirname(f), exist_ok=True)
-                with z.open(i) as a, open(f, "wb") as b:
-                    shutil.copyfileobj(a, b, 1 << 20)
-        for de, vers in p.get("double", {}).items():
-            shutil.copytree(os.path.join(racine, de), os.path.join(racine, vers), dirs_exist_ok=True)
-        html = open(os.path.join(racine, "index.html"), encoding="utf-8").read()
-        # La page de départ : index.html tel quel, plus ce qu'il a le droit de charger, et le français quelle que soit la langue de l'ordinateur.
-        ligne = f'<!-- Origami Atelier : index.html tel quel, plus ces lignes d\'hébergement --><meta http-equiv="Content-Security-Policy" content="{ATELIER_CSP}">' \
-                '<script>for (const [n, v] of [["language", "fr"], ["languages", ["fr"]]]) Object.defineProperty(navigator, n, { get: () => v });</script>'
-        open(os.path.join(racine, "atelier.html"), "w", encoding="utf-8").write(html.replace("<head>", "<head>" + ligne, 1))
-
-
 def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", branche="main"):
     """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages)."""
     import shutil
     dest = os.path.join(out, "editeur")
     shutil.copytree(os.path.join(HERE, "editeur"), dest)
-    deballe_ateliers(dest)
     site = {
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),

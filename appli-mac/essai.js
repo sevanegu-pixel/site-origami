@@ -34,30 +34,6 @@ const ouEnEst = () => {
 };
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre").catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
-// DIAGNOSTIC (à retirer) : les vidéos de l'explorateur, puis PhotoCraft et FilmCraft, dans ce moteur.
-{
-  const D = {}, t0 = Date.now(), s = () => +((Date.now() - t0) / 1000).toFixed(1), dors = n => new Promise(f => setTimeout(f, n)), X = q => document.querySelector(".xp " + q), tuiles = () => [...document.querySelectorAll(".xp .xp-t")];
-  const clair = v => { try { const c = document.createElement("canvas"); c.width = 32; c.height = 18; const g = c.getContext("2d"); g.drawImage(v, 0, 0, 32, 18); const d = g.getImageData(0, 0, 32, 18).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return Math.round(n / (32 * 18 * 3)); } catch (e) { return "x"; } };
-  const etat = v => v ? [v.readyState, v.networkState, v.error ? "E" + v.error.code : 0, v.videoWidth, v.currentTime.toFixed(1), v.paused ? "arret" : "joue", Math.round(v.getBoundingClientRect().width) + "x" + Math.round(v.getBoundingClientRect().height), v.poster ? "affiche" : "nue", "l" + clair(v)].join(" ") : "absente";
-  const travail = (async () => {
-    document.querySelector("#rail-fichiers").click(); await attends(() => tuiles().length > 60, "explorateur");
-    X('[data-lieu="videos"], [data-lieu="video"]').click(); await attends(() => tuiles().length && tuiles().length < 40, "les vidéos"); D.site = [];
-    for (const i of [0, 3, 4]) { const t = tuiles()[i]; if (!t) continue; t.click(); await dors(2500); const v = X(".xp-fiche video"); let r = etat(v); if (v) { let j = "ok"; await Promise.race([v.play().catch(e => { j = e.name; }), dors(1500)]); await dors(900); r += " | " + j + " " + etat(v); v.pause(); } D.site.push(t.textContent.trim().slice(0, 14) + " : " + r); }
-    tuiles()[3].dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })); await dors(2500); D.grand = etat(X(".xp-vis video")); const g = X(".xp-vis video"); if (g) { const b = g.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); D.dessus = e && e.tagName; } X('[data-v="ferme"]').click();
-    if (typeof atelierOuvre === "undefined") {
-      X('[data-lieu="banques"]').click(); await dors(300); const c = X(".xp-cherche input"); c.value = "étoile"; c.dispatchEvent(new Event("input", { bubbles: true })); c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await dors(700); const seg = X('[data-genre="video"]'); if (seg) seg.click(); await dors(9000); D.banque = [tuiles().length];
-      for (const i of [0, 1, 7, 12]) { const t = tuiles()[i]; if (!t) continue; t.click(); await dors(4500); const v = X(".xp-fiche video"); D.banque.push(t.dataset.cl.slice(0, 14) + " " + (v ? (v.currentSrc || v.src).split("/").pop().slice(-22) : "") + " : " + etat(v)); }
-    } else {
-      xpOuvre.ferme(); D.gpu = !!navigator.gpu; const gl = document.createElement("canvas").getContext("webgl2"); D.gl2 = !!gl; const im = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), fi = xpMedias.medias().filter(m => m.sorte === "video").find(m => /d10ac8acd1/.test(m.k));
-      let a = s(); const P = await atelierOuvre("retouche", [atelierOuvre.deMedia(im)]); D.photo = ["ouvert " + (s() - a).toFixed(1), document.querySelector(".at-dit").textContent]; a = s(); try { const r = await P.rend(); D.photo.push(r.nom, r.b.size, r.b.type, (s() - a).toFixed(1)); } catch (e) { D.photo.push("rend : " + e.message); } P.ferme();
-      a = s(); const F = await atelierOuvre("montage", [atelierOuvre.deMedia(fi)]); D.film = ["ouvert " + (s() - a).toFixed(1), document.querySelector(".at-dit").textContent]; const f = await F.film(); D.film.push(f && [f.settings.width, f.settings.height, f.durationFrames].join("x"));
-      D.enc = typeof VideoEncoder; a = s(); try { const b = await F.sors(f, { taille: 1, qualite: "normale", son: false }); D.film.push(b.size, (s() - a).toFixed(1)); const vus = []; for (const u of [URL.createObjectURL(b), fi.url]) { const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.src = u; await Promise.race([new Promise(f => { v.onloadeddata = f; v.onerror = f; }), dors(6000)]); v.currentTime = 1; await Promise.race([new Promise(f => { v.onseeked = f; }), dors(4000)]); vus.push([v.duration.toFixed(2), v.videoWidth, clair(v)].join(" ")); } D.film.push(vus.join(" / ")); } catch (e) { D.film.push("sors : " + (e.message || e)); }
-      F.ferme();
-    }
-  })().catch(e => { D.arret = String((e && e.message) || e).slice(0, 220); });
-  await Promise.race([travail, dors(140000)]); D.t = s(); D.err = (window.__erreurs || []).slice(0, 4).map(e => String(e).slice(0, 120));
-  return "diagnostic " + JSON.stringify(D);
-}
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
 const depasse = () => [...doc.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > doc.documentElement.clientWidth + 0.5 && win.getComputedStyle(e).position !== "fixed"; })
@@ -920,6 +896,20 @@ range();
     tuiles()[0].click(); await suppose(60); X('[data-f="choisit"]').click();
     await attends(() => choix27, "l'adresse de la vidéo choisie");
     verifie(/^\.\.\/videos\/.+\.(mp4|m4v|mov|webm)$/.test(choix27) && !document.querySelector(".xp-voile") && !X().classList.contains("choisir"), "le choix rend l'adresse, puis la fenêtre redevient l'explorateur");
+    // l'aperçu de la fiche se manie comme une vignette : double-clic et barre d'espace l'ouvrent en grand
+    const prend27 = async s => { xpOuvre.instance().va(s); await attends(() => tuiles().length && tuiles().every(t => (xpMedias.media(t.dataset.cl.slice(2)) || {}).sorte === s), "les fichiers de la sorte « " + s + " »"); tuiles()[0].click(); await attends(() => X(".xp-fiche .xp-grand"), "l'aperçu, dans la fiche"); };
+    const touche27 = (e, k) => { e.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); return grand27(); }, clic27 = (e, t, n) => { e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, detail: n, view: window })); return grand27(); };
+    const grand27 = () => (document.querySelector(".xp .xp-scene video, .xp .xp-scene iframe") || { tagName: X(".xp-vis") ? "RIEN" : "-" }).tagName, sous27 = e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };
+    await prend27("video"); const v27 = X(".xp-fiche video"), suite27 = [clic27(v27, "click", 1)], main27 = document.activeElement === X(".xp-liste");
+    suite27.push(touche27(document.activeElement, " "), touche27(X(), " "), touche27(v27, " "), touche27(X(), "Escape"), clic27(v27, "dblclick", 2), touche27(X(), "Escape"));
+    X(".xp-agrandir").click(); suite27.push(grand27(), touche27(X(), "Escape"));
+    verifie(main27 && suite27.join(" ") === "- VIDEO - VIDEO - VIDEO - VIDEO -", "sur l'aperçu d'une vidéo, la barre d'espace, un double-clic et son bouton l'ouvrent en grand (" + suite27.join(" ") + ")");
+    fen27.style.width = "557px"; await attends(() => X().classList.contains("etroit"), "la fenêtre étroite, une vidéo choisie");
+    verifie(sous27(X(".xp-agrandir")).closest(".xp-agrandir") && sous27(X('[data-f="refermeFiche"]')).closest('[data-f="refermeFiche"]'), "dans une fenêtre étroite, ce bouton et la croix de la fiche ne se cachent pas");
+    fen27.style.width = large27; await attends(() => !X().classList.contains("etroit"), "la fenêtre large, une vidéo choisie");
+    await prend27("doc"); X(".xp-fiche .xp-grand").click(); const pdf27 = [grand27()], cadre27 = X(".xp-scene iframe"); clic27(X(".xp-scene"), "click", 2); pdf27.push(grand27(), cadre27 && sous27(cadre27) !== cadre27); await suppose(1000); pdf27.push(cadre27 && sous27(cadre27) === cadre27, touche27(X(), "Escape"));
+    verifie(pdf27.join() === "IFRAME,IFRAME,true,true,-", "un pdf s'ouvre en grand, le second clic d'un double-clic ne lui donne pas le clavier, Échap le referme (" + pdf27 + ")");
+    xpOuvre.instance().va("tous"); await attends(() => tuiles().length > 60, "tous les fichiers");
     // importer : une grande photo, une image à trous, une vidéo, un fichier refusé
     jeton = "essai";
     const dessine = async (w, h, type, trous) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#9781ff"; g.fillRect(trous ? w / 4 : 0, 0, w / 2, h); if (!trous) { g.fillStyle = "#0b0a10"; g.fillRect(w / 2, 0, w / 2, h); } return new Promise(f => c.toBlob(f, type, 0.9)); };
