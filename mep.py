@@ -560,6 +560,11 @@ def copie_polices(out, dossiers):
             shutil.copytree(os.path.join(POLICES, v), os.path.join(out, "polices", v), dirs_exist_ok=True)
 
 
+# Les filtres de la chaîne des retouches, tels que l'éditeur les écrit (filtreChaine dans editeur/moteur.js) : rien d'autre ne passe.
+FILTRES = re.compile(r"(?:<filter id='mep-fx-[a-z0-9]+'(?: [a-zA-Z-]+='[^'<>]*')*>(?:<(?:/fe[A-Za-z]+|fe[A-Za-z]+(?: [a-zA-Z0-9-]+='[^'<>]*')*/?)>)*</filter>)+")
+FILTRE_INTERDIT = re.compile(r"\s(?:on[a-z]+|href|xlink:href|style)=|feImage", re.I)
+
+
 def ecrit_sections(html, data):
     """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
     Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
@@ -593,7 +598,7 @@ def pose(html, version, page, pages=None, commune=""):
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -636,6 +641,11 @@ def pose(html, version, page, pages=None, commune=""):
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
+    filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))
+    if filtres:
+        # La chaîne des retouches (rubrique « Effets ») : des filtres SVG appelés par url(#mep-fx-…) dans le CSS. Écrits dans la page même,
+        # à la fin de <body> (rien ne change de rang avant eux) : WebKit n'accepte pas un filtre pris dans une adresse data:.
+        html = html.replace("</body>", f'<mep-x aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><svg width="0" height="0" style="position:absolute">{filtres}</svg></mep-x></body>', 1)
     return html.replace("</body>", f'<script id="mep-data" type="application/json">{blob}</script><script>{js}</script></body>', 1)
 
 

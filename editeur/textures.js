@@ -26,44 +26,75 @@ function styleApercuTex(x) {           // le petit aperçu d'une texture, posée
   if (!l.length) return `background:${fond}`;
   return `background-image:${l.map(k => k.i).join(",")},${fond};background-size:${l.map(k => k.s).join(",")},auto;background-position:${l.map(k => k.p).join(",")},0 0;background-repeat:${l.map(k => k.r).join(",")},no-repeat;background-blend-mode:${l.map(k => k.m).join(",")},normal`;
 }
-function reglagesTexture(x, i) {
-  const T = TEXTURES[x.t], k = `c.tex.${i}.`, R = T[2];
+function reglagesTexture(x, i, racine) {
+  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], k = `c.${racine || "tex"}.${i}.`, R = T[2];
   let h = Object.keys(R).map(n => { const d = R[n]; return num(d[0], k + n, { min: d[1], max: d[2], pas: d[3], u: d[5], ph: d[4] }); }).join("");
   if (x.t === "grain") h += coche(k + "coul", "En couleurs (bruit numérique)");
+  if (racine === "fx" && x.t === "flou") h += coche(k + "doux", "Bords fondus (pour un texte ou une image détourée)") + `<p class="petit">Sinon, les bords restent nets : ce qu'il faut pour une photo, une vidéo, un fond.</p>`;
   if (x.t === "argentique") h += choix("Ton", k + "ton", [["", "Neutre"], ["chaud", "Chaud"], ["froid", "Froid"]]);
   if (x.t === "fibres") h += choix("Sens", k + "sens", [["", "Horizontal"], ["v", "Vertical"], ["x", "Croisé (toile)"]]);
   if (x.t === "poussiere") h += choix("Couleur", k + "ton", [["", "Claire (poussière sur le tirage)"], ["sombre", "Sombre (poussière sur le négatif)"]]);
   if (x.t === "trame") h += coche(k + "dec", "Points en quinconce");
   if (x.t === "vignette") h += coche(k + "rond", "Rond (sinon : suit la forme de l'objet)");
   if (/^(trame|lignes|vignette)$/.test(x.t)) h += couleur("Couleur", k + "c");
-  if (x.t !== "flou") h += choix("Mélange", k + "m", [["", `Par défaut (${(MELANGES_TEX.find(m => m[0] === T[1]) || ["", "Normal"])[1]})`]].concat(MELANGES_TEX));
-  if (!/^(vignette|flou)$/.test(x.t)) h += coche(k + "fixe", "Reste fixe à l'écran quand la page défile");
+  if (T[1]) h += choix("Mélange", k + "m", [["", `Par défaut (${(MELANGES_TEX.find(m => m[0] === T[1]) || ["", "Normal"])[1]})`]].concat(MELANGES_TEX));
+  if (racine !== "fx" && !/^(vignette|flou)$/.test(x.t)) h += coche(k + "fixe", "Reste fixe à l'écran quand la page défile");
   return h;
+}
+function carteTexture(x, i, n, racine) {      // une texture ou une retouche de la liste, avec ses boutons et ses réglages
+  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], A = racine === "fx" ? "fx" : "tex", bruitee = !FX[x.t] && !/^(trame|lignes|vignette|flou)$/.test(x.t);
+  if (!T) return "";
+  return `<div class="texture${x.cache ? " cachee" : ""}"><div class="tex-tete">${racine === "fx" ? `<i class="tex-n">${i + 1}</i>` : `<i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i>`}<b>${esc(T[0])}</b>`
+    + `<span class="tex-actes">${bouton(A + "Cache", x.cache ? "◌" : "◉", ` data-v="${i}" title="${x.cache ? "Montrer" : "Cacher"}"`)}${i ? bouton(A + "Monte", "↑", ` data-v="${i}" title="${racine === "fx" ? "Plus tôt dans la chaîne" : "Monter (passer au-dessus)"}"`) : ""}${i < n - 1 ? bouton(A + "Descend", "↓", ` data-v="${i}" title="${racine === "fx" ? "Plus tard dans la chaîne" : "Descendre"}"`) : ""}`
+    + `${bruitee ? bouton(A + "Tirage", "⟳", ` data-v="${i}" title="Un autre tirage du hasard (le même réglage, d'autres grains)"`) : ""}${bouton(A + "Retire", "✕", ` data-v="${i}" title="Retirer"`)}</span></div>`
+    + `${TEX_AIDES[x.t] && !(racine === "fx" && x.t === "flou") ? `<p class="petit">${TEX_AIDES[x.t]}</p>` : ""}${reglagesTexture(x, i, racine)}</div>`;
 }
 function groupeTextures(c, O) {        // le bloc « Textures » du groupe « Fond »
   const l = Array.isArray(c.tex) ? c.tex : [];
   const gabarit = O && O.bgi && !c.bgi && !(c.deg && c.deg.c1) && l.some(x => x.t !== "flou");
   return sous("Textures") + `<p class="petit">Par-dessus la couleur, le dégradé et l'image de fond, sous le contenu. La première est la plus haute.</p>`
     + (gabarit ? `<p class="petit avert">Le gabarit pose ici ${O.bgi === "img" ? "une image" : "un dégradé"} de fond : la texture en prend la place. Pour le garder, choisir ce fond ici (dégradé ou image), ou mettre la texture sur la section.</p>` : "")
-    + l.map((x, i) => TEXTURES[x.t] ? `<div class="texture${x.cache ? " cachee" : ""}"><div class="tex-tete"><i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i><b>${esc(TEXTURES[x.t][0])}</b>`
-      + `<span class="tex-actes">${bouton("texCache", x.cache ? "◌" : "◉", ` data-v="${i}" title="${x.cache ? "Montrer" : "Cacher"} cette texture"`)}${i ? bouton("texMonte", "↑", ` data-v="${i}" title="Monter (passer au-dessus)"`) : ""}${i < l.length - 1 ? bouton("texDescend", "↓", ` data-v="${i}" title="Descendre"`) : ""}`
-      + `${x.t !== "flou" && !/^(trame|lignes|vignette)$/.test(x.t) ? bouton("texTirage", "⟳", ` data-v="${i}" title="Un autre tirage du hasard (le même réglage, d'autres grains)"`) : ""}${bouton("texRetire", "✕", ` data-v="${i}" title="Retirer cette texture"`)}</span></div>`
-      + `<p class="petit">${TEX_AIDES[x.t]}</p>${reglagesTexture(x, i)}</div>` : "").join("")
+    + l.map((x, i) => carteTexture(x, i, l.length, "tex")).join("")
     + `<div class="tex-choix" title="Ajouter une texture par-dessus les autres">${TEX_ORDRE.map(t => `<button data-act="texAjoute" data-v="${t}"><i class="tex-vue" style="${esc(styleApercuTex({ t }))}"></i>${esc(TEXTURES[t][0])}</button>`).join("")}</div>`
     + `<div class="tex-choix tout-fait"><span class="petit">Tout faits :</span>${TEX_TOUTES_FAITES.map((p, n) => `<button data-act="texPreset" data-v="${n}"><i class="tex-vue" style="${esc(styleApercuTex(p[1][0]))}"></i>${esc(p[0])}</button>`).join("")}</div>`
     + (l.length ? `<div class="outils">${bouton("texTout", "Retirer toutes les textures")}</div>` : "");
 }
-const FAITS_TEXTURES = (() => {
-  const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c.tex) ? it.c.tex : []; fn(l, it.c); if (l.length) it.c.tex = l; else delete it.c.tex; }); rendu(); valide(); peint(); };
-  const i = ev => +ev.currentTarget.dataset.v;
-  return {
-    texAjoute: ev => chaque(l => l.unshift({ t: ev.currentTarget.dataset.v })),
-    texPreset: ev => chaque(l => l.unshift(...TEX_TOUTES_FAITES[i(ev)][1].map(x => Object.assign({}, x)))),
-    texRetire: ev => chaque(l => l.splice(i(ev), 1)),
-    texTout: () => chaque(l => l.splice(0)),
-    texCache: ev => chaque(l => { const x = l[i(ev)]; if (x) { if (x.cache) delete x.cache; else x.cache = 1; } }),
-    texMonte: ev => chaque(l => { const n = i(ev); if (n > 0 && l[n]) l.splice(n - 1, 0, l.splice(n, 1)[0]); }),
-    texDescend: ev => chaque(l => { const n = i(ev); if (n < l.length - 1) l.splice(n + 1, 0, l.splice(n, 1)[0]); }),
-    texTirage: ev => chaque(l => { const x = l[i(ev)]; if (x) x.g = 1 + Math.floor(Math.random() * 9999); }),
-  };
-})();
+const FX_ORDRE = ["flou", "grain", "argentique", "papier", "fibres", "poussiere", "lum", "con", "sat", "gris", "sep", "teinte", "inv"];
+const FX_TOUTES_FAITES = [
+  ["Vidéo adoucie", [{ t: "flou", f: 8 }, { t: "grain", f: 35 }]],
+  ["Vieux film", [{ t: "sep", f: 45 }, { t: "argentique", f: 55 }, { t: "poussiere", f: 50 }]],
+  ["Noir et blanc granuleux", [{ t: "gris" }, { t: "con", f: 125 }, { t: "argentique", f: 50 }]],
+  ["Rêve", [{ t: "flou", f: 3 }, { t: "lum", f: 115 }, { t: "sat", f: 140 }, { t: "grain", f: 25 }]],
+];
+function groupeRetouches(c) {         // la chaîne des retouches de tout l'objet, dans « Effets »
+  const l = Array.isArray(c.fx) ? c.fx : [];
+  return sous("Retouches en chaîne") + `<p class="petit">Sur tout l'objet (image, vidéo, fond, texte…), dans l'ordre : chacune retouche ce que donnent celles d'avant. Un flou, puis un grain : le grain reste net. Elles s'appliquent après les filtres ci-dessus.</p>`
+    + l.map((x, i) => carteTexture(x, i, l.length, "fx")).join("")
+    + `<div class="tex-choix fx-choix" title="Ajouter une retouche au bout de la chaîne">${FX_ORDRE.map(t => `<button data-act="fxAjoute" data-v="${t}">${esc(defFx(t)[0])}</button>`).join("")}</div>`
+    + `<div class="tex-choix tout-fait"><span class="petit">Tout faites :</span>${FX_TOUTES_FAITES.map((p, n) => `<button data-act="fxPreset" data-v="${n}">${esc(p[0])}</button>`).join("")}</div>`
+    + (l.length ? `<div class="outils">${bouton("fxTout", "Retirer toute la chaîne")}</div>` : "");
+}
+function poseFiltres(d, svg) {         // les filtres de la chaîne des retouches, dans la page ouverte (comme mep.py les écrit : <mep-x> à la fin de <body>)
+  if (!d || !d.body) return;
+  let x = d.querySelector("mep-x");
+  if (!svg) { if (x) x.remove(); return; }
+  if (!x) { x = d.createElement("mep-x"); x.setAttribute("aria-hidden", "true"); x.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; d.body.appendChild(x); }
+  const h = `<svg width="0" height="0" style="position:absolute">${svg}</svg>`;
+  if (x.__mepSvg !== h) { x.innerHTML = h; x.__mepSvg = h; }
+}
+function faitsListe(A, prendre, presets) {      // les boutons d'une liste (textures du fond, ou chaîne des retouches)
+  const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : []; fn(l); if (l.length) it.c[A] = l; else delete it.c[A]; }); rendu(); valide(); peint(); };
+  const i = ev => +ev.currentTarget.dataset.v, o = {};
+  o[A + "Ajoute"] = ev => chaque(l => prendre(l, { t: ev.currentTarget.dataset.v }, 0));
+  o[A + "Preset"] = ev => chaque(l => presets[i(ev)][1].forEach((x, n) => prendre(l, Object.assign({}, x), n)));
+  o[A + "Retire"] = ev => chaque(l => l.splice(i(ev), 1));
+  o[A + "Tout"] = () => chaque(l => l.splice(0));
+  o[A + "Cache"] = ev => chaque(l => { const x = l[i(ev)]; if (x) { if (x.cache) delete x.cache; else x.cache = 1; } });
+  o[A + "Monte"] = ev => chaque(l => { const n = i(ev); if (n > 0 && l[n]) l.splice(n - 1, 0, l.splice(n, 1)[0]); });
+  o[A + "Descend"] = ev => chaque(l => { const n = i(ev); if (n < l.length - 1) l.splice(n + 1, 0, l.splice(n, 1)[0]); });
+  o[A + "Tirage"] = ev => chaque(l => { const x = l[i(ev)]; if (x) x.g = 1 + Math.floor(Math.random() * 9999); });
+  return o;
+}
+const FAITS_TEXTURES = Object.assign(      // une texture se pose en tête (la plus haute), une retouche au bout de la chaîne
+  faitsListe("tex", (l, x, n) => l.splice(n, 0, x), TEX_TOUTES_FAITES),
+  faitsListe("fx", (l, x) => l.push(x), FX_TOUTES_FAITES));
