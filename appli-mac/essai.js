@@ -1478,7 +1478,7 @@ range();
 }
 // 56. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
-  choisit(null); range(); const P56 = JSON.stringify(P), n56 = pile.length, dort56 = n => new Promise(f => setTimeout(f, n));
+  choisit(null); range(); const P56 = JSON.stringify(P), n56 = pile.length, dort56 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente
   const touche56 = (k, type) => document.body.dispatchEvent(new KeyboardEvent(type || "keydown", { key: k, bubbles: true, cancelable: true })), enMain56 = () => document.querySelector("#mode .on").dataset.v;
   const appli56 = (t, x, y, c, plus) => (c || window).dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, detail: 1, view: window }, plus || {})));
   const la56 = p => { const o = scene.getBoundingClientRect(), z = vueForme(trouve(sel)).vers(p); return [o.left + z[0], o.top + z[1]]; }, forme56 = () => formeDepart(sel), clip56 = () => win.getComputedStyle(trouve(sel)).clipPath;
@@ -1489,7 +1489,7 @@ range();
     verifie(lettres56 === "texte,decouper,main,nav,edit" && mode === "edit" && document.querySelectorAll("#mode button").length === 5, "la barre d'outils et ses lettres (" + lettres56 + ")");
     const image56 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); amene(image56, "center"); await dort56(120);
     touche56("c"); const r56 = image56.getBoundingClientRect(), x56 = r56.left + r56.width / 2, y56 = r56.top + r56.height / 2, sur56 = doc.elementFromPoint(x56, y56); souris("mousedown", x56, y56, sur56, { detail: 1 }); souris("mouseup", x56, y56, sur56, { detail: 1 }); await dort56(80);
-    verifie(!!sel && points56().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P56, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + points56().length + ")");
+    verifie(!!sel && points56().length === 4 && !document.querySelector("#dec-barre").hidden && JSON.stringify(P) === P56, "« Découper » : un clic sur une image montre son contour et quatre points, sans rien changer (" + [points56().length, outil, sel, refusForme()].join(" ; ") + ")");
     const p56 = la56([0, 0]); await glisse56(points56()[0], p56, [p56[0] + 40, p56[1] + 30], { metaKey: true });
     const v56 = la56(forme56().p[0]); verifie(Math.hypot(v56[0] - p56[0] - 40, v56[1] - p56[1] - 30) < 2 && /^polygon/.test(clip56()) && JSON.stringify(P.el[sel].m.tr) === JSON.stringify(P.el[sel].d.tr), "un point suit la souris, la découpe aussi, et le téléphone suit l'ordinateur");
     const c56 = la56([50, 100]); await glisse56(document.querySelectorAll("#calque .cote")[2], c56);
