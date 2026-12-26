@@ -573,6 +573,13 @@ function ombreDecoupee(s, type, data, c, a, decl) {
   return { decl: decl.replace(/(?:-webkit-)?clip-path:[^;]*;/g, "") + `box-shadow:none!important;-webkit-filter:${fil}!important;filter:${fil}` + I + (bord ? "border:0" + I : ""),
     dedans: `${s}>*{-webkit-clip-path:${v}!important;clip-path:${v}!important;${trait}${bord ? "border-radius:inherit" + I : ""}}` };
 }
+/* L'alignement d'un texte tenu au milieu par sa boîte (un bouton) : « text-align » n'y change rien, c'est la boîte qui place le texte. */
+const COTE_TEXTE = { left: "flex-start", center: "center", right: "flex-end", justify: "flex-start" };
+function declBouton(g, c, marge) {     // sur un appareil ; marge : le bouton a un fond ou un trait, son texte ne se colle pas au bord (sauf marge choisie à la main)
+  g = g || {}; const al = g.al || c.align; if (!COTE_TEXTE[al]) return "";
+  const m = marge && g.pad == null && g.pl == null && g.pr == null, a = al === "justify";
+  return `justify-content:${COTE_TEXTE[al]}` + I + (m && (a || al === "left") ? "padding-left:1em" + I : "") + (m && (a || al === "right") ? "padding-right:1em" + I : "");
+}
 function compile(el, aj, ord, sec) {
   let commun = "", grand = "", petit = "", animC = "", animG = "", animP = "", gabC = "";
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
@@ -624,6 +631,8 @@ function compile(el, aj, ord, sec) {
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
+    const boite = sortes[s] === "bouton" ? `${s}>a` : c.alignf && !estAjout(s) ? s : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
+    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) : c.alignf === 2, bd = declBouton(it.d, c, marge), bm = declBouton(it.m, c, marge); if (bd) grand += `${boite}{${bd}}`; if (bm) petit += `${boite}{${bm}}`; }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;

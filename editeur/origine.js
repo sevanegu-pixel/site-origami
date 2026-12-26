@@ -20,6 +20,7 @@ function animeesDe(e) {               // ce qu'une animation en cours du gabarit
   } catch (x) {}
   return A;
 }
+const texteEnBoite = (cs, e) => /^(inline-)?flex$/.test(cs.display) && !/^column/.test(cs.flexDirection) && !e.closest("mep-a") && [].some.call(e.childNodes, n => n.nodeType === 3 && n.data.trim());      // un élément du site dont la boîte place elle-même le texte (un bouton)
 function imagesDe(nom) {               // les images d'une animation (@keyframes) de la page, en texte ; la dernière écrite l'emporte
   let r = "";
   const lit = L => [].forEach.call(L || [], x => { if (x.name === nom && x.cssRules && /^@(-webkit-)?keyframes/.test(x.cssText)) r = [].map.call(x.cssRules, i => `${i.keyText}{${i.style.cssText}}`).join(""); else if (x.cssRules && !x.selectorText) lit(x.cssRules); });
@@ -70,7 +71,7 @@ function litOrigine(e) {              // ce que la page dessine pour cet éléme
   o.ital = /^(italic|oblique)/.test(cs.fontStyle) ? "italic" : "normal";
   o.deco = ["underline", "line-through", "overline"].find(x => (cs.textDecorationLine || cs.textDecoration || "").includes(x)) || "none";
   o.maj = cs.textTransform || "none";
-  o.align = { start: "left", end: "right", "-webkit-center": "center", "-webkit-left": "left", "-webkit-right": "right", "-webkit-auto": "left" }[cs.textAlign] || cs.textAlign;
+  o.align = texteEnBoite(cs, e) ? { center: "center", "flex-end": "right", end: "right", right: "right" }[cs.justifyContent] || "left" : { start: "left", end: "right", "-webkit-center": "center", "-webkit-left": "left", "-webkit-right": "right", "-webkit-auto": "left" }[cs.textAlign] || cs.textAlign;
   if (fixe("lineHeight", "fontSize") && /px$/.test(cs.lineHeight) && parseFloat(cs.fontSize)) o.lh = Math.round(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) * 100) / 100;
   o.ls = n(L("letterSpacing")); o.ws = n(L("wordSpacing")); o.retrait = n(L("textIndent"));
   o.color = coul(L("color")) || undefined;

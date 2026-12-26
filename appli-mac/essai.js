@@ -1481,6 +1481,24 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
+// 56. L'alignement du texte dans un bouton, que sa boîte tient au milieu.
+{
+  const n56 = pile.length, P56 = JSON.stringify(P), marges56 = e => { const g = doc.createRange(); g.selectNodeContents(e.firstElementChild || e); const b = g.getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.left - q.left, q.right - b.right].map(Math.round); };
+  try {
+    for (const [nom56, genre56] of [["bouton", "plein"], ["boutonContour", "contour"], ["boutonRond", "arrondi"], ["boutonTexte", "lien"]]) {
+      NOUVEAUX[nom56](); ecrire("g.w", 420); ecrire("g.rot", 0); rendu(); peint();
+      const e56 = trouve(sel), vu56 = {};
+      ["left", "center", "right", "justify"].forEach(v => { panneau.querySelector(`[data-k="c.align"][data-v="${v}"]`).click(); vu56[v] = marges56(trouve(sel)); });
+      const nu56 = nom56 === "boutonTexte" ? 0 : 4;
+      verifie(vu56.left[0] >= nu56 && vu56.left[0] < 30 && vu56.left[1] > 150 && vu56.right[1] >= nu56 && vu56.right[1] < 30 && vu56.right[0] > 150 && Math.abs(vu56.center[0] - vu56.center[1]) <= 2 && vu56.justify[0] < 30, "bouton " + genre56 + " : le texte va à gauche, au milieu, à droite (" + JSON.stringify(vu56) + ")");
+      if (e56) { ecrire("g.pad", 0); ecrire("c.align", "right"); rendu(); verifie(marges56(trouve(sel))[1] <= 3, "bouton " + genre56 + " : une marge choisie à la main remplace celle de l'alignement"); }
+    }
+    NOUVEAUX.menu(); peint();
+    verifie(!panneau.querySelector('[data-k="c.align"]') && panneau.querySelectorAll('[data-k="a.al"][data-v="d"]').length === 2, "un menu : l'alignement de la rubrique « Texte » est celui du menu");
+    choisit(null);
+  } finally { choisit(null); while (pile.length > n56) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P56, "alignement : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
