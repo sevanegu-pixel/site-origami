@@ -248,8 +248,8 @@ dialog a{color:var(--lav)}
 .formes-choix button.on{border-color:var(--lav);background:#34295f}
 button.survole{flex:1}
 button.survole.on{background:#ffd84a;border-color:#ffd84a;color:#0b0a10}
-.boite.survole{border-color:#ffd84a}
-.boite.survole .nom{background:#ffd84a}
+.boite.survole{border-color:transparent;box-shadow:none;outline:1px dashed rgba(255,216,74,.85);outline-offset:7px}      /* l'objet montré survolé : un trait fin, écarté, qui ne cache ni son ombre ni son halo */
+.boite.survole .nom{background:#ffd84a;bottom:calc(100% + 8px)}
 .liste{margin:4px 0 8px;position:relative}
 .liste .item{border:1px solid var(--trait);border-radius:7px;margin:0 0 4px;overflow:hidden}
 .liste .item.on{border-color:var(--lav)}
