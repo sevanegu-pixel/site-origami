@@ -5,19 +5,20 @@ const faits = [];
 // Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (400 secondes) sans rien savoir.
 return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 360000))]);
 async function essai() {
-const attends = (ok, quoi) => new Promise((oui, non) => {
+const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
   (function voir() {
     let r = false;
     try { r = ok(); } catch (e) {}
-    if (r) oui(r); else if (Date.now() - debut > 40000) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
+    if (r) oui(r); else if (Date.now() - debut > (limite || 40000)) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
-// La première attente dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
+// Le Mac de GitHub met parfois plus de 40 s à charger la page (deux fois le 26.12.2026, la même page y réussissant juste avant) : la première attente est
+// plus longue que les autres. Elle dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
 const erreursJs = [];
 window.addEventListener("error", e => erreursJs.push((e.message || "erreur") + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
 window.addEventListener("unhandledrejection", e => erreursJs.push("promesse refusée : " + ((e.reason && e.reason.message) || e.reason)));
@@ -29,13 +30,15 @@ const ouEnEst = () => {
   vu.push("cadre " + (f ? f.getAttribute("src") || "sans adresse" : "absent") + (d ? ", page " + d.readyState + (d.location ? " à " + d.location.href : "") : ""));
   if (d && d.readyState !== "complete") {
     const lent = [].concat([].filter.call(d.querySelectorAll('link[rel~="stylesheet"]'), l => !l.sheet).map(l => l.href),
-      [].filter.call(d.images, i => !i.complete && i.loading !== "lazy").map(i => i.currentSrc || i.src), [].map.call(d.querySelectorAll("iframe[src],script[src]"), x => x.src));
+      [].filter.call(d.images, i => !i.complete && i.loading !== "lazy").map(i => i.currentSrc || i.src), [].map.call(d.querySelectorAll("iframe[src],script[src]"), x => x.src),
+      [].filter.call(d.querySelectorAll("video,audio"), m => m.networkState === 2 && m.readyState < 2).map(m => "film " + (m.currentSrc || m.src) + " (" + m.readyState + ")"),
+      d.fonts && d.fonts.status === "loading" ? ["des polices"] : []);
     vu.push("peut-être encore en chargement : " + (lent.slice(0, 6).join(", ") || "rien de visible") + (lent.length > 6 ? " et " + (lent.length - 6) + " autres" : ""));
   }
   if (erreursJs.length) vu.push("erreurs : " + erreursJs.slice(0, 4).join(" ; "));
   return vu.join(" ; ");
 };
-await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre").catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
+await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000).catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
@@ -636,8 +639,8 @@ range();
     verifie(!/jalon|regle/.test(JSON.stringify(store.pages)) && !doc.querySelector(".jalon,.colonne") && [...sales].sort().join() === sales0, "rien des règles ni des repères n'entre dans la page ni dans ce qui s'enregistre");
     // la barre du haut tient dans la fenêtre
     const elems = [...document.querySelector("#barre").children].filter(e => getComputedStyle(e).display !== "none").map(e => e.getBoundingClientRect());
-    const pictos = getComputedStyle(document.querySelector("#appareil button span")).display === "none";
-    verifie(elems.every((r, i) => !i || r.left >= elems[i - 1].right - 0.5) && elems[elems.length - 1].right <= innerWidth && pictos === window.matchMedia("(max-width:1429px)").matches && document.querySelector("#zoom").getBoundingClientRect().width === 80,
+    const pictos = [...document.querySelectorAll("#appareil button, #etat-survol button")].every(b => b.querySelector("svg").getBoundingClientRect().width === 18 && !b.textContent.trim() && b.title.startsWith(b.getAttribute("aria-label")));
+    verifie(elems.every((r, i) => !i || r.left >= elems[i - 1].right - 0.5) && elems[elems.length - 1].right <= innerWidth && pictos && document.querySelector("#zoom").getBoundingClientRect().width === 80,
       "la barre du haut tient sur une ligne dans la fenêtre de l'appli (" + innerWidth + " px, " + (pictos ? "pictogrammes" : "mots") + ")");
     clavier("R", { shiftKey: true }); dessine();
     verifie(!RG.on && !document.body.classList.contains("regles") && vue.offsetLeft === 0 && vue.clientWidth === large0 && getComputedStyle(regleX).display === "none", "Maj+R cache les règles : la page reprend toute sa place");
@@ -1546,6 +1549,48 @@ range();
     verifie(+curseur70("c.op").max === 1 && !curseur70("c.op").dataset.etend, "l'opacité garde ses bornes");
   } finally { choisit(null); while (pile.length > n70) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P70, "curseurs : tout annulé, la page est comme avant");
+}
+// 71. Une section raccourcie par le bas : pendant le geste la page ne défile pas sous la souris, et rien ne bouge au-dessus ; au lâcher, elle reprend sa hauteur.
+{
+  choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
+  try {
+    win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
+    verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
+    va71("mouseup", -120, window); await dort71(200);
+    verifie(!html71.style.minHeight && html71.scrollHeight < h71 && haut71() === t71, "au lâcher, la page reprend sa hauteur (" + h71 + " puis " + html71.scrollHeight + ")");
+  } finally { choisit(null); while (pile.length > n71) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P71, "section raccourcie : tout annulé, la page est comme avant");
+}
+// 72. « Pousser » : un objet que la ligne traverse part en entier avec ce qui est dessous, et se montre avant qu'on tire ; ⌥ le laisse en place.
+{
+  choisit(null); const P72 = JSON.stringify(P), n72 = pile.length, haut72 = s => Math.round(rectPage(trouve(s)).t);
+  try {
+    NOUVEAUX.section(); const S72 = sel; ajoute("bouton", { html: "Au-dessus", href: "#" }, 200, 40); const b72 = sel; ajoute("forme", { forme: "rect" }, 200, 200); const f72 = sel;
+    [[b72, 300, 40], [f72, -300, 60]].forEach(([s, x, y]) => { const g = P.el[s][appareil]; g.x = x - 100; g.y = y; g.acc = "c"; delete g.accy; }); rendu(); valide(); choisit(null); prendOutil("pousser");
+    win.scrollTo({ top: Math.max(0, haut72(S72) - 200), behavior: "instant" }); const r72 = rectPage(trouve(S72)), x72 = (r72.l + r72.r) / 2, y72 = r72.t + 160 - win.scrollY, A72 = [haut72(b72), haut72(f72), trouve(S72).offsetHeight];
+    const tire72 = plus => { const e = doc.elementFromPoint(x72, y72); souris("mousemove", x72, y72, e, plus); calqueAJour(); const n = document.querySelectorAll("#calque .pousse-part.traverse").length; souris("mousedown", x72, y72, e, plus); souris("mousemove", x72, y72 + 30, e, plus); souris("mousemove", x72, y72 + 60, e, plus); souris("mouseup", x72, y72 + 60, e, plus); return [n, haut72(b72) - A72[0], haut72(f72) - A72[1], trouve(S72).offsetHeight - A72[2]].join(); };
+    const un72 = tire72(); verifie(un72 === "1,0,60,60", "« Pousser » : l'objet traversé par la ligne est entouré et descend en entier, ce qui est au-dessus reste (" + un72 + ")"); recule(pile, avenir);
+    const deux72 = tire72({ altKey: true }); verifie(deux72 === "0,0,0,60", "⌥ : il reste en place, la section s'allonge (" + deux72 + ")");
+  } finally { prendOutil("edit"); choisit(null); while (pile.length > n72) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P72, "« Pousser » : tout annulé, la page est comme avant");
+}
+// 73. Les sections ajoutées : glissée, une section se range parmi les autres ; ⌘ la décale ; une voisine supprimée, elles se recollent.
+{
+  choisit(null); const P73 = JSON.stringify(P), n73 = pile.length, T73 = [];
+  const la73 = () => T73.map(s => trouve(s)).filter(Boolean).map(rectPage).sort((a, b) => a.t - b.t), colle73 = () => la73().every((r, i, l) => !i || Math.abs(r.t - l[i - 1].b) < 2), rang73 = () => T73.filter(trouve).sort((a, b) => rectPage(trouve(a)).t - rectPage(trouve(b)).t).map(s => T73.indexOf(s)).join("");
+  const tire73 = (s, dy, plus) => { choisit(trouve(s)); win.scrollTo({ top: Math.max(0, rectPage(trouve(s)).t - 300), behavior: "instant" }); const r = trouve(s).getBoundingClientRect(), x = r.left + 30, y = r.top + 14, e = doc.elementFromPoint(x, y); souris("mousedown", x, y, e, plus); souris("mousemove", x, y + dy / 2, e, plus); souris("mousemove", x, y + dy, e, plus); souris("mouseup", x, y + dy, e, plus); };
+  try {
+    win.scrollTo({ top: 1e6, behavior: "instant" }); for (let i = 0; i < 3; i++) { NOUVEAUX.section(); T73.push(sel); ecrire("g.h", 300); rendu(); valide(); }
+    verifie(colle73() && rang73() === "012", "trois sections posées, collées (" + rang73() + ")");
+    tire73(T73[0], 380); verifie(colle73() && rang73() === "102", "une section glissée se range après sa voisine (" + rang73() + ")");
+    tire73(T73[2], -70, { metaKey: true }); verifie(!colle73() && decalage(trouve(T73[2])) === -70 && !!panneau.querySelector('[data-act="recolle"]'), "⌘ : elle se pose par-dessus, le volet propose « Recoller »");
+    { const r = rang73(), y = geoDe(T73[1]).y; choisit(trouve(T73[1])); passeSurvol(true); tire73(T73[1], 380); passeSurvol(false); verifie(rang73() === r && geoDe(T73[1]).y === y, "en mode Survol, glisser ne range pas la section"); }
+    choisit(trouve(T73[0])); supprimer(); verifie(colle73() && rang73() === "12", "la voisine supprimée, les deux autres se touchent (" + rang73() + ")");
+  } finally { choisit(null); while (pile.length > n73) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P73, "sections : tout annulé, la page est comme avant");
 }
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
