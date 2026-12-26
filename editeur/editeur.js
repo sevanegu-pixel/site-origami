@@ -1286,7 +1286,7 @@ function plan(quoi) {                 // avant · arriere · devant (d'un cran) 
   cibles().forEach(s => {
     const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
     if (/^de/.test(quoi) && ajoutDe(s) && !FIXES[g.fixe]) {      // d'un cran : derrière (ou devant) un objet de plus, pas un niveau de plus, qui ne changerait souvent rien à voir
-      const n = cran(e, quoi === "devant" ? 1 : -1); if (n === null) { bout = quoi; return; }
+      const n = cran(e, quoi === "devant" ? 1 : -1); if (n === null && secDe(selecteur(sectionDe(e)))) { bout = quoi; return; }      // parmi le contenu du site, le niveau continue : c'est lui qui passe derrière ou devant ce contenu
       if (n) return;
     }
     const autres = [...e.parentElement.children].filter(x => x !== e).map(niveauDe);

@@ -1620,6 +1620,7 @@ range();
     const ordre76 = () => { peintCalques(); return lignes.map(selecteur).filter(s => s === V || s === R).map(s => s === V ? "séparateur" : "rectangle").join(" > "); };
     verifie(ordre76() === "rectangle > séparateur", "calques : le rectangle ajouté est au-dessus (" + ordre76() + ")");
     choisit(trouve(R)); plan("derriere"); verifie(ordre76() === "séparateur > rectangle", "un seul cran le passe derrière le séparateur, et les calques suivent (" + ordre76() + ")");
+    { const z = geoDe(R).z; plan("derriere"); verifie(geoDe(R).z === z, "derrière tout ce qu'il touche, un cran de plus ne change rien (" + z + ", " + geoDe(R).z + ")"); }
     choisit(null); peint(); trouve(V).scrollIntoView({ block: "center", behavior: "instant" }); const r = trouve(V).getBoundingClientRect(), x = r.left + r.width / 2, e = [0.15, 0.85].map(k => doc.elementFromPoint(x, r.top + r.height * k)).map(q => q && q.closest("mep-a")).map(q => q && selecteur(q));
     verifie(e.includes(V), "sous la souris, le tracé du séparateur est devant le rectangle");
     deplaceCalque(trouve(R), trouve(V), true); verifie(ordre76() === "rectangle > séparateur", "glissé au-dessus dans la liste, il y reste (" + ordre76() + ")");
