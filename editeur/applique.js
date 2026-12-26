@@ -50,6 +50,8 @@ function mepApplique(doc, out, sauf) {
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
   doc.__mepTab = out.tab || null; doc.__mepTabVu = "";
   mepCale(doc);
+  mepFixes(doc, out.fixes);
+  doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
   if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus, animations… (vivant.js, présent seulement si la page en a)
@@ -60,6 +62,63 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Les images de fond qui restent en place quand la page défile (voir fondFixe, moteur.js) : un calque <mep-b> derrière le contenu de l'objet, qui fait
+   fenêtre sur une image tenue à l'écran. liste : [{ s, n : une valeur par couche, 1 : tenue à l'écran, 0 : dans l'objet }].
+   Dans un objet déplacé, tourné ou filtré, « position:fixed » se compte sur lui et non sur l'écran : l'image y est remise en place à chaque défilement. */
+function mepFixes(doc, liste) {
+  var win = doc.defaultView, F = doc.__mepB || (doc.__mepB = { l: [] }), garde = [];
+  (liste || []).forEach(function (x) {
+    var e = null; try { e = doc.querySelector(x.s); } catch (err) {}
+    if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN)$/.test(e.tagName) || e.closest("mep-f")) return;
+    var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = x.n.join("");
+    if (!b) { b = doc.createElement("mep-b"); b.setAttribute("aria-hidden", "true"); }
+    if (e.tagName === "MEP-S") { if (b !== e.firstElementChild) e.insertBefore(b, e.firstElementChild); }      // sous les objets de la section, qui sont au même plan ou plus haut
+    else if (b !== e.lastElementChild) e.appendChild(b);      // ailleurs, le dernier : le rang des autres ne change pas
+    if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); }
+    if (!e.hasAttribute("data-mepb")) e.setAttribute("data-mepb", "");
+    if (win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
+    garde.push(b);
+  });
+  F.l.forEach(function (b) {
+    if (garde.indexOf(b) >= 0) return;
+    var e = b.parentNode; if (!e) return;
+    if (b.__rel) e.style.position = "";
+    e.removeAttribute("data-mepb"); b.remove();
+  });
+  F.l = garde;
+  var regarde = function () {             // ce qui l'entoure retient-il l'image ? et les coins arrondis de l'objet
+    F.l.forEach(function (b) {
+      var p, c, tenu = false;
+      for (p = b.parentElement; p && p !== doc.documentElement && !tenu; p = p.parentElement) {
+        c = win.getComputedStyle(p);
+        tenu = [c.transform, c.translate, c.rotate, c.scale, c.filter, c.perspective, c.backdropFilter || c.webkitBackdropFilter].some(function (v) { return v && v !== "none"; }) || /transform|translate|rotate|scale|filter|perspective/.test(c.willChange) || /paint|layout|strict|content/.test(c.contain);
+      }
+      c = win.getComputedStyle(b.parentElement); b.style.clipPath = parseFloat(c.borderTopLeftRadius) || parseFloat(c.borderTopRightRadius) || parseFloat(c.borderBottomLeftRadius) || parseFloat(c.borderBottomRightRadius) ? "inset(0 round " + c.borderRadius + ")" : "";
+      b.classList.toggle("suit", tenu);
+      if (!tenu) [].forEach.call(b.children, function (i) { i.style.transform = i.style.width = i.style.height = ""; });
+    });
+    suit();
+  };
+  var suit = function () {
+    F.l.forEach(function (b) {
+      if (!b.classList.contains("suit") || !b.offsetWidth) return;
+      var r = b.getBoundingClientRect(), kx = r.width / b.offsetWidth || 1, ky = r.height / b.offsetHeight || 1, z = parseFloat(win.getComputedStyle(b).zoom) || 1;
+      [].forEach.call(b.children, function (i) {
+        if (i.className !== "f") return;
+        i.style.width = doc.documentElement.clientWidth / kx + "px"; i.style.height = win.innerHeight / ky + "px";
+        i.style.transform = "translate(" + -r.left / kx + "px," + -r.top / ky + "px)";
+      });
+    });
+  };
+  F.regarde = regarde; F.suit = suit;
+  if (F.l.length && !F.ecoute) {
+    F.ecoute = 1;
+    win.addEventListener("scroll", function () { F.suit(); }, { passive: true, capture: true });      // tout de suite : le navigateur n'annonce qu'un défilement par image, et attendre la suivante laisserait l'image en retard
+    ["resize", "load"].forEach(function (n) { win.addEventListener(n, function () { F.regarde(); }); });
+    if (win.ResizeObserver) new win.ResizeObserver(function () { F.regarde(); }).observe(doc.body);
+  }
+  if (F.l.length) regarde();
 }
 /* Garnit un ajout de son nouveau contenu. Refaites à chaque cran d'un curseur, les images d'une mosaïque attendraient leur tour d'être chargées,
    et elle se fermerait pour se rouvrir ; un cadre (YouTube, une carte) repartirait de zéro. Donc, quand seule l'allure change (« style »), elle
@@ -150,7 +209,7 @@ function mepCroix(doc, boite, fen) {   // la croix qui ferme la fenêtre, dans l
    d'origine de chaque élément du gabarit, ou "s:<id>" pour une section ajoutée] }.
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
    leur ordre et les sections ajoutées vont à la fin. Les sections communes vont tout en haut ou tout en bas. */
-function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F"; }); }
+function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
   var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S"; });
   enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
@@ -459,6 +518,7 @@ function mepCale(doc) {
     if ((n.__mepL || "") !== l) { if (l) n.style.setProperty("--mw-l", l); else n.style.removeProperty("--mw-l"); n.__mepL = l; }
     if (n.style.visibility !== "visible") n.style.visibility = "visible";
   });
+  if (doc.__mepB && doc.__mepB.suit) doc.__mepB.suit();      // les images tenues à l'écran, dans ce qui vient de bouger
 }
 if (typeof window !== "undefined" && document.getElementById("mep-data") && !/[?&]edition/.test(location.search)) {
   (function () {

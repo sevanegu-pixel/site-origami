@@ -321,7 +321,7 @@ function htmlSeparateur(d, c) {
   const bas = d.bord === "b", f = v => +v.toFixed(2), fond = c.deg && c.deg.c1 && c.deg.c2 ? "" : `;background-color:${esc(propreCss(d.couleur || "#9781ff"))}`;
   return couchesSep(d).map(k => `<mep-i style="display:block;position:absolute;inset:0;pointer-events:none;clip-path:polygon(0 ${bas ? 100 : 0}%,${k.pts.map(p => `${f(p[0] * 100)}% ${f(bas ? 100 - p[1] * 100 : p[1] * 100)}%`).join(",")},100% ${bas ? 100 : 0}%)${k.op < 1 ? `;opacity:${f(k.op)}` : ""}${fond}"></mep-i>`).join("") + svg(Object.assign({}, d, { couleur: "transparent" }));
 }
-const FOND_SEP = /^(deg|tex|bgi|bgs|bgsv|bgx|bgy|bgr|bga|voile)$/, aFondSep = c => !!c && !!((c.deg && c.deg.c1 && c.deg.c2) || c.bgi || listeTextures(c).length);
+const FOND_SEP = /^(deg|tex|bgi|bgs|bgsv|bgx|bgy|bgz|bgn|bgr|bga|voile)$/, aFondSep = c => !!c && !!((c.deg && c.deg.c1 && c.deg.c2) || c.bgi || listeTextures(c).length);
 const separeFond = c => { const f = {}, r = {}; for (const k in c || {}) (FOND_SEP.test(k) ? f : r)[k] = c[k]; return [f, r]; };      // le fond d'un séparateur va à ses couches, le reste à sa boîte
 
 /* ---------- des réglages au CSS ---------- */
@@ -478,6 +478,27 @@ function nbCouches(v) {               // combien d'images une valeur de backgrou
   let n = 1, p = 0; for (const ch of String(v)) { if (ch === "(") p++; else if (ch === ")") p--; else if (ch === "," && !p) n++; } return n;
 }
 const flouTexture = c => { const x = listeTextures(c).find(y => y.t === "flou" && !y.cache); return x ? valTex(x, "f") : 0; };
+/* Le zoom d'une image de fond (c.bgz, en %). CSS ne sait pas agrandir « cover » : on écrit la largeur que l'image aurait, fois le zoom. Il y faut ses dimensions
+   (c.bgn = { s: l'image mesurée, w, h }, notées par mesureFonds, panneau.js) et la hauteur du cadre : l'écran pour une image qui reste en place, sinon --mw-h, posée par vivant.js. */
+const zoomDeFond = c => c && c.bgi && c.bgs !== "taille" && c.bgz > 0 && +c.bgz !== 100 && c.bgn && c.bgn.s === c.bgi && c.bgn.w > 0 && c.bgn.h > 0 ? +(c.bgz / 100).toFixed(4) : 0;
+const suitCadre = c => !!zoomDeFond(c) && c.bgs !== "auto" && !c.bga;      // la hauteur du cadre compte dans la taille de l'image
+function tailleZoomee(c) {
+  const z = zoomDeFond(c); if (!z) return "";
+  if (c.bgs === "auto") return `${+(c.bgn.w * z).toFixed(1)}px auto`;
+  return `calc(${c.bgs === "contain" ? "min" : "max"}(100%,${c.bga === "calque" ? "100vh/var(--mep-z,1)" : c.bga ? "100vh" : "var(--mw-h,0px)"}*${+(c.bgn.w / c.bgn.h).toFixed(5)})*${z}) auto`;
+}
+/* Une image de fond qui reste en place (c.bga = "fixed"). « background-attachment:fixed » ne suffit pas : l'appli Mac et l'iPhone la font défiler comme les autres,
+   et un objet déplacé, tourné ou filtré la perd partout. Elle va donc dans un calque <mep-b>, posé derrière le contenu par mepFixes (applique.js), qui fait
+   fenêtre sur une image tenue à l'écran ; l'objet porte alors « data-mepb » et ne garde que sa couleur et son dégradé. Sans ce calque (sans
+   JavaScript, un fond de page, un texte), la propriété CSS reste. Les textures, par-dessus l'image, y vont aussi, chacune avec son mélange. */
+const fondFixe = (s, c) => !!(c && c.bgi && c.bga === "fixed" && !c.bgtexte && !passageFond(c) && !/^(body|html)$/.test(s));
+function cssFondFixe(s, c, ouverte) {      // ouverte : une section ajoutée, qui n'enferme pas ses objets (plansBas) : le calque y est le premier au plan 0, sous eux, sans l'isoler
+  const tex = couchesTextures(c).reverse(), nu = declFond(Object.assign({}, c, { bgi: null, tex: null })), t = x => x.a === "fixed" ? 1 : 0, o = Object.assign({}, c, { deg: null, bg: null, tex: null, bga: "calque" });
+  return { n: [1].concat(tex.map(t)), css: `${s}[data-mepb]{${ouverte ? "" : "isolation:isolate!important;"}${nu.includes("background-image") ? "" : "background-image:none" + I}${nu}}${ouverte ? `${s}>mep-b{z-index:0!important}` : ""}${s}>mep-b>i:nth-child(1){${declFond(o)}}`
+    + tex.map((x, i) => `${s}>mep-b>i:nth-child(${i + 2}){background:${x.i} ${x.p}/${x.s} ${x.r}!important;mix-blend-mode:${x.m}}`).join("") };
+}
+const CSS_FIXE = "mep-b{display:block!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;z-index:-9999;pointer-events:none!important;clip-path:inset(0)}"
+  + "mep-b>i{display:block;position:absolute;inset:0}mep-b>i.f{position:fixed;inset:0 auto auto 0;width:100%;height:calc(100vh/var(--mep-z,1))}mep-b.suit>i.f{position:absolute;transform-origin:0 0}";
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };
@@ -485,8 +506,8 @@ function declFond(c) {
   if (passe === "voile") { avant = `${varFond("v")}:transparent` + I; couche(`linear-gradient(var(${varFond("v")}),var(${varFond("v")}))`, "auto", "0 0", "repeat", "scroll"); }
   if (c.bgi) {
     if (c.voile) couche(`linear-gradient(${c.voile},${c.voile})`, "auto", "0 0", "repeat", "scroll");
-    const t = c.bgs === "taille" ? `${c.bgsv == null ? 100 : c.bgsv}% auto` : c.bgs || "cover";
-    couche(`url("${String(c.bgi).replace(/["\\\n]/g, "")}")`, t, `${c.bgx == null ? 50 : c.bgx}% ${c.bgy == null ? 50 : c.bgy}%`, c.bgr || "no-repeat", c.bga || "scroll");
+    const t = tailleZoomee(c) || (c.bgs === "taille" ? `${c.bgsv == null ? 100 : c.bgsv}% auto` : c.bgs || "cover");
+    couche(`url("${String(c.bgi).replace(/["\\\n]/g, "")}")`, t, `${c.bgx == null ? 50 : c.bgx}% ${c.bgy == null ? 50 : c.bgy}%`, c.bgr || "no-repeat", c.bga === "fixed" ? "fixed" : "scroll");
   }
   const deg = !!(c.deg && c.deg.c1 && c.deg.c2);
   if (deg) {
@@ -966,7 +987,7 @@ function compile(el, aj, ord, sec) {
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
-      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
+      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = it.svpar && it.svpar !== s && rsep.sv ? sansSv(rsep) : rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
     if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep); commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
     const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
@@ -1016,6 +1037,10 @@ function compile(el, aj, ord, sec) {
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
+    if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
+      const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
+      commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");
+    }
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
@@ -1051,9 +1076,10 @@ function compile(el, aj, ord, sec) {
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
-  out.css = (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
+  out.css = (out.fixes ? CSS_FIXE : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   const nat = natures(el); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
+  const cadres = Object.keys(el).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
   if (anim.length) out.anim = anim;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
