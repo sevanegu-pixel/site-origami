@@ -376,7 +376,7 @@ function angleDe(v) {
 function repere(el) {                 // centre, taille, angle et échelle d'un élément, dans la scène
   const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
   const cs = win.getComputedStyle(el), m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null;
-  const B = enBoite(el) ? tourBoites(el) : null;      // dans une boîte tournée ou agrandie : il l'est avec elle (boites.js)
+  const B = portee(el) ? tourBoites(el) : null;      // dans une boîte ou une section penchée ou agrandie : il l'est avec elle (boites.js)
   const ang = (B ? B.a : 0) + (B ? B.sens : 1) * ((m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate)), ech = (B ? B.k : 1) * (m ? Math.hypot(m.a, m.b) : 1) * Math.abs(parseFloat(cs.scale) || 1) * zoomDe(el);
   let w = el.offsetWidth, h = el.offsetHeight;
   if (w == null || (!w && !h)) { w = r.width / ech; h = r.height / ech; }
@@ -604,7 +604,7 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
 };
 function tourne(ev, el, p) {
   const pris = sel;
-  const g = svRegle(sel) ? geoSurvol(sel) : geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx), sens = enBoite(el) ? tourBoites(el).sens : 1;
+  const g = svRegle(sel) ? geoSurvol(sel) : geo(true), s = scene.getBoundingClientRect(), r0 = g.rot || 0, a0 = Math.atan2(ev.clientY - s.top - p.cy, ev.clientX - s.left - p.cx), sens = portee(el) ? tourBoites(el).sens : 1;
   geste(ev, (dx, dy, e) => {
     let a = r0 + sens * (Math.atan2(e.clientY - s.top - p.cy, e.clientX - s.left - p.cx) - a0) * 180 / Math.PI;
     a = ((a + 540) % 360) - 180;

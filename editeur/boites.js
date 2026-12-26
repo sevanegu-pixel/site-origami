@@ -28,17 +28,21 @@ const nettoieBoites = () => { let n = 0; for (let l; (l = P.aj.filter(a => estAj
 /* ---------- mesurer dans une boîte qui tourne ---------- */
 const fois = (M, N) => [M[0] * N[0] + M[2] * N[1], M[1] * N[0] + M[3] * N[1], M[0] * N[2] + M[2] * N[3], M[1] * N[2] + M[3] * N[3]];
 function matDe(e) {                   // ce qu'un objet fait à ce qu'il contient : rotation, échelle, miroir, inclinaison
-  const cs = win.getComputedStyle(e), m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null, a = angleDe(cs.rotate), sc = cs.scale && cs.scale !== "none" ? cs.scale.split(" ").map(parseFloat) : [1];
+  const cs = win.getComputedStyle(e); if (cs.transform === "none" && cs.rotate === "none" && cs.scale === "none") return [1, 0, 0, 1];
+  const m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : null, a = angleDe(cs.rotate), sc = cs.scale && cs.scale !== "none" ? cs.scale.split(" ").map(parseFloat) : [1];
   return fois([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)], fois([sc[0], 0, 0, sc[1] == null ? sc[0] : sc[1]], m ? [m.a, m.b, m.c, m.d] : [1, 0, 0, 1]));
 }
 const enBoite = e => e.tagName === "MEP-A" && e.parentElement.tagName === "MEP-A";
-function matBoites(e) {               // toutes les boîtes qui contiennent cet élément, ensemble
-  let M = [1, 0, 0, 1]; for (let p = e.parentElement; p && p.tagName === "MEP-A"; p = p.parentElement) M = fois(matDe(p), M);
+function matBoites(e) {               // tout ce qui porte un objet ajouté, ensemble : ses boîtes, et sa section quand elle est penchée ou agrandie
+  let M = [1, 0, 0, 1]; if (e.tagName !== "MEP-A") return M;
+  for (let p = e.parentElement; p && p !== doc.body && p.nodeType === 1; p = p.parentElement) M = fois(matDe(p), M);
   return M;
 }
+const portee = e => enBoite(e) || (e.tagName === "MEP-A" && matBoites(e).some((v, i) => Math.abs(v - (i % 3 ? 0 : 1)) > 1e-4));      // faut-il en tenir compte ?
+const vaMat = (M, x, y) => [M[0] * x + M[2] * y, M[1] * x + M[3] * y];
 const defaitMat = (M, x, y) => { const D = M[0] * M[3] - M[1] * M[2] || 1; return [(M[3] * x - M[2] * y) / D, (M[0] * y - M[1] * x) / D]; };
-const versPlace = (e, dx, dy) => { const z = zoomDe(e); return enBoite(e) ? defaitMat(matBoites(e), dx / z, dy / z) : [dx / z, dy / z]; };      // un déplacement vu dans la page, compté comme la place de l'objet (g.x, g.y)
-function tourBoites(e) {              // de combien les boîtes qui contiennent cet élément le tournent (a, en radians) et l'agrandissent (k) ; sens : -1 quand l'une d'elles le montre en miroir
+const versPlace = (e, dx, dy) => { const z = zoomDe(e); return portee(e) ? defaitMat(matBoites(e), dx / z, dy / z) : [dx / z, dy / z]; };      // un déplacement vu dans la page, compté comme la place de l'objet (g.x, g.y)
+function tourBoites(e) {              // de combien ce qui porte cet objet le tourne (a, en radians) et l'agrandissent (k) ; sens : -1 quand il est vu en miroir
   const M = matBoites(e), sens = M[0] * M[3] - M[1] * M[2] < 0 ? -1 : 1; let a = Math.atan2(M[1], M[0]);
   if (sens < 0 && Math.abs(a) > Math.PI / 2) a += a > 0 ? -Math.PI : Math.PI;
   return { a, k: Math.hypot(M[0], M[1]) || 1, sens };
@@ -75,6 +79,10 @@ function metDans(s, B) {              // les réglages seulement : s passe dans 
   chaqueGeo(it, (g, q) => { delete g.ancre; if (a.libre) g.ancre = (ir[q] || ir.d || {}).ancre || a.dans; if (B) { delete g.fixe; delete g.apres; } });      // épinglé à l'écran, il ne serait pas dans la boîte
   delete it.zl; P.aj.splice(P.aj.indexOf(a), 1); P.aj.push(a);      // le dernier arrivé est devant, dans la page comme dans le fichier
   suitPartage(s);
+}
+function cadreDroit(e) {              // le cadre droit qui entoure un objet, compté dans ce qui le porte : dans une section penchée, il penche avec elle
+  const z = zoomDe(e), r = rectPage(e), [x, y] = defaitMat(matBoites(e), (r.l + r.r) / 2 / z, (r.t + r.b) / 2 / z), M = matDe(e), w = e.offsetWidth, h = e.offsetHeight;
+  const L = (Math.abs(M[0]) * w + Math.abs(M[2]) * h) / 2, H = (Math.abs(M[1]) * w + Math.abs(M[3]) * h) / 2; return { l: x - L, r: x + L, t: y - H, b: y + H };
 }
 function photo(s) {                   // où est un objet dans la page, et comment les boîtes qui le portent le tournent
   const e = trouve(s), r = rectPage(e), M = matBoites(e);
@@ -240,15 +248,15 @@ function encadre() {                  // « Mettre dans une boîte » : une boî
   if (!ss.length) { dit("Une boîte se met autour d'objets ajoutés. Un objet du site : le dupliquer (⌘D), puis mettre la copie dans une boîte.", 7000); return; }
   finTexte();
   const a0 = ajoutDe(ss[0]), id = nouvelId(), a = { id, dans: a0.dans, type: "boite", data: {} }, B = cleAjout(a), it = { d: {}, m: {}, c: {}, nom: "Boîte" }, qs = APPAREILS.filter(q => q !== "t" || ss.some(s => P.el[s].t)), M = {};
-  qs.forEach(q => surAppareil(q, () => { const p = {}; ss.forEach(s => { p[s] = photo(s); }); M[q] = { p, u: union(ss.filter(s => p[s].vu).map(s => p[s].r)), z: Math.max(...niveauxDe(ss)) }; }));
+  qs.forEach(q => surAppareil(q, () => { const p = {}; ss.forEach(s => { p[s] = photo(s); }); M[q] = { p, u: union(ss.filter(s => p[s].vu).map(s => cadreDroit(trouve(s)))), z: Math.max(...niveauxDe(ss)) }; }));
   if (a0.libre) a.libre = true;
   qs.forEach(q => { it[q] = { w: 300, h: 200, acc: "c", x: -150, y: 20, z: M[q].z }; if (a.libre) it[q].ancre = ((P.el[ss[0]][q] || {}).ancre) || a.dans; });
   P.aj.push(a); P.el[B] = it; suitPartage(B);
-  ss.forEach(s => metDans(s, B));
+  ss.forEach(s => metDans(s, B)); rendu();
   qs.forEach(q => surAppareil(q, () => {
     const u = M[q].u, g = geoDe(B, true), z = zoomDe(trouve(B)), L = largePage();
     if (!u) g.hide = true;              // rien de tout cela ne se voit sur cet appareil
-    else { const mg = Math.max(0, Math.min(q === "m" ? 12 : 20, (L - u.r + u.l) / 2)); g.w = Math.round((u.r - u.l + 2 * mg) / z); g.h = Math.round((u.b - u.t + 2 * mg) / z); rattrape(B, g, [(u.l + u.r) / 2 - win.scrollX, (u.t + u.b) / 2 - win.scrollY]); rendu(); }
+    else { const mg = Math.max(0, Math.min(q === "m" ? 12 : 20, (L / z - u.r + u.l) / 2)); g.w = Math.round(u.r - u.l + 2 * mg); g.h = Math.round(u.b - u.t + 2 * mg); const [x, y] = vaMat(matBoites(trouve(B)), (u.l + u.r) / 2, (u.t + u.b) / 2); rattrape(B, g, [x * z - win.scrollX, y * z - win.scrollY]); rendu(); }
     ss.forEach(s => { if (M[q].p[s].vu) remet(s, M[q].p[s]); else { const o = geoDe(s, true), c = o.hide; if (u) { delete o.hide; loge(s, [0.5, 0.5]); } if (c) o.hide = true; } });
     if (u && accroches([B].concat(ss))) rendu();
   }));

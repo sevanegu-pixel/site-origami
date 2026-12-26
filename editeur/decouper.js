@@ -148,7 +148,7 @@ function vueForme(e) {                // d'un point de la forme (0 à 100) à la
   let m = new DOMMatrix(); if (cs.rotate && cs.rotate !== "none") m = m.rotate(angleDe(cs.rotate) * 180 / Math.PI);
   if (cs.scale && cs.scale !== "none") { const s = cs.scale.split(" ").map(Number); m = m.scale(s[0], s[1] == null ? s[0] : s[1]); }
   if (cs.transform && cs.transform !== "none") m = m.multiply(new DOMMatrix(cs.transform));
-  const k = loupe ? 1 / loupe : 1, M = [m.a, m.b, m.c, m.d], [a, b, c, d] = (enBoite(e) ? fois(matBoites(e), M) : M).map(v => v * k).map(v => v * zoom * zoomDe(e)), D = a * d - b * c || 1, p = loupe ? repere(e) : null, o = p ? { x: p.cx, y: p.cy } : versScene(r.left + r.width / 2 + win.scrollX, r.top + r.height / 2 + win.scrollY);      // une image grossie dans son cadre : son cadre
+  const k = loupe ? 1 / loupe : 1, M = [m.a, m.b, m.c, m.d], [a, b, c, d] = (portee(e) ? fois(matBoites(e), M) : M).map(v => v * k).map(v => v * zoom * zoomDe(e)), D = a * d - b * c || 1, p = loupe ? repere(e) : null, o = p ? { x: p.cx, y: p.cy } : versScene(r.left + r.width / 2 + win.scrollX, r.top + r.height / 2 + win.scrollY);      // une image grossie dans son cadre : son cadre
   return { w, h, cx: o.x, cy: o.y, m: [a, b, c, d], droit: Math.abs(b) < 1e-4 && Math.abs(c) < 1e-4, ux: Math.hypot(a, b) * w / 100 || 1, uy: Math.hypot(c, d) * h / 100 || 1,
     vers: q => { const x = (q[0] - 50) / 100 * w, y = (q[1] - 50) / 100 * h; return [o.x + a * x + c * y, o.y + b * x + d * y]; },
     depuis: (X, Y) => { const u = X - o.x, v = Y - o.y; return [(d * u - c * v) / D / w * 100 + 50, (a * v - b * u) / D / h * 100 + 50]; } };

@@ -87,9 +87,9 @@ function peintCalques() {
     const s = cleAjout(a), n = trouve(s), anc = trouve(geoVu(s).ancre || a.dans), z = !anc ? doc.body : anc.tagName === "MEP-A" ? anc : sectionDe(anc);      // une boîte tient ses objets sous elle
     if (n) { if (!ajoutsPar.has(z)) ajoutsPar.set(z, []); ajoutsPar.get(z).push(n); }
   });
-  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.join("|"), autour = new Set();
+  const choisis = new Set(sels.map(trouve).filter(Boolean)), choix = sels.map(s => s + (boiteDe(s) || "")).join("|"), autour = new Set();
   choisis.forEach(e => cheminCalque(e).forEach(p => autour.add(p)));
-  if (choix !== dernierChoix) {       // la sélection a changé : on ouvre le chemin jusqu'à elle
+  if (choix !== dernierChoix) {       // la sélection a changé, ou elle est entrée dans une boîte : on ouvre le chemin jusqu'à elle
     dernierChoix = choix;
     if (!OPT.repli) autour.forEach(p => plis.set(p, true));      // sans le repli automatique : ce que la sélection ouvre reste ouvert
     else if (autour.size || [...choisis].some(e => tetes().includes(e))) {      // rien de choisi, toute la page, ou une enveloppe qui n'a pas de ligne (<main>) : la liste reste comme elle est
