@@ -1574,6 +1574,20 @@ range();
   } finally { prendOutil("edit"); choisit(null); while (pile.length > n72) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P72, "« Pousser » : tout annulé, la page est comme avant");
 }
+// 73. Les sections ajoutées : glissée, une section se range parmi les autres ; ⌘ la décale ; une voisine supprimée, elles se recollent.
+{
+  choisit(null); const P73 = JSON.stringify(P), n73 = pile.length, T73 = [];
+  const la73 = () => T73.map(s => trouve(s)).filter(Boolean).map(rectPage).sort((a, b) => a.t - b.t), colle73 = () => la73().every((r, i, l) => !i || Math.abs(r.t - l[i - 1].b) < 2), rang73 = () => T73.filter(trouve).sort((a, b) => rectPage(trouve(a)).t - rectPage(trouve(b)).t).map(s => T73.indexOf(s)).join("");
+  const tire73 = (s, dy, plus) => { choisit(trouve(s)); win.scrollTo({ top: Math.max(0, rectPage(trouve(s)).t - 300), behavior: "instant" }); const r = trouve(s).getBoundingClientRect(), x = r.left + 30, y = r.top + 14, e = doc.elementFromPoint(x, y); souris("mousedown", x, y, e, plus); souris("mousemove", x, y + dy / 2, e, plus); souris("mousemove", x, y + dy, e, plus); souris("mouseup", x, y + dy, e, plus); };
+  try {
+    win.scrollTo({ top: 1e6, behavior: "instant" }); for (let i = 0; i < 3; i++) { NOUVEAUX.section(); T73.push(sel); ecrire("g.h", 300); rendu(); valide(); }
+    verifie(colle73() && rang73() === "012", "trois sections posées, collées (" + rang73() + ")");
+    tire73(T73[0], 380); verifie(colle73() && rang73() === "102", "une section glissée se range après sa voisine (" + rang73() + ")");
+    tire73(T73[2], -70, { metaKey: true }); verifie(!colle73() && decalage(trouve(T73[2])) === -70 && !!panneau.querySelector('[data-act="recolle"]'), "⌘ : elle se pose par-dessus, le volet propose « Recoller »");
+    choisit(trouve(T73[0])); supprimer(); verifie(colle73() && rang73() === "12", "la voisine supprimée, les deux autres se touchent (" + rang73() + ")");
+  } finally { choisit(null); while (pile.length > n73) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P73, "sections : tout annulé, la page est comme avant");
+}
 // 58. la barre d'outils : ses lettres, « Découper » (points, côté, courbe, forme de départ), « Main », « Texte » qui pose un texte et le reprend s'il reste tel quel
 {
   choisit(null); range(); const P58 = JSON.stringify(P), n58 = pile.length, dort58 = async n => { await new Promise(f => setTimeout(f, n)); calqueAJour(); };      // le contour se redessine à l'image suivante, et ce Mac peut en espacer deux de plus que l'attente

@@ -267,7 +267,7 @@ function peint() {
     panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>${voletTablette([])}
       <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
       <p><b>Outils</b> : la barre à gauche de la page. Libre pour placer, Pousser pour écarter tout ce qui est dessous, Texte pour écrire d'un clic, Découper pour dessiner une forme, Main pour promener la page. Tout en bas, les Options.</p>
-      <p><b>Déplacer</b> : glisser. Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
+      <p><b>Déplacer</b> : glisser. Une section choisie se range entre les autres (⌘ : elle se pose librement). Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
       <p><b>Règles et repères</b> : le bouton 📏, en haut, ou Maj+R. Un repère se tire d'une règle ; les objets s'y aimantent.</p>
       <p><b>Taille et rotation</b> : les 8 poignées blanches, la poignée ronde. Le coin d'un texte grossit le texte.</p>
       <p><b>Écrire</b> : double-clic sur un texte.</p>
@@ -298,6 +298,7 @@ function peint() {
   else if (S) h += groupe("section", "Section", `${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0), re: 1, aide: "Se règle aussi en tirant la poignée du bas de la section" })}
     ${num("Part de l'écran", "g.hv", { min: 10, max: 100, pas: 5, u: "%", aide: "Vide : la hauteur en pixels ci-dessus. 100 : la section prend toute la hauteur de l'écran du visiteur" })}
     ${actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant la section du dessus"], ["1", "▼ Descendre", "Passer après la section du dessous"]])}
+    ${g.y || g.x ? `<div class="rang"><label>Décalage</label><span class="petit">${[g.y ? Math.abs(g.y) + " px vers le " + (g.y < 0 ? "haut" : "bas") : "", g.x ? Math.abs(g.x) + " px sur le côté" : ""].filter(Boolean).join(", ")}</span>${bouton("recolle", "Recoller", ' title="La section revient toucher ses voisines"')}</div>` : ""}
     ${cocheAct("partout", it.partout, "Commune à toutes les pages (en-tête, pied de page)")}
     ${it.partout ? actes("Place", "placeSection", [["haut", "Tout en haut", "Avant le reste, sur chaque page"], ["bas", "Tout en bas", "Après le reste, sur chaque page"]]) : ""}
     ${coche("c.colle", "Reste en haut de l'écran quand la page défile")}
@@ -514,6 +515,7 @@ function branchePanneau() {
     corps: () => choisit(doc.body), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
     tabAuto: () => versAuto(sels), tabToutAuto: () => versAuto(reglesTablette()),
     parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
+    recolle: () => { recolle(trouve(sel)); chaqueGeo(P.el[sel], g => { delete g.x; }); if (P.el[sel] && vide(P.el[sel])) delete P.el[sel]; rendu(); valide(); peint(); },
     zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
     aligne: ev => aligne(ev.currentTarget.dataset.v), plan: ev => plan(ev.currentTarget.dataset.v), ordre: ev => ordre(+ev.currentTarget.dataset.v),
     repartit: ev => repartit(ev.currentTarget.dataset.v), meme: ev => memeTaille(ev.currentTarget.dataset.v),

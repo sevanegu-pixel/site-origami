@@ -387,7 +387,7 @@ body.regles #fen-barre:not(.bas){top:30px}
 @media (max-width:1169px){
   #barre{gap:4px;padding:0 6px}
   #barre>button{padding:5px 7px}
-  .pictos button{padding:4px 6px}
+  .pictos button{padding:4px}
   #version,#page{min-width:60px}
 }
 /* les gestes sur les cases de valeur (cases.js) : pendant un glissé, la souris dit qu'on monte ou qu'on descend, et rien ne se sélectionne */
