@@ -369,7 +369,7 @@ range();
 await fenetrePages();
 {
   const R = window.ATELIER_FENETRE.ouverte("pages"), n = R.querySelectorAll(".pgs-liste .pgs-l").length;
-  verifie(R === racinePages && !dlg.hasAttribute("open") && n >= 10 && R.querySelector("[data-police]").options.length > 40, "la fenêtre « Pages », qu'on garde de côté, liste les pages du site et les polices à ajouter (" + n + " lignes)");
+  verifie(R === racinePages && !dlg.hasAttribute("open") && n >= 10 && R.querySelector("[data-polices]"), "la fenêtre « Pages », qu'on garde de côté, liste les pages du site et ouvre les polices (" + n + " lignes)");
   R.querySelector("[data-neuve]").click();
 }
 { const n = dlg.querySelector("[data-nom]"); n.value = "Essai d'atelier"; n.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -1231,6 +1231,42 @@ range();
   } finally {
     xpOuvre.ferme(); [["mep-ateliers-doux", doux40], ["photocraft.preferences", prefs40]].forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
   }
+}
+// 50. les polices du logiciel : la fenêtre « Polices », une police donnée à un texte puis reprise, la lecture d'un fichier de police
+{
+  choisit(null); const P50 = JSON.stringify(P), n50 = pile.length, sales50 = [...sales].sort().join(), site50 = JSON.stringify(policesSite());
+  const Q50 = s => document.querySelector(".flot-corps.pol " + s), cherche50 = async t => { const c = Q50("[data-cherche]"); c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); await new Promise(f => setTimeout(f, 150)); };
+  try {
+    NOUVEAUX.titre(); await new Promise(f => setTimeout(f, 200)); panneau.querySelector('[data-act="polices"]').click(); await attends(() => Q50(".pol-l"), "la fenêtre « Polices »");
+    const l50 = document.querySelectorAll(".pol-l").length; await cherche50("caveat brush"); verifie(l50 > 880 && document.querySelectorAll(".pol-l").length === 1, "la fenêtre « Polices » liste les polices du logiciel (" + l50 + ") et les cherche");
+    Q50(".pol-l [data-donne]").click(); await attends(() => [...doc.fonts].some(f => /Caveat Brush/.test(f.family) && f.status === "loaded"), "la police dans la page");
+    verifie(/Caveat Brush/.test(win.getComputedStyle(trouve(sel)).fontFamily) && policesSite().some(p => p.n === "Caveat Brush"), "un clic la donne au texte choisi et l'ajoute au site");
+    await cherche50("bungee shade"); Q50(".pol-l [data-donne]").click(); await attends(() => [...doc.fonts].some(f => /Bungee Shade/.test(f.family) && f.status === "loaded"), "la police suivante");
+    verifie(!policesSite().some(p => p.n === "Caveat Brush"), "une police seulement essayée ne reste pas dans le site");
+    const b50 = await (await fetch("polices/lobster/latin-400.woff2")).arrayBuffer(); await new FontFace("mep-essai", b50.slice(0)).load(); const d50 = await Polices.lisPolice(b50, "MaTypo-BoldItalic.woff2");
+    verifie(d50.n === "Ma Typo" && d50.w === "700" && d50.i === 1, "un fichier de police se lit : nom, graisse, italique");
+    bilan.logiciel = l50 + " polices";
+  } finally {
+    ATELIER_FENETRE.ferme("polices"); choisit(null); while (pile.length > n50) recule(pile, avenir); choisit(null);
+    policeSite(l => { l.length = 0; JSON.parse(site50).forEach(x => l.push(x)); }); peint();
+  }
+  verifie(JSON.stringify(P) === P50 && [...sales].sort().join() === sales50, "polices : tout annulé, la page est comme avant");
+}
+// 51. la fenêtre « Dégradé » : la direction et les couleurs à la souris, une quatrième couleur, « Annuler »
+{
+  choisit(null); const P51 = JSON.stringify(P), n51 = pile.length, D51 = s => document.querySelector(".flot-corps.deg " + s), fond51 = () => win.getComputedStyle(trouve(sel)).backgroundImage;
+  const geste51 = async (el, x0, y0, x1, y1) => { const e = (t, x, y, sur) => sur.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1 })); e("pointerdown", x0, y0, el); e("pointermove", (x0 + x1) / 2, (y0 + y1) / 2, document.body); await new Promise(f => setTimeout(f, 60)); e("pointermove", x1, y1, document.body); e("pointerup", x1, y1, document.body); await new Promise(f => setTimeout(f, 60)); };
+  try {
+    NOUVEAUX.rectangle(); await new Promise(f => setTimeout(f, 200)); panneau.querySelector('[data-act="degrade"]').click(); await attends(() => D51(".deg-vue"), "la fenêtre « Dégradé »");
+    const v51 = D51(".deg-vue").getBoundingClientRect(); await geste51(D51(".deg-vue"), v51.left + v51.width / 2, v51.bottom - 20, v51.right - 15, v51.top + v51.height / 2);
+    verifie(lire("c.deg.a") === 90 && /90deg/.test(fond51()), "dégradé : la direction se tire à la souris, la page suit (" + lire("c.deg.a") + "°)");
+    const q51 = D51(".deg-bande").getBoundingClientRect(), y51 = q51.top + 5; for (const k of [0.3, 0.7]) await geste51(D51(".deg-bande"), q51.left + q51.width * k, y51, q51.left + q51.width * k, y51);
+    const s51 = lire("c.deg").s; verifie(s51 && s51.length === 4 && fond51().match(/rgb/g).length === 4, "deux clics sur la bande : quatre couleurs");
+    const b51 = document.querySelectorAll(".deg-arrets b")[1], r51 = b51.getBoundingClientRect(); await geste51(b51, r51.left + 10, r51.top + 12, r51.left + 10, r51.top + 110);
+    verifie(!lire("c.deg").s && lire("c.deg.c3"), "une couleur tirée hors de la bande s'en va");
+    D51('[data-t="con"]').click(); verifie(/conic-gradient/.test(fond51()), "dégradé en éventail");
+  } finally { ATELIER_FENETRE.ferme("degrade"); choisit(null); while (pile.length > n51) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P51, "dégradé : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

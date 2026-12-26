@@ -124,6 +124,7 @@ def build_apercu(out):
         build_version(name)
         edit(os.path.join(out, name), lambda s, f: s.replace("<head>", "<head>" + NOINDEX, 1).replace("</body>", FORMS_JS + "</body>", 1) if f.endswith(".html") else s)
     copy_medias(out)
+    mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
     mep.copie_editeur(out, VERSIONS, PUBLIC)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
@@ -143,7 +144,7 @@ def build_public(out, base="/"):
     mep.retire_pages(out, PUBLIC)
 
     def fix(s, f):
-        for d in MEDIAS:
+        for d in MEDIAS + ("polices",):
             s = s.replace(f"../{d}/", f"{d}/")
         if f.endswith(".html"):
             s = s.replace("</body>", FORMS_JS + "</body>", 1)
@@ -160,6 +161,7 @@ def build_public(out, base="/"):
         with open(os.path.join(out, "robots.txt"), "w") as f:
             f.write("User-agent: *\nAllow: /\n")  # Google doit pouvoir lire le « noindex » des pages
     copy_medias(out)
+    mep.copie_polices(out, [out])
 
 
 if __name__ == "__main__":

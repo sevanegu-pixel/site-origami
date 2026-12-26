@@ -4,23 +4,11 @@
    La fiche d'une page est rangée dans son entrée de mise-en-page.json :
    pages["<version>/<page>"].page = { cree, de, nom, titre, desc, image, cache, retiree } (cree : "vide", "gabarit" ou "copie" (de : la page copiée),
    pour une page créée ici ; retiree : une page du gabarit supprimée ici, avec la place qu'elle avait dans le plan) ;
-   celle du site dans pages["<version>/*"].page = { polices: [{ n, q }], plan: [...] } (le plan : voir plus bas).
+   celle du site dans pages["<version>/*"].page = { polices: [{ n }] (voir polices.js), plan: [...] } (le plan : voir plus bas).
    mep.py écrit le fichier d'une page créée (cree_pages), ôte du vrai site ceux des pages retirées (retire_pages) et pose le titre, la description,
    l'image de partage et les polices (regle_page). Une page créée s'ouvre ici dans une page de départ (_vierge.html, _gabarit.html, ou la page
    qu'elle copie), fabriquée pour chaque version : elle se compose donc tout de suite, avant même que le site soit refabriqué. */
 "use strict";
-/* Les polices proposées : celles de Google Fonts, avec les graisses à demander (vérifiées une à une). */
-const POLICES = [["Abril Fatface", ""], ["Alfa Slab One", ""], ["Amatic SC", "wght@400;700"], ["Anton", ""], ["Archivo Black", ""], ["Bangers", ""], ["Barlow", "ital,wght@0,300;0,400;0,500;0,600;0,700;1,400"],
-  ["Barlow Condensed", "ital,wght@0,300;0,400;0,500;0,600;0,700;1,400"], ["Bebas Neue", ""], ["Bodoni Moda", "ital,wght@0,400..900;1,400..900"], ["Bungee", ""], ["Bungee Shade", ""], ["Cabin Sketch", "wght@400;700"],
-  ["Caveat", "wght@400..700"], ["Chelsea Market", ""], ["Cinzel", "wght@400..900"], ["Cormorant Garamond", "ital,wght@0,300..700;1,300..700"], ["Courier Prime", "ital,wght@0,400;0,700;1,400"], ["Dancing Script", "wght@400..700"],
-  ["DM Sans", "ital,wght@0,100..1000;1,100..1000"], ["DM Serif Display", "ital@0;1"], ["EB Garamond", "ital,wght@0,400..800;1,400..800"], ["Fraunces", "ital,wght@0,100..900;1,100..900"], ["Fredericka the Great", ""], ["Gloock", ""],
-  ["IBM Plex Mono", "ital,wght@0,400;0,600;1,400"], ["Indie Flower", ""], ["Inspiration", ""], ["Inter", "ital,wght@0,100..900;1,100..900"], ["Josefin Sans", "ital,wght@0,100..700;1,100..700"], ["Jost", "ital,wght@0,100..900;1,100..900"],
-  ["Libre Baskerville", "ital,wght@0,400;0,700;1,400"], ["Lobster", ""], ["Londrina Sketch", ""], ["Lora", "ital,wght@0,400..700;1,400..700"], ["Monoton", ""], ["Montserrat", "ital,wght@0,100..900;1,100..900"], ["Oswald", "wght@200..700"],
-  ["Pacifico", ""], ["Permanent Marker", ""], ["Playfair Display", "ital,wght@0,400..900;1,400..900"], ["Poppins", "ital,wght@0,300;0,400;0,500;0,600;0,700;1,400"], ["Raleway", "ital,wght@0,100..900;1,100..900"], ["Righteous", ""],
-  ["Rock Salt", ""], ["Rubik Mono One", ""], ["Rye", ""], ["Shadows Into Light", ""], ["Space Grotesk", "wght@300..700"], ["Space Mono", "ital,wght@0,400;0,700;1,400"], ["Special Elite", ""], ["Syne", "wght@400..800"],
-  ["Unbounded", "wght@200..900"], ["Work Sans", "ital,wght@0,100..900;1,100..900"]];
-const adressePolice = p => "https://fonts.googleapis.com/css2?family=" + p.n.replace(/[^A-Za-z0-9 ]/g, "").trim().replace(/ /g, "+") + (p.q ? ":" + p.q.replace(/[^a-z0-9,;@.]/g, "") : "") + "&display=swap";      // la même que dans mep.py
-
 const versionOuverte = () => site.versions.find(v => v.nom === version) || { pages: [], creees: [] };
 const fichePage = f => (store.pages[`${version}/${f}`] || {}).page || null;
 const estCreee = f => !!(fichePage(f) || {}).cree;
@@ -174,20 +162,6 @@ function adresseNeuve(nom, sauf) {    // l'adresse d'une page d'après son nom, 
   return f;
 }
 
-/* ---------- polices du site ---------- */
-const policesSite = () => ((store.pages[clePartout()] || {}).page || {}).polices || [];
-function posePolices() {              // les polices choisies arrivent dans la page ouverte (sur le site, c'est mep.py qui pose les mêmes feuilles)
-  if (!doc) return;
-  const voulues = policesSite().map(adressePolice), la = () => [].slice.call(doc.querySelectorAll("link[data-mep-police]"));
-  la().forEach(l => { if (!voulues.includes(l.getAttribute("href"))) l.remove(); });
-  voulues.forEach(u => {
-    if (la().some(l => l.getAttribute("href") === u)) return;
-    const l = doc.createElement("link"); l.rel = "stylesheet"; l.setAttribute("href", u); l.setAttribute("data-mep-police", "");
-    l.onload = () => { if (doc && doc.fonts && doc.fonts.ready) doc.fonts.ready.then(() => { if (!enTexte) peint(); }); };      // la liste « Police » du volet de droite les propose dès qu'elles sont là
-    doc.head.appendChild(l);
-  });
-}
-
 /* ---------- la fenêtre « Pages » ---------- */
 /* Une fenêtre de l'appli qu'on garde de côté (ATELIER_FENETRE, flottant.js) : le plan du site en arbre, dans l'ordre des menus. Une ligne se glisse
    par sa prise (vers la droite : elle devient une sous-page), se renomme d'un double-clic, s'ouvre d'un clic ; l'œil la sort des menus ; « ⋯ » donne
@@ -237,7 +211,7 @@ function peintPages() {
     <h4>Polices du site</h4>
     <p class="petit">En plus de celles de la version. Elles paraissent ensuite dans la liste « Police » du volet de droite, sur toutes les pages.</p>
     <div class="fil">${pol.map((p, i) => `<button data-sans="${i}" title="Retirer cette police du site">${esc(p.n)} ✕</button>`).join("") || `<span class="petit">Aucune police ajoutée pour l'instant.</span>`}</div>
-    <div class="rang"><label>Ajouter</label><div class="duo"><select data-police><option value="">Choisir une police…</option>${POLICES.filter(x => !pol.some(p => p.n === x[0])).map(x => `<option>${esc(x[0])}</option>`).join("")}</select></div></div>`;
+    <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>`;
   if (R.__html === html && R.firstChild) return;      // rien n'a changé : on ne repeint pas (un bouton remplacé entre l'appui et le relâchement de la souris perd son clic)
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
@@ -348,10 +322,6 @@ function glissePage(ev, L) {          // glisser une ligne par sa prise : sa pla
 function branchePages(R) {
   R.addEventListener("pointerdown", ev => { const p = ev.target.closest(".pgs-prise"); if (p && !ev.button) glissePage(ev, p.closest(".pgs-l")); });
   R.addEventListener("dblclick", ev => { const n = ev.target.closest(".pgs-liste .pgs-nom"); if (n && !jadis) { clearTimeout(clicNom); renommeLigne(n.closest(".pgs-l")); } });
-  R.addEventListener("change", ev => {
-    if (!ev.target.matches("[data-police]") || jadis) return;
-    const x = POLICES.find(y => y[0] === ev.target.value); if (x) policeSite(l => l.push(x[1] ? { n: x[0], q: x[1] } : { n: x[0] }));
-  });
   R.addEventListener("click", ev => {
     const b = ev.target.closest("button"), dansMenu = b && b.closest(".pgs-menu"), L = b && b.closest(".pgs-l,.pgs-menu");
     if (!b || !R.contains(b) || b.disabled) { fermeMenuPages(); return; }
@@ -363,6 +333,7 @@ function branchePages(R) {
     if (b.hasAttribute("data-neuve")) fenetreNouvelle();
     else if (b.hasAttribute("data-lien")) fenetreLien();
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
+    else if (b.hasAttribute("data-polices")) fenetrePolices();
     else if (b.hasAttribute("data-sans")) policeSite(l => l.splice(+b.dataset.sans, 1));
     else if (a === "erreur") { if (page !== ERREUR) ouvrePage(ERREUR); }
     else if (a === "regler-erreur") fenetreReglages(ERREUR);
@@ -376,9 +347,6 @@ function branchePages(R) {
       else agitPage(a, i, j);
     }
   });
-}
-function policeSite(fn) {             // ajoute ou retire une police du site
-  const k = clePartout(), p = ficheDe(k, true); p.polices = p.polices || []; fn(p.polices); nettoie(k); marque(k); posePolices(); peintPages();
 }
 function fenetreLien(i, j, titre) {   // un lien libre du menu (vers un autre site, un fichier, un endroit d'une page), ou un simple titre de sous-menu ; sans i : un nouveau
   const plan = planSite(), x = i != null ? entreePlan(plan, i, j) : null, t = x ? !x.href : !!titre;

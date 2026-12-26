@@ -150,7 +150,7 @@ function peintTextesTheme() {         // dans le catalogue « Ajouter » : un te
 }
 function policesAppli() {             // les polices de la page arrivent aussi dans l'appli : les aperçus (fenêtre « Thème », catalogue) sont écrits avec
   if (!doc) return;
-  doc.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis.com"]').forEach(l => {
+  doc.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis.com"],link[rel="stylesheet"][href*="/polices/"]:not([data-mep-police])').forEach(l => {
     if ([].some.call(document.querySelectorAll("link[data-police-page]"), x => x.href === l.href)) return;
     const n = document.createElement("link"); n.rel = "stylesheet"; n.href = l.href; n.setAttribute("data-police-page", ""); document.head.appendChild(n);
   });
@@ -190,7 +190,7 @@ function fenetreTheme(ouvert) {
     <h3>Styles de texte</h3>
     <div class="theme-textes">${textes.map(s => `<details class="ts" data-id="${s.id}"${ouvert === s.id ? " open" : ""}><summary><span class="apercu" style="font-family:${esc(sainePolice(s.font))};font-weight:${esc(s.gras)};font-style:${esc(s.ital)};text-transform:${esc(s.maj)};letter-spacing:${+s.ls || 0}px;color:${esc(hexCouleur(s.color) || "#ffffff")}">${esc(s.nom || s.id)}</span><small>${+s.fs} px · ${+s.fsm} px sur téléphone</small></summary>
       ${ligne("Nom", `<input type="text" data-s="nom" value="${esc(s.nom || "")}">`)}
-      ${ligne("Police", `<select data-s="font">${optsPolice(s)}</select>`)}
+      ${ligne("Police", `<select data-s="font">${optsPolice(s)}</select><button data-polices title="Toutes les polices, chacune écrite avec ses lettres">Toutes…</button>`)}
       ${ligne("Taille", `<input type="number" data-s="fs" data-n="1" min="6" max="300" value="${+s.fs}" title="Sur ordinateur"><span class="u">px</span><input type="number" data-s="fsm" data-n="1" min="6" max="200" value="${+s.fsm}" title="Sur téléphone"><span class="u">px tél.</span>`)}
       ${ligne("Graisse", `<select data-s="gras">${GRAISSES_TEXTE.map(x => `<option value="${x[0]}"${x[0] === String(s.gras) ? " selected" : ""}>${x[1]}</option>`).join("")}</select>`)}
       ${ligne("Italique", `<select data-s="ital"><option value="normal">Droit</option><option value="italic"${s.ital === "italic" ? " selected" : ""}>Italique</option></select>`)}
@@ -219,6 +219,7 @@ function fenetreTheme(ouvert) {
   $("[data-plusc]", dlg).onclick = () => { changeTheme(th => { th.couleurs.push({ id: idNeuf(th, "c"), nom: "Couleur " + (th.couleurs.filter(x => !x.retire).length + 1), v: "#9781ff" }); }); refait(); };
   dlg.querySelectorAll(".ts").forEach(d => {
     const id = d.dataset.id;
+    $("[data-polices]", d).onclick = () => { fermeDlg(); peint(); fenetrePolices({ style: id }); };
     d.querySelectorAll("[data-s]").forEach(x => {
       const k = x.dataset.s;
       const pose = () => changeTheme(th => {
