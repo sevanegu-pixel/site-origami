@@ -195,7 +195,7 @@ dialog a{color:var(--lav)}
 #ajouter .cat.serre .pg{font-size:18px;color:var(--txt)}
 #panneau textarea.code{white-space:pre;overflow:auto}
 #panneau textarea:not(.code){font:inherit}
-#panneau input[type=datetime-local]{width:100%;background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:4px 6px;color-scheme:dark}
+#panneau input[type=datetime-local],#panneau input[type=date]{width:100%;background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:4px 6px;color-scheme:dark}
 .liste{margin:4px 0 8px}
 .liste .item{border:1px solid var(--trait);border-radius:7px;margin:0 0 4px;overflow:hidden}
 .liste .item.on{border-color:var(--lav)}
@@ -325,3 +325,42 @@ body.regles #fen-barre:not(.bas){top:30px}
 }
 /* les gestes sur les cases de valeur (cases.js) : pendant un glissé, la souris dit qu'on monte ou qu'on descend, et rien ne se sélectionne */
 html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-select:none!important;user-select:none!important}
+/* les fenêtres de l'appli qu'on garde de côté (flottant.js) : « Pages », « Fichiers »… */
+.flot{position:fixed;z-index:40;display:flex;flex-direction:column;min-width:0;border:1px solid #3a3454;border-radius:12px;background:var(--noir);box-shadow:0 24px 80px #000c;overflow:hidden}
+.flot.devant{border-color:#4b4370}
+.flot-barre{display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px;flex:none;padding:0 6px 0 14px;background:#1a1726;border-bottom:1px solid var(--trait);cursor:move;touch-action:none}
+.flot-barre b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.flot-barre button{display:grid;place-items:center;width:26px;height:24px;flex:none;padding:0;background:none;border:0;border-radius:6px;color:var(--doux)}
+.flot-barre button:hover{background:var(--trait);color:var(--txt)}
+.flot-corps{flex:1;min-height:0;position:relative;overflow:auto}
+.flot-coin{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#4b4370 50% 58%,transparent 58% 70%,#4b4370 70% 78%,transparent 78%)}
+.flot.tenu{box-shadow:0 30px 90px #000e}.flot.tenu .flot-corps{pointer-events:none}
+.flot-ecran,.pgs-ecran{position:fixed;inset:0;z-index:2147483000}
+/* la fenêtre « Pages » (pages.js) : le plan du site */
+.pgs{padding:10px 10px 22px}
+.pgs h4{margin:16px 2px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--doux);font-weight:600}
+.pgs-outils{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.pgs-outils button{padding:4px 9px}
+.pgs-version{margin-left:auto;color:var(--doux);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+.pgs-liste{position:relative}
+.pgs-l{display:flex;align-items:center;gap:2px;min-height:36px;margin:2px 0;padding:0 4px 0 2px;border:1px solid var(--trait);border-radius:8px;background:var(--fond)}
+.pgs-l.n1{margin-left:30px}
+.pgs-l.on{border-color:var(--lav);background:#1d1930}
+.pgs-l.hors .pgs-nom{opacity:.55}
+.pgs-l.tenu{opacity:.35}
+.pgs-prise{flex:none;width:18px;text-align:center;color:#6a6390;cursor:grab;touch-action:none;font-size:13px;line-height:30px}
+.pgs-prise:hover{color:var(--lav)}
+.pgs-l>button{flex:none;min-width:26px;height:26px;padding:0 5px;background:none;border-color:transparent;color:var(--doux)}
+.pgs-l>button:hover:not(:disabled){color:var(--txt);border-color:var(--trait);background:var(--noir)}
+.pgs-l>button.pgs-nom{flex:1;min-width:0;height:auto;padding:2px 5px;line-height:1.25;text-align:left;color:var(--txt);display:block}
+.pgs-l>button.pgs-nom:hover:not(:disabled){background:none;border-color:transparent}
+.pgs-l>button.pgs-nom:disabled{cursor:default}
+.pgs-nom b,.pgs-nom small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgs-nom b{font-weight:600}.pgs-nom small{color:var(--doux);font-size:11px}
+.pgs-saisie{flex:1;min-width:0;padding:5px 6px;background:var(--noir);border:1px solid var(--lav);border-radius:6px;user-select:text;-webkit-user-select:text}
+.pgs-trait{position:absolute;right:4px;height:3px;border-radius:2px;background:var(--lav);pointer-events:none;z-index:2;box-shadow:0 0 0 2px #9781ff33}
+.pgs-menu{position:absolute;right:10px;z-index:5;min-width:210px;max-width:calc(100% - 20px);padding:5px;background:#1b1826;border:1px solid var(--trait);border-radius:9px;box-shadow:0 12px 40px #000a}
+.pgs-menu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:6px 9px}
+.pgs-menu button:hover{background:var(--trait)}
+.pgs-menu hr{border:0;border-top:1px solid var(--trait);margin:4px 2px}
+.pgs .rang{grid-template-columns:70px minmax(0,1fr)}

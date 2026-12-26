@@ -366,15 +366,21 @@ range();
 }
 
 // 19. la fenêtre « Pages » : une page vierge créée ici, puis une section toute faite posée dedans
-fenetrePages();
-verifie(dlg.hasAttribute("open") && dlg.querySelectorAll(".pg").length >= 10 && dlg.querySelector("[data-police]").options.length > 40, "la fenêtre « Pages » liste les pages du site et les polices à ajouter (" + dlg.querySelectorAll(".pg").length + " pages)");
-dlg.querySelector("[data-neuve]").click();
+await fenetrePages();
+{
+  const R = window.ATELIER_FENETRE.ouverte("pages"), n = R.querySelectorAll(".pgs-liste .pgs-l").length;
+  verifie(R === racinePages && !dlg.hasAttribute("open") && n >= 10 && R.querySelector("[data-police]").options.length > 40, "la fenêtre « Pages », qu'on garde de côté, liste les pages du site et les polices à ajouter (" + n + " lignes)");
+  R.querySelector("[data-neuve]").click();
+}
 { const n = dlg.querySelector("[data-nom]"); n.value = "Essai d'atelier"; n.dispatchEvent(new Event("input", { bubbles: true })); }
 verifie(dlg.querySelector("[data-adresse]").textContent === "essai-d-atelier.html", "le nom d'une nouvelle page donne son adresse (" + dlg.querySelector("[data-adresse]").textContent + ")");
 dlg.querySelector("[data-ok]").click();
 await attends(() => page === "essai-d-atelier.html" && doc && doc.readyState === "complete" && doc.querySelector("#mep-page") && doc.querySelector("#mep-css") && !dlg.hasAttribute("open"), "la page vierge s'ouvre dans le cadre");
 await new Promise(f => setTimeout(f, 400));
 verifie(!P.aj.length && !P.sec.length && fichePage(page).cree === "vide" && !doc.querySelector("mep-s, mep-a"), "la nouvelle page est vide, et notée comme créée ici");
+verifie(racinePages && racinePages.querySelector('.pgs-l.on').dataset.f === page && planSite().some(x => x.f === page && !x.hors), "la fenêtre « Pages » est restée ouverte : la nouvelle page y est, dans le menu");
+window.ATELIER_FENETRE.ferme("pages");
+verifie(!racinePages && !document.querySelector(".flot"), "elle se ferme");
 sectionFaite("bandeau");
 const sBandeau = sel, SB = trouve(sBandeau);
 verifie(SB && SB.parentElement.id === "mep-page" && objetsDe(sBandeau).length === 3 && objetsDe(sBandeau).every(e => dansZone(e, SB)) && Math.abs(SB.getBoundingClientRect().width - doc.documentElement.clientWidth) < 1.5, "sur la page vierge, la section toute faite « Bandeau » se pose dans la page, ses trois objets dedans");
@@ -861,7 +867,7 @@ range();
   try {
     document.querySelector("#rail-fichiers").click();
     await attends(() => tuiles().length > 60, "les fichiers du site dans l'explorateur");
-    const f27 = document.querySelector(".xp-fen").getBoundingClientRect();
+    const f27 = document.querySelector('[role="dialog"][aria-label="Fichiers"]').getBoundingClientRect();
     await arrive(() => X(".xp-t img"), "la vignette de la première image").catch(e => { throw new Error(e.message + " (" + (X(".xp-t .xp-v") || {}).outerHTML + ")"); });
     verifie(f27.width > 470 && f27.left >= 0 && f27.right <= innerWidth && getComputedStyle(X()).display === "grid", "« Fichiers » ouvre l'explorateur dans sa fenêtre, avec les vignettes (" + tuiles().length + " fichiers, " + Math.round(f27.width) + "×" + Math.round(f27.height) + ")");
     const cherche = X(".xp-cherche input"); cherche.value = "VOUIVRE"; cherche.dispatchEvent(new Event("input", { bubbles: true }));
@@ -871,7 +877,7 @@ range();
     await arrive(() => X(".xp-fiche img"), "l'aperçu de l'image choisie");
     const r27 = X(".xp-fiche img").naturalWidth / X(".xp-fiche img").naturalHeight;
     // la fenêtre rétrécie, un fichier choisi : la liste garde sa place à côté de la fiche, et la croix de la fiche rend toute la largeur
-    const fen27 = document.querySelector(".xp-fen"), large27 = fen27.style.width; fen27.style.width = "557px";
+    const fen27 = document.querySelector('[role="dialog"][aria-label="Fichiers"]'), large27 = fen27.style.width; fen27.style.width = "557px";
     await attends(() => X().classList.contains("etroit"), "la fenêtre étroite");
     const bL = X(".xp-liste").getBoundingClientRect(), bF = X(".xp-fiche").getBoundingClientRect(), bX = X().getBoundingClientRect();
     verifie(bL.width > 300 && bL.height > 120 && Math.abs(bL.left - bX.left) < 2 && Math.abs(bL.right - bF.left) < 2 && Math.abs(bF.right - bX.right) < 2, "dans une fenêtre étroite, la liste et la fiche se partagent toute la largeur (" + Math.round(bL.width) + " + " + Math.round(bF.width) + " px)");
@@ -942,8 +948,8 @@ range();
     const lune = await nasa("image", "Lune", ["image/a/a~orig.jpg"]), fusee = await nasa("video", "Fusée", ["video/a/a~medium.mp4", "video/a/a~small.mp4"]);
     window.fetch = faux27;
     verifie(demandees.map(u => u.split("/").pop()).join() === "a%7Eorig.jpg,a%7Emedium.mp4,a%7Esmall.mp4" && lune.fichier.name === "Lune.jpg" && fusee.fichier.name === "Fusée.mp4" && fusee.fichier.size === 60 && lune.fiche.credit.banque === "NASA", "une image et un film de la NASA se copient, le film dans la taille qui passe (" + demandees.map(u => u.split("/").pop()).join(", ") + ")");
-    document.querySelector(".xp-fen > header button").click();
-    verifie(!X() && !document.querySelector(".xp-fen"), "la croix ferme la fenêtre");
+    document.querySelector('[role="dialog"][aria-label="Fichiers"] > header button').click();
+    verifie(!X() && !document.querySelector('[role="dialog"][aria-label="Fichiers"]'), "la croix ferme la fenêtre");
     while (pile.length > n27) recule(pile, avenir);
     choisit(null);
     verifie(P.aj.length === aj27 && [...sales].sort().join() === sales27, "tout annulé : rien de plus à enregistrer sur la page");
@@ -1064,6 +1070,67 @@ range();
       choisit(null); peint();
     }
   }
+}
+// 30. le plan du site et ses menus ; les fenêtres surgissantes dupliquées, supprimées, avec un voile en dégradé ou en image, des jours et un départ.
+{
+  const pages30 = JSON.stringify(store.pages), sales30 = new Set(sales), n30 = pile.length, lit30 = q => [].map.call(doc.querySelectorAll(q), a => a.getAttribute("href"));
+  const tape30 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const glisse30 = (e, x0, y0, pas) => {      // un geste à la souris, comme WebKit l'envoie : appui, mouvements, relâchement
+    const dis = (t, x, y, c) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === "pointerup" ? 0 : 1, pointerId: 1, isPrimary: true, pointerType: "mouse" }));
+    dis("pointerdown", x0, y0, e); pas.forEach(([x, y]) => dis("pointermove", x, y, document.elementFromPoint(x, y) || document.body)); const [x, y] = pas[pas.length - 1]; dis("pointerup", x, y, document.elementFromPoint(x, y) || document.body);
+  };
+  try {
+    if (doc.querySelector("nav.nav-box")) {
+      await fenetrePages();
+      const R30 = racinePages, l30 = f => [...R30.querySelectorAll(".pgs-liste .pgs-l")].find(l => l.dataset.f === f), F30 = R30.closest(".flot"), menu30 = () => lit30("nav.nav-box a");
+      verifie(l30("contact.html") && R30.querySelectorAll(".pgs-l.n1").length >= 5 && l30("contact.html").getBoundingClientRect().left < R30.querySelector(".pgs-l.n1").getBoundingClientRect().left - 15, "« Pages » : les sous-pages sont en décalé sous leur page (" + R30.querySelectorAll(".pgs-l.n1").length + ")");
+      const b30 = F30.getBoundingClientRect(), barre30 = F30.querySelector(".flot-barre");
+      glisse30(barre30, b30.left + 80, b30.top + 14, [[b30.left - 20, b30.top + 60], [b30.left - 120, b30.top + 74]]);
+      const c30 = F30.getBoundingClientRect();
+      verifie(Math.abs(c30.left - b30.left + 200) < 2 && Math.abs(c30.top - b30.top - 60) < 2 && !document.querySelector(".flot-ecran"), "la fenêtre se déplace par sa barre, par-dessus la page (" + Math.round(c30.left - b30.left) + ", " + Math.round(c30.top - b30.top) + ")");
+      const m0 = menu30();
+      l30("contact.html").querySelector('[data-a="oeil"]').click();
+      verifie(m0.includes("contact.html") && !menu30().includes("contact.html") && l30("contact.html").classList.contains("hors"), "l'œil d'une ligne : la page quitte le menu du site et reste dans la liste");
+      l30("contact.html").querySelector('[data-a="oeil"]').click();
+      const p30 = l30("contact.html").querySelector(".pgs-prise").getBoundingClientRect(), v30 = l30("quisommesnous.html");
+      verifie(menu30().join() === m0.join() && !!v30, "l'œil encore : le menu est comme avant");
+      const q30 = v30.getBoundingClientRect();
+      glisse30(l30("contact.html").querySelector(".pgs-prise"), p30.left + 5, p30.top + 8, [[p30.left + 8, p30.top - 4], [q30.left + 90, q30.bottom - 6], [q30.left + 92, q30.bottom - 5]]);
+      const pl30 = planSite().find(x => x.f === "quisommesnous.html");
+      verifie(pl30.sous && pl30.sous[0].f === "contact.html" && doc.querySelector('nav.nav-box a[href="contact.html"]').closest("ul").closest("li").querySelector("a").getAttribute("href") === "quisommesnous.html", "« Contact » glissée sous « Qui sommes nous », vers la droite : elle en devient une sous-page, dans la liste et dans le menu du site");
+      agitPage("retirer", planSite().findIndex(x => x.f === "collabs.html"));      // (la question de confirmation ne se pose que pour une page créée ici)
+      verifie(!menu30().includes("collabs.html") && !pagesVersion().includes("collabs.html") && [...R30.querySelectorAll("h4")].some(h => h.textContent === "Pages retirées") && (store.pages[clePartout()].out.menu.otees || []).includes("collabs.html"), "une page du gabarit retirée du site : plus de menu n'y mène, elle attend sous « Pages retirées »");
+      R30.querySelector('[data-a="retablir"]').click();
+      verifie(menu30().includes("collabs.html") && pagesVersion().includes("collabs.html"), "« Rétablir » : elle revient à sa place");
+      window.ATELIER_FENETRE.ferme("pages");
+      bilan.plan = R30.querySelectorAll(".pgs-liste .pgs-l").length + " lignes, « Contact » sous « Qui sommes nous »";
+    }
+    // les fenêtres surgissantes
+    fenFaite("annonce");
+    const f30 = fenId; dupliquer();
+    verifie(fensPage().length >= 2 && fenId !== f30 && enfantsSection(cleSection({ id: fenId })).length === 3, "« Dupliquer la fenêtre » : la même, avec ses trois objets");
+    supprimer();
+    verifie(!fensPage().some(x => x.id !== f30 && nomFen(x) === "Annonce (copie)") && !fenId, "« Supprimer la fenêtre » : la copie s'en va, la page revient");
+    ouvreFen(f30); const v31 = () => win.getComputedStyle(doc.querySelector('mep-f[data-id="' + f30 + '"]'));
+    ecrire("c.fen.vdeg", "#ff4fd8"); ecrire("c.fen.vang", 90); rendu();
+    verifie(/^linear-gradient\(90deg, rgba\(11, 10, 16, 0\.72\d*\)/.test(v31().backgroundImage), "un voile en dégradé (" + v31().backgroundImage + ")");
+    ecrire("c.fen.vdeg", undefined); ecrire("c.fen.vang", undefined); ecrire("c.fen.vimg", (doc.querySelector("main img") || doc.images[0]).currentSrc); rendu();
+    verifie(/url\(/.test(v31().backgroundImage) && /cover/.test(v31().backgroundSize), "un voile en image, teintée par sa couleur");
+    ecrire("c.fen.ouv", "arrivee"); ecrire("c.fen.anim", "bas"); ecrire("c.fen.part", "retour"); rendu(); valide(); plisG.fenouv = true; peint();
+    const d30 = panneau.querySelector('input[type=date][data-k="c.fen.du"]');
+    tape30(d30, "2027-01-10");
+    const s30 = compile(P.el, P.aj, P.ord, P.sec).sections.find(x => x.id === f30);
+    verifie(s30.fen.du === "2027-01-10" && /mepf-bas-p/.test(compile(P.el, P.aj, P.ord, P.sec).css), "des jours d'ouverture (" + s30.fen.du + ") et un départ par où elle est arrivée");
+    bilan.fenetres2 = "copie, voile en dégradé et en image, jours, départ";
+  } finally {
+    window.ATELIER_FENETRE.ferme("pages"); localStorage.removeItem("mep-fenetres");
+    while (pile.length > n30) recule(pile, avenir);
+    fermeFen(); choisit(null);
+    store.pages = JSON.parse(pages30); sales = sales30; noteBrouillon(); ouvre();
+  }
+  await attends(() => doc && doc.readyState === "complete" && doc.querySelector("#mep-css"), "la page rouverte");
+  await new Promise(f => setTimeout(f, 400));
+  verifie(JSON.stringify(store.pages) === pages30 && lit30("nav.nav-box a").includes("contact.html"), "tout remis : le plan et les menus sont ceux d'avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

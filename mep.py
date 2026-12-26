@@ -17,8 +17,15 @@ Sur une page vierge, les sections ajoutées et leurs objets sont écrits dans le
 la page se lit sans script. Ailleurs, c'est editeur/applique.js qui les pose au chargement.
 Une fenêtre surgissante est une section ajoutée marquée « fen » : sa boîte <mep-s> vit dans un voile <mep-f>, posé par
 editeur/applique.js et ouvert par editeur/vivant.js (elle n'existe donc qu'avec JavaScript).
+
+Le plan du site (fenêtre « Pages » de l'éditeur) : l'ordre des pages, les sous-pages, celles qu'on cache du menu. Tant qu'il n'a pas
+changé, les menus restent ceux du gabarit (menu_version() les lit pour l'éditeur). Dès qu'il change, l'entrée « <version>/* » porte
+« out.menu » et editeur/applique.js (mepMenu) range les menus de chaque page au chargement ; sans JavaScript, ils restent ceux du gabarit.
+Une page du gabarit supprimée dans l'éditeur porte « retiree » dans sa fiche : son fichier reste dans l'aperçu (on peut la rétablir),
+il est ôté du vrai site (retire_pages).
 """
 import html as _html, json, os, re
+from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FICHIER = os.path.join(HERE, "mise-en-page.json")
@@ -89,11 +96,13 @@ def gabarit(accueil):
         return None
     page = accueil[:m.start()] + '<main id="mep-page"></main>' + accueil[m.end():]      # la zone où l'éditeur pose les sections de la page
     page = re.sub(r'<link rel="canonical"[^>]*>\n?', "", page)      # l'adresse de l'accueil n'est pas celle de la nouvelle page
+    page = page.replace(' aria-current="page"', "")      # ni son lien « Accueil » celui de la page en cours
     return re.sub(r"<title>.*?</title>", "<title>Nouvelle page</title>", page, count=1, flags=re.S)
 
 
 def cree_pages(dossier, version, pages=None, coques=True):
-    """Écrit les pages créées dans l'éditeur, et (coques) les deux pages de départ dont l'éditeur se sert. Rend la liste des pages créées."""
+    """Écrit les pages créées dans l'éditeur (vierges, avec l'en-tête et le pied de page de la version, ou copies d'une page du gabarit),
+    et (coques) les deux pages de départ dont l'éditeur se sert. Rend la liste des pages créées."""
     pages = charge() if pages is None else pages
     accueil = os.path.join(dossier, "index.html")
     avec = gabarit(open(accueil, encoding="utf-8").read()) if os.path.exists(accueil) else None
@@ -113,9 +122,16 @@ def cree_pages(dossier, version, pages=None, coques=True):
         chemin = os.path.join(dossier, f)
         if os.path.exists(chemin):      # une page du gabarit porte déjà ce nom : on n'y touche pas
             continue
-        open(chemin, "w", encoding="utf-8").write(avec if fiche["cree"] == "gabarit" and avec else vide)
+        source, depart = fiche.get("de") or "", None
+        if (fiche["cree"] == "copie" and source != f and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}\.html", source)
+                and not ((pages.get(f"{version}/{source}") or {}).get("page") or {}).get("cree") and os.path.exists(os.path.join(dossier, source))):
+            # la copie d'une page du gabarit : la page telle que le gabarit l'a faite (ses réglages viennent ensuite, avec ceux de la copie)
+            depart = open(os.path.join(dossier, source), encoding="utf-8").read().replace(' aria-current="page"', "")
+            depart = re.sub(r'<link rel="canonical"[^>]*>\n?', "", depart)      # l'adresse de la page copiée n'est pas celle de la copie
+        open(chemin, "w", encoding="utf-8").write(depart or (avec if fiche["cree"] == "gabarit" and avec else vide))
         faites.append(f)
-    cachees = {c.partition("/")[2] for c in pages if c.startswith(version + "/") and ((pages[c] or {}).get("page") or {}).get("cache")}
+    cachees = {c.partition("/")[2] for c in pages if c.startswith(version + "/")
+               and (((pages[c] or {}).get("page") or {}).get("cache") or ((pages[c] or {}).get("page") or {}).get("retiree"))}
     plan = os.path.join(dossier, "sitemap.xml")
     if (faites or cachees) and os.path.exists(plan):      # le plan du site : les pages créées y entrent, celles qu'on ne montre pas à Google en sortent
         x = open(plan, encoding="utf-8").read()
@@ -126,6 +142,121 @@ def cree_pages(dossier, version, pages=None, coques=True):
             x = x.replace("</urlset>", "".join(f"<url><loc>{m.group(1)}/{f[:-5]}</loc></url>" for f in faites if f not in cachees) + "</urlset>")
             open(plan, "w", encoding="utf-8").write(x)
     return faites
+
+
+def retire_pages(dossier, version, pages=None):
+    """Ôte du vrai site les pages du gabarit supprimées dans l'éditeur (fiche « retiree »). L'accueil et la page d'erreur restent toujours."""
+    pages = charge() if pages is None else pages
+    otees = []
+    for cle in sorted(pages):
+        v, _, f = cle.partition("/")
+        fiche = (pages[cle] or {}).get("page") or {}
+        if v != version or not fiche.get("retiree") or f in ("index.html", "404.html") or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}\.html", f):
+            continue
+        chemin = os.path.join(dossier, f)
+        if os.path.exists(chemin):
+            os.remove(chemin)
+            otees.append(f)
+    return otees
+
+
+_VIDES = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class _Menu(HTMLParser):
+    """Lit les menus d'une page (<nav> hors de son contenu) : leurs liens et, s'ils ont des sous-menus (listes imbriquées), les leurs."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.pile = []          # les balises ouvertes
+        self.nav = None         # la profondeur du menu qu'on lit
+        self.fini = False
+        self.listes = 0         # les listes ouvertes dans le menu
+        self.lien = None        # le lien en cours : [adresse, niveau, pile de textes]
+        self.items = []
+        self.menus = []         # les menus lus, dans l'ordre de la page
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _VIDES:
+            return
+        a = dict(attrs)
+        self.pile.append(tag)
+        if self.fini:
+            return
+        if self.nav is None:
+            if tag == "nav" and "main" not in self.pile and "mep-a" not in self.pile:
+                self.nav = len(self.pile)
+            return
+        if self.lien is not None:
+            self.lien[2].append([len(self.pile), "", a.get("aria-hidden") == "true"])
+        elif tag in ("ul", "ol"):
+            self.listes += 1
+        elif tag == "a" and a.get("href") is not None:
+            self.lien = [a["href"], 1 if self.listes > 1 else 0, [[len(self.pile), "", False]]]
+
+    def handle_endtag(self, tag):
+        if tag in _VIDES or tag not in self.pile:
+            return
+        while self.pile[-1] != tag:      # une balise restée ouverte
+            self._ferme()
+        self._ferme()
+
+    def _ferme(self):
+        n = len(self.pile)
+        tag = self.pile.pop()
+        if self.fini or self.nav is None:
+            return
+        if self.lien is not None and self.lien[2] and self.lien[2][-1][0] == n:
+            _, texte, cache = self.lien[2].pop()
+            if self.lien[2]:
+                if not cache and not re.fullmatch(r"\s*\d+\s*[.)]?\s*", texte):      # ni les lettres doublées pour une animation, ni un numéro posé devant
+                    self.lien[2][-1][1] += texte
+            else:
+                nom = re.sub(r"\s+", " ", texte).strip()
+                if nom:
+                    self.items.append((self.lien[0], self.lien[1], nom))
+                self.lien = None
+        elif tag in ("ul", "ol") and self.lien is None:
+            self.listes -= 1
+        if n == self.nav:           # le menu se ferme : on lit le suivant
+            if self.items:
+                self.menus.append(self.items)
+            self.items, self.nav, self.listes, self.lien = [], None, 0, None
+
+    def handle_data(self, data):
+        if self.lien is not None and not self.fini and self.lien[2]:
+            self.lien[2][-1][1] += data
+
+
+def menu_version(dossier):
+    """Le menu principal d'une version, tel que son gabarit l'a fait : [{ f (la page) ou href, l (le texte du lien), sous: [pareil] }].
+    L'éditeur en tire le plan du site tant qu'on ne l'a pas changé (pages.js, planSite)."""
+    accueil = os.path.join(dossier, "index.html")
+    if not os.path.exists(accueil):
+        return []
+    lecteur = _Menu()
+    try:
+        lecteur.feed(open(accueil, encoding="utf-8").read())
+    except Exception:
+        return []
+    meilleur, plus = [], 0
+    for items in lecteur.menus:      # le menu du site est celui qui mène au plus de pages (le premier, à égalité) : même règle que mepMenu, dans applique.js
+        menu, vus = [], set()
+        for adresse, niveau, nom in items:
+            f = adresse.split("#")[0].split("?")[0]
+            f = "index.html" if f in ("", "./") else f[2:] if f.startswith("./") else f
+            x = {"f": f, "l": nom} if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,60}\.html", f) and not adresse.startswith("#") else {"href": adresse, "l": nom}
+            if x.get("f"):
+                if x["f"] in vus:
+                    continue
+                vus.add(x["f"])
+            if niveau and menu:
+                menu[-1].setdefault("sous", []).append(x)
+            else:
+                menu.append(x)
+        if len(vus) > plus:
+            meilleur, plus = menu, len(vus)
+    return meilleur
 
 
 def _meta(html, attr, nom, valeur):
@@ -216,7 +347,8 @@ def pose(html, version, page, pages=None):
     entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
     html = regle_page(html, [p.get("page") for p in entrees])
     outs = [p["out"] for p in entrees if p.get("out")]
-    if not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre")):
+    menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -241,6 +373,12 @@ def pose(html, version, page, pages=None):
         media = ' media="not all"'
         attente = ('<script>document.documentElement.classList.add("mep-ordre");document.getElementById("mep-css").media="all"</script>'
                    "<style>html.mep-ordre body{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
+    if menu:
+        # Les menus suivent le plan du site : le script de la page les range (mepMenu). Ils ne se montrent qu'une fois rangés ;
+        # sans JavaScript, ils restent ceux du gabarit.
+        data["menu"] = menu
+        attente += ('<script>document.documentElement.classList.add("mep-menu")</script>'
+                    "<style>html.mep-menu nav{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
     if any(a.get("e") for a in data["anim"]):
         # Des objets qui apparaissent en arrivant à l'écran : ils attendent dans leur état de départ dès le premier affichage.
         # Sans JavaScript ils sont simplement là ; si le script de la page ne démarre pas, ils se montrent au bout de 4 secondes.
@@ -273,7 +411,7 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),
                       "creees": sorted(k.split("/", 1)[1] for k, p in charge().items() if k.startswith(v + "/") and ((p or {}).get("page") or {}).get("cree")),
-                      "gabarit": os.path.exists(os.path.join(out, v, GABARIT))} for v, t in versions],
+                      "gabarit": os.path.exists(os.path.join(out, v, GABARIT)), "menu": menu_version(os.path.join(out, v))} for v, t in versions],
         "photos": sorted(os.listdir(os.path.join(HERE, "photos"))),
         "videos": sorted(os.listdir(os.path.join(HERE, "videos"))) if os.path.isdir(os.path.join(HERE, "videos")) else [],
         "fichiers": sorted(os.listdir(os.path.join(HERE, "fichiers"))) if os.path.isdir(os.path.join(HERE, "fichiers")) else [],

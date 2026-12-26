@@ -398,8 +398,11 @@ function declAccroche(g) {
    lp (toute la largeur), x et y (décalage) ; et, dans c.fen : ouv (ce qui l'ouvre : rien = un lien seulement, arrivee, defile, sortie,
    repos), delai, pct, freq (rien = une fois par session, toujours, jour, semaine, une, ferme), croix, xc, xf, xt, xp (la croix : faux pour
    s'en passer, sa couleur, sa pastille, sa taille, sa place), dehors et echap (faux : un clic à côté, la touche Échap ne la ferment pas),
-   auto (elle se ferme seule, en secondes), fond et flou (le voile), libre (pas de voile : la page reste utilisable), marge (au bord de
-   l'écran), anim et dur (son apparition). Un lien vers #mep-fen-<id> l'ouvre, un lien vers #mep-ferme la ferme (vivant.js). */
+   auto (elle se ferme seule, en secondes), fond et flou (le voile), vdeg et vang (le voile en dégradé : sa seconde couleur, son angle),
+   vimg (une image derrière le voile, que sa couleur teinte), libre (pas de voile : la page reste utilisable), marge (au bord de l'écran),
+   anim et dur (son apparition), part (son départ : rien = en fondu, retour = par où elle est arrivée, aucune = d'un coup), du et au (les
+   jours, « 2027-01-31 », entre lesquels elle s'ouvre toute seule). Un lien vers #mep-fen-<id> l'ouvre, un lien vers #mep-ferme la ferme
+   (vivant.js). */
 const FEN_VOILE = "#0b0a10b8", FEN_L = { d: 560, m: 340 }, FEN_ANIMS = { zoom: 1, haut: 1, bas: 1, gauche: 1, droite: 1 };
 const FEN_ECRAN = { d: 1280, m: 390 };      // l'écran pour lequel une fenêtre est dessinée dans l'éditeur : le plus étroit des ordinateurs, le téléphone
 /* Le voile est posé au bout du corps de la page : ses règles de place sont « !important », pour qu'aucune règle du site
@@ -412,6 +415,7 @@ const CSS_FENETRE = "mep-f{position:fixed!important;left:0!important;top:0!impor
   + "mep-f .mepf-x:hover{opacity:.7}mep-f .mepf-x:focus-visible{outline:2px solid currentColor;outline-offset:2px}"
   + "@keyframes mepf-voile{from{opacity:0}}@keyframes mepf-part{to{opacity:0}}@keyframes mepf-zoom{from{transform:scale(.86)}}"
   + "@keyframes mepf-haut{from{transform:translateY(-60px)}}@keyframes mepf-bas{from{transform:translateY(60px)}}@keyframes mepf-gauche{from{transform:translateX(-80px)}}@keyframes mepf-droite{from{transform:translateX(80px)}}"
+  + "@keyframes mepf-zoom-p{to{transform:scale(.86)}}@keyframes mepf-haut-p{to{transform:translateY(-60px)}}@keyframes mepf-bas-p{to{transform:translateY(60px)}}@keyframes mepf-gauche-p{to{transform:translateX(-80px)}}@keyframes mepf-droite-p{to{transform:translateX(80px)}}"
   + "@media (prefers-reduced-motion:no-preference){mep-f[data-ferme]{animation:mepf-part .18s ease forwards!important;pointer-events:none}}";
 const propreCss = v => String(v).replace(/[{}<>;\\]/g, "");
 const margeFen = it => { const f = ((it || {}).c || {}).fen || {}; return Math.max(0, f.marge == null ? 16 : +f.marge || 0); };      // ce qu'une fenêtre laisse libre au bord de l'écran
@@ -443,7 +447,9 @@ function ajusteFen(b, g, q, marge) {  // sur un écran plus étroit qu'elle (une
 }
 function cssFenetre(x, it) {          // le voile d'une fenêtre, sa croix, son apparition, sa réduction sur les petits écrans
   const f = (it.c || {}).fen || {}, k = `mep-f[data-id="${x.id}"]`, b = k + ">mep-s", marge = margeFen(it);
-  let r = `${k}{padding:${marge}px!important;` + (f.libre ? "background:none!important;" : `background:${propreCss(f.fond || FEN_VOILE)}!important;` + (f.flou > 0 ? `-webkit-backdrop-filter:blur(${+f.flou}px);backdrop-filter:blur(${+f.flou}px);` : "")) + "}";
+  const c1 = propreCss(f.fond || FEN_VOILE), img = f.vimg ? `url("${String(f.vimg).replace(/["\\\n]/g, "")}") center/cover no-repeat` : "";
+  const teinte = f.vdeg ? `linear-gradient(${f.vang == null ? 180 : +f.vang || 0}deg,${c1},${propreCss(f.vdeg)})` : img ? `linear-gradient(${c1},${c1})` : "";      // sur une image, la couleur du voile (et son opacité) fait la teinte
+  let r = `${k}{padding:${marge}px!important;` + (f.libre ? "background:none!important;" : `background:${img ? teinte + "," + img : teinte || c1}!important;` + (f.flou > 0 ? `-webkit-backdrop-filter:blur(${+f.flou}px);backdrop-filter:blur(${+f.flou}px);` : "")) + "}";
   if (f.croix !== false) {
     const t = Math.max(16, +f.xt || 36);
     let d = (f.xt ? `width:${t}px;height:${t}px;font-size:${Math.round(t * 0.72)}px;` : "") + (f.xc ? `color:${propreCss(f.xc)};` : "") + (f.xf ? `background:${propreCss(f.xf)};` : "");
@@ -454,6 +460,7 @@ function cssFenetre(x, it) {          // le voile d'une fenêtre, sa croix, son 
   }
   const dur = f.dur == null ? 300 : Math.max(0, +f.dur || 0);
   if (f.anim !== "aucune" && dur) r += `@media (prefers-reduced-motion:no-preference){${k}[data-ouvert]{animation:mepf-voile ${dur}ms ease both}` + (FEN_ANIMS[f.anim] ? `${k}[data-ouvert]>mep-s{animation:mepf-${f.anim} ${dur}ms cubic-bezier(.2,.8,.2,1) both}` : "") + "}";
+  if (f.part === "retour" && FEN_ANIMS[f.anim]) r += `@media (prefers-reduced-motion:no-preference){${k}[data-ferme]>mep-s{animation:mepf-${f.anim}-p .18s ease-in forwards!important}}`;      // elle repart par où elle est arrivée, pendant que le voile s'efface
   return r + ajusteFen(b, it.d, "d", marge) + ajusteFen(b, it.m, "m", marge);
 }
 function donneesFen(it) {             // ce que le script de la page doit savoir d'une fenêtre (vivant.js) ; tout le reste est dans la feuille de style
@@ -471,6 +478,9 @@ function donneesFen(it) {             // ce que le script de la page doit savoir
   if (f.echap === false) o.e = 0;
   if (f.auto > 0) o.a = +f.auto;
   if (f.libre) o.l = 1;
+  if (f.part === "aucune") o.q = 0;
+  if (ouv && /^\d{4}-\d\d-\d\d$/.test(f.du || "")) o.du = f.du;
+  if (ouv && /^\d{4}-\d\d-\d\d$/.test(f.au || "")) o.au = f.au;
   return o;
 }
 function compile(el, aj, ord, sec) {
