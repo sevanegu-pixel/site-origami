@@ -1225,14 +1225,14 @@ range();
     verifie(vol31 && ordre31() === [o31[1], o31[0], ...o31.slice(2)].join() && !document.querySelector(".item-vol,.item-trait"), "la première image glissée sous la deuxième, dans la liste du volet");
     // le survol, montré pendant qu'on édite
     NOUVEAUX.bouton(); ecrire("c.sv.bg", "#12ab34"); rendu(); valide(); peint();
-    const fond31 = () => win.getComputedStyle(trouve(sel)).backgroundColor, f0 = fond31(), bouton31 = () => panneau.querySelector('.grp[data-g="survol"] [data-act="montreSurvol"]');
-    bouton31().click(); await new Promise(f => setTimeout(f, 1350)); const f1 = fond31(); calqueAJour();
-    verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole") && !document.querySelector("#calque .poignee"), "« Montrer le survol » : le bouton a son allure de survol (" + f0 + " puis " + f1 + ")");
-    bouton31().click(); await new Promise(f => setTimeout(f, 1350));
-    verifie(fond31() === f0 && !doc.getElementById("mep-survol") && !doc.querySelector("[data-mep-survol]"), "« Cacher le survol » : il n'en reste rien");
+    const fond31 = () => win.getComputedStyle(trouve(sel)).backgroundColor, f0 = fond31(), bouton31 = v => document.querySelector('#etat-survol [data-v="' + v + '"]');      // le bouton « Normal / Survol » de la barre (survol.js)
+    bouton31("sv").click(); await new Promise(f => setTimeout(f, 1350)); const f1 = fond31(); calqueAJour();
+    verifie(f1 === "rgb(18, 171, 52)" && f0 !== f1 && document.querySelector("#calque .boite.survole") && !document.querySelector("#calque .poignee"), "« Survol » : le bouton a son allure de survol (" + f0 + " puis " + f1 + ")");
+    bouton31("").click(); await new Promise(f => setTimeout(f, 1350));
+    verifie(fond31() === f0 && !doc.getElementById("mep-survol") && !doc.querySelector("[data-mep-survol]"), "« Normal » : il n'en reste rien");
     bilan.lignes = "cadre, prise, points, tremblé, pointillés ; mosaïque : la plus basse image à " + pire31 + " px, refaite à " + refaite31 + " puis " + apres31;
   } finally {
-    choisirPhoto = photo31; cacheSurvol(); choisit(null);
+    choisirPhoto = photo31; passeSurvol(false); cacheSurvol(); choisit(null);
     while (pile.length > n31) recule(pile, avenir);
     choisit(null); peint();
   }
