@@ -55,6 +55,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (chemin === "c.align") { const e = trouve(s), b = e && win.getComputedStyle(e); if (v !== undefined && e && texteEnBoite(b, e)) o.alignf = o.alignf || (parseFloat(b.paddingLeft) < 6 ? 2 : 1); else delete o.alignf; }      // un bouton du site : c'est sa boîte qui place le texte ; 2 : il n'a pas de marge à lui
     if (/\.ga\.force$/.test(chemin)) {      // la force de l'animation du gabarit : ses images d'origine sont gardées avec elle, pour la refaire plus ou moins forte
       const O = origineDe(s) || {}, ga = p.length === 4 ? (O[p[1]] || {}).ga : O.ga;
       if (v !== undefined && v !== 100 && ga && ga.im) o.im = ga.im; else { delete o.force; delete o.im; }
@@ -83,6 +84,13 @@ const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type
 const cocheAct = (act, oui, texte) => `<div class="rang seul"><label><input type="checkbox" data-act="${act}"${oui ? " checked" : ""}> ${texte}</label></div>`;
 const champ = (label, k, ph, liste, re) => rang(label, `<input type="text" data-k="${k}" placeholder="${esc(ph || "")}"${liste ? ` list="${liste}"` : ""}${re ? RE : ""}>`);
 const segs = (label, k, opts, re) => rang(label, `<div class="segs">${opts.map(o => `<button data-k="${k}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}"${re ? RE : ""}>${o[1]}</button>`).join("")}</div>`);
+/* L'alignement, dans la rubrique « Texte », pour les éléments qui ont le leur : c'est le même réglage que dans leur rubrique à eux.
+   Un lecteur de son et un bandeau qui défile n'ont rien à aligner ; un formulaire sans étiquettes n'a que son bouton. */
+const ALIGN_A_SOI = (() => {
+  const cotes = () => segs("Alignement", "a.al", [["g", "⇤", "À gauche"], ["c", "↔", "Centré"], ["d", "⇥", "À droite"]]), texte = () => segs("Alignement", "a.al", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"]]), rien = () => "";
+  return { menu: cotes, onglets: d => (d.pos === "g" ? "" : cotes()), reseaux: cotes, partage: cotes, rebours: cotes, blocs: texte, tableau: texte, formulaire: d => ((d.champs || []).some(x => x && x.l) ? null : segs("Alignement", "a.bal", [["g", "⇤", "À gauche"], ["c", "↔", "Centré"], ["d", "⇥", "À droite"]])), son: rien, defilant: rien };
+})();
+const alignASoi = a => (a && ALIGN_A_SOI[a.type] ? ALIGN_A_SOI[a.type](a.data || {}) : null);
 const actes = (label, act, opts) => rang(label, `<div class="segs">${opts.map(o => `<button data-act="${act}" data-v="${esc(o[0])}" title="${esc(o[2] || "")}">${o[1]}</button>`).join("")}</div>`);
 const quatre = (label, ks, ph) => rang(label, `<div class="quatre">${ks.map((k, i) => `<input type="number" data-k="${k}" data-n="1" title="${["Haut", "Droite", "Bas", "Gauche"][i]}" placeholder="${ph ? ph[i] : ""}">`).join("")}</div>`, "Haut, droite, bas, gauche");
 const sous = t => `<h3>${t}</h3>`;
@@ -334,7 +342,7 @@ function peint() {
     ${segs("Style", "c.ital", [["italic", "<i>Italique</i>"], ["normal", "Droit"]])}
     ${segs("Trait", "c.deco", [["underline", "<u>S</u>", "Souligné"], ["line-through", "<s>B</s>", "Barré"], ["overline", "‾", "Trait au-dessus"], ["none", "∅", "Aucun trait"]])}
     ${segs("Casse", "c.maj", [["uppercase", "AB", "Tout en majuscules"], ["lowercase", "ab", "Tout en minuscules"], ["capitalize", "Ab", "Initiales en majuscules"], ["none", "∅", "Telle qu'écrite"]])}
-    ${segs("Alignement", "c.align", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"], ["justify", "≡", "Justifié"]])}
+    ${alignASoi(a) ?? segs("Alignement", "c.align", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"], ["justify", "≡", "Justifié"]])}
     ${num("Interligne", "g.lh", { min: 0.7, max: 3, pas: 0.05 })}${num("Entre les lettres", "c.ls", { min: -5, max: 40, pas: 0.1, u: "px" })}${num("Entre les mots", "c.ws", { min: -5, max: 60, pas: 0.5, u: "px" })}
     ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
