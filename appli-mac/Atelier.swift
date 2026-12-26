@@ -53,6 +53,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         let c = WKWebViewConfiguration()
         c.applicationNameForUserAgent = "Version/17.0 Safari/605.1.15 OrigamiAtelier/2.0"
         c.setURLSchemeHandler(service, forURLScheme: "atelier")
+        if enEssai, #available(macOS 14, *) { c.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID()) }      // un essai part d'une mémoire vide, et ne touche jamais à celle de tous les jours (brouillons, clé)
         c.userContentController.addScriptMessageHandler(pont, contentWorld: .page, name: "atelier")
         c.preferences.javaScriptCanOpenWindowsAutomatically = true      // les fenêtres à part s'ouvrent aussi depuis les menus du Mac
         c.mediaTypesRequiringUserActionForPlayback = []
