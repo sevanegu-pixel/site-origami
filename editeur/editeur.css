@@ -366,10 +366,10 @@ body.regles #fen-barre:not(.bas){top:30px}
 .rang.jl .duo{flex-wrap:nowrap}
 .rang.jl .duo button{padding:3px 7px}
 /* la barre du haut dans une fenêtre étroite : le mot d'état garde de quoi se lire en entier, les listes des versions et des pages se serrent pour lui, le zoom garde sa largeur ;
-   sous 1430 px la bascule Ordinateur, Tablette, Téléphone passe en pictogrammes ; sous 1220 px le mot d'état laisse sa place plutôt que de se montrer coupé
+   Normal, Survol et les appareils sont des pictogrammes, leur nom et leur touche au passage de la souris ; sous 1260 px le mot d'état laisse sa place plutôt que de se montrer coupé
    (le bouton « Enregistrer » s'allume quand il y a à enregistrer, et tout message se lit en entier au bas de la page) */
-#appareil button i{display:none;font-style:normal}
-#appareil svg{width:11px;height:15px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.4}
+.pictos button{padding:4px 8px}
+.pictos svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .tab-etat{margin:0 12px 10px;padding:8px 10px;border-left:3px solid var(--lav);background:rgba(151,129,255,.1);font-size:12px;line-height:1.45}
 .tab-etat.a-part{border-left-color:#ffd84a;background:rgba(255,216,74,.09)}
 .tab-etat p{margin:0}
@@ -379,9 +379,6 @@ body.regles #fen-barre:not(.bas){top:30px}
 #barre>button,#barre>.groupe{flex:none}
 #etat{min-width:88px}
 @media (max-width:1399px){
-  #appareil button i{display:inline}
-  #appareil button span{display:none}
-  #appareil button{padding:5px 9px}
   #version,#page{min-width:74px}
 }
 @media (max-width:1259px){
@@ -390,11 +387,8 @@ body.regles #fen-barre:not(.bas){top:30px}
 @media (max-width:1169px){
   #barre{gap:4px;padding:0 6px}
   #barre>button{padding:5px 7px}
-  #appareil button{padding:5px 7px}
+  .pictos button{padding:4px 6px}
   #version,#page{min-width:60px}
-  #etat-survol button{font-size:0;padding:5px 8px}       /* « Normal / Survol » : les initiales, le mot entier au passage de la souris */
-  #etat-survol button::before{content:"N";font-size:13px}
-  #etat-survol button[data-v="sv"]::before{content:"S"}
 }
 /* les gestes sur les cases de valeur (cases.js) : pendant un glissé, la souris dit qu'on monte ou qu'on descend, et rien ne se sélectionne */
 html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-select:none!important;user-select:none!important}

@@ -636,8 +636,8 @@ range();
     verifie(!/jalon|regle/.test(JSON.stringify(store.pages)) && !doc.querySelector(".jalon,.colonne") && [...sales].sort().join() === sales0, "rien des règles ni des repères n'entre dans la page ni dans ce qui s'enregistre");
     // la barre du haut tient dans la fenêtre
     const elems = [...document.querySelector("#barre").children].filter(e => getComputedStyle(e).display !== "none").map(e => e.getBoundingClientRect());
-    const pictos = getComputedStyle(document.querySelector("#appareil button span")).display === "none";
-    verifie(elems.every((r, i) => !i || r.left >= elems[i - 1].right - 0.5) && elems[elems.length - 1].right <= innerWidth && pictos === window.matchMedia("(max-width:1429px)").matches && document.querySelector("#zoom").getBoundingClientRect().width === 80,
+    const pictos = [...document.querySelectorAll("#appareil button, #etat-survol button")].every(b => b.querySelector("svg").getBoundingClientRect().width === 18 && !b.textContent.trim() && b.title.startsWith(b.getAttribute("aria-label")));
+    verifie(elems.every((r, i) => !i || r.left >= elems[i - 1].right - 0.5) && elems[elems.length - 1].right <= innerWidth && pictos && document.querySelector("#zoom").getBoundingClientRect().width === 80,
       "la barre du haut tient sur une ligne dans la fenêtre de l'appli (" + innerWidth + " px, " + (pictos ? "pictogrammes" : "mots") + ")");
     clavier("R", { shiftKey: true }); dessine();
     verifie(!RG.on && !document.body.classList.contains("regles") && vue.offsetLeft === 0 && vue.clientWidth === large0 && getComputedStyle(regleX).display === "none", "Maj+R cache les règles : la page reprend toute sa place");
