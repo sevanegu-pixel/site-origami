@@ -58,17 +58,17 @@ BASE_CSS += _reduit()
 
 
 # La page vierge : rien que le nécessaire. Fond noir et polices de la compagnie par défaut ; tout se change dans l'éditeur.
-POLICES_COQUE = "https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Bodoni+Moda:ital,wght@0,400..900;1,400..900&display=swap"
+POLICES_COQUE = ("Amatic SC", "Barlow", "Bodoni Moda")
 COQUE = ("""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nouvelle page</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="POLICES_COQUE">
+POLICES_COQUE
 <style>html{-webkit-text-size-adjust:100%}*,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:#0b0a10;color:#fff;font:400 18px/1.5 Barlow,system-ui,sans-serif}
 img,video{max-width:100%}a{color:inherit}#mep-page{display:block;min-height:100vh}</style>
 </head><body><main id="mep-page"></main></body></html>
-""").replace("POLICES_COQUE", POLICES_COQUE.replace("&", "&amp;"))
+""").replace("POLICES_COQUE", "".join(f'<link rel="stylesheet" href="../polices/{n.lower().replace(" ", "-")}/police.css">' for n in POLICES_COQUE))
 VIERGE, GABARIT = "_vierge.html", "_gabarit.html"      # les deux pages de départ que l'éditeur ouvre pour une page pas encore fabriquée
 
 
@@ -303,7 +303,7 @@ def regle_page(html, fiches):
             html = _meta(html, "name", "twitter:card", "summary_large_image")
     if cache:
         html = _meta(html, "name", "robots", "noindex")
-    liens = "".join(f'<link rel="stylesheet" href="{E(adresse_police(p))}" data-mep-police>' for p in polices)      # une feuille par police : une police refusée par Google ne prive pas des autres
+    liens = "".join(balise_police(p) for p in polices)      # une balise par police : une police qui manque ne prive pas des autres
     if theme and THEME.fullmatch(theme):       # le thème du site : rien que des variables (couleurs, styles de texte), écrites par l'éditeur (cssTheme dans theme.js)
         liens += "<style data-mep-theme>" + theme + "</style>"
     elif theme:
@@ -311,11 +311,37 @@ def regle_page(html, fiches):
     return html.replace("</head>", liens + "</head>", 1) if liens else html
 
 
-def adresse_police(p):
-    """L'adresse Google Fonts d'une police choisie dans l'éditeur : { n : son nom, q : ses graisses (« ital,wght@… »), facultatif }."""
-    nom = re.sub(r"[^A-Za-z0-9 ]", "", p["n"]).strip().replace(" ", "+")
-    q = re.sub(r"[^a-z0-9,;@.]", "", p.get("q") or "")
-    return f"https://fonts.googleapis.com/css2?family={nom}{':' + q if q else ''}&display=swap"
+POLICES = os.path.join(HERE, "editeur", "polices")      # les polices du logiciel (voir editeur/polices.js)
+
+
+def balise_police(p):
+    """Une police ajoutée au site dans l'éditeur : { n } (du logiciel ; son dossier est copié par copie_polices), { n, f : [fichiers] } (à soi,
+    dans fichiers/), ou une ancienne entrée { n, q } absente du logiciel : Google Fonts, avec ses graisses (« ital,wght@… »)."""
+    nom = re.sub(r"[^A-Za-z0-9 _-]", "", p["n"]).strip()
+    if p.get("f"):
+        faces = "".join(f'@font-face{{font-family:"{nom}";font-style:{"italic" if x.get("i") else "normal"};font-weight:{x["w"] if re.fullmatch(r"[0-9]{1,4}( [0-9]{1,4})?", str(x.get("w"))) else "400"};'
+                        f'font-display:swap;src:url("{x["u"]}")}}' for x in p["f"] if re.fullmatch(r"\.\./fichiers/[A-Za-z0-9._-]+", str(x.get("u"))))
+        return f"<style data-mep-police>{faces}</style>" if faces else ""
+    dossier = re.sub(r"\s+", "-", nom.lower())
+    if os.path.isfile(os.path.join(POLICES, dossier, "police.css")):
+        adresse = f"../polices/{dossier}/police.css"
+    else:
+        q = re.sub(r"[^a-z0-9,;@.]", "", p.get("q") or "")
+        adresse = f"https://fonts.googleapis.com/css2?family={nom.replace(' ', '+')}{':' + q if q else ''}&display=swap"
+    return f'<link rel="stylesheet" href="{E(adresse)}" data-mep-police>'
+
+
+def copie_polices(out, dossiers):
+    """Copie dans out/polices/ les polices du logiciel dont se servent les pages de ces dossiers, et elles seules."""
+    import shutil
+    vues = set()
+    for d in dossiers:
+        for f in os.listdir(d):
+            if f.endswith(".html"):
+                vues.update(re.findall(r'href="(?:\.\./)?polices/([a-z0-9-]+)/police\.css"', open(os.path.join(d, f), encoding="utf-8").read()))
+    for v in sorted(vues):
+        if os.path.isdir(os.path.join(POLICES, v)):
+            shutil.copytree(os.path.join(POLICES, v), os.path.join(out, "polices", v), dirs_exist_ok=True)
 
 
 def ecrit_sections(html, data):
@@ -438,7 +464,7 @@ def copie_editeur(out, versions, public, depot="sevanegu-pixel/site-origami", br
     """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages)."""
     import shutil
     dest = os.path.join(out, "editeur")
-    shutil.copytree(os.path.join(HERE, "editeur"), dest)
+    shutil.copytree(os.path.join(HERE, "editeur"), dest, ignore=shutil.ignore_patterns("fabrique.py"))
     deballe_ateliers(dest)
     site = {
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS,
