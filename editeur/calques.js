@@ -103,7 +103,7 @@ function peintCalques() {
     const s = cles.get(e), it = s ? P.el[s] : null, cache = masquee(e), enf = enfants(e), o = enf.length > 0 && ouvert(e, niv), i = lignes.push(e) - 1;
     h += `<div class="lg${choisis.has(e) ? " on" : ""}${cache ? " cache" : ""}${niv === 0 ? " tete" : ""}${!o && autour.has(e) ? " dedans" : ""}" data-i="${i}" data-o="${o ? 1 : 0}" style="--n:${niv}" draggable="true"${!o && autour.has(e) ? ' title="L\'objet choisi est dans cette zone repliée"' : ""}>`
       + `<i class="plie"${enf.length ? ` data-plie title="${o ? "Replier" : "Déplier"} (avec la touche ⌥ : tout ce qu'il y a dedans aussi)"` : ""}>${enf.length ? (o ? "▾" : "▸") : ""}</i><span class="ic">${icone(e, niv)}</span><span class="lb">${esc(nomCalque(e, it, niv))}</span>`
-      + (it && it.partout ? '<i class="marque" title="Sur toutes les pages">∞</i>' : "") + (it && it.grp ? '<i class="marque" title="Dans un groupe">⧉</i>' : "")
+      + (it && it.partout ? '<i class="marque" title="Sur toutes les pages">∞</i>' : "") + (it && it.grp ? '<i class="marque" title="Dans un groupe">⧉</i>' : "") + (it && it.svpar ? '<i class="marque sv" title="N\'apparaît qu\'au survol d\'un autre objet">survol</i>' : "")
       + (e === doc.body ? "" : `<i class="ver${it && it.ver ? " oui" : ""}" data-ver title="${it && it.ver ? "Déverrouiller" : "Verrouiller"}">${it && it.ver ? "🔒" : "🔓"}</i><i class="oeil" data-oeil title="${cache ? "Afficher" : "Masquer"}">${cache ? "◌" : "●"}</i>`) + "</div>";
     if (o) enf.forEach(x => rang(x, niv + 1));
   };

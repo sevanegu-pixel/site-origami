@@ -111,6 +111,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   noteLoupes();                        // les images du site grossies dans leur cadre
   prisesLignes();                      // de quoi attraper les lignes (lignes.js)
   if (survolMontre) survolAJour();     // l'objet dont on montre le survol (survol.js)
+  marqueVus();                         // un objet choisi qui n'apparaît qu'au survol d'un autre (survol.js)
   fenAJour();                          // la fenêtre surgissante qu'on compose reste ouverte dans la page (fenetres.js)
 }
 let loupes = [];
@@ -920,6 +921,7 @@ function brancheCadre() {
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
     + "html.mep-edit mep-s{outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une section ajoutée se voit même vide
+    + "html.mep-edit [data-mep-vu]:not(#_):not(#_){visibility:visible!important;opacity:.55!important}"      // un objet qui n'apparaît qu'au survol d'un autre, choisi en mode Normal : on le voit, en pâle (survol.js)
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
     + "html.mep-edit #mep-page:empty::before{content:'Page vide : y ajouter une section ou un objet (volet « Ajouter »)';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
@@ -943,6 +945,7 @@ function brancheCadre() {
     fermeMenu();
     if (mode !== "edit" || e.button) return;
     if (enTexte && enTexte.contains(e.target)) return;
+    if (choixPar) { e.preventDefault(); finChoixPar(cible(e)); return; }      // on désigne l'objet qui en fera apparaître un autre (survol.js)
     if (outilPresse(e)) return;        // un autre outil que « Libre » est en main (outils.js)
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
@@ -1041,6 +1044,7 @@ function touche(e) {
   if (mode !== "edit" || !doc) return;
   if (!cmd && !e.altKey && !e.shiftKey && k === "s") return fait(() => passeSurvol(!enSurvol));      // Normal / Survol (survol.js)
   if (jalonSel && !sel && toucheJalon(e)) { e.preventDefault(); return; }      // un repère posé est choisi : Suppr le retire, les flèches le déplacent, Échap le lâche
+  if (e.key === "Escape" && choixPar) { finChoixPar(null); return; }
   if (e.key === "Escape") {
     fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
     const el = sel && trouve(sel);
@@ -1465,6 +1469,7 @@ const nouvelId = () => "a" + Date.now().toString(36) + (compteur++).toString(36)
 const largePage = () => doc.documentElement.getBoundingClientRect().width || doc.documentElement.clientWidth;      // la largeur où la page se met en page : sans la barre de défilement, ni la gouttière qu'un gabarit lui réserve (scrollbar-gutter)
 function ajoute(type, data, w, h, plus) {
   plus = plus || {};
+  const par = enSurvol ? sel : null;      // en mode Survol, ce qu'on ajoute n'apparaîtra qu'au survol de l'objet choisi (survol.js)
   const ici = plus.ici;                 // l'outil « Texte » : { t, x, y }, là où on a cliqué dans la page (son élément, sa place à l'écran)
   let hote = ici ? sectionDe(ici.t) : section(h);
   if (doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
@@ -1497,6 +1502,7 @@ function ajoute(type, data, w, h, plus) {
   if (type === "ligne") recadreLigne(s);
   sel = s; sels = [s]; rendu();
   if (appareil === "t") { const z = zoomSel(s); if (z !== 1) { grand.y = Math.round(grand.y / z); if (ici) grand.x = Math.round(grand.x / z); rendu(); } }      // posé dans une section réduite pour la tablette : sa place se compte dans l'échelle de la section
+  if (enSurvol) attacheNeuf(s, par);
   if (accroche(s)) rendu(); valide(); peint();      // plus large que sa section : il s'accroche à ses bords
 }
 const policeDe = q => {                // la police des titres ou des textes de la page ; sur une page vierge, les titres prennent la police de titre qu'elle charge

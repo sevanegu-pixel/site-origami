@@ -470,3 +470,8 @@ body.en-survol #cadre{box-shadow:0 0 0 3px #ffd84a}
 #panneau .sv-pt:hover{color:#fff}
 #panneau .rubriques button.sv-mod{position:relative}
 #panneau .rubriques button.sv-mod::after{content:"";position:absolute;top:3px;right:6px;width:6px;height:6px;border-radius:50%;background:#ffd84a}
+
+/* un objet qui n'apparaît qu'au survol d'un autre (survol.js) */
+body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
+.sv-bandeau .sv-par{display:block;margin-top:4px;font-weight:600}
+.lg .marque.sv{font-style:normal;font-size:9px;letter-spacing:.02em;padding:0 4px;border-radius:3px;background:#ffd84a;color:#0b0a10}
