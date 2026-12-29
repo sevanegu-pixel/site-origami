@@ -13,7 +13,7 @@
       et la même place en écart. moteur.js les écrit sous ETAT_CSS. Dans l'éditeur, l'état se montre par une classe sur <html>
       (mep-etat-ici, mep-etat-dfl), et par aria-current ou « scrolled » posés le temps du réglage (montreEtat). */
 "use strict";
-let devoiles = [];                     // ce qui a été ouvert : [{ e, par, defait }] (par : ce qui l'ouvre, s'il a été ouvert depuis lui)
+let devoiles = [];                     // ce qui a été ouvert : [{ e, par, quoi, defait }] (par : ce qui l'ouvre, s'il a été ouvert depuis lui ; quoi : « details », « cache » ou « survol », la façon dont c'était caché)
 const ETATS = { ici: { nom: "Page en cours", dit: "le lien de la page où l'on est, dans un menu" }, dfl: { nom: "Après défilement", dit: "l'en-tête quand la page a défilé" } };
 const REVELE_CSS = /(^|;)\s*(display|visibility|opacity|max-height|height|clip-path|transform|translate|pointer-events)\s*:/;
 let ouvreCache = null;                // { doc, regles: [{ texte, cibles }] } : les règles qui font paraître un élément au survol de ce qui le contient
@@ -51,19 +51,19 @@ function ouvreUn(e, par) {            // ouvre un élément caché ; rend vrai s
   if (!e || devoiles.some(x => x.e === e)) return false;
   if (e.tagName === "DETAILS") {
     if (e.open) return false;
-    e.open = true; devoiles.push({ e, par, defait: () => { e.open = false; } }); return true;
+    e.open = true; devoiles.push({ e, par, quoi: "details", defait: () => { e.open = false; } }); return true;
   }
   if (e.hasAttribute("hidden")) {
     e.removeAttribute("hidden");
     const im = e.querySelector("img"), vide = im && !im.getAttribute("src");      // la visionneuse attend l'image qu'on lui donnera : on lui en prête une
     if (vide) { const g = par && (par.closest("[data-full]") || par.querySelector("[data-full]")), src = g ? g.dataset.full : ((doc.querySelector("[data-full]") || {}).dataset || {}).full || ((doc.querySelector("main img") || {}).currentSrc || ""); if (src) im.setAttribute("src", src); }
-    devoiles.push({ e, par, defait: () => { e.setAttribute("hidden", ""); if (vide && im) im.removeAttribute("src"); } }); return true;
+    devoiles.push({ e, par, quoi: "cache", defait: () => { e.setAttribute("hidden", ""); if (vide && im) im.removeAttribute("src"); } }); return true;
   }
   if (win.getComputedStyle(e).display === "none" && auSurvol(e)) {
     const chaine = []; for (let p = e.parentElement; p && p !== doc.documentElement; p = p.parentElement) if (!p.hasAttribute("data-mep-ouvre")) { p.setAttribute("data-mep-ouvre", ""); chaine.push(p); }
     poseOuvre();
     if (win.getComputedStyle(e).display === "none") { chaine.forEach(p => p.removeAttribute("data-mep-ouvre")); poseOuvre(); return false; }
-    devoiles.push({ e, par, defait: () => { chaine.forEach(p => p.removeAttribute("data-mep-ouvre")); } }); return true;
+    devoiles.push({ e, par, quoi: "survol", defait: () => { chaine.forEach(p => p.removeAttribute("data-mep-ouvre")); } }); return true;
   }
   return false;
 }
@@ -106,11 +106,11 @@ function cachesDe(e) {                // [{ quoi, nom, e }] : ce que e ouvre, ou
   const d = e.tagName === "DETAILS" ? e : e.closest("summary") ? e.closest("summary").parentElement : enDetails(e);
   if (d && d.tagName === "DETAILS" && !d.closest("mep-a")) ajoute("details", d.classList.contains("menu") || d.querySelector("nav") ? "le menu du téléphone" : "ce volet", d);
   const caches = [...e.querySelectorAll("*")].filter(x => win.getComputedStyle(x).display === "none" && auSurvol(x) && !x.closest("mep-a")).filter((x, i, l) => !l.some(y => y !== x && y.contains(x)));
-  for (let p = e; p && p !== doc.body; p = p.parentElement) if (devoiles.some(o => o.e === p && !o.e.hasAttribute("hidden") && o.e.tagName !== "DETAILS")) caches.push(p);
+  for (let p = e; p && p !== doc.body; p = p.parentElement) if (devoiles.some(o => o.e === p && o.quoi === "survol")) caches.push(p);
   caches.forEach(x => ajoute("survol", x.closest("nav,header") ? "le sous-menu" : "ce qui paraît au survol", x));
   const lb = doc.querySelector(".lightbox"), g = e.closest("[data-full]");
   if (lb && !lb.closest("mep-a") && (g || e === lb || lb.contains(e))) ajoute("cache", "la visionneuse (l'image en grand)", lb);
-  for (let p = e; p && p !== doc.body; p = p.parentElement) if (p.hasAttribute("hidden") || devoiles.some(o => o.e === p && o.e !== lb && o.e.tagName !== "DETAILS" && !o.e.hasAttribute("data-mep-ouvre") && !auSurvol(o.e))) ajoute("cache", "cet élément caché", p);
+  for (let p = e; p && p !== doc.body; p = p.parentElement) if (p.hasAttribute("hidden") || devoiles.some(o => o.e === p && o.quoi === "cache")) ajoute("cache", "cet élément caché", p);
   return r;
 }
 const estOuvert = x => x.quoi === "details" ? x.e.open : devoiles.some(o => o.e === x.e);
@@ -166,5 +166,5 @@ const FAITS_ETATS = {
     else ouvreUn(x.e, e);
     peint();
   },
-  etatIci: () => passeEtat("ici"), etatDfl: () => passeEtat("dfl"),
+  etatIci: () => { rubVoulue = "texte"; passeEtat("ici"); }, etatDfl: () => { rubVoulue = "fond"; passeEtat("dfl"); },      // la rubrique où sont ces boutons (Lien, Contenu) ne change pas dans un état : on ouvre celle qui sert
 };

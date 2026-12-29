@@ -1823,10 +1823,12 @@ range();
       choisit(sub90.closest("li")); peint(); const b = panneau.querySelector('[data-act="cacheBascule"]'); if (b) b.click();
       verifie(b && vu90(sub90), "« Ouvrir » sur le lien du sous-menu");
     }
-    if (lb90) { choisit(lb90); verifie(vu90(lb90) && !!lb90.querySelector("img").getAttribute("src"), "la visionneuse choisie s'ouvre, avec une image"); choisit(autre90); verifie(!vu90(lb90) && !lb90.querySelector("img").getAttribute("src"), "et se referme"); }
+    if (lb90) { choisit(lb90); verifie(vu90(lb90) && !!lb90.querySelector("img").getAttribute("src"), "la visionneuse choisie s'ouvre, avec une image");
+      peint(); const g90 = panneau.querySelector('[data-g="caches"]'); verifie(g90 && /visionneuse/.test(g90.textContent) && !/au survol/.test(g90.textContent), "le volet l'appelle par son nom, ouverte aussi"); choisit(autre90); verifie(!vu90(lb90) && !lb90.querySelector("img").getAttribute("src"), "et se referme"); }
     if (lien90) {
       choisit(lien90); peint(); panneau.querySelector('[data-act="etatIci"]').click();
       verifie(enSurvol && etatEdite === "ici" && lien90.getAttribute("aria-current") === "page" && panneau.querySelector(".sv-bandeau.sv-etat"), "« Page en cours » : le volet règle l'état du lien");
+      const rub90 = () => OPT.volet === "tout" ? "tout" : (panneau.querySelector(".rubriques .on") || { dataset: {} }).dataset.rub; verifie(/^(texte|tout)$/.test(rub90()), "et s'ouvre sur « Texte », pas sur une rubrique grisée (" + rub90() + ")");
       ecrire("c.color", "#ff0000"); rendu(); valide(); peint();
       verifie(P.el[sel].c.ici && P.el[sel].c.ici.color === "#ff0000" && !P.el[sel].c.color && win.getComputedStyle(lien90).color === "rgb(255, 0, 0)", "sa couleur va dans c.ici et se voit (" + win.getComputedStyle(lien90).color + ")");
       passeSurvol(false); verifie(win.getComputedStyle(lien90).color !== "rgb(255, 0, 0)" && !lien90.hasAttribute("aria-current"), "en « Normal », le lien reprend son allure ordinaire");
