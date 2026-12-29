@@ -333,6 +333,25 @@ function mepVit(doc) {
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
   }
 
+  /* ----- une image ou une zone du site qui mène quelque part d'un clic (réglage « Lien au clic ») ----- */
+  function liensSite() {
+    if (doc.__mwLiens || !doc.querySelector("[data-mep-lien]")) return;
+    doc.__mwLiens = 1;
+    var va = function (x) {
+      var u = x.getAttribute("data-mep-lien") || "";
+      if (!u || /^\s*(javascript|data|vbscript):/i.test(u)) return;
+      if (x.getAttribute("data-mep-cible")) win.open(u, "_blank", "noopener"); else win.location.href = u;
+    };
+    var dedans = "a,button,input,select,textarea,label,summary";
+    doc.addEventListener("click", function (ev) {
+      if (edition() || !ev.target.closest) return;
+      var x = ev.target.closest("[data-mep-lien]"), y = ev.target.closest(dedans);
+      if (!x || (y && x.contains(y))) return;
+      ev.preventDefault(); va(x);
+    });
+    doc.addEventListener("keydown", function (ev) { if (!edition() && ev.key === "Enter" && ev.target.hasAttribute && ev.target.hasAttribute("data-mep-lien")) { ev.preventDefault(); va(ev.target); } });
+  }
+
   /* ----- images de fond zoomées : la hauteur de leur cadre (--mw-h), que CSS ne sait pas lire dans une largeur. Vaut aussi pendant qu'on édite ----- */
   function fonds() {
     var liste = doc.__mepFonds || [], F = doc.__mepFd || (doc.__mepFd = { cle: "[]", els: [], ro: null }), cle = JSON.stringify(liste);
@@ -630,6 +649,7 @@ function mepVit(doc) {
     if (im.__mw) return; im.__mw = 1;
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }], 0, null); });
   });
+  liensSite();
   fonds();
   animations();
   fenetres();

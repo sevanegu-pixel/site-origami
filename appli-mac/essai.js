@@ -1843,6 +1843,34 @@ range();
   } finally { passeSurvol(false); choisit(null); while (pile.length > n90) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P90 && !doc.querySelector("[data-mep-ouvre],[data-mep-ici],[data-mep-dfl]"), "caché et états : tout annulé, la page est comme avant");
 }
+// 91. ce que les éléments du site règlent encore : une vidéo, une image cliquable, un formulaire, une animation faite par le script du gabarit (elements-site.js)
+{
+  choisit(null); const P91 = JSON.stringify(P), n91 = pile.length, y91 = win.scrollY;
+  const film91 = doc.querySelector("main video"), img91 = [...doc.querySelectorAll("main img")].find(i => !i.closest("a,button,mep-a") && i.getBoundingClientRect().width > 60), logo91 = doc.querySelector(".pin-logo"), form91 = doc.querySelector("main form,footer form");
+  const regle91 = (k, v) => { ecrire(k, v); rendu(); valide(); peint(); }, grp91 = g => panneau.querySelector('[data-g="' + g + '"]'), pose91 = e => ["loop", "controls", "data-mep-lien", "role", "data-mep-dest", "data-mep-merci"].map(a => e.getAttribute(a)).join("|");
+  const avant91 = [film91, img91, form91].map(e => e && pose91(e));
+  try {
+    if (film91) {
+      choisit(film91); peint(); const l = film91.hasAttribute("loop"); regle91("c.vid.boucle", l ? "0" : "1"); regle91("c.vid.cmd", "1");
+      verifie(/Lecture automatique/.test(grp91("video").textContent) && film91.hasAttribute("loop") !== l && film91.hasAttribute("controls"), "une vidéo du site : sa boucle et ses commandes se règlent");
+    }
+    if (img91) {
+      choisit(img91); peint(); verifie(!!grp91("lienclic") && !!panneau.querySelector('[data-act="lienFichier"]'), "une image du site propose un lien au clic, et de choisir un fichier");
+      regle91("c.lien", "contact.html"); verifie(img91.getAttribute("data-mep-lien") === "contact.html" && img91.getAttribute("role") === "link", "elle devient cliquable");
+    }
+    if (form91) {
+      choisit(form91); peint(); verifie(!!grp91("formsite"), "un formulaire du site a ses réglages"); regle91("c.form.dest", "essai@exemple.ch"); regle91("c.form.merci", "Merci !");
+      verifie(form91.getAttribute("data-mep-dest") === "essai@exemple.ch" && form91.getAttribute("data-mep-merci") === "Merci !", "son destinataire et son mot après l'envoi");
+    }
+    if (logo91 && /fixed|sticky/.test(win.getComputedStyle(logo91).position)) {
+      choisit(logo91); peint(); const g = grp91("scriptanim"), c = panneau.querySelector('[data-act="figeBascule"]'); verifie(g && /se cache/.test(g.textContent) && c, "le logo qui se retire quand la page descend : le volet le dit et propose de le couper");
+      c.click(); verifie((P.el[sel].c || {}).fige === true && JSON.stringify(compile(P.el, P.aj, P.ord, P.sec).fige || []).includes(sel), "coupé : noté pour la page");
+      win.scrollTo({ top: 700, behavior: "instant" }); await new Promise(f => setTimeout(f, 250)); win.scrollTo({ top: 900, behavior: "instant" }); await new Promise(f => setTimeout(f, 500));
+      verifie(+win.getComputedStyle(logo91).opacity > 0.9, "page défilée : il reste visible (" + win.getComputedStyle(logo91).opacity + ")");
+    }
+  } finally { win.scrollTo({ top: y91, behavior: "instant" }); choisit(null); while (pile.length > n91) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P91 && [film91, img91, form91].every((e, i) => !e || pose91(e) === avant91[i]), "éléments du site : tout annulé, leurs attributs sont ceux du gabarit");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
