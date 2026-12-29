@@ -161,7 +161,7 @@ function cotesForme(tr, P) {          // les côtés d'un morceau (le premier, d
   P.forEach((p, i) => {
     const s = coins[(i + 1) % n], o = coins[i], c = cotes[i];
     if (o) r.push({ i, k: o, coin: true });
-    if (c.droit) { const a = o ? o[3] : p, d = s ? s[0] : P[(i + 1) % n]; r.push({ i, k: [a, a, d, d], droit: true }); return; }
+    if (c.droit) { const a = o ? o[3] : c.k[0], d = s ? s[0] : c.k[3]; r.push({ i, k: [a, a, d, d], droit: true }); return; }
     let k = c.k; const l = longs[i], t0 = o ? place(c, l, Math.min(longs[(i - 1 + n) % n], l) / 2 * Math.min(100, typeof p[2] === "number" ? p[2] : +tr.r || 0) / 100) : 0, q = P[(i + 1) % n], t1 = s ? place(c, l, -Math.min(l, longs[(i + 1) % n]) / 2 * Math.min(100, typeof q[2] === "number" ? q[2] : +tr.r || 0) / 100) : 1;
     if (t1 < 1) k = coupeCourbe(k, t1)[0]; if (t0 > 0) k = coupeCourbe(k, Math.min(1, t0 / (t1 || 1)))[1];
     r.push({ i, k, droit: false });
