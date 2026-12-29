@@ -1909,6 +1909,39 @@ range();
   } finally { win.scrollTo({ top: y91, behavior: "instant" }); choisit(null); while (pile.length > n91) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P91 && [film91, img91, form91].every((e, i) => !e || pose91(e) === avant91[i]), "éléments du site : tout annulé, leurs attributs sont ceux du gabarit");
 }
+// 92. un morceau du site se duplique, se colle sur une autre page avec son allure, s'ajoute et se retire dans sa liste ; une date ajoutée se range à son jour (copies.js, allure.js, listes.js)
+{
+  choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
+  const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
+  try {
+    choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
+    ecrire("c.bg", "#203040"); rendu(); valide(); verifie(win.getComputedStyle(c).backgroundColor === "rgb(32, 48, 64)" && win.getComputedStyle(un92).backgroundColor === fond92, "la copie a ses réglages à elle"); recule(pile, avenir); recule(pile, avenir); verifie(!P.cop.length && !doc.querySelector("[data-mep-c]"), "⌘Z la retire");
+    const li92 = [...doc.querySelectorAll("main li")].find(e => vu92(e) && entreeListe(e) === e && pareillesDe(e).length > 2);
+    if (li92) {
+      const n = pareillesDe(li92).length; choisit(li92); act92("listePlus"); const e = trouve(sel); verifie(estCopie(e) && e.previousElementSibling === li92 && pareillesDe(li92).length === n + 1, "« Ajouter » dans une liste du site : une entrée de plus");
+      act92("listeMonte"); verifie(li92.previousElementSibling === trouve(sel), "▲ la fait passer avant la précédente");
+      choisit(li92); act92("listeOte"); verifie(!vu92(li92) && P.el[selecteur(li92)].c.ote === 1, "« Retirer » : l'entrée du gabarit n'est plus dans la page"); choisit(trouve(P.cop[0] && cleCopie(P.cop[0]))); act92("listeRemet"); verifie(vu92(li92) && trouve(sel) === li92, "« ↺ » la remet");
+      choisit(null); while (pile.length > n92) recule(pile, avenir); verifie(JSON.stringify(P) === P92, "la liste est comme avant");
+    }
+    choisit(un92); const pos92 = win.getComputedStyle(un92).position; copier();
+    if (site.versions.find(x => x.nom === version).pages.includes("agenda.html")) {
+      await va92("agenda.html"); const a = JSON.stringify(P), n = pile.length, l = [...doc.querySelectorAll("main > *")].filter(vu92); choisit(l[l.length - 1]); coller(); const k = trouve(sel);
+      verifie(estCopie(k) && k.parentElement.tagName === "MAIN" && Math.abs(k.offsetHeight - haut92) < 2 && win.getComputedStyle(k).position === pos92, "collée sur une autre page, elle garde son allure (" + [k.offsetHeight, haut92, win.getComputedStyle(k).position, pos92] + ")");
+      choisit(null); while (pile.length > n) recule(pile, avenir);
+      const d = doc.querySelector("main li[data-mep-j]"), hier = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+      if (d) {
+        const avenir92 = jourVu(d) > hier; choisit(d); act92("listePlus"); verifie(estCopie(trouve(sel)) && trouve(sel).previousElementSibling === d && !!panneau.querySelector("[data-jour]"), "une date de plus à l'agenda, avec son jour à choisir");
+        const j = panneau.querySelector("[data-jour]"); j.value = hier; j.onchange(); const e = trouve(sel), t = e.querySelector("time");
+        verifie(t.getAttribute("datetime").slice(0, 10) === hier && t.textContent.includes(hier.slice(0, 4)), "son jour changé, son texte le dit (" + t.textContent + ")");
+        if (avenir92 && !e.hasAttribute("data-iso")) verifie(e.parentElement !== d.parentElement && memeSorte(e.parentElement, "li").every(x => jourVu(x) < aujourdhui()), "un jour passé : elle rejoint les dates passées");
+      }
+      choisit(null); while (pile.length > n) recule(pile, avenir); verifie(JSON.stringify(P) === a && !doc.querySelector("[data-mep-c]"), "l'agenda est comme avant"); await va92(page92);
+    }
+  } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

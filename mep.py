@@ -24,7 +24,7 @@ changé, les menus restent ceux du gabarit (menu_version() les lit pour l'édite
 Une page du gabarit supprimée dans l'éditeur porte « retiree » dans sa fiche : son fichier reste dans l'aperçu (on peut la rétablir),
 il est ôté du vrai site (retire_pages).
 """
-import html as _html, json, os, re
+import datetime, html as _html, json, os, re
 from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -590,18 +590,345 @@ FILTRES = re.compile(r"(?:<filter id='mep-fx-[a-z0-9]+'(?: [a-zA-Z-]+='[^'<>]*')
 FILTRE_INTERDIT = re.compile(r"\s(?:on[a-z]+|href|xlink:href|style)=|feImage", re.I)
 
 
+_BALISE = re.compile(r"<!--.*?-->|<![^>]*>|<(/?)([a-zA-Z][^\s/>]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>", re.S)
+_ATTR = re.compile(r"""([^\s=\"'/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?""")
+_BRUTES = {"script", "style", "textarea", "title"}                    # leur contenu n'est pas du HTML
+_BLOCS = set("address article aside blockquote details div dl fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr main menu nav ol p pre section table ul".split())
+_FERME = {"li": ({"li"}, {"ul", "ol", "menu"}), "dt": ({"dt", "dd"}, {"dl"}), "dd": ({"dt", "dd"}, {"dl"}), "option": ({"option"}, {"select", "datalist"}),
+          "tr": ({"tr", "td", "th"}, {"table", "tbody", "thead", "tfoot"}), "td": ({"td", "th"}, {"tr"}), "th": ({"td", "th"}, {"tr"})}      # les balises que la suivante ferme, jusqu'où
+
+
+_LIEU = re.compile(r"c:[\w-]+|(?:(?:c:[\w-]+|j:\d{4}-\d\d-\d\d[T\d:.Z+~-]*)>)?(?:[a-z][\w-]*:\d+>)*[a-z][\w-]*:\d+")      # un chemin : voir copies.js
+
+
+class _Element:
+    """Un élément d'une page, avec sa place dans le texte du fichier : [debut, dedans[ sa balise, [dedans, fond[ son contenu, [fond, fin[ sa fermeture."""
+    __slots__ = ("tag", "brut", "parent", "enfants", "debut", "dedans", "fond", "fin", "jour")
+
+    def __init__(self, tag, brut, parent, debut, dedans):
+        self.tag, self.brut, self.parent, self.debut, self.dedans = tag, brut, parent, debut, dedans
+        self.enfants, self.fond, self.fin, self.jour = [], dedans, dedans, ""
+        if parent:
+            parent.enfants.append(self)
+
+    def lit(self, nom):
+        for m in _ATTR.finditer(self.brut):
+            if m.group(1).lower() == nom:
+                return _html.unescape(next((x for x in m.groups()[1:] if x is not None), ""))
+        return None
+
+    def tous(self):
+        for e in self.enfants:
+            yield e
+            yield from e.tous()
+
+    def mots(self, html):
+        """Ce qu'il dit, sans ses balises (ni les scripts)."""
+        r, i = [], self.dedans
+        for e in self.enfants:
+            r.append(_html.unescape(re.sub(r"<!--.*?-->", "", html[i:e.debut], flags=re.S)))
+            if e.tag not in ("script", "style") and not e.tag.startswith("mep-"):
+                r.append(e.mots(html))
+            i = e.fin
+        r.append(_html.unescape(re.sub(r"<!--.*?-->", "", html[i:self.fond], flags=re.S)))
+        return "".join(r)
+
+
+def _arbre(html):
+    """Lit une page (ou un morceau) comme le navigateur le ferait : la racine, dont les enfants sont les éléments du plus haut niveau."""
+    racine = haut = _Element("", "", None, 0, 0)
+    racine.fond = racine.fin = len(html)
+    i = 0
+
+    def ferme(jusqua, fond, fin):
+        nonlocal haut
+        while haut is not racine:
+            e, haut = haut, haut.parent
+            e.fond, e.fin = fond, fin if e is jusqua else fond
+            if e is jusqua:
+                return
+
+    while True:
+        m = _BALISE.search(html, i)
+        if not m:
+            break
+        i = m.end()
+        tag = (m.group(2) or "").lower()
+        if not tag:
+            continue
+        if m.group(1):                # une fermeture : la plus proche balise ouverte du même nom
+            e = haut
+            while e is not racine and e.tag != tag:
+                e = e.parent
+            if e is not racine:
+                ferme(e, m.start(), m.end())
+            continue
+        dessin = haut
+        while dessin is not racine and dessin.tag not in ("svg", "math", "foreignobject"):
+            dessin = dessin.parent
+        dessin = dessin.tag in ("svg", "math")
+        if not dessin:
+            if tag in _BLOCS:         # un paragraphe ouvert se ferme de lui-même
+                e = haut
+                while e is not racine and e.tag not in ("p", "button", "td", "th", "caption", "object"):
+                    e = e.parent
+                if e.tag == "p":
+                    ferme(e, m.start(), m.start())
+            if tag in _FERME:
+                ici, borne = _FERME[tag]
+                e, vu = haut, None
+                while e is not racine and e.tag not in borne:
+                    if e.tag in ici:
+                        vu = e
+                    e = e.parent
+                if vu:
+                    ferme(vu, m.start(), m.start())
+        e = _Element(tag, m.group(3), haut, m.start(), m.end())
+        if (dessin and m.group(3).rstrip().endswith("/")) or (not dessin and tag in _VIDES):
+            continue
+        if not dessin and tag in _BRUTES:
+            f = re.compile(r"</%s\s*>" % tag, re.I).search(html, i)
+            e.fond, e.fin = (f.start(), f.end()) if f else (len(html), len(html))
+            i = e.fin
+            continue
+        haut = e
+    ferme(None, len(html), len(html))
+    return racine
+
+
+def _corps(racine):
+    return next((e for e in racine.tous() if e.tag == "body"), racine)
+
+
+def _nomme_dates(racine):
+    """Le nom de chaque date d'une liste : son jour, et son rang parmi celles du même jour (nommeDates, dans copies.js)."""
+    vus = {}
+
+    def va(e, nav):
+        for x in e.enfants:
+            dedans = nav or x.tag == "nav" or x.tag.startswith("mep-") or x.lit("data-mep-c") is not None
+            if x.tag == "li" and not dedans:
+                suite = list(x.tous())
+                quand = [t.lit("datetime") for t in suite if t.tag == "time" and t.lit("datetime") is not None]
+                j = x.lit("data-iso") or (quand[0] if len(quand) == 1 else "")
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}[T\d:.Z+-]*", j or "") and not any(t.tag == "li" for t in suite):
+                    vus[j] = vus.get(j, 0) + 1
+                    x.jour = f"{j}~{vus[j]}" if vus[j] > 1 else j
+            va(x, dedans)
+    va(racine, False)
+
+
+def nomme_dates(html):
+    """Écrit ces noms dans la page (data-mep-j) : les réglages des dates s'accrochent à eux, pas à un rang qui change quand une date passe."""
+    racine = _arbre(html)
+    _nomme_dates(racine)
+    for e in sorted((e for e in racine.tous() if e.jour), key=lambda e: -e.debut):
+        i = e.debut + 1 + len(e.tag)
+        html = html[:i] + f' data-mep-j="{E(e.jour)}"' + html[i:]
+    return html
+
+
+def ecrit_copies(html, copies):
+    """Écrit dans la page les copies d'éléments du site faites dans l'éditeur, chacune à côté de ce qu'elle suit. copies : voir P.cop dans
+    copies.js, dont lieuDe fait le même calcul (partout en plus : une copie d'une zone commune à toutes les pages). Rend la page et, pour le
+    script de la page (mepCopies, dans applique.js), les copies qu'elle contient : [{ id }]."""
+    docs = {"": (html, _arbre(html))}                                 # la page, puis chaque copie : (son HTML, son arbre)
+    _nomme_dates(docs[""][1])
+    racines = {"": _corps(docs[""][1])}
+    modeles, ajouts, zones = {}, {}, {}                               # ajouts : { (page ou copie, place dans son texte): [ce qui s'y écrit] }
+    auj = datetime.date.today().isoformat()
+
+    def pareils(e, tag):
+        return [x for x in e.enfants if x.tag == tag]
+
+    def element(ou, pas):
+        e = racines[ou]
+        if pas and pas[0].startswith("j:"):                           # à l'intérieur d'une date de l'agenda, où qu'elle soit maintenant
+            e, pas = next((y for y in e.tous() if y.jour == pas[0][2:]), None), pas[1:]
+        for p in pas if e else ():
+            tag, k = p.split(":")
+            l = pareils(e, tag)
+            if not 0 < int(k) <= len(l):
+                return None
+            e = l[int(k) - 1]
+        return e
+
+    def bref(ou, e):
+        return re.sub(r"[\s\ufeff]+", "", e.mots(docs[ou][0]))[:60]
+
+    def avant_zone(ou, z):
+        l = z.parent.enfants if z.parent else []
+        i = l.index(z) if z in l else 0
+        return bref(ou, l[i - 1]) if i > 0 else ""
+
+    def telle(z, p):
+        if p not in modeles:
+            q = _arbre(p).enfants[0]
+            modeles[p] = (q.tag, q.lit("class") or "")
+        return bool(z) and z.tag == modeles[p][0] and (z.lit("class") or "") == modeles[p][1]
+
+    def met(ou, place, quoi, tete=False):
+        l = ajouts.setdefault((ou, place), [])
+        l.insert(0, quoi) if tete else l.append(quoi)
+
+    def jour_copie(id):
+        r = racines[id]
+        quand = [t.lit("datetime") for t in r.tous() if t.tag == "time" and t.lit("datetime") is not None]
+        j = r.lit("data-iso") or (quand[0] if len(quand) == 1 else "")
+        return j[:10] if re.match(r"\d{4}-\d{2}-\d{2}", j or "") else ""
+
+    def dates(u):
+        """Les dates d'une liste, dans l'ordre de la page : (jour, élément ou identifiant de copie)."""
+        r, bouts = [], {e.debut: e for e in pareils(u, "li")}
+        for place in sorted({p for e in bouts.values() for p in (e.debut, e.fin)} | {u.fond}):
+            r += [(jour_copie(y[1]), y[1]) for y in ajouts.get(("", place), []) if y[0] == "copie" and racines[y[1]].tag == "li"]
+            if place in bouts:
+                r.append((bouts[place].jour[:10], bouts[place]))
+        return [x for x in r if x[0]]
+
+    def jour_passe(x):
+        r = racines[x["id"]]
+        j = jour_copie(x["id"]) if r.tag == "li" and r.lit("data-iso") is None else ""      # data-iso : un script du gabarit la retire lui-même
+        return j if j and j < auj else ""
+
+    def dates_passees(x, z):
+        """La liste des dates passées où va une date ajoutée dont le jour est passé (de son année, s'il y en a une par année)."""
+        j = jour_passe(x)
+        jours = lambda u: [e.jour[:10] for e in pareils(u, "li") if e.jour]
+        if not j or (z and (not jours(z) or min(jours(z)) < auj)):
+            return None
+        for u in racines[""].tous():
+            if u is not z and telle(u, x["p"]) and jours(u) and max(jours(u)) < auj:
+                titre = avant_zone("", u)
+                if not re.fullmatch(r"\d{4}", titre) or titre == j[:4]:
+                    return u
+        return None
+
+    def lieu(x, n=0):
+        """Où elle va : (partie avec les dates passées, "copie", une autre copie, avant elle) ; (…, "texte", page ou copie, place, en tête de ce qui s'y
+        écrit) ; (…, "zone", son chemin, page ou copie, place, en tête). Rien : elle n'a plus de place."""
+        pas = x["v"].split(">")
+        tag, k = pas.pop().split(":", 1)
+        if tag == "c":                # juste après une autre copie. Si l'une des deux est partie avec les dates passées, à partir de ce que suivait l'autre
+            y, la = toutes.get(k), k in posees
+            l = lieu(dict(x, **{q: y.get(q) for q in ("v", "av", "j", "js")}), n + 1) if y and n < 900 and (not la or posees[k] or jour_passe(x)) else None
+            return (False, "copie", k, False) if la and not posees[k] and not (l and l[0]) else l
+        ou, dans = ("", pas)
+        if dans and dans[0].startswith("c:"):
+            ou, dans = dans[0][2:], dans[1:]
+            if ou not in posees:
+                return None
+        z, h, a = element(ou, dans), None, None
+        if x.get("p"):
+            a = element(ou, dans[:-1])
+            if not (telle(z, x["p"]) and (x.get("t") is None or avant_zone(ou, z) == x["t"])):
+                l = a.enfants if a else []
+                h = next((y for y in l if bref(ou, y) == x["t"]), None) if x.get("t") else None
+                loin = next((y for y in racines[""].tous() if telle(y, x["p"]) and avant_zone("", y) == x["t"]), None) if not h and x.get("t") and not ou else None
+                if h:
+                    suit = l[l.index(h) + 1] if l.index(h) + 1 < len(l) else None
+                    z = suit if telle(suit, x["p"]) else None
+                elif loin:            # le même titre, ailleurs dans la page : les années de l'agenda, quand une autre s'y ajoute
+                    z = loin
+                elif not telle(z, x["p"]):
+                    z = next((y for y in l if telle(y, x["p"])), None)
+            u = dates_passees(x, z)
+            if u:
+                l, j = dates(u), jour_passe(x)
+                g = [y for y in l if not isinstance(y[1], str)]
+                monte = g[0][0] < g[-1][0]
+                de = next((y[1] for y in l if (y[0] > j if monte else y[0] < j)), None)
+                de, av = (de, True) if de else (l[-1][1], False)
+                return (True, "copie", de, av) if isinstance(de, str) else (True, "texte", "", de.debut if av else de.fin, not av)
+            if not z:                 # plus de zone pareille : elle est refaite
+                if x.get("partout"):
+                    return None
+                haut = list(dans[:-1])
+                while not a and haut:
+                    haut.pop()
+                    a = element(ou, haut)
+                return (False, "zone", ">".join(pas), ou, h.fin if h else a.fond, bool(h)) if a else None
+        if not z:
+            if x.get("partout") or ou or (dans and dans[0].startswith("j:")):
+                return None
+            haut = list(dans)
+            while not z and haut:
+                haut.pop()
+                z = element(ou, haut)
+        l = pareils(z, tag)
+        le = lambda j: next((y for y in l if y.jour == j), None) if j else None
+        de, av = le(x.get("j")), bool(x.get("av"))
+        if x.get("j") and not de and le(x.get("js")):
+            de, av = le(x["js"]), True
+        if not de and l and tag != "rien":
+            de = l[min(int(k), len(l)) - 1]
+        return (False, "texte", ou, de.debut if av else de.fin, not av) if de else (False, "texte", ou, z.fond, False)
+
+    toutes, posees = {}, {}           # posees : { une copie déjà rangée : partie avec les dates passées }
+    for x in copies:
+        id, h, p = str(x.get("id") or ""), x.get("h") or "", x.get("p") or ""
+        if id not in toutes and _LIEU.fullmatch(str(x.get("v"))) and re.fullmatch(r"[\w-]+", id) and f'data-mep-c="{id}"' in h:
+            toutes[id] = dict(x, p=p if re.fullmatch(r"<([a-zA-Z][\w-]*)(?:[^>\"']|\"[^\"]*\"|'[^']*')*></\1>", p) else "")
+            docs[id] = (h, _arbre(h))
+            racines[id] = docs[id][1].enfants[0]
+    for id, x in toutes.items():
+        l = lieu(x)
+        if not l:
+            continue
+        posees[id], quoi = l[0], ("copie", id)
+        if l[1] == "texte":
+            met(l[2], l[3], quoi, l[4])
+        elif l[1] == "zone":
+            if l[2] not in zones:
+                zones[l[2]] = {"p": x["p"], "dedans": []}
+                met(l[3], l[4], ("zone", l[2]), l[5])
+            zones[l[2]]["dedans"].append(quoi)
+        else:                         # juste après une copie, donc avant celles qui la suivaient ; ou juste avant
+            suite = next(y for y in list(ajouts.values()) + [z["dedans"] for z in zones.values()] if ("copie", l[2]) in y)
+            suite.insert(suite.index(("copie", l[2])) + (0 if l[3] else 1), quoi)
+    poses = [{"id": id} for id in posees]
+
+    def rend(ou):
+        texte, r, i = docs[ou][0], [], 0
+        for place in sorted(p for (o, p) in ajouts if o == ou):
+            r += [texte[i:place]] + [bout(y) for y in ajouts[(ou, place)]]
+            i = place
+        return "".join(r + [texte[i:]])
+
+    def bout(y):
+        if y[0] == "copie":
+            return rend(y[1])
+        z = zones[y[1]]
+        m = re.match(r"<([a-zA-Z][^\s/>]*)", z["p"])
+        ouvre = z["p"][:_arbre(z["p"]).enfants[0].dedans]
+        return ouvre[:m.end()] + f' data-mep-z="{E(y[1])}"' + ouvre[m.end():] + "".join(bout(q) for q in z["dedans"]) + f"</{m.group(1)}>"
+
+    return rend(""), poses
+
+
 def ecrit_sections(html, data):
     """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
     Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
     secs = [x for x in data["sections"] if not x.get("fen")]      # une fenêtre surgissante n'est pas dans le fil de la page : c'est le script de la page qui la pose
-    if '<main id="mep-page"></main>' not in html or not secs or any(x.get("dans") != "#mep-page" for x in secs):
+    debut = '<main id="mep-page">'
+    if debut not in html or not secs or any(x.get("dans") != "#mep-page" for x in secs):
         return None
-    par_id = {x["id"]: x for x in secs}
+    ou, collees = html.index(debut), []      # collees : les morceaux du site copiés d'une autre page (ecrit_copies)
+    if html[ou + len(debut):].startswith("</main>"):
+        fin = ou + len(debut)
+    else:
+        page = next(e for e in _arbre(html).tous() if e.debut == ou)
+        fin = page.fond
+        if any(e.lit("data-mep-c") is None for e in page.enfants):
+            return None
+        collees = [{"id": "c:" + e.lit("data-mep-c"), "copie": html[e.debut:e.fin]} for e in page.enfants]
+    par_id = {**{"s:" + x["id"]: x for x in secs}, **{x["id"]: x for x in collees}}
     milieu = []
     for v in (data.get("ordre") or {}).get("#mep-page") or []:
-        x = par_id.get(v[2:]) if isinstance(v, str) and v.startswith("s:") else None
+        x = par_id.get(v) if isinstance(v, str) else None
         if x and not x.get("place") and x not in milieu:
             milieu.append(x)
+    milieu += [x for x in collees if x not in milieu]
     suite = ([x for x in secs if x.get("place") == "haut"] + milieu
              + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
     poses = [a for a in data["ajouts"] if not a.get("libre")]
@@ -612,10 +939,13 @@ def ecrit_sections(html, data):
 
     corps = ""
     for x in suite:
+        if "copie" in x:
+            corps += x["copie"]
+            continue
         cle = f'mep-s[data-id="{x["id"]}"]'
         dedans = "".join(balise(a) for a in poses if a.get("dans") == cle)
         corps += f'<mep-s data-id="{E(x["id"])}">{dedans}</mep-s>'
-    return html.replace('<main id="mep-page"></main>', f'<main id="mep-page">{corps}</main>', 1)
+    return html[:ou + len(debut)] + corps + html[fin:]
 
 
 def pose(html, version, page, pages=None, commune=""):
@@ -623,12 +953,12 @@ def pose(html, version, page, pages=None, commune=""):
     pages = charge() if pages is None else pages
     entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
     site = reglages_site(pages)["site"]
-    if MAIL and site["mail"]:      # avant les textes changés dans l'éditeur, qui portent déjà la bonne
-        html = re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], html)      # l'adresse entière, jamais un bout d'une autre
+    mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
+    html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres", "tab", "fige")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -647,6 +977,13 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("ordre", {}).update(o["ordre"])
         if o.get("tab"):          # les éléments du gabarit déplacés : leur place sur tablette dépend de la façon dont la page s'y range (mepTablette, dans applique.js)
             data.setdefault("tab", {}).update(o["tab"])
+    copies = [dict(x, h=mail(x.get("h") or ""), **({"partout": 1} if p is pages.get(f"{version}/*") else {})) for p in entrees for x in (p.get("out") or {}).get("copies") or []]
+    if copies:                # les copies d'éléments du site s'écrivent dans la page même : les scripts du gabarit les trouvent comme le reste
+        html, posees = ecrit_copies(html, copies)
+        if posees:
+            data["copies"] = posees
+    if "data-mep-j=" in css.replace('\\"', '"') or "data-mep-j=" in json.dumps(outs, ensure_ascii=False).replace('\\"', '"'):
+        html = nomme_dates(html)
     fil = [x for x in data.get("sections") or [] if not x.get("fen")]      # les sections du fil de la page (les fenêtres surgissantes restent cachées jusqu'à leur ouverture)
     ecrite = ecrit_sections(html, data) if fil else None
     if ecrite:

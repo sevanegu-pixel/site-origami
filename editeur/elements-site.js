@@ -9,16 +9,16 @@
      l'appli les repère (scriptsDe : ce qu'un script a changé aux classes et au style de l'élément, comparé à la page d'origine, et ce qu'il
      change pendant qu'on travaille) et peut les couper (c.fige : mep.figeScript sur le site, figeEditeur ici). */
 "use strict";
-let srcPage = null;                   // { href, doc } : la page telle que le serveur l'envoie, avant tout script
+let srcPage = null;                   // { href, t, doc } : la page telle que le serveur l'envoie, avant tout script (t : son texte ; doc : lue, sans ce que l'appli y a ajouté)
 const scriptsVus = new WeakMap();     // élément → { cls: Set, props: Set, snap: { class, style } } : ce qu'un script du gabarit y change
 const SANS_SCRIPT = /^(mep|noimg|scrolled$)/;      // les classes de l'appli, et l'état « après défilement » (etats.js)
 function suitScripts() {              // une page s'ouvre dans l'éditeur (editeur.js)
   const d = doc, w = win; if (!d || !w) return;
-  srcPage = null;
+  srcPage = null; srcCopies.clear();
   const href = w.location.href.replace(/[?#].*$/, "");
-  try { fetch(href).then(r => r.ok ? r.text() : "").then(t => { if (t && doc === d) srcPage = { href, doc: new DOMParser().parseFromString(t, "text/html") }; }).catch(() => {}); } catch (e) {}
+  try { fetch(href).then(r => r.ok ? r.text() : "").then(t => { if (t && doc === d) { srcPage = { href, t, doc: pageNue(t) }; if (P.cop.length) { d.querySelectorAll("[data-mep-c]").forEach(n => { n.__mepV = null; }); if (!depart && !enTexte) rendu(); eveilleCopies(true); } } }).catch(() => {}); } catch (e) {}
   if (!w.MutationObserver || d.__mepScripts) return;
-  d.__mepScripts = new w.MutationObserver(l => { if (doc !== d) return; noteScripts(l); figeEditeur(); suitVolet(); });      // une page qu'on quitte ne compte plus
+  d.__mepScripts = new w.MutationObserver(l => { if (doc !== d) return; noteScripts(l); figeEditeur(); suitVolet(); veilleCopies(l); });      // une page qu'on quitte ne compte plus
   d.__mepScripts.observe(d.documentElement, { subtree: true, attributes: true, attributeFilter: ["class", "style"], attributeOldValue: true });
   // ce qui ne tourne qu'au défilement (la roue de l'accueil) se repère sans attendre que la page défile : un pixel, aller et retour, le temps de deux images (ou d'un instant : une page lourde fait attendre ses premières images)
   const y = w.scrollY, retour = () => { if (doc === d && !rendue && Math.abs(w.scrollY - y) <= 1.5) w.scrollTo({ top: y, behavior: "instant" }); rendue = true; }; let rendue = false;
@@ -43,17 +43,9 @@ function noteScripts(l) {             // l : les changements vus par l'observate
     else { const t = document.createElement("i"); t.setAttribute("style", m.oldValue || ""); const ks = new Set([...e.style, ...t.style]); ks.forEach(k => { if (!/^--(mw|mep)/.test(k) && t.style.getPropertyValue(k) !== e.style.getPropertyValue(k)) v.props.add(k); }); }
   });
 }
-function origineSrc(e) {              // l'élément de la page d'origine qui correspond à e, s'il se trouve
+function origineSrc(e) {              // l'élément de la page d'origine qui correspond à e, s'il se trouve (dans une copie : ce qu'elle a gardé)
   if (!srcPage || !e || e.closest("mep-a,mep-s,mep-f,mep-o")) return null;
-  const chemin = [];                  // par les rangs d'origine (mepOrigine, applique.js), pas par le repère : une section déplacée change les « nth-of-type »
-  for (let x = e; x !== doc.body; x = x.parentElement) {
-    const p = x.parentElement; if (!p) return null;
-    const rang = x.__mepRang !== undefined ? x.__mepRang : mepEnfants(p).filter(c => c.tagName !== "MEP-S").indexOf(x);
-    if (rang < 0) return null; chemin.unshift([x.tagName, rang]);
-  }
-  let o = srcPage.doc.body;
-  for (const [tag, rang] of chemin) { o = mepEnfants(o).filter(c => c.tagName !== "MEP-S")[rang]; if (!o || o.tagName !== tag) return null; }
-  return o;
+  const o = srcDe(cheminDe(e)); return o && o.tagName === e.tagName ? o : null;
 }
 function scriptsDe(e) {               // { cls: […], props: […] } : ce qu'un script du gabarit change sur e
   const v = scriptsVus.get(e), cls = new Set(v ? v.cls : []), props = new Set(v ? v.props : []), o = origineSrc(e);

@@ -144,7 +144,7 @@ volet.addEventListener("click", ev => {
     peintCalques(); return;
   }
   const s = selecteur(x.e);
-  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) delete g.hide; else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) remontre(s); else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); return; }
   if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;

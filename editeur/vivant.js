@@ -77,12 +77,28 @@ function mepVit(doc) {
       l.forEach(function (m) {
         var li = m.target, src = li.getAttribute("src");
         if (li.tagName !== "IMG" || li.closest("[data-full],mep-a,mep-o") || li.__mwPose === src) { if (li.tagName === "IMG") li.__mwPose = null; return; }
-        var b = src && tous(doc, "[data-full]").filter(function (x) { return x.tagName !== "IMG" && x.getAttribute("data-full") === src; })[0], im = b && b.querySelector("img"), full = im && im.getAttribute("data-mep-full");
+        var l2 = src ? tous(doc, "[data-full]").filter(function (x) { return x.tagName !== "IMG" && x.getAttribute("data-full") === src; }) : [], b = l2.indexOf(doc.__mwClic) >= 0 ? doc.__mwClic : l2[0], im = b && b.querySelector("img"), full = im && im.getAttribute("data-mep-full");
         if (full && full !== src) { li.__mwPose = full; li.setAttribute("src", full); }
         pose(li, im);
         if (im && im.hasAttribute("data-mep-cag") && !li.complete) li.addEventListener("load", function () { if (li.__mwAvant != null) pose(li, im); }, { once: true });
       });
     }).observe(doc.body, { attributes: true, attributeFilter: ["src"], subtree: true });
+  }
+
+  /* Une photo retirée d'une galerie du gabarit (data-mep-ote) y reste, cachée. Le script du gabarit fait défiler en grand toutes les photos de la
+     galerie où l'on clique, et la montrerait : le temps de ce clic, elle n'y est donc plus. */
+  function sansRetirees() {
+    if (doc.__mwOtees || !doc.querySelector("[data-full]")) return;
+    doc.__mwOtees = 1;
+    var hors = [], remet = function () { while (hors.length) { var x = hors.pop(); x[0].insertBefore(x[1], x[2]); } };
+    win.addEventListener("click", function (ev) {
+      var g = ev.target.closest && ev.target.closest("[data-full]"), z = g && g.parentElement && (g.parentElement.parentElement || g.parentElement);
+      if (!z || edition()) return;
+      remet(); doc.__mwClic = g;
+      tous(z, "[data-mep-ote]").forEach(function (x) { if (!x.contains(g) && x.parentNode && (x.hasAttribute("data-full") || x.querySelector("[data-full]"))) { hors.push([x.parentNode, x, x.nextSibling]); x.remove(); } });
+      if (hors.length) setTimeout(remet, 0);
+    }, true);
+    win.addEventListener("click", remet);
   }
 
   /* ----- galerie : agrandissement, diaporama, bande qui défile ----- */
@@ -654,6 +670,7 @@ function mepVit(doc) {
   animations();
   fenetres();
   grandesDuSite();
+  sansRetirees();
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}
