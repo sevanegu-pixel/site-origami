@@ -710,6 +710,35 @@ const ETAT_CSS = {
   ici: s => `:is(html:not(.mep-edit),html.mep-etat-ici) :is(:is(${s}):is([aria-current="page"],.mepw-ici),:is([aria-current="page"],.mepw-ici) :is(${s}))`,
   dfl: s => `:is(html:not(.mep-edit),html.mep-etat-dfl) :is(.scrolled :is(${s}),:is(${s}).scrolled)`,
 };
+/* Les éléments du site eux-mêmes (lot 20) : ce que leurs attributs règlent. null : l'attribut s'en va (applique.js). */
+const ouiNon = v => v === "1" || v === 1 || v === true ? true : v === "0" || v === 0 || v === false ? false : null;
+function attrsSite(s, c, attr) {
+  const v = c.vid;
+  if (v) {                              // une vidéo du site : lecture automatique, boucle, son, commandes, image d'attente
+    const auto = ouiNon(v.auto), boucle = ouiNon(v.boucle), son = ouiNon(v.son), cmd = ouiNon(v.cmd);
+    if (auto != null) { attr(s, "autoplay", auto ? "" : null); if (auto) attr(s, "playsinline", ""); }
+    if (boucle != null) attr(s, "loop", boucle ? "" : null);
+    if (son != null) attr(s, "muted", son ? null : "");
+    if (cmd != null) attr(s, "controls", cmd ? "" : null);
+    if (v.poster) attr(s, "poster", v.poster);
+  }
+  if (c.cadre && c.cadre.url) {         // une vidéo de YouTube ou de Vimeo intégrée par le gabarit : son adresse et sa lecture
+    const d = Object.assign({}, c.cadre, { source: /youtu/.test(c.cadre.url) ? "youtube" : "vimeo" }), u = filmAdresse(d);
+    if (u) { attr(s, "src", u); attr(s, "allow", "autoplay; fullscreen; picture-in-picture"); }
+  }
+  if (c.form) [["dest", "data-mep-dest"], ["objet", "data-mep-objet"], ["merci", "data-mep-merci"]].forEach(([k, a]) => { if (c.form[k]) attr(s, a, String(c.form[k])); });      // un formulaire : à qui, l'objet du mail, le mot après l'envoi (mep.formulaires)
+  if (c.champ) {                        // un champ de formulaire
+    const o = ouiNon(c.champ.oblig);
+    if (c.champ.aide != null) attr(s, "placeholder", String(c.champ.aide));
+    if (o != null) attr(s, "required", o ? "" : null);
+    if (c.champ.sorte) attr(s, "type", c.champ.sorte);
+    if (c.champ.nom) attr(s, "name", c.champ.nom);
+  }
+  if (c.lien) {                         // une image ou une zone du site qui mène quelque part d'un clic (vivant.js)
+    attr(s, "data-mep-lien", String(c.lien)); attr(s, "role", "link"); attr(s, "tabindex", "0");
+    if (c.lienc) attr(s, "data-mep-cible", "_blank");
+  }
+}
 function declSurvol(v, c) {
   c = c || {}; const n = {}, m = {}; let r0 = "";
   for (const k in v) if (!SV_HORS.test(k)) n[k] = v[k];
@@ -1138,6 +1167,9 @@ function compile(el, aj, ord, sec) {
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
     if (c.full) attr(s, "data-mep-full", c.full);      // l'image que le site ouvre en grand quand on clique sur celle-ci, et son cadrage (vivant.js)
     if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
+    attrsSite(s, c, attr);              // vidéo, cadre intégré, formulaire, champ, lien au clic d'un élément du site (lot 20)
+    if (c.fige) (out.fige = out.fige || []).push(typeof c.fige === "string" ? [s, c.fige] : s);      // ses animations faites par le script du gabarit : coupées (mep.py, figeScript)
+    if (c.lien) commun += `${s}{cursor:pointer}`;
   }
   if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)

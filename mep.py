@@ -171,10 +171,31 @@ def formulaires(mail):
 document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
  e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
  d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
- location.href="mailto:"+document.querySelector("script[data-formulaires]").getAttribute("data-mail")+"?subject="+encodeURIComponent(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site")+"&body="+encodeURIComponent(l.join("\\n"));
- var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent="Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
+ location.href="mailto:"+(f.getAttribute("data-mep-dest")||document.querySelector("script[data-formulaires]").getAttribute("data-mail"))+"?subject="+encodeURIComponent(f.getAttribute("data-mep-objet")||(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site"))+"&body="+encodeURIComponent(l.join("\\n"));
+ var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent=f.getAttribute("data-mep-merci")||"Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
 },true);
 </script>""" % E(mail)
+
+
+def figeScript(vises):
+    """Le script qui coupe les animations faites par le script du gabarit sur ces éléments, [[repère, classes à garder]] : chaque fois qu'un
+    script change leur classe ou leur style, il remet ce que la page avait au départ (gardant ce que l'appli elle-même pose : classes « mep… »,
+    variables --mw-… et --mep-…). « Classes à garder » : celles qui montrent un élément que la page d'origine cache ; il les pose dès que
+    l'élément arrive, avant le premier affichage, donc sans le mouvement. Tant que l'ordre de la page n'est pas remis (html.mep-ordre), les
+    repères ne sont pas encore les bons : il note ce qui change et agit une fois l'ordre remis."""
+    return """<script>(function(){var F=%s,H=document.documentElement;if(!window.MutationObserver)return;
+function mots(v){return (v||'').split(/\\s+/).filter(Boolean)}
+function classes(e,v){var a=mots(v);[].slice.call(e.classList).forEach(function(c){if(a.indexOf(c)<0&&!/^mep/.test(c))e.classList.remove(c)});a.forEach(function(c){if(!e.classList.contains(c))e.classList.add(c)})}
+function style(e,v){var d=document.createElement('i').style,s=e.style,i,k;d.cssText=v||'';for(i=s.length-1;i>=0;i--){k=s[i];if(!/^--(mw|mep)/.test(k)&&!d.getPropertyValue(k))s.removeProperty(k)}
+for(i=0;i<d.length;i++){k=d[i];if(!/^--(mw|mep)/.test(k)&&s.getPropertyValue(k)!==d.getPropertyValue(k))s.setProperty(k,d.getPropertyValue(k),d.getPropertyPriority(k))}}
+function tient(e,f){var o=e.__mepFige||{};if('class' in o||f[1])classes(e,('class' in o?o['class']||'':e.getAttribute('class')||'')+' '+f[1]);if('style' in o)style(e,o.style)}
+function tout(){F.forEach(function(f){try{[].forEach.call(document.querySelectorAll(f[0]),function(e){tient(e,f)})}catch(x){}})}
+new MutationObserver(function(l){var attend=H.classList.contains('mep-ordre'),neuf=false;l.forEach(function(m){var e=m.target;
+if(m.type==='childList'||e===H){neuf=true;return}
+var o=e.__mepFige||(e.__mepFige={});if(!(m.attributeName in o))o[m.attributeName]=m.oldValue;
+if(!attend)F.forEach(function(f){try{if(e.matches(f[0]))tient(e,f)}catch(x){}})});
+if(neuf&&!attend)tout()}).observe(H,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style'],attributeOldValue:true})})()</script>""" % (
+        json.dumps(vises, ensure_ascii=False).replace("</", "<\\/"))
 
 
 def adresse_page(f, r):
@@ -607,7 +628,7 @@ def pose(html, version, page, pages=None, commune=""):
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres", "tab")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -644,6 +665,12 @@ def pose(html, version, page, pages=None, commune=""):
         data["menu"] = menu
         attente += ('<script>document.documentElement.classList.add("mep-menu")</script>'
                     "<style>html.mep-menu nav{visibility:hidden;animation:mep-vu 0s 2s forwards}@keyframes mep-vu{to{visibility:visible}}</style>")
+    fige = [[s, ""] if isinstance(s, str) else s for o in outs for s in o.get("fige") or []
+            if isinstance(s, str) or (isinstance(s, list) and len(s) == 2 and all(isinstance(x, str) for x in s))]
+    if fige:
+        # Des éléments dont l'animation faite par le script du gabarit est coupée (apparition au défilement, parallaxe, rotation, logo qui
+        # se cache…) : dès l'en-tête, avant que ce script tourne, tout ce qu'il change à leurs classes et à leur style est défait.
+        attente += figeScript(fige)
     if any(a.get("e") for a in data["anim"]):
         # Des objets qui apparaissent en arrivant à l'écran : ils attendent dans leur état de départ dès le premier affichage.
         # Sans JavaScript ils sont simplement là ; si le script de la page ne démarre pas, ils se montrent au bout de 4 secondes.

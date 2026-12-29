@@ -113,6 +113,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (survolMontre) survolAJour();     // l'objet dont on montre le survol (survol.js)
   marqueVus();                         // un objet choisi qui n'apparaît qu'au survol d'un autre (survol.js)
   fenAJour();                          // la fenêtre surgissante qu'on compose reste ouverte dans la page (fenetres.js)
+  figeEditeur();                       // les animations du gabarit coupées (elements-site.js)
 }
 let loupes = [];
 function noteLoupes() {
@@ -993,7 +994,7 @@ function brancheCadre() {
   doc.querySelectorAll("mep-f,mep-s,mep-a[data-pose]").forEach(n => n.remove());      // ce que mep.py a écrit d'avance dans une page créée de zéro : ici, tout est reposé d'après les réglages en cours
   posePolices(); poseTheme(); policesAppli(); peintTextesTheme();
   if (coquePage(page)) doc.querySelectorAll('nav [aria-current="page"]').forEach(a => { if (!a.closest("mep-a")) a.removeAttribute("aria-current"); });      // la page de départ d'une copie est la page copiée : son menu ne dit pas « vous êtes ici »
-  poseMail(); normaliseMenus();
+  poseMail(); normaliseMenus(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };

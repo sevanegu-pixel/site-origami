@@ -19,7 +19,10 @@ function mepApplique(doc, out, sauf) {
     if (!e.__mepAttrs) e.__mepAttrs = {};
     for (a in out.attrs[s]) {
       if (!(a in e.__mepAttrs)) e.__mepAttrs[a] = e.getAttribute(a);
-      if (e.getAttribute(a) !== out.attrs[s][a]) e.setAttribute(a, out.attrs[s][a]);
+      if (out.attrs[s][a] === null) { if (e.hasAttribute(a)) e.removeAttribute(a); }      // un attribut que le réglage retire (une vidéo sans boucle…)
+      else if (e.getAttribute(a) !== out.attrs[s][a]) e.setAttribute(a, out.attrs[s][a]);
+      if (e.tagName === "VIDEO" && a === "muted") e.muted = out.attrs[s][a] !== null;      // la propriété ne suit plus l'attribut une fois la vidéo faite
+      if (e.tagName === "VIDEO" && a === "autoplay" && !doc.documentElement.classList.contains("mep-edit")) { if (out.attrs[s][a] === null) { if (!e.paused) e.pause(); } else if (e.paused) { var pr = e.play(); if (pr && pr.catch) pr.catch(function () {}); } }
       if (a === "src" && e.hasAttribute("srcset")) e.removeAttribute("srcset");
     }
   }
