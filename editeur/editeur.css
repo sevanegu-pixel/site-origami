@@ -229,6 +229,8 @@ dialog a{color:var(--lav)}
 /* éléments tout faits : catalogue, listes à ranger */
 #cherche{display:block;width:calc(100% - 16px);margin:8px 8px 0;padding:6px 9px;background:var(--fond);border:1px solid var(--trait);border-radius:6px}
 #ajouter .entrees{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 8px 10px}
+#ajouter .entrees.ailleurs{padding-top:0}
+#ajouter .entrees.ailleurs[hidden]{display:none}
 #ajouter .entrees button{padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ajouter section[hidden],#ajouter [data-n][hidden]{display:none}
 #ajouter .pg{font:600 17px/1 system-ui,sans-serif;color:var(--lav);white-space:nowrap;letter-spacing:.02em}
