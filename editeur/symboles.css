@@ -70,7 +70,6 @@
 .sy.etroit .sy-fiche h4{margin:0 0 7px;font-size:13px}
 .sy.etroit .sy-actes{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 /* dans le volet « Ajouter » et le volet de droite */
-#ajouter .entrees [data-symboles]{grid-column:1/-1}
 #ajouter .cat [data-n="symboles"]{grid-column:1/-1;min-height:34px;border-color:var(--lav)}
 #ajouter .sy-ouvre{font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--txt)}
 .sy-apercu{display:flex;align-items:center;gap:10px;margin-bottom:8px}

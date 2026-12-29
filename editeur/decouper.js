@@ -89,13 +89,14 @@ const formeEnMain = () => outil === "decouper" && mode === "edit" && !!doc && !r
 
 /* ---------- ranger la forme ---------- */
 const etatForme = g => JSON.stringify([(g || {}).forme || "", (g || {}).forme === "perso" ? g.tr : 0, (g || {}).forme ? 0 : (g || {}).bords || 0]);
-function ecrisForme(s, tr) {
+function ecrisForme(s, tr, refaite) {      // refaite : elle vient d'être recalculée par la banque de formes (formes.js)
   const it = itemDe(s, true), g = geoDe(s, true), avant = etatForme(g), c = it.c, e = trouve(s), [w, h] = tailleForme(e);
   const autres = placesDe(it).filter(q => q !== appareil), suivent = appareil === "d" ? autres.filter(q => etatForme(it[q]) === avant) : [], r = g.forme === "perso" ? 0 : rayonsForme(e);
   if (r === "ovale" || (r && r.some(v => v > 0))) {      // ses coins arrondis passent dans la forme ; ils valaient pour tous les appareils : les autres les gardent ainsi
     autres.forEach(q => { if (!suivent.includes(q) && !(it[q] || {}).forme) Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: formeDepart(s) }); });
     delete c.rond; delete c.rayons; c.rayon = 0;
   }
+  if (tr.de && !refaite && !(g.tr && g.tr.de && JSON.stringify([g.tr.p, g.tr.m]) === JSON.stringify([tr.p, tr.m]))) delete tr.de;      // un point changé à la main : ce n'est plus une forme de la banque
   tr.l = Math.round(w); tr.h = Math.round(h); g.forme = "perso"; g.tr = tr;
   suivent.forEach(q => Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: copie(tr) }));
 }
@@ -103,9 +104,10 @@ function poseLaForme(s, tr) { ecrisForme(s, tr); rendu(); valide(); peint(); }  
 function regleTrace(s, k, v) {        // une case du volet : arrondi de tous les angles, tremblé…
   if (!trouve(s)) return;
   const tr = formeDepart(s);
+  if (/^de\./.test(k)) { const n = tr.de && Formes.refait(tr, k.slice(3), v, tailleForme(trouve(s))); if (n) ecrisForme(s, n, true); return; }      // un réglage de la forme de la banque : elle se redessine
   if (/^au\./.test(k)) { if (!tr.au) return; const x = k.slice(3); if (v === undefined || v === false) delete tr.au[x]; else tr.au[x] = v; }      // la flèche d'effet : un effet qu'elle commande, sa courbe
   else if (v === undefined) delete tr[k]; else tr[k] = v;
-  if (k === "r") morceauxForme(tr).forEach(P => P.forEach((p, i) => { if (!estCourbe(p)) P[i] = p.slice(0, 2); }));
+  if (k === "r") { morceauxForme(tr).forEach(P => P.forEach((p, i) => { if (!estCourbe(p)) P[i] = p.slice(0, 2); })); if (tr.de && tr.de.v) tr.de.v.arr = v || 0; }
   ecrisForme(s, tr);
 }
 function retireForme() {              // l'objet entier, sans découpe (celle du gabarit comprise)
@@ -350,7 +352,7 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
   const B = $("#dec-barre"), oui = outil === "decouper" && mode === "edit" && !jadis; B.hidden = !oui; if (!oui) { formesOuvertes = false; return; }
   if (!B.firstChild) {
     B.innerHTML = `<p class="dec-mot"></p>
-      <div class="formes-choix dec-formes" hidden>${[["cadre", "Rectangle", "none"]].concat(Object.entries(FORMES).map(([k, v]) => [k, v[0], v[1]])).map(x => `<button data-df="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"><i style="clip-path:${x[2]}"></i></button>`).join("")}</div>
+      <div class="formes-choix dec-formes" hidden>${[["cadre", "Rectangle", "none"]].concat(Object.entries(FORMES).map(([k, v]) => [k, v[0], v[1]])).map(x => `<button data-df="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"><i style="clip-path:${x[2]}"></i></button>`).join("")}<button data-d="banque" class="dec-banque" title="Plus de 300 formes à régler, et les tiennes">Toutes les formes…</button></div>
       <div class="dec-l dec-pt"><span class="dec-ce">Ce point</span><div class="groupe"><button data-dt="a" title="Un angle vif">Angle</button><button data-dt="r" title="Un angle arrondi">Arrondi</button><button data-dt="c" title="Une courbe, avec deux tiges à tirer">Courbe</button></div>
         <input type="range" min="1" max="100" step="1" data-dr="pt" title="Arrondi de cet angle" aria-label="Arrondi de cet angle"><button data-d="retire" title="Retirer ce point (⌫, ou double-clic dessus)">Retirer le point</button></div>
       <div class="dec-l dec-tout"><button data-d="formes" title="Repartir d'une forme toute faite, puis tirer ses points">Partir d'une forme</button><label>Arrondir tout <input type="range" min="0" max="100" step="1" data-dr="r" title="Arrondir tous les angles"></label>
@@ -359,7 +361,7 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
     q("[data-dt]").forEach(b => b.onclick = () => { if (!ptForme) return; changePoint(b.dataset.dt); valide(); peint(); });
     q("[data-df]").forEach(b => b.onclick = () => { const k = b.dataset.df, [w, h] = tailleForme(trouve(sel)); ptForme = null; formesOuvertes = false; poseLaForme(sel, { p: k === "cadre" ? CADRE_FORME() : pointsDe(FORMES[k][1], w, h) }); });
     q("[data-dr]").forEach(i => { i.oninput = () => { const v = +i.value; if (i.dataset.dr === "r") regleTrace(sel, "r", v || undefined); else if (ptForme) changePoint("r", v); rendu(); champs(); }; i.onchange = () => { valide(); peint(); }; });
-    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, sans: retireForme, fleche: () => { if (!auDe(formeDepart(sel))) poseAu(); }, ok: () => prendOutil("edit") })[b.dataset.d]());
+    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, banque: () => Formes.ouvre({ pour: "objet" }), sans: retireForme, fleche: () => { if (!auDe(formeDepart(sel))) poseAu(); }, ok: () => prendOutil("edit") })[b.dataset.d]());
   }
   const non = refusForme(), q = s => B.querySelector(s), tr = non ? null : formeDepart(sel), ch = tr ? ptsChoisis().filter(k => lePoint(tr, k)) : [], i = ch.length ? ch[0] : -1, ts = [...new Set(ch.map(k => typePoint(tr, k)))], t = ts.length === 1 ? ts[0] : "";
   q(".dec-mot").textContent = non || (i >= 0 ? "" : "Tirer un point, ou appuyer sur le contour et glisser : un point y naît et suit la souris. Double-clic : retirer un point. Maj + clic : en choisir plusieurs (⌘A : tous).");
@@ -382,8 +384,8 @@ const FAITS_DECOUPE = {
   inverseAu: () => { const u = auDe(formeDepart(sel)); if (!u) return; regleTrace(sel, "au.a", u.b); regleTrace(sel, "au.b", u.a); rendu(); valide(); peint(); },
   courbeAu: ev => { regleTrace(sel, "au.c", COURBES_AU[ev.currentTarget.dataset.v].slice()); rendu(); valide(); peint(); },
 };
-const reglagesTrace = tr => `<p class="petit">Dessinée à la main : ${tousPoints(tr).length} points${tr.m && tr.m.length ? `, en ${tr.m.length + 1} morceaux` : ""}.</p>
-  ${num("Arrondir les angles", "g.tr.r", { min: 0, max: 100, u: "%", ph: 0 })}
+const reglagesTrace = tr => `${Formes.reglages(tr) || `<p class="petit">Dessinée à la main : ${tousPoints(tr).length} points${tr.m && tr.m.length ? `, en ${tr.m.length + 1} morceaux` : ""}.</p>`}
+  ${Formes.deLaBanque(tr) && Formes.aSonArrondi(Formes.deLaBanque(tr)) ? "" : num("Arrondir les angles", "g.tr.r", { min: 0, max: 100, u: "%", ph: 0 })}
   ${sous("Effets du bord")}
   ${num("Trembler", "g.tr.trm", { min: 0, max: 60, u: "px", ph: 0, aide: "Un contour qui hésite, comme tracé à main levée" })}
   ${tr.trm > 0 ? num("Hésitations", "g.tr.trn", { min: 1, max: 40, ph: 5, aide: "Combien de fois d'un point au suivant" }) : ""}

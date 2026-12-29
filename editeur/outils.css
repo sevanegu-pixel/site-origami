@@ -57,6 +57,7 @@ body.regles #dec-barre.haut{top:30px}
 .dec-l>button.on{border-color:var(--lav);color:var(--lav)}
 .dec-formes{width:330px;max-width:100%;margin:0;grid-template-columns:repeat(11,minmax(0,1fr))}
 .dec-formes button{padding:5px}
+.dec-formes .dec-banque{grid-column:span 4;padding:4px 6px;border-color:var(--lav);white-space:nowrap}
 body.decoupe #dec-barre:not(.haut)~#mot{bottom:auto;top:14px}
 body.decoupe #fen-barre{display:none}
 #panneau .outils button.on{border-color:var(--lav);background:#34295f;color:#fff}

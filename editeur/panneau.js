@@ -144,13 +144,14 @@ const formeDe = (e, c, g) => {
   const r = win.getComputedStyle(e).borderTopLeftRadius, v = parseFloat(r) || 0;      // rien de choisi : ce que le gabarit lui donne
   return !v ? "" : v >= (/%/.test(r) ? 50 : Math.min(e.offsetWidth, e.offsetHeight) / 2) ? "ronde" : "arrondie";
 };
+const boutonsFormes = () => bouton("formesBanque", "Toutes les formes…", ' title="Plus de 300 formes à régler, et les tiennes"') + bouton("formesPoints", "✎ En grand…", ' title="Dessiner cette forme dans une grande fenêtre : points, courbes, arrondis, trous"');      // les deux fenêtres des formes (formes.js, formes-edit.js)
 function reglagesForme(e, c, g) {
   const f = formeDe(e, c, g), carre = Math.abs(e.offsetWidth - e.offsetHeight) < 2;
   return `<div class="rang haut"><label>Forme</label><div class="traits formes4">${[["", "▭", "Rectangle"], ["arrondie", "▢", "Coins arrondis"], ["ronde", "◯", "Ronde"], ["autre", "✦", "Autre forme"]].map(x => `<button data-act="formeImage" data-v="${x[0]}" class="${x[0] === f ? "on" : ""}"><i>${x[1]}</i> ${x[2]}</button>`).join("")}</div></div>`
     + (f === "arrondie" ? num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px", ph: Math.round(parseFloat(win.getComputedStyle(e).borderTopLeftRadius)) || 0 }) + `<p class="petit">Un coin à la fois : rubrique « Bordure ».</p>` : "")
     + (f === "ronde" ? (carre ? `<p class="petit">Un cercle. Étirer le cadre d'un côté en fait un ovale.</p>` : `<div class="outils">${bouton("cercle", "En faire un cercle")}</div><p class="petit">Son cadre n'est pas carré : c'est un ovale.</p>`) : "")
     + (f === "autre" ? `<div class="formes-choix">${Object.keys(FORMES).map(k => `<button data-act="formeAutre" data-v="${k}" class="${k === g.forme ? "on" : ""}" title="${esc(FORMES[k][0])}" aria-label="${esc(FORMES[k][0])}"><i style="clip-path:${FORMES[k][1]}"></i></button>`).join("")}</div>` : "")
-    + `<div class="outils">${bouton("dessineForme", "✎ Dessiner la forme", ` class="${f === "perso" ? "on" : ""}" title="Des points à tirer sur son contour, à partir de la forme qu'elle a maintenant"`)}</div>` + (f === "perso" ? reglagesTrace(g.tr || {}) : "");
+    + `<div class="outils">${bouton("dessineForme", "✎ Dessiner la forme", ` class="${f === "perso" ? "on" : ""}" title="Des points à tirer sur son contour, à partir de la forme qu'elle a maintenant"`)}${boutonsFormes()}</div>` + (f === "perso" ? reglagesTrace(g.tr || {}) : "");
 }
 const FAITS_FORME = {
   formeImage: ev => {
@@ -275,7 +276,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js)
+  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
@@ -422,14 +423,14 @@ function peint() {
     ${sous("Passage")}${casesPassage()}`);
   if (!corps && un && !estSection(sel) && !fenDe(sel)) h += groupeRevele();      // n'apparaître qu'au survol d'un autre objet (survol.js)
   if (!(O && O.anim)) h += anim;
-  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], g.tr ? [["perso", "Dessinée à la main"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
+  if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], g.tr ? [["perso", Formes.deLaBanque(g.tr) ? "De la banque : " + Formes.deLaBanque(g.tr).nom : "Dessinée à la main"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
     ${g.forme === "sans" ? `<p class="petit">La découpe que le gabarit donnait à cet objet est retirée, sur ${ou}. Pour la retrouver, remettre « Aucune ».</p>` : g.forme ? (g.forme === "perso" ? reglagesTrace(g.tr || {}) : "") + `<p class="petit">La forme découpe l'objet entier. Pour tordre un bord à la main, remettre « Aucune ».</p>` : `<div class="cotes">${COTES.map(x => `<button data-cote="${x}" class="${x === cote ? "on" : ""} ${bords[x] && bords[x].type && bords[x].type !== "droit" ? "plein" : ""}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div>
     ${choix("Tracé", "b.type", [["", "Droit"], ["penche", "Penché"], ["main", "À la main"], ["zigzag", "Zigzag"], ["vague", "Vague"], ["libre", "Libre (points à glisser)"]])}
     ${b.type && b.type !== "libre" ? num("Pente", "b.inc", { min: -200, max: 200, u: "px" }) : ""}
     ${/main|zigzag|vague/.test(b.type) ? num("Creux", "b.amp", { min: 0, max: 150, u: "px" }) + num("Nombre", "b.n", { min: 1, max: 30 }) : ""}
     ${b.type === "main" ? bouton("graine", "Autre tracé au hasard") : ""}
     ${b.type === "libre" ? bouton("point", "Ajouter un point") + `<p class="petit">Glisser les points jaunes sur la page. Double-clic sur un point pour le retirer.</p>` : ""}`}
-    ${refusForme() ? "" : `<div class="outils">${bouton("dessineForme", g.forme === "perso" ? "✎ Reprendre ses points" : "✎ Dessiner la forme", ` title="Des points à tirer sur le contour de l'objet, à partir de la forme qu'il a maintenant (outil « Découper », C)"`)}${g.forme === "perso" ? bouton("retireForme", "Retirer la découpe") : ""}</div>`}`, G === "section" || G === "forme");
+    ${refusForme() ? "" : `<div class="outils">${bouton("dessineForme", g.forme === "perso" ? "✎ Reprendre ses points" : "✎ Dessiner la forme", ` title="Des points à tirer sur le contour de l'objet, à partir de la forme qu'il a maintenant (outil « Découper », C)"`)}${boutonsFormes()}${g.forme === "perso" ? bouton("retireForme", "Retirer la découpe") : ""}</div>`}`, G === "section" || G === "forme");
   if (!a && !corps) h += groupe("marges", "Marges", `${quatre("Autour (dehors)", ["g.mt", "g.mr", "g.mb", "g.ml"], [parseInt(cs.marginTop) || 0, parseInt(cs.marginRight) || 0, parseInt(cs.marginBottom) || 0, parseInt(cs.marginLeft) || 0])}
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
@@ -578,7 +579,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE);
   brancheFen(pour); brancheSep(); brancheBoite();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

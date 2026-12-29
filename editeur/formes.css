@@ -1,0 +1,43 @@
+/* Origami Atelier : la fenêtre « Formes » (formes.js). Elle prend l'habit de la fenêtre « Symboles » (symboles.css, .sy) ; ici, ce qui lui est propre. */
+.sy.fo{grid-template:"haut haut haut" auto "fam liste fiche" minmax(0,1fr) "pied pied pied" auto / 186px minmax(0,1fr) 262px}
+.fo .sy-fam button{display:flex;justify-content:space-between;gap:8px}
+.fo .sy-fam button i{font-style:normal;font-size:11px;color:var(--doux)}
+.fo .sy-liste{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content}
+.sy .fo-t{padding:10px 6px 6px;display:grid;grid-template-rows:58px auto;gap:6px;place-items:center;color:var(--lav)}
+.fo-t svg{width:100%;height:58px;fill:currentColor;overflow:visible;pointer-events:none}
+.fo-t span{width:100%;font-size:11px;line-height:1.25;color:var(--doux);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo-t:hover span,.fo-t[aria-selected=true] span{color:var(--txt)}
+.sy .fo-titre{grid-column:1/-1;margin:10px 2px 0;font-size:12px;color:var(--doux);user-select:none;-webkit-user-select:none}
+.sy .fo-titre:first-child{margin-top:0}
+.fo-miennes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.fo-vue{height:170px;border-radius:9px;background:#1a1725;display:grid;place-items:center;overflow:hidden}
+.fo-vue svg{fill:var(--lav);overflow:visible;max-width:100%;max-height:100%}
+.fo-vue .fo-cadre{fill:none;stroke:#6b638f;stroke-dasharray:4 4}
+.fo-nom{display:flex;align-items:center;gap:6px;margin:10px 0 8px}
+.sy .fo-nom h4{flex:1;margin:0}
+.sy .fo-nom input{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--trait);border-radius:7px;background:var(--fond);font-weight:600;user-select:text;-webkit-user-select:text}
+.sy .fo-nom button{padding:2px 8px;border-color:transparent;background:none;color:var(--lav);font-size:17px;line-height:1.2}
+.fo-qui{padding-bottom:10px;border-bottom:1px solid var(--trait)}
+.fo-qui .sy-segs{margin-bottom:8px}
+.fo-qui .sy-segs button{flex:1;padding:5px 4px}
+.fo-qui .sy-petit{margin-bottom:6px;overflow-wrap:anywhere}
+.fo-qui .sy-actes{margin-bottom:6px}
+.fo-reg{padding:10px 0 4px}
+.fo-r{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:0 8px;align-items:center;margin-bottom:7px;font-size:12px}
+.fo-r span{grid-column:1/-1;color:var(--doux)}
+.sy .fo-r input[type=range]{width:100%;accent-color:var(--lav)}
+.sy .fo-r input[type=number]{width:100%;padding:3px 4px;border:1px solid var(--trait);border-radius:6px;background:var(--fond);user-select:text;-webkit-user-select:text}
+.fo-c{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:12px;cursor:pointer}
+.fo-c input{accent-color:var(--lav)}
+.fo-l{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px}
+.sy .fo-l button{padding:4px 9px}
+.sy .fo-plus{margin:6px 0 0;padding-top:10px;border-top:1px solid var(--trait)}
+/* fenêtre étroite : les familles en une ligne au-dessus, la fiche en bas */
+.sy.fo.etroit{grid-template:"haut" auto "fam" auto "liste" minmax(0,1fr) "fiche" auto "pied" auto / minmax(0,1fr)}
+.sy.fo.etroit .sy-fiche{height:auto;max-height:46%}
+.sy.fo.etroit.avec-fiche .sy-fiche{display:block}
+.sy.fo.etroit .fo-vue{height:96px}
+/* dans le volet « Ajouter », le volet de droite et la barre de « Découper » */
+#ajouter .cat [data-n="formes"]{grid-column:1/-1;border-color:var(--lav)}
+.fo-mini{display:flex;justify-content:center;gap:10px}
+.fo-mini svg{width:30px;height:24px;fill:#9781ff}

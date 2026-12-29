@@ -113,7 +113,7 @@ const FormesBanque = (() => {
       ["croissant", "Croissant", "lune nuit", v => { const d = 8 + v.e * 0.5, r = 42, x = (d * d + 2500 - r * r) / (2 * d), y = Math.sqrt(Math.max(0, 2500 - x * x)); return T(`M${n1(x)} ${n1(-y)}A50 50 0 ${x > 0 ? 1 : 0} 0 ${n1(x)} ${n1(y)}A${r} ${r} 0 ${x > d ? 1 : 0} 1 ${n1(x)} ${n1(-y)}Z`); }, [["e", "Épaisseur", 1, 100, 30]]],
     ]],
     ["polygones", "Polygones", [
-      ["polygone", "Polygone à régler", "cotes regulier", D.polygone, [N, ARR(), ["a", "Tourner", 0, 90, 0]]],
+      ["polygone", "Polygone", "cotes regulier", D.polygone, [N, ARR(), ["a", "Tourner", 0, 90, 0]]],
       ["triangle", "Triangle", "", () => [[[50, 0], [100, 88], [0, 88]]]],
       ["trianglerond", "Triangle arrondi", "mediator", v => ({ M: [[[50, 0], [100, 88], [0, 88]]], r: v.r }), [ARR(45)]],
       ["trianglebas", "Triangle vers le bas", "", () => [[[0, 0], [100, 0], [50, 88]]]],
@@ -136,7 +136,7 @@ const FormesBanque = (() => {
       ["irregulier", "Polygone irrégulier", "bancal tordu hasard caillou", v => { const h = tirage(v.z, v.n); return { M: [suite(v.n, i => pol(50 * (1 - v.i / 100 * h()), 360 * (i + (h() - 0.5) * v.i / 90) / v.n))], r: v.r }; }, [["n", "Côtés", 3, 20, 7], ["i", "Irrégulier", 0, 80, 40], ARR(), GR(4)]],
     ]],
     ["etoiles", "Étoiles et éclats", [
-      ["etoile", "Étoile à régler", "branches", D.etoile, ET(5, 42)],
+      ["etoile", "Étoile", "branches", D.etoile, ET(5, 42)],
       ["etincelle", "Étincelle", "brillant magie paillette eclat", v => { const n = v.n; return T("M" + pt(pol(50, -90)) + suite(n, i => { const a = -90 + 360 * i / n; return `Q${pt(pol(v.k / 2, a + 180 / n))} ${pt(pol(50, a + 360 / n))}`; }).join("") + "Z"); }, [["n", "Branches", 3, 16, 4], ["k", "Creux", 0, 90, 16]]],
       ["nova", "Nova", "etoile longue courte boussole rose des vents", v => [[].concat(...suite(v.n, i => { const a = -90 + 360 * i / v.n, p = 90 / v.n; return [pol(50, a), pol(v.k / 2, a + p), pol(v.c / 2, a + 2 * p), pol(v.k / 2, a + 3 * p)]; }))], [["n", "Branches", 3, 16, 4], ["c", "Petites branches", 10, 100, 56], ["k", "Creux", 4, 90, 20]]],
       ["soleil", "Soleil à rayons", "lumiere ete rayons", v => [rond(0, 0, 24, 24)].concat(suite(v.n, i => { const a = 360 * i / v.n, w = 180 / v.n * 0.72; return [pol(30, a - w), pol(50, a), pol(30, a + w)]; })), [["n", "Rayons", 5, 32, 12]]],
