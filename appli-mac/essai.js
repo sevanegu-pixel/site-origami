@@ -1791,6 +1791,44 @@ range();
   } finally { await vue64("d"); choisit(null); while (pile.length > n64) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P64, "boîtes : tout annulé, la page est comme avant");
 }
+// 80. la banque de formes et « Dessiner une forme » : chercher, poser, donner à une image une forme trouée, la redessiner à la souris pendant que la page suit, défaire, garder
+{
+  choisit(null); range(); const P80 = JSON.stringify(P), n80 = pile.length, y80 = win.scrollY, memo80 = ["mep-formes", "mep-formes-edit", "mep-formes-dessin"].map(k => [k, localStorage.getItem(k)]);
+  const B80 = s => document.querySelector(".fo" + (s ? " " + s : "")), D80 = s => document.querySelector(".fe" + (s ? " " + s : "")), clip80 = () => win.getComputedStyle(trouve(sel)).clipPath, tr80 = () => (geoDe(sel) || {}).tr || { p: [] }, etat80 = () => FormesEdit.ici().etat(), tuile80 = nom => [...document.querySelectorAll(".fo-t")].find(b => b.title === nom);
+  const vrai80 = async (ok, quoi, dire) => { await attends(ok, quoi, 15000).catch(e => { throw new Error(e.message + (dire ? " (" + JSON.stringify(dire()) + ")" : "")); }); verifie(true, quoi); };      // la fenêtre et la page se redessinent à l'image suivante, et ce Mac peut les espacer beaucoup
+  const cherche80 = async (t, nom) => { const c = B80("input[type=search]"); c.value = t; c.dispatchEvent(new Event("input", { bubbles: true })); await attends(() => tuile80(nom), "« " + nom + " » dans la banque"); tuile80(nom).click(); await attends(() => B80(".fo-nom") && B80(".fo-nom").textContent.includes(nom) || B80(".fo-nom input") && B80(".fo-nom input").value === nom, "la fiche de « " + nom + " »"); };
+  const la80 = (x, y) => { const e = etat80(), r = D80(".fe-scene").getBoundingClientRect(); return [r.left + e.vue.x + x / 100 * e.T.l * e.vue.z, r.top + e.vue.y + y / 100 * e.T.h * e.vue.z]; };
+  const geste80 = async (l, pendant) => { l = l.map(p => la80(...p)); const ev = (t, p, b) => D80(".fe-scene > svg").dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "mouse", isPrimary: true, button: 0, buttons: b, clientX: p[0], clientY: p[1] })); ev("pointermove", l[0], 0); ev("pointerdown", l[0], 1);
+    for (let i = 1; i < l.length; i++) { ev("pointermove", [(l[i - 1][0] + l[i][0]) / 2, (l[i - 1][1] + l[i][1]) / 2], 1); ev("pointermove", l[i], 1); } if (pendant) await pendant(); ev("pointerup", l[l.length - 1], 0); };
+  const dessus80 = (x, y) => { const e = trouve(sel), r = e.getBoundingClientRect(); return doc.elementsFromPoint(r.left + x / 100 * r.width, r.top + y / 100 * r.height).some(t => t === e || e.contains(t)); };      // l'objet est-il là (même sous un autre), ou y a-t-il un trou ?
+  const outil80 = k => D80(`[data-outil="${k}"]`).click(), fait80 = k => D80(`[data-fe="${k}"]`).click();
+  try {
+    ajouteSection(); trouve(sel).scrollIntoView({ block: "center", behavior: "instant" }); const aj80 = P.aj.length, nb80 = Object.keys(FormesBanque.CLES).length;
+    await Formes.ouvre({ pour: "page", fam: "toutes" }); await vrai80(() => nb80 > 300 && document.querySelectorAll(".fo-t svg path").length === nb80, "la banque montre toutes ses formes", () => [nb80, document.querySelectorAll(".fo-t svg path").length]);
+    const c80 = B80(".fo-t").getBoundingClientRect(); verifie(c80.width > 60 && c80.height > 60 && B80(".sy-pied").getBoundingClientRect().bottom <= B80().getBoundingClientRect().bottom + 1, "ses cases et son pied tiennent dans la fenêtre");
+    await cherche80("engrenage", "Roue dentée"); B80('[data-fo="pose"]').click();
+    await vrai80(() => P.aj.length === aj80 + 1 && geoDe(sel).forme === "perso" && /^polygon/.test(clip80()) && dessus80(50, 20) && !dessus80(1, 1), "une forme cherchée par son nom se pose sur la page, découpée", () => [P.aj.length - aj80, clip80().slice(0, 60)]);
+    const avant80 = clip80(), dents80 = B80('.fo-reg input[type="range"]'); dents80.value = +dents80.value + 3; dents80.dispatchEvent(new Event("input", { bubbles: true })); dents80.dispatchEvent(new Event("change", { bubbles: true })); await vrai80(() => clip80() !== avant80, "ses curseurs la changent sur la page");
+    const image80 = [...doc.querySelectorAll("main img")].find(e => !mediaDeFond(e) && !e.closest("mep-a") && e.offsetWidth > 150 && e.offsetHeight > 120); choisit(image80); amene(image80, "center"); await attends(() => dessus80(50, 50), "l'image, à l'écran");
+    B80('[data-pour="objet"]').click(); await cherche80("anneau", "Anneau"); B80('[data-fo="donne"]').click();
+    await vrai80(() => tr80().m && tr80().m.length === 1 && !dessus80(50, 50) && dessus80(50, 6), "l'image choisie prend un anneau : on voit au travers de son trou", () => [tr80(), dessus80(50, 50), dessus80(50, 6)]);
+    ATELIER_FENETRE.ferme("formes"); await FormesEdit.ouvre({ objet: true });
+    await vrai80(() => !etat80().non && document.querySelectorAll(".fe-scene .fe-pt").length === tousPoints(tr80()).length && D80(".fe-image .net img"), "« Dessiner une forme » montre ses points sur l'image", () => [etat80().non, document.querySelectorAll(".fe-scene .fe-pt").length, tousPoints(tr80()).length]);
+    fait80("sans"); await vrai80(() => etat80().T.p.length === 4 && !(geoDe(sel) || {}).forme && dessus80(50, 50), "« Retirer la découpe » rend l'image entière, prête à redécouper"); const pas80 = pile.length;
+    await geste80([[0, 0], [22, 16]], () => vrai80(() => Math.abs(tr80().p[0][0] - 22) < 2 && !dessus80(6, 4), "un coin tiré : la page suit pendant le geste", () => [tr80().p, etat80().ch])); await vrai80(() => pile.length === pas80 + 1 && Math.abs(tr80().p[0][0] - 22) < 2, "et le geste ne fait qu'une étape", () => [pile.length - pas80, tr80().p]);
+    outil80("ovale"); await geste80([[40, 40], [70, 70]]); await vrai80(() => tr80().m && tr80().m.length === 1 && !dessus80(55, 55) && dessus80(30, 80), "un ovale dessiné dedans fait un trou", () => tr80()); outil80("choix");
+    fait80("annule"); await attends(() => !tr80().m, "le trou défait"); fait80("annule"); await vrai80(() => pile.length === pas80 && !(geoDe(sel) || {}).forme && etat80().T.p[0][0] === 0 && dessus80(6, 4), "« Annuler » dans la fenêtre défait un geste à la fois, dans la page", () => [pile.length - pas80, etat80().T.p[0]]);
+    await FormesEdit.ouvre({ neuve: true }); await attends(() => etat80().pour !== "objet" && !etat80().T.p.length, "une page blanche"); outil80("rect"); await geste80([[10, 10], [60, 60]]); outil80("ovale"); await geste80([[40, 40], [90, 90]]); await vrai80(() => morceauxForme(etat80().T).length === 1 && etat80().T.p.length > 4, "deux formes qui se touchent se réunissent", () => etat80().T);
+    outil80("crayon"); await geste80([[12, 88], [20, 78], [30, 86], [24, 96], [13, 90]]); await vrai80(() => morceauxForme(etat80().T).length === 2, "un tracé au crayon, à côté, fait un morceau de plus", () => etat80().T); outil80("choix");
+    const nom80 = "Essai " + Date.now(); D80('[data-f="nom"]').value = nom80; ["input", "change"].forEach(t => D80('[data-f="nom"]').dispatchEvent(new Event(t, { bubbles: true }))); fait80("garde"); await attends(() => Formes.miennes().some(f => f.nom === nom80), "la forme gardée dans « Mes formes »");
+    const k80 = P.aj.length; fait80("pose"); await vrai80(() => P.aj.length === k80 + 1 && tr80().m && tr80().m.length === 1 && /^polygon/.test(clip80()), "la forme dessinée se pose sur la page, avec ses deux morceaux", () => [P.aj.length - k80, tr80()]);
+    await Formes.ouvre({ pour: "page", q: nom80 }); await attends(() => tuile80(nom80), "elle se retrouve dans la banque"); tuile80(nom80).click(); await attends(() => B80('[data-fo="supprime"]'), "sa fiche"); B80('[data-fo="supprime"]').click(); await vrai80(() => !Formes.miennes().some(f => f.nom === nom80), "« Mes formes » garde une forme, la montre et la retire");
+  } finally {
+    ["formes", "formes-edit"].forEach(f => ATELIER_FENETRE.ferme(f)); memo80.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+    choisit(null); while (pile.length > n80) recule(pile, avenir); choisit(null); win.scrollTo({ top: y80, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P80, "formes : tout annulé, la page est comme avant");
+}
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));

@@ -19,7 +19,7 @@
 .sy .fo-nom button{padding:2px 8px;border-color:transparent;background:none;color:var(--lav);font-size:17px;line-height:1.2}
 .fo-qui{padding-bottom:10px;border-bottom:1px solid var(--trait)}
 .fo-qui .sy-segs{margin-bottom:8px}
-.fo-qui .sy-segs button{flex:1;padding:5px 4px}
+.fo-qui .sy-segs button{flex:1;padding:5px 3px;font-size:12px}
 .fo-qui .sy-petit{margin-bottom:6px;overflow-wrap:anywhere}
 .fo-qui .sy-actes{margin-bottom:6px}
 .fo-reg{padding:10px 0 4px}
@@ -49,10 +49,11 @@
 .sy .fe-haut button{padding:4px 9px;min-width:28px}
 .fe-haut label{display:flex;align-items:center;gap:6px;color:var(--doux)}
 .fe-haut select{font:inherit;color:var(--txt);background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:3px 4px}
-.fe-g{display:flex;gap:3px}
+.fe-g{display:flex;gap:3px;align-items:center}
 .sy.fe button.on{background:#34295f;border-color:var(--lav)}
 .sy.fe button:disabled{opacity:.4;cursor:default;border-color:var(--trait)}
-.fe-outils{grid-area:outils;display:flex;flex-direction:column;gap:4px;padding:8px 5px;background:#0f0d16;border-right:1px solid var(--trait);overflow:auto}
+.fe-outils{grid-area:outils;display:flex;flex-direction:column;gap:4px;padding:8px 5px;background:#0f0d16;border-right:1px solid var(--trait);overflow:hidden auto;scrollbar-width:none}
+.fe-outils::-webkit-scrollbar{display:none}
 .sy .fe-outils button{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border-color:transparent;background:none}
 .sy .fe-outils button:hover{background:#1b1826}
 .sy .fe-outils button.on{background:var(--lav);color:#0b0a10}
@@ -119,5 +120,6 @@
 .fe-mot.vif{color:#ffd166}
 .fe-mesure{position:absolute;right:8px;bottom:6px;padding:2px 7px;border-radius:6px;background:#0b0a10b0;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--doux);pointer-events:none}
 .fe-mesure:empty{display:none}
-.sy.fe.etroit{grid-template:"haut haut" auto "outils scene" minmax(0,1fr) "fiche fiche" minmax(0,42%) "pied pied" auto / 46px minmax(0,1fr)}
+.sy.fe.etroit{grid-template:"haut" auto "outils" auto "scene" minmax(0,1fr) "fiche" minmax(0,42%) "pied" auto / minmax(0,1fr)}
+.etroit .fe-outils{flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--trait);overflow:auto hidden}
 .sy.fe.etroit .sy-fiche{display:block;height:auto;border-left:0;border-top:1px solid var(--trait)}
