@@ -276,7 +276,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js)
+  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }

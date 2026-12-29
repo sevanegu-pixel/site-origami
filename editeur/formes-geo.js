@@ -130,12 +130,13 @@ const FormesGeo = (() => {
      là où ils se croisent, on ne garde que ceux qui séparent le plein du vide dans la forme voulue, on les remet bout à bout, puis chaque suite
      venue d'un même côté redevient la courbe d'origine : les courbes restent des courbes.
      G : les formes, [{ l : morceaux, regle : "evenodd" | "nonzero" }] ; plein(dedans) : dans la forme voulue ou non, d'après ce que chacune couvre. */
-  function calcule(G, plein) {         // deux bords presque superposés peuvent laisser un tour ouvert : on recommence avec d'autres petits segments
-    let r = null; for (const fin of [1, 0.83, 1.31, 0.61]) { const x = calcule_(G, plein, fin); if (!r || x.perdu < r.perdu) r = x; if (!r.perdu) break; }
+  const ESSAIS = [[1, 2e-5], [0.83, 2e-6], [1.31, 2e-5], [0.61, 2e-7]];      // [la finesse des petits segments, à quelle distance deux bouts n'en font qu'un]
+  function calcule(G, plein, essais) { // deux bords presque superposés peuvent laisser un tour ouvert : on recommence avec d'autres petits segments, ou l'œil plus fin
+    let r = null; for (const [fin, soude] of essais || ESSAIS) { const x = calcule_(G, plein, fin, soude); if (!r || x.perdu < r.perdu) r = x; if (!r.perdu) break; }
     return r.l;
   }
-  function calcule_(G, plein, fin) {
-    let perdu = 0; const b = boite([].concat(...G.map(g => g.l))), T = Math.max(b.l, b.h) || 1, EPS = T * 1e-7, SOUDE = T * 2e-5, OEIL = T * 6e-5, S = [], E = [], total = G.reduce((s, g) => s + g.l.reduce((a, P) => a + P.length, 0), 0), pas = T / (total > 400 ? 40 : total > 120 ? 70 : 110) * fin;
+  function calcule_(G, plein, fin, soude) {
+    let perdu = 0; const b = boite([].concat(...G.map(g => g.l))), T = Math.max(b.l, b.h) || 1, EPS = T * Math.min(1e-7, soude / 10), SOUDE = T * soude, OEIL = 3 * SOUDE, S = [], E = [], total = G.reduce((s, g) => s + g.l.reduce((a, P) => a + P.length, 0), 0), pas = T / (total > 400 ? 40 : total > 120 ? 70 : 110) * fin;
     G.forEach((g, gi) => g.l.forEach(P => cotes(P).forEach(k => {
       if (pres(k[0], k[3], EPS) && pres(k[0], k[1], EPS) && pres(k[2], k[3], EPS)) return;
       const d = droit(k, 1e-5), s = S.push({ k, d }) - 1, l = [0, 1, 2].reduce((v, j) => v + Math.hypot(k[j + 1][0] - k[j][0], k[j + 1][1] - k[j][1]), 0), n = d ? 1 : borne(Math.ceil(l / pas), 6, 64); let a = k[0];
@@ -160,7 +161,7 @@ const FormesGeo = (() => {
       for (let i = 1; i < l.length; i++) { const u = bout(l[i - 1][1]), v = bout(l[i][1]); if (u === v) continue; const c = u < v ? u + "," + v : v + "," + u; if (vus.has(c)) continue; vus.add(c); F.push({ s: e.s, u, v, t0: e.t0 + (e.t1 - e.t0) * l[i - 1][0], t1: e.t0 + (e.t1 - e.t0) * l[i][0] }); }
     });
     // le plein d'un côté, le vide de l'autre : ce segment est un bord
-    const parG = G.map((g, gi) => E.filter(e => e.g === gi)), couvre = (x, y) => parG.map((l, gi) => { let n = 0, w = 0; for (const e of l) { if ((e.a[1] > y) === (e.b[1] > y)) continue; if (x < (e.b[0] - e.a[0]) * (y - e.a[1]) / (e.b[1] - e.a[1]) + e.a[0]) { n++; w += e.b[1] > e.a[1] ? 1 : -1; } } return G[gi].regle === "nonzero" ? w !== 0 : n % 2 === 1; });
+    const parG = G.map((g, gi) => E.filter(e => e.g === gi)), couvre = (x, y) => parG.map((l, gi) => { let n = 0, w = 0; for (const e of l) { if ((e.a[1] > y) === (e.b[1] > y)) continue; if (x < (e.b[0] - e.a[0]) * (y - e.a[1]) / (e.b[1] - e.a[1]) + e.a[0]) { n++; w += e.b[1] > e.a[1] ? 1 : -1; } } return G[gi].regle === "nonzero" ? w !== 0 : G[gi].regle === "positif" ? w > 0 : n % 2 === 1; });
     const bords = [];
     F.forEach(f => {
       const a = V[f.u], z = V[f.v], l = Math.hypot(z[0] - a[0], z[1] - a[1]), o = Math.min(OEIL, l * 0.2), nx = (z[1] - a[1]) / l * o, ny = -(z[0] - a[0]) / l * o, mx = (a[0] + z[0]) / 2, my = (a[1] + z[1]) / 2, g = !!plein(couvre(mx + nx, my + ny)), d = !!plein(couvre(mx - nx, my - ny));
@@ -201,6 +202,24 @@ const FormesGeo = (() => {
   const coupeEnDeux = P => { const H = cotes(P).map(k => coupeCourbe(k, 0.5)); return [].concat(...H.map(([a, b], i) => { const z = H[(i || H.length) - 1][1]; return [[...a[0], "c", ...z[2], ...a[1]], [...a[3], "c", ...a[2], ...b[1]]]; })); };      // une forme garde au moins trois points
   const OPS = { union: d => d.some(Boolean), moins: d => d[0] && !d.slice(1).some(Boolean), commun: d => d.every(Boolean), exclut: d => d.filter(Boolean).length % 2 === 1 };
   const combine = (A, B, op) => calcule([{ l: A, regle: "evenodd" }].concat((Array.isArray(B[0] && B[0][0] && B[0][0][0]) ? B : [B]).filter(l => l.length).map(l => ({ l, regle: "evenodd" }))), OPS[op]);      // A, B : des formes (listes de morceaux) ; B peut aussi être une liste de formes
+  function decale(M, e) {              // la même forme, son contour poussé dehors (e > 0) ou rentré (e < 0) de |e| partout
+    const A = calcule([{ l: M, regle: "evenodd" }], OPS.union); if (!e || !A.length) return A;
+    const sens = aire(A.reduce((a, b) => Math.abs(aire(a)) >= Math.abs(aire(b)) ? a : b)); let courbes = false;      // le plus grand contour est un dehors : les trous tournent dans l'autre sens
+    const brut = A.map(P0 => {
+      const P = []; cotes(sens < 0 ? rebours(P0) : P0).forEach(k => {      // une courbe se suit par petits bouts droits, à un dixième de pixel près
+        const d = droit(k, 1e-5), n = d ? 1 : borne(Math.ceil(Math.sqrt(7.5 * Math.max(Math.hypot(k[0][0] - 2 * k[1][0] + k[2][0], k[0][1] - 2 * k[1][1] + k[2][1]), Math.hypot(k[1][0] - 2 * k[2][0] + k[3][0], k[1][1] - 2 * k[2][1] + k[3][1])))), 3, 60); if (!d) courbes = true;
+        for (let j = 0; j < n; j++) { const z = j ? surCourbe(...k, j / n) : k[0], a = P[P.length - 1]; if (!a || Math.hypot(a[0] - z[0], a[1] - z[1]) > 1e-2) P.push([z[0], z[1]]); }
+      });
+      while (P.length > 2 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-2) P.pop();
+      const n = P.length, L = P.map((a, i) => { const b = P[(i + 1) % n]; return Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; }), N = P.map((a, i) => { const b = P[(i + 1) % n]; return [(b[1] - a[1]) / L[i], (a[0] - b[0]) / L[i]]; }), va = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
+      return [].concat(...P.map((b, i) => {
+        const h = (i || n) - 1, u = N[h], v = N[i], x = u[0] * v[1] - u[1] * v[0], c = u[0] * v[0] + u[1] * v[1], pointe = va(b, [u[0] + v[0], u[1] + v[1]], e / (1 + c || 1));
+        if (x * e >= 0 ? 1 + c > 0.06 : 1 + c > 1e-3 && Math.abs(e * x) / (1 + c) < Math.min(L[h], L[i]) / 2) return [pointe];      // un coin vif reste vif, sauf une aiguille
+        return x * e >= 0 ? [va(b, u, e), va(b, v, e)] : [va(b, u, e), b, va(b, v, e)];      // là où le contour se replie, il repasse par le point : ce tour-là, à l'envers, ne compte pas
+      }));
+    }).filter(P => P.length > 2);
+    const N = calcule([{ l: brut, regle: "positif" }], OPS.union, [[1, 1e-6], [1, 1e-7], [1, 6e-6], [1, 2e-5]]); return courbes && N.length ? allege(N, 0.25, 20) : N;
+  }
   const reunit = L => calcule(L, OPS.union);      // L : [{ l, regle }]
   function symetrie(M, axe, b) {       // garde la moitié (g, d, h ou b) d'une forme et la répète en miroir de l'autre côté ; b : le cadre
     const cx = b.x + b.l / 2, cy = b.y + b.h / 2, G = Math.max(b.l, b.h) * 20, z = { g: [cx - G, cy - G, cx, cy + G], d: [cx, cy - G, cx + G, cy + G], h: [cx - G, cy - G, cx + G, cy], b: [cx - G, cy, cx + G, cy + G] }[axe];
@@ -241,7 +260,9 @@ const FormesGeo = (() => {
   function allege(M, tol, coin) {      // les mêmes contours avec moins de points : les vrais angles restent, le reste devient de longues courbes ; coin : à partir de quel virage (°) c'est un angle
     coin = coin || 32;
     return M.map(P => {
-      const b = boite([P]), L = enLigne(P, Math.max(tol * 1.5, Math.max(b.l, b.h) / 90)), n = L.length; if (n < 5) return P.map(p => p.slice());
+      const b = boite([P]), pas = Math.max(tol * 1.5, Math.max(b.l, b.h) / 90), B_ = enLigne(P, pas), L = []; if (B_.length < 5) return P.map(p => p.slice());
+      B_.forEach((a, i) => { const z = B_[(i + 1) % B_.length], m = Math.floor(Math.hypot(z[0] - a[0], z[1] - a[1]) / pas / 1.5) + 1; for (let j = 0; j < m; j++) L.push(j ? [a[0] + (z[0] - a[0]) * j / m, a[1] + (z[1] - a[1]) * j / m] : a); });      // un côté droit a ses points lui aussi : sans eux, la courbe ferait ce qu'elle veut entre ses deux bouts
+      const n = L.length;
       const long = [0]; for (let i = 1; i <= n; i++) long.push(long[i - 1] + Math.hypot(L[i % n][0] - L[i - 1][0], L[i % n][1] - L[i - 1][1])); const tour = long[n], bras = Math.max(tol * 4, tour / 140);
       const a_ = (i, d) => { let j = i, l = 0; while (l < bras) { const k = (j + d + n) % n; l += Math.hypot(L[k][0] - L[j][0], L[k][1] - L[j][1]); j = k; if (j === i) break; } return L[j]; };
       const vire = L.map((q, i) => { const a = a_(i, -1), c = a_(i, 1), u = Math.atan2(q[1] - a[1], q[0] - a[0]), v = Math.atan2(c[1] - q[1], c[0] - q[0]); let d = Math.abs(v - u) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d / RAD; });
@@ -257,5 +278,5 @@ const FormesGeo = (() => {
     const n = P.length, f = force == null ? 1 : force;
     return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1; return [p[0], p[1], "c", p[0] - ux / l * la / 3 * f, p[1] - uy / l * la / 3 * f, p[0] + ux / l * lb / 3 * f, p[1] + uy / l * lb / 3 * f]; });
   }
-  return { c2, borne, change, changeTout, rebours, deplace, tourne, etire, penche, cotes, droit, boite, enLigne, aire, dedans, enCadre, enPixels, dePixels, fige, noeuds, chemin, lisChemin, trace, rondSvg, deSvg, combine, reunit, symetrie, ajuste, crayon, allege, lisse };
+  return { c2, borne, change, changeTout, rebours, deplace, tourne, etire, penche, cotes, droit, boite, enLigne, aire, dedans, enCadre, enPixels, dePixels, fige, noeuds, chemin, lisChemin, trace, rondSvg, deSvg, combine, reunit, decale, symetrie, ajuste, crayon, allege, lisse };
 })();

@@ -81,7 +81,7 @@ const Formes = (() => {
   const enSvg = tr => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${centieme(tr.l)} ${centieme(tr.h)}" width="${Math.round(tr.l)}" height="${Math.round(tr.h)}"><path fill="${COULEUR}" fill-rule="evenodd" d="${chemin(tr, tr.l, tr.h)}"/></svg>\n`;
   function telecharge(tr, nom) { const a = document.createElement("a"), u = URL.createObjectURL(new Blob([enSvg(tr)], { type: "image/svg+xml" })); a.href = u; a.download = ((nom || "forme").replace(/[\\/:*?"<>|]+/g, " ").trim() || "forme") + ".svg"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
   function duSvg(texte) {              // un fichier SVG devient une forme : tout ce qu'il peint, réuni
-    const d = symboles.nettoie(texte), D = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${d.vb}">${d.corps}</svg>`, "image/svg+xml"), r = D.documentElement; if (!r || r.localName !== "svg") throw new Error("ce dessin est illisible");
+    const d = symboles.nettoie(String(texte).replace(/<svg(?![^>]*\sxmlns=)/i, '<svg xmlns="http://www.w3.org/2000/svg"')), D = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${d.vb}">${d.corps}</svg>`, "image/svg+xml"), r = D.documentElement; if (!r || r.localName !== "svg") throw new Error("ce dessin est illisible");
     const x = G.deSvg(r); if (!x.M.length) throw new Error("ce dessin n'a pas de surface : une forme se fait à partir d'un contour fermé");
     const tr = G.enCadre(x.M), k = 240 / Math.max(tr.l, tr.h); tr.l = Math.max(1, Math.round(tr.l * k)); tr.h = Math.max(1, Math.round(tr.h * k)); return tr;
   }
@@ -99,6 +99,19 @@ const Formes = (() => {
     const non = empeche(); if (non) return { l: [], non };
     const tous = [...new Set((sels.length ? sels : [sel]).map(s => { const e = s && trouve(s), f = e && e !== doc.body && objetForme(e); return f ? selecteur(f) : s; }))], l = tous.filter(s => !refusDe(s));      // une image de fond prend la forme par la bande de page qui la montre
     return { l, non: l.length ? "" : refusDe(tous[0]) };
+  }
+  function poseSurPage(tr, nom, ou, boite) {      // un objet neuf qui a cette forme ; ou : { x, y } dans la page, là où on l'a lâché ; boite : une boîte conteneur. Rend son repère
+    const non = empeche(); if (non) { dit(non); return ""; }
+    finTexte(); tr = petite(tr); const k = boite ? Math.max(1, 460 / Math.max(tr.l, tr.h)) : 1; tr.l = Math.round(tr.l * k); tr.h = Math.round(tr.h * k); if (tr.de) delete tr.de.e;
+    if (ou) choisit(null);
+    if (boite) ajoute("boite", {}, tr.l, tr.h, { nom: "Boîte : " + nom, g: { forme: "perso", tr }, c: copie(FORMES_BOITE) }); else ajoute("forme", {}, tr.l, tr.h, { libre: true, nom, g: { forme: "perso", tr }, c: { bg: COULEUR } });
+    if (ou) { const g = geoDe(sel, true); rattrape(sel, g, [ou.x, ou.y]); rangeParPlace(sel); reancre(); accroches([sel]); rendu(); valide(); peint(); }
+    dit(`« ${nom} » est sur la page`); return sel;
+  }
+  function donneA(l, forme, fin) {     // l : des objets de la page ; forme([largeur, hauteur]) : ce que chacun reçoit ; fin : le geste est fini, il se range
+    ptForme = null;
+    l.forEach(s => { const g = geoDe(s) || {}, tr = forme(tailleForme(trouve(s))); ecrisForme(s, Object.assign(g.forme === "perso" ? effetsDe(g.tr) : {}, tr), true); });      // ses effets de bord à lui restent
+    rendu(); if (fin) { valide(); peint(); }
   }
   let porte = null;                    // la forme qu'on glisse vers la page
   frame.addEventListener("load", () => {
@@ -156,7 +169,7 @@ const Formes = (() => {
         + (l.length ? l.map((f, n) => { const x = titres && B.CLES[f.k].fam !== fam ? (fam = B.CLES[f.k].fam, `<h4 class="fo-titre">${esc(B.FAMILLES.find(y => y[0] === fam)[1])}</h4>`) : ""; return x + tuile(f, n); }).join("") : `<div class="sy-rien">${rien}</div>`);
       L.scrollTop = haut; peintPied();
     }
-    function peintPied() { pied.innerHTML = [l.length ? `${l.length} forme${l.length > 1 ? "s" : ""}` : "", pour === "objet" ? "Double-clic : la donner à l'objet choisi · Glisser vers la page : en poser une neuve" : "Double-clic, ou glisser vers la page, pour poser"].filter(Boolean).join(" · ") + (ote ? ` · « ${esc(ote.f.nom)} » est supprimée. <button data-fo="rend">Annuler</button>` : ""); }
+    function peintPied() { pied.innerHTML = [l.length ? `${l.length} forme${l.length > 1 ? "s" : ""}` : "", pour === "objet" ? "Double-clic : la donner à l'objet choisi · Glisser vers la page : en poser une neuve" : pour === "dessin" ? "Double-clic : l'ajouter au dessin" : "Double-clic, ou glisser vers la page, pour poser"].filter(Boolean).join(" · ") + (ote ? ` · « ${esc(ote.f.nom)} » est supprimée. <button data-fo="rend">Annuler</button>` : ""); }
 
     /* ---------- la fiche ---------- */
     const curseur = (nom, k, a, b, pas, v, d) => `<label class="fo-r"><span>${esc(nom)}</span><input type="range" data-r="${k}" min="${a}" max="${b}" step="${pas}" value="${v}" data-d="${d}"><input type="number" data-r="${k}" min="${a}" max="${b}" step="${pas}" value="${v}" data-d="${d}" aria-label="${esc(nom)}"></label>`;
@@ -170,7 +183,9 @@ const Formes = (() => {
     const porteCelle = s => { const g = geoDe(s) || {}, d = g.forme === "perso" && g.tr && g.tr.de; return !!(d && main.de && d.k === main.de.k); };      // l'objet s a déjà cette forme de la banque : les curseurs agissent sur lui
     const enDirect = () => (pour === "objet" || (!!posee && sel === posee && sels.length < 2)) && cibles().l.some(porteCelle);
     function blocQui() {
-      const { l: c, non } = cibles(), m = main, onglets = `<div class="sy-segs" role="tablist"><button role="tab" data-pour="page" class="${pour === "page" ? "on" : ""}" aria-selected="${pour === "page"}">Nouvel objet</button><button role="tab" data-pour="objet" class="${pour === "objet" ? "on" : ""}" aria-selected="${pour === "objet"}">Objet choisi</button></div>`;
+      if (pour === "dessin" && !dessinOuvert()) pour = "page";
+      const { l: c, non } = cibles(), m = main, onglets = `<div class="sy-segs" role="tablist">${[["page", "Nouvel objet"], ["objet", "Objet choisi"]].concat(dessinOuvert() ? [["dessin", "Dessin"]] : []).map(x => `<button role="tab" data-pour="${x[0]}" class="${pour === x[0] ? "on" : ""}" aria-selected="${pour === x[0]}">${x[1]}</button>`).join("")}</div>`;
+      if (pour === "dessin") return onglets + `<div class="sy-actes"><button class="fort" data-fo="ajoute">L'ajouter au dessin</button></div><p class="sy-petit">Un morceau de plus, dans la fenêtre « Dessiner une forme ».</p>`;
       if (pour === "page") return onglets + `<div class="sy-actes"><button class="fort" data-fo="pose">Poser sur la page</button><button data-fo="boite" title="Une boîte conteneur qui a cette forme : ce qu'on y glisse bouge avec elle">Poser en boîte conteneur</button></div>` + (enDirect() ? `<p class="sy-petit">Posée. Les réglages agissent sur elle tant qu'elle est choisie.</p>` : "");
       if (!c.length) return onglets + `<p class="sy-petit">${non}</p>`;
       const e = (m.de || m.d).e === 0, deja = c.every(porteCelle);
@@ -208,19 +223,12 @@ const Formes = (() => {
 
     /* ---------- poser, donner ---------- */
     function pose(ou, boite) {
-      const non = empeche(); if (non) { dit(non); return false; } if (!main) return false;
-      finTexte(); const tr = petite(courante()), k = boite ? Math.max(1, 460 / Math.max(tr.l, tr.h)) : 1; tr.l = Math.round(tr.l * k); tr.h = Math.round(tr.h * k); if (tr.de) delete tr.de.e;
-      if (ou) choisit(null);
-      if (boite) ajoute("boite", {}, tr.l, tr.h, { nom: "Boîte : " + main.f.nom, g: { forme: "perso", tr }, c: copie(FORMES_BOITE) }); else ajoute("forme", {}, tr.l, tr.h, { libre: true, nom: main.f.nom, g: { forme: "perso", tr }, c: { bg: COULEUR } });
-      if (ou) { const g = geoDe(sel, true); rattrape(sel, g, [ou.x, ou.y]); rangeParPlace(sel); reancre(); accroches([sel]); rendu(); valide(); peint(); }
-      posee = sel; if (main.de) { main.de = copie((geoDe(sel) || {}).tr.de); main.fx = {}; } vue = ""; suitChoix();
-      recente(main.f); dit(`« ${main.f.nom} » est sur la page`); return true;
+      if (!main) return false; const s = poseSurPage(courante(), main.f.nom, ou, boite); if (!s) return false;
+      posee = s; if (main.de) { main.de = copie((geoDe(s) || {}).tr.de); main.fx = {}; } vue = ""; suitChoix(); recente(main.f); return true;
     }
     function applique(fin) {           // la forme en main va à l'objet choisi (ou aux objets) ; fin : le geste est fini, il se range
       const c = cibles(); if (!c.l.length) { if (fin) dit(c.non); return false; }
-      ptForme = null;
-      c.l.forEach(s => { const g = geoDe(s) || {}, tr = courante(tailleForme(trouve(s))); ecrisForme(s, Object.assign(g.forme === "perso" ? effetsDe(g.tr) : {}, tr), true); });      // ses effets de bord à lui restent
-      rendu(); if (fin) { valide(); peint(); } return true;
+      donneA(c.l, courante, fin); return true;
     }
     const donne = () => { if (main && applique(true)) { recente(main.f); vue = ""; suitChoix(); dit(`« ${main.f.nom} » : c'est sa forme`); return true; } return false; };
     let encours = 0;
@@ -232,9 +240,11 @@ const Formes = (() => {
     const sansArrondi = p => estCourbe(p) ? p : p.slice(0, 2), coup = fn => { const d = main.de || main.d; fn(d); change(true); };
 
     /* ---------- les commandes ---------- */
-    const principal = () => pour === "objet" ? donne() : pose();
+    const dessinOuvert = () => typeof FormesEdit !== "undefined" && FormesEdit.ici();      // la fenêtre où l'on dessine une forme (formes-edit.js)
+    const auDessin = () => { const d = dessinOuvert(); if (!d || !main) return false; d.ajoute(courante(), main.f.nom); recente(main.f); return true; };
+    const principal = () => pour === "objet" ? donne() : pour === "dessin" && dessinOuvert() ? auDessin() : pose();
     const FAITS = {
-      pose: () => pose(), boite: () => pose(null, true), donne,
+      pose: () => pose(), boite: () => pose(null, true), donne, ajoute: auDessin,
       tirage: () => coup(d => { const g = B.CLES[d.k].reg.find(x => x[2] === "graine"); d.v[g[0]] = 1 + Math.floor(Math.random() * 9999); }),
       mh: () => coup(d => { const t = (d.qt || 0) % 2 ? "mv" : "mh"; if (d[t]) delete d[t]; else d[t] = 1; }), mv: () => coup(d => { const t = (d.qt || 0) % 2 ? "mh" : "mv"; if (d[t]) delete d[t]; else d[t] = 1; }),      // une forme couchée d'un quart de tour : ses côtés ont changé de nom
       qt: () => coup(d => { d.qt = ((d.qt || 0) + 1) % 4; if (!d.qt) delete d.qt; }),
@@ -321,5 +331,6 @@ const Formes = (() => {
     formeMh: retourne("mh", "mv"), formeMv: retourne("mv", "mh"), formeQt: () => surDe((s, d) => regleTrace(s, "de.qt", ((d.qt || 0) + 1) % 4 || undefined)),
   };
   MINIS_ELEMENTS.formes = `<span class="fo-mini">${["bancal", "etoile", "dechire", "bulle", "roue12", "tache"].map(k => dessin(B.forme(k))).join("")}</span>`;      // sa tuile, en tête de la famille « Formes » du volet « Ajouter »
-  return { ouvre, trace, refait, ajuste, garde, telecharge, duSvg, dessin, chemin, propre, petite, empeche, cibles, reglages, deLaBanque, aSonArrondi, effetsDe, FAITS, suit: () => { if (ici) ici.suit(); }, lisMiennes, miennes: () => miennes, ici: () => ici };
+  if (window.atelierCommande) { atelierCommande({ menu: "Insertion", apres: "symboles", titre: "Forme de la banque…", nom: "formes" }, () => ouvre({ pour: "page" })); atelierCommande({ menu: "Insertion", apres: "formes", titre: "Dessiner une forme…", nom: "formes-edit" }, () => FormesEdit.ouvre({ libre: true })); }      // dans les menus de l'appli Mac (mac.js)
+  return { ouvre, trace, refait, ajuste, garde, telecharge, duSvg, dessin, chemin, propre, petite, empeche, cibles, poseSurPage, donneA, dansLeCadre, reglages, deLaBanque, aSonArrondi, effetsDe, FAITS, suit: () => { if (ici) ici.suit(); }, lisMiennes, miennes: () => miennes, ici: () => ici };
 })();
