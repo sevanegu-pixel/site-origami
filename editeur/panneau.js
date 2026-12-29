@@ -233,7 +233,8 @@ function rangeRubriques(haut) {       // ne montre que la rubrique choisie ; « 
   if (rubVoulue && dispo.includes(rubVoulue)) rubChoisie[genreVu] = rubVoulue;
   rubVoulue = "";
   let r = rubChoisie[genreVu];
-  if (!dispo.includes(r)) r = genreVu === "plusieurs" && dispo.includes("place") ? "place" : dispo.includes("contenu") ? "contenu" : /^(texte|lien|bouton)$/.test(genreVu) && dispo.includes("texte") ? "texte" : /^(forme|page)$/.test(genreVu) && dispo.includes("fond") ? "fond" : dispo[0];
+  const propre = [...panneau.querySelectorAll('.grp[data-r="contenu"]')].some(g => g.dataset.g !== "caches");      // ce qu'un objet ouvre et ses états (etats.js) ne sont pas ce qu'on vient régler d'abord
+  if (!dispo.includes(r)) r = genreVu === "plusieurs" && dispo.includes("place") ? "place" : dispo.includes("contenu") && propre ? "contenu" : /^(texte|lien|bouton)$/.test(genreVu) && dispo.includes("texte") ? "texte" : /^(forme|page)$/.test(genreVu) && dispo.includes("fond") ? "fond" : dispo[0];
   boutons.forEach(b => { const oui = b.dataset.rub === (tout ? "tout" : r); b.classList.toggle("on", oui); b.setAttribute("aria-pressed", oui ? "true" : "false"); });
   panneau.querySelectorAll(".grp[data-r]").forEach(s => { s.hidden = !tout && s.dataset.r !== r; });
   if (haut) panneau.scrollTop = Math.min(panneau.scrollTop, barre.offsetTop);
@@ -445,7 +446,7 @@ function peint() {
     <p class="petit">Pour Claude ou les curieux : n'importe quelle règle CSS, séparées par des points-virgules.</p><p class="petit repere" title="Le repère de cet objet dans la page">${esc(sel)}</p>`);
   h += `<datalist id="mep-pages">${pages.map(p => `<option value="${esc(p)}">`).join("")}${optionsLiensFen()}</datalist>` + caches + alerte;
   const E = a && ELEMENTS[a.type];
-  h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : ["🔗", "Lien"]));
+  h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : / data-g="lien"/.test(h) ? ["🔗", "Lien"] : ["✦", "Contenu"]));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
   marqueSurvol(); branchePanneau(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres

@@ -1834,7 +1834,8 @@ range();
       passeSurvol(false); verifie(win.getComputedStyle(lien90).color !== "rgb(255, 0, 0)" && !lien90.hasAttribute("aria-current"), "en « Normal », le lien reprend son allure ordinaire");
     }
     if (tete90) {
-      choisit(tete90); peint(); const b = panneau.querySelector('[data-act="etatDfl"]'); verifie(!!b, "l'en-tête propose « après défilement »");
+      choisit(tete90); peint(); const b = panneau.querySelector('[data-act="etatDfl"]'), r90 = panneau.querySelector('.rubriques [data-rub="contenu"]'); verifie(!!b, "l'en-tête propose « après défilement »");
+      verifie(r90 && !/Lien/.test(r90.textContent), "sous une icône qui ne s'appelle pas « Lien » (" + (r90 || {}).textContent + ")");
       if (b) { b.click(); ecrire("c.bg", "#203040"); rendu(); valide(); peint();
         verifie(tete90.classList.contains("scrolled") && win.getComputedStyle(tete90).backgroundColor === "rgb(32, 48, 64)" && P.el[sel].c.dfl.bg === "#203040", "« Après défilement » : le fond se voit et va dans c.dfl");
         passeSurvol(false); verifie(win.getComputedStyle(tete90).backgroundColor !== "rgb(32, 48, 64)" && !tete90.hasAttribute("data-mep-dfl"), "en « Normal », l'en-tête reprend son allure"); }
