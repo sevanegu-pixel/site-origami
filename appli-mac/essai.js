@@ -56,7 +56,7 @@ if (MAC) { window.ATELIER_FENETRE = window.ATELIER_FENETRE.panneaux(); verifie(l
 // 0. la page garde toute la largeur du cadre : elle n'a pas de barre de défilement à elle, l'appli dessine la sienne (l'ascenseur)
 const lPage = () => doc.documentElement.getBoundingClientRect().width;
 verifie(barres0[0] === 0 && Math.abs(lPage() - parseFloat(cadre.style.width)) < 0.5 && win.matchMedia("(min-width:1280px)").matches, "la page prend toute la largeur du cadre, sans barre de défilement à elle (barres " + barres0 + ", page de " + lPage() + " px dans un cadre de " + cadre.style.width + ")");
-await attends(() => !ascenseur.hidden && cabine.offsetHeight >= 32, "l'ascenseur de l'appli");
+await attends(() => !ascenseur.hidden && cabine.offsetHeight >= 32 && !win.scrollY, "l'ascenseur de l'appli, la page en haut");      // à l'ouverture, la page descend d'un pixel le temps de voir ce que ses scripts font au défilement (elements-site.js)
 const tire = (type, y) => cabine.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: 0, clientY: y, button: 0, pointerId: 1 }));
 tire("pointerdown", 100); tire("pointermove", 160);
 const descendu = Math.round(win.scrollY);

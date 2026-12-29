@@ -20,9 +20,10 @@ function suitScripts() {              // une page s'ouvre dans l'éditeur (edite
   if (!w.MutationObserver || d.__mepScripts) return;
   d.__mepScripts = new w.MutationObserver(l => { if (doc !== d) return; noteScripts(l); figeEditeur(); suitVolet(); });      // une page qu'on quitte ne compte plus
   d.__mepScripts.observe(d.documentElement, { subtree: true, attributes: true, attributeFilter: ["class", "style"], attributeOldValue: true });
-  // ce qui ne tourne qu'au défilement (la roue de l'accueil) se repère sans attendre que la page défile : un pixel, aller et retour, le temps de deux images
-  const y = w.scrollY; w.scrollTo({ top: y + 1, behavior: "instant" }); if (w.scrollY === y && y) w.scrollTo({ top: y - 1, behavior: "instant" });
-  w.requestAnimationFrame(() => w.requestAnimationFrame(() => { if (doc === d && Math.abs(w.scrollY - y) <= 1.5) w.scrollTo({ top: y, behavior: "instant" }); }));
+  // ce qui ne tourne qu'au défilement (la roue de l'accueil) se repère sans attendre que la page défile : un pixel, aller et retour, le temps de deux images (ou d'un instant : une page lourde fait attendre ses premières images)
+  const y = w.scrollY, retour = () => { if (doc === d && !rendue && Math.abs(w.scrollY - y) <= 1.5) w.scrollTo({ top: y, behavior: "instant" }); rendue = true; }; let rendue = false;
+  w.scrollTo({ top: y + 1, behavior: "instant" }); if (w.scrollY === y && y) w.scrollTo({ top: y - 1, behavior: "instant" });
+  w.requestAnimationFrame(() => w.requestAnimationFrame(retour)); setTimeout(retour, 150);
 }
 let scriptsDits = null, scriptsMinute = 0;      // ce que le volet dit de l'objet choisi : « repère|mots » (rien : il n'en parle pas)
 function suitVolet() {                // une animation repérée après coup (on a défilé jusqu'à l'objet choisi dans les calques) : le volet la propose, sauf pendant une saisie ou un geste
