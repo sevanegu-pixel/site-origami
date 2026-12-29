@@ -121,28 +121,54 @@ const FORMES = {
      connaît la largeur et la hauteur garde ses arcs quand on l'étire (tailleTrace).
      tr.trm, tr.trn, tr.gr : une main qui hésite (de combien de pixels, combien de fois d'un point au suivant, laquelle).
      tr.fon, tr.ron, tr.ond, tr.ondt : les effets du bord (voir masqueBord) ; tr.au : la flèche qui les fait s'éteindre (voir forceAu).
+     tr.m : ses autres morceaux, chacun une liste de points comme tr.p : là où deux morceaux se recouvrent, c'est un trou (un trou dans un trou
+     redevient plein) ; à côté, c'est un îlot. Les points se comptent à la suite, d'un morceau au suivant (ouPoint).
    Elle sort en polygone, en % : elle suit donc la taille de l'objet sur tous les écrans. */
 const estCourbe = p => p[2] === "c";
 const surCourbe = (a, b, c, d, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
-function cotesForme(tr) {             // les côtés de la forme, d'un point au suivant, une fois les angles arrondis : { i : après quel point, k : [départ, tige, tige, arrivée], coin : l'arrondi du point i }
-  const P = tr.p || [], n = P.length, L = tr.l > 0 ? tr.l : 100, H = tr.h > 0 ? tr.h : 100, r = [];
+const morceauxForme = tr => [tr.p || []].concat(Array.isArray(tr.m) ? tr.m : []);      // ses contours : le premier, puis les autres
+function ouPoint(tr, i) {             // le point de rang i, tous morceaux à la suite : { P : son morceau, j : son rang dedans, n : combien ils y sont, m : le rang du morceau, d : le rang de son premier point }
+  let d = 0; const l = morceauxForme(tr);
+  for (let m = 0; m < l.length; m++) { if (i >= 0 && i < d + l[m].length) return { P: l[m], j: i - d, n: l[m].length, m, d }; d += l[m].length; }
+  return null;
+}
+const lePoint = (tr, i) => { const o = ouPoint(tr, i); return o ? o.P[o.j] : undefined; };
+const tousPoints = tr => [].concat(...morceauxForme(tr));
+function coupeCourbe(k, t) {          // une courbe coupée en deux à l'endroit t : [celle d'avant, celle d'après]
+  const m = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ab = m(k[0], k[1]), bc = m(k[1], k[2]), cd = m(k[2], k[3]), u = m(ab, bc), v = m(bc, cd), z = m(u, v);
+  return [[k[0], ab, u, z], [z, v, cd, k[3]]];
+}
+function cotesForme(tr, P) {          // les côtés d'un morceau (le premier, d'office), d'un point au suivant, une fois les angles arrondis : { i : après quel point, k : [départ, tige, tige, arrivée], coin : l'arrondi du point i }
+  P = P || tr.p || []; const n = P.length, L = tr.l > 0 ? tr.l : 100, H = tr.h > 0 ? tr.h : 100, r = [], pres = (a, b) => Math.abs(a[0] - b[0]) < 0.004 && Math.abs(a[1] - b[1]) < 0.004;
   const long = (a, b) => Math.hypot((b[0] - a[0]) / 100 * L, (b[1] - a[1]) / 100 * H), vers = (a, b, d) => { const l = long(a, b) || 1; return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; };
-  const coins = P.map((p, i) => {     // l'arrondi de chaque angle : là où il commence, là où il finit
-    const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], v = typeof p[2] === "number" ? p[2] : +tr.r || 0;
-    if (estCourbe(p) || estCourbe(a) || estCourbe(b) || !(v > 0) || n < 3) return null;
-    const la = long(p, a), lb = long(p, b), d = Math.min(la, lb) / 2 * Math.min(100, v) / 100; if (d < 0.1) return null;
-    const cs = ((a[0] - p[0]) * (b[0] - p[0]) * L * L + (a[1] - p[1]) * (b[1] - p[1]) * H * H) / 1e4 / (la * lb), phi = Math.PI - Math.acos(Math.max(-1, Math.min(1, cs))); if (phi < 0.02) return null;
-    const h = d * (4 / 3) * Math.tan(phi / 4) / Math.tan(phi / 2), A = vers(p, a, d), B = vers(p, b, d);
-    return [A, vers(p, a, d - h), vers(p, b, d - h), B];
+  const cotes = P.map((p, i) => { const q = P[(i + 1) % n], k = [p, estCourbe(p) ? [p[5], p[6]] : p, estCourbe(q) ? [q[3], q[4]] : q, q].map(v => [v[0], v[1]]); return { k, droit: pres(k[0], k[1]) && pres(k[2], k[3]) }; });
+  const pas = 24, longs = cotes.map(c => { if (c.droit) return long(c.k[0], c.k[3]); let s = 0, a = c.k[0]; for (let j = 1; j <= pas; j++) { const b = surCourbe(...c.k, j / pas); s += long(a, b); a = b; } return s; });
+  const place = (c, l, d) => {        // l'endroit d'un côté, à la distance d de son départ (d < 0 : de son arrivée)
+    if (c.droit) return d < 0 ? 1 + d / l : d / l;
+    const fin = d < 0, but = Math.abs(d); let s = 0, a = c.k[fin ? 3 : 0]; for (let j = 1; j <= pas; j++) { const b = surCourbe(...c.k, fin ? 1 - j / pas : j / pas), e = long(a, b); if (s + e >= but) { const t = (j - 1 + (but - s) / (e || 1)) / pas; return fin ? 1 - t : t; } s += e; a = b; } return fin ? 0 : 1;
+  };
+  const coins = P.map((p, i) => {     // l'arrondi de chaque angle, aussi au bout d'une courbe : là où il commence, là où il finit
+    const h_ = (i - 1 + n) % n, a = cotes[h_], b = cotes[i], v = typeof p[2] === "number" ? p[2] : +tr.r || 0;
+    if (estCourbe(p) || !(v > 0) || n < 3) return null;
+    const la = longs[h_], lb = longs[i], d = Math.min(la, lb) / 2 * Math.min(100, v) / 100; if (d < 0.1) return null;
+    const A = a.droit ? vers(p, a.k[0], d) : surCourbe(...a.k, place(a, la, -d)), B = b.droit ? vers(p, b.k[3], d) : surCourbe(...b.k, place(b, lb, d));
+    const ta = a.droit ? A : vers(p, A, d), tb = b.droit ? B : vers(p, B, d), cs = ((ta[0] - p[0]) * (tb[0] - p[0]) * L * L + (ta[1] - p[1]) * (tb[1] - p[1]) * H * H) / 1e4 / (d * d), phi = Math.PI - Math.acos(Math.max(-1, Math.min(1, cs))); if (phi < 0.02) return null;
+    const h = d * (4 / 3) * Math.tan(phi / 4) / Math.tan(phi / 2);
+    if (a.droit && b.droit) return [A, vers(p, a.k[0], d - h), vers(p, b.k[3], d - h), B];
+    const tige = (c, l, o, s) => { if (c.droit) return vers(p, s > 0 ? c.k[3] : c.k[0], d - h); const t = place(c, l, s * d), e = 1e-3, x = surCourbe(...c.k, Math.max(0, Math.min(1, t - s * e))), g = long(o, x) || 1; return [o[0] + (x[0] - o[0]) * h / g, o[1] + (x[1] - o[1]) * h / g]; };      // au bout d'une courbe, l'arrondi part dans la direction qu'elle a là
+    return [A, tige(a, la, A, -1), tige(b, lb, B, 1), B];
   });
   P.forEach((p, i) => {
-    const q = P[(i + 1) % n], c = coins[i], s = coins[(i + 1) % n];
-    if (c) r.push({ i, k: c, coin: true });
-    const a = c ? c[3] : p, d = s ? s[0] : q;
-    r.push({ i, k: [a, estCourbe(p) ? [p[5], p[6]] : a, estCourbe(q) ? [q[3], q[4]] : d, d], droit: !estCourbe(p) && !estCourbe(q) });
+    const s = coins[(i + 1) % n], o = coins[i], c = cotes[i];
+    if (o) r.push({ i, k: o, coin: true });
+    if (c.droit) { const a = o ? o[3] : p, d = s ? s[0] : P[(i + 1) % n]; r.push({ i, k: [a, a, d, d], droit: true }); return; }
+    let k = c.k; const l = longs[i], t0 = o ? place(c, l, Math.min(longs[(i - 1 + n) % n], l) / 2 * Math.min(100, typeof p[2] === "number" ? p[2] : +tr.r || 0) / 100) : 0, q = P[(i + 1) % n], t1 = s ? place(c, l, -Math.min(l, longs[(i + 1) % n]) / 2 * Math.min(100, typeof q[2] === "number" ? q[2] : +tr.r || 0) / 100) : 1;
+    if (t1 < 1) k = coupeCourbe(k, t1)[0]; if (t0 > 0) k = coupeCourbe(k, Math.min(1, t0 / (t1 || 1)))[1];
+    r.push({ i, k, droit: false });
   });
   return r;
 }
+const tousCotes = tr => { let d = 0; return [].concat(...morceauxForme(tr).map((P, m) => { const l = cotesForme(tr, P).map(c => Object.assign(c, { i: c.i + d, m })); d += P.length; return l; })); };      // ceux de tous ses morceaux, au même compte que ouPoint
 /* La flèche d'effet (tr.au, decouper.js) : { a, b : son départ et son arrivée, [x, y] en % du cadre ; c : la courbe, [x1, y1, x2, y2] comme une
      transition CSS ; trm, fon, ron, ond : vrai pour chaque effet du bord qu'elle commande }. Au départ et avant, l'effet est entier ; à l'arrivée
      et après, il est éteint ; entre les deux, la courbe dit à quelle vitesse il s'éteint. Les effets qu'elle ne commande pas restent entiers. */
@@ -157,11 +183,11 @@ function forceAu(u, L, H) {            // la place d'un point (en %) le long de 
   const t = q => Math.min(1, Math.max(0, ((q[0] / 100 * L - ax) * dx + (q[1] / 100 * H - ay) * dy) / l2));
   return { t, k: v => 1 - e(v), en: q => 1 - e(t(q)), px: [ax, ay, ax + dx, ay + dy] };
 }
-function contourForme(tr) {           // la forme en une suite de points serrés
-  const L = tr.l > 0 ? tr.l : 300, H = tr.h > 0 ? tr.h : 300, h = alea(tr.gr || 5), amp = +tr.trm || 0, n = Math.max(1, Math.min(40, Math.round(tr.trn || 5))), r = [];
+function contourForme(tr, m) {        // un morceau (le premier, d'office) en une suite de points serrés ; m : son rang
+  const L = tr.l > 0 ? tr.l : 300, H = tr.h > 0 ? tr.h : 300, h = alea((tr.gr || 5) + 7919 * (m || 0)), amp = +tr.trm || 0, n = Math.max(1, Math.min(40, Math.round(tr.trn || 5))), r = [];
   const au = amp && auDe(tr, "trm") ? forceAu(tr.au, L, H) : null;      // le tremblé suit la flèche d'effet : chaque point tremble selon sa place
   const ecart = (v, q) => (h() - 0.5) * amp * (au ? au.en(q) : 1) * 1.8 / v * 100;
-  cotesForme(tr).forEach(({ k, droit, coin }) => {
+  cotesForme(tr, morceauxForme(tr)[m || 0]).forEach(({ k, droit, coin }) => {
     if (droit && !amp) { r.push(k[0]); return; }
     const l = [0, 1, 2].reduce((s, j) => s + Math.hypot((k[j + 1][0] - k[j][0]) / 100 * L, (k[j + 1][1] - k[j][1]) / 100 * H), 0), pas = amp && !coin ? n : Math.max(3, Math.min(28, Math.ceil(l / 7)));
     for (let j = 0; j < pas; j++) { const q = surCourbe(...k, j / pas); r.push(amp ? [q[0] + ecart(L, q), q[1] + ecart(H, q)] : q); }
@@ -169,13 +195,26 @@ function contourForme(tr) {           // la forme en une suite de points serrés
   return r;
 }
 const tailleTrace = (tr, g) => g && g.w > 0 && g.h > 0 && !g.hp ? Object.assign({}, tr, { l: g.w, h: g.h }) : tr;
-const traceForme = (tr, g) => tr && (tr.p || []).length > 2 ? `polygon(${contourForme(tailleTrace(tr, g)).map(q => `${+q[0].toFixed(2)}% ${+q[1].toFixed(2)}%`).join(",")})` : "";
+const contoursForme = tr => morceauxForme(tr).map((P, m) => P.length > 2 ? contourForme(tr, m) : []).filter(c => c.length > 2);
+/* Plusieurs morceaux dans un seul polygone : d'un morceau au suivant, un pont sans largeur (aller et retour par le même chemin, entre leurs deux
+   points les plus proches). La règle « evenodd » ne voit pas les ponts et vide ce que deux morceaux couvrent ensemble. */
+function relieContours(l) {
+  let r = l[0].slice();
+  l.slice(1).forEach(c => {
+    let b = [Infinity, 0, 0]; const pa = Math.max(1, Math.floor(r.length / 240)), pc = Math.max(1, Math.floor(c.length / 60));
+    for (let i = 0; i < r.length; i += pa) for (let j = 0; j < c.length; j += pc) { const d = (r[i][0] - c[j][0]) ** 2 + (r[i][1] - c[j][1]) ** 2; if (d < b[0]) b = [d, i, j]; }
+    r = r.slice(0, b[1] + 1).concat(c.slice(b[2]), c.slice(0, b[2] + 1), r.slice(b[1]));
+  });
+  return r;
+}
+const enPourcents = q => `${+q[0].toFixed(2)}% ${+q[1].toFixed(2)}%`;
+const traceForme = (tr, g) => { const l = tr && (tr.p || []).length > 2 ? contoursForme(tailleTrace(tr, g)) : []; return !l.length ? "" : l.length < 2 ? `polygon(${l[0].map(enPourcents).join(",")})` : `polygon(evenodd,${relieContours(l.map(c => c.map(q => q.map(v => +v.toFixed(2))))).map(enPourcents).join(",")})`; };
 /* Les effets du bord d'une forme dessinée, en pixels : tr.fon (fondre), tr.ron (ronger), tr.ond et tr.ondt (onduler, et la taille des ondes),
      avec la même main que le tremblé (tr.gr). Ils passent par un masque posé sous la découpe : il rentre d'autant dans la forme, la découpe ne le
      coupe donc jamais net. Une bande pleine tout autour du cadre garde les côtés de l'objet tels quels : seul le contour dessiné se fond ou s'effrite. */
 const aBordFx = tr => !!tr && ["fon", "ron", "ond"].some(k => +tr[k] > 0);
 function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écrit (polygone en %) ; z : le zoom de l'image qui la porte
-  const m = /^polygon\((.*)\)$/.exec(cp || ""); if (!aBordFx(tr) || !m) return "";
+  const m = /^polygon\((?:evenodd,)?(.*)\)$/.exec(cp || ""); if (!aBordFx(tr) || !m) return "";
   const P = m[1].split(",").map(q => q.trim().split(/\s+/).map(parseFloat)); if (P.length < 3 || P.some(q => q.length !== 2 || q.some(v => !isFinite(v)))) return "";
   const T = tailleTrace(tr, g), W = Math.round(T.l > 0 ? T.l : 300), H = Math.round(T.h > 0 ? T.h : 300), k = 1 / (z || 1), lim = (v, a) => Math.max(0, Math.min(a, +v || 0)) * k;
   const fon = lim(tr.fon, 200), ron = lim(tr.ron, 80), ond = lim(tr.ond, 120), ondt = Math.max(10, Math.min(600, +tr.ondt || 120)) * k, graine = ((tr.gr || 5) >>> 0) % 9973;
@@ -211,7 +250,7 @@ function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écri
   const pres = (+tr.trm || 0) * 0.9 * k + 1, colle = (v, L) => v < pres ? 0 : v > L - pres ? L : v;      // un côté du cadre que le tremblé a fait hésiter reste collé à la bande : il ne se fond pas
   const pts = P.map(q => `${n3(colle(q[0] / 100 * W, W))},${n3(colle(q[1] / 100 * H, H))}`).join(" ");
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none'>${defs}<filter id='b' filterUnits='userSpaceOnUse' x='${-B}' y='${-B}' width='${W + 2 * B}' height='${H + 2 * B}' color-interpolation-filters='sRGB'>${f}</filter>`
-    + `<g filter='url(#b)' fill='${fond}'><path fill-rule='evenodd' d='M${-B} ${-B}H${W + B}V${H + B}H${-B}ZM0 0V${H}H${W}V0Z'/><polygon points='${pts}'/></g></svg>`;
+    + `<g filter='url(#b)' fill='${fond}'><path fill-rule='evenodd' d='M${-B} ${-B}H${W + B}V${H + B}H${-B}ZM0 0V${H}H${W}V0Z'/><polygon${/^polygon\(evenodd/.test(cp) ? " fill-rule='evenodd'" : ""} points='${pts}'/></g></svg>`;
   const url = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
   return [["mask-image", url], ["mask-size", "100% 100%"], ["mask-repeat", "no-repeat"], ["mask-position", "0 0"], ["mask-origin", "border-box"]].map(([a, v]) => `-webkit-${a}:${v}!important;${a}:${v}` + I).join("") + "mask-mode:alpha" + I;
 }
