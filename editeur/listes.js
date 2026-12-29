@@ -63,7 +63,7 @@ function rangListes(e) {              // e : l'objet choisi
       + b(photo ? "listePhotos" : "listePlus", `＋ Ajouter${r.liste ? " " + un : ""}${photo ? "…" : ""}`, photo ? "Choisir une ou plusieurs photos : elles se rangent juste après" + (r.liste ? " la dernière" : " celle-ci") : `Pareil${/^une/.test(un) ? "le" : ""}, juste après ${r.liste ? "la dernière entrée" : "l'objet choisi"} : ses textes et son lien se changent ensuite`)
       + (r.liste || partie ? "" : b("listeMonte", "▲", "La faire passer avant la précédente", k < 1) + b("listeDescend", "▼", "La faire passer après la suivante", k === n - 1) + b("listeOte", "Retirer", `${estCopie(r.e) ? "Supprimer" : "Retirer"} ${/^une/.test(un) ? "cette" : "ce"} ${mot.toLowerCase()}, sur tous les écrans (⌘Z revient en arrière)`)) + "</div>"
       + (r.otees.length ? `<div class="fil fonds"><span>Retiré${/^une/.test(un) ? "e" : ""}${r.otees.length > 1 ? "s" : ""}</span>${r.otees.slice(0, 8).map((y, j) => `<button data-act="listeRemet" data-i="${i}" data-n="${j}" title="Remettre dans la page">↺ ${esc(motsDits(y))}</button>`).join("")}${r.otees.length > 8 ? `<span>et ${r.otees.length - 8} de plus, dans « Masqués »</span>` : ""}</div>` : "")
-      + (!r.liste && jourDe(r.e) ? `<div class="rang"><label>Jour</label><div class="duo"><input type="date" data-jour="${i}" value="${jourDe(r.e)}"></div></div>` : "");
+      + (!r.liste && jourDe(r.e) ? `<div class="rang"><label>Jour</label><div class="duo"><input type="date" data-jour="${i}" value="${jourDe(r.e)}"></div></div>${r.e.hasAttribute("data-iso") && jourDe(r.e) < aujourdhui() ? `<p class="petit">Ce jour est passé : le visiteur ne voit plus cette date.</p>` : ""}` : "");
   }).join("");
 }
 function brancheListes() {

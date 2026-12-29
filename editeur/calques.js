@@ -70,8 +70,8 @@ function nomCalque(e, it, niv) {
   let n = etiquette(e);
   if (e.tagName === "MEP-A" && e.getAttribute("data-type") === "boite") { const x = e.querySelector('mep-a[data-type="texte"],mep-a[data-type="bouton"]'), t = x ? x.textContent.replace(/\s+/g, " ").trim() : ""; return n + (t ? " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t) : ""); }      // une boîte porte le nom de ce qu'on y lit
   if (!estFeuille(e)) {
-    const h = e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit
-    const t = h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
+    const j = e.tagName === "LI" ? e.querySelector("time") : null, h = j || e.querySelector("h1,h2,h3,h4,h5,h6") || (niv ? [].find.call(e.querySelectorAll("p,a,li,span,button,strong,em"), x => texteDirect(x)) : null);   // une zone porte le nom de ce qu'on y lit, une date de l'agenda celui de son jour
+    const t = j ? motsDits(j) : h ? h.textContent.replace(/\s+/g, " ").trim() : "", c = e.classList && e.classList[0];
     const m = t ? null : [].find.call(e.querySelectorAll("img,video"), x => !x.closest("mep-a")), alt = m && m.tagName === "IMG" ? (m.getAttribute("alt") || "").replace(/\s+/g, " ").trim() : "";      // une zone sans texte : l'image ou la vidéo qu'elle montre
     if (t) n += " · " + (t.length > 28 ? t.slice(0, 28) + "…" : t);
     else if (m && !/^Fond/.test(n)) n += " · " + (m.tagName === "VIDEO" ? "vidéo" : "image") + (alt ? " " + (alt.length > 22 ? alt.slice(0, 22) + "…" : alt) : "");

@@ -1932,7 +1932,7 @@ range();
       choisit(null); while (pile.length > n) recule(pile, avenir);
       const d = doc.querySelector("main li[data-mep-j]"), hier = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
       if (d) {
-        const avenir92 = jourVu(d) > hier; choisit(d); act92("listePlus"); verifie(estCopie(trouve(sel)) && trouve(sel).previousElementSibling === d && !!panneau.querySelector("[data-jour]"), "une date de plus à l'agenda, avec son jour à choisir");
+        const avenir92 = jourVu(d) > hier; choisit(d); act92("listePlus"); verifie(estCopie(trouve(sel)) && trouve(sel).previousElementSibling === d && !!panneau.querySelector("[data-jour]"), "une date de plus à l'agenda, avec son jour à choisir"); verifie(nomCalque(d, null, 3).includes(d.querySelector("time").textContent.trim().slice(-4)), "dans les calques, une date se reconnaît à son jour (" + nomCalque(d, null, 3) + ")");
         const j = panneau.querySelector("[data-jour]"); j.value = hier; j.onchange(); const e = trouve(sel), t = e.querySelector("time");
         verifie(t.getAttribute("datetime").slice(0, 10) === hier && t.textContent.includes(hier.slice(0, 4)), "son jour changé, son texte le dit (" + t.textContent + ")");
         if (avenir92 && !e.hasAttribute("data-iso")) verifie(e.parentElement !== d.parentElement && memeSorte(e.parentElement, "li").every(x => jourVu(x) < aujourdhui()), "un jour passé : elle rejoint les dates passées");
