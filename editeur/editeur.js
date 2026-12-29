@@ -128,6 +128,7 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 }
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
+  Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
   noteNatures(); oublieTablettes();   // ce que l'automatique des tablettes doit savoir (tablette.js)
   const j = JSON.stringify(P);
   if (j === dernier) return;
@@ -1679,6 +1680,7 @@ const NOUVEAUX = {
   ligneTirets: () => ajoute("ligne", { pts: [[0, 50], [100, 50]], couleur: "#ffffff", ep: 4, trait: "tirets" }, 500, 20, { libre: true, nom: "Tirets" }),
   ligneVerticale: () => ajoute("ligne", { pts: [[50, 0], [50, 100]], couleur: "#9781ff", ep: 3 }, 20, 300, { libre: true, nom: "Ligne verticale" }),
 };
+NOUVEAUX.formes = () => Formes.ouvre({ pour: "page" });      // la banque de formes (formes.js)
 Object.keys(FORMES).forEach(k => { NOUVEAUX["forme:" + k] = () => ajoute("forme", {}, /fleche|chevron|parallelogramme|trapeze|bulle|dechire/.test(k) ? 320 : 220, 220, { libre: true, nom: FORMES[k][0], g: { forme: k }, c: { bg: "#9781ff" } }); });
 
 /* ---------- enregistrer, publier ---------- */

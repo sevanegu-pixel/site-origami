@@ -1,0 +1,125 @@
+/* Origami Atelier : la fenêtre « Formes » (formes.js). Elle prend l'habit de la fenêtre « Symboles » (symboles.css, .sy) ; ici, ce qui lui est propre. */
+.sy.fo{grid-template:"haut haut haut" auto "fam liste fiche" minmax(0,1fr) "pied pied pied" auto / 186px minmax(0,1fr) 262px}
+.fo .sy-fam button{display:flex;justify-content:space-between;gap:8px}
+.fo .sy-fam button i{font-style:normal;font-size:11px;color:var(--doux)}
+.fo .sy-liste{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:max-content}
+.sy .fo-t{padding:10px 6px 6px;display:grid;grid-template-rows:58px auto;gap:6px;place-items:center;color:var(--lav)}
+.fo-t svg{width:100%;height:58px;fill:currentColor;overflow:visible;pointer-events:none}
+.fo-t span{width:100%;font-size:11px;line-height:1.25;color:var(--doux);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo-t:hover span,.fo-t[aria-selected=true] span{color:var(--txt)}
+.sy .fo-titre{grid-column:1/-1;margin:10px 2px 0;font-size:12px;color:var(--doux);user-select:none;-webkit-user-select:none}
+.sy .fo-titre:first-child{margin-top:0}
+.fo-miennes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.fo-vue{height:170px;border-radius:9px;background:#1a1725;display:grid;place-items:center;overflow:hidden}
+.fo-vue svg{fill:var(--lav);overflow:visible;max-width:100%;max-height:100%}
+.fo-vue .fo-cadre{fill:none;stroke:#6b638f;stroke-dasharray:4 4}
+.fo-nom{display:flex;align-items:center;gap:6px;margin:10px 0 8px}
+.sy .fo-nom h4{flex:1;margin:0}
+.sy .fo-nom input{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--trait);border-radius:7px;background:var(--fond);font-weight:600;user-select:text;-webkit-user-select:text}
+.sy .fo-nom button{padding:2px 8px;border-color:transparent;background:none;color:var(--lav);font-size:17px;line-height:1.2}
+.fo-qui{padding-bottom:10px;border-bottom:1px solid var(--trait)}
+.fo-qui .sy-segs{margin-bottom:8px}
+.fo-qui .sy-segs button{flex:1;padding:5px 3px;font-size:12px}
+.fo-qui .sy-petit{margin-bottom:6px;overflow-wrap:anywhere}
+.fo-qui .sy-actes{margin-bottom:6px}
+.fo-reg{padding:10px 0 4px}
+.fo-r{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:0 8px;align-items:center;margin-bottom:7px;font-size:12px}
+.fo-r span{grid-column:1/-1;color:var(--doux)}
+.sy .fo-r input[type=range]{width:100%;accent-color:var(--lav)}
+.sy .fo-r input[type=number]{width:100%;padding:3px 4px;border:1px solid var(--trait);border-radius:6px;background:var(--fond);user-select:text;-webkit-user-select:text}
+.fo-c{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:12px;cursor:pointer}
+.fo-c input{accent-color:var(--lav)}
+.fo-l{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px}
+.sy .fo-l button{padding:4px 9px}
+.sy .fo-plus{margin:6px 0 0;padding-top:10px;border-top:1px solid var(--trait)}
+/* fenêtre étroite : les familles en une ligne au-dessus, la fiche en bas */
+.sy.fo.etroit{grid-template:"haut" auto "fam" auto "liste" minmax(0,1fr) "fiche" auto "pied" auto / minmax(0,1fr)}
+.sy.fo.etroit .sy-fiche{height:auto;max-height:46%}
+.sy.fo.etroit.avec-fiche .sy-fiche{display:block}
+.sy.fo.etroit .fo-vue{height:96px}
+/* dans le volet « Ajouter », le volet de droite et la barre de « Découper » */
+#ajouter .cat [data-n="formes"]{grid-column:1/-1;border-color:var(--lav)}
+.fo-mini{display:flex;justify-content:center;gap:10px}
+.fo-mini svg{width:30px;height:24px;fill:#9781ff}
+
+/* ---------- la fenêtre « Dessiner une forme » (formes-edit.js) ---------- */
+.sy.fe{grid-template:"haut haut haut" auto "outils scene fiche" minmax(0,1fr) "pied pied pied" auto / 46px minmax(0,1fr) 268px}
+.fe-haut{grid-area:haut;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;background:#0f0d16;border-bottom:1px solid var(--trait);font-size:12px}
+.fe-haut .fe-nom{flex:1;min-width:60px;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sy .fe-haut button{padding:4px 9px;min-width:28px}
+.fe-haut label{display:flex;align-items:center;gap:6px;color:var(--doux)}
+.fe-haut select{font:inherit;color:var(--txt);background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:3px 4px}
+.fe-g{display:flex;gap:3px;align-items:center}
+.sy.fe button.on{background:#34295f;border-color:var(--lav)}
+.sy.fe button:disabled{opacity:.4;cursor:default;border-color:var(--trait)}
+.fe-outils{grid-area:outils;display:flex;flex-direction:column;gap:4px;padding:8px 5px;background:#0f0d16;border-right:1px solid var(--trait);overflow:hidden auto;scrollbar-width:none}
+.fe-outils::-webkit-scrollbar{display:none}
+.sy .fe-outils button{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border-color:transparent;background:none}
+.sy .fe-outils button:hover{background:#1b1826}
+.sy .fe-outils button.on{background:var(--lav);color:#0b0a10}
+.fe-outils svg{width:20px;height:20px}
+.fe-scene{grid-area:scene;position:relative;overflow:hidden;background:#131019;outline:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.sy .fe-scene:focus-visible{outline:1px solid #9781ff66;outline-offset:-1px}
+.fe-scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fe-scene .cadre{fill:#1c1828;stroke:#6b638f;stroke-dasharray:5 4}
+.fe-image:not([hidden])~svg .cadre{fill:none}
+.fe-scene #fe-grille path{stroke:#ffffff1c;stroke-width:1}
+.fe-scene .grille{pointer-events:none}
+.fe-scene .corps{fill:#9781ff66}
+.fe-scene .corps.vu{fill:none}
+.fe-scene :is(.ombre,.trait,.pris,.neuf,.fe-gu,.fe-tl,.cadre-t,.choix-r){fill:none;pointer-events:none}
+.fe-scene .ombre{stroke:#0b0a10b0;stroke-width:3.5}
+.fe-scene .trait{stroke:#c9bcff;stroke-width:1.6}
+.fe-scene .pris{stroke:#fff;stroke-width:2.4}
+.fe-scene .neuf{stroke:#ffd166;stroke-width:1.8;fill:#ffd16622}
+.fe-scene .neuf.creuse{stroke:#ff6b8a;fill:#ff6b8a22}
+.fe-scene .neuf.fil{stroke-dasharray:4 4;fill:none}
+.fe-scene .fe-gu{stroke:#ff4fd8;stroke-width:1}
+.fe-scene .choix-r{stroke:var(--lav);stroke-dasharray:4 3;fill:#9781ff1f}
+.fe-scene .fe-tl{stroke:#ffd166;stroke-width:1.2}
+.fe-scene .fe-ti{fill:#ffd166;stroke:#0b0a10}
+.fe-scene .cadre-t{stroke:#ffffff9c;stroke-width:1;stroke-dasharray:3 3}
+.fe-scene .fe-po{fill:#fff;stroke:#0b0a10}
+.fe-scene .fe-pt{fill:#0b0a10;stroke:#fff;stroke-width:1.6}
+.fe-scene .fe-pt.choisi{fill:var(--lav);stroke:#fff}
+.fe-scene .fe-fu{fill:#9781ff;stroke:#fff;stroke-width:1.5;pointer-events:none}
+.fe-scene .ferme{fill:none;stroke:#7ee7a8;stroke-width:2}
+.fe-image{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+.fe-image>div{position:absolute;inset:0;overflow:hidden}
+.fe-image>div>*{display:block;width:100%;height:100%;max-width:none}
+.fe-image .pale{opacity:.24}
+.fe-image .a-calquer{width:100%;height:100%;object-fit:contain;display:block}
+.fe-non{position:absolute;inset:0;margin:0!important;display:grid;place-items:center;padding:20px;text-align:center;color:var(--doux)}
+.fe-non[hidden]{display:none}
+.fe-fiche section{padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--trait)}
+.fe-fiche section:last-child{border:0;margin:0}
+.sy .fe-fiche h4{margin:0 0 8px;font-size:13px}
+.fe-fiche .sy-segs{margin-bottom:8px}
+.fe-fiche .sy-segs button{flex:1;padding:4px 6px;font-size:12px}
+.fe-fiche .fo-r{margin-bottom:6px}
+.fe-l{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;align-items:center}
+.sy .fe-l button{padding:4px 8px;font-size:12px}
+.fe-2{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-bottom:8px}
+.fe-n{display:grid;gap:2px;font-size:12px;color:var(--doux)}
+.fe-n input{width:100%;padding:3px 6px;border:1px solid var(--trait);border-radius:6px;background:var(--fond);color:var(--txt);user-select:text;-webkit-user-select:text}
+.fe-n.court{width:52px}
+.fe-al{display:flex;gap:3px;margin-bottom:8px}
+.sy .fe-al button{padding:4px;width:27px;height:26px;display:grid;place-items:center}
+.fe-al svg{width:15px;height:15px}
+.fe-m{display:grid;gap:4px;margin-bottom:8px;max-height:190px;overflow:auto}
+.sy .fe-m button{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:9px;padding:3px 8px;text-align:left}
+.fe-m svg{fill:var(--lav)}
+.fe-m i{font-style:normal;font-size:11px;color:var(--doux)}
+.fe-t{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:8px}
+.sy .fe-t button{padding:5px;height:34px;display:grid;place-items:center;border-color:transparent;background:#1a1725;color:var(--lav)}
+.sy .fe-t button:hover{border-color:var(--lav)}
+.fe-t svg{width:100%;height:22px;fill:currentColor;overflow:visible}
+.fe-fin>input[type=text]{width:100%;margin-bottom:8px;padding:5px 8px;border:1px solid var(--trait);border-radius:7px;background:var(--fond);user-select:text;-webkit-user-select:text}
+.sy .fe-pied{display:flex;align-items:center;height:40px;line-height:1.3}
+.fe-mot{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.fe-mot.vif{color:#ffd166}
+.fe-mesure{position:absolute;right:8px;bottom:6px;padding:2px 7px;border-radius:6px;background:#0b0a10b0;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--doux);pointer-events:none}
+.fe-mesure:empty{display:none}
+.sy.fe.etroit{grid-template:"haut" auto "outils" auto "scene" minmax(0,1fr) "fiche" minmax(0,42%) "pied" auto / minmax(0,1fr)}
+.etroit .fe-outils{flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--trait);overflow:auto hidden}
+.sy.fe.etroit .sy-fiche{display:block;height:auto;border-left:0;border-top:1px solid var(--trait)}
