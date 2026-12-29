@@ -24,7 +24,8 @@ verifie(await new Promise((oui, non) => { const r = base_.transaction("x").objec
 base_.close(); indexedDB.deleteDatabase("essai-mac");
 
 // 2. lire et écrire dans le dossier du site
-verifie(synchro && synchro.lie() && /^Enregistré|^À envoyer/.test(synchro.mot()[0]), "le site s'ouvre depuis l'ordinateur", synchro && synchro.mot());
+verifie(synchro && synchro.lie(), "le site s'ouvre depuis l'ordinateur", synchro && synchro.mot());
+await attends(() => /^Enregistré|^À envoyer/.test(synchro.mot()[0]), "l'état du site, une fois le regard d'ouverture en ligne fini");      // une seconde et demie après l'ouverture, l'éditeur regarde ce qu'il y a en ligne et dit « Envoi… » jusqu'à la réponse : lu à ce moment-là, l'état ratait
 await D.ecrit("travail/essai/un.txt", "Été à l'eau, « naïve » 🎪");
 verifie(await D.texte("travail/essai/un.txt") === "Été à l'eau, « naïve » 🎪", "un texte écrit se relit");
 const gros = crypto.getRandomValues(new Uint8Array(65536)), blocs = []; for (let i = 0; i < 125; i++) blocs.push(gros.subarray(i));

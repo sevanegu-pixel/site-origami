@@ -3,6 +3,7 @@
      un double-clic sur un point le retire, glisser un point le déplace ; Maj + clic sur des points en choisit plusieurs (⌘A : tous), que les
      boutons de la barre, les flèches, ⌫ et un glissé prennent ensemble ;
      un point est un angle, un angle arrondi ou une courbe (deux tiges à tirer ; ⌥ : une seule à la fois).
+   Une forme peut avoir plusieurs morceaux (des trous, des îlots) : leurs points se comptent à la suite (ouPoint, dans moteur.js).
    Il part de la forme que l'objet a déjà : une forme toute faite, des bords tordus, des coins arrondis, la découpe du gabarit, ou son cadre.
    Rien ne change tant qu'on n'y touche pas ; ensuite la forme est rangée dans g.tr (g.forme = "perso"), et moteur.js en fait la découpe.
    L'image, elle, reste entière : ce qui est coupé se voit en transparence, et revient si l'on tire un point ou si l'on retire la découpe.
@@ -88,13 +89,14 @@ const formeEnMain = () => outil === "decouper" && mode === "edit" && !!doc && !r
 
 /* ---------- ranger la forme ---------- */
 const etatForme = g => JSON.stringify([(g || {}).forme || "", (g || {}).forme === "perso" ? g.tr : 0, (g || {}).forme ? 0 : (g || {}).bords || 0]);
-function ecrisForme(s, tr) {
+function ecrisForme(s, tr, refaite) {      // refaite : elle vient d'être recalculée par la banque de formes (formes.js)
   const it = itemDe(s, true), g = geoDe(s, true), avant = etatForme(g), c = it.c, e = trouve(s), [w, h] = tailleForme(e);
   const autres = placesDe(it).filter(q => q !== appareil), suivent = appareil === "d" ? autres.filter(q => etatForme(it[q]) === avant) : [], r = g.forme === "perso" ? 0 : rayonsForme(e);
   if (r === "ovale" || (r && r.some(v => v > 0))) {      // ses coins arrondis passent dans la forme ; ils valaient pour tous les appareils : les autres les gardent ainsi
     autres.forEach(q => { if (!suivent.includes(q) && !(it[q] || {}).forme) Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: formeDepart(s) }); });
     delete c.rond; delete c.rayons; c.rayon = 0;
   }
+  if (tr.de && !refaite && !(g.tr && g.tr.de && JSON.stringify([g.tr.p, g.tr.m]) === JSON.stringify([tr.p, tr.m]))) delete tr.de;      // un point changé à la main : ce n'est plus une forme de la banque
   tr.l = Math.round(w); tr.h = Math.round(h); g.forme = "perso"; g.tr = tr;
   suivent.forEach(q => Object.assign(it[q] = it[q] || {}, { forme: "perso", tr: copie(tr) }));
 }
@@ -102,9 +104,10 @@ function poseLaForme(s, tr) { ecrisForme(s, tr); rendu(); valide(); peint(); }  
 function regleTrace(s, k, v) {        // une case du volet : arrondi de tous les angles, tremblé…
   if (!trouve(s)) return;
   const tr = formeDepart(s);
+  if (/^de\./.test(k)) { const n = tr.de && Formes.refait(tr, k.slice(3), v, tailleForme(trouve(s))); if (n) ecrisForme(s, n, true); return; }      // un réglage de la forme de la banque : elle se redessine
   if (/^au\./.test(k)) { if (!tr.au) return; const x = k.slice(3); if (v === undefined || v === false) delete tr.au[x]; else tr.au[x] = v; }      // la flèche d'effet : un effet qu'elle commande, sa courbe
   else if (v === undefined) delete tr[k]; else tr[k] = v;
-  if (k === "r") tr.p = tr.p.map(p => estCourbe(p) ? p : p.slice(0, 2));
+  if (k === "r") { morceauxForme(tr).forEach(P => P.forEach((p, i) => { if (!estCourbe(p)) P[i] = p.slice(0, 2); })); if (tr.de && tr.de.v) tr.de.v.arr = v || 0; }
   ecrisForme(s, tr);
 }
 function retireForme() {              // l'objet entier, sans découpe (celle du gabarit comprise)
@@ -113,10 +116,13 @@ function retireForme() {              // l'objet entier, sans découpe (celle du
   const cp = win.getComputedStyle(trouve(sel)).clipPath; if (cp && cp !== "none") { qs.forEach(q => { it[q].forme = "sans"; }); rendu(); }
   valide(); peint();
 }
-const typePoint = (tr, i) => estCourbe(tr.p[i]) ? "c" : (typeof tr.p[i][2] === "number" ? tr.p[i][2] : +tr.r || 0) > 0 ? "r" : "a";
+const typePoint = (tr, i) => { const p = lePoint(tr, i); return estCourbe(p) ? "c" : (typeof p[2] === "number" ? p[2] : +tr.r || 0) > 0 ? "r" : "a"; };
 function changePoint(t, v) {          // les points choisis deviennent des angles (a), des angles arrondis (r, de v %) ou des courbes (c)
-  const tr = formeDepart(sel), P_ = tr.p, n = P_.length, [w, h] = tailleForme(trouve(sel));
-  ptsChoisis().filter(i => P_[i]).forEach(i => {
+  const tr = formeDepart(sel), [w, h] = tailleForme(trouve(sel));
+  typeDesPoints(tr, ptsChoisis(), t, v, w, h); ecrisForme(sel, tr); rendu();
+}
+function typeDesPoints(tr, l, t, v, w, h) {      // dans une forme large de w et haute de h (pixels) ; l : les rangs des points
+  l.map(i => ouPoint(tr, i)).filter(Boolean).forEach(({ P: P_, j: i, n }) => {
   const p = P_[i];
   if (t === "c") {
     if (estCourbe(p)) return;
@@ -125,21 +131,25 @@ function changePoint(t, v) {          // les points choisis deviennent des angle
     P_[i] = [p[0], p[1], "c", ...tige(-la), ...tige(lb)];
   } else P_[i] = t === "r" ? [p[0], p[1], v == null ? (!estCourbe(p) && p[2] > 0 ? p[2] : +tr.r > 0 ? +tr.r : 50) : v] : +tr.r > 0 ? [p[0], p[1], 0] : [p[0], p[1]];
   });
-  ecrisForme(sel, tr); rendu();
+}
+function retireDesPoints(tr, l) {     // l : leurs rangs ; un morceau qui n'a plus trois points s'en va avec eux ; faux si la forme entière y passait
+  const M = morceauxForme(tr).map(P => P.slice()); let d = 0; const reste = M.map(P => { const r = P.filter((p, j) => !l.includes(d + j)); d += P.length; return r; }).filter(P => P.length > 2);
+  if (!reste.length) return false;
+  tr.p = reste[0]; if (reste.length > 1) tr.m = reste.slice(1); else delete tr.m; return true;
 }
 function retirePointForme(i) {        // i : ce point ; sans i : tous les points choisis
-  const tr = formeDepart(sel), l = (i == null ? ptsChoisis() : [i]).filter(k => tr.p[k]).sort((a, b) => b - a);
-  if (!l.length) return; if (tr.p.length - l.length < 3) { dit("Une forme garde au moins trois points"); return; }
-  l.forEach(k => tr.p.splice(k, 1)); ptForme = null; poseLaForme(sel, tr);
+  const tr = formeDepart(sel), l = (i == null ? ptsChoisis() : [i]).filter(k => lePoint(tr, k));
+  if (!l.length) return; if (!retireDesPoints(tr, l)) { dit("Une forme garde au moins trois points"); return; }
+  ptForme = null; poseLaForme(sel, tr);
 }
 function deplacePoint(p, dx, dy) { p[0] = centieme(p[0] + dx); p[1] = centieme(p[1] + dy); if (estCourbe(p)) [3, 4, 5, 6].forEach(k => { p[k] = centieme(p[k] + (k % 2 ? dx : dy)); }); return p; }
-function glisseUnPoint(tr, j, t) {    // un point de plus au milieu du côté j (rang dans cotesForme), sans changer le dessin ; rend son rang parmi les points
-  const c = cotesForme(tr)[j], i = c.i, P_ = tr.p, q = P_[(i + 1) % P_.length];
-  if (c.coin) return i;               // l'arrondi d'un angle : c'est déjà un point
-  if (c.droit) { P_.splice(i + 1, 0, surCourbe(...c.k, t).map(centieme)); return i + 1; }
-  const m = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [A, B, C, D] = c.k, ab = m(A, B), bc = m(B, C), cd = m(C, D), u = m(ab, bc), v = m(bc, cd), z = m(u, v), f = x => x.map(centieme);
+function glisseUnPoint(tr, j, t) {    // un point de plus au milieu du côté j (rang dans tousCotes), sans changer le dessin ; rend son rang parmi les points
+  const c = tousCotes(tr)[j], o = ouPoint(tr, c.i), i = o.j, P_ = o.P, q = P_[(i + 1) % P_.length];
+  if (c.coin) return c.i;             // l'arrondi d'un angle : c'est déjà un point
+  if (c.droit) { P_.splice(i + 1, 0, surCourbe(...c.k, t).map(centieme)); return c.i + 1; }
+  const [[, ab, u, z], [, v, cd]] = coupeCourbe(c.k, t), f = x => x.map(centieme);
   if (estCourbe(P_[i])) P_[i].splice(5, 2, ...f(ab)); if (estCourbe(q)) q.splice(3, 2, ...f(cd));
-  P_.splice(i + 1, 0, [...f(z), "c", ...f(u), ...f(v)]); return i + 1;
+  P_.splice(i + 1, 0, [...f(z), "c", ...f(u), ...f(v)]); return c.i + 1;
 }
 
 /* ---------- sur la page ---------- */
@@ -161,7 +171,7 @@ function fantomeForme(e, V, bord) {   // l'image entière en transparence, hors 
     if (m.tagName === "IMG") { n.alt = ""; n.draggable = false; n.src = src; } else { n.width = Math.min(960, m.videoWidth || 1); n.height = Math.round(n.width * (m.videoHeight || 1) / (m.videoWidth || 1)); try { n.getContext("2d").drawImage(m, 0, 0, n.width, n.height); } catch (err) {} }
   }
   const { H, n } = fantome, cs = win.getComputedStyle(m), c = (itemDe(sel) || {}).c || {}, f = q => `${(q[0] / 100 * V.w).toFixed(1)} ${(q[1] / 100 * V.h).toFixed(1)}`;
-  H.style.cssText = `left:${V.cx - V.w / 2}px;top:${V.cy - V.h / 2}px;width:${V.w}px;height:${V.h}px;transform:matrix(${V.m.map(v => +v.toFixed(5)).join(",")},0,0);clip-path:path(evenodd,"M0 0H${V.w}V${V.h}H0ZM${bord.map(f).join("L")}Z")`;
+  H.style.cssText = `left:${V.cx - V.w / 2}px;top:${V.cy - V.h / 2}px;width:${V.w}px;height:${V.h}px;transform:matrix(${V.m.map(v => +v.toFixed(5)).join(",")},0,0);clip-path:path(evenodd,"M0 0H${V.w}V${V.h}H0Z${bord.map(c => "M" + c.map(f).join("L") + "Z").join("")}")`;
   n.style.cssText = `object-fit:${cs.objectFit};object-position:${cs.objectPosition};` + (m !== e ? `scale:${cs.scale};transform:${cs.transform};transform-origin:${cs.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "");
   return H;
 }
@@ -178,21 +188,21 @@ function decoupeAJour() {             // appelée à chaque image par la boucle 
     const B = $("#dec-barre"), b = B.offsetHeight + 24, z = [[0, 0], [100, 0], [100, 100], [0, 100]].map(q => V.vers(q)[1]), H = scene.clientHeight, cache = (h0, h1) => Math.max(0, Math.min(h1, Math.max(...z)) - Math.max(h0, Math.min(...z)));
     B.classList.toggle("haut", cache(0, b) + 40 < cache(H - b, H));
   }
-  const tr = formeDepart(sel), T = Object.assign({}, tr, { l: V.w, h: V.h }), aff = tailleTrace(tr, g), cotes = cotesForme(aff), bord = contourForme(aff), ch = ptsChoisis(), pt = ch.length === 1 && tr.p[ch[0]] ? ch[0] : -1;
+  const tr = formeDepart(sel), T = Object.assign({}, tr, { l: V.w, h: V.h }), aff = tailleTrace(tr, g), cotes = tousCotes(aff), bord = contoursForme(aff), ch = ptsChoisis(), pt = ch.length === 1 && lePoint(tr, ch[0]) ? ch[0] : -1, P1 = pt < 0 ? null : lePoint(tr, pt), tous = tousPoints(tr);
   const f = q => V.vers(q).map(v => v.toFixed(1)).join(" "), trace = l => l.map(x => x.droit ? `L${f(x.k[3])}` : `C${f(x.k[1])} ${f(x.k[2])} ${f(x.k[3])}`).join("");
   const F = fantomeForme(e, V, bord); if (F) calque.appendChild(F);
   const S = document.createElement("div"); S.className = "dec-traits";
-  S.innerHTML = `<svg><path class="cadre" d="M${CADRE_FORME().map(f).join("L")}Z"/><path class="ombre" d="M${bord.map(f).join("L")}Z"/><path class="trait" d="M${bord.map(f).join("L")}Z"/>`
-    + (pt >= 0 && estCourbe(tr.p[pt]) ? `<path class="tige-l" d="M${f([tr.p[pt][3], tr.p[pt][4]])}L${f(tr.p[pt])}L${f([tr.p[pt][5], tr.p[pt][6]])}"/>` : "")
+  S.innerHTML = `<svg><path class="cadre" d="M${CADRE_FORME().map(f).join("L")}Z"/>${["ombre", "trait"].map(x => `<path class="${x}" d="${bord.map(c => "M" + c.map(f).join("L") + "Z").join("")}"/>`).join("")}`
+    + (P1 && estCourbe(P1) ? `<path class="tige-l" d="M${f([P1[3], P1[4]])}L${f(P1)}L${f([P1[5], P1[6]])}"/>` : "")
     + cotes.map((x, j) => `<path class="cote" data-j="${j}" d="M${f(x.k[0])}${trace([x])}"/>`).join("") + `</svg>`;
   calque.appendChild(S);
   S.querySelectorAll(".cote").forEach(x => { const j = +x.dataset.j;
     x.addEventListener("mousedown", ev => tireCote(ev, j)); x.addEventListener("mouseleave", () => { futurForme = null; });
-    x.addEventListener("mousemove", ev => { const q = sourisScene(ev), r = presDuCote(cotes[j], V, q.x, q.y); futurForme = cotes[j].coin || tr.p.some(p => { const z = V.vers(p); return Math.hypot(z[0] - r.x, z[1] - r.y) < 12; }) ? null : { j, t: r.t, x: r.x, y: r.y }; }); });
+    x.addEventListener("mousemove", ev => { const q = sourisScene(ev), r = presDuCote(cotes[j], V, q.x, q.y); futurForme = cotes[j].coin || tous.some(p => { const z = V.vers(p); return Math.hypot(z[0] - r.x, z[1] - r.y) < 12; }) ? null : { j, t: r.t, x: r.x, y: r.y }; }); });
   const rond = (cl, q, titre, fn) => { const n = document.createElement("i"), z = V.vers(q); n.className = cl; n.title = titre; n.style.left = z[0] + "px"; n.style.top = z[1] + "px"; if (fn) n.addEventListener("mousedown", fn); calque.appendChild(n); return n; };
   if (futurForme) { const n = rond("point futur", [0, 0], ""); n.style.left = futurForme.x + "px"; n.style.top = futurForme.y + "px"; }
-  tr.p.forEach((p, i) => rond("point " + typePoint(tr, i) + (ch.includes(i) ? " choisi" : ""), p, "Glisser. Double-clic : retirer ce point. Maj + clic : en choisir plusieurs", ev => tirePointForme(ev, i)));
-  if (pt >= 0 && estCourbe(tr.p[pt])) [3, 5].forEach(k => rond("tige", [tr.p[pt][k], tr.p[pt][k + 1]], "Tirer la courbe (⌥ : cette tige seule)", ev => tireTige(ev, pt, k)));
+  tous.forEach((p, i) => rond("point " + typePoint(tr, i) + (ch.includes(i) ? " choisi" : ""), p, "Glisser. Double-clic : retirer ce point. Maj + clic : en choisir plusieurs", ev => tirePointForme(ev, i)));
+  if (P1 && estCourbe(P1)) [3, 5].forEach(k => rond("tige", [P1[k], P1[k + 1]], "Tirer la courbe (⌥ : cette tige seule)", ev => tireTige(ev, pt, k)));
   dessineAu(tr, V);
   peintGuides();
   return true;
@@ -284,47 +294,47 @@ function tirePointForme(ev, i) {
     signature = ""; peint(); return;
   }
   const groupe = deja.length > 1 && deja.includes(i) ? deja : [i];      // un point d'un choix à plusieurs : tout le choix suit
-  const B = formeDepart(sel), el = trouve(sel), V = vueForme(el), z0 = V.vers(B.p[i]), n = B.p.length, borne = borneForme(el); ptForme = groupe.length > 1 ? { s: sel, i, l: groupe } : { s: sel, i };
+  const B = formeDepart(sel), el = trouve(sel), V = vueForme(el), o = ouPoint(B, i), p0 = o.P[o.j], z0 = V.vers(p0), borne = borneForme(el); ptForme = groupe.length > 1 ? { s: sel, i, l: groupe } : { s: sel, i };
   gesteForme(ev, (dx, dy, e) => {
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }      // Maj : tout droit
-    const q = colleForme(V.depuis(z0[0] + dx, z0[1] + dy), V, groupe.length > 1 ? [] : [B.p[(i - 1 + n) % n], B.p[(i + 1) % n]], e).map(borne), tr = copie(B);
-    const ex = q[0] - B.p[i][0], ey = q[1] - B.p[i][1];
-    groupe.forEach(k => deplacePoint(tr.p[k], borne(B.p[k][0] + ex) - B.p[k][0], borne(B.p[k][1] + ey) - B.p[k][1])); mesurePoint(e, V, q); return tr;      // un point du groupe arrivé au bord y glisse, les autres continuent
+    const q = colleForme(V.depuis(z0[0] + dx, z0[1] + dy), V, groupe.length > 1 ? [] : [o.P[(o.j - 1 + o.n) % o.n], o.P[(o.j + 1) % o.n]], e).map(borne), tr = copie(B);
+    const ex = q[0] - p0[0], ey = q[1] - p0[1];
+    groupe.forEach(k => { const a = lePoint(B, k); if (a) deplacePoint(lePoint(tr, k), borne(a[0] + ex) - a[0], borne(a[1] + ey) - a[1]); }); mesurePoint(e, V, q); return tr;      // un point du groupe arrivé au bord y glisse, les autres continuent
   });
 }
 function tireTige(ev, i, k) {         // une tige de courbe : l'autre reste dans son prolongement (⌥ : chacune la sienne)
   if (ev.button) return;
-  const B = formeDepart(sel), V = vueForme(trouve(sel)), p = B.p[i], z0 = V.vers([p[k], p[k + 1]]), a = 8 - k, px = (x, y) => [(x - p[0]) * V.w, (y - p[1]) * V.h], u = px(p[k], p[k + 1]), v = px(p[a], p[a + 1]), lu = Math.hypot(...u), lv = Math.hypot(...v), aligne_ = lu < 1 || lv < 1 || (u[0] * v[0] + u[1] * v[1]) / (lu * lv) < -0.995;
+  const B = formeDepart(sel), V = vueForme(trouve(sel)), p = lePoint(B, i), z0 = V.vers([p[k], p[k + 1]]), a = 8 - k, px = (x, y) => [(x - p[0]) * V.w, (y - p[1]) * V.h], u = px(p[k], p[k + 1]), v = px(p[a], p[a + 1]), lu = Math.hypot(...u), lv = Math.hypot(...v), aligne_ = lu < 1 || lv < 1 || (u[0] * v[0] + u[1] * v[1]) / (lu * lv) < -0.995;
   gesteForme(ev, (dx, dy, e) => {
-    const q = V.depuis(z0[0] + dx, z0[1] + dy).map(centieme), tr = copie(B), n = tr.p[i]; n[k] = q[0]; n[k + 1] = q[1];
+    const q = V.depuis(z0[0] + dx, z0[1] + dy).map(centieme), tr = copie(B), n = lePoint(tr, i); n[k] = q[0]; n[k + 1] = q[1];
     const w = px(q[0], q[1]), l = Math.hypot(...w); if (aligne_ && !e.altKey && l > 1) { n[a] = centieme(p[0] - w[0] / l * lv / V.w); n[a + 1] = centieme(p[1] - w[1] / l * lv / V.h); }
     return tr;
   });
 }
 function tireCote(ev, j) {            // un clic pose un point ; glisser un côté droit le déplace en entier, un côté courbe se tire depuis là
   if (ev.button) return;
-  const el = trouve(sel), V = vueForme(el), B = formeDepart(sel), aff = tailleTrace(B, geoDe(sel)), c = cotesForme(aff)[j], q = sourisScene(ev), r = presDuCote(c, V, q.x, q.y), n = B.p.length, a = c.i, b = (c.i + 1) % n, borne = borneForme(el);
+  const el = trouve(sel), V = vueForme(el), B = formeDepart(sel), aff = tailleTrace(B, geoDe(sel)), c = tousCotes(aff)[j], q = sourisScene(ev), r = presDuCote(c, V, q.x, q.y), o = ouPoint(B, c.i), a = c.i, b = o.d + (o.j + 1) % o.n, borne = borneForme(el);
   if (c.coin) return tirePointForme(ev, c.i);
-  const C = copie(B), k = c.droit && ev.altKey ? -1 : glisseUnPoint(C, rangCote(C, c), r.t); let z0 = null; if (k >= 0) z0 = V.vers(C.p[k]);      // le point posé suit la souris dans le même geste ; ⌥ : le côté droit se déplace en entier
+  const C = copie(B), k = c.droit && ev.altKey ? -1 : glisseUnPoint(C, rangCote(C, c), r.t); let z0 = null; if (k >= 0) z0 = V.vers(lePoint(C, k));      // le point posé suit la souris dans le même geste ; ⌥ : le côté droit se déplace en entier
   gesteForme(ev, (dx, dy, e) => {
     if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-    if (k >= 0) { const tr = copie(C), z = colleForme(V.depuis(z0[0] + dx, z0[1] + dy), V, [], e).map(borne); deplacePoint(tr.p[k], z[0] - C.p[k][0], z[1] - C.p[k][1]); mesurePoint(e, V, z); ptForme = { s: sel, i: k }; return tr; }
-    const A = B.p[a], D = B.p[b], o = V.vers(A), droitH = Math.abs(A[1] - D[1]) * V.uy < 0.5, droitV = Math.abs(A[0] - D[0]) * V.ux < 0.5;      // un côté à plat ne se déplace que de haut en bas, un côté d'aplomb que de gauche à droite : c'est le bord de la zone
+    if (k >= 0) { const tr = copie(C), z = colleForme(V.depuis(z0[0] + dx, z0[1] + dy), V, [], e).map(borne); const c0 = lePoint(C, k); deplacePoint(lePoint(tr, k), z[0] - c0[0], z[1] - c0[1]); mesurePoint(e, V, z); ptForme = { s: sel, i: k }; return tr; }
+    const A = lePoint(B, a), D = lePoint(B, b), o = V.vers(A), droitH = Math.abs(A[1] - D[1]) * V.uy < 0.5, droitV = Math.abs(A[0] - D[0]) * V.ux < 0.5;      // un côté à plat ne se déplace que de haut en bas, un côté d'aplomb que de gauche à droite : c'est le bord de la zone
     let m = V.depuis(o[0] + dx, o[1] + dy); if (droitH) m[0] = A[0]; if (droitV) m[1] = A[1];
     m = colleForme(m, V, [], e); let x = droitH ? 0 : m[0] - A[0], y = droitV ? 0 : m[1] - A[1];
     const [bas, haut] = limitesForme(el), tient = (v, u, w) => Math.max(bas - Math.min(u, w), Math.min(haut - Math.max(u, w), v)); x = tient(x, A[0], D[0]); y = tient(y, A[1], D[1]);
-    const tr = copie(B); deplacePoint(tr.p[a], x, y); deplacePoint(tr.p[b], x, y); mesurePoint(e, V, [A[0] + x, A[1] + y]); ptForme = null; return tr;
+    const tr = copie(B); deplacePoint(lePoint(tr, a), x, y); deplacePoint(lePoint(tr, b), x, y); mesurePoint(e, V, [A[0] + x, A[1] + y]); ptForme = null; return tr;
   }, parti => {
     if (parti || ev.detail > 1) return;      // le deuxième clic d'un double-clic n'en pose pas un autre
     const tr = copie(B), i = glisseUnPoint(tr, rangCote(tr, c), r.t); ptForme = { s: sel, i }; poseForme = ev.detail; ecrisForme(sel, tr); rendu();
   });
 }
-const rangCote = (tr, c) => cotesForme(tr).findIndex(x => x.i === c.i && !x.coin);      // le même côté, dans la forme telle qu'elle est rangée
+const rangCote = (tr, c) => tousCotes(tr).findIndex(x => x.i === c.i && !x.coin);      // le même côté, dans la forme telle qu'elle est rangée
 
 /* ---------- le clavier ---------- */
 function tousLesPoints() {            // ⌘A dans la découpe : tous les points de la forme
   if (!formeEnMain()) return false;
-  const n = formeDepart(sel).p.length; ptForme = { s: sel, i: 0, l: [...Array(n).keys()] }; signature = ""; peint(); return true;
+  const n = tousPoints(formeDepart(sel)).length; ptForme = { s: sel, i: 0, l: [...Array(n).keys()] }; signature = ""; peint(); return true;
 }
 function toucheForme(e) {
   if (!formeEnMain()) return false;
@@ -332,7 +342,7 @@ function toucheForme(e) {
   if (e.key === "Escape") { if (i >= 0) { ptForme = null; peint(); } else choisit(null); return true; }
   if (e.key === "Backspace" || e.key === "Delete") { if (i >= 0) retirePointForme(); else dit("Choisir d'abord un point : ⌫ le retire. Pour retirer l'objet lui-même, reprendre l'outil « Libre » (V)."); return true; }
   const n = e.shiftKey ? 10 : 1, f = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key]; if (!f) return false;
-  if (i >= 0) { const tr = formeDepart(sel), V = vueForme(trouve(sel)); l.filter(k => tr.p[k]).forEach(k => deplacePoint(tr.p[k], f[0] / V.w * 100, f[1] / V.h * 100)); poseLaForme(sel, tr); }
+  if (i >= 0) { const tr = formeDepart(sel), V = vueForme(trouve(sel)); l.map(k => lePoint(tr, k)).filter(Boolean).forEach(p => deplacePoint(p, f[0] / V.w * 100, f[1] / V.h * 100)); poseLaForme(sel, tr); }
   return true;
 }
 
@@ -342,7 +352,7 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
   const B = $("#dec-barre"), oui = outil === "decouper" && mode === "edit" && !jadis; B.hidden = !oui; if (!oui) { formesOuvertes = false; return; }
   if (!B.firstChild) {
     B.innerHTML = `<p class="dec-mot"></p>
-      <div class="formes-choix dec-formes" hidden>${[["cadre", "Rectangle", "none"]].concat(Object.entries(FORMES).map(([k, v]) => [k, v[0], v[1]])).map(x => `<button data-df="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"><i style="clip-path:${x[2]}"></i></button>`).join("")}</div>
+      <div class="formes-choix dec-formes" hidden>${[["cadre", "Rectangle", "none"]].concat(Object.entries(FORMES).map(([k, v]) => [k, v[0], v[1]])).map(x => `<button data-df="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"><i style="clip-path:${x[2]}"></i></button>`).join("")}<button data-d="banque" class="dec-banque" title="Plus de 300 formes à régler, et les tiennes">Toutes les formes…</button></div>
       <div class="dec-l dec-pt"><span class="dec-ce">Ce point</span><div class="groupe"><button data-dt="a" title="Un angle vif">Angle</button><button data-dt="r" title="Un angle arrondi">Arrondi</button><button data-dt="c" title="Une courbe, avec deux tiges à tirer">Courbe</button></div>
         <input type="range" min="1" max="100" step="1" data-dr="pt" title="Arrondi de cet angle" aria-label="Arrondi de cet angle"><button data-d="retire" title="Retirer ce point (⌫, ou double-clic dessus)">Retirer le point</button></div>
       <div class="dec-l dec-tout"><button data-d="formes" title="Repartir d'une forme toute faite, puis tirer ses points">Partir d'une forme</button><label>Arrondir tout <input type="range" min="0" max="100" step="1" data-dr="r" title="Arrondir tous les angles"></label>
@@ -351,15 +361,15 @@ function peintBarreDec() {            // la barre de l'outil : le point choisi, 
     q("[data-dt]").forEach(b => b.onclick = () => { if (!ptForme) return; changePoint(b.dataset.dt); valide(); peint(); });
     q("[data-df]").forEach(b => b.onclick = () => { const k = b.dataset.df, [w, h] = tailleForme(trouve(sel)); ptForme = null; formesOuvertes = false; poseLaForme(sel, { p: k === "cadre" ? CADRE_FORME() : pointsDe(FORMES[k][1], w, h) }); });
     q("[data-dr]").forEach(i => { i.oninput = () => { const v = +i.value; if (i.dataset.dr === "r") regleTrace(sel, "r", v || undefined); else if (ptForme) changePoint("r", v); rendu(); champs(); }; i.onchange = () => { valide(); peint(); }; });
-    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, sans: retireForme, fleche: () => { if (!auDe(formeDepart(sel))) poseAu(); }, ok: () => prendOutil("edit") })[b.dataset.d]());
+    q("[data-d]").forEach(b => b.onclick = () => ({ retire: () => ptForme && retirePointForme(), formes: () => { formesOuvertes = !formesOuvertes; peintBarreDec(); }, banque: () => Formes.ouvre({ pour: "objet" }), sans: retireForme, fleche: () => { if (!auDe(formeDepart(sel))) poseAu(); }, ok: () => prendOutil("edit") })[b.dataset.d]());
   }
-  const non = refusForme(), q = s => B.querySelector(s), tr = non ? null : formeDepart(sel), ch = tr ? ptsChoisis().filter(k => tr.p[k]) : [], i = ch.length ? ch[0] : -1, ts = [...new Set(ch.map(k => typePoint(tr, k)))], t = ts.length === 1 ? ts[0] : "";
+  const non = refusForme(), q = s => B.querySelector(s), tr = non ? null : formeDepart(sel), ch = tr ? ptsChoisis().filter(k => lePoint(tr, k)) : [], i = ch.length ? ch[0] : -1, ts = [...new Set(ch.map(k => typePoint(tr, k)))], t = ts.length === 1 ? ts[0] : "";
   q(".dec-mot").textContent = non || (i >= 0 ? "" : "Tirer un point, ou appuyer sur le contour et glisser : un point y naît et suit la souris. Double-clic : retirer un point. Maj + clic : en choisir plusieurs (⌘A : tous).");
   q(".dec-ce").textContent = ch.length > 1 ? `Ces ${ch.length} points` : "Ce point"; q('[data-d="retire"]').textContent = ch.length > 1 ? "Retirer ces points" : "Retirer le point"; q(".dec-mot").hidden = !q(".dec-mot").textContent;
   q(".dec-pt").hidden = i < 0; q(".dec-formes").hidden = !!non || !formesOuvertes; q(".dec-tout").hidden = !!non; q('[data-d="formes"]').classList.toggle("on", formesOuvertes);
   if (!tr) return;
   B.querySelectorAll("[data-dt]").forEach(b => b.classList.toggle("on", b.dataset.dt === t));
-  const ar = q('[data-dr="pt"]'), tt = q('[data-dr="r"]'), g = geoDe(sel) || {}; ar.disabled = t !== "r"; if (i >= 0 && document.activeElement !== ar) ar.value = t === "r" ? (typeof tr.p[i][2] === "number" ? tr.p[i][2] : tr.r) : 1;      // plusieurs points : l'arrondi du premier
+  const ar = q('[data-dr="pt"]'), tt = q('[data-dr="r"]'), g = geoDe(sel) || {}; ar.disabled = t !== "r"; if (i >= 0 && document.activeElement !== ar) ar.value = t === "r" ? (typeof lePoint(tr, i)[2] === "number" ? lePoint(tr, i)[2] : tr.r) : 1;      // plusieurs points : l'arrondi du premier
   if (document.activeElement !== tt) tt.value = +tr.r || 0;
   q('[data-d="sans"]').disabled = !coupeDe(g) || g.forme === "sans"; q('[data-d="fleche"]').classList.toggle("on", !!auDe(tr));
 }
@@ -374,8 +384,8 @@ const FAITS_DECOUPE = {
   inverseAu: () => { const u = auDe(formeDepart(sel)); if (!u) return; regleTrace(sel, "au.a", u.b); regleTrace(sel, "au.b", u.a); rendu(); valide(); peint(); },
   courbeAu: ev => { regleTrace(sel, "au.c", COURBES_AU[ev.currentTarget.dataset.v].slice()); rendu(); valide(); peint(); },
 };
-const reglagesTrace = tr => `<p class="petit">Dessinée à la main : ${(tr.p || []).length} points.</p>
-  ${num("Arrondir les angles", "g.tr.r", { min: 0, max: 100, u: "%", ph: 0 })}
+const reglagesTrace = tr => `${Formes.reglages(tr) || `<p class="petit">Dessinée à la main : ${tousPoints(tr).length} points${tr.m && tr.m.length ? `, en ${tr.m.length + 1} morceaux` : ""}.</p>`}
+  ${Formes.deLaBanque(tr) && Formes.aSonArrondi(Formes.deLaBanque(tr)) ? "" : num("Arrondir les angles", "g.tr.r", { min: 0, max: 100, u: "%", ph: 0 })}
   ${sous("Effets du bord")}
   ${num("Trembler", "g.tr.trm", { min: 0, max: 60, u: "px", ph: 0, aide: "Un contour qui hésite, comme tracé à main levée" })}
   ${tr.trm > 0 ? num("Hésitations", "g.tr.trn", { min: 1, max: 40, ph: 5, aide: "Combien de fois d'un point au suivant" }) : ""}
