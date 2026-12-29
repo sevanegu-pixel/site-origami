@@ -26,7 +26,7 @@ function enfants(e) {                 // du dessus vers le fond : les ajouts com
   const seps = r.splice(k);
   if (e.tagName !== "MEP-A" && !estFeuille(e)) [...e.children].forEach(x => {
     if (bruit(x) || x.tagName === "MEP-A") return;
-    if (win.getComputedStyle(x).display === "none" && !masquee(x)) return;
+    if (win.getComputedStyle(x).display === "none" && !masquee(x) && !devoilable(x)) return;      // un sous-menu, la visionneuse : cachés tant qu'on ne clique pas, ils restent dans la liste (etats.js)
     (estFond(x) ? fonds : estGroupeSep(x) ? seps : r).push(x);
   });
   return r.concat(seps, fonds);
@@ -113,7 +113,7 @@ function peintCalques() {
   };
   rang(doc.body, 0);
   (ajoutsPar.get(doc.body) || []).slice().sort((a, b) => plusHaut(b, a)).forEach(n => rang(n, 0));
-  tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e)) rang(e, 0); });
+  tetes().forEach(e => { if (win.getComputedStyle(e).display !== "none" || masquee(e) || devoilable(e)) rang(e, 0); });
   const fens = fensPage().map(x => trouve(cleSection(x))).filter(Boolean);      // les fenêtres surgissantes : cachées dans la page, toujours dans la liste ; un clic les ouvre
   if (fens.length) { h += `<div class="titre-calques" title="Un clic sur une fenêtre l'ouvre dans la page, pour la composer">Fenêtres surgissantes</div>`; fens.forEach(e => rang(e, 0)); }
   h += `<div class="pied-calques"><button data-plus-section title="Une section vide, après celle qu'on a sous les yeux">＋ Section</button><button data-plus-fen title="Une fenêtre surgissante (popup), à composer comme une section : elle s'ouvre par un lien, à l'arrivée sur la page, au défilement…">＋ Fenêtre</button></div>`;

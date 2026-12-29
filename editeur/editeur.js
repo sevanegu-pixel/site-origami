@@ -341,6 +341,7 @@ function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou reti
     if (gs.size) for (const x in P.el) if (gs.has(P.el[x].grp) && !sels.includes(x) && trouve(x)) sels.push(x);
   }
   suitSurvol();                       // en mode Survol, l'objet choisi se montre survolé (survol.js)
+  suitDevoile();                      // ce que le site cache tant qu'on ne clique pas s'ouvre pour l'objet choisi (etats.js)
   cote = "haut";
   peint();
   surveilleOrigine();                 // la page peut encore bouger juste après (origine.js)
@@ -954,7 +955,8 @@ function brancheCadre() {
   if (!d || !d.body || !frame.contentWindow.location.host) { doc = null; survol = null; peint(); if (d === null) etat("Cette page ne peut pas s'afficher ici : choisir une page dans la liste."); return; }
   if (rec) { rec.hote.remove(); rec = null; }
   win = frame.contentWindow; survol = null; enTexte = null; depart = null; survolMontre = null; futur = null;
-  if (enSurvol) { enSurvol = false; svPin = null; peintBoutonSurvol(); }      // une autre page : on revient en « Normal » (survol.js)
+  if (enSurvol) { enSurvol = false; svPin = null; etatEdite = ""; peintBoutonSurvol(); }      // une autre page : on revient en « Normal » (survol.js)
+  devoiles = [];                      // ce qui était ouvert l'était dans l'autre page (etats.js)
   const chemin = win.location.pathname, seg = chemin.split("/").filter(Boolean), pg = chemin.endsWith("/") ? "index.html" : seg.pop(), v = seg.pop();
   if (!/[?&]edition/.test(win.location.search) || v !== version || pg !== (coquePage(page) || page)) {   // on a suivi un lien en mode « Naviguer »
     doc = null;
@@ -1760,6 +1762,7 @@ function listes() {
 function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
+  if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
   if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
   if (v === "edit") setTimeout(accrocheAnciens, 300);

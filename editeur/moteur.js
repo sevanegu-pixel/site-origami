@@ -704,6 +704,12 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
 const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
+/* L'écriture de l'état dans la page : un sélecteur où « s » est celui de l'objet. Dans l'éditeur, l'état ne se voit que pendant
+   qu'on le règle (la classe sur <html>). */
+const ETAT_CSS = {
+  ici: s => `:is(html:not(.mep-edit),html.mep-etat-ici) :is(:is(${s}):is([aria-current="page"],.mepw-ici),:is([aria-current="page"],.mepw-ici) :is(${s}))`,
+  dfl: s => `:is(html:not(.mep-edit),html.mep-etat-dfl) :is(.scrolled :is(${s}),:is(${s}).scrolled)`,
+};
 function declSurvol(v, c) {
   c = c || {}; const n = {}, m = {}; let r0 = "";
   for (const k in v) if (!SV_HORS.test(k)) n[k] = v[k];
@@ -1117,6 +1123,10 @@ function compile(el, aj, ord, sec) {
       commun += `${quand} ${s}{${declSurvol(vx, c)}${tr(ret)}}`;      // l'arrivée : sa durée, son allure, son retard
       L.forEach(x => { const vq = declSurvolGeo(x.g, vx); if (vq) sur[x.ou] += `${quand} ${s}${x.sel}{${vq}}`; });
       if (!sv) commun += `${s}{${tr(0)}}`;      // le retour, sans retard ; un objet qui a son propre survol garde le sien
+    }
+    for (const q in ETAT_CSS) if (c[q] && plein(c[q])) {      // ses états : lien de la page en cours, objet après défilement (etats.js)
+      const v = declSurvol(c[q], c); if (v) commun += `${ETAT_CSS[q](s)}{${v}}`;
+      L.forEach(x => { const vq = declSurvolGeo(x.g, c[q]); if (vq) sur[x.ou] += `${ETAT_CSS[q](s + x.sel)}{${vq}}`; });
     }
     if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet
     if (estAjout(s)) continue;
