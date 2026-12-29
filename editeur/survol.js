@@ -11,6 +11,7 @@
    contiennent : une zone est survolée quand ce qu'elle contient l'est). Rien de tout cela n'est enregistré, ni fabriqué. */
 "use strict";
 let survolMontre = null;              // l'objet dont on montre le survol
+let etatEdite = "";                   // le mode Survol règle un état au lieu du survol : "ici" (page en cours) ou "dfl" (après défilement) ; voir etats.js
 let enSurvol = false;                 // le mode « Survol » : le volet règle la version survolée
 const estRevele = s => !!(s && P.el[s] && P.el[s].svpar && P.el[s].svpar !== s);      // un objet qui n'apparaît qu'au survol d'un autre (voir plus bas)
 const svRegle = s => enSurvol && !estRevele(s === undefined ? sel : s);      // en mode Survol, ce qu'on règle est la version survolée ; un objet qui n'apparaît qu'au survol se règle, lui, tel qu'il apparaît
@@ -19,8 +20,8 @@ const montreQui = s => estRevele(s) && trouve(P.el[s].svpar) ? P.el[s].svpar : s
    choisir ensuite un autre objet règle ce que celui-ci devient au survol de l'épinglé (P.el[s].svx : le sélecteur de l'épinglé, P.el[s].c.svx :
    les réglages, comme c.sv ; un seul déclencheur par objet). Un bouton du bandeau règle plutôt le survol de l'objet lui-même (il devient l'épinglé). */
 let svPin = null;
-const estTouche = s => !!(enSurvol && svPin && s && s !== svPin && !estRevele(s) && trouve(svPin));      // s change au survol de l'épinglé
-const svCle = s => estTouche(s === undefined ? sel : s) ? "svx" : "sv";      // où vont ses réglages de survol
+const estTouche = s => !!(enSurvol && !etatEdite && svPin && s && s !== svPin && !estRevele(s) && trouve(svPin));      // s change au survol de l'épinglé
+const svCle = s => etatEdite || (estTouche(s === undefined ? sel : s) ? "svx" : "sv");      // où vont ses réglages de survol
 function lieSvx(s) {                  // après un réglage : ses réglages au survol de l'épinglé lui sont attachés ; vides, ils s'en vont
   const it = P.el[s]; if (!it || !it.c) return;
   if (it.c.svx && plein(it.c.svx)) { if (svPin && estTouche(s)) it.svx = svPin; }
@@ -125,6 +126,7 @@ function montreSurvol(s) {            // s : l'objet, ou null pour cacher
   if (!doc || (s || null) === survolMontre) return;
   joue(s, dureeSurvol(s || survolMontre));
 }
+function cacheSurvolVite() { survolMontre = null; clearTimeout(passeMinute); if (doc) doc.documentElement.classList.remove("mep-passe"); survolAJour(); signature = ""; }
 function cacheSurvol() {              // un geste commence, on écrit un texte : l'objet reprend son allure ordinaire, d'un coup (en mode Survol, il la garde)
   if (enSurvol) return;
   clearTimeout(voirMinute);
@@ -132,6 +134,7 @@ function cacheSurvol() {              // un geste commence, on écrit un texte :
   survolMontre = null; clearTimeout(passeMinute); if (doc) doc.documentElement.classList.remove("mep-passe"); survolAJour(); signature = "";
 }
 function suitSurvol() {               // un autre objet est choisi : en mode Survol, l'épinglé reste montré survolé (le premier choisi ; un objet qui apparaît amène son déclencheur)
+  if (enSurvol && etatEdite) { montreEtat(etatEdite); marqueVus(); return; }      // un état se règle sur l'objet choisi, sans épingle
   if (enSurvol) {
     clearTimeout(voirMinute);
     if (sel && estRevele(sel)) svPin = montreQui(sel);
@@ -142,15 +145,20 @@ function suitSurvol() {               // un autre objet est choisi : en mode Sur
 }
 function peintBoutonSurvol() {
   const g = document.getElementById("etat-survol"); document.body.classList.toggle("en-survol", enSurvol);
-  if (g) g.querySelectorAll("button").forEach(b => { const on = (b.dataset.v === "sv") === enSurvol; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+  if (g) g.querySelectorAll("button").forEach(b => { const on = (b.dataset.v === "sv") === (enSurvol && !etatEdite); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
 }
-function passeSurvol(on, pourquoi) {  // on : vrai pour le mode Survol ; pourquoi : un mot dit en revenant en Normal tout seul
-  on = !!on;
+function passeSurvol(on, pourquoi, etat) {  // on : vrai pour le mode Survol ; pourquoi : un mot dit en revenant en Normal tout seul ; etat : un état à régler (etats.js)
+  on = !!on; etat = on ? etat || "" : "";
+  if (on && enSurvol && etat !== etatEdite && mode === "edit" && doc && !jadis) {      // d'un état au survol, ou l'inverse
+    etatEdite = etat; montreEtat(etat); clearTimeout(voirMinute);
+    svPin = !etat && sel ? montreQui(sel) : null; if (etat) cacheSurvolVite(); else montreSurvol(svPin);
+    peintBoutonSurvol(); marqueVus(); if (typeof peint === "function") peint(); return;
+  }
   if (on && (mode !== "edit" || !doc || jadis)) { if (on !== enSurvol) dit(jadis ? "Un enregistrement d'avant se regarde sans se régler" : "Le survol se règle en mode « Éditer »"); peintBoutonSurvol(); return; }
   if (on === enSurvol) { peintBoutonSurvol(); return; }
   if (on && typeof outil !== "undefined" && outil !== "libre" && outil !== "texte") prendOutil("edit");      // Pousser, Découper… règlent la version normale : on reprend « Libre »
-  enSurvol = on; peintBoutonSurvol(); clearTimeout(voirMinute);
-  svPin = on && sel ? montreQui(sel) : null;      // le premier objet choisi est le déclencheur épinglé
+  enSurvol = on; etatEdite = etat; montreEtat(etat); peintBoutonSurvol(); clearTimeout(voirMinute);
+  svPin = on && sel && !etat ? montreQui(sel) : null;      // le premier objet choisi est le déclencheur épinglé (un état n'en a pas)
   if (doc) { if (pourquoi) cacheSurvol(); else montreSurvol(svPin); marqueVus(); }
   if (pourquoi) dit(pourquoi);
   if (typeof peint === "function") peint();
@@ -171,11 +179,15 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   if (!enSurvol || !sel) return;
   const tete = panneau.querySelector(".entete");
   const tq = estTouche(sel), pin = tq ? esc(nomPar(svPin)) : "", tsv = tq ? (((P.el[svPin] || {}).c || {}).sv || {}) : {};
-  if (tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau${tq ? " sv-autre" : ""}"><b>${tq ? `Survol de « ${pin} »` : "Survol"}</b><span${tq ? ' class="sv-par"' : ""}>${tq ? `Ce que devient cet objet quand la souris passe sur « ${pin} ». Un point : différent du normal.` : "Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal."}</span>${!tq && !estRevele(sel) && sel === svPin ? `<span class="petit sv-aide">Clique un autre objet pour régler ce qu'il devient au survol de celui-ci.</span>` : ""}<div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button>${tq ? `<button data-sv="lui" title="Régler plutôt ce qui change quand la souris passe sur cet objet lui-même">Son survol à lui</button>` : ""}</div>${estRevele(sel) ? casesApparition() : tq ? casesPassage("svx", tsv) : casesPassage()}</div>`);      // le temps du passage (ou de l'apparition) : les mêmes cases que dans « Animation »
-  const b = panneau.querySelector(".sv-bandeau"); if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); const l = b.querySelector('[data-sv="lui"]'); if (l) l.onclick = () => epingleSurvol(sel); }
+  if (etatEdite && tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", bandeauEtat(etatEdite));      // un état : son bandeau, et le reste du volet grisé comme au survol (etats.js)
+  if (!etatEdite && tete && !panneau.querySelector(".sv-bandeau")) tete.insertAdjacentHTML("afterend", `<div class="sv-bandeau${tq ? " sv-autre" : ""}"><b>${tq ? `Survol de « ${pin} »` : "Survol"}</b><span${tq ? ' class="sv-par"' : ""}>${tq ? `Ce que devient cet objet quand la souris passe sur « ${pin} ». Un point : différent du normal.` : "Les réglages ci-dessous ne valent que quand la souris passe sur l'objet. Un point : différent du normal."}</span>${!tq && !estRevele(sel) && sel === svPin ? `<span class="petit sv-aide">Clique un autre objet pour régler ce qu'il devient au survol de celui-ci.</span>` : ""}<div class="outils"><button data-sv="voir" title="Rejouer le passage de l'allure normale à l'allure survolée">▶ Voir</button><button data-sv="fin" title="Revenir aux réglages normaux (touche S)">Normal</button>${tq ? `<button data-sv="lui" title="Régler plutôt ce qui change quand la souris passe sur cet objet lui-même">Son survol à lui</button>` : ""}</div>${estRevele(sel) ? casesApparition() : tq ? casesPassage("svx", tsv) : casesPassage()}</div>`);      // le temps du passage (ou de l'apparition) : les mêmes cases que dans « Animation »
+  const b = panneau.querySelector(".sv-bandeau"); if (b && etatEdite) brancheBandeauEtat(b);
+  else if (b) { b.querySelector('[data-sv="voir"]').onclick = voirPassage; b.querySelector('[data-sv="fin"]').onclick = () => passeSurvol(false); const l = b.querySelector('[data-sv="lui"]'); if (l) l.onclick = () => epingleSurvol(sel); }
   if (tq) { const g = panneau.querySelector('.grp[data-g="survol"]'); if (g) g.remove(); }      // « Au survol de la souris » : son survol à lui, pas celui de l'épinglé
   panneau.querySelectorAll("[data-act=passeSurvol]").forEach(x => x.closest(".outils").remove());
-  if (estRevele(sel)) {      // un objet qui n'apparaît qu'au survol : rien n'est grisé, tout le volet le règle tel qu'il apparaît ; la durée et l'allure sont celles de son apparition
+  if (etatEdite) panneau.querySelectorAll('.grp[data-g="caches"],.grp[data-g="survol"],.grp[data-g="revele"]').forEach(g => g.remove());      // en réglant un état : ni son survol, ni ce qu'il ouvre
+  const neChangePas = etatEdite ? "ne change pas dans cet état" : "ne change pas au survol", NeChangePas = etatEdite ? "Ne change pas dans cet état" : "Ne change pas au survol";
+  if (!etatEdite && estRevele(sel)) {      // un objet qui n'apparaît qu'au survol : rien n'est grisé, tout le volet le règle tel qu'il apparaît ; la durée et l'allure sont celles de son apparition
     const par = P.el[sel].svpar, t = b && b.querySelector("span");
     if (t && !b.querySelector(".sv-par")) { t.innerHTML = `Cet objet n'apparaît qu'au survol de « ${esc(nomPar(par))} » : ici, tu le règles tel qu'il apparaît (place, taille, allure).`; t.classList.add("sv-par"); b.querySelector('[data-sv="voir"]').title = "Rejouer son apparition"; }
     return;
@@ -185,16 +197,16 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
     const ks = [...g.querySelectorAll("[data-k]")];
     if (ks.some(i => cheminSv(i.dataset.k))) return;
     g.classList.add("sv-non"); g.inert = true;      // rien là-dedans ne change au survol : le texte, le lien, la place, les marges…
-    const t = g.querySelector("h2"); if (t && !t.querySelector(".sv-dit")) t.insertAdjacentHTML("beforeend", `<small class="sv-dit">ne change pas au survol</small>`);
+    const t = g.querySelector("h2"); if (t && !t.querySelector(".sv-dit")) t.insertAdjacentHTML("beforeend", `<small class="sv-dit">${neChangePas}</small>`);
   });
   const pl = panneau.querySelector('.grp[data-g="place"]');
   if (pl) {      // la place survolée : les cases et les poignées de l'objet la règlent ; aligner, le plan, l'ordre restent ceux de la version normale
-    pl.querySelectorAll("[data-act]").forEach(b => { b.disabled = true; b.title = "Ne change pas au survol"; });
-    const t = pl.querySelector("h2"); if (t && !pl.querySelector(".sv-ou")) t.insertAdjacentHTML("afterend", `<p class="petit sv-ou">${tq ? `Sa place et sa taille pendant le survol de « ${pin} »` : "La place et la taille quand la souris passe dessus"} : ces cases, ou les poignées de l'objet sur la page. Les objets autour ne bougent pas.</p>`);
+    pl.querySelectorAll("[data-act]").forEach(b => { b.disabled = true; b.title = NeChangePas; });
+    const t = pl.querySelector("h2"); if (t && !pl.querySelector(".sv-ou")) t.insertAdjacentHTML("afterend", `<p class="petit sv-ou">${etatEdite ? `Sa place et sa taille ${etatEdite === "ici" ? "quand on est sur sa page" : "quand la page a défilé"}` : tq ? `Sa place et sa taille pendant le survol de « ${pin} »` : "La place et la taille quand la souris passe dessus"} : ces cases, ou les poignées de l'objet sur la page. Les objets autour ne bougent pas.</p>`);
   }
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (cheminSv(i.dataset.k)) return;
-    i.disabled = true; const r = i.closest(".rang"); if (r) { r.classList.add("sv-non"); r.title = "Ne change pas au survol"; }
+    i.disabled = true; const r = i.closest(".rang"); if (r) { r.classList.add("sv-non"); r.title = NeChangePas; }
   });
   panneau.querySelectorAll(".rang").forEach(r => {      // de quoi annuler un réglage de survol, d'un clic sur son point
     const ks = [...r.querySelectorAll("[data-k]")].map(i => i.dataset.k).filter((k, n, l) => l.indexOf(k) === n && cheminSv(k) && !SV_A.test(k));
