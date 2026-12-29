@@ -1846,7 +1846,7 @@ range();
 // 91. ce que les éléments du site règlent encore : une vidéo, une image cliquable, un formulaire, une animation faite par le script du gabarit (elements-site.js)
 {
   choisit(null); const P91 = JSON.stringify(P), n91 = pile.length, y91 = win.scrollY;
-  const film91 = doc.querySelector("main video"), img91 = [...doc.querySelectorAll("main img")].find(i => !i.closest("a,button,mep-a") && i.getBoundingClientRect().width > 60), logo91 = doc.querySelector(".pin-logo"), form91 = doc.querySelector("main form,footer form");
+  const du91 = q => [...doc.querySelectorAll(q)].find(e => !e.closest("mep-a")), film91 = du91("main video"), img91 = [...doc.querySelectorAll("main img")].find(i => !i.closest("a,button,mep-a") && i.getBoundingClientRect().width > 60), logo91 = doc.querySelector(".pin-logo"), form91 = du91("main form,footer form");      // ceux du gabarit : les essais d'avant ont pu en laisser d'ajoutés
   const regle91 = (k, v) => { ecrire(k, v); rendu(); valide(); peint(); }, grp91 = g => panneau.querySelector('[data-g="' + g + '"]'), pose91 = e => ["loop", "controls", "data-mep-lien", "role", "data-mep-dest", "data-mep-merci"].map(a => e.getAttribute(a)).join("|");
   const avant91 = [film91, img91, form91].map(e => e && pose91(e));
   try {
