@@ -66,6 +66,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
       const O = origineDe(s) || {}, ga = p.length === 4 ? (O[p[1]] || {}).ga : O.ga;
       if (v !== undefined && v !== 100 && ga && ga.im) o.im = ga.im; else { delete o.force; delete o.im; }
     }
+    if (chemin === "c.mnu.q") { const M = v && menuBascule(); if (M) Object.assign(o, M); else Object.keys(o).forEach(x => delete o[x]); }      // avec ce que le gabarit fait de son menu (navigation.js)
     if (chemin === "c.op") { const O = origineDe(s); if (v === 1 && O && O.op != null) o.opf = 1; else delete o.opf; }      // une opacité de 1 ne s'écrit que si le gabarit en donnait une plus faible
     if (p[0] === "a") {                 // le contenu d'un ajout : ses listes gardent tous leurs rangs, et l'élément ajuste sa taille s'il le faut
       const a = ajoutDe(s), E = a && ELEMENTS[a.type], e = trouve(s);
@@ -209,14 +210,16 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
   ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres, retouches en chaîne"],
-  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
+  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens, page sans en-tête ni pied"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
-  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus" };
+  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus",
+  passage: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", zonespage: "nav" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
 let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
 function groupe(id, titre, corps, ouvert) {
+  if (Pareils.la() && !Pareils.RUBS.test(id)) return "";      // tous les pareils à la fois : leur allure seulement (pareils.js)
   const r = rubriqueDe(id), o = r && OPT.volet !== "tout" ? true : id in plisG ? plisG[id] : !!ouvert;      // sous une icône, la rubrique montrée est dépliée
   return `<section class="grp${o ? "" : " plie"}" data-g="${id}"${r ? ` data-r="${r}"` : ""}><h2 data-plieg>${titre}</h2><div class="bloc">${corps}</div></section>`;
 }
@@ -283,14 +286,14 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
+  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
   if (jadis) { peintJadis(); return; }      // un enregistrement d'avant : le volet dit lequel, ce qui diffère d'aujourd'hui, et propose de le reprendre (historique.js)
   const e = sel && trouve(sel), a = ajout(), ou = NOMS_APPAREIL[appareil], n = sels.length;
   masques = Object.keys(P.el).filter(s => geoVu(s).hide && s !== "#mep-page" && trouve(s));
-  perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
+  perdus = Object.keys(P.el).filter(s => !estAjout(s) && !estSection(s) && !Pareils.est(s) && !P.el[s].partout && !vide(P.el[s]) && !trouve(s));
   const caches = masques.length ? groupe("masques", `Masqués sur ${ou}`, `<div class="fil">${masques.map((s, i) => `<button data-masque="${i}">${esc(P.el[s].alias || P.el[s].nom || nomDe(trouve(s)))}</button>`).join("")}</div><p class="petit">Cliquer pour retrouver l'objet, puis décocher « Masquer ». L'œil des calques fait la même chose.</p>`, true) : "";
   const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
   if (!e && mode === "edit" && jalonChoisi()) { peintJalon(); return; }      // un repère posé est choisi : sa place, ce qu'il suit, le retirer (regles.js)
@@ -306,7 +309,7 @@ function peint() {
       <p><b>Boîtes</b> : dans « Ajouter ». Ce qu'on glisse sur une boîte entre dedans et bouge avec elle ; le glisser dehors l'en sort.</p>
       <p><b>Fonds</b> : une image de fond se choisit d'un clic et se recadre en la glissant. Quand une section ou une zone est choisie, ses fonds (image, vidéo) sont proposés en haut de ce volet.</p>
       <p><b>Réglages</b> : les icônes en haut de ce volet rangent les réglages par rubrique ; « Tout » les montre à la suite.</p>
-      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${bouton("raccourcis", "Raccourcis clavier", ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
+      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${Teintes.la() ? bouton("teintes", "Couleurs du site…", ' title="Les couleurs et les polices du site, changées sur toutes les pages"') : ""}${bouton("raccourcis", "Raccourcis clavier", Teintes.la() ? "" : ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
     branchePanneau(); brancheRegles(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
@@ -318,12 +321,12 @@ function peint() {
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion(), chez = un && boiteDe(sel) ? "sa boîte" : "sa section";
-  let h = `<div class="entete"><span class="ic">${un ? icone(e, sectionDe(e) === e ? 0 : 1) : "⧉"}</span><div><b>${esc(un ? it.alias || nomDe(e) : Groupes.titre(Groupes.exact()))}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : Groupes.exact() ? `groupe de ${n} objets · ` : ""}réglages pour ${ou}${un && !a && !S && !corps && (it.partout || (!P.el[sel] && communAuSite(e))) ? ", sur toutes les pages" : un && !a && (P.com || {})[sel] && !corps ? ", sur cette page" : ""}</small></div></div>${voletTablette(sels)}
+  let h = Pareils.la() ? Pareils.entete(e, ou) : `<div class="entete"><span class="ic">${un ? icone(e, sectionDe(e) === e ? 0 : 1) : "⧉"}</span><div><b>${esc(un ? it.alias || nomDe(e) : Groupes.titre(Groupes.exact()))}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : Groupes.exact() ? `groupe de ${n} objets · ` : ""}réglages pour ${ou}${un && !a && !S && !corps && (it.partout || (!P.el[sel] && communAuSite(e))) ? ", sur toutes les pages" : un && !a && (P.com || {})[sel] && !corps ? ", sur cette page" : ""}</small></div></div>${voletTablette(sels)}
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
     ${dansZone.length ? `<div class="fil fonds" title="Les images et vidéos de cette zone : un clic pour en choisir une et la régler"><span>Dans cette zone</span>${dansZone.map((x, i) => `<button data-danszone="${i}" title="${esc(etiquette(x))}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière tout le contenu de la section, sur toute sa largeur : un clic pour en choisir une et la régler"><span>${G === "zone" ? "Fond de toute la section" : "Fond de la section"}</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${rangSeps()}${rangListes(un ? e : null)}
-    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un || motRetrait(e) ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : motRetrait(e) || "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (!Groupes.dessus() && ((a && !boiteDe(sel)) || S || !un) ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div><!--rubriques-->`;
+    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un || motRetrait(e) ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : motRetrait(e) || "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (!Groupes.dessus() && ((a && !boiteDe(sel)) || S || !un) ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}${un && !a && !S && !corps ? Pareils.bouton(e) : ""}</div><!--rubriques-->`;
   if (n > 1) h += Groupes.volet();     // la place, la taille, l'angle de l'ensemble (groupes.js)
   if (S && S.fen) h += groupesFen(e, it, g, ou);      // une fenêtre surgissante : sa place dans l'écran, ce qui l'ouvre et la ferme, son voile (fenetres.js)
   else if (S) h += groupe("section", "Section", `${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0), re: 1, aide: "Se règle aussi en tirant la poignée du bas de la section" })}
@@ -382,7 +385,7 @@ function peint() {
       <button data-riche="insertUnorderedList" title="Liste à puces">•</button><button data-riche="insertOrderedList" title="Liste numérotée">1.</button><button data-riche="superscript" title="Exposant">x²</button><button data-riche="subscript" title="Indice">x₂</button>
       <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
       <div class="riche-lien" hidden><input type="text" placeholder="Adresse du lien (vide : retirer le lien)" list="mep-pages"><button>OK</button></div>
-      <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici.</p>` : "")
+      <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres && !Pareils.la() ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici.</p>` : "")
     + `${rang("Style du site", `<select data-style-site title="Un style de texte du thème du site (bouton « Thème… ») : le changer là-bas change tous les textes qui le portent">${[["", "Aucun"]].concat(stylesTheme().map(x => [x.id, x.nom || x.id]), styleDe(sel) && !stylesTheme().some(x => x.id === styleDe(sel)) ? [[styleDe(sel), "(style retiré du thème)"]] : []).map(o => `<option value="${esc(o[0])}"${o[0] === styleDe(sel) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`)}
     ${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p]), [["Georgia,serif", "Georgia"], ["'Times New Roman',serif", "Times"], ["'Helvetica Neue',Arial,sans-serif", "Helvetica"], ["'Courier New',monospace", "Courier"], ["Impact,sans-serif", "Impact"]]))}<div class="outils">${bouton("polices", "Toutes les polices…", ' title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres"')}</div>
     ${num("Taille", "g.fs", { min: 6, max: 220, u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}
@@ -392,14 +395,14 @@ function peint() {
     ${segs("Casse", "c.maj", [["uppercase", "AB", "Tout en majuscules"], ["lowercase", "ab", "Tout en minuscules"], ["capitalize", "Ab", "Initiales en majuscules"], ["none", "∅", "Telle qu'écrite"]])}
     ${alignASoi(a) ?? segs("Alignement", "c.align", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"], ["justify", "≡", "Justifié"]])}
     ${num("Interligne", "g.lh", { min: 0.7, max: 3, pas: 0.05 })}${num("Entre les lettres", "c.ls", { min: -5, max: 40, pas: 0.1, u: "px" })}${num("Entre les mots", "c.ws", { min: -5, max: 60, pas: 0.5, u: "px" })}
-    ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
+    ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}${un && !a && !c.color ? Teintes.bouton(hexRgb(cs.color)) : ""}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
     ${retour("ombt", "Ombre des lettres")}${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}${retour("contour", "Contour")}
     ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${numTab("Colonnes", "c.colst", ["c.cols", 1], { min: 1, max: 6 })}${num("Colonnes, téléphone", "c.colsm", { min: 1, max: 6, suit: ["c.cols", 1], aide: "Vide : comme sur ordinateur" })}${num("Entre colonnes", "c.colg", { u: "px" })}
     ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
   const sepa = (a && a.type === "separateur") || G === "sepsite";      // un séparateur : son fond remplit sa forme
   const propre = svRegle() ? (it.c || {})[svCle()] || {} : c, degMontre = !!(propre.deg && propre.deg.c1);      // un dégradé remplace la couleur : sa case ne se montre pas (au survol, une couleur peut encore venir à la place du dégradé de tous les jours)
-  h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg")}
+  h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg") + (un && !a && !corps && !c.bg ? Teintes.bouton(hexRgb(cs.backgroundColor)) : "")}
     ${!sepa && O && (O.bgi || O.bg) && !c.bg && !c.bgi && !(c.deg && c.deg.c1) ? `<p class="petit">Le gabarit pose ici ${O.bgi === "img" ? "une image de fond" : O.bgi ? "un dégradé" : "cette couleur"}. Une couleur, un dégradé ou une image choisis ici le remplacent.</p><div class="outils">${bouton("sansfond", "Retirer le fond du gabarit")}</div>` : ""}
     ${sepa ? "" : blocDegrade(c, degMontre ? "Il remplace la couleur, qui revient si on le retire. Là où il est transparent, on voit ce qui est derrière l'objet." : "")}
     ${sous("Image de fond")}<div class="outils">${bouton("bgphoto", c.bgi ? "Changer l'image…" : "Choisir une image…")}${c.bgi ? bouton("bgretire", "Retirer") + atelierBoutons("c.bgi") : ""}</div>
@@ -447,7 +450,9 @@ function peint() {
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
   else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
+  if (corps) h += groupesNavigation(c);      // navigation.js
   h += groupe("affichage", "Affichage", `${corps ? porteeRang("body", "plus") : ""}${corps || (tientTout(e) && !geo().hide) ? "" : un && !S && otee(e) ? `<div class="fil">${bouton("remet", "↺ Remettre dans la page", ' title="Cet objet a été retiré de la page, sur tous les écrans"')}</div>` : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
+    ${un && !a && !corps && auMenu(e) ? `<div class="outils">${bouton("menuQuand", "Liens ou ☰, selon l'écran…", ' title="Sur quels écrans le bouton ☰ remplace les liens de ce menu"')}</div>` : ""}
     ${a && !boiteDe(sel) && !fenDe(a.dans) ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
     ${!un || S || corps || boiteDe(sel) || copieAutour(e) ? "" : a ? cocheAct("partout", it.partout, "Valable sur toutes les pages") : porteeRang(sel)}
     ${un && !corps ? reglagesFixe(g, ou) : ""}
@@ -560,10 +565,10 @@ function branchePanneau() {
     const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);
     if (!it || !e) return;
     delete P.el[vieux]; delete P.el[sel]; rendu();          // l'objet retrouve d'abord son état d'origine, pour le mesurer
-    drapeaux(it, e); P.el[sel] = it; rendu(); valide(); peint();
+    drapeaux(it, e); delete it.rg; noteRangee(it, e); P.el[sel] = it; rendu(); valide(); peint();
   });
   const fait = {
-    corps: () => choisit(doc.body), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
+    corps: () => choisit(doc.body), teintes: () => Teintes.ouvre(), teinte: ev => Teintes.ouvre(ev.currentTarget.dataset.v), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
     tabAuto: () => versAuto(sels), tabToutAuto: () => versAuto(reglesTablette()),
     parent: () => { if (Groupes.remonte()) return; const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement, false, true); },
     retourne: ev => Groupes.retourne(ev.currentTarget.dataset.v), propEns: ev => { regleOption("propEns", ev.currentTarget.checked ? undefined : 0); },
@@ -600,7 +605,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, Dessins.FAITS, FAITS_MODELES_AMB);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB);
   brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

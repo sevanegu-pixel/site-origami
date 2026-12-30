@@ -2,8 +2,9 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (400 secondes) sans rien savoir.
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 360000))]);
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 600 secondes) sans rien savoir. L'essai entier prend de quatre à cinq
+// minutes sur le Mac de GitHub, et plus de six quand il est lent (le 30.12.2026, arrêté à 360 secondes alors qu'il avançait encore).
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 560000))]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -1990,6 +1991,98 @@ range();
     fenetreFonds(); ligne97("").querySelector("[data-sans]").click(); fermeDlg(); await va97(page97);
   } finally { if (dlg.hasAttribute("open")) fermeDlg(); if (page !== page97) await va97(page97); choisit(null); peint(); }
   verifie(fond97() === origine97 && garde97() === avant97, "fond commun retiré : tout est comme avant (" + fond97() + ")");
+}
+// 101. « Couleurs du site » : une couleur du gabarit changée partout, ses nuances avec elle, ⌘Z, ⌘⇧Z, une police, « Tout remettre d'origine » (teintes.py, teintes.js)
+if (Teintes.la()) {
+  choisit(null); peint(); const theme99 = JSON.stringify(themeSite() || null), n99 = pile.length + pileJ.length, sales99 = [...sales].sort().join();
+  const F99 = Teintes.familles(), gab99 = () => (themeSite() || {}).gab || {}, var99 = (e, n) => win.getComputedStyle(e).getPropertyValue(n).trim();
+  const vu99 = () => { for (const f of F99) for (const x of f.l) { if (/^(000000|ffffff)$/.test(x.h)) continue; const v = "rgb(" + [0, 2, 4].map(i => parseInt(x.h.slice(i, i + 2), 16)).join(", ") + ")", e = [...doc.querySelectorAll("main *, footer *, header *")].find(e => !e.closest("mep-a,mep-s") && !e.matches("[style*='--mep']") && !P.el[selecteur(e)] && win.getComputedStyle(e).color === v); if (e) return { f, x, e, v }; } return null; }, V = vu99();
+  verifie(F99.length > 3 && F99.every((f, i) => !i || F99[i - 1].n >= f.n), "les couleurs du site se rangent par familles, la plus employée d'abord (" + F99.length + ")");
+  await Teintes.ouvre(); const R99 = window.ATELIER_FENETRE.ouverte("teintes"); await attends(() => R99.querySelector(".tei"), "la fenêtre « Couleurs du site »");
+  verifie(R99.querySelectorAll(".tei[data-h]").length === F99.length && R99.querySelectorAll(".tei[data-p]").length > 0, "la fenêtre « Couleurs du site » les montre, et les polices (" + R99.querySelectorAll(".tei").length + ")");
+  if (V) {
+    const i = R99.querySelector('.tei[data-h="' + V.f.h + '"] [data-hexa]'); i.value = "#118844"; i.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(f => setTimeout(f, 700));
+    verifie(gab99().c[V.f.h] === "#118844" && var99(doc.documentElement, "--g-" + V.f.h) === "#118844" && var99(doc.documentElement, "--g-" + V.f.h + "-v") === "17,136,68", "une couleur changée par son code : la feuille du thème la dit");
+    const vert99 = win.getComputedStyle(V.e).color; verifie(vert99 !== V.v && Teintes.quelle(hexRgb(vert99)) === V.x.h, "ce qui la portait dans la page a changé (" + V.v + " → " + vert99 + ")");
+    verifie(V.f.l.every(x => gab99().c[x.h] || x.h === V.f.h), "ses nuances ont suivi (" + V.f.l.length + ")");
+    recule(pile, avenir); await new Promise(f => setTimeout(f, 700)); verifie(!gab99().c && win.getComputedStyle(V.e).color === V.v, "⌘Z la rend (" + win.getComputedStyle(V.e).color + ")");
+    recule(avenir, pile); await new Promise(f => setTimeout(f, 700)); verifie(gab99().c && gab99().c[V.f.h] === "#118844" && win.getComputedStyle(V.e).color === vert99, "⌘⇧Z la remet");
+  }
+  R99.querySelector("[data-tout]").click(); await new Promise(f => setTimeout(f, 700)); verifie(!gab99().c && !gab99().p && (!V || win.getComputedStyle(V.e).color === V.v) && !/--g-/.test((doc.querySelector("style[data-mep-theme]") || {}).textContent || ""), "« Tout remettre d'origine » : le site a ses couleurs");
+  while (pile.length + pileJ.length > n99) recule(pile, avenir); window.ATELIER_FENETRE.ferme("teintes");
+  verifie(JSON.stringify(themeSite() || null) === theme99, "couleurs du site : tout annulé, le thème est comme avant"); if (!sales99.split(",").includes(version + "/*")) sales.delete(version + "/*"); choisit(null); peint();
+}
+// 103. « Tous les pareils » (pareils.js) : un titre du site, puis tous ceux que le site dessine comme lui, sur toutes les pages ; un titre réglé à part garde ses réglages
+{
+  choisit(null); range(); const n103 = pile.length, avant103 = JSON.stringify(P), px103 = l => [...new Set([].map.call(l, x => win.getComputedStyle(x).fontSize))].join();
+  const T103 = [].filter.call(doc.querySelectorAll("main h2, main h3, main a, main p"), e => e.getClientRects().length && !e.closest("mep-a") && e.textContent.trim()).map(e => ({ e, k: Pareils.cle(e) })).filter(x => x.k).map(x => Object.assign(x, { l: Pareils.tous(x.k) })).filter(x => x.l.length > 2 && !x.l.some(y => P.el[selecteur(y)]))[0];
+  verifie(!!T103, "un élément du site qui a des pareils");
+  if (T103) {
+    const seul103 = T103.l.find(x => x !== T103.e), avait103 = px103([T103.e]);
+    choisit(T103.e); peint(); const b = panneau.querySelector('[data-act="pareils"]'); verifie(b && b.textContent.includes(T103.l.length), "« " + (b && b.textContent) + " » dans son volet");
+    b.click(); verifie(Pareils.la() && sel === T103.k && !panneau.querySelector('[data-rub="place"]') && !!panneau.querySelector('[data-act="pareilsSort"]'), "le volet règle tous les pareils : leur allure, pas leur place");
+    ecrire("g.fs", 33); rendu(); valide(); peint(); verifie(px103(T103.l) === "33px", "leur taille change d'un coup (" + T103.l.length + " : " + px103(T103.l) + ")");
+    panneau.querySelector('[data-act="pareilsSort"]').click(); verifie(!Pareils.la() && trouve(sel) === T103.e, "« Celui-ci seulement » : de retour à l'élément");
+    choisit(seul103); ecrire("g.fs", 21); rendu(); valide(); peint(); verifie(px103([seul103]) === "21px" && px103(T103.l.filter(x => x !== seul103)) === "33px", "un élément réglé à part garde sa taille (" + px103([seul103]) + ")");
+    range(); const E103 = store.pages[version + "/*"], O103 = E103 && E103.out ? E103.out.css : ""; verifie(E103 && E103.el[T103.k] && O103.includes(T103.k + "{"), "rangés pour toutes les pages, et écrits pour le site");
+    while (pile.length > n103) recule(pile, avenir); range(); choisit(null); peint();
+    verifie(px103([T103.e]) === avait103 && JSON.stringify(P) === avant103, "tout annulé : la page est comme avant (" + px103([T103.e]) + ")");
+  }
+}
+// 104. dans une rangée ou une colonne du gabarit (« flex »), une largeur ou une hauteur réglée prend, même si la rangée partageait la place autrement (noteRangee, editeur.js)
+{
+  choisit(null); range(); const n104 = pile.length, avant104 = JSON.stringify(P);
+  const sens104 = e => { const c = win.getComputedStyle(e.parentElement); return !/flex$/.test(c.display) || win.getComputedStyle(e).position === "absolute" ? "" : /^column/.test(c.flexDirection) ? "h" : "w"; };
+  const tenu104 = (e, k, d) => { const s = selecteur(e); if (!s || P.el[s] || e.closest("mep-a,mep-s,mep-f,svg")) return false; const n = k === "w" ? "offsetWidth" : "offsetHeight", v = e[n], st = e.getAttribute("style"); if (v < 60) return false; e.style.setProperty(k === "w" ? "width" : "height", v + d + "px", "important"); const r = Math.abs(e[n] - v) < 1; st == null ? e.removeAttribute("style") : e.setAttribute("style", st); return r; };      // la rangée y décide : la règle toute simple n'y fait rien
+  let E104 = null, d104 = 0; for (const e of doc.querySelectorAll("body *")) { if (!/^(DIV|UL|LI|SPAN|A|P|BUTTON|NAV|H2)$/.test(e.tagName) || !e.getClientRects().length || !sens104(e)) continue; d104 = [-24, 40].find(d => tenu104(e, sens104(e), d)); if (d104) { E104 = e; break; } }
+  verifie(!!E104, "un élément du site dont le gabarit décide la taille");
+  if (E104) {
+    const k = sens104(E104), n = k === "w" ? "offsetWidth" : "offsetHeight", v = E104[n]; choisit(E104); ecrire("g." + k, v + d104); rendu(); valide(); peint();
+    verifie(Math.abs(trouve(sel)[n] - (v + d104)) <= 1, "il prend la " + (k === "w" ? "largeur" : "hauteur") + " réglée (" + E104.tagName.toLowerCase() + ", " + v + " → " + trouve(sel)[n] + ")");
+    while (pile.length > n104) recule(pile, avenir); range(); choisit(null); peint(); verifie(E104[n] === v && JSON.stringify(P) === avant104, "annulé : sa taille d'avant (" + E104[n] + ")");
+  }
+}
+// 102. une ambiance (modeles-ambiances.js) emmène le fond de toutes les pages quand c'est une couleur choisie à la main ; « Annuler » remet le fond et le thème, même après une deuxième
+{
+  const theme102 = () => JSON.stringify(themeSite() || null), fond102 = () => win.getComputedStyle(doc.body).backgroundColor, id102 = ["amb-kraft", "amb-mer"];
+  choisit(null); range(); const avant102 = theme102(), n102 = pile.length, sales102 = [...sales].sort().join(), origine102 = fond102();
+  porteeRegleCommun(c => { c.bg = "#aa0000"; }); rendu(); valide(); peint(); verifie(fond102() === "rgb(170, 0, 0)", "un fond commun rouge (" + fond102() + ")"); const rouge102 = theme102();
+  poseModele(id102[0]); const un102 = fond102(); verifie(couleurLiee(fondCommun().bg) && un102 !== "rgb(170, 0, 0)" && theme102() !== rouge102, "une ambiance : le fond de toutes les pages prend sa couleur (" + un102 + ")");
+  poseModele(id102[1]); verifie(fond102() !== un102, "une autre ambiance : il suit encore (" + fond102() + ")");
+  recule(pile, avenir); verifie(fond102() === un102, "« Annuler » : la première ambiance et son fond (" + fond102() + ")"); recule(pile, avenir);
+  verifie(fond102() === "rgb(170, 0, 0)" && theme102() === rouge102, "encore : le rouge et le thème d'avant (" + fond102() + ")");
+  while (pile.length > n102) recule(pile, avenir); range();
+  verifie(fond102() === origine102 && theme102() === avant102, "ambiances annulées : le fond et le thème du début (" + fond102() + ")");
+  { const l = doc.createElement("link"); l.rel = "stylesheet"; l.href = new URL("polices/barlow/police.css?attend", location.href).href; doc.head.appendChild(l);      // Safari retient une feuille réécrite tant qu'une autre se charge : ecritFeuille (editeur.js) la lui fait prendre
+    porteeRegleCommun(c => { c.bg = "#00aa00"; }); rendu(); verifie(fond102() === "rgb(0, 170, 0)", "un réglage se voit tout de suite, même pendant qu'une police arrive (" + fond102() + ")"); valide(); recule(pile, avenir); l.remove(); range(); verifie(fond102() === origine102, "et s'annule (" + fond102() + ")"); }
+  if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
+}
+// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
+{
+  choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
+  try {
+    choisit(doc.body); peint(); panneau.querySelector('.rubriques [data-rub="nav"]').click(); await dort100(60);
+    verifie(panneau.querySelectorAll('[data-act="passage"]').length === Object.keys(PASSAGES).length + 1 && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre, réglés d'office pour toutes les pages");
+    panneau.querySelector('[data-act="passage"][data-v="tordu"]').click(); await dort100(30);
+    verifie(P.el.body.c.pas.t === "tordu" && P.el.body.tp.nav === 1 && /@view-transition\{navigation:auto\}/.test(css100()), "« Volet tordu » choisi : noté, et écrit pour le site");
+    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, changer de page ne le joue pas");
+    if (doc.startViewTransition) { await attends(() => !doc.getElementById("mep-passage") && !doc.getAnimations({ subtree: true }).some(x => /^mep-vt/.test(x.animationName || "")), "le passage montré sur la page est fini", 20000); verifie(true, "il s'est montré sur la page, qui est revenue"); }
+    peint(); pose("c.pas.d", "900"); verifie(/animation:900ms/.test(css100()), "sa durée");
+    ecrire("c.lns.c", "#ffd400"); ecrire("c.lns.u", "non"); ecrire("c.barr.l", "fine"); ecrire("c.barr.c", "#ed1566"); ecrire("c.selt.bg", "#ed1566"); rendu(); valide(); peint();
+    ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
+    verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
+    verifie(/::selection\{[^}]*#ed1566/.test(css100()) && /scrollbar-width:thin/.test(css100()), "le texte sélectionné et la barre de défilement sont écrits pour le site");
+    choisit(doc.body); peint(); const M100 = menuBascule();
+    if (M100) {
+      const cache100 = x => /display: ?none/.test(x[1]), liens100 = M100.r.find(cache100)[0], rond100 = M100.r.find(x => !cache100(x))[0], montre100 = s => [...doc.querySelectorAll("header " + s)].some(e => e.getClientRects().length > 0);
+      ecrire("c.mnu.q", "toujours"); rendu(); valide(); peint(); verifie(!montre100(liens100) && montre100(rond100), "le menu du haut, toujours en ☰ : le bouton remplace les liens (" + M100.de + " px d'origine)");
+      ecrire("c.mnu.q", undefined); rendu(); valide(); peint(); verifie(!P.el.body.c.mnu && montre100(liens100) === win.matchMedia("(min-width:" + (M100.de + 1) + "px)").matches, "remis comme d'origine : les liens reviennent");
+    }
+    const Z100 = zonesDePage(); verifie(Z100.length > 1, "ce qui entoure la page (" + Z100.map(z => z.nom).join(", ") + ")");
+    const s100 = Z100[0].s, case100 = () => [...panneau.querySelectorAll('[data-act="zonePage"]')].find(x => x.dataset.v === s100), avant100 = JSON.stringify(P.el[s100] || null); case100().click(); await dort100(60);
+    verifie(!vu100(s100) && !P.el[s100].partout, "« " + Z100[0].nom + " » décoché : caché sur cette page seulement"); case100().click(); await dort100(60); verifie(vu100(s100) && JSON.stringify(P.el[s100] || null) === avant100, "recoché : revenu, sans rien laisser");
+  } finally { const x = doc.getElementById("mep-passage"); if (x) x.remove(); choisit(null); while (pile.length > n100) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P100, "navigation : tout annulé, la page est comme avant");
 }
 // 90. ce que le site cache tant qu'on ne clique pas (sous-menu, visionneuse) s'ouvre pour être réglé, et les états « page en cours » et « après défilement » se règlent (etats.js)
 {

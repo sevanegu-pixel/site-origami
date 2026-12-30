@@ -42,7 +42,12 @@ function reculeJalons(arriere) {      // ⌘Z (arriere) ou ⌘⇧Z : si le derni
   if (jadis) return false;
   const de = arriere ? pileJ : avenirJ, vers = arriere ? avenirJ : pileJ, x = de[de.length - 1];
   if (!x || x.n < (arriere ? pile : avenir).length) return false;      // un geste sur la page est venu après : c'est son tour
-  de.pop(); vers.push({ n: (arriere ? avenir : pile).length, r: dernierJ });
+  de.pop();
+  if (x.tei != null) {                // le dernier geste portait sur une couleur ou une police du site (teintes.js)
+    vers.push({ n: (arriere ? avenir : pile).length, tei: Teintes.remet(x.tei, arriere) });
+    dit(arriere ? "Couleurs du site : le dernier geste est annulé" : "Couleurs du site : le geste est rétabli"); peint(); return true;
+  }
+  vers.push({ n: (arriere ? avenir : pile).length, r: dernierJ });
   RG.pages = JSON.parse(x.r); dernierJ = x.r; jalonSel = null;
   if (!RG.on) RG.on = true;           // qu'on voie ce qui revient
   ecritRegles(); habilleRegles();

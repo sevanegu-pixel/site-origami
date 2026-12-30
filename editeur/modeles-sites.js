@@ -131,13 +131,13 @@ const ModelesSites = (() => {
     }
     const n = JSON.parse(s);
     if (!n.sec) delete n.sec;
-    const polices = (d.pages["vierge/*"] && d.pages["vierge/*"].page && d.pages["vierge/*"].page.polices || []).map(x => x.n).filter(x => s.includes(x));
-    return { e: n, polices };
+    const tout = d.pages["vierge/*"] || {}, polices = ((tout.page || {}).polices || []).map(x => x.n).filter(x => s.includes(x)), corps = (tout.el || {}).body;
+    return { e: n, polices, fond: porteeFondDe(corps) ? porteePrend(corps, q => q === "fond") : null };
   }
   /* pose la page choisie à la clé k (une page neuve, ou la 404 ; garde sa fiche) */
   async function pose(k, m, p) {
-    const { e, polices } = await entreePour(m, p), avant = store.pages[k] || {};
-    if (e.el.body && fondCommun()) { const b = porteePrend(e.el.body, q => q !== "fond"); if (porteePleines(b).length) e.el.body = b; else delete e.el.body; }      // un fond vaut déjà pour toutes les pages de ce site : la nouvelle le suit (portee.js)
+    const { e, polices, fond } = await entreePour(m, p), avant = store.pages[k] || {};
+    if (!fondCommun() && fond) e.el.body = porteeMele(e.el.body || { d: {}, m: {}, c: {} }, fond);      // le fond du modèle vaut pour toutes ses pages : ici, la nouvelle le prend pour elle seule, sauf si ce site a déjà le sien (portee.js)
     const la = Object.assign(e, { page: avant.page });
     if (!la.page) delete la.page;
     la.out = sortie(k, la); store.pages[k] = la; marque(k);

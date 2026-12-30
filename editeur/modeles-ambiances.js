@@ -64,10 +64,10 @@ function remetTheme(j) {              // le thème et les polices du site, tels 
   if (typeof Degrades !== "undefined" && Degrades.themeChange) Degrades.themeChange();
   peintTextesTheme();
 }
-function reculeTheme(quitte) {        // recule (editeur.js) vient de remettre P : quitte est l'état qu'on vient de quitter
+function reculeTheme(quitte, arriere) {      // recule (editeur.js) vient de remettre P : quitte est l'état qu'on vient de quitter ; arriere : on annule
   let L = {}; try { L = JSON.parse(quitte || "{}") || {}; } catch (e) {}
   if ((P.thm || null) === (L.thm || null)) return;      // pas d'ambiance entre les deux états
-  const voulu = P.thm || L.thmAvant;
+  const voulu = arriere ? L.thmAvant || P.thm : P.thm || L.thmAvant;      // en annulant : le thème juste avant l'ambiance quittée, avec ce qu'on y avait changé à la main depuis celle d'avant
   if (voulu && voulu !== instantTheme()) remetTheme(voulu);
 }
 
@@ -135,8 +135,10 @@ function poseAmbiance(A) {
     t.page = 1; t.amb = A.id;
   });
   P.thmAvant = avant; P.thm = instantTheme();      // de quoi l'annuler
+  const F = fondCommun(), suit = !!fondHex(F) && !couleurLiee(F.bg);      // le fond de toutes les pages (portee.js), quand c'est une couleur choisie à la main : il prend celle de l'ambiance, sinon on ne la verrait pas, et leur couleur de texte avec lui. Une image, un dégradé ou une couleur du thème restent
+  if (suit) porteeRegleCommun(c => { c.bg = ecritLiee("c1", A.couleurs[0]); if (c.color && !couleurLiee(c.color)) c.color = ecritLiee("c2", A.couleurs[1]); });
   peintTextesTheme();
-  dit(`Ambiance « ${A.nom} » : les couleurs, les styles de texte et les boutons du thème ont changé. « Annuler » revient à l'ambiance d'avant.`, 7000);
+  dit(`Ambiance « ${A.nom} » : les couleurs, les styles de texte et les boutons du thème ont changé${suit ? ", et le fond de toutes les pages avec" : ""}. « Annuler » revient à l'ambiance d'avant.`, 7000);
 }
 function miniAmbiance(A) {
   const [f, x, a, d, v] = A.couleurs, b = Object.assign({ bg: "c3", co: "c1", r: 0, bd: 0, bdc: "c3" }, A.b), col = k => /^c\d$/.test(k || "") ? A.couleurs[+k[1] - 1] : k || "transparent";

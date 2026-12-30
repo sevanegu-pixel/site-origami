@@ -335,6 +335,40 @@ dialog textarea{width:100%;padding:7px;resize:vertical}dialog select{padding:6px
 .theme-textes .u{color:var(--doux);font-size:11px;margin:0 4px 0 -2px}
 #ajouter .cat button .pt{max-width:100%;line-height:1.15;white-space:nowrap;overflow:hidden}
 .fil button .pastille{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--trait)}
+/* les couleurs et les polices du site lui-même : fenêtre « Couleurs du site » (teintes.js) */
+.teintes{padding:12px 12px 0}
+.teintes h4{margin:16px 2px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--doux);font-weight:600}
+.tei{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;margin:0 0 5px;border:1px solid var(--trait);border-radius:8px}
+.tei:hover{border-color:var(--lav)}
+.tei.ici{border-color:var(--lav);background:#1d1930}
+.tei-vue{position:relative;flex:none;width:34px;height:34px;border-radius:7px;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.22) inset,0 0 0 1px var(--trait);cursor:pointer;overflow:hidden}
+.tei-vue.petite{width:26px;height:26px;border-radius:6px}
+.tei-vue input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.tei-vue:focus-within{outline:2px solid var(--lav);outline-offset:2px}
+.tei-mots{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.tei-mots b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tei-mots small{color:var(--doux);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tei-mots .pastille{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;border:1px solid var(--trait)}
+.tei>input[type=text]{flex:none;width:72px;padding:4px 6px;font-size:12px;font-variant-numeric:tabular-nums}
+.tei>button{flex:none;min-width:28px;padding:4px 6px}
+.tei.pol-site .tei-mots b{font-size:19px;font-weight:400;line-height:1.25}
+.tei-nuances{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 8px;padding:8px;border:1px solid var(--trait);border-radius:8px;background:var(--noir)}
+.tei-nuances span{display:flex;align-items:center;gap:2px}.tei-nuances span.seule .tei-vue{box-shadow:0 0 0 2px var(--lav)}
+.tei-nuances span button{padding:2px 5px;font-size:11px}
+.teintes details{margin:8px 0}.teintes summary{color:var(--doux);padding:4px 2px;cursor:pointer}
+.teintes details[open] summary{margin-bottom:6px}
+.tei-pied{position:sticky;bottom:0;margin:14px -12px 0;padding:10px 12px;background:var(--fond);border-top:1px solid var(--trait)}
+/* « Toute la page », rubrique « Navigation » (navigation.js) : les passages d'une page à l'autre, la barre de défilement, le texte sélectionné */
+.pas-choix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}
+.pas-choix button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:5px 4px 6px;font-size:11px;line-height:1.15;white-space:normal;text-align:center}
+.pas-choix button.on{border-color:var(--lav);background:#1d1930;color:#fff}
+.pas-vue{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:5px;overflow:hidden;background:#000}
+.pas-vue b,.pas-vue u{position:absolute;inset:0;background:linear-gradient(#fff,#fff) 14% 26%/46% 9% no-repeat,linear-gradient(#ffffff99,#ffffff99) 12% 52%/62% 6% no-repeat,linear-gradient(#ffffff99,#ffffff99) 12% 68%/52% 6% no-repeat,#4a2fa8}
+.pas-vue u{background:radial-gradient(circle at 50% 42%,#150b38 21%,#0000 22%) no-repeat,linear-gradient(#150b38,#150b38) 50% 82%/50% 8% no-repeat,#ffd84a}
+.barre-vue{height:74px;margin:2px 0 10px;border:1px solid var(--trait);border-radius:7px;overflow-y:scroll;background:repeating-linear-gradient(#0000 0 9px,#ffffff1f 9px 12px) 10px 6px/62% 100% no-repeat local,var(--noir)}
+.barre-vue div{height:240px}
+.sel-vue{margin:8px 0 2px;color:#fff}.sel-vue span{background:var(--sb);color:var(--sc)}
+.zone-page{display:flex;align-items:center;justify-content:space-between;gap:8px}.zone-page label{flex:1;min-width:0}
 /* l'historique des enregistrements (historique.js) : la liste, la pastille « on regarde le passé », le mot du bas */
 #hist-barre{top:auto;bottom:14px;gap:8px;border-color:var(--rose)}
 #hist-barre span{margin-right:4px}
