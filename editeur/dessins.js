@@ -52,7 +52,7 @@ const Dessins = (() => {
   function sansReglages(s, fn) {       // ce que fn lit sur la page pendant que l'objet est, un instant, sans ses réglages (comme origineDe)
     const it = P.el[s]; if (!it || !it.c || !AILLEURS.concat("des", "color", "css", "op").some(k => it.c[k])) return fn();
     const st = $("#mep-css", doc), css = st.textContent; P.el[s] = Object.assign({}, it, { c: {} });
-    try { st.textContent = site.css + compile(P.el, P.aj, P.ord, P.sec).css + "*{transition:none!important}"; return fn(); } finally { P.el[s] = it; st.textContent = css; }
+    try { ecritFeuille(st, site.css + compile(P.el, P.aj, P.ord, P.sec).css + "*{transition:none!important}"); return fn(); } finally { P.el[s] = it; ecritFeuille(st, css); }
   }
   function nues(s) {                   // ses pièces telles que la page les dessine, sans les réglages de l'objet
     const S = trouve(s), d = reglagesDe(s); if (!S) return { q: [], u: 1 };

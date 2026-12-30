@@ -495,7 +495,7 @@ const separeFond = c => { const f = {}, r = {}; for (const k in c || {}) (FOND_S
 const I = "!important;";
 function echelles(g) { const s = g.sc == null ? 1 : g.sc; return [s * (g.mh ? -1 : 1), s * (g.mv ? -1 : 1)]; }
 const etire = g => g.acc === "e" && g.w != null && g.wl != null && !FIXES[g.fixe];      // un ajout étiré d'un bord à l'autre de sa section : g.w vaut pour une section large de g.wl
-function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : place, taille, marges, découpe
+function declGeo(g, it, loupe, q) {          // ce qui dépend de l'appareil (q) : place, taille, marges, découpe
   if (!g) return "";
   if (g.hide) return "display:none!important;";
   let r = "";
@@ -513,6 +513,11 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
   if (hl > 0) r += `height:auto!important;aspect-ratio:${hl} / ${g.h}!important;max-height:${g.hp === "t" ? "none" : g.h + "px"}` + I;
   else if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
+  if (g.w != null || g.h != null) {
+    if (it.cb) r += "box-sizing:border-box" + I;
+    const rg = it.rg && (it.rg[q] || (q === "t" && it.rg.d));      // dans une rangée ou une colonne du gabarit : sa taille ne se partage plus avec les autres (noteRangee, editeur.js)
+    if (rg && (rg === "c" ? g.h : g.w) != null) r += "flex:0 0 auto" + I;
+  }
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
   if (g.minh != null) r += `min-height:${g.minh}px` + I; else if (it.mi && g.h != null && g.h < it.mi[1]) r += "min-height:0" + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
@@ -702,6 +707,47 @@ function declZones(c) {
   return aFond(c) ? `:root{--mep-fp:${nu ? "transparent" : c.bg}${/^(#[0-9a-f]{6}|var\(--mep-c\d+,#[0-9a-f]{6}\))$/i.test(o) ? `;--mep-fo:${o}` : ""}}` : "";
 }
 const aFond = c => !!(c && ((c.bg && !/^#[0-9a-f]{6}00$/i.test(c.bg)) || c.bgi || (c.deg && c.deg.c1 && c.deg.c2) || listeTextures(c).length));
+/* « Toute la page », rubrique « Navigation » (navigation.js) : le passage d'une page à l'autre (c.pas), le défilement (c.doux, c.arret), la barre de
+   défilement (c.barr), le menu du haut en liens ou en ☰ (c.mnu), les liens dans les textes (c.lns), le texte sélectionné (c.selt). Le passage est une « transition de vue » entre deux documents :
+   il se voit quand les deux pages l'ont, dans les navigateurs qui le savent (Chrome 126, Safari 18.2, Firefox 162) ; ailleurs, la page change simplement. */
+const PASSAGES = { fondu: ["Fondu"], couleur: ["Par une couleur"], flou: ["Dans le flou"], zoom: ["Zoom"], glisse: ["Glissé", 1], couvre: ["Par-dessus", 1], volet: ["Volet droit", 1], biais: ["Volet en biais", 1], tordu: ["Volet tordu", 1], cercle: ["Cercle"] };      // 1 : la nouvelle page arrive d'un côté, au choix
+function clesPassage(t, s) {          // les images-clés de la page qui part et de celle qui arrive. s : d'où arrive la nouvelle (rien : de droite ; g, b, h : de gauche, d'en bas, d'en haut)
+  const n = v => +v.toFixed(2), vers = { g: ([x, y]) => [100 - x, y], b: ([x, y]) => [y, x], h: ([x, y]) => [y, 100 - x] }[s] || (p => p), poly = l => `clip-path:polygon(${l.map(vers).map(p => p.map(v => n(v) + "%").join(" ")).join(",")})`;
+  const de = v => ({ g: `translate(${-v}%,0)`, b: `translate(0,${v}%)`, h: `translate(0,${-v}%)` }[s] || `translate(${v}%,0)`), reste = "from,to{opacity:1}", bord = (l, x) => poly(l.map((o, i) => [x + o, i * 100 / (l.length - 1)]).concat([[130, 100], [130, 0]]));
+  const TORDU = [6, 19, 3, 15, 0, 22, 9, 17, 4], EPAIS = 22;      // le bord d'un volet tordu, de haut en bas ; à mi-chemin, il a bougé
+  return { couleur: ["50%,to{opacity:0}", "from,50%{opacity:0}"], flou: ["to{opacity:0;filter:blur(24px)}", "from{opacity:0;filter:blur(24px)}"], zoom: ["to{opacity:0;transform:scale(1.14)}", "from{opacity:0;transform:scale(.9)}"],
+    glisse: [`to{transform:${de(-100)}}`, `from{transform:${de(100)}}`], couvre: [`to{transform:${de(-20)};opacity:.5}`, `from{transform:${de(100)}}`], volet: [reste, `from{${bord([0, 0], 100)}}to{${bord([0, 0], 0)}}`],
+    biais: [reste, `from{${bord([30, 0], 100)}}to{${bord([30, 0], -30)}}`], tordu: [reste, `from{${bord(TORDU, 100)};animation-timing-function:ease-in}50%{${bord(TORDU.slice().reverse(), 50 - EPAIS / 2)};animation-timing-function:ease-out}to{${bord(TORDU, -EPAIS)}}`],
+    cercle: [reste, "from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}"] }[t];
+}
+function declPassage(p) {
+  if (!p || !PASSAGES[p.t]) return "";
+  const d = Math.max(50, Math.min(5000, Math.round(+p.d || 600))), K = clesPassage(p.t, p.s), v = q => `::view-transition-${q}(root)`, douce = /^(couleur|flou)$/.test(p.t) ? "ease" : p.t === "tordu" ? "linear" : "cubic-bezier(.65,0,.25,1)";
+  return "@view-transition{navigation:auto}" + (K ? `${v("image-pair")}{isolation:auto}${v("old")},${v("new")}{mix-blend-mode:normal;animation:${d}ms ${douce} both mep-vt-part}${v("new")}{animation-name:mep-vt-vient}@keyframes mep-vt-part{${K[0]}}@keyframes mep-vt-vient{${K[1]}}` : `${v("old")},${v("new")}{animation-duration:${d}ms}`)
+    + (p.t === "couleur" ? `::view-transition{background:${p.c || "#000"}}` : "") + "@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}";
+}
+const MENU_JUSQUA = { m: 760, t: 1100, toujours: 1e5 };      // jusqu'à quelle largeur d'écran le bouton ☰ remplace les liens du menu du haut
+function declMenu(m) {                // m : ce qu'en a lu menuBascule (navigation.js), et q, ce qu'on a choisi. Le gabarit bascule à la largeur « de » : entre elle et la nouvelle, l'autre visage du menu
+  const n = m && MENU_JUSQUA[m.q]; if (!n || !m.r || n === +m.de) return "";
+  const plus = n > m.de; return `@media (min-width:${(plus ? +m.de : n) + 1}px)${plus && n === 1e5 ? "" : ` and (max-width:${plus ? n : m.de}px)`}{${m.r.map(([s, petit, grand]) => `${s}{${plus ? petit : "display:" + grand}}`).join("")}}`;
+}
+const LIENS_TEXTE = ':where(main,footer,mep-s) :where(p,dd,td,blockquote,figcaption) :where(a:not([class])),:where(mep-a[data-type="texte"]) :where(a)';      // sans aucun poids : un lien réglé à part garde son allure
+function declNavigation(c) {
+  const b = c.barr || {}, l = c.lns || {}, x = c.selt || {}, site_ = "html:not(.mep-edit)", etats = q => LIENS_TEXTE.replace(/:where\((a[^,]*)\)(?=,|$)/g, `:where($1)${q}`); let r = declPassage(c.pas) + declMenu(c.mnu);
+  if (c.doux) r += `${site_}{scroll-behavior:${+c.doux ? "smooth" : "auto"}` + I + "}" + (+c.doux ? `@media (prefers-reduced-motion:reduce){${site_}{scroll-behavior:auto` + I + "}}" : "");
+  if (+c.arret > 0) r += `${site_}{scroll-padding-top:${Math.round(+c.arret)}px` + I + "}";
+  if (b.l === "non") r += "html{scrollbar-width:none" + I + "}html::-webkit-scrollbar{display:none" + I + "}";
+  else if (b.l || b.c || b.f) {
+    const k = b.c || "#8a8a8a", f = b.f || "transparent", w = b.l === "fine" ? 8 : 15;
+    r += "html{" + (b.l === "fine" ? "scrollbar-width:thin" + I : "") + (b.c || b.f ? `scrollbar-color:${k} ${f}` + I : "") + "}"
+      + `@supports not (scrollbar-color:auto){html::-webkit-scrollbar{width:${w}px;height:${w}px;background:${f}}html::-webkit-scrollbar-thumb{background:${k};background-clip:padding-box;border:${w > 8 ? 4 : 1}px solid transparent;border-radius:${w}px}}`;      // les Safari d'avant 26.2
+  }
+  if (l.c) r += `${LIENS_TEXTE}{color:${l.c}` + I + "}";
+  if (l.u) r += `${LIENS_TEXTE}{text-decoration:${l.u === "oui" ? "underline" : "none"}` + I + "}" + (l.u === "sv" ? `${etats(":hover")},${etats(":focus-visible")}{text-decoration:underline` + I + "}" : "");
+  if (l.sv) r += `${etats(":hover")},${etats(":focus-visible")}{color:${l.sv}` + I + "}";
+  if (x.bg || x.c) r += [":root ::selection", ":root::selection"].map(q => `${q}{${x.bg ? `background-color:${x.bg}` + I : ""}${x.c ? `color:${x.c}` + I : ""}}`).join("");
+  return r;
+}
 /* ---------- la chaîne des retouches de tout l'objet (c.fx, rubrique « Effets ») ----------
    c.fx = [{ t, f, … }], dans l'ordre où elles s'appliquent : chacune retouche ce que donnent celles d'avant (un flou, puis un grain net par-dessus).
    Toute la chaîne devient UN filtre SVG écrit dans la page même (<mep-x>, à la fin de <body> : WebKit n'accepte pas un filtre en adresse data:),
@@ -1193,7 +1239,18 @@ function plansBas(el, aj) {
   }
   return R;
 }
+const estPareils = s => s.indexOf(":where(") === 0;      // la clé de « tous les pareils » d'un élément du site (pareils.js)
+function poidsSelecteur(s) {          // ce que pèse un sélecteur : un identifiant 10 000, une classe 100, une balise 1
+  const t = s.replace(/:where\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, ""), n = re => (t.match(re) || []).length;
+  return n(/#[\w-]+/g) * 1e4 + n(/\.[\w-]+|\[[^\]]*\]|:(?!:|is\b|not\b)[a-z-]+/g) * 100 + n(/(?:^|[\s>+~(])[a-z][\w-]*/g);
+}
+function pareilsDabord(el) {          // leurs réglages s'écrivent les premiers, du genre le plus large (« a ») au plus précis (« nav a ») : ceux d'un élément réglé à part passent devant
+  const l = Object.keys(el), p = l.filter(estPareils); if (!p.length) return el;
+  const w = new Map(p.map((s, i) => [s, [poidsSelecteur(s.slice(6).split(":not(mep-a *)")[0]), i]])), r = {};
+  p.sort((a, b) => w.get(a)[0] - w.get(b)[0] || w.get(a)[1] - w.get(b)[1]).concat(l.filter(s => !estPareils(s))).forEach(s => { r[s] = el[s]; }); return r;
+}
 function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que ces éléments-là (portee.js) ; les autres restent connus, pour ce qui dépend d'eux
+  el = pareilsDabord(el || {});
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
@@ -1227,7 +1284,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
-      x.r = declGeo(x.g, it, loupe); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
+      x.r = declGeo(x.g, it, loupe, x.q); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
     const zone = estAjout(s) && sv && L.some(x => zoneSurvol(x.g, sv));      // il quitte sa place au survol : une zone invisible y reste (zoneSurvol)
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) {
       if (zone && !zoomImage(c)) commun += `${s}>*{border-radius:inherit!important;overflow:hidden!important;isolation:isolate!important}`;      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone
@@ -1277,6 +1334,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
+    if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
       commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");

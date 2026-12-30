@@ -117,7 +117,7 @@ function nomCalque(e, it, niv) {
 }
 function peintCalques() {
   if (!doc) { volet.innerHTML = ""; return; }
-  cles = new Map(); for (const s in P.el) { const e = trouve(s); if (e) cles.set(e, s); }
+  cles = new Map(); for (const s in P.el) { const e = Pareils.est(s) ? null : trouve(s); if (e) cles.set(e, s); }
   ajoutsPar = new Map();
   P.aj.forEach(a => {
     const s = cleAjout(a), n = trouve(s), anc = trouve(geoVu(s).ancre || a.dans), z = !anc ? doc.body : anc.tagName === "MEP-A" ? anc : sectionDe(anc);      // une boîte tient ses objets sous elle

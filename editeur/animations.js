@@ -168,7 +168,7 @@ function forceImages(im, k) {
   return im
     .replace(/\b(translate(?:3d|X|Y|Z)?|rotate[XYZ]?|skew[XY]?|hue-rotate|blur)\(([^()]*)\)/g, (x, f, v) => `${f}(${fois(v)})`)
     .replace(/\b(scale(?:3d|X|Y|Z)?|brightness|contrast|saturate|opacity)\(([^()]*)\)/g, (x, f, v) => `${f}(${autour(v)})`)
-    .replace(/drop-shadow\((?:[^()]|\([^()]*\))*\)/g, x => x.replace(/(-?[\d.]+)px/g, (y, n) => nb(n * k) + "px"))
+    .replace(/drop-shadow\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, x => x.replace(/(-?[\d.]+)px/g, (y, n) => nb(n * k) + "px"))
     .replace(/([{;]\s*)(translate|rotate):([^;}]*)/g, (x, d, p, v) => /none/.test(v) ? x : `${d}${p}:${fois(v)}`)
     .replace(/([{;]\s*)scale:([^;}]*)/g, (x, d, v) => /none/.test(v) ? x : `${d}scale:${autour(v)}`)
     .replace(/([{;]\s*)opacity:([^;}]*)/g, (x, d, v) => `${d}opacity:${autour(v).replace(NOMBRE, n => Math.min(1, n))}`)

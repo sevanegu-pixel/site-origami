@@ -108,7 +108,7 @@ function natureDe(e, it) {            // le milieu et la largeur d'un élément 
   return [+((r.left + r.width / 2 - x + win.scrollX) / W * 100).toFixed(1), +(r.width / W * 100).toFixed(1), Math.round(r.width), MEDIA.test(e.tagName) ? 1 : 0];
 }
 function noteNatures() {              // seulement pour les éléments déplacés ou redimensionnés, y compris ceux qui l'ont été avant que l'appli ne note leur place naturelle
-  for (const s in P.el) { const it = P.el[s], utile = placeAuto(s, it); if (it.nat && !utile) delete it.nat; if (it.nat || !utile || appareil !== "d" || !doc) continue; const n = natureDe(trouve(s), it); if (n) it.nat = n; }
+  for (const s in P.el) { if (Pareils.est(s)) continue; const it = P.el[s], utile = placeAuto(s, it); if (it.nat && !utile) delete it.nat; if (it.nat || !utile || appareil !== "d" || !doc) continue; const n = natureDe(trouve(s), it); if (n) it.nat = n; }
 }
 let tabNes = {};                      // ce que l'automatique donnait à un objet quand on a commencé à y toucher ({ g : ses réglages, p : son milieu dans sa section }) : revenu à cela, il redevient automatique
 const milieuDans = s => { const S = zoneAccroche(s); if (!S || !trouve(s)) return null; const m = milieuEcran(s), r = S.getBoundingClientRect(); return [m[0] - r.left, m[1] - r.top]; };

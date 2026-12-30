@@ -23,18 +23,28 @@ def _blocks(css):
     return out
 
 
-def _scope_sel(sel):
-    parts = []
+def _scope_sel(sel, force=False):
+    """force : ce que la règle impose (« !important ») ne pèse pas plus lourd ici que dans la version Wix, pour qu'un réglage de l'appli passe devant."""
+    wx, parts = ":where(.wx)" if force else ".wx", []
     for s in sel.split(","):
         s = s.strip()
-        if s.startswith(".home"):
-            s = ".wx" + s[5:]
+        if s.startswith(":where(.home)"):
+            s = wx + s[13:]
+        elif s.startswith(".home"):
+            s = wx + s[5:]
         elif s == ":root":
-            s = ".wx"
+            s = wx
         else:
-            s = ".wx " + s
+            s = wx + " " + s
         parts.append(s)
     return ",".join(parts)
+
+
+def _regle(sels, body):
+    """Une règle limitée à .wx ; ce qu'elle impose s'écrit à part."""
+    decl = [d.strip() for d in re.split(r";(?![^(]*\))", body) if d.strip()]
+    fort, normal = [d for d in decl if d.endswith("!important")], [d for d in decl if not d.endswith("!important")]
+    return "".join(f"{_scope_sel(sels, d is fort)}{{{';'.join(d)}}}" for d in (normal, fort) if d)
 
 
 def _rules(css, frames):
@@ -55,12 +65,12 @@ def _rules(css, frames):
                 if decl:
                     out.append(f".wx{{{decl}}}")
                 continue
-            keep = [s for s in sels if any(k in s for k in KEYS) and not s.startswith(".lp") and not s.startswith(".q")]
+            keep = [s for s in sels if any(k in s for k in KEYS) and not s.replace(":where(", "").startswith((".lp", ".q"))]
             if not keep:
                 continue
             for f in frames:
                 body = re.sub(rf"\b{f}\b", "wx-" + f, body)
-            out.append(f"{_scope_sel(','.join(keep))}{{{body}}}")
+            out.append(_regle(",".join(keep), body))
     return "\n".join(out)
 
 

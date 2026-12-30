@@ -109,7 +109,7 @@ function survolAJour() {              // après chaque réglage : l'objet a pu �
   porte.forEach(x => { if (!x.hasAttribute("data-mep-survol")) x.setAttribute("data-mep-survol", ""); });
   if (!e) { survolMontre = null; if (st) st.remove(); return; }
   if (!st) { st = doc.createElement("style"); st.id = "mep-survol"; doc.head.appendChild(st); }
-  const t = reglesSurvol(); if (st.textContent !== t) st.textContent = t;
+  ecritFeuille(st, reglesSurvol());
   pointsSurvol();                      // un réglage vient peut-être de changer : les points du volet suivent
 }
 let passeMinute = 0, voirMinute = 0;

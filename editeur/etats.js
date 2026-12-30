@@ -71,7 +71,7 @@ function poseOuvre() {                // la feuille qui recopie les règles de s
   let st = doc.getElementById("mep-ouvre");
   if (!doc.querySelector("[data-mep-ouvre]")) { if (st) st.remove(); return; }
   if (!st) { st = doc.createElement("style"); st.id = "mep-ouvre"; doc.head.appendChild(st); }
-  const t = reglesOuvre().map(x => x.texte).join("\n"); if (st.textContent !== t) st.textContent = t;
+  ecritFeuille(st, reglesOuvre().map(x => x.texte).join("\n"));
 }
 function devoile(e) {                 // ouvre tout ce qui cache e : les <details>, les éléments cachés, les sous-menus qui le contiennent
   let n = 0;

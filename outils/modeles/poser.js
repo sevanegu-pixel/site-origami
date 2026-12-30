@@ -31,7 +31,7 @@ window.MODELE = (() => {
     rendu();
     return k;
   }
-  function fond(c) { P.el.body = P.el.body || { d: {}, m: {}, c: {} }; Object.assign(P.el.body.c, c); rendu(); }
+  function fond(c) { porteeRegleCommun(x => Object.assign(x, c)); rendu(); }      // le même pour toutes les pages (portee.js) : le changer une fois change tout le site
   function creePage(f, nom) {
     if (f !== "index.html") Object.assign(ficheDe(`${version}/${f}`, true), { cree: "vide", nom });
     else if (nom) nommePage(f, nom);
@@ -46,11 +46,11 @@ window.MODELE = (() => {
     fixePlan(R.pages.map(p => ({ f: p.f })).concat(R.horsMenu ? R.horsMenu.map(f => ({ f, hors: 1 })) : []));
     for (const [i, p] of R.pages.concat(R.autres || []).entries()) {
       page_(p.f); await pret();
-      if (R.fond) fond(R.fond(col));
+      if (!i && R.fond) fond(R.fond(col));
       derniere = null;
       if (!i) { if (R.entete) section(R.entete(col)); if (R.pied) section(R.pied(col)); }
       p.sections(col).forEach(s => section(s));
-      rendu(); valide(); range();
+      rendu(); recadreAnciennes(); valide(); range();      // la boîte d'une ligne à la taille de son dessin, comme l'éditeur la remettrait en ouvrant la page (lignes.js) : un site neuf n'a rien à enregistrer
     }
     page_("index.html"); await pret();
     const r = {}; Object.keys(store.pages).filter(k => k.startsWith(version + "/")).sort().forEach(k => { r[k] = store.pages[k]; });
