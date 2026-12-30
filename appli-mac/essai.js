@@ -2008,6 +2008,28 @@ range();
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
 }
+// 93. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+{
+  choisit(null); const P93 = JSON.stringify(P), n93 = pile.length, photo93 = choisirPhoto, conf93 = window.confirm;
+  try {
+    const photos93 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos93, photos93.map(() => null)) : suite(photos93[0], null);
+    window.confirm = () => true;      // « cette page a déjà un en-tête commun : en ajouter un deuxième ? »
+    const ids93 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos93.length || !MODELES[id].photos));
+    verifie(ids93.length >= (photos93.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids93.length + ")");
+    const fautes93 = [];
+    for (const id of ids93) {
+      const s0 = P.sec.length, a0 = P.aj.length, n = pile.length; NOUVEAUX["mod:" + id]();
+      const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
+      if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
+      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes93.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
+      choisit(null); while (pile.length > n) recule(pile, avenir);
+      if (P.sec.length !== s0 || P.aj.length !== a0) fautes93.push(id + " : pas annulé");
+    }
+    verifie(!fautes93.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes93.join(" | ") + ")");
+  } finally { choisirPhoto = photo93; window.confirm = conf93; choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P93, "modèles de sections : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

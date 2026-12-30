@@ -20,6 +20,9 @@ const BT_PLEIN = () => ({ bg: LAVANDE, color: NUIT, gras: "600" });
 const BT_BLANC = () => ({ bg: BLANC, color: NUIT, gras: "600", rayon: 40 });
 const BT_CONTOUR = (c) => ({ color: c || BLANC, gras: "600", rayon: 40, bd: { e: 2, c: c || BLANC } });
 const BT_LIEN = () => ({ color: LAVANDE, gras: "600", deco: "underline" });
+/* La largeur à peu près d'un menu posé en ligne (px : la largeur moyenne d'une lettre) : un en-tête se fait plus haut, ou passe au bouton ☰,
+   quand le site a beaucoup de pages. */
+const largeurMenu = (items, px, gap) => items.reduce((t, x) => t + String(x.l || "").length * px, 0) + gap * Math.max(0, items.length - 1);
 const COURT = "Quelques lignes pour présenter l'idée. Double-clic sur ce texte pour l'écrire.";
 
 ajouteModeles("Sections", [
@@ -228,20 +231,24 @@ ajouteModeles("Sections", [
   } },
 
   /* ---------- en-têtes, contact, pieds de page ---------- */
-  { id: "sec-entete-centre", nom: "En-tête centré", mots: "header menu logo centré haut", mini: ps([[25, 3, 24, 5], [5, 11, 64, 1, "opacity:.5"], [17, 15, 8, 2], [29, 15, 8, 2], [41, 15, 8, 2], [53, 15, 8, 2]]), fait: () => ({ sorte: "section",
-    h: 150, hm: 70, alias: "En-tête", partout: true, place: "haut",
+  { id: "sec-entete-centre", nom: "En-tête centré", mots: "header menu logo centré haut", mini: ps([[25, 3, 24, 5], [5, 11, 64, 1, "opacity:.5"], [17, 15, 8, 2], [29, 15, 8, 2], [41, 15, 8, 2], [53, 15, 8, 2]]), fait: () => {
+    const items = menuDuSite(), lignes = Math.max(1, Math.ceil(largeurMenu(items, 12, 34) / 1000));      // en majuscules espacées, 15 px : environ 12 px par lettre
+    return { sorte: "section", h: 150 + 30 * (lignes - 1), hm: 70, alias: "En-tête", partout: true, place: "haut",
     objets: [
       mdTexte("Nom du site", secC(-300, 30, 600), secG(18, -15, 230, { accy: "m", lh: 1.4 }), "t2", { align: "center" }, "Nom du site"),
       mdLigne(secC(-520, 92, 1040, { h: 20 }), secC(-165, 60, 330, { h: 2 }), { couleur: "#9781ff44", ep: 1 }, "Trait"),
-      ["menu", { items: menuDuSite(), sens: "h", gap: 34, trait: true, burger: "m", al: "c" }, secC(-400, 112, 800, { fs: 15, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { maj: "uppercase", ls: 2 }, null],
-    ] }) },
-  { id: "sec-entete-bouton", nom: "En-tête avec bouton", mots: "header menu logo bouton réserver haut", mini: ps([[4, 6, 14, 4], [30, 7, 7, 2], [39, 7, 7, 2], [48, 7, 7, 2], [58, 5, 13, 6, "border-radius:3px"], [0, 15, 74, 1, "opacity:.5"]]), fait: () => ({ sorte: "section",
-    h: 90, hm: 70, alias: "En-tête", partout: true, place: "haut",
+      ["menu", { items, sens: "h", gap: 34, trait: true, burger: "m", al: "c" }, secC(-520, 112, 1040, { fs: 15, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { maj: "uppercase", ls: 2 }, null],
+    ] };
+  } },
+  { id: "sec-entete-bouton", nom: "En-tête avec bouton", mots: "header menu logo bouton réserver haut", mini: ps([[4, 6, 14, 4], [30, 7, 7, 2], [39, 7, 7, 2], [48, 7, 7, 2], [58, 5, 13, 6, "border-radius:3px"], [0, 15, 74, 1, "opacity:.5"]]), fait: () => {
+    const items = menuDuSite(), long = largeurMenu(items, 9, 26) > 640;      // trop de pages pour une ligne : le bouton ☰ aussi sur ordinateur
+    return { sorte: "section", h: 90, hm: 70, alias: "En-tête", partout: true, place: "haut",
     objets: [
       mdTexte("Nom du site", secG(40, -19, 300, { accy: "m", lh: 1.4 }), secG(18, -15, 200, { accy: "m", lh: 1.4 }), "t3", {}, "Nom du site"),
-      ["menu", { items: menuDuSite(), sens: "h", gap: 26, burger: "m", al: "d" }, secD(250, -17, 560, { accy: "m", fs: 16, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), {}, null],
+      ["menu", { items, sens: "h", gap: 26, burger: long ? "toujours" : "m", al: "d" }, long ? secD(240, -24, 56, { accy: "m", fs: 17, lh: 1.3 }) : secD(240, -17, 680, { accy: "m", fs: 16, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), {}, null],
       mdBouton("Réserver", secD(40, -23, 170, { accy: "m", h: 46 }), secD(80, -20, 110, { accy: "m", h: 40, fs: 14 }), Object.assign(BT_PLEIN(), { rayon: 40 })),
-    ] }) },
+    ] };
+  } },
   { id: "sec-contact-centre", nom: "Contact centré", mots: "contact écrire e-mail adresse réseaux grand lien", mini: ps([[22, 3, 30, 6], [17, 12, 40, 3, "opacity:.85"], [24, 18, 26, 2, "opacity:.6"], [26, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [35, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [44, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"]]), fait: () => {
     const mail = mailDuSite() || "bonjour@exemple.com";
     return { sorte: "section", h: 480, hm: 430, alias: "Contact centré",
@@ -254,18 +261,19 @@ ajouteModeles("Sections", [
       ] };
   } },
   { id: "sec-pied-colonnes", nom: "Pied de page en colonnes", mots: "footer bas colonnes liens contact réseaux mentions", mini: ps([[0, 0, 74, 30, "opacity:.12"], [5, 5, 16, 4], [5, 12, 18, 2, "opacity:.6"], [30, 5, 10, 2, "opacity:.8"], [30, 9, 12, 2, "opacity:.5"], [30, 13, 10, 2, "opacity:.5"], [52, 5, 12, 2, "opacity:.8"], [52, 10, 4, 4, "border-radius:50%"], [58, 10, 4, 4, "border-radius:50%"], [5, 22, 64, 1, "opacity:.5"], [5, 25, 24, 2, "opacity:.5"]]), fait: () => {
-    const mail = mailDuSite() || "bonjour@exemple.com", items = reseauxDuSite();
-    return { sorte: "section", h: 340, hm: 700, alias: "Pied de page", partout: true, place: "bas", c: { bg: "#9781ff14" },
+    const mail = mailDuSite() || "bonjour@exemple.com", items = reseauxDuSite(), liens = menuDuSite().map(x => ({ l: x.l, href: x.href }));
+    const hm_ = liens.length * 44, dd = Math.max(0, 95 + hm_ + 24 - 262), dm = Math.max(0, hm_ - 150);      // un long plan du site pousse le bas du pied de page (44 px par lien : certains gabarits espacent leurs menus)
+    return { sorte: "section", h: 340 + dd, hm: 700 + dm, alias: "Pied de page", partout: true, place: "bas", c: { bg: "#9781ff14" },
       objets: [
         mdTexte("Nom du site", secC(-520, 60, 360), secC(-165, 50, 330), "t3", {}, "Nom du site"),
         mdTexte("Une phrase pour dire qui vous êtes, en une ligne ou deux.", secC(-520, 105, 320), secC(-165, 95, 330), "t5", {}, "Phrase"),
         mdSurtitre("Plan du site", secC(-100, 62, 220), secC(-165, 190, 330)),
-        ["menu", { items: menuDuSite().map(x => ({ l: x.l, href: x.href })), sens: "v", gapv: 8, al: "g" }, secC(-100, 95, 220, { fs: 16, lh: 1.5 }), secC(-165, 222, 330, { fs: 16, lh: 1.5 }), {}, null],
-        mdSurtitre("Nous écrire", secC(240, 62, 280), secC(-165, 400, 330)),
-        mdTexte(`<a href="mailto:${esc(mail)}">${esc(mail)}</a><br>Rue et numéro<br>Code postal Ville`, secC(240, 95, 280), secC(-165, 432, 330), "t5", {}, "Contact"),
-        ["reseaux", { items, taille: 38, gap: 10, fond: LAVANDE, couleur: NUIT }, secC(240, 205, 280), secC(-165, 540, 330), {}, null],
-        mdLigne(secC(-520, 262, 1040, { h: 20 }), secC(-165, 610, 330, { h: 20 }), { couleur: "#9781ff44", ep: 1 }, "Trait"),
-        mdTexte("© " + new Date().getFullYear() + " Nom du site · Mentions légales", secC(-520, 290, 700, { fs: 13 }), secC(-165, 640, 330, { fs: 12 }), "t5", { op: 0.7 }, "Mention"),
+        ["menu", { items: liens, sens: "v", gapv: 8, al: "g" }, secC(-100, 95, 220, { fs: 16, lh: 1.5 }), secC(-165, 222, 330, { fs: 16, lh: 1.5 }), {}, null],
+        mdSurtitre("Nous écrire", secC(240, 62, 280), secC(-165, 400 + dm, 330)),
+        mdTexte(`<a href="mailto:${esc(mail)}">${esc(mail)}</a><br>Rue et numéro<br>Code postal Ville`, secC(240, 95, 280), secC(-165, 432 + dm, 330), "t5", {}, "Contact"),
+        ["reseaux", { items, taille: 38, gap: 10, fond: LAVANDE, couleur: NUIT }, secC(240, 205, 280), secC(-165, 540 + dm, 330), {}, null],
+        mdLigne(secC(-520, 262 + dd, 1040, { h: 20 }), secC(-165, 610 + dm, 330, { h: 20 }), { couleur: "#9781ff44", ep: 1 }, "Trait"),
+        mdTexte("© " + new Date().getFullYear() + " Nom du site · Mentions légales", secC(-520, 290 + dd, 700, { fs: 13 }), secC(-165, 640 + dm, 330, { fs: 12 }), "t5", { op: 0.7 }, "Mention"),
       ] };
   } },
 ]);
