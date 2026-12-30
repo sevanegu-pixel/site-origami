@@ -17,6 +17,7 @@ const cibleAncienne = v => { if (/^https?:/i.test(v)) return v; v = String(v).re
 const anciennesFabrique = () => Object.entries(fabriqueSite().anciennes || {}).map(([de, vers]) => ({ de, vers: cibleAncienne(vers) }));
 const anciennesSite = () => reglagesSite().anciennes || anciennesFabrique();
 const mailSite = () => reglagesSite().mail || fabriqueSite().mail || "";
+const envoiSite = () => reglagesSite().envoi || fabriqueSite().envoi || "";      // l'adresse du script Google qui fait arriver les formulaires par mail (envoi-formulaires.js)
 function regleSite(fn) {              // change les réglages du site ; rend faux si on ne peut pas y toucher
   if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour toucher aux réglages du site."); return false; }
   const s = copie(reglagesSite()), l = x => JSON.stringify(x || []);
@@ -41,7 +42,7 @@ function poseMail() {                 // le gabarit écrit son adresse à lui da
   const neuf = mailSite(); let S = doc.querySelector("script[data-formulaires]");
   const vieux = [...new Set([fabriqueSite().mail, S && S.getAttribute("data-mail"), doc.__mepMail])].filter(a => a && a !== neuf);
   if (!S && neuf) { S = doc.createElement("script"); S.type = "text/plain"; S.setAttribute("data-formulaires", ""); doc.head.appendChild(S); }      // un formulaire sans adresse à lui la lit ici (vivant.js)
-  if (S) S.setAttribute("data-mail", neuf);
+  if (S) { S.setAttribute("data-mail", neuf); if (envoiSite()) S.setAttribute("data-envoi", envoiSite()); else S.removeAttribute("data-envoi"); }
   doc.__mepMail = neuf;
   if (!neuf || !vieux.length) return;
   const re = vieux.map(motifMail), la = t => vieux.some(a => t.includes(a)), f = t => la(t) ? re.reduce((x, m) => x.replace(m, (tout, avant) => avant + neuf), t) : t;
@@ -232,6 +233,132 @@ const ReglagesSite = (() => {
   const ic = () => vif || reglagesSite().icone || { s: "" };
   const nomLangue = c => (LANGUES.find(x => x[0] === c) || LANGUES.find(x => x[0] === String(c).split("-")[0]) || [0, c])[1];
 
+  /* ---------- l'envoi direct des formulaires (envoi-formulaires.js) : le guide qui fait installer le script Google, ce que le script répond ---------- */
+  let guide = 0, guideMaj = false, copieFaite = false, collee = "", repScript = null, repEssai = null;      // guide : l'étape montrée (0 : fermé) ; guideMaj : on met à jour un script déjà en place ; collee : l'adresse collée, pas encore gardée ; repScript, repEssai : les dernières réponses du script
+  const sitesConnus = () => {         // les adresses du site publié : le script y lit la liste des adresses qui peuvent recevoir les messages
+    const F = fabriqueSite(), s = reglagesSite();
+    return [...new Set([F.adresse, s.adresse, F.provisoire].concat((F.domaines || []).map(d => "https://" + d))
+      .map(u => String(u || "").trim().replace(/\/+$/, "").replace(/^http:\/\//i, "https://")).filter(u => ADRESSE.test(u)))];
+  };
+  const codeActuel = () => EnvoiFormulaires.code(sitesConnus(), nomMontre() || nomIci());
+  const etatBon = () => !!repScript && /^(ok|ancien|sites)$/.test(repScript.etat);      // le script répond : les formulaires peuvent s'en servir
+  async function copieTexte(t) {      // dans l'appli Mac, la fenêtre est un document à part : c'est le sien qui copie
+    const d = R ? R.ownerDocument : document, w = d.defaultView || window;
+    try { await w.navigator.clipboard.writeText(t); return true; } catch (e) {}
+    const a = d.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;top:0;left:0;width:2px;height:2px;opacity:0";
+    d.body.appendChild(a); a.select(); let ok = false; try { ok = d.execCommand("copy"); } catch (e) {} a.remove(); return ok;
+  }
+  const champColle = () => { const i = R && R.querySelector('[data-c="envoi-colle"]'); if (i) collee = i.value.trim(); return collee; };
+  async function verifieEnvoi(u) {
+    u = String(u || "").trim(); if (repScript && repScript.etat === "attente") return;
+    if (!EnvoiFormulaires.FORME.test(u)) { repScript = { etat: "forme", u }; repeint(); return; }
+    repScript = { etat: "attente", u }; repEssai = null; repeint();
+    const r = Object.assign(await EnvoiFormulaires.verifie(u, sitesConnus()), { u });
+    repScript = r;
+    if (etatBon() && envoiSite() !== u && regleSite(s => { s.envoi = u; })) poseMail();      // il répond : les formulaires de la page s'en servent dès maintenant
+    repeint();
+  }
+  async function essaieEnvoi() {
+    const u = envoiSite(); if (!u || (repEssai && repEssai.etat === "attente")) return;
+    repEssai = { etat: "attente" }; repeint();
+    repEssai = Object.assign(await EnvoiFormulaires.essai(u, mailSite()), { a: mailSite() }); repeint();
+  }
+  const auContact = () => { if (rub === "contact" && envoiSite() && !repScript && navigator.onLine !== false) verifieEnvoi(envoiSite()); };      // une fois par séance : le script répond-il, est-il à jour ?
+  function ouvreGuide(maj) { guide = 1; guideMaj = !!maj; copieFaite = false; repEssai = null; if (!maj) { collee = ""; repScript = null; } repeint(); }
+  const versGoogle = (l, t) => `<p class="rgs-va"><a href="${l}" target="_blank" rel="noopener">${t} ↗</a></p>`;
+  function etatEnvoi() {
+    const v = repScript; if (!v) return "";
+    const maj = `<button class="lien" data-a="envoi-maj">mettre le script à jour</button>`, ou = (v.manque || []).map(x => esc(hote(x))).join(", ");
+    const t = {
+      attente: ["", "Vérification…"],
+      ok: ["ok", "Le script répond : les formulaires du site envoient leurs messages par mail."],
+      garde: ["", "Adresse gardée sans vérification : « Vérifier » une fois en ligne."],
+      forme: ["mal", "Ce n'est pas l'adresse d'un script Google : elle commence par https://script.google.com et finit par /exec."],
+      hors: ["mal", "Pas de connexion à internet : la vérification se fera une fois en ligne."],
+      lent: ["mal", "Google met trop de temps à répondre : réessayer dans un moment."],
+      muet: ["mal", "Google ne répond pas comme prévu. Dans « Déployer » › « Gérer les déploiements », vérifier que « Qui a accès » est sur « Tout le monde » (pas le choix qui demande un compte Google), et que l'adresse collée est bien l'« URL de l'application Web » (elle finit par /exec)."],
+      autre: ["mal", "Cette adresse répond, mais ce n'est pas le script des formulaires : vérifier que le code copié depuis l'appli est bien celui du projet."],
+      ancien: ["mal", `Le script répond, mais c'est une version plus ancienne : ${maj}.`],
+      sites: ["mal", `Le script répond, mais il ne connaît pas encore ${ou} : en attendant, les messages arrivent tous dans la boîte du compte Google. Pour qu'il la connaisse, ${maj}.`],
+    }[v.etat] || ["mal", "Réponse inattendue du script."];
+    return `<p class="rgs-etat ${t[0]}">${t[1]}</p>`;
+  }
+  function etatEssai() {
+    const e = repEssai; if (!e) return "";
+    const a = e.a ? esc(e.a) : "";
+    const t = e.etat === "attente" ? ["", "Envoi du mail d'essai…"]
+      : e.etat === "ok" ? ["ok", e.vers === "demandee" && a ? `Mail d'essai parti à ${a}. Il arrive en général en moins d'une minute : regarder aussi dans les indésirables.`
+        : `Mail d'essai parti, dans la boîte du compte Google qui a installé le script${a ? ` : ${a} n'est pas encore sur le site publié, elle recevra les messages une fois le site publié` : ""}.`]
+      : e.etat === "trop" ? ["mal", "Le script a reçu trop de messages cette heure-ci : réessayer plus tard."]
+      : ["mal", "Le mail d'essai n'est pas parti : le script n'a pas répondu. « Vérifier », puis réessayer."];
+    return `<p class="rgs-etat ${t[0]}">${t[1]}</p>`;
+  }
+  const boutonEssai = () => `<div class="fil"><button data-a="envoi-essai"${repEssai && repEssai.etat === "attente" ? " disabled" : ""}>Envoyer un mail d'essai</button></div>${etatEssai()}`;
+  const envoiAbsent = () => `${mot("Pour l'instant, un formulaire du site ouvre la messagerie du visiteur avec le message déjà écrit : il lui reste à l'envoyer, et rien ne part s'il n'en a pas de réglée. Avec l'envoi direct, le message part dès qu'on clique sur « Envoyer », et il arrive par mail.")}
+    <div class="fil"><button class="fort" data-a="envoi-guide">Mettre en place l'envoi direct…</button></div>
+    ${mot("Il faut un compte Google, gratuit. Cinq étapes guidées, une seule fois, environ cinq minutes.")}`;
+  function envoiEnPlace() {
+    const s = reglagesSite(), F = fabriqueSite();
+    return `${rang("Adresse du script", texte("envoi", s.envoi, F.envoi || "https://script.google.com/macros/s/…/exec", ' autocomplete="off" spellcheck="false"'))}
+      ${etatEnvoi()}
+      <div class="fil"><button data-a="envoi-verifie"${repScript && repScript.etat === "attente" ? " disabled" : ""}>Vérifier</button><button data-a="envoi-essai"${repEssai && repEssai.etat === "attente" ? " disabled" : ""}>Envoyer un mail d'essai</button><button data-a="envoi-maj">Mettre le script à jour…</button></div>
+      ${etatEssai()}
+      ${mot("Le message part dès qu'on clique sur « Envoyer », et il arrive par mail : à l'adresse ci-dessus, ou à celle donnée à un formulaire, quand le site publié la montre ; sinon dans la boîte du compte Google qui a installé le script. Adresse du script effacée : les formulaires ouvrent de nouveau la messagerie du visiteur.")}`;
+  }
+  const ETAPES = [
+    ["Ce qu'il faut", () => { const a = mailSite(); return `<p>Le site n'a pas de serveur : il ne peut pas envoyer de mail lui-même. Un petit programme gratuit, un « script Google », le fait à sa place, depuis ton compte Google. Tu le crées une fois, en collant le code que l'appli prépare ; ensuite, tout se fait tout seul.</p>
+      <ul><li>Il faut un compte Google : une adresse Gmail, ou un compte Google ouvert avec une autre adresse.</li>
+      <li>Les messages arrivent ${a ? `à ${esc(a)} (l'adresse ci-dessus)` : "à l'adresse de contact du site"}, ou à celle donnée à un formulaire, dès que le site publié la montre ; sinon dans la boîte du compte Google.</li>
+      <li>C'est gratuit, et rien n'est gardé ailleurs que dans les mails. Avec un compte gratuit, Google permet environ 100 mails par jour.</li>
+      <li>Google demandera ton accord pour que le script envoie des mails : c'est normal, il est à toi.</li></ul>
+      ${sitesConnus().length ? "" : `<p class="rgs-souci">Le site n'a pas encore d'adresse (rubrique « Le site ») : en attendant, tous les messages arriveront dans la boîte du compte Google. Une fois l'adresse donnée, « Mettre le script à jour » la lui apprendra.</p>`}`; }],
+    ["Copier le code", () => etapeCopie()],
+    ["Créer le script", () => `${versGoogle("https://script.google.com/home", "Ouvrir Google Apps Script")}
+      <ol><li>Connecte-toi avec le compte Google qui recevra les messages.</li>
+      <li>Clique sur « Nouveau projet ».</li>
+      <li>En haut à gauche, clique sur « Projet sans titre » et appelle-le « Formulaires du site ».</li>
+      <li>Dans le code déjà écrit, sélectionne tout (⌘A) et colle le code copié à la place (⌘V).</li>
+      <li>Enregistre : ⌘S, ou l'icône de disquette.</li></ol>`],
+    ["Le mettre en ligne", () => `<ol><li>En haut à droite, clique sur « Déployer », puis sur « Nouveau déploiement ».</li>
+      <li>À côté de « Sélectionner le type », clique sur la roue dentée (« Activer les types de déploiement ») et choisis « Application Web ».</li>
+      <li>« Exécuter en tant que » : <b>Moi</b>. « Qui a accès » : <b>Tout le monde</b>, le choix qui ne demande aucun compte. Celui qui demande un compte Google ne convient pas : les visiteurs du site ne pourraient rien envoyer.</li>
+      <li>Clique sur « Déployer ». Google demande ton accord : « Autoriser l'accès », puis choisis ton compte.</li>
+      <li>Si Google prévient qu'il n'a pas validé cette application : c'est normal, c'est ton propre script. Clique sur « Paramètres avancés », puis sur « Accéder à Formulaires du site », puis sur « Autoriser » (coche les cases s'il y en a).</li>
+      <li>Copie l'« URL de l'application Web » : elle commence par https://script.google.com et finit par /exec.</li></ol>`],
+    ["Coller son adresse", () => `${rang("Adresse du script", `<input type="text" data-c="envoi-colle" value="${esc(collee || envoiSite())}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">`)}
+      <div class="fil"><button class="fort" data-a="envoi-verifie"${repScript && repScript.etat === "attente" ? " disabled" : ""}>Vérifier</button>${repScript && /^(hors|lent)$/.test(repScript.etat) && EnvoiFormulaires.FORME.test(repScript.u || "") ? `<button data-a="envoi-garde">La garder sans vérifier</button>` : ""}</div>
+      ${etatEnvoi()}
+      ${envoiSite() && etatBon() ? boutonEssai() : ""}
+      ${repScript && repScript.etat === "ok" ? mot("C'est en place. Le site publié s'en servira dès sa prochaine publication.") : ""}`],
+  ];
+  const ETAPES_MAJ = [
+    ["Copier le code", () => etapeCopie(true)],
+    ["Le coller chez Google", () => `${versGoogle("https://script.google.com/home", "Ouvrir Google Apps Script")}
+      <ol><li>Ouvre le projet « Formulaires du site », avec le compte Google qui l'a créé.</li>
+      <li>Dans son code, sélectionne tout (⌘A) et colle le nouveau code à la place (⌘V).</li>
+      <li>Enregistre : ⌘S, ou l'icône de disquette.</li></ol>`],
+    ["Nouvelle version", () => `<ol><li>En haut à droite, clique sur « Déployer », puis sur « Gérer les déploiements ».</li>
+      <li>Clique sur le crayon (« Modifier »).</li>
+      <li>Dans « Version », choisis « Nouvelle version », puis clique sur « Déployer ».</li>
+      <li>Si Google redemande ton accord, fais comme la première fois.</li></ol>
+      ${mot("L'adresse du script ne change pas : rien à recoller dans l'appli.")}`],
+    ["Vérifier", () => `<div class="fil"><button class="fort" data-a="envoi-verifie"${repScript && repScript.etat === "attente" ? " disabled" : ""}>Vérifier</button></div>${etatEnvoi()}${etatBon() ? boutonEssai() : ""}`],
+  ];
+  function etapeCopie(maj) {
+    const l = sitesConnus();
+    return `<p>${maj ? "Le code du script a changé, ou le site a une nouvelle adresse : l'appli a préparé le nouveau code" : "L'appli a préparé le code du script"}${l.length ? `, avec l'adresse du site (${l.map(x => esc(hote(x))).join(", ")})` : ""}.</p>
+      <div class="fil"><button class="fort" data-a="envoi-copie">Copier le code</button>${copieFaite ? `<span class="rgs-copie">Copié</span>` : ""}</div>
+      <details class="rgs-code"><summary>Voir le code</summary><textarea readonly rows="9" spellcheck="false">${esc(codeActuel())}</textarea></details>
+      ${mot("Si « Copier le code » ne marche pas : ouvrir « Voir le code », cliquer dans le texte, tout sélectionner (⌘A) et copier (⌘C).")}`;
+  }
+  function guideEnvoi() {
+    const E = guideMaj ? ETAPES_MAJ : ETAPES, n = Math.max(1, Math.min(E.length, guide)), fini = n === E.length && repScript && repScript.etat === "ok";
+    return `<div class="rgs-guide"><p class="rgs-guide-t">${guideMaj ? "Mettre le script à jour" : "Mettre en place l'envoi direct"} · étape ${n} sur ${E.length}</p>
+      <ol class="rgs-etapes">${E.map((x, i) => `<li><button data-a="envoi-etape" data-n="${i + 1}"${i + 1 === n ? ' class="on"' : i + 1 < n ? ' class="fait"' : ""}>${i + 1}. ${x[0]}</button></li>`).join("")}</ol>
+      <div class="rgs-etape">${E[n - 1][1]()}</div>
+      <div class="fil rgs-pas">${n > 1 ? `<button data-a="envoi-avant">Précédent</button>` : ""}<button data-a="envoi-ferme"${fini ? ' class="fort"' : ""}>${fini ? "Terminer" : "Fermer le guide"}</button>${n < E.length ? `<button class="fort" data-a="envoi-apres">Suivant</button>` : ""}</div></div>`;
+  }
+
   const CORPS = {
     site() {
       const s = reglagesSite(), g = gabarit("index.html"), F = fabriqueSite();
@@ -289,7 +416,9 @@ const ReglagesSite = (() => {
       return `<h3>Contact</h3>
         ${rang("Adresse e-mail", texte("mail", s.mail, F.mail || "contact@mon-site.ch", ' inputmode="email" autocomplete="off" spellcheck="false"'))}
         ${mot("Elle reçoit les messages des formulaires du site. Quand elle change, elle remplace l'ancienne partout où elle est écrite : textes, liens, boutons, sur toutes les pages.")}
-        ${s.mail && F.mail ? `<div class="fil"><button data-a="mail-gabarit">Revenir à ${esc(F.mail)}</button></div>` : ""}`;
+        ${s.mail && F.mail ? `<div class="fil"><button data-a="mail-gabarit">Revenir à ${esc(F.mail)}</button></div>` : ""}
+        <h4>Recevoir les messages par mail</h4>
+        ${guide ? guideEnvoi() : envoiSite() ? envoiEnPlace() : envoiAbsent()}`;
     },
     anciennes() {
       const l = pagesSite(), F = anciennesFabrique(), noms = new Set(l.map(x => x[0]));
@@ -407,6 +536,12 @@ const ReglagesSite = (() => {
     image: choisitImage, police: choisitPolice, ital: () => regleIcone(i => { i.ital = !i.ital; }), centre: () => regleIcone(i => { delete i.x; delete i.y; }),
     partage: () => choisirPhoto(src => { regleSite(s => { s.image = src; }); repeint(); }), "sans-partage": () => { regleSite(s => { delete s.image; }); repeint(); }, "sans-desc": () => { regleAccueil("desc", ""); repeint(); },
     "mail-gabarit": () => { souci.mail = ""; changeMail(""); repeint(); },
+    "envoi-guide": () => ouvreGuide(false), "envoi-maj": () => ouvreGuide(true), "envoi-ferme": () => { guide = 0; repeint(); },
+    "envoi-etape": b => { champColle(); guide = +b.dataset.n || 1; repeint(); }, "envoi-apres": () => { champColle(); guide++; repeint(); }, "envoi-avant": () => { champColle(); guide--; repeint(); },
+    "envoi-copie": async () => { copieFaite = await copieTexte(codeActuel()); if (!copieFaite) dit("Le code n'a pas pu être copié : l'ouvrir dans « Voir le code » et le copier à la main.", 7000); repeint(); },
+    "envoi-verifie": () => verifieEnvoi(guide && !guideMaj ? champColle() : envoiSite()),
+    "envoi-garde": () => { const u = repScript && repScript.u; if (u && EnvoiFormulaires.FORME.test(u) && regleSite(s => { s.envoi = u; })) { poseMail(); repScript = { etat: "garde", u }; } repeint(); },
+    "envoi-essai": () => essaieEnvoi(),
     plus: () => { lignes.push({ de: "", vers: "" }); repeint(); const c = [...corps().querySelectorAll("[data-de]")].pop(); if (c) c.focus(); },
     ote: b => { lignes.splice(+b.closest("[data-i]").dataset.i, 1); libre = -1; gardeLignes(); }, origine: () => { lignes = []; regleSite(s => { delete s.anciennes; }); repeint(); },
     relier: () => relier(false), envoyer: () => synchro.passe({ insiste: true }), finder: () => window.ATELIER_DISQUE.montre(""), voir: () => fabrique.voir(), exporter: () => fabrique.exporter(),
@@ -418,6 +553,13 @@ const ReglagesSite = (() => {
     else if (c === "accueil.titre") regleAccueil("titre", net);
     else if (c === "langue") S(c, v);
     else if (c === "adresse") return forme(c, net && (/^https?:\/\//i.test(net) ? net : "https://" + net).replace(/\/+$/, ""), ADRESSE, "Une adresse de site commence par https:// et n'a ni espace ni accent.");
+    else if (c === "envoi") {         // l'adresse du script, une fois en place : changée, elle se vérifie ; effacée, les formulaires ouvrent de nouveau la messagerie du visiteur
+      if (!fini) return;
+      souci.envoi = !net || EnvoiFormulaires.FORME.test(net) ? "" : "Ce n'est pas l'adresse d'un script Google : elle commence par https://script.google.com et finit par /exec.";
+      if (!souci.envoi && net !== envoiSite() && regleSite(s => { s.envoi = net; })) { poseMail(); repScript = null; repEssai = null; if (net) verifieEnvoi(net); }
+      return tantot();
+    }
+    else if (c === "envoi-colle") { collee = net; if (fini && repScript && repScript.u !== net) { repScript = null; tantot(); } return; }
     else if (c === "verif") return forme(c, (/content\s*=\s*["']?([\w-]+)/i.exec(net) || [0, net.replace(/^google-site-verification\s*[=:]\s*/i, "")])[1], VERIF, "Ce n'est pas un code de vérification de Google.");
     else if (c === "mail") { if (!fini) return; souci.mail = !net || COURRIEL.test(net) ? "" : "Ce n'est pas une adresse e-mail."; if (!souci.mail) changeMail(net); return tantot(); }
     else if (c === "icone.l" || c === "icone.gras") { essaie(i => { i[c.slice(6)] = v; }); garde(); }
@@ -431,7 +573,7 @@ const ReglagesSite = (() => {
     r.addEventListener("click", ev => {
       const b = ev.target.closest("button,[data-teinte]"); if (!b || !r.contains(b) || b.disabled) return;
       const d = b.dataset;
-      if (d.rub) { garde(); rub = d.rub; souci = {}; repeint(); }
+      if (d.rub) { garde(); rub = d.rub; souci = {}; repeint(); auContact(); }
       else if (d.teinte) teinte(d.pour, d.teinte, true);
       else if (d.coulSans) teinte(d.coulSans, "", true);
       else if (d.sorte != null) sorte(d.sorte);
@@ -495,7 +637,7 @@ const ReglagesSite = (() => {
         garde(); R = null; appui = false; clearInterval(horloge); Polices.quitte(FONTE);
       }, { once: true });
     }
-    repeint();
+    repeint(); auContact();
     await Promise.all([lisGabarit("index.html"), lisGabarit(autrePage())]);
     if (R === r) repeint();
   }
