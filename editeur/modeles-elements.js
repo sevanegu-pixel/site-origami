@@ -23,8 +23,8 @@
   const nomSite = () => "Nom du site";
   const enTete = (alias, h, hm, objets, c) => () => ({ sorte: "section", h, hm, alias, partout: true, place: "haut", c, objets: objets() });
   const piedPage = (alias, h, hm, objets, c) => () => ({ sorte: "section", h, hm, alias, partout: true, place: "bas", c, objets: objets() });
-  const menuDe = d => Object.assign({ items: liensModele(), sens: "h", gap: 28, burger: "m" }, d);
-  const liensPied = () => liensModele().map(x => ({ l: x.l, href: x.href }));      // dans un pied de page, les liens sans leurs sous-menus, qui s'ouvriraient hors de la page      // liensModele (modeles-menus.js) : les pages du site, complétées d'exemples sur un site d'une page
+  const menuDe = d => Object.assign({ items: liensModele(), sens: "h", gap: 28, burger: "m" }, d);      // liensModele (modeles-menus.js) : les pages du site, complétées d'exemples sur un site d'une page
+  const liensPied = () => liensModele().map(x => ({ l: x.l, href: x.href }));      // dans un pied de page, les liens sans leurs sous-menus, qui s'ouvriraient hors de la page
   const burgerTel = () => secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 });      // au téléphone, le menu devient un bouton ☰ à droite
   const nomTel = () => secG(18, -15, 230, { accy: "m", lh: 1.4 });
   const pastilles = (taille, plus) => Object.assign({ items: reseauxDuSite(), taille, gap: 10, fond: LAVANDE, couleur: NUIT }, plus);
@@ -69,17 +69,18 @@
         ["menu", menuDe({ trait: true, gap: 34 }), secG(40, 160, 900, { fs: 15, lh: 1.3 }), secD(12, 20, 56, { fs: 17, lh: 1.3 }), { maj: "uppercase", ls: 2 }, null],
       ]) },
     { id: "pied-complet", nom: "Pied de page complet", mots: "footer colonnes menu contact réseaux mentions plan du site", mini: ps([[4, 4, 16, 4], [4, 11, 18, 2, "opacity:.6"], [30, 4, 10, 2], [30, 8, 10, 2], [30, 12, 10, 2], [52, 4, 16, 2], [52, 10, 4, 4, "border-radius:50%"], [58, 10, 4, 4, "border-radius:50%"], [0, 22, 74, 1, "opacity:.4"], [4, 25, 22, 2, "opacity:.6"]]),
-      fait: () => { const mail = mailDuSite() || "contact@exemple.ch", n = reseauxDuSite().length;
-        return { sorte: "section", h: 380, hm: 640, alias: "Pied de page", partout: true, place: "bas", c: { bg: "#00000033" }, objets: [
+      fait: () => { const mail = mailDuSite() || "contact@exemple.ch", n = reseauxDuSite().length, liens = liensPied();
+        const bas = Math.max(0, liens.length * 40 - 172), basM = Math.max(0, liens.length * 40 - 180);      // un long plan du site repousse le trait et les mentions (ordinateur), le contact (téléphone)
+        return { sorte: "section", h: 380 + bas, hm: 640 + basM, alias: "Pied de page", partout: true, place: "bas", c: { bg: "#00000033" }, objets: [
           ["texte", { html: nomSite() }, secC(-520, 70, 320), secC(-165, 40, 330), styleSec("t3"), "Nom du site"],
           ["texte", { html: "Une phrase pour dire ce que vous faites, et où." }, secC(-520, 116, 300), secC(-165, 84, 330), styleSec("t5", { color: coulTexte(70) }), "Phrase"],
           ["texte", { html: "Plan du site" }, secC(-120, 70, 200, { fs: 13 }), secC(-165, 150, 330, { fs: 13 }), styleSec("t5", { maj: "uppercase", ls: 2, color: LAVANDE }), "Titre"],
-          ["menu", { items: liensPied(), sens: "v", gap: 8 }, secC(-120, 104, 200, { fs: 15, lh: 1.3 }), secC(-165, 180, 330, { fs: 15, lh: 1.3 }), {}, null],
-          ["texte", { html: "Contact" }, secC(200, 70, 320, { fs: 13 }), secC(-165, 380, 330, { fs: 13 }), styleSec("t5", { maj: "uppercase", ls: 2, color: LAVANDE }), "Titre"],
-          ["texte", { html: `<a href="mailto:${esc(mail)}">${esc(mail)}</a><br>Rue et numéro<br>Code postal, ville` }, secC(200, 104, 320, { fs: 15 }), secC(-165, 410, 330, { fs: 15 }), styleSec("t5"), "Coordonnées"],
-          ["reseaux", pastilles(36), secC(200, 210, largePastilles(n, 36)), secC(-165, 500, largePastilles(n, 36)), {}, null],
-          ["forme", {}, secC(-520, 300, 1040, { h: 1 }), secC(-165, 570, 330, { h: 1 }), { bg: coulTexte(20) }, "Trait"],
-          ["texte", { html: mention() + " · <a href=\"#\">Mentions légales</a> · <a href=\"#\">Confidentialité</a>" }, secC(-520, 322, 1040, { fs: 13 }), secC(-165, 586, 330, { fs: 12 }), styleSec("t5", { color: coulTexte(60) }), "Mentions"],
+          ["menu", { items: liens, sens: "v", gap: 8 }, secC(-120, 104, 200, { fs: 15, lh: 1.3 }), secC(-165, 180, 330, { fs: 15, lh: 1.3 }), {}, null],
+          ["texte", { html: "Contact" }, secC(200, 70, 320, { fs: 13 }), secC(-165, 380 + basM, 330, { fs: 13 }), styleSec("t5", { maj: "uppercase", ls: 2, color: LAVANDE }), "Titre"],
+          ["texte", { html: `<a href="mailto:${esc(mail)}">${esc(mail)}</a><br>Rue et numéro<br>Code postal, ville` }, secC(200, 104, 320, { fs: 15 }), secC(-165, 410 + basM, 330, { fs: 15 }), styleSec("t5"), "Coordonnées"],
+          ["reseaux", pastilles(36), secC(200, 210, largePastilles(n, 36)), secC(-165, 500 + basM, largePastilles(n, 36)), {}, null],
+          ["forme", {}, secC(-520, 300 + bas, 1040, { h: 1 }), secC(-165, 570 + basM, 330, { h: 1 }), { bg: coulTexte(20) }, "Trait"],
+          ["texte", { html: mention() + " · <a href=\"#\">Mentions légales</a> · <a href=\"#\">Confidentialité</a>" }, secC(-520, 322 + bas, 1040, { fs: 13 }), secC(-165, 586 + basM, 330, { fs: 12 }), styleSec("t5", { color: coulTexte(60) }), "Mentions"],
         ] }; } },
     { id: "pied-infolettre", nom: "Pied avec infolettre", mots: "footer newsletter inscription nouvelles mail", mini: ps([[20, 4, 34, 4], [14, 11, 34, 6, "opacity:.5"], [50, 11, 10, 6, "border-radius:3px"], [28, 22, 4, 4, "border-radius:50%"], [35, 22, 4, 4, "border-radius:50%"], [42, 22, 4, 4, "border-radius:50%"]]),
       fait: () => { const n = reseauxDuSite().length;
