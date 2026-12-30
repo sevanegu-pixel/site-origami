@@ -2195,40 +2195,59 @@ range();
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
-// 98. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
+// 100. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
-  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, b98 = Object.keys(MODELES_BOUTONS).map(mbId), f98 = Object.keys(MODELES).filter(k => /^fen-/.test(k) && MODELES_FENETRES[k.slice(4).replace(/-(\w)/g, (x, c) => c.toUpperCase())]);      // ceux de ces deux fichiers, pas les autres de leurs familles
-  const k98 = clePartout(), e98 = JSON.stringify(store.pages[k98] || null), sales98 = [...sales];      // les polices ajoutées au site par les modèles sont rendues à la fin
-  const css98 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
+  choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, b100 = Object.keys(MODELES_BOUTONS).map(mbId), f100 = Object.keys(MODELES).filter(k => /^fen-/.test(k) && MODELES_FENETRES[k.slice(4).replace(/-(\w)/g, (x, c) => c.toUpperCase())]);      // ceux de ces deux fichiers, pas les autres de leurs familles
+  const k100 = clePartout(), e100 = JSON.stringify(store.pages[k100] || null), sales100 = [...sales];      // les polices ajoutées au site par les modèles sont rendues à la fin
+  const css100 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
   try {
-    verifie(b98.length >= 30 && f98.length >= 15, "les modèles de boutons et de fenêtres sont inscrits (" + b98.length + " boutons, " + f98.length + " fenêtres)");
-    const c98 = b98.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .mb>i`)).filter(Boolean);
-    verifie(c98.length === b98.length && c98.every(i => i.getAttribute("style").length > 40) && document.getElementById("mb-css") && /:hover \.mb-neon>i/.test(document.getElementById("mb-css").textContent), "chaque case montre le vrai bouton réduit, et son survol");
-    const neon = c98[b98.indexOf("bout-neon")]; verifie(!!neon && /57, 255, 20/.test(getComputedStyle(neon).color), "la case « Néon » a sa couleur (" + (neon && getComputedStyle(neon).color) + ")");
+    verifie(b100.length >= 30 && f100.length >= 15, "les modèles de boutons et de fenêtres sont inscrits (" + b100.length + " boutons, " + f100.length + " fenêtres)");
+    const c100 = b100.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .mb>i`)).filter(Boolean);
+    verifie(c100.length === b100.length && c100.every(i => i.getAttribute("style").length > 40) && document.getElementById("mb-css") && /:hover \.mb-neon>i/.test(document.getElementById("mb-css").textContent), "chaque case montre le vrai bouton réduit, et son survol");
+    const neon = c100[b100.indexOf("bout-neon")]; verifie(!!neon && /57, 255, 20/.test(getComputedStyle(neon).color), "la case « Néon » a sa couleur (" + (neon && getComputedStyle(neon).color) + ")");
     win.scrollTo({ top: 0, behavior: "instant" });
     const ratesB = [];
-    for (const k of b98) {
+    for (const k of b100) {
       choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, it = P.el[s] || {};
-      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !it.c || !it.c.sv || !css98().includes(s + ":hover")) ratesB.push(k);
+      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !it.c || !it.c.sv || !css100().includes(s + ":hover")) ratesB.push(k);
     }
-    verifie(!ratesB.length, "les " + b98.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
+    verifie(!ratesB.length, "les " + b100.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
     verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
-    choisit(null); NOUVEAUX["mod:bout-verre"](); const v98 = win.getComputedStyle(trouve(sel)), r98 = css98().split("}").find(x => x.includes(sel + "{")) || "";
-    bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r98) ? "flou 12 px" : "sans flou") + " ; lu : " + v98.webkitBackdropFilter + " / " + v98.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
-    verifie(/-webkit-backdrop-filter:blur\(12px\)/.test(r98) && /[;{]backdrop-filter:blur\(12px\)/.test(r98), "le bouton « Verre » floute ce qui est derrière : la règle est dans la page (" + bilan.verre + ")");
-    const ph98 = ([...doc.querySelectorAll("main img")].map(i => i.getAttribute("src")).find(x => /photos\//.test(x || ""))) || "";
+    choisit(null); NOUVEAUX["mod:bout-verre"](); const v100 = win.getComputedStyle(trouve(sel)), r100 = css100().split("}").find(x => x.includes(sel + "{")) || "";
+    bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r100) ? "flou 12 px" : "sans flou") + " ; lu : " + v100.webkitBackdropFilter + " / " + v100.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
+    verifie(/-webkit-backdrop-filter:blur\(12px\)/.test(r100) && /[;{]backdrop-filter:blur\(12px\)/.test(r100), "le bouton « Verre » floute ce qui est derrière : la règle est dans la page (" + bilan.verre + ")");
+    const ph100 = ([...doc.querySelectorAll("main img")].map(i => i.getAttribute("src")).find(x => /photos\//.test(x || ""))) || "";
     const ratesF = [];
-    for (const k of f98) {
-      choisit(null); const n = doc.querySelectorAll("mep-f").length, attendu = MODELES[k].fait(ph98).objets.length;
-      if (MODELES[k].photos) poseModele(k, ph98); else NOUVEAUX["mod:" + k]();
+    for (const k of f100) {
+      choisit(null); const n = doc.querySelectorAll("mep-f").length, attendu = MODELES[k].fait(ph100).objets.length;
+      if (MODELES[k].photos) poseModele(k, ph100); else NOUVEAUX["mod:" + k]();
       const f = [...doc.querySelectorAll("mep-f")].pop();
       if (doc.querySelectorAll("mep-f").length !== n + 1 || !f || f.querySelectorAll("mep-a").length !== attendu) ratesF.push(k + " (" + (f ? f.querySelectorAll("mep-a").length : 0) + "/" + attendu + ")");
     }
-    verifie(!ratesF.length, "les " + f98.length + " fenêtres se posent avec tous leurs objets (ratés : " + ratesF.join(", ") + ")");
-  } finally { choisit(null); while (pile.length > n98) recule(pile, avenir); fenId = null; fenAJour(); choisit(null);
-    if (e98 === "null") delete store.pages[k98]; else store.pages[k98] = JSON.parse(e98); sales = new Set(sales98); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
-  verifie(JSON.stringify(P) === P98, "modèles de boutons et de fenêtres : tout annulé, la page est comme avant");
+    verifie(!ratesF.length, "les " + f100.length + " fenêtres se posent avec tous leurs objets (ratés : " + ratesF.join(", ") + ")");
+  } finally { choisit(null); while (pile.length > n100) recule(pile, avenir); fenId = null; fenAJour(); choisit(null);
+    if (e100 === "null") delete store.pages[k100]; else store.pages[k100] = JSON.parse(e100); sales = new Set(sales100); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P100, "modèles de boutons et de fenêtres : tout annulé, la page est comme avant");
+}
+// 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
+// en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
+{
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
+  const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
+  const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
+  try {
+    window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
+    verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
+    ids98.forEach(id => {
+      const m = MODELES[id], a = P.aj.length, n = pile.length;
+      try { poseModele(id, m.photos ? photosPourApercu(m.photos === "plusieurs" ? 5 : 1) : undefined); } catch (e) { rates98.push(id + " : " + e.message); }
+      if (!rates98.length && !(P.aj.length > a && pile.length === n + 1)) rates98.push(id + " : " + (P.aj.length - a) + " objet(s), " + (pile.length - n) + " pas");
+      choisit(null); while (pile.length > n) recule(pile, avenir);
+    });
+    verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
+  } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
