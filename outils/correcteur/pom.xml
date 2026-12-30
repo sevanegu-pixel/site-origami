@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Le correcteur d'orthographe sans connexion d'Origami Atelier : LanguageTool (serveur + français + anglais), pris sur Maven Central.
+     Ne sert qu'à dresser la liste editeur/correcteur/paquets.json (voir paquets.py) ; rien ici n'est fabriqué.
+     L'espagnol, le catalan et le portugais sont là parce que la détection de langue de LanguageTool refuse de démarrer sans eux. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>origami</groupId>
+  <artifactId>correcteur</artifactId>
+  <version>1</version>
+  <properties><lt>6.8</lt></properties>
+  <dependencies>
+    <dependency>
+      <groupId>org.languagetool</groupId><artifactId>languagetool-server</artifactId><version>${lt}</version>
+      <exclusions><exclusion><groupId>org.languagetool</groupId><artifactId>language-all</artifactId></exclusion></exclusions>
+    </dependency>
+    <dependency><groupId>org.languagetool</groupId><artifactId>language-fr</artifactId><version>${lt}</version></dependency>
+    <dependency><groupId>org.languagetool</groupId><artifactId>language-en</artifactId><version>${lt}</version></dependency>
+    <dependency><groupId>org.languagetool</groupId><artifactId>language-es</artifactId><version>${lt}</version></dependency>
+    <dependency><groupId>org.languagetool</groupId><artifactId>language-ca</artifactId><version>${lt}</version></dependency>
+    <dependency><groupId>org.languagetool</groupId><artifactId>language-pt</artifactId><version>${lt}</version></dependency>
+  </dependencies>
+</project>
