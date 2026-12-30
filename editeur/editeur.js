@@ -1472,6 +1472,7 @@ function menuObjet(x, y, dessous) {
     if (n > 1) L.push({ l: "Grouper", k: "⌘G", f: grouper });
     if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });
     L.push(...menuBoites());            // boites.js
+    L.push(...menuModeles());           // garder comme modèle (modeles.js)
     L.push({ l: sels.every(verrou) ? "Déverrouiller" : "Verrouiller", k: "⌘L", f: verrouille });
     if (n === 1 && e !== doc.body) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
