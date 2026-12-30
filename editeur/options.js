@@ -43,9 +43,11 @@ const Options = (() => {
   function dessine() {
     vu = etat();
     R.innerHTML = `<p class="petit">Comment l'appli se comporte sous ta main. Rien ici ne change le site.</p>` + OPTIONS_TRAVAIL.map(([t, L]) => `<h3>${t}</h3>${L.map(ligne).join("")}`).join("")
+      + Correcteur.html()                 // le correcteur d'orthographe (correcteur.js) : ses réglages à lui, que « Remettre comme au départ » ne touche pas
       + `<div class="outils"><button data-od>Remettre comme au départ</button></div>`;
   }
   function branche(r) {
+    Correcteur.branche(r);
     r.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.oc) { met(b.dataset.oc, b.dataset.v); dessine(); }

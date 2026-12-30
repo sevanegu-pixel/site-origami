@@ -1592,8 +1592,9 @@ range();
   choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
   try {
     win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
-    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
-    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80); calqueAJour();      // le cadre se redessine d'habitude à l'image suivante, qui tarde parfois de plus de deux secondes sur le Mac de GitHub : ici tout de suite, comme dans les autres sections
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"); verifie(p71, "la section ajoutée a sa poignée du bas (" + sel + ")");
+    const r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
     va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
     verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
     va71("mouseup", -120, window); await dort71(200);
@@ -2050,6 +2051,23 @@ range();
     verifie(!!b93("panorama").querySelector(".pnlm-container") && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque", "revenu dans l'appli : la photo 360° reste, la machine est remise à sa première phrase");
   } finally { if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); rendu(); peint(); }
   verifie(JSON.stringify(P) === P93 && !doc.querySelector("mep-a .mepw-cp, mep-a .mepw-wid"), "composants et widgets : tout annulé, la page est comme avant");
+}
+// 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
+{
+  choisit(null); const P95 = JSON.stringify(P), n95 = pile.length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    ajoute("boite", {}, 300, 200, { nom: "Bordure découpée", g: { forme: "perso", tr: { p: [[0, 0], [100, 10], [80, 100], [0, 90]], l: 300, h: 200 } }, c: { bg: "#dd00ff", bd: { e: 6, c: "#ffd400" }, dep: "hidden" } }); rendu(); valide();
+    const e = trouve(sel), cs = win.getComputedStyle(e), a = win.getComputedStyle(e, "::after"), m = a.webkitMaskImage || a.maskImage || "";
+    verifie(a.content !== "none" && /svg/.test(m) && a.backgroundColor === "rgb(255, 212, 0)" && /gradient/.test(cs.borderImageSource) && cs.borderTopWidth === "6px" && cs.overflow === "visible", "la bordure d'une boîte découpée suit sa découpe (" + [a.content, m.slice(0, 40), a.backgroundColor, cs.borderImageSource.slice(0, 20), cs.overflow].join(" ; ") + ")");
+    const im95 = [...doc.querySelectorAll("main img")].find(x => x.offsetWidth > 120 && x.getClientRects().length && !x.closest("mep-a") && !mediaDeFond(x));
+    if (im95) {
+      choisit(im95); const it = itemDe(sel, true); it.c.bd = { e: 6, c: "#ffd400" }; it.d.forme = "losange"; rendu(); valide();
+      const f = win.getComputedStyle(im95).filter, id = (/#(mep-bd-[\w]+)/.exec(f) || [])[1];
+      verifie(id && !!doc.getElementById(id) && doc.getElementById(id).querySelector("feImage") && /gradient/.test(win.getComputedStyle(im95).borderImageSource), "une image du site découpée : sa bordure suit la découpe, par un filtre (" + f + ")");
+    }
+  } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

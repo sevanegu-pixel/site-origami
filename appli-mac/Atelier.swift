@@ -171,7 +171,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             c.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         guard let s = carte.site, env["ATELIER_ESSAI_WEB"] == nil else { return }
-        let moi: [String: Any] = ["version": 3, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
+        let moi: [String: Any] = ["version": 4, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
         c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')window.ATELIER_MAC=\(json(moi));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let r = reprend {
             c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')(function(r){for(var k in r)if(localStorage.getItem(k)===null)localStorage.setItem(k,r[k])})(\(r));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -227,6 +227,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { return true }
+    func applicationWillTerminate(_ note: Notification) { Correcteur.seul.arrete() }      // le serveur du correcteur ne survit pas à l'appli
 
     // ---------- menus ----------
     func menus() {
