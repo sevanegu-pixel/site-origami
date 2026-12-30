@@ -2008,6 +2008,23 @@ range();
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
 }
+// 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
+{
+  choisit(null); const P95 = JSON.stringify(P), n95 = pile.length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    ajoute("boite", {}, 300, 200, { nom: "Bordure découpée", g: { forme: "perso", tr: { p: [[0, 0], [100, 10], [80, 100], [0, 90]], l: 300, h: 200 } }, c: { bg: "#dd00ff", bd: { e: 6, c: "#ffd400" }, dep: "hidden" } }); rendu(); valide();
+    const e = trouve(sel), cs = win.getComputedStyle(e), a = win.getComputedStyle(e, "::after"), m = a.webkitMaskImage || a.maskImage || "";
+    verifie(a.content !== "none" && /svg/.test(m) && a.backgroundColor === "rgb(255, 212, 0)" && /gradient/.test(cs.borderImageSource) && cs.borderTopWidth === "6px" && cs.overflow === "visible", "la bordure d'une boîte découpée suit sa découpe (" + [a.content, m.slice(0, 40), a.backgroundColor, cs.borderImageSource.slice(0, 20), cs.overflow].join(" ; ") + ")");
+    const im95 = [...doc.querySelectorAll("main img")].find(x => x.offsetWidth > 120 && x.getClientRects().length && !x.closest("mep-a") && !mediaDeFond(x));
+    if (im95) {
+      choisit(im95); const it = itemDe(sel, true); it.c.bd = { e: 6, c: "#ffd400" }; it.d.forme = "losange"; rendu(); valide();
+      const f = win.getComputedStyle(im95).filter, id = (/#(mep-bd-[\w]+)/.exec(f) || [])[1];
+      verifie(id && !!doc.getElementById(id) && doc.getElementById(id).querySelector("feImage") && /gradient/.test(win.getComputedStyle(im95).borderImageSource), "une image du site découpée : sa bordure suit la découpe, par un filtre (" + f + ")");
+    }
+  } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
