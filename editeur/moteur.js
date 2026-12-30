@@ -1116,7 +1116,7 @@ function plansBas(el, aj) {
   }
   return R;
 }
-function compile(el, aj, ord, sec) {
+function compile(el, aj, ord, sec, cop) {
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
@@ -1239,11 +1239,13 @@ function compile(el, aj, ord, sec) {
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
     if (c.full) attr(s, "data-mep-full", c.full);      // l'image que le site ouvre en grand quand on clique sur celle-ci, et son cadrage (vivant.js)
     if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
+    if (c.ote && it.d && it.d.hide && it.m && it.m.hide) attr(s, "data-mep-ote", "1");      // une entrée retirée d'une liste ou d'une galerie du site (listes.js) : la visionneuse la saute (vivant.js)
     attrsSite(s, c, attr);              // vidéo, cadre intégré, formulaire, champ, lien au clic d'un élément du site (lot 20)
     if (c.fige) (out.fige = out.fige || []).push(typeof c.fige === "string" ? [s, c.fige] : s);      // ses animations faites par le script du gabarit : coupées (mep.py, figeScript)
     if (c.lien) commun += `${s}{cursor:pointer}`;
   }
   if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
+  if (cop && cop.length) out.copies = cop.map(x => { const o = {}; ["id", "v", "av", "j", "js", "t", "p", "h", "partout"].forEach(k => { if (x[k] != null) o[k] = x[k]; }); return o; });      // les copies d'éléments du site : où elles vont (copies.js dans l'éditeur, ecrit_copies de mep.py dans les pages)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
@@ -1255,5 +1257,6 @@ function compile(el, aj, ord, sec) {
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   const animE = ecrans(animSur); if (anim.length || animC || animE) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}${animE}}`;
+  out.css = cssCopies(cop) + out.css.replace(/\[(data-mep-[cj])="[^"]*"\]/g, "$&[$1][$1][$1]");      // une copie et une date de l'agenda se désignent d'un seul attribut : leurs réglages pèsent ici autant que les autres, sinon une règle « !important » du gabarit (« .home .rv ») passerait devant
   return out;
 }
