@@ -2198,7 +2198,7 @@ range();
 // 98. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
-  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, b98 = Object.keys(MODELES).filter(k => /^bout-/.test(k)), f98 = Object.keys(MODELES).filter(k => /^fen-/.test(k));
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, b98 = Object.keys(MODELES_BOUTONS).map(mbId), f98 = Object.keys(MODELES).filter(k => /^fen-/.test(k) && MODELES_FENETRES[k.slice(4).replace(/-(\w)/g, (x, c) => c.toUpperCase())]);      // ceux de ces deux fichiers, pas les autres de leurs familles
   const k98 = clePartout(), e98 = JSON.stringify(store.pages[k98] || null), sales98 = [...sales];      // les polices ajoutées au site par les modèles sont rendues à la fin
   const css98 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
   try {
