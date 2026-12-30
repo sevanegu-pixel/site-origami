@@ -41,8 +41,8 @@ const REGLAGES = {
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
         + groupe("w-galerie", "Présentation", `${choix("Disposition", "a.mode", [["grille", "Grille régulière"], ["mosaique", "Mosaïque (hauteurs libres)"], ["diapo", "Diaporama (une image à la fois)"], ["bande", "Bande qui défile"]], true)}
-          ${defile ? "" : num("Colonnes", "a.cols", { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4 })}
-          ${d.mode === "bande" ? num("Images visibles", "a.vis", { min: 1, max: 8 }) + num("Visibles, téléphone", "a.vism", { min: 1, max: 4 }) : ""}
+          ${defile ? "" : num("Colonnes", "a.cols", { min: 1, max: 8, ph: 3 }) + numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4, ph: 2 })}
+          ${d.mode === "bande" ? num("Images visibles", "a.vis", { min: 1, max: 8, ph: 3 }) + numTab("Visibles", "a.vist", ["a.vis", 3], { min: 1, max: 8 }) + num("Visibles, téléphone", "a.vism", { min: 1, max: 4, ph: 1 }) : ""}
           ${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
           ${defile || d.mode === "mosaique" ? "" : choix("Format des images", "a.ratio", [["1/1", "Carré"], ["4/3", "Paysage 4:3"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"], ["2/3", "Portrait 2:3"], ["9/16", "Haut 9:16"]])}
           ${d.mode === "mosaique" ? "" : choix("Remplissage", "a.fit", [["cover", "Remplir (rogne)"], ["contain", "Image entière"]])}
@@ -101,7 +101,7 @@ const REGLAGES = {
           ${sous("Trait animé")}${coche("a.trait", "Souligner au survol et sur la page en cours", false, true)}${d.trait ? num("Épaisseur", "a.te", { min: 1, max: 12, u: "px" }) + couleur("Couleur", "a.tc") : ""}
           ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${d.sens === "v" ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
           <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; la page en cours se voit en mode « Naviguer ».</p>`, true)
-        + groupe("w-burger", "Bouton ☰ et volet de téléphone", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["t", "Sur tablette et téléphone"], ["toujours", "Toujours"]], true)}
+        + groupe("w-burger", "Bouton ☰ et son volet", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["t", "Sur tablette et téléphone"], ["toujours", "Toujours"]], true)}
           ${!d.burger && d.sens !== "v" ? coche("a.def", "Au téléphone, garder les liens sur une ligne qui défile du doigt") : ""}
           ${d.burger ? `${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ("Mot à côté", "a.bl", "aucun (Menu)")}
             ${sous("Volet qui s'ouvre")}${choix("Arrive", "a.volet", [["", "Par la droite"], ["gauche", "Par la gauche"], ["plein", "Sur tout l'écran"]])}${num("Largeur", "a.vl", { min: 200, max: 700, u: "px" })}
@@ -126,7 +126,7 @@ const REGLAGES = {
           corps: (b, x) => choix("Sorte", b + ".type", Object.keys(CHAMPS).map(k => [k, CHAMPS[k]]), true) + champ(x.type === "titre" ? "Texte" : "Intitulé", b + ".l", "Nom", null, true)
             + (x.type === "titre" ? "" : (/^(coche|radio|cases)$/.test(x.type) ? "" : champ(x.type === "choix" ? "Premier choix (vide)" : "Exemple dans le champ", b + ".ph", "facultatif"))
               + (/^(choix|radio|cases)$/.test(x.type) ? zone("Choix proposés (un par ligne)", b + ".opts", { rangs: 4 }) : "") + (x.type === "zone" ? num("Hauteur", b + ".rows", { min: 2, max: 20, u: "lignes" }) : "")
-              + coche(b + ".req", "Obligatoire") + (bornes(d.cols, 1, 3, 1) > 1 ? coche(b + ".large", "Sur toute la largeur") : "")),
+              + coche(b + ".req", "Obligatoire") + (Math.max(bornes(d.cols, 1, 3, 1), d.colst || 1, d.colsm || 1) > 1 ? coche(b + ".large", "Sur toute la largeur") : "")),
           plus: "Ajouter un champ" }), true)
         + groupe("w-envoi", "Envoi", `${choix("Le message part", "a.envoi", [["", envoiSite() ? "Directement, par mail" : "Par la messagerie du visiteur"], ["service", "Par un autre service d'envoi"]], true)}
           ${service ? champ("Adresse du service", "a.service", "https://…", null, true) + (d.service && !/^https:\/\//i.test(d.service.trim()) ? alerte("L'adresse doit commencer par https://") : "")
@@ -137,7 +137,7 @@ const REGLAGES = {
           ${champ("Texte du bouton", "a.bouton", "Envoyer")}${zone("Message après l'envoi", "a.merci", { rangs: 2, ph: service || envoiSite() ? "Merci, votre message est bien parti." : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer." })}
           ${service || envoiSite() ? zone("Message si l'envoi échoue", "a.erreur", { rangs: 2, ph: "Le message n'a pas pu partir. Merci de réessayer ou d'écrire directement." }) : ""}
           <p class="petit">Le formulaire s'essaie en mode « Naviguer ».</p>`, true)
-        + groupe("w-form", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 3, re: true })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
+        + groupe("w-form", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 3, ph: 1, re: true })}${numTab("Colonnes", "a.colst", ["a.cols", 1], { min: 1, max: 3, re: true })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1, re: true, aide: "Vide : une colonne" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
           ${sous("Intitulés")}${num("Taille", "a.lt", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.lc")}${couleur("Étoile « obligatoire »", "a.ob")}
           ${sous("Champs")}${couleur("Fond", "a.cf")}${couleur("Texte", "a.cc")}${couleur("Bordure", "a.cb")}${num("Épaisseur", "a.ce", { min: 0, max: 8, u: "px" })}${num("Coins arrondis", "a.cr", { min: 0, max: 40, u: "px" })}${num("Marge intérieure", "a.cp", { min: 2, max: 30, u: "px" })}${couleur("Bordure du champ en cours", "a.cx")}
           ${sous("Bouton")}${couleur("Fond", "a.bf")}${couleur("Texte", "a.bc")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${num("Marge intérieure", "a.bp", { min: 4, max: 40, u: "px" })}${num("Taille du texte", "a.bt", { min: 9, max: 40, u: "px" })}
@@ -198,9 +198,9 @@ const REGLAGES = {
       return groupe("w-reb", "Compte à rebours", `<div class="rang"><label>Jusqu'au</label><div class="duo"><input type="datetime-local" data-k="a.date"></div></div>
         <div class="rang"><label>Montrer</label><div class="duo cotes4">${[["j", "Jours"], ["h", "Heures"], ["m", "Minutes"], ["s", "Secondes"]].map(x => `<label><input type="checkbox" data-k="a.u.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
         ${choix("Une fois la date passée", "a.fin", [["", "Rester à zéro"], ["texte", "Montrer un texte"], ["cacher", "Faire disparaître le compte à rebours"]], true)}${d.fin === "texte" ? champ("Texte", "a.finTexte", "C'est parti !") : ""}
-        ${sous("Chiffres")}${num("Taille", "a.ct", { min: 12, max: 200, u: "px" })}${num("Taille, téléphone", "a.ctm", { min: 10, max: 120, u: "px", aide: "Vide : la moitié de la taille de l'ordinateur" })}${choix("Graisse", "a.cg", [["", "Grasse"], ["300", "Fine"], ["400", "Normale"], ["900", "Très grasse"]])}${couleur("Couleur", "a.cc")}
+        ${sous("Chiffres")}${num("Taille", "a.ct", { min: 12, max: 200, u: "px", ph: 48 })}${numTab("Taille", "a.ctt", ["a.ct", 48], { min: 12, max: 200, u: "px" })}${num("Taille, téléphone", "a.ctm", { min: 10, max: 120, u: "px", suit: ["a.ct", 48, 0.5], aide: "Vide : la moitié de la taille de l'ordinateur" })}${choix("Graisse", "a.cg", [["", "Grasse"], ["300", "Fine"], ["400", "Normale"], ["900", "Très grasse"]])}${couleur("Couleur", "a.cc")}
         ${couleur("Fond des cases", "a.cf")}${num("Marge des cases", "a.cp", { min: 0, max: 60, u: "px" })}${num("Largeur des cases", "a.cl", { min: 0, max: 300, u: "px", aide: "Largeur minimale : les chiffres ne font pas bouger les cases" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
-        ${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}${num("Écart, téléphone", "a.gapm", { min: 0, max: 60, u: "px" })}${champ("Séparateur", "a.sep", "aucun ( : · / )")}${segs("Alignement", "a.al", TROIS)}
+        ${num("Écart", "a.gap", { min: 0, max: 80, u: "px", ph: 14 })}${numTab("Écart", "a.gapt", ["a.gap", 14], { min: 0, max: 80, u: "px" })}${num("Écart, téléphone", "a.gapm", { min: 0, max: 60, u: "px", suit: ["a.gap", 14, 0.5], aide: "Vide : la moitié de l'écart de l'ordinateur" })}${champ("Séparateur", "a.sep", "aucun ( : · / )")}${segs("Alignement", "a.al", TROIS)}
         ${sous("Mots sous les chiffres")}${coche("a.sansLibelles", "Ne pas les montrer", false, true)}${d.sansLibelles ? "" : champ("Jours", "a.libelles.j", "jours") + champ("Heures", "a.libelles.h", "heures") + champ("Minutes", "a.libelles.m", "minutes") + champ("Secondes", "a.libelles.s", "secondes")
           + num("Taille", "a.lt", { min: 8, max: 40, u: "px" }) + couleur("Couleur", "a.lc") + choix("Casse", "a.lm", [["", "MAJUSCULES"], ["none", "Telle qu'écrite"], ["lowercase", "minuscules"]])}
         <p class="petit">L'heure est celle de cet ordinateur ; le compte est le même pour tous les visiteurs, où qu'ils soient.</p>`, true);
@@ -240,7 +240,7 @@ const REGLAGES = {
           corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
             + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un bloc" })
           + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes.</p>`, true)
-        + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
+        + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6, ph: 3 })}${numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
           ${segs("Texte", "a.al", TEXTE3)}${num("Marge intérieure", "a.pad", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
           ${couleur("Fond des blocs", "a.fond")}${couleur("Couleur du texte", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur du contour", "a.bc")}
           ${sous("Images")}${segs("Place", "a.img", [["h", "En haut"], ["g", "À gauche"]], true)}${d.img === "g" ? num("Largeur", "a.il", { min: 10, max: 80, u: "%" }) : choix("Format", "a.ratio", [["", "Paysage 4:3"], ["1/1", "Carré"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]])}
