@@ -7,7 +7,7 @@ const faits = [], bilan = { site: window.ATELIER_MAC.site.nom };
 const verifie = (ok, quoi, vu) => { if (!ok) throw new Error("raté : " + quoi + (vu === undefined ? "" : " : " + JSON.stringify(vu)) + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi); };
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre");
 verifie(window.ATELIER_MAC.modeles && typeof atelierNouveauSite === "function", "l'appli sait recopier un modèle, l'éditeur sait le choisir");
-verifie(/^Mon site/.test(bilan.site) && bilan.site !== "Mon site" && !site.depot, "un nouveau site à lui", window.ATELIER_MAC.site);
+verifie(/\/Mon site 2$/.test(window.ATELIER_MAC.site.dossier) && !site.depot, "un nouveau site à lui, dans un dossier à lui", window.ATELIER_MAC.site);
 const pages = Object.keys(store.pages).filter(k => k.startsWith(version + "/")).sort();
 verifie(["*", "actualites.html", "agenda.html", "index.html", "nous-rejoindre.html"].every(p => pages.includes(version + "/" + p)), "les pages du modèle sont dans sa mise en page", pages);
 verifie(site.photos.filter(n => /^trame-\d-900\.webp$/.test(n)).length === 6, "ses images sont dans le dossier du site", site.photos);
