@@ -42,7 +42,7 @@ strong{font-weight:500}
 .pill-ghost:hover{background:rgba(255,255,255,.08)}
 
 /* en-tête */
-.site-head{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--black)}
+.site-head{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--mep-fp,var(--black))}
 .head-in{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;min-height:92px;max-width:1240px}
 .logo img{width:clamp(210px,24vw,300px);height:auto}
 .nav-box{border:1px solid var(--line);padding:.7rem 2rem;flex:0 1 auto}
@@ -53,7 +53,7 @@ strong{font-weight:500}
 .menu summary{list-style:none;cursor:pointer;width:46px;height:46px;border:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 11px}
 .menu summary::-webkit-details-marker{display:none}
 .menu summary span{height:1.5px;background:#fff;display:block}
-.menu nav{position:absolute;right:0;top:56px;background:var(--black);border:1px solid var(--line);padding:1.2rem 1.6rem;min-width:230px}
+.menu nav{position:absolute;right:0;top:56px;background:var(--mep-fo,var(--black));border:1px solid var(--line);padding:1.2rem 1.6rem;min-width:230px}
 .menu ul{list-style:none;margin:0;padding:0;display:grid;gap:1rem}
 @media (max-width:980px){.nav-box{display:none}.menu{display:block}}
 
@@ -215,7 +215,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
 @media (max-width:820px){.contact-grid{grid-template-columns:1fr}}
 
 /* pied de page */
-.site-foot{background:var(--black);border-top:1px solid rgba(255,255,255,.12);padding-block:3rem 1.5rem}
+.site-foot{background:var(--mep-fp,var(--black));border-top:1px solid rgba(255,255,255,.12);padding-block:3rem 1.5rem}
 .foot-grid{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:2.5rem}
 .foot-grid h2{font:400 1.8rem var(--f-title);margin-bottom:.6rem}
 .foot-logo{width:260px;height:auto;margin-bottom:1rem}
@@ -316,8 +316,8 @@ html{scrollbar-gutter:stable}
 /* ---------- logo épinglé + bandeau du menu (défile avec la page) ---------- */
 .pin-logo{position:fixed;z-index:55;left:calc(55 * var(--u));top:15px;width:calc(313 * var(--u));min-width:200px;line-height:0}
 .pin-logo img{width:100%;height:auto;display:block}
-.site-head{position:relative!important;top:auto!important;height:91.5px;background:#000;z-index:30}
-.site-head.scrolled{background:#000}
+.site-head{position:relative!important;top:auto!important;height:91.5px;background:var(--mep-fp,#000);z-index:30}
+.site-head.scrolled{background:var(--mep-fp,#000)}
 .head-in{height:100%;min-height:0!important;max-width:none!important;padding:0!important;position:relative;display:block!important}
 .nav-box{position:absolute;left:calc(354 * var(--u));top:19px;width:calc(854 * var(--u));height:50px;border:1px solid #fff;padding:0!important;display:flex;align-items:center}
 .nav-box>ul{display:flex;justify-content:space-around;width:100%;gap:0!important}
@@ -325,7 +325,7 @@ html{scrollbar-gutter:stable}
 .nav-box a[aria-current="page"]{color:#ECCB7D}
 .nav-box a::after{display:none}
 .has-sub{position:relative}
-.sub{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 16px);background:#000;border:1px solid #fff;padding:.8rem 1.2rem!important;min-width:280px;list-style:none;margin:0;z-index:40;flex-direction:column!important;gap:.55rem!important}
+.sub{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 16px);background:var(--mep-fo,#000);border:1px solid #fff;padding:.8rem 1.2rem!important;min-width:280px;list-style:none;margin:0;z-index:40;flex-direction:column!important;gap:.55rem!important}
 .sub::before{content:"";position:absolute;left:0;right:0;top:-18px;height:18px}
 .has-sub:hover .sub,.has-sub:focus-within .sub{display:flex!important}
 .sub a{font-size:13px!important;white-space:normal!important}
@@ -336,7 +336,7 @@ html{scrollbar-gutter:stable}
  .nav-box{display:none}.menu{display:block}}
 
 /* ---------- pied de page (comme l'original) ---------- */
-.site-foot{background:#000;border:0;padding:0!important;height:66px}
+.site-foot{background:var(--mep-fp,#000);border:0;padding:0!important;height:66px}
 .foot-in{position:relative;width:calc(1265 * var(--u));margin:0 auto;height:100%}
 .foot-copy{position:absolute;left:calc(166 * var(--u));top:47px;margin:0;font:13px/15px Georgia,serif;color:#fff}
 .foot-social{position:absolute;left:calc(1041 * var(--u));top:29px;list-style:none;margin:0;padding:0;display:flex;gap:15px}
@@ -347,6 +347,7 @@ html{scrollbar-gutter:stable}
 /* ---------- biseaux (séparateurs de section Wix) ---------- */
 .dvg{position:absolute;inset:0;pointer-events:none;z-index:2}
 .dv{position:absolute;left:0;right:0;display:block;height:calc(var(--h) * var(--u));background:var(--c);opacity:var(--o)}
+.dv[style*="--c:#000000"]{background:var(--mep-fo,var(--c))}
 .dv.tl{top:0;clip-path:polygon(0 0,100% 0,0 100%)}
 .dv.br{bottom:0;clip-path:polygon(100% 0,100% 100%,0 100%)}
 .dv.bl{bottom:0;clip-path:polygon(0 0,0 100%,100% 100%)}
@@ -355,7 +356,7 @@ html{scrollbar-gutter:stable}
 .home .stage{z-index:3}
 
 /* ---------- ouverture ---------- */
-.h-hero{height:calc(652 * var(--u));min-height:560px;background:#04040a}
+.h-hero{height:calc(652 * var(--u));min-height:560px;background:var(--mep-fp,#04040a)}
 .h-hero-bg{position:absolute;inset:-10%;z-index:0;background:
   radial-gradient(38% 42% at 30% 22%,rgba(40,55,190,.55),transparent 70%),
   radial-gradient(30% 36% at 62% 38%,rgba(28,42,150,.6),transparent 72%),
@@ -381,7 +382,7 @@ html{scrollbar-gutter:stable}
 .h-next:hover .h-next-txt{color:#ECCB7D}
 
 /* ---------- bandeaux titres ---------- */
-.h-title{height:calc(var(--sh) * 1px);background:#000}
+.h-title{height:calc(var(--sh) * 1px);background:var(--mep-fp,#000)}
 .h-title-bg{position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,#2c1855,#301a58 50%,#361e5c);overflow:hidden}
 .h-title-bg::after{content:"";position:absolute;inset:-50% -20%;background:linear-gradient(100deg,transparent 35%,rgba(160,130,255,.18) 48%,transparent 60%);animation:sweep 9s ease-in-out infinite}
 @keyframes sweep{from{transform:translateX(-40%)}to{transform:translateX(40%)}}
@@ -410,7 +411,7 @@ html{scrollbar-gutter:stable}
 .h-wide-img img{width:100%;height:100%;object-fit:cover}
 
 /* ---------- galeries (bandes animées + défilement horizontal) ---------- */
-.h-gal{height:calc(var(--sh) * 1px);background:#000}
+.h-gal{height:calc(var(--sh) * 1px);background:var(--mep-fp,#000)}
 .h-gal-bg{position:absolute;inset:0;z-index:0;background:linear-gradient(100deg,#301b46 0%,#2a1f5e 30%,#252e71 55%,#2b3a9e 100%);background-size:220% 100%;animation:changing_background 18s ease-in-out infinite alternate}
 .h-gal-wrap{position:absolute;inset:0;z-index:3;display:flex;align-items:center}
 .h-gal-track{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x proximity;padding-left:calc(var(--gx) * var(--u));padding-right:40px;height:380px;scrollbar-width:none;width:100%}
@@ -423,7 +424,7 @@ html{scrollbar-gutter:stable}
 .g-arrow:hover{background:rgba(237,21,102,.8)}
 
 /* ---------- bande étoile ---------- */
-.h-starband{height:79px;background:#000}
+.h-starband{height:79px;background:var(--mep-fp,#000)}
 .h-star-svg{position:absolute;left:calc(607 * var(--u));top:17px;width:51px;height:45px;animation:twinkle 3.5s ease-in-out infinite;transform:translateX(var(--tx,0)) rotate(var(--rot,0deg)) scale(var(--sc,1))}
 
 /* ---------- fin de page ---------- */
@@ -573,7 +574,7 @@ html{scrollbar-gutter:stable}
 .q-star.s2{left:calc(1048 * var(--u));top:calc(62 * var(--u));width:calc(21 * var(--u))}
 
 /* titre encadré */
-.q-title{height:calc(226 * var(--u));min-height:190px;background:#05050d}
+.q-title{height:calc(226 * var(--u));min-height:190px;background:var(--mep-fp,#05050d)}
 .q-frame{position:absolute;left:calc(102 * var(--u));top:calc(30 * var(--u));width:calc(1066 * var(--u));height:calc(166 * var(--u));border:1px solid #fff;border-radius:1px;display:flex;align-items:center}
 .q-frame h1{width:calc(573 * var(--u));text-align:center;font:400 calc(52 * var(--u))/1.4 "Bodoni Moda",Georgia,serif;margin:0}
 .q-vline{width:1px;align-self:stretch;margin:calc(30 * var(--u)) 0;background:#fff}
@@ -581,7 +582,7 @@ html{scrollbar-gutter:stable}
 .q-star.s3{position:absolute;left:calc(624 * var(--u));top:calc(211 * var(--u));width:calc(33 * var(--u));z-index:4}
 
 /* corps : fond d'ambiance sombre + panneaux lavande */
-.q-body{background:#05050d;padding-top:calc(90 * var(--u))}
+.q-body{background:var(--mep-fp,#05050d);padding-top:calc(90 * var(--u))}
 .q-body>.h-hero-bg{opacity:.75}
 .q-col{width:calc(1105 * var(--u));height:auto;display:flex;flex-direction:column}
 .q-panel{background:rgba(151,129,255,.22);min-height:calc(var(--h,0) * var(--u))}
@@ -943,7 +944,7 @@ p{margin:0 0 1.35em}
 
 /* fonds vidéo (comme sur le Wix) : la vidéo remplace le dégradé animé */
 .bgvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.home .h-hero-bg,.home .h-title-bg,.home .h-block-bg,.home .h-gal-bg{animation:none;background:#04040a;inset:0;opacity:1;transform:none;filter:none}
+.home .h-hero-bg,.home .h-title-bg,.home .h-block-bg,.home .h-gal-bg{animation:none;background:var(--mep-fp,#04040a);inset:0;opacity:1;transform:none;filter:none}
 .home .h-title-bg::after{display:none}
 
 /* roue de monocycle à la place de l'œil : carrée */

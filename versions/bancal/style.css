@@ -37,7 +37,7 @@ main{display:block}
 .logo svg path{fill:currentColor;transform-box:fill-box;transform-origin:center;transform:rotate(calc((var(--r,0) + var(--sk,0) * var(--k,1)) * 1deg)) translateY(calc(var(--y,0) * 1px))}
 
 /* ---------- en-tête */
-.top{position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px var(--gut);background:linear-gradient(var(--deep) 70%,rgba(5,4,7,0))}
+.top{position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px var(--gut);background:linear-gradient(var(--mep-fo,var(--deep)) 70%,rgba(5,4,7,0))}
 .top .logo{width:clamp(130px,16vw,190px);color:#fff;flex:0 0 auto;text-decoration:none}
 .open-menu{background:transparent;color:#fff;border:1px solid #fff;font:400 17px var(--serif);padding:6px 18px;transform:rotate(-3deg);cursor:pointer;transition:transform .25s,background .25s,color .25s}
 .open-menu:hover{transform:rotate(3deg);background:#fff;color:var(--deep)}
@@ -79,7 +79,7 @@ main{display:block}
 body.menu-on{overflow:hidden}
 
 /* ---------- ouverture (une fois par visite) */
-.loader{position:fixed;inset:0;z-index:80;background:var(--deep);display:grid;place-items:center;transition:opacity .5s .1s}
+.loader{position:fixed;inset:0;z-index:80;background:var(--mep-fo,var(--deep));display:grid;place-items:center;transition:opacity .5s .1s}
 .loader.done{opacity:0;pointer-events:none}
 .seen .loader{display:none}
 .loader .lg{width:min(380px,72vw);animation:plie 1.5s cubic-bezier(.3,.7,.2,1) both}
@@ -118,13 +118,13 @@ body.menu-on{overflow:hidden}
 .show:hover .go,.go:hover{gap:14px}
 /* coin plié au survol (le motif du pli, partout) */
 .fold{position:relative}
-.fold::after{content:"";position:absolute;top:0;right:0;width:0;height:0;background:linear-gradient(225deg,var(--deep) 50%,var(--lav) 50%,#c9bcff);box-shadow:-3px 3px 8px rgba(0,0,0,.4);transition:width .3s,height .3s;z-index:2}
+.fold::after{content:"";position:absolute;top:0;right:0;width:0;height:0;background:linear-gradient(225deg,var(--mep-fo,var(--deep)) 50%,var(--lav) 50%,#c9bcff);box-shadow:-3px 3px 8px rgba(0,0,0,.4);transition:width .3s,height .3s;z-index:2}
 .fold:hover::after,a:hover>.fold::after,a:focus-visible>.fold::after{width:46px;height:46px}
-.show.r .pic.fold::after{right:auto;left:20%;background:linear-gradient(135deg,var(--deep) 50%,var(--lav) 50%,#c9bcff);box-shadow:3px 3px 8px rgba(0,0,0,.4)}
+.show.r .pic.fold::after{right:auto;left:20%;background:linear-gradient(135deg,var(--mep-fo,var(--deep)) 50%,var(--lav) 50%,#c9bcff);box-shadow:3px 3px 8px rgba(0,0,0,.4)}
 
 /* dates de travers, ombre en hachures au survol */
 .dates{list-style:none;margin:0;padding:0;display:grid;gap:14px;max-width:780px}
-.d{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px 16px;border:1px solid var(--line);background:var(--deep);z-index:0}
+.d{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px 16px;border:1px solid var(--line);background:var(--mep-fp,var(--deep));z-index:0}
 .d:nth-child(odd){transform:rotate(-.8deg)}.d:nth-child(even){transform:rotate(.7deg) translateX(10px)}
 .d::after{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:transform .25s,opacity .25s;background:repeating-linear-gradient(-45deg,var(--lav) 0 1px,transparent 1px 6px)}
 .d:hover::after{opacity:1;transform:translate(8px,8px);animation:hach 1.2s linear infinite}
@@ -283,7 +283,7 @@ details.past summary{cursor:pointer;font:400 13px var(--mono);color:var(--lav);d
 @media (max-width:760px){
   .show,.show.r{grid-template-columns:1fr;margin:46px 0}
   .show .pic,.show.r .pic{order:0;min-height:240px;clip-path:polygon(0 0,100% 0,100% 86%,0 100%)}
-  .show.r .pic.fold::after{left:auto;right:0;background:linear-gradient(225deg,var(--deep) 50%,var(--lav) 50%,#c9bcff)}
+  .show.r .pic.fold::after{left:auto;right:0;background:linear-gradient(225deg,var(--mep-fo,var(--deep)) 50%,var(--lav) 50%,#c9bcff)}
   .show .band{bottom:auto;top:200px}
   .menu-in{grid-template-columns:1fr;align-items:start}
   .d{grid-template-columns:1fr;gap:4px}

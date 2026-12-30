@@ -54,7 +54,7 @@ section{position:relative}
 @keyframes souffle{0%{transform:rotate(-.7deg)}50%{transform:rotate(.5deg) translateY(-1px)}100%{transform:rotate(-.3deg)}}
 
 /* ---------- en-tête : un câble, le logo marche dessus, les rubriques y pendent */
-.top{--wy:58px;position:sticky;top:0;z-index:40;height:118px;background:linear-gradient(var(--deep) 72%,rgba(6,5,11,0))}
+.top{--wy:58px;position:sticky;top:0;z-index:40;height:118px;background:linear-gradient(var(--mep-fo,var(--deep)) 72%,rgba(6,5,11,0))}
 .top .wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .top .wire path{fill:none;stroke:var(--cream);stroke-width:1.6;stroke-linecap:round}
 .top .logo{position:absolute;left:var(--gut);top:calc(var(--wy) - 31px);width:clamp(120px,14vw,172px);color:#fff;text-decoration:none;transform-origin:50% 100%}
@@ -74,7 +74,7 @@ section{position:relative}
 .open-menu:hover b{background:var(--lav);color:#0b0718}
 
 /* ---------- ouverture : le noir, un spot, le funambule, la lumière s'ouvre */
-.loader{--cx:85%;--cy:52%;position:fixed;inset:0;z-index:80;background:#030207;display:grid;place-items:center}
+.loader{--cx:85%;--cy:52%;position:fixed;inset:0;z-index:80;background:var(--mep-fo,#030207);display:grid;place-items:center}
 .loader svg{width:100%;height:100%;overflow:visible}
 .seen .loader{display:none}
 .loader .li{transform-box:fill-box}
@@ -150,7 +150,7 @@ body.menu-on{overflow:hidden}
 
 /* dates : posées de travers, hachures au survol */
 .dates{list-style:none;margin:0;padding:0;display:grid;gap:16px;max-width:800px}
-.d{position:relative;display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;padding:15px 18px;border:1px solid var(--line);background:var(--deep);z-index:0;
+.d{position:relative;display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;padding:15px 18px;border:1px solid var(--line);background:var(--mep-fp,var(--deep));z-index:0;
   border-radius:4px 16px 6px 14px/14px 5px 16px 4px;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
 .d:nth-child(odd){transform:rotate(-.8deg)}.d:nth-child(even){transform:rotate(.7deg) translateX(12px)}
 .d:hover{transform:rotate(0)}
@@ -239,7 +239,7 @@ details.past summary{cursor:pointer;font:400 13px var(--mono);color:var(--lav);d
 /* ---------- compagnie */
 .cie{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:50px;padding:30px var(--gut) 50px;max-width:1180px;margin:0 auto;align-items:start}
 .cie .txt{font-size:18.5px}
-.cie aside{border:1px solid var(--line);padding:24px;transform:rotate(1.5deg);border-radius:6px 20px 8px 18px/18px 8px 20px 6px;background:var(--deep)}
+.cie aside{border:1px solid var(--line);padding:24px;transform:rotate(1.5deg);border-radius:6px 20px 8px 18px/18px 8px 20px 6px;background:var(--mep-fp,var(--deep))}
 .cie aside h2{font:400 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lav);margin:0 0 10px}
 .cie aside ul{list-style:none;margin:0;padding:0}
 .artist{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:44px;align-items:center;padding:60px var(--gut);max-width:1180px;margin:0 auto}
