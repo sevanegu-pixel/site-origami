@@ -316,9 +316,10 @@ function etiquette(el) {              // un nom lisible, gardé avec les réglag
 }
 function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pour que les réglages prennent
   const cs = e ? win.getComputedStyle(e) : null;
-  delete it.ib; delete it.zp; delete it.rz;
+  delete it.ib; delete it.zp; delete it.rz; delete it.mi;
   if (cs && cs.display === "inline") it.ib = 1;
   if (cs && cs.position === "static") it.zp = 1;
+  if (cs && !/^MEP-/.test(e.tagName)) { const m = [cs.minWidth, cs.minHeight].map(v => /px$/.test(v) ? Math.round(parseFloat(v)) : 0); if (m[0] || m[1]) it.mi = m; }      // la plus petite taille que le gabarit lui laisse (un bouton) : une largeur ou une hauteur réglée plus petite passe outre
   if (cs && /^(IMG|VIDEO)$/.test(e.tagName)) { const c = it.c || {}, r = parseFloat(cs.borderTopLeftRadius); if (r > 0 && !/%/.test(cs.borderTopLeftRadius) && !c.rond && !c.rayons && c.rayon == null) it.rz = r; }      // les coins que le gabarit donne à une image : à refaire quand elle est grossie dans son cadre
   if (e) { it.nom = etiquette(e); noteCalques(it, e); }
 }
@@ -362,18 +363,17 @@ const ajout = () => ajoutDe(sel);
 const geoDe = (s, creer) => { const it = itemDe(s, creer); return !it ? {} : appareil === "t" ? geoTablette(s, it, creer) : it[appareil]; };      // sa place sur l'appareil regardé ; sur tablette, celle que l'automatique lui donne tant qu'il n'en a pas une à lui
 const geo = creer => geoDe(sel, creer);
 const verrou = s => !!(P.el[s] && P.el[s].ver);
-const cibles = () => sansContenu(sels).filter(s => !verrou(s) && trouve(s));   // les objets choisis qu'on a le droit de bouger (une boîte emmène ce qu'elle contient : boites.js)
-function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou retire) · seul : sans emmener son groupe
+function cibles() {                   // les objets choisis qu'on a le droit de bouger ; une boîte, une zone choisies emmènent ce qu'elles contiennent
+  const l = sansContenu(sels).filter(s => !verrou(s) && trouve(s)), es = l.length > 1 ? l.map(trouve) : [];
+  return es.length ? l.filter((s, i) => !es.some((e, j) => j !== i && e !== es[i] && e.contains(es[i]))) : l;
+}
+function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou retire) · seul : cet objet-là, sans emmener son groupe
   finTexte();
   jalonSel = null;                    // un objet choisi, ou plus rien : le repère choisi ne l'est plus
-  const s = el && el !== doc.documentElement ? selecteur(el) : null;
+  const s = el && el !== doc.documentElement ? selecteur(el) : null, u = !s ? [] : seul ? [s] : Groupes.unite(el, Groupes.contexte());      // un objet groupé emmène son groupe, tant qu'on n'y est pas entré (groupes.js)
   if (plus && s) {
-    if (sels.includes(s)) { sels = sels.filter(x => x !== s); sel = sels[sels.length - 1] || null; } else { sels.push(s); sel = s; }
-  } else { sel = s; sels = s ? [s] : []; }
-  if (!seul) {                        // un objet groupé emmène son groupe
-    const gs = new Set(sels.map(x => (P.el[x] || {}).grp).filter(Boolean));
-    if (gs.size) for (const x in P.el) if (gs.has(P.el[x].grp) && !sels.includes(x) && trouve(x)) sels.push(x);
-  }
+    if (u.every(x => sels.includes(x))) { sels = sels.filter(x => !u.includes(x)); sel = sels[sels.length - 1] || null; } else { sels = sels.filter(x => !u.includes(x)).concat(u); sel = Groupes.principal(u, el); }
+  } else { sels = u; sel = Groupes.principal(u, el); }
   suitSurvol();                       // en mode Survol, l'objet choisi se montre survolé (survol.js)
   suitDevoile();                      // ce que le site cache tant qu'on ne clique pas s'ouvre pour l'objet choisi (etats.js)
   cote = "haut";
@@ -415,7 +415,8 @@ function repere(el) {                 // centre, taille, angle et échelle d'un 
   const B = portee(el) ? tourBoites(el) : null;      // dans une boîte ou une section penchée ou agrandie : il l'est avec elle (boites.js)
   const ang = (B ? B.a : 0) + (B ? B.sens : 1) * ((m ? Math.atan2(m.b, m.a) : 0) + angleDe(cs.rotate)), ech = (B ? B.k : 1) * (m ? Math.hypot(m.a, m.b) : 1) * Math.abs(parseFloat(cs.scale) || 1) * zoomDe(el);
   let w = el.offsetWidth, h = el.offsetHeight;
-  if (w == null || (!w && !h)) { w = r.width / ech; h = r.height / ech; }
+  if (w == null) { w = parseFloat(cs.width); h = parseFloat(cs.height); if (cs.boxSizing !== "border-box") { w += parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); h += parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom); } }      // un dessin (svg) : sa vraie taille, même tourné
+  if (!(w || h)) { w = r.width / ech; h = r.height / ech; }
   const q = estSepSite(el) ? cadreSep(el) : null;      // un séparateur du site : le cadre entoure ses couches (sa boîte, elle, couvre toute la section)
   if (q) return { cx: f.left - s.left + (q.left + q.width / 2) * zoom, cy: f.top - s.top + (q.top + q.height / 2) * zoom, w: q.width, h: q.height, ang: 0, ech: 1, rien: false, coupe: 1, sep: 1 };
   if (el.__mepLoupe && !mediaDeFond(el)) {      // une image du site grossie dans son cadre : on montre le cadre
@@ -468,11 +469,13 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   const LS = liensSurvol();      // en mode Survol : la place normale, la flèche vers la place survolée, les traits vers ce qui apparaît (survol.js)
   const DS = Dessins.cadres();      // la pièce choisie d'un dessin du site (dessins.js)
   const vise = boiteVisee && trouve(boiteVisee), pv = vise ? repere(vise) : null;      // la boîte où va entrer ce qu'on glisse (boites.js)
-  const sig = JSON.stringify([pv, LS, ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu(), DS]);
+  const GR = Groupes.vue();      // plusieurs objets choisis : un seul cadre ; le groupe où l'on est entré, celui que la souris vise (groupes.js)
+  const sig = JSON.stringify([pv, LS, ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu(), DS, Groupes.signe(GR)]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
-  if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
-  autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
+  if (GR.autour) boite(GR.autour.p, "gr-autour", GR.autour.nom);
+  if (GR.V) boite(GR.V.p, "survol", GR.V.nom); else if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
+  (GR.G && p ? autres.concat(p) : autres).forEach(q => { if (!q.rien) boite(q, "autre"); });
   if (pv && !pv.rien) boite(pv, "vise", nomBoite(boiteVisee));
   peintLiensSurvol(LS);
   DS.forEach(q => { const i = document.createElement("i"); i.className = q[4]; i.style.cssText = `left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px`; calque.appendChild(i); });
@@ -483,6 +486,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
     const u = versScene(Math.min(cadreSel.x0, cadreSel.x1), Math.min(cadreSel.y0, cadreSel.y1)), v = versScene(Math.max(cadreSel.x0, cadreSel.x1), Math.max(cadreSel.y0, cadreSel.y1)), t = document.createElement("div");
     t.className = "lasso"; t.style.cssText = `left:${u.x}px;top:${u.y}px;width:${v.x - u.x}px;height:${v.y - u.y}px`; calque.appendChild(t);
   }
+  if (GR.G) { Groupes.peintCadre(GR.G); return; }
   if (!p || p.rien) return;
   const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
@@ -638,7 +642,7 @@ const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, h
     if (!g.x) delete g.x; if (!g.y) delete g.y;
     rendu(); champs();
     const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: `${Math.round(el.offsetWidth)} × ${Math.round(el.offsetHeight)}` + (txt ? ` · ${g.fs} px` : "") };
-  }, () => { if (accroche(pris)) rendu(); });
+  }, () => { if (accroches([pris])) rendu(); });
 };
 function tourne(ev, el, p) {
   const pris = sel;
@@ -650,7 +654,7 @@ function tourne(ev, el, p) {
     else if (!(e.metaKey || e.ctrlKey)) { const pres = Math.round(a / 45) * 45; if (Math.abs(a - pres) < 3) a = pres; }   // s'arrête sur l'horizontale, la verticale, les diagonales
     g.rot = +a.toFixed(1); if (!g.rot) delete g.rot; rendu(); champs();
     const m = sourisScene(e); bulle = { x: m.x, y: m.y, t: (g.rot || 0) + "°" };
-  }, () => { if (accroche(pris)) rendu(); });
+  }, () => { if (accroches([pris])) rendu(); });
 }
 function glissePoint(ev, p, pose, retire) {
   if (ev.detail === 2) { ev.preventDefault(); retire(); rendu(); valide(); peint(); return; }
@@ -730,9 +734,9 @@ function sondeSite(S) {
   sonde = { doc, signe: signeSite(), els, zones, ici, large, haut, ok: !!(haut && Math.abs(large.W - ici.W) > 2) };
   return sonde.ok ? sonde : null;
 }
-function suitSite(S, e) {             // { h, v, d } : l'accroche du contenu du site le plus proche de l'objet, et sa distance (une lettre manque quand la sonde n'apprend rien)
+function suitSite(S, O) {             // { h, v, d } : l'accroche du contenu du site le plus proche de l'objet (O : son cadre dans la page), et sa distance (une lettre manque quand la sonde n'apprend rien)
   const q = sondeSite(S), out = {}; if (!q) return out;
-  const z = q.zones.indexOf(S), O = rectPage(e), aireO = (O.r - O.l) * (O.b - O.t), lz = m => m.zones[z].r - m.zones[z].l, hz = m => m.zones[z].b - m.zones[z].t;
+  const z = q.zones.indexOf(S), aireO = (O.r - O.l) * (O.b - O.t), lz = m => m.zones[z].r - m.zones[z].l, hz = m => m.zones[z].b - m.zones[z].t;
   const dl = lz(q.large) - lz(q.ici), dh = hz(q.haut) - hz(q.ici), Z = q.ici.zones[z];
   let i = -1, dmin = Infinity, amin = Infinity;
   q.els.forEach((c, k) => {
@@ -765,19 +769,20 @@ function accroche(s, force) {         // force : { h, v } choisis à la main ; s
   const S = zoneAccroche(s), e = trouve(s), g = S && geoDe(s, true);
   if (!S || !e) return false;
   if (S.tagName === "MEP-A") return accrocheBoite(s, S, e, g, force);
-  const o = e.getBoundingClientRect(), r = S.getBoundingClientRect(), f = g.accf || "";
-  if ((!o.width && !o.height) || (!r.width && !r.height)) return false;      // masqué : rien à mesurer
-  if (appareil === "d") { if (r.width < largePage() * 0.98) P.el[s].zl = Math.round(r.width); else delete P.el[s].zl; }      // la largeur de sa zone, quand elle est moins large que la page : sur tablette, elle ne le range pas pareil (reductions, dans tablette.js)
+  const moi = rectPage(e), r = rectPage(S), f = g.accf || "";
+  if ((moi.r === moi.l && moi.b === moi.t) || (r.r === r.l && r.b === r.t)) return false;      // masqué : rien à mesurer
+  if (appareil === "d") { if (r.r - r.l < largePage() * 0.98) P.el[s].zl = Math.round(r.r - r.l); else delete P.el[s].zl; }      // la largeur de sa zone, quand elle est moins large que la page : sur tablette, elle ne le range pas pareil (reductions, dans tablette.js)
   let h = (force && force.h) || (f.includes("x") ? g.acc || "g" : ""), v = (force && force.v) || (f.includes("y") ? g.accy || "h" : "");
   if (!h || !v) {                       // la règle automatique. L'objet suit ce dont il est le plus près : un bord de sa section qu'il touche ou longe, sinon le contenu du site à côté de lui
     const tour = Math.abs((((g.rot || 0) % 180) + 180) % 180), couche = (tour < 30 || tour > 150) && (g.sc == null || g.sc === 1);      // étirer n'a de sens que pour un objet à peu près à plat
-    const gauche = o.left <= r.left + 1, droite = o.right >= r.right - 1, vu = suitSite(S, e);
+    const o = Groupes.cadreCommun(s, S, moi, rectPage, x => x.l <= r.l + 1 && x.r >= r.r - 1);      // un groupe : la même accroche pour tous ses objets, ils restent ensemble sur tous les écrans
+    const gauche = o.l <= r.l + 1, droite = o.r >= r.r - 1, vu = suitSite(S, o);
     const longe = (bord, enFace) => bord <= 60 && bord <= enFace && (vu.d == null || bord <= vu.d);      // à 60 px au plus d'un bord, et plus près de lui que de tout contenu
-    const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.left - r.left, r.right - o.right) ? "g" : longe(r.right - o.right, o.left - r.left) ? "d" : "";
-    const bv = o.top <= r.top + 2 ? "h" : o.bottom >= r.bottom - 2 ? "b" : longe(o.top - r.top, r.bottom - o.bottom) ? "h" : longe(r.bottom - o.bottom, o.top - r.top) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
+    const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.l - r.l, r.r - o.r) ? "g" : longe(r.r - o.r, o.l - r.l) ? "d" : "";
+    const bv = o.t <= r.t + 2 ? "h" : o.b >= r.b - 2 ? "b" : longe(o.t - r.t, r.b - o.b) ? "h" : longe(r.b - o.b, o.t - r.t) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
     h = h || bh || vu.h || "c"; v = v || bv || vu.v || "h";       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
   }
-  const l = S.clientWidth || Math.round(r.width), w = Math.round(e.offsetWidth);
+  const l = S.clientWidth || Math.round(r.r - r.l), w = Math.round(e.offsetWidth);
   if (g.acc === h && (g.accy || "h") === v && (h !== "e" || (g.wl === l && g.w === w))) return false;
   const avant = milieuEcran(s);
   if (h === "e") { g.w = w; g.wl = l; } else { if (g.acc === "e") g.w = w; delete g.wl; }
@@ -794,7 +799,7 @@ function regleAccroche(axe, v) {      // depuis le volet. v vide : la règle aut
   });
   rendu(); valide(); peint();
 }
-function accroches(liste) { let n = 0; liste.forEach(s => { if (accroche(s)) { n++; if (estBoite(s)) rendu(); } }); return n; }      // une boîte se repose tout de suite : la place de ce qu'elle contient se mesure après
+function accroches(liste) { let n = 0; Groupes.avecLesSiens(liste).forEach(s => { if (accroche(s)) { n++; if (estBoite(s)) rendu(); } }); return n; }      // une boîte se repose tout de suite : la place de ce qu'elle contient se mesure après
 function accrocheAnciens() {          // les objets ajoutés avant les accroches étaient comptés depuis le bord gauche : on les accroche sans les bouger
   if (!doc || mode !== "edit" || depart || appareil === "t") return;      // sur tablette, ils suivent l'ordinateur
   const vieux = P.aj.map(cleAjout).filter(s => { const g = (P.el[s] || {})[appareil]; return g && g.acc == null && zoneAccroche(s) && trouve(s); });
@@ -807,17 +812,17 @@ function accrocheAnciens() {          // les objets ajoutés avant les accroches
   valide(); peint();
   dit("Les objets ajoutés suivent maintenant leur section sur tous les écrans (réglage « Accroche »)");
 }
-function reancre() {                  // un ajout s'accroche à la section sur laquelle on le lâche
-  sels.forEach(s => {
-    const a = ajoutDe(s), n = trouve(s);
-    if (!a || !n || boiteDe(s) || fenDans(a)) return;      // un objet d'une boîte ou d'une fenêtre surgissante y reste
-    const r = n.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
-    const dessous = dessousDe(cx, cy);
-    const g = geoDe(s, true), vieux = trouve(g.ancre || a.dans), cible = dessous ? sectionDe(dessous) : null;
-    if (!vieux || !cible || cible === vieux || cible === doc.body || FIXES[g.fixe]) return;      // épinglé à l'écran : sa place ne dépend d'aucune section
-    versSection(s, cible);
-    rattrape(s, g, [cx, cy]);
+function reancre() {                  // un ajout s'accroche à la section sur laquelle on le lâche ; un groupe reste ensemble : celle qui est sous son milieu, sauf un objet qui n'y touche presque pas
+  const milieu = r => [(r.l + r.r) / 2 - win.scrollX, (r.t + r.b) / 2 - win.scrollY], zoneSous = ([x, y]) => { if (x < 0 || y < 0 || x > win.innerWidth || y > win.innerHeight) return null; const e = dessousDe(x, y), z = e ? sectionDe(e) : null; return z === doc.body ? null : z; };
+  Groupes.paquets(sels).forEach(u => {
+    const l = u.ss.map(s => ({ s, a: ajoutDe(s), n: trouve(s) })).filter(x => x.a && x.n && !boiteDe(x.s) && !fenDans(x.a)).map(x => Object.assign(x, { r: rectPage(x.n) }));      // un objet d'une boîte ou d'une fenêtre surgissante y reste
+    const Z = l.length > 1 ? zoneSous(milieu(union(l.map(x => x.r)))) : null, z = Z && rectPage(Z);
+    l.forEach(({ s, a, r }) => {
+      const g = geoDe(s, true), c = milieu(r), ici = z && (Math.min(r.b, z.b) - Math.max(r.t, z.t)) / Math.max(1, r.b - r.t) > 0.25, vieux = trouve(g.ancre || a.dans), cible = ici ? Z : zoneSous(c);
+      if (!vieux || !cible || cible === vieux || FIXES[g.fixe]) return;      // épinglé à l'écran : sa place ne dépend d'aucune section
+      versSection(s, cible);
+      rattrape(s, g, c);
+    });
   });
 }
 function finTexte() {                  // ce qui était en cours sur la page se termine : le recadrage d'une image, l'écriture d'un texte
@@ -944,7 +949,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
   rendu(); if (glisseBoites(d, dx, dy, e)) rendu(); champs();      // il entre dans la boîte qu'il recouvre, ou sort de la sienne (boites.js)
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), g = d.items[0].g;
   const dc = decalAccroche(d.items[0].s);
-  bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: `${(g.x || 0) + dc[0]} ; ${(g.y || 0) + dc[1]}` + motBoites(d) };
+  bulle = { x: f.left - s.left + e.clientX * zoom, y: f.top - s.top + e.clientY * zoom, t: (d.items.length > 1 && Groupes.motPlace() || `${(g.x || 0) + dc[0]} ; ${(g.y || 0) + dc[1]}`) + motBoites(d) };
 }
 function rangVise(e, dy) {            // une section glissée : devant ou derrière quelle voisine elle se range, dès qu'elle en passe la moitié. { v, avant, y } ou rien : elle reste là
   const m = rectPage(e); let r = null;
@@ -969,7 +974,7 @@ function lache() {
     return;
   }
   if (d.bouge && d.sv) { rendu(); valide(); peint(); }      // la place survolée : l'accroche et la section de l'objet restent celles de la version normale
-  else if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); lacheBoites(d); valide(); peint(); } else if (d.deja && (d.t !== d.cible || sels.length > 1)) choisit(d.t, false, true);
+  else if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); lacheBoites(d); valide(); peint(); } else if (d.deja && !d.poignee && (d.t !== d.cible || sels.length > 1)) Groupes.descend(d.t);      // un groupe : on y entre ; plusieurs objets : celui-là seul
   else if (clicNet && d.un) plantePoint({ clientX: d.x, clientY: d.y });      // sur une ligne déjà choisie : un point de plus (lignes.js)
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
@@ -984,7 +989,7 @@ function finCadre(d) {                // le cadre de sélection prend tous les o
     else if (q.l <= l && q.r >= r && q.t <= t && q.b >= b) return;      // le cadre est tracé dedans : c'est un fond
     const s = selecteur(e); if (!pris.includes(s) && !verrou(s)) pris.push(s);
   });
-  sels = sansContenu(pris); sel = sels[sels.length - 1] || null; cote = "haut"; peint();      // une boîte prise : elle emmène ce qu'elle contient
+  sels = Groupes.complete(sansContenu(pris), d.ajoute ? Groupes.contexte() : []); sel = sels[sels.length - 1] || null; cote = "haut"; peint();      // une boîte prise : elle emmène ce qu'elle contient ; un objet d'un groupe : tout son groupe
 }
 window.addEventListener("mouseup", () => { outilLache(); lache(); });
 function brancheCadre() {
@@ -1058,7 +1063,7 @@ function brancheCadre() {
       const F = trouve(sel), q = F && mediaDeFond(F) && !verrou(sel) ? F.getBoundingClientRect() : null, v = q && (partVue(F, q) || q);
       if (v && e.clientX >= v.left && e.clientX <= v.left + v.width && e.clientY >= v.top && e.clientY <= v.top + v.height) { courant = F; sous = true; }
     }
-    if (ici.un) dejaChoisi = !!courant;
+    if (ici.un) dejaChoisi = !!courant && sels.length === 1;
     if (!courant) {
       choisit(t);
       if (!estFeuille(t) || verrou(sel)) { depart = Object.assign(ici, { cadre: true }); return; }   // une zone : un clic la choisit ; glisser trace un cadre de sélection
@@ -1067,12 +1072,12 @@ function brancheCadre() {
   }, true);
   doc.addEventListener("mousemove", e => {
     if (mode !== "edit" || outilBouge(e)) return;
-    if (!depart) { survol = cible(e); if (survol === doc.body || survol === doc.documentElement) survol = null; viseLigne(e); return; }
+    if (!depart) { survol = cible(e); if (survol === doc.body || survol === doc.documentElement) survol = null; Groupes.vise(survol); viseLigne(e); return; }
     futur = null;
     glisse(e);
   }, true);
   doc.addEventListener("mouseup", () => { outilLache(); lache(); }, true);
-  doc.addEventListener("mouseleave", () => { survol = null; futur = null; });
+  doc.addEventListener("mouseleave", () => { survol = null; futur = null; Groupes.vise(null); });
   doc.addEventListener("click", e => {
     if (mode === "edit") {
       const net = clicNet; clicNet = false;
@@ -1149,6 +1154,7 @@ function touche(e) {
     const el = sel && trouve(sel);
     if (Dessins.sort()) return;      // une pièce d'un dessin : tout le dessin
     if (!el && fenId) { fermeFen(); return; }      // rien de choisi, une fenêtre surgissante ouverte : on revient à la page
+    if (Groupes.remonte()) return;      // entré dans un groupe : le groupe entier
     if (el && enBoite(el)) { choisit(el.parentElement, false, true); return; }      // dans une boîte : sa boîte
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
   }
@@ -1206,32 +1212,41 @@ function enAjout(e) {                 // l'équivalent « ajouté » d'un objet 
 }
 function fiche(s) {                   // un objet choisi, prêt à être reposé ailleurs : { a, it }
   const a = ajoutDe(s), e = trouve(s);
-  if (a) return Object.assign({ a: copie(a), it: copie(P.el[s]) }, a.type === "boite" ? { contenu: ficheContenu(s) } : {});      // une boîte se copie avec ce qu'elle contient
+  if (a) return Object.assign({ a: copie(a), it: copie(P.el[s]) }, placeVue(e), a.type === "boite" ? { contenu: ficheContenu(s) } : {});      // une boîte se copie avec ce qu'elle contient
   if (secDe(s)) return ficheSection(s);
   if (e && estSepSite(e)) return ficheSepSite(e);      // un séparateur du site : son pareil en séparateur ajouté (separateurs.js)
   const x = e && enAjout(e); if (!x) return null;
   const hote = sectionDe(e), r = e.getBoundingClientRect(), o = hote.getBoundingClientRect(), g = Object.assign({ x: Math.round(r.left - o.left - o.width / 2), y: Math.round(r.top - o.top - hote.clientTop), acc: "c" }, x.g);
-  return { a: { id: "", dans: selecteur(hote), type: x.type, data: x.data }, it: { d: copie(g), m: copie(g), c: copie(x.c), nom: TYPES[x.type] } };
+  return Object.assign({ a: { id: "", dans: selecteur(hote), type: x.type, data: x.data }, it: Groupes.note(s, { d: copie(g), m: copie(g), c: copie(x.c), nom: TYPES[x.type] }) }, placeVue(e));
 }
-function pose(fiches, dx, dy, ici, B) {  // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine ; B : dans cette boîte
+const placeVue = e => { if (!e || !e.offsetWidth) return {}; const r = cadreDroit(e), w = e.offsetWidth, h = e.offsetHeight, n = v => +v.toFixed(1); return { ou: { q: appareil, x: n((r.l + r.r - w) / 2), y: n((r.t + r.b - h) / 2), w, h } }; };      // où il était, compté dans ce qui le portait : des objets copiés ensemble se reposent dans la même disposition
+function disposition(fs, q) {         // la place des uns par rapport aux autres sur cet appareil : { l : [{ x, y }], w, h } ; rien pour un objet seul, ou quand elle ne se déduit pas (ils ne se comptent pas depuis le même point)
+  const gs = fs.map(f => f.it[q]), vus = fs.every(f => f.ou && f.ou.q === q), d = (f, g) => [g.ancre || f.a.dans, g.acc || "g", g.accy || "h"].join("|"); if (fs.length < 2 || gs.some(g => !g)) return null;
+  if (!vus && (gs[0].acc === "e" || gs.some((g, i) => d(fs[i], g) !== d(fs[0], gs[0])))) return null;
+  const l = vus ? fs.map(f => f.ou) : gs.map(g => ({ x: g.x || 0, y: g.y || 0, w: g.w || 200, h: g.h || 40 })), x = Math.min(...l.map(p => p.x)), y = Math.min(...l.map(p => p.y));
+  return { l: l.map(p => ({ x: p.x - x, y: p.y - y })), w: Math.max(...l.map(p => p.x + p.w)) - x, h: Math.max(...l.map(p => p.y + p.h)) - y };
+}
+const pose = (...x) => Groupes.ensemble(() => poseFiches(...x));      // des objets groupés copiés ensemble font un nouveau groupe
+function poseFiches(fiches, dx, dy, ici, B) {      // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine ; B : dans cette boîte
   const neufs = [], libres = [], logis = [], noms = {}, hote = ici ? section() : null, prises = new Set(fiches.filter(f => f.sec).map(f => cleSection(f.sec)));
   const F = fenBoite(), cleF = F ? selecteur(F) : null, choisie = sectionChoisie();
+  const bloc = fiches.filter(f => f.a && f.a.type !== "separateur" && !APPAREILS.some(q => FIXES[((f.it || {})[q] || {}).fixe]) && !prises.has(cleHote(f.a))), dispo = { d: disposition(bloc, "d"), m: disposition(bloc, "m") };      // plusieurs objets : ils gardent leur disposition
   fiches.forEach(f => {
     if (f.sec) { const n = poseSection(f, ici); if (n) neufs.push(n); return; }
     if (prises.has(cleHote(f.a))) return;      // déjà reposé avec sa section
     const id = nouvelId(), s = `mep-a[data-id="${id}"]`, a = Object.assign(copie(f.a), { id }), it = copie(f.it);
-    delete it.partout; delete a.partout; delete it.grp;
+    delete it.partout; delete a.partout; Groupes.suis(it);
     if (ici) delete it.t;             // collé ailleurs : sur tablette, il se range tout seul
-    const moi = appareil === "m" ? it.m : it.d;
+    const moi = appareil === "m" ? it.m : it.d, dans_ = q => { const D = dispo[q], p = D && D.l[bloc.indexOf(f)]; return p ? { x: p.x - D.w / 2, y: p.y } : null; };      // sa place dans l'ensemble, depuis le milieu du haut
     const nid = B && a.type !== "separateur", dansB = !nid && estAjout(a.dans);      // nid : il va dans la boîte choisie ; dansB : il vient d'une boîte
     const ailleurs = F ? cleHote(a) !== cleF : !!fenDans(a);      // une fenêtre surgissante est ouverte : tout se colle dedans ; elle est fermée : rien ne s'y colle, l'objet va dans la page
     const sep = a.type === "separateur" && moi.acc === "e";      // un séparateur reste collé à son bord : il ne se décale pas
     const origine = sep ? trouve(moi.ancre || a.dans) : null, vers = sep && !hote && !ailleurs && choisie && origine && choisie !== origine ? choisie : null;      // un séparateur collé alors qu'une autre section est choisie : il va sur celle-là, au même bord
     if (nid) { a.dans = B; delete a.libre; delete it.zl; chaqueGeo(it, g => { delete g.ancre; delete g.fixe; }); logis.push(s); }
     else if (hote || ailleurs || !trouve(a.dans) || vers) {
-      if (dansB) chaqueGeo(it, g => { ["accy", "accf", "wl"].forEach(k => delete g[k]); g.acc = "c"; g.x = -Math.round((g.w || 200) / 2); g.y = 40; });      // sorti de sa boîte : au milieu de la section
+      if (dansB) chaqueGeo(it, (g, q) => { ["accy", "accf", "wl"].forEach(k => delete g[k]); const p = dans_(q) || { x: -(g.w || 200) / 2, y: 0 }; g.acc = "c"; g.x = Math.round(p.x); g.y = Math.round(40 + p.y); });      // sorti de sa boîte : au milieu de la section
       const h = vers || hote || section(); a.dans = selecteur(h); chaqueGeo(it, g => { if (g.ancre) g.ancre = a.dans; });
-      if ((ici || ailleurs) && !sep) { const r = h.getBoundingClientRect(); delete moi.accy; moi.y = Math.round(Math.max(20, (F ? r.height / 2 : win.innerHeight / 2 - r.top) - 60)); }
+      if ((ici || ailleurs) && !sep) { const r = h.getBoundingClientRect(); delete moi.accy; moi.y = Math.round(Math.max(20, (F ? r.height / 2 : win.innerHeight / 2 - r.top) - 60) + (dans_(appareil === "m" ? "m" : "d") || { y: 0 }).y); }
       if (F) entreFen(a, it, cleF);      // dans la fenêtre : pour de bon, au milieu de sa largeur (fenetres.js)
     }
     if (sep) { if (!hote && !ailleurs && !vers) autreBordSep(a, it); }      // dupliqué dans sa section : il arrive sur l'autre bord
@@ -1241,14 +1256,14 @@ function pose(fiches, dx, dy, ici, B) {  // repose des objets copiés ; ici : da
     suitPartage(s);
   });
   ancreNoms(Object.values(noms), noms);
-  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); logis.forEach(s => logeNeuf(s)); if (accroches(libres)) rendu(); neufs.forEach(s => { if ((ajoutDe(s) || {}).type === "separateur") regleNiveauSep(s); }); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }      // un séparateur recopié choisit son niveau là où il arrive
+  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (logis.length > 1 && logis.length === bloc.length) logeBloc(logis, dispo); else logis.forEach(s => logeNeuf(s)); if (accroches(libres)) rendu(); neufs.forEach(s => { if ((ajoutDe(s) || {}).type === "separateur") regleNiveauSep(s); }); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }      // un séparateur recopié choisit son niveau là où il arrive
   return neufs.length;
 }
 const duSite = s => { const e = trouve(s); return !!e && e !== doc.body && !estAjout(s) && !estSection(s) && !estSepSite(e) && (estEntree(e) || !enAjout(e)); };      // une zone, une section, une entrée d'une liste du site : sa copie reste un morceau du site (copies.js). Un texte, une image ou un bouton du site se copie en objet libre
 const ficheChoisie = s => duSite(s) ? ficheSite(s, true) : fiche(s);
 function copier() {
   const ss = sansContenu(sels), fs = ss.map(ficheChoisie).filter(Boolean), non = ss.filter(duSite).map(s => refusCopie(trouve(s))).find(Boolean);
-  presse = { fiches: fs, cle: cle(), style: presse && presse.style };
+  presse = { fiches: fs, cle: cle(), groupes: Groupes.copies(ss), style: presse && presse.style };
   dit(fs.length ? (fs.length > 1 ? fs.length + " objets copiés" : "Copié") : non || "Cet objet ne se copie pas tel quel : « Copier le style » marche pour tout.", non && !fs.length ? 8000 : undefined);
 }
 function couper() { copier(); if (presse.fiches.length) supprimer(); }
@@ -1256,11 +1271,11 @@ function coller() {
   if (!presse || !presse.fiches || !presse.fiches.length) { dit("Rien à coller pour l'instant"); return; }
   const fs = presse.fiches.filter(f => !f.site), sites = presse.fiches.filter(f => f.site);
   const B = sels.length === 1 && estBoite(sel) && !fs.some(f => f.sec || cleAjout(f.a) === sel) ? sel : null;      // une boîte est choisie : ce qu'on colle va dedans
-  poseEnsemble(sites.length ? colleSite(sites) : [], fs, presse.cle !== cle(), B);
+  Groupes.ensemble(() => poseEnsemble(sites.length ? colleSite(sites) : [], fs, presse.cle !== cle(), B), presse.groupes);
 }
 function dupliquer() {
   const ss = sansContenu(sels), sites = ss.filter(duSite), fs = ss.filter(s => !sites.includes(s)).map(fiche).filter(Boolean);
-  if (!poseEnsemble(sites.length ? dupliqueSites(sites.map(trouve)) : [], fs) && !sites.length) dit("Cet objet ne se duplique pas.");
+  if (!Groupes.ensemble(() => poseEnsemble(sites.length ? dupliqueSites(sites.map(trouve)) : [], fs), Groupes.copies(ss)) && !sites.length) dit("Cet objet ne se duplique pas.");
 }
 function poseEnsemble(copies, fs, ici, B) {      // ce qui vient du site (déjà posé : copies, ses éléments), puis les objets libres. Un seul pas pour « Annuler ». Rend leur nombre
   const n = fs.length ? pose(fs, 24, 24, ici, B) : 0; if (!copies.length) return n;
@@ -1300,7 +1315,7 @@ function gardeTout() {                // elle ne se supprime pas et ne se masque
 }
 function supprimer() {                // un ajout, une copie disparaissent ; un objet du site est masqué (il revient par l'œil des calques), une entrée d'une de ses listes retirée (listes.js)
   let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0; if (gardeTout()) return;
-  const tenus = new Map(sels.map(s => [s, trouve(s)]));      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
+  const tenus = new Map(sels.map(s => [s, trouve(s)])), groupes = [].concat(...sels.map(Groupes.notes));      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
   sels.slice().forEach(s0 => {
     const e0 = tenus.get(s0), s = estAjout(s0) || estSection(s0) || !e0 || !e0.isConnected ? s0 : selecteur(e0), a = ajoutDe(s), x = secDe(s);
     if (e0 && !e0.isConnected && !a && !x) return;      // parti avec la copie qui le contenait
@@ -1313,6 +1328,7 @@ function supprimer() {                // un ajout, une copie disparaissent ; un 
     else if (s !== "body" && e0) { const v = aRetirer(e0); if (!v) { geoDe(s, true).hide = true; masques++; } else { const r = retireEntree(v); if (r === "copie") copies++; else if (r) otees++; } }
   });
   const contenu = nettoieBoites();     // une boîte part avec ce qu'elle contient
+  Groupes.menage(groupes);             // d'un groupe, il ne reste peut-être qu'un objet
   sel = null; sels = []; rendu(); valide(); peint();
   if (contenu && !sections) dit(`Boîte supprimée avec ${contenu > 1 ? "ses " + contenu + " objets" : "son objet"}. ⌘Z la fait revenir.`);
   if (sections) dit(`${fens ? "Fenêtre" : "Section"} supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}. ⌘Z la fait revenir.`);
@@ -1323,11 +1339,11 @@ function supprimer() {                // un ajout, une copie disparaissent ; un 
 const retireAjout = supprimer;
 function toutChoisir() {              // tous les objets de la section sous les yeux
   const B = sel && boiteDe(sel);       // dans une boîte : tout ce qu'elle contient
-  if (B) { sels = enfantsBoite(B).map(cleAjout).filter(s => trouve(s) && !verrou(s)); sel = sels[sels.length - 1] || null; peint(); return; }
+  if (B) { sels = Groupes.complete(enfantsBoite(B).map(cleAjout).filter(s => trouve(s) && !verrou(s))); sel = sels[sels.length - 1] || null; peint(); return; }
   const z = section(), pris = [];
   P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && !boiteDe(s) && a.type !== "separateur" && !verrou(s) && z.contains(trouve(geoVu(s).ancre || a.dans))) pris.push(s); });
   z.querySelectorAll("*").forEach(e => { if (estObjet(e) && e.tagName !== "MEP-A") { const s = selecteur(e); if (!verrou(s)) pris.push(s); } });
-  sels = pris; sel = pris[pris.length - 1] || null; peint();
+  sels = Groupes.complete(sansContenu(pris)); sel = sels[sels.length - 1] || null; peint();
 }
 
 /* ---------- ranger : plans, alignement, groupes, verrou ---------- */
@@ -1360,21 +1376,14 @@ function posePile(e, b, avant) {       // juste devant (avant) ou juste derrièr
   }
   n.forEach((z, x) => { if (x === e || z !== niveauDe(x)) geoDe(selecteur(x), true).z = z; });
 }
-function cran(e, sens) {              // derrière (-1) ou devant (1) le plus proche des objets qu'il touche ; null : il n'y en a plus de ce côté ; undefined : il n'en touche aucun
-  const r = rectPage(e), l = voisinsDePile(e).filter(x => { if (win.getComputedStyle(x).display === "none") return false; const q = rectPage(x); return q.r > r.l && q.l < r.r && q.b > r.t && q.t < r.b; });
-  if (!l.length) return undefined;
-  const c = l.filter(x => plusHaut(x, e) * sens > 0), b = sens > 0 ? c[0] : c[c.length - 1];
-  if (!b) return null;
-  posePile(e, b, sens > 0); return true;
-}
 function plan(quoi) {                 // avant · arriere · devant (d'un cran) · derriere (d'un cran)
-  let levee = false, bout = "";
-  cibles().forEach(s => {
-    const e = trouve(s), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
-    if (/^de/.test(quoi) && ajoutDe(s) && !FIXES[g.fixe]) {      // d'un cran : derrière (ou devant) un objet de plus, pas un niveau de plus, qui ne changerait souvent rien à voir
-      const n = cran(e, quoi === "devant" ? 1 : -1); if (n === null && secDe(selecteur(sectionDe(e)))) { bout = quoi; return; }      // parmi le contenu du site, le niveau continue : c'est lui qui passe derrière ou devant ce contenu
-      if (n) return;
-    }
+  let levee = false, bout = ""; const l = cibles().map(trouve), faits = new Set(), sens = quoi === "devant" ? 1 : -1;
+  if (/^de/.test(quoi)) Groupes.piles(l.filter(e => ajoutDe(selecteur(e)) && !FIXES[geoVu(selecteur(e)).fixe])).forEach(es => {      // d'un cran : derrière (ou devant) un objet de plus, pas un niveau de plus, qui ne changerait souvent rien à voir ; ce qui est choisi avance ensemble
+    const n = Groupes.cranDe(es, sens); if (n) es.forEach(e => faits.add(e)); else if (n === null) es.forEach(e => { if (secDe(selecteur(sectionDe(e)))) { bout = quoi; faits.add(e); } });      // parmi le contenu du site, le niveau continue : c'est lui qui passe derrière ou devant ce contenu
+  });
+  else if (l.length > 1) l.sort(quoi === "avant" ? plusHaut : (a, b) => plusHaut(b, a));      // chacun passe à son tour : ils gardent leur ordre entre eux
+  l.filter(e => !faits.has(e)).forEach(e => {
+    const s = selecteur(e), g = geoDe(s, true), z = g.z != null ? g.z : parseInt(win.getComputedStyle(e).zIndex) || 0;
     const autres = [...e.parentElement.children].filter(x => x !== e).map(niveauDe);
     g.z = quoi === "avant" ? Math.max(z, ...autres) + 1 : quoi === "arriere" ? Math.min(z, ...autres) - 1 : quoi === "devant" ? z + 1 : z - 1;
     if (quoi !== "avant" || !ajoutDe(s) || FIXES[g.fixe]) return;
@@ -1384,43 +1393,13 @@ function plan(quoi) {                 // avant · arriere · devant (d'un cran) 
     else if (B === S && secDe(selecteur(S)) && niveauDe(S) <= h) { geoDe(selecteur(S), true).z = h + 1; levee = true; }      // sa section le garde pour elle : c'est elle qui passe devant
   });
   rendu(); valide(); peint();
-  if (bout) dit(bout === "devant" ? "Il est déjà devant tout ce qu'il touche." : "Il est déjà derrière tout ce qu'il touche.");
+  if (bout) { const un = l.length < 2; dit(bout === "devant" ? (un ? "Il est déjà devant tout ce qu'il touche." : "Ils sont déjà devant tout ce qu'ils touchent.") : un ? "Il est déjà derrière tout ce qu'il touche." : "Ils sont déjà derrière tout ce qu'ils touchent."); }
   if (levee) dit("Toute la section passe devant ses voisines : décalée, transparente ou découpée, elle ne laisse pas un objet passer devant tout seul.");
 }
 function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(selecteur(e)).ancre || a.dans) || doc.body : e.parentElement; }
-function aligne(quoi) {               // g c d (gauche, centre, droite) · h m b (haut, milieu, bas) ; un seul objet : dans sa zone
-  const xs = cibles().map(s => ({ s, e: trouve(s) })), rs = xs.map(x => rectPage(x.e));
-  if (!xs.length) return;
-  if (xs.length === 1 && enBoite(xs[0].e)) {      // seul, dans une boîte : dans son cadre à elle, même tournée
-    const e = xs[0].e, p = placeEnBoite(e), W = e.parentElement.clientWidth, H = e.parentElement.clientHeight, g = geoDe(xs[0].s, true);
-    if (/[gcd]/.test(quoi)) g.x = Math.round((g.x || 0) + { g: -p.l, c: W / 2 - p.x, d: W - p.r }[quoi]); else g.y = Math.round((g.y || 0) + { h: -p.t, m: H / 2 - p.y, b: H - p.b }[quoi]);
-    rendu(); if (accroche(xs[0].s)) rendu(); valide(); peint(); return;
-  }
-  const ref = xs.length > 1 ? union(rs) : rectPage(zoneDe(xs[0].e));
-  xs.forEach((x, i) => {
-    const r = rs[i], g = geoDe(x.s, true);
-    const dx = quoi === "g" ? ref.l - r.l : quoi === "c" ? (ref.l + ref.r - r.l - r.r) / 2 : quoi === "d" ? ref.r - r.r : 0;
-    const dy = quoi === "h" ? ref.t - r.t : quoi === "m" ? (ref.t + ref.b - r.t - r.b) / 2 : quoi === "b" ? ref.b - r.b : 0;
-    const [px, py] = versPlace(x.e, dx, dy); g.x = Math.round((g.x || 0) + px); g.y = Math.round((g.y || 0) + py);
-  });
-  rendu(); if (accroches(xs.map(x => x.s))) rendu(); valide(); peint();
-}
-function repartit(axe) {              // espaces égaux entre les objets choisis (x : en largeur, y : en hauteur)
-  const xs = cibles().map(s => ({ s, r: rectPage(trouve(s)) })), a = axe === "x" ? "l" : "t", b = axe === "x" ? "r" : "b";
-  if (xs.length < 3) { dit("Choisir au moins trois objets pour les répartir"); return; }
-  xs.sort((p, q) => p.r[a] - q.r[a]);
-  const total = xs[xs.length - 1].r[b] - xs[0].r[a], pris = xs.reduce((n, x) => n + x.r[b] - x.r[a], 0), vide = (total - pris) / (xs.length - 1);
-  let pos = xs[0].r[a];
-  xs.forEach(x => { const g = geoDe(x.s, true), v = pos - x.r[a], [px, py] = versPlace(trouve(x.s), axe === "x" ? v : 0, axe === "x" ? 0 : v); g.x = Math.round((g.x || 0) + px); g.y = Math.round((g.y || 0) + py); pos += x.r[b] - x.r[a] + vide; });
-  rendu(); if (accroches(xs.map(x => x.s))) rendu(); valide(); peint();
-}
-function memeTaille(quoi) {           // w, h ou wh : la taille de l'objet principal pour tous
-  const e = trouve(sel); if (!e) return;
-  cibles().forEach(s => { if (s === sel) return; const g = geoDe(s, true), k = zoomDe(e) / zoomSel(s); if (/w/.test(quoi)) { rebase(s); g.w = Math.round(e.offsetWidth * k); } if (/h/.test(quoi)) g.h = Math.round(e.offsetHeight * k); });
-  rendu(); if (accroches(cibles())) rendu(); valide(); peint();
-}
-function grouper() { if (sels.length < 2) return; const id = "g" + nouvelId(); sels.forEach(s => { itemDe(s, true).grp = id; }); valide(); peint(); dit("Groupés : ils se choisissent et se déplacent ensemble"); }
-function degrouper() { sels.forEach(s => { if (P.el[s]) delete P.el[s].grp; }); valide(); peint(); }
+/* aligner, répartir, donner la même taille, grouper : un groupe entier compte pour un seul objet (groupes.js) */
+const aligne = quoi => Groupes.aligne(quoi), repartit = axe => Groupes.repartit(axe), memeTaille = quoi => Groupes.memeTaille(quoi);
+const grouper = () => Groupes.grouper(), degrouper = () => Groupes.degrouper();
 function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
 function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
 function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire des éléments dans la page : les repères qui passent par eux (« la 3e section ») changent de nom, et on les suit.
@@ -1441,13 +1420,13 @@ function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire d
   for (const s in P.ord) ord[neuf(s)] = P.ord[s];
   P.ord = ord; sels = sels.map(neuf); sel = sel ? neuf(sel) : null;
 }
-function reordonne(e, vers, avant) {  // place e juste avant (ou après) son voisin « vers » : les éléments changent vraiment de place dans la page
-  const p = e.parentElement, enf = mepEnfants(p);
+function reordonne(l, vers, avant) {  // place un élément (ou plusieurs, voisins eux aussi) juste avant ou après son voisin « vers » : ils changent vraiment de place dans la page
+  const es = [].concat(l), e = es[0], p = e.parentElement, enf = mepEnfants(p);
   if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
   if ((secDe(selecteur(e)) || {}).partout) { dit("Une section commune à toutes les pages se place tout en haut ou tout en bas : réglage « Place », dans le volet de droite."); return; }
   if (sectionDe(e) === e) [e, voisine(e, 1), avant ? vers : voisine(vers, 1)].forEach(recolle);      // les sections qui changent de voisine se collent à la nouvelle
   mepOrigine(p);
-  const suite = enf.filter(x => x !== e); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, e);
+  const suite = enf.filter(x => !es.includes(x)); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, ...es);
   gardeReperes(() => mepPlace(p, suite));
   noteOrdre(p);
   rendu(); valide(); peint();
@@ -1487,14 +1466,15 @@ function fermeMenu() { menu.hidden = true; }
 window.addEventListener("mousedown", e => { if (!menu.hidden && !menu.contains(e.target)) fermeMenu(); }, true);
 window.addEventListener("blur", fermeMenu);
 function menuObjet(x, y, dessous) {
-  const e = sel && trouve(sel), a = ajout(), n = sels.length, ou = NOMS_APPAREIL[appareil], groupe = sels.some(s => (P.el[s] || {}).grp), L = [];
+  const e = sel && trouve(sel), a = ajout(), n = sels.length, ou = NOMS_APPAREIL[appareil], groupe = Groupes.dansSels().length, L = [];
   if (e) {
     L.push({ l: "Copier", k: "⌘C", f: copier }, { l: "Couper", k: "⌘X", f: couper }, { l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) }, { l: "Dupliquer", k: "⌘D", f: dupliquer },
       { l: a || n > 1 ? "Supprimer" : fenDe(sel) ? "Supprimer la fenêtre" : secDe(sel) ? "Supprimer la section" : motRetrait(e) || "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
       { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, "-",
       { l: "Mettre au premier plan", k: "⇧⌘↑", f: () => plan("avant") }, { l: "Avancer d'un cran", k: "⌘↑", f: () => plan("devant") }, { l: "Reculer d'un cran", k: "⌘↓", f: () => plan("derriere") }, { l: "Mettre à l'arrière-plan", k: "⇧⌘↓", f: () => plan("arriere") }, "-");
-    if (n > 1) L.push({ l: "Grouper", k: "⌘G", f: grouper });
+    if (n > 1 && !Groupes.exact()) L.push({ l: "Grouper", k: "⌘G", f: grouper });
     if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });
+    if (Groupes.dessus()) { L.push({ l: "Choisir son groupe", k: "Échap", f: Groupes.remonte }); if (!groupe) L.push({ l: "Sortir du groupe", k: "⇧⌘G", f: Groupes.sortDuGroupe }); }
     L.push(...menuBoites());            // boites.js
     L.push(...menuModeles());           // garder comme modèle (modeles.js)
     L.push({ l: sels.every(verrou) ? "Déverrouiller" : "Verrouiller", k: "⌘L", f: verrouille });
@@ -1505,7 +1485,7 @@ function menuObjet(x, y, dessous) {
       L.push(...atelierOuvre.menu());
       if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
       else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });
-      else if (!a) L.push({ l: "Choisir la zone qui le contient", k: "Échap", f: () => choisit(e.parentElement) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
+      else if (!a) L.push({ l: "Choisir la zone qui le contient", k: Groupes.dessus() ? "" : "Échap", f: () => choisit(e.parentElement, false, true) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
     }
   } else L.push({ l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) });
   const fr = frame.getBoundingClientRect();
@@ -1589,7 +1569,7 @@ function poseSection(f, ici) {        // dupliquée : juste après l'originale ;
   delete it.partout; delete it.grp; if (!f.sec.fen) chaqueGeo(it, g => { delete g.y; });      // la copie se pose sous l'originale, sans son décalage
   const s = f.sec.fen ? creeFen(it) : creeSection(it, orig || section());      // une fenêtre surgissante : une autre fenêtre
   if (!trouve(s)) return null;
-  const noms = { [vieux]: s }; ancreNoms(poseContenu(f.enfants, noms), noms);      // ses objets, et ce que contiennent ses boîtes
+  const noms = { [vieux]: s }; Groupes.ensemble(() => ancreNoms(poseContenu(f.enfants, noms), noms));      // ses objets, et ce que contiennent ses boîtes
   return s;
 }
 function suitPartage(s) {             // un objet posé dans une section commune à toutes les pages l'est aussi ; dans une section propre à la page, il l'est comme elle
@@ -1621,18 +1601,18 @@ function versSection(s, zone) {       // l'ajout s passe dans une autre section 
   }
   suitPartage(s);
 }
-function boitesOrdi(S, liste) {       // la place de chaque objet dans sa section sur ordinateur : le cadre prend un instant la largeur d'un ordinateur, le temps de mesurer
+function boitesOrdi(S, liste, mesure) {       // la place de chaque objet dans sa section (mesure : dans une boîte) sur ordinateur : le cadre prend un instant la largeur d'un ordinateur, le temps de mesurer
   const w0 = cadre.style.width, sx = win.scrollX, sy = win.scrollY, calme = doc.createElement("style");
   calme.textContent = "*,*::before,*::after{transition:none!important}"; doc.head.appendChild(calme);
-  let B = null;
+  const auJuge = x => { const g = P.el[x.k].d || {}; return { l: x.px, t: x.py, r: x.px + (g.w || 0), b: x.py + (g.h || 0), w: g.w }; }; let B = null;
   try {
     cadre.style.width = LARGE + "px"; previentPage();
     const R = S.getBoundingClientRect();
     B = liste.map(x => {
-      const b = trouve(x.k).getBoundingClientRect(), g = P.el[x.k].d || {};
-      return b.width || b.height ? { l: b.left - R.left, t: b.top - R.top, r: b.right - R.left, b: b.bottom - R.top } : { l: x.px, t: x.py, r: x.px + (g.w || 0), b: x.py + (g.h || 0) };      // masqué sur ordinateur : la place qu'il y aurait
+      const e = trouve(x.k), b = e.getBoundingClientRect();
+      return b.width || b.height ? Object.assign(mesure ? mesure(e) : { l: b.left - R.left, t: b.top - R.top, r: b.right - R.left, b: b.bottom - R.top }, { w: e.offsetWidth }) : auJuge(x);      // masqué sur ordinateur : la place qu'il y aurait
     });
-  } catch (err) { B = null; }
+  } catch (err) { B = liste.map(auJuge); }
   cadre.style.width = w0; previentPage(); calme.remove();
   if (win.scrollX !== sx || win.scrollY !== sy) win.scrollTo({ left: sx, top: sy, behavior: "instant" });
   return B;
@@ -1653,28 +1633,16 @@ function ordreLecture(B) {            // l'ordre où se lisent des boîtes { l, 
   };
   return range(B.map((x, i) => i));
 }
-function empileSection(s) {           // sur téléphone : range les objets d'une section les uns sous les autres, centrés, dans l'ordre où ils se lisent sur ordinateur
+function empileSection(s) {           // sur téléphone : range les objets d'une section les uns sous les autres, centrés, dans l'ordre où ils se lisent sur ordinateur ; un groupe reste d'un bloc (groupes.js)
   const S = trouve(s), it = P.el[s]; if (!S || !it) return;
-  const hd = (it.d || {}).h || 520, large = S.clientWidth, marge = 20;
-  const lu = g => [({ c: LARGE / 2, d: LARGE }[g.acc] || 0) + (g.x || 0), ({ m: hd / 2, b: hd }[g.accy] || 0) + (g.y || 0)];      // sa place sur ordinateur, depuis le coin de la section
-  const liste = enfantsSection(s).filter(a => !a.libre && !/^(forme|ligne)$/.test(a.type)).map(a => ({ a, k: cleAjout(a) })).filter(x => trouve(x.k) && P.el[x.k] && !(P.el[x.k].m || {}).hide && !FIXES[(P.el[x.k].m || {}).fixe]);
-  if (!liste.length) { dit("Rien à empiler dans cette section (les bandes et les lignes restent où elles sont)"); return; }
-  liste.forEach(x => { const p = lu(P.el[x.k].d || {}); x.px = p[0]; x.py = p[1]; });
-  const B = boitesOrdi(S, liste);
-  if (B) { const rang = ordreLecture(B); liste.splice(0, liste.length, ...rang.map(i => liste[i])); }
-  else liste.sort((p, q) => Math.abs(p.py - q.py) > 40 ? p.py - q.py : p.px - q.px);
-  liste.forEach(x => {                // d'abord les largeurs : elles décident des hauteurs
-    const g = P.el[x.k].m = P.el[x.k].m || {}, w0 = trouve(x.k).offsetWidth, w = Math.min(w0, large - 2 * marge);
-    if (w < w0) { if (g.h != null) g.h = Math.round(g.h * w / w0); g.w = w; }
-    delete g.wl; g.acc = "c"; delete g.accy; delete g.accf; g.x = -Math.round(w / 2);
-  });
-  rendu();
-  liste.forEach(x => { const b = x.a.type === "boite" && trouve(x.k); if (b && enfantsBoite(x.k).some(y => { const e = trouve(cleAjout(y)), q = e && e.offsetWidth ? placeEnBoite(e) : null; return q && (q.l < -1 || q.r > b.clientWidth + 1 || q.b > b.clientHeight + 1); })) pileBoite(x.k); });      // une boîte où tout ne tient plus : ses objets s'empilent aussi (boites.js)
-  rendu();
-  let y = 28;
-  liste.forEach(x => { const g = P.el[x.k].m; g.y = y; y += Math.round(trouve(x.k).offsetHeight) + 18; });
-  it.m = it.m || {}; it.m.h = y + 10; delete it.m.hv;
-  rendu(); accroches(liste.map(x => x.k)); rendu(); valide(); peint();
+  const hd = (it.d || {}).h || 520, large = S.clientWidth, vus = enfantsSection(s).filter(a => !a.libre).map(a => ({ a, k: cleAjout(a) })).filter(x => trouve(x.k) && P.el[x.k] && !(P.el[x.k].m || {}).hide && !FIXES[(P.el[x.k].m || {}).fixe] && x.a.type !== "separateur");
+  vus.forEach(x => { const g = P.el[x.k].d || {}; x.px = ({ c: LARGE / 2, d: LARGE }[g.acc] || 0) + (g.x || 0); x.py = ({ m: hd / 2, b: hd }[g.accy] || 0) + (g.y || 0); });      // sa place sur ordinateur, depuis le coin de la section
+  const B = boitesOrdi(S, vus), mesure = e => { const r = rectPage(e), o = rectPage(S), x = o.l + S.clientLeft, y = o.t + S.clientTop; return { l: r.l - x, r: r.r - x, t: r.t - y, b: r.b - y }; };
+  const deborde = b => { const e = trouve(b); return enfantsBoite(b).some(y => { const n = trouve(cleAjout(y)), q = n && n.offsetWidth ? placeEnBoite(n) : null; return q && (q.l < -1 || q.r > e.clientWidth + 1 || q.b > e.clientHeight + 1); }); };
+  const pile_ = Groupes.empile(vus.map((x, i) => ({ s: x.k, b: B[i] })), { W: large - 40, large, y: 28, trou: 18, mesure, boite: b => { if (deborde(b)) pileBoite(b); } });      // une boîte où tout ne tient plus : ses objets s'empilent aussi (boites.js)
+  if (!pile_) { dit("Rien à empiler dans cette section (les bandes et les lignes restent où elles sont)"); return; }
+  it.m = it.m || {}; it.m.h = pile_.bas + 28; delete it.m.hv;
+  rendu(); accroches(pile_.ss); rendu(); valide(); peint();
   dit("Objets empilés pour le téléphone : ils se déplacent ensuite comme d'habitude");
 }
 function tireSection(ev, el) {        // la poignée du bas d'une section ajoutée règle sa hauteur

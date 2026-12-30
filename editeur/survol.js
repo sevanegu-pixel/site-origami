@@ -309,7 +309,7 @@ function finChoixPar(t) {             // t : l'élément cliqué (rien : on annu
   if (!s || !t) { if (s) dit("Il reste toujours visible."); return; }
   const T = selecteur(t), e = trouve(s);
   if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T))))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
-  attachePar(s, T); rendu(); valide(); choisit(e); peint();
+  attachePar(s, T); rendu(); valide(); choisit(e, false, true); peint();
   dit(`Il apparaît maintenant au survol de « ${nomPar(T)} ».`);
 }
 function attacheNeuf(s, par) {        // un objet ajouté en mode Survol (ajoute, editeur.js)
@@ -325,5 +325,5 @@ function groupeRevele() {             // la rubrique « Animation » d'un objet 
 const FAITS_SURVOL = { passeSurvol: () => passeSurvol(true), voirSurvol: voirPassage,
   parChoix: () => { if (sel) demandePar(sel); },
   parRetire: () => { if (sel) { attachePar(sel, null); rendu(); valide(); peint(); } },
-  parVoir: () => { const T = sel && P.el[sel] && P.el[sel].svpar, e = T && trouve(T); if (e) { choisit(e); peint(); } },
+  parVoir: () => { const T = sel && P.el[sel] && P.el[sel].svpar, e = T && trouve(T); if (e) { choisit(e, false, true); peint(); } },
 };

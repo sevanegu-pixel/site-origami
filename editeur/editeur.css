@@ -124,6 +124,8 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .boite.survol .nom{background:#2c2840;color:var(--txt);opacity:.9}
 .boite.autre{border:1.5px solid rgba(151,129,255,.75)}
 .boite.verrou{border-style:dotted}
+.boite.gr-autour{border:1.5px dashed rgba(151,129,255,.7);box-shadow:none}      /* le groupe où l'on est entré */
+.boite.gr-autour .nom{left:auto;right:-1.5px;background:#2c2840;color:var(--txt);opacity:.9}
 .boite.vise{border:2.5px solid #ffd84a;background:rgba(151,129,255,.16);box-shadow:none}      /* la boîte où va entrer ce qu'on glisse */
 .boite.vise .nom{background:#ffd84a}
 .boite .nom{position:absolute;left:-1.5px;bottom:100%;background:var(--lav);color:#0b0a10;font-size:11px;padding:1px 6px;border-radius:3px 3px 0 0;white-space:nowrap}
