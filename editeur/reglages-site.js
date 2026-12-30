@@ -276,7 +276,7 @@ const ReglagesSite = (() => {
       forme: ["mal", "Ce n'est pas l'adresse d'un script Google : elle commence par https://script.google.com et finit par /exec."],
       hors: ["mal", "Pas de connexion à internet : la vérification se fera une fois en ligne."],
       lent: ["mal", "Google met trop de temps à répondre : réessayer dans un moment."],
-      muet: ["mal", "Google ne répond pas comme prévu. Dans « Déployer » › « Gérer les déploiements », vérifier que « Qui a accès » est sur « Tout le monde », et que l'adresse collée est bien l'« URL de l'application Web » (elle finit par /exec)."],
+      muet: ["mal", "Google ne répond pas comme prévu. Dans « Déployer » › « Gérer les déploiements », vérifier que « Qui a accès » est sur « Tout le monde » (pas le choix qui demande un compte Google), et que l'adresse collée est bien l'« URL de l'application Web » (elle finit par /exec)."],
       autre: ["mal", "Cette adresse répond, mais ce n'est pas le script des formulaires : vérifier que le code copié depuis l'appli est bien celui du projet."],
       ancien: ["mal", `Le script répond, mais c'est une version plus ancienne : ${maj}.`],
       sites: ["mal", `Le script répond, mais il ne connaît pas encore ${ou} : en attendant, les messages arrivent tous dans la boîte du compte Google. Pour qu'il la connaisse, ${maj}.`],
@@ -320,8 +320,8 @@ const ReglagesSite = (() => {
       <li>Dans le code déjà écrit, sélectionne tout (⌘A) et colle le code copié à la place (⌘V).</li>
       <li>Enregistre : ⌘S, ou l'icône de disquette.</li></ol>`],
     ["Le mettre en ligne", () => `<ol><li>En haut à droite, clique sur « Déployer », puis sur « Nouveau déploiement ».</li>
-      <li>À côté de « Sélectionner le type », clique sur la roue dentée et choisis « Application Web ».</li>
-      <li>« Exécuter en tant que » : <b>Moi</b>. « Qui a accès » : <b>Tout le monde</b>. Sans cela, les visiteurs du site ne peuvent rien envoyer.</li>
+      <li>À côté de « Sélectionner le type », clique sur la roue dentée (« Activer les types de déploiement ») et choisis « Application Web ».</li>
+      <li>« Exécuter en tant que » : <b>Moi</b>. « Qui a accès » : <b>Tout le monde</b>, le choix qui ne demande aucun compte. Celui qui demande un compte Google ne convient pas : les visiteurs du site ne pourraient rien envoyer.</li>
       <li>Clique sur « Déployer ». Google demande ton accord : « Autoriser l'accès », puis choisis ton compte.</li>
       <li>Si Google prévient qu'il n'a pas validé cette application : c'est normal, c'est ton propre script. Clique sur « Paramètres avancés », puis sur « Accéder à Formulaires du site », puis sur « Autoriser » (coche les cases s'il y en a).</li>
       <li>Copie l'« URL de l'application Web » : elle commence par https://script.google.com et finit par /exec.</li></ol>`],
