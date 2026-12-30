@@ -1495,6 +1495,42 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
+// 86. « Recevoir les messages par mail » (Réglages du site › Contact) : le guide pas à pas, le code à coller chez Google, l'adresse du script vérifiée, le mail d'essai, la mise à jour, face à un faux script Google
+{
+  choisit(null); range(); const P86 = JSON.stringify(P), sales86 = [...sales].sort().join(), site86 = JSON.stringify(store.pages["*/*"] || null), fetch86 = window.fetch, postes86 = [];
+  const U86 = "https://script.google.com/macros/s/AKfycbESSAIESSAIESSAIESSAI12345/exec";
+  let rep86 = { ok: true, service: "atelier-formulaires", version: EnvoiFormulaires.VERSION, sites: [] };
+  window.fetch = function (u, o) {      // le faux script : rien ne part chez Google pendant l'essai
+    if (!/^https:\/\/script\.google\.com\//.test(String(u))) return fetch86.apply(this, arguments);
+    if (o && o.method === "POST") { postes86.push(JSON.parse(o.body)); return Promise.resolve(new Response('{"ok":true,"vers":"demandee"}')); }
+    return Promise.resolve(new Response(JSON.stringify(rep86)));
+  };
+  try {
+    await fenetreSite("contact"); const R86 = ATELIER_FENETRE.ouverte("site"), D86 = s => R86.querySelector(s), texte86 = () => R86.querySelector(".rgs-corps").textContent;
+    const clic86 = async s => { D86(s).click(); await new Promise(f => setTimeout(f, 60)); };
+    verifie(!envoiSite() && !!D86('[data-a="envoi-guide"]'), "Contact, sans envoi direct : le guide est proposé");
+    await clic86('[data-a="envoi-guide"]'); verifie(/étape 1 sur 5/.test(texte86()), "le guide s'ouvre à la première de ses cinq étapes");
+    await clic86('[data-a="envoi-apres"]'); const code86 = D86(".rgs-code textarea").value, ici86 = (fabriqueSite().adresse || reglagesSite().adresse || "").replace(/\/+$/, "");
+    verifie(/function doPost/.test(code86) && /var VERSION = \d+;/.test(code86) && (!ici86 || code86.includes(JSON.stringify(ici86))), "le code à coller chez Google porte l'adresse du site (" + ici86 + ")");
+    rep86.sites = JSON.parse(/var SITES = (\[.*\]);/.exec(code86)[1]);
+    await clic86('[data-a="envoi-apres"]'); const a86 = D86(".rgs-va a");
+    verifie(a86 && a86.target === "_blank" && /^https:\/\/script\.google\.com\//.test(a86.href), "un lien ouvre Google Apps Script dans le navigateur");
+    await clic86('[data-a="envoi-apres"]'); await clic86('[data-a="envoi-apres"]');
+    const c86 = D86('[data-c="envoi-colle"]'); c86.focus(); c86.value = U86; ["input", "change"].forEach(t => c86.dispatchEvent(new Event(t, { bubbles: true })));
+    await clic86('[data-a="envoi-verifie"]'); await attends(() => /Le script répond/.test(texte86()), "la réponse du script");
+    verifie(envoiSite() === U86 && doc.querySelector("script[data-formulaires]").getAttribute("data-envoi") === U86, "il répond : son adresse est gardée, la page ouverte s'en sert");
+    await clic86('[data-a="envoi-essai"]'); await attends(() => /Mail d'essai parti/.test(texte86()), "le mail d'essai");
+    verifie(postes86.length === 1 && postes86[0].formulaire === "essai" && postes86[0].a === mailSite(), "le mail d'essai part par le script, à l'adresse de contact du site");
+    await clic86('[data-a="envoi-ferme"]'); rep86 = { ok: true, service: "atelier-formulaires", version: 0, sites: rep86.sites };
+    await clic86('[data-a="envoi-verifie"]'); await attends(() => /version plus ancienne/.test(texte86()), "un script d'avant");
+    await clic86('.rgs-etat [data-a="envoi-maj"]'); verifie(/étape 1 sur 4/.test(texte86()), "un script d'avant : sa mise à jour est guidée");
+    await clic86('[data-a="envoi-ferme"]');
+    const f86 = D86('[data-c="envoi"]'); f86.focus(); f86.value = ""; ["input", "change"].forEach(t => f86.dispatchEvent(new Event(t, { bubbles: true })));
+    await attends(() => !!D86('[data-a="envoi-guide"]'), "le guide, de nouveau");
+    verifie(!envoiSite() && !doc.querySelector("script[data-formulaires]").hasAttribute("data-envoi"), "adresse effacée : les formulaires ouvrent de nouveau la messagerie du visiteur");
+  } finally { window.fetch = fetch86; ATELIER_FENETRE.ferme("site"); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site86) || {}).page || {}).site); }); poseMail(); }
+  verifie(JSON.stringify(P) === P86 && [...sales].sort().join() === sales86 && JSON.stringify(store.pages["*/*"] || null) === site86, "envoi direct : tout remis, la page est comme avant (" + [...sales].join() + ")");
+}
 // 56. L'alignement du texte dans un bouton, que sa boîte tient au milieu.
 {
   const n56 = pile.length, P56 = JSON.stringify(P), marges56 = e => { const g = doc.createRange(); g.selectNodeContents(e.firstElementChild || e); const b = g.getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.left - q.left, q.right - b.right].map(Math.round); };
