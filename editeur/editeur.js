@@ -320,7 +320,27 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
   if (cs && cs.display === "inline") it.ib = 1;
   if (cs && cs.position === "static") it.zp = 1;
   if (cs && /^(IMG|VIDEO)$/.test(e.tagName)) { const c = it.c || {}, r = parseFloat(cs.borderTopLeftRadius); if (r > 0 && !/%/.test(cs.borderTopLeftRadius) && !c.rond && !c.rayons && c.rayon == null) it.rz = r; }      // les coins que le gabarit donne à une image : à refaire quand elle est grossie dans son cadre
-  if (e) it.nom = etiquette(e);
+  if (e) { it.nom = etiquette(e); noteCalques(it, e); }
+}
+/* Pour bordSuitDecoupe (moteur.js), de quoi peindre une bordure qui suit la découpe d'un élément du site. it.pa : 1 son ::after est libre, 2 son ::before l'est,
+   4 un calque y demande « position:relative », 8 un filtre peut s'y poser (pas d'objet fixé à l'écran dedans, qu'un filtre décrocherait) ; it.tb : sa taille ;
+   it.gf : les filtres que le gabarit lui donne, que le filtre de la bordure ne doit pas chasser. */
+function calquesLibres(e, avant) {
+  if (!e) return 0; if (e.tagName === "MEP-A") return 3;
+  if (SANS_CALQUE.test(e.tagName)) return 8;      // une image, une vidéo : pas de calque à elles, un filtre
+  let fixe = false, pose = false;
+  [...e.querySelectorAll("*")].forEach(x => { const p = win.getComputedStyle(x).position; if (p === "fixed") fixe = true; else if (p === "absolute" && x.offsetParent !== e) pose = true; });
+  const filtre = fixe ? 0 : 8, libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000"; };      // 2147483000 : le calque est déjà le nôtre
+  const cs = win.getComputedStyle(e); if (!/^visible( visible)?$/.test(cs.overflow)) return filtre;      // il couperait le calque au ras de la bordure
+  let r = (libre("::after") ? 1 : 0) | (libre("::before") ? 2 : 0);
+  if (r && (cs.position === "static" || (avant & 4))) { if (pose) return filtre; r |= 4; }      // « position:relative » décrocherait les objets posés dedans
+  return r | filtre;
+}
+function noteCalques(it, e) {
+  it.pa = calquesLibres(e, it.pa); if (e.tagName === "MEP-A") return;
+  if (e.offsetWidth > 0 && e.offsetHeight > 0) it.tb = [e.offsetWidth, e.offsetHeight];
+  const f = win.getComputedStyle(e).filter, c = it.c || {};
+  if (!/mep-/.test(f) && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) && !(c.omb && c.omb.forme)) { if (f && f !== "none") it.gf = f; else delete it.gf; }
 }
 const communAuSite = e => !!e && !!doc && e !== doc.body && e !== doc.documentElement && doc.body.contains(e) && !!doc.querySelector("main") && !e.closest("main,mep-a,mep-s,mep-f,mep-c,mep-o");      // un élément du gabarit hors du contenu de la page : il est le même sur toutes les pages
 function itemDe(s, creer) {
@@ -332,6 +352,7 @@ function itemDe(s, creer) {
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
+  if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) noteCalques(it, e); }      // noté avant que les bordures suivent la découpe
   if (creer && it && !it.nat && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)
   return it;
 }
