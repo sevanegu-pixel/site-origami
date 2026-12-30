@@ -94,6 +94,12 @@ function amene(e, bloc) {             // amène un élément de la page sous les
   e.scrollIntoView({ block: bloc });
   gardes.forEach(([p, t, l]) => { if (t != null && p.scrollTop !== t) p.scrollTop = t; if (l != null && p.scrollLeft !== l) p.scrollLeft = l; });
 }
+/* Écrit une feuille de style dans la page ouverte. Tant qu'une autre se charge (celle d'une police qu'on vient de prendre), Safari n'applique pas une feuille
+   réécrite : la page garde l'ancienne, et ce qu'on y mesure juste après aussi. L'éteindre et la rallumer la lui fait prendre tout de suite. */
+function ecritFeuille(st, css) {
+  if (st.textContent === css) return;
+  st.textContent = css; if (st.sheet) { st.sheet.disabled = true; st.sheet.disabled = false; }
+}
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
   marqueSeps(); mesureFonds(); porteeZones();
@@ -101,7 +107,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
   mepOrdonne(doc, out.ordre, out.sections, out.copies);      // les copies, les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
-  { const f = $("#mep-css", doc), css = site.css + out.css; if (f.textContent !== css) f.textContent = css; }      // réécrite pour rien, la feuille ferait relire à WebKit les grandes photos de fond à chaque mouvement d'un curseur
+  ecritFeuille($("#mep-css", doc), site.css + out.css);      // seulement si elle change : réécrite pour rien, elle ferait relire à WebKit les grandes photos de fond à chaque mouvement d'un curseur
   poseFiltres(doc, out.filtres);      // la chaîne des retouches : ses filtres SVG (textures.js)
   const redessines = new Set(Object.keys(out.dessins || {}).map(s => { const e = trouve(s); if (e) e.__mepSel = s; return e; }));
   doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son dessin, son image, son lien d'origine

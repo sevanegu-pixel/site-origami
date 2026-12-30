@@ -78,7 +78,7 @@ function poseTheme() {                // le thème arrive dans la page ouverte (
   let st = doc.querySelector("style[data-mep-theme]");
   if (!css) { if (st) st.remove(); return; }
   if (!st) { st = doc.createElement("style"); st.setAttribute("data-mep-theme", ""); doc.head.appendChild(st); }
-  if (st.textContent !== css) st.textContent = css;
+  ecritFeuille(st, css);
 }
 function fixeTheme() {                // le thème proposé devient celui du site (premier usage d'une couleur ou d'un style, premier réglage)
   const k = clePartout(), p = ficheDe(k, true);

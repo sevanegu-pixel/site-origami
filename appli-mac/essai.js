@@ -69,12 +69,6 @@ bilan.calques = document.querySelectorAll("#calques .lg").length;
 verifie(bilan.calques > 20, "les calques de la page sont listés (" + bilan.calques + ")");
 verifie(document.querySelectorAll("#ajouter [data-n]").length > 20, "le catalogue d'ajouts est rempli");
 
-{
-  const f0 = () => win.getComputedStyle(doc.body).backgroundColor, n0 = pile.length, s0 = [...sales]; choisit(null); range(); const o0 = f0();
-  porteeRegleCommun(c => { c.bg = "#aa0000"; }); rendu(); valide(); peint(); const r0 = f0(); poseModele("amb-kraft"); const k0 = f0(); while (pile.length > n0) recule(pile, avenir); range(); [...sales].forEach(k => { if (!s0.includes(k)) sales.delete(k); });
-  window.__sonde102 = [o0, r0, k0, f0(), JSON.stringify(themeSite() || null).slice(0, 60)].join(" > ");
-}
-
 // 2. choisir un titre, le tourner par le volet de droite
 const titre = doc.querySelector("h1");
 titre.scrollIntoView({ block: "center" });
@@ -2053,18 +2047,15 @@ if (Teintes.la()) {
   const theme102 = () => JSON.stringify(themeSite() || null), fond102 = () => win.getComputedStyle(doc.body).backgroundColor, id102 = ["amb-kraft", "amb-mer"];
   choisit(null); range(); const avant102 = theme102(), n102 = pile.length, sales102 = [...sales].sort().join(), origine102 = fond102();
   porteeRegleCommun(c => { c.bg = "#aa0000"; }); rendu(); valide(); peint(); verifie(fond102() === "rgb(170, 0, 0)", "un fond commun rouge (" + fond102() + ")"); const rouge102 = theme102();
-  poseModele(id102[0]); const un102 = fond102();
-  if (!(couleurLiee(fondCommun().bg) && un102 !== "rgb(170, 0, 0)" && theme102() !== rouge102)) {
-    const c = win.getComputedStyle(doc.body), B = P.el.body || {}, S = [...doc.querySelectorAll("style[data-mep-theme]")], dit102 = () => JSON.stringify({ vu: fond102(), commun: fondCommun(), page: B.c, tp: B.tp, cache: (P.com || {}).body, amb: (themeSite() || {}).amb, c1: ((themeSite() || {}).couleurs || [{}])[0], feuilles: S.map(s => (/--mep-c1:[^;}]*/.exec(s.textContent) || [""])[0]), vues: S.map(s => s.sheet ? s.sheet.cssRules.length : -1),
-      regles: ($("#mep-css", doc).textContent.match(/[^{}]*\bbody\b[^{}]*\{[^{}]*background[^{}]*\}/g) || []).slice(0, 3), v1: c.getPropertyValue("--mep-c1"), html: win.getComputedStyle(doc.documentElement).getPropertyValue("--mep-c1"), passage: c.transitionProperty + " " + c.transitionDuration, anime: doc.body.getAnimations ? doc.body.getAnimations().length : "?", classe: doc.documentElement.className, mode, modele: !!MODELES[id102[0]], apercu: !!apercuEnCours, jadis: !!jadis, avant: (rouge102 || "").slice(0, 90) });
-    const d = dit102(); await new Promise(f => setTimeout(f, 1500)); throw new Error("raté : une ambiance : " + d + " ; 1,5 s après : " + fond102() + " ; au début : " + window.__sonde102);
-  }
-  verifie(couleurLiee(fondCommun().bg) && un102 !== "rgb(170, 0, 0)" && theme102() !== rouge102, "une ambiance : le fond de toutes les pages prend sa couleur (" + un102 + ")");
+  poseModele(id102[0]); const un102 = fond102(); verifie(couleurLiee(fondCommun().bg) && un102 !== "rgb(170, 0, 0)" && theme102() !== rouge102, "une ambiance : le fond de toutes les pages prend sa couleur (" + un102 + ")");
   poseModele(id102[1]); verifie(fond102() !== un102, "une autre ambiance : il suit encore (" + fond102() + ")");
   recule(pile, avenir); verifie(fond102() === un102, "« Annuler » : la première ambiance et son fond (" + fond102() + ")"); recule(pile, avenir);
   verifie(fond102() === "rgb(170, 0, 0)" && theme102() === rouge102, "encore : le rouge et le thème d'avant (" + fond102() + ")");
   while (pile.length > n102) recule(pile, avenir); range();
-  verifie(fond102() === origine102 && theme102() === avant102, "ambiances annulées : le fond et le thème du début (" + fond102() + ")"); if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
+  verifie(fond102() === origine102 && theme102() === avant102, "ambiances annulées : le fond et le thème du début (" + fond102() + ")");
+  { const l = doc.createElement("link"); l.rel = "stylesheet"; l.href = new URL("polices/barlow/police.css?attend", location.href).href; doc.head.appendChild(l);      // Safari retient une feuille réécrite tant qu'une autre se charge : ecritFeuille (editeur.js) la lui fait prendre
+    porteeRegleCommun(c => { c.bg = "#00aa00"; }); rendu(); verifie(fond102() === "rgb(0, 170, 0)", "un réglage se voit tout de suite, même pendant qu'une police arrive (" + fond102() + ")"); valide(); recule(pile, avenir); l.remove(); range(); verifie(fond102() === origine102, "et s'annule (" + fond102() + ")"); }
+  if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
 }
 // 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
