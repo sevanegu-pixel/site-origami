@@ -13,6 +13,9 @@ function mepApplique(doc, out, sauf) {
     if (e.__mepOrig === undefined) e.__mepOrig = e.innerHTML;
     if (e.innerHTML !== out.textes[s]) e.innerHTML = out.textes[s];
   }
+  var tard = 0, dessine = function () { for (var k in out.dessins || {}) { var S = q(k); if (S) mepDessin(S, out.dessins[k]); else tard = 1; } };      // les dessins du site, redessinés ou remplacés
+  dessine();
+  if (tard && doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", dessine);      // un dessin que le script de la page n'a pas encore dessiné
   for (s in out.attrs || {}) {
     e = q(s);
     if (!e) continue;
@@ -69,6 +72,27 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Un dessin du site (un <svg> du gabarit) redessiné ou remplacé, voir editeur/dessins.js. x : { h : tout ce qu'il y a dans le <svg>, vb : son cadre }, ou
+   { p : [[le chemin d'une pièce, celle qui prend sa place]…], a : [les pièces en plus] } ; rien : le dessin du gabarit. Les pièces remplacées sont gardées de
+   côté et les autres ne sont pas refaites : les scripts de la page qui les font bouger les ont toujours en main. */
+function mepDessin(e, x) {
+  var d = e.__mepDes, sig = x ? JSON.stringify(x) : "", vb;
+  if (!d) { if (!x) return; d = e.__mepDes = { sig: "", vb: e.getAttribute("viewBox"), mis: [] }; }
+  if (d.sig === sig) return;
+  d.sig = sig;
+  d.mis.reverse().forEach(function (m) {
+    if (m.tout) { e.textContent = ""; m.tout.forEach(function (n) { e.appendChild(n); }); }
+    else if (m.vrai) m.mis.parentNode.replaceChild(m.vrai, m.mis); else m.mis.remove();
+  });
+  d.mis = []; vb = x && x.vb || d.vb;
+  if (vb == null) e.removeAttribute("viewBox"); else if (e.getAttribute("viewBox") !== vb) e.setAttribute("viewBox", vb);
+  if (!x) return;
+  if (x.h != null) { d.mis.push({ tout: [].slice.call(e.childNodes) }); e.innerHTML = x.h; return; }
+  var lit = function (h) { var t = e.cloneNode(false); t.innerHTML = h; return t.firstElementChild; };
+  (x.p || []).map(function (p) { var v = null; try { v = e.querySelector(":scope" + p[0]); } catch (err) {} return { vrai: v, mis: v && lit(p[1]) }; })
+    .forEach(function (m) { if (m.mis) { m.vrai.parentNode.replaceChild(m.mis, m.vrai); d.mis.push(m); } });
+  (x.a || []).forEach(function (h) { var n = lit(h); if (n) { e.appendChild(n); d.mis.push({ mis: n }); } });
 }
 function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas, ni son image tenue à l'écran (mepFixes)
   [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A" && x.tagName !== "MEP-B") x.remove(); });

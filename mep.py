@@ -958,7 +958,7 @@ def pose(html, version, page, pages=None, commune=""):
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
     outs = [p["out"] for p in entrees if p.get("out")]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
@@ -967,6 +967,8 @@ def pose(html, version, page, pages=None, commune=""):
         data["attrs"].update(o.get("attrs", {}))
         data["ajouts"] += o.get("ajouts", [])
         data["anim"] += o.get("anim", [])
+        if o.get("dessins"):
+            data.setdefault("dessins", {}).update(o["dessins"])      # les dessins du gabarit redessinés ou remplacés (mepDessin, dans applique.js)
         if o.get("fixes"):
             data.setdefault("fixes", []).extend(o["fixes"])      # les images de fond qui restent en place : le script pose leur calque (mepFixes, dans applique.js)
         if o.get("fonds"):

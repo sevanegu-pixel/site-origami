@@ -115,7 +115,9 @@ const symboles = (() => {
   const creditGroupe = d => { const c = d.credit || {}; return c.collection ? Object.assign({}, c, { titre: "Symboles " + c.banque, page: c.collection, banque: "" }) : c; };      // un crédit par collection suffit, quel que soit le nombre de ses symboles
   function aCiter() {                  // les auteurs à citer pour les symboles posés, dans toutes les pages enregistrées ou en cours
     const r = new Map();
-    Object.values(store.pages).concat(doc ? [P] : []).forEach(p => (p.aj || []).forEach(a => { const c = a.type === "symbole" && a.data && a.data.credit; if (c && c.citer) { const g = creditGroupe(a.data); r.set([g.titre, g.auteur, g.page].join("|"), g); } }));
+    const note = c => { if (c && c.citer) { const g = creditGroupe({ credit: c }); r.set([g.titre, g.auteur, g.page].join("|"), g); } };
+    Object.values(store.pages).concat(doc ? [P] : []).forEach(p => (p.aj || []).forEach(a => { if (a.type === "symbole" && a.data) note(a.data.credit); }));
+    Dessins.credits().forEach(note);      // et ceux mis à la place d'un dessin du site (dessins.js)
     return [...r.values()];
   }
 
@@ -307,6 +309,7 @@ const symboles = (() => {
     dit(`« ${d.titre} » est sur la page` + (d.credit && d.credit.citer ? ". Son auteur est à citer : « Fichiers », bouton « Crédits »" : "")); return true;
   }
   function remplace(d) {               // le symbole choisi change de dessin : sa place, sa taille, sa couleur, son lien restent
+    if (Dessins.choisi()) return Dessins.remplace(d);      // un dessin du site est choisi (dessins.js)
     const a = choisiIci(); if (!a) return pose(d);
     const g = P.el[cleAjout(a)], avant = a.data;
     a.data = Object.assign(copie(d), ...["tr", "miroir", "etire", "href", "cible", "desc"].map(k => avant[k] === undefined ? {} : { [k]: avant[k] }));
@@ -436,7 +439,7 @@ const symboles = (() => {
       let d = null, rate = ""; const lent = setTimeout(() => { if (moi === fiche_) F.innerHTML = `<div class="sy-grand${clair(x)}">${src(x) ? `<img src="${esc(src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4><p class="sy-petit">Le dessin arrive…</p>`; }, 120);
       try { d = await data(x); } catch (e) { rate = e.message; } clearTimeout(lent);
       if (moi !== fiche_ || fini) return;
-      const c = d && d.credit || {}, a = choisiIci(), lien = (t, u) => { u = O.sain(u); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); }, id = x.i != null ? B.cols[B.de[x.i]].id : "";
+      const c = d && d.credit || {}, a = choisiIci() || Dessins.choisi(), lien = (t, u) => { u = O.sain(u); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); }, id = x.i != null ? B.cols[B.de[x.i]].id : "";
       F.innerHTML = `<div class="sy-grand${clair(x, d)}">${d || src(x) ? `<img src="${esc(d ? enImage(d) : src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4>`
         + (rate ? `<p class="sy-petit">${esc(majuscule(rate))}.</p>` : `<div class="sy-actes"><button class="fort" data-fait="poser">Poser sur la page</button>${a ? `<button data-fait="remplacer">Remplacer celui de la page</button>` : ""}<button data-fait="favori" aria-pressed="${estFavori(x.cle)}">${estFavori(x.cle) ? "★ En favori" : "☆ Garder en favori"}</button></div>
           <p class="sy-petit">${nuances(d)}</p>
