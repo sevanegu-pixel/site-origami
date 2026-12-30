@@ -171,8 +171,8 @@ const FAITS_SITE = {
   },
   vposter: () => choisirPhoto(u => { ecrire("c.vid.poster", u); rendu(); valide(); peint(); }),
   vposterRetire: () => { ecrire("c.vid.poster", undefined); rendu(); valide(); peint(); },
-  cadreChoisit: () => { const f = cadreDe(trouve(sel)); if (f) { choisit(f); peint(); } },
-  formChoisit: () => { const e = trouve(sel), F = e && e.closest("form"); if (F) { choisit(F); peint(); } },
+  cadreChoisit: () => { const f = cadreDe(trouve(sel)); if (f) { choisit(f, false, true); peint(); } },
+  formChoisit: () => { const e = trouve(sel), F = e && e.closest("form"); if (F) { choisit(F, false, true); peint(); } },
   lienFichier: () => choisirFichier(u => { ecrire("c.lien", u); rendu(); valide(); peint(); }),
   lienFichierHref: () => { const a = ajout(); choisirFichier(u => { ecrire(a ? "a.href" : "c.href", u); rendu(); valide(); peint(); }); },
 };

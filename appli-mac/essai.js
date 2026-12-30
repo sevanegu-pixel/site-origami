@@ -1894,6 +1894,33 @@ range();
   }
   verifie(JSON.stringify(P) === P81, "dessins du site : tout annulé, la page est comme avant");
 }
+// 82. les groupes : un clic les prend tous, un second entre ; agrandir par un coin, tourner, en miroir ; un seul calque ; une copie ; un groupe dans une boîte
+{
+  choisit(null); range(); const P82 = JSON.stringify(P), n82 = pile.length, opt82 = Object.assign({}, OPT), dort82 = ms => new Promise(f => setTimeout(f, ms));
+  const r82 = l => l.map(s => { const r = rectPage(trouve(s)); return [r.l, r.t, r.r, r.b].map(v => Math.round(v * 10) / 10); }), pres82 = (a, b, t) => a.every((r, i) => r.every((v, k) => Math.abs(v - b[i][k]) <= (t || 1.6)));
+  const clic82 = s => { const r = trouve(s).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = doc.elementFromPoint(x, y); souris("mousemove", x, y, e); souris("mousedown", x, y, e); souris("mouseup", x, y, e); };
+  const tire82 = (c, dx, dy, plus) => { calqueAJour(); const h = document.querySelector("#calque .gr-ens .poignee." + c), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, n, X, Y) => n.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window, metaKey: true }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx / 2, y + dy / 2); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); };
+  const cadre82 = () => { const G = Groupes.cadreDe(sels, Groupes.exact()), o = versScene(0, 0); return { l: (G.p.cx - o.x) / zoom - G.p.w / 2, t: (G.p.cy - o.y) / zoom - G.p.h / 2, w: G.p.w, h: G.p.h, a: G.p.ang * 180 / Math.PI }; }, fs82 = s => parseFloat(win.getComputedStyle(trouve(s)).fontSize), lg82 = () => [...volet.querySelectorAll(".lg.gr")];
+  try {
+    prendOutil("edit"); regleOption("txt", "coins"); ajouteSection(); const S = sel; P.el[S].d.h = 1000; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
+    const pose82 = (k, x, y, plus) => { choisit(null); NOUVEAUX[k](); const s = sel, g = geoDe(s, true); delete g.accy; Object.assign(g, { acc: "c", x, y }, plus); delete g.rot; rendu(); return s; };
+    const A = pose82("rectangle", -500, 60, { w: 200, h: 120 }), B = pose82("titre", -280, 80, { w: 260 }), C = pose82("rectangle", -500, 200, { w: 140, h: 90 }), T = [A, B, C]; accroches(T); rendu(); valide(); peint();
+    sels = T.slice(); sel = A; grouper(); const id = Groupes.exact(); choisit(null); await dort82(30); clic82(A); verifie(!!id && sels.length === 3 && Groupes.exact() === id, "groupe : un clic prend les trois objets");
+    await dort82(450); clic82(B); verifie(sels.length === 1 && sel === B, "un second clic entre dans le groupe"); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); verifie(sels.length === 3, "Échap en ressort");
+    const l = lg82(); verifie(l.length === 1 && l[0].classList.contains("on") && l[0].dataset.o === "0" && !T.some(s => lignes.includes(trouve(s))), "dans les calques : une seule ligne, repliée"); l[0].querySelector("[data-plie]").click(); verifie(T.every(s => lignes.includes(trouve(s))), "elle se déplie sur ses objets"); lg82()[0].querySelector("[data-plie]").click();
+    const a = r82(T), k = cadre82(), f = fs82(B); tire82("se", k.w * 0.4 * zoom, k.h * 0.4 * zoom); const k1 = cadre82(), F = k1.w / k.w, b = r82(T);
+    verifie(Math.abs(F - 1.4) < 0.02 && Math.abs(fs82(B) / f - F) < 0.02 && [0, 2].every(i => Math.abs(b[i][0] - (k.l + (a[i][0] - k.l) * F)) < 2 && Math.abs(b[i][3] - (k.t + (a[i][3] - k.t) * F)) < 2), "tiré par un coin : tout grandit du même pas, les écritures aussi (" + [F.toFixed(3), f, fs82(B)] + ")");
+    recule(pile, avenir); verifie(pres82(r82(T), a, 0.2), "annulé d'un coup");
+    sels = T.slice(); sel = A; peint(); ecrire("ens.rot", 30); rendu(); Groupes.pose(); valide(); peint(); const k2 = cadre82(); verifie(Math.abs(k2.a - 30) < 0.3 && Math.abs(k2.w - k.w) < 1.5 && Math.abs(k2.h - k.h) < 1.5 && T.every(s => Math.abs(repere(trouve(s)).ang * 180 / Math.PI - 30) < 0.3), "tourné de 30° dans le volet : tout tourne d'un bloc (" + [k2.a, k2.w, k.w, k2.h, k.h].map(v => v.toFixed(1)) + ")"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); Groupes.retourne("x"); const m = r82(T); verifie(m.every((r, i) => Math.abs(r[0] + a[i][2] - 2 * k.l - k.w) < 1.6 && Math.abs(r[1] - a[i][1]) < 1.6), "« Retourner » : en miroir, chacun de l'autre côté"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); const n = P.aj.length; dupliquer(); const D = sels.slice(); verifie(P.aj.length === n + 3 && Groupes.exact() && Groupes.exact() !== id && Groupes.index().g.size === 2, "dupliqué : un groupe de plus, à lui"); supprimer(); verifie(P.aj.length === n && Groupes.index().g.size === 1 && !D.some(s => P.el[s]), "supprimé d'un bloc");
+    choisit(null); NOUVEAUX.boiteFond(); const X = sel; Object.assign(geoDe(X, true), { acc: "c", x: 40, y: 60, w: 560, h: 420 }); delete geoDe(X, true).accy; rendu(); accroches([X]); rendu(); valide(); sels = T.slice(); sel = A; copier(); choisit(trouve(X)); coller(); const V = sels.slice(), v = r82(V), o = v.map((r, i) => [r[0] - v[0][0], r[1] - v[0][1]]), q = a.map(r => [r[0] - a[0][0], r[1] - a[0][1]]);
+    verifie(V.length === 3 && V.every(s => boiteDe(s) === X) && !!Groupes.exact() && pres82(o, q), "collé dans une boîte : un groupe, dans la même disposition (" + JSON.stringify([o, q]) + ")");
+    sels = T.slice(); sel = A; peint(); degrouper(); choisit(null); clic82(A); verifie(sels.length === 1 && Groupes.index().g.size === 1, "dégroupés : chacun se choisit seul");
+  } finally { Object.keys(OPT).forEach(k => regleOption(k, opt82[k])); choisit(null); while (pile.length > n82) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P82, "groupes : tout annulé, la page est comme avant");
+}
+
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
