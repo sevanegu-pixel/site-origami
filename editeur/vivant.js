@@ -250,8 +250,18 @@ function mepVit(doc) {
           .then(function () { if (bouton) bouton.disabled = false; });
         return;
       }
-      var m = "", F = doc.querySelector("script[data-formulaires]"); try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
+      var m = "", F = doc.querySelector("script[data-formulaires]"), direct = F && F.getAttribute("data-envoi"); try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
       if (!m && F) m = F.getAttribute("data-mail") || "";      // un formulaire sans adresse à lui écrit à celle du site (« Réglages du site », Contact)
+      if (direct) {              // le site a son script d'envoi (« Réglages du site », Contact) : le message part tout seul et arrive par mail à m
+        var b2 = f.querySelector("[type=submit]"), champs = []; if (b2) b2.disabled = true;
+        d.forEach(function (v, k) { if (k !== "_miel" && typeof v === "string" && v.trim()) champs.push([k, v]); });
+        dit(f.getAttribute("data-attente") || "Envoi en cours…");
+        win.fetch(direct, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ formulaire: "atelier", objet: f.getAttribute("data-objet") || "Message depuis le site", a: m, page: win.location.href, champs: champs }) })
+          .then(function (rep) { return rep.json(); }).then(function (r) { if (!r || !r.ok) throw new Error("refus"); f.reset(); dit(f.getAttribute("data-merci") || "Merci, votre message est bien parti."); })
+          .catch(function () { dit(f.getAttribute("data-erreur") || "Le message n'a pas pu partir. Merci de réessayer" + (m ? ", ou d'écrire à " + m : "") + ".", true); })
+          .then(function () { if (b2) b2.disabled = false; });
+        return;
+      }
       win.location.href = "mailto:" + m + "?subject=" + encodeURIComponent(f.getAttribute("data-objet") || "Message depuis le site") + "&body=" + encodeURIComponent(lignes.join("\n"));
       dit(f.getAttribute("data-merci") || "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.");
     });

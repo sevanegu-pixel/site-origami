@@ -131,9 +131,10 @@ function groupeFormulaire(e) {        // un formulaire du site, ou un de ses cha
   if (e === F) {
     const n = F.getAttribute("name");
     return groupe("formsite", "Formulaire", `${champ("Envoyé à", "c.form.dest", mailSite() || "l'adresse de contact du site")}
-      ${champ("Objet du mail", "c.form.objet", n === "newsletter" ? "Inscription à la newsletter" : "Message depuis le site")}
-      ${champ("Mot après l'envoi", "c.form.merci", "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.")}
-      <p class="petit">Le site n'a pas de serveur : l'envoi ouvre la messagerie du visiteur, avec un mail déjà rempli à cette adresse. Vide : l'adresse de contact du site (« Réglages du site »).</p>
+      ${champ("Objet du mail", "c.form.objet", n === "newsletter" ? "Inscription à l'infolettre" : "Message depuis le site")}
+      ${champ("Mot après l'envoi", "c.form.merci", envoiSite() ? (n === "newsletter" ? "Merci, votre inscription est bien arrivée." : "Merci, votre message est bien parti.") : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.")}
+      <p class="petit">${envoiSite() ? "Le message part dès qu'on clique sur « Envoyer », et il arrive par mail à cette adresse si le site publié la montre ; sinon dans la boîte du compte Google du script. Vide : l'adresse de contact du site (« Réglages du site »)."
+        : "Le site n'a pas de serveur : l'envoi ouvre la messagerie du visiteur, avec un mail déjà rempli à cette adresse. Vide : l'adresse de contact du site. Pour que le message parte tout seul : « Recevoir les messages par mail », dans « Réglages du site », Contact."}</p>
       <p class="petit">Un champ se règle en le choisissant (texte d'aide, obligatoire…) ; son titre s'écrit comme un texte. L'œil des calques retire un champ.</p>`, true);
   }
   const champs = e.matches("input,textarea,select") ? e : null;
