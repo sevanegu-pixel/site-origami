@@ -320,7 +320,18 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
   if (cs && cs.display === "inline") it.ib = 1;
   if (cs && cs.position === "static") it.zp = 1;
   if (cs && /^(IMG|VIDEO)$/.test(e.tagName)) { const c = it.c || {}, r = parseFloat(cs.borderTopLeftRadius); if (r > 0 && !/%/.test(cs.borderTopLeftRadius) && !c.rond && !c.rayons && c.rayon == null) it.rz = r; }      // les coins que le gabarit donne à une image : à refaire quand elle est grossie dans son cadre
-  if (e) it.nom = etiquette(e);
+  if (e) { it.nom = etiquette(e); it.pa = calquesLibres(e, it.pa); }
+}
+function calquesLibres(e, avant) {      // pour bordSuitDecoupe (moteur.js) : 1 ::after est libre, 2 ::before l'est, 4 il faut « position:relative » ; 0 : pas de calque possible (une image, ou des objets posés dedans qui bougeraient)
+  if (!e || e.tagName === "MEP-A" || SANS_CALQUE.test(e.tagName)) return e && e.tagName === "MEP-A" ? 3 : 0;
+  const libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000"; };      // 2147483000 : le calque est déjà le nôtre
+  const cs = win.getComputedStyle(e); if (cs.overflow !== "visible" && cs.overflow !== "visible visible") return 0;      // il couperait le calque au ras de la bordure
+  let r = (libre("::after") ? 1 : 0) | (libre("::before") ? 2 : 0);
+  if (cs.position === "static" || (avant & 4)) {
+    if ([...e.querySelectorAll("*")].some(x => /^(absolute)$/.test(win.getComputedStyle(x).position) && x.offsetParent !== e)) return 0;
+    r |= 4;
+  }
+  return r;
 }
 const communAuSite = e => !!e && !!doc && e !== doc.body && e !== doc.documentElement && doc.body.contains(e) && !!doc.querySelector("main") && !e.closest("main,mep-a,mep-s,mep-f,mep-c,mep-o");      // un élément du gabarit hors du contenu de la page : il est le même sur toutes les pages
 function itemDe(s, creer) {
@@ -332,6 +343,7 @@ function itemDe(s, creer) {
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
+  if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) it.pa = calquesLibres(e); }      // noté avant que les bordures suivent la découpe
   if (creer && it && !it.nat && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)
   return it;
 }
