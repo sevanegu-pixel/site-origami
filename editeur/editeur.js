@@ -789,6 +789,7 @@ function finTexte() {                  // ce qui était en cours sur la page se 
   if (rec) finRec(true);
   if (!enTexte) return;
   const e = enTexte, a = e.closest("mep-a");
+  Correcteur.fin();                   // plus rien de souligné (correcteur.js)
   e.removeAttribute("contenteditable"); enTexte = null;
   if (a) {
     const x = P.aj.find(q => q.id === a.getAttribute("data-id")), ou = e.getAttribute("data-e");
@@ -823,6 +824,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   finTexte();
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", "true"); el.focus();
+  Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
   const quitte = () => { if (tientTexte) { el.addEventListener("blur", quitte, { once: true }); return; } if (enTexte === el) finTexte(); };
   el.addEventListener("blur", quitte, { once: true });
   peint();
@@ -988,6 +990,7 @@ function brancheCadre() {
     + CSS_EDITION_LIGNE                 // les lignes, le long de leur tracé (lignes.js)
     + CSS_EDITION_FEN                   // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
     + CSS_EDITION_OUTILS                // la souris de chaque outil (outils.js)
+    + CSS_EDITION_CORRECTEUR            // les fautes soulignées pendant qu'on écrit (correcteur.js)
     + CSS_EDITION_CADRES;               // l'option « Montrer le cadre de tous les objets » (options.js)
   doc.head.appendChild(ed); previentPage();      // la page vient de gagner la place de sa barre de défilement
   doc.documentElement.classList.toggle("mep-edit", mode === "edit"); peintOutils();

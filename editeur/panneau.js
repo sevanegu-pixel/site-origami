@@ -605,7 +605,7 @@ function branchePanneau() {
   }
 }
 // Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
-document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target); if (enTexte && !tientTexte) finTexte(); }, true);
+document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target) || !!(e.target.closest && e.target.closest("#mep-corr")); if (enTexte && !tientTexte) finTexte(); }, true);      // la bulle du correcteur aussi (correcteur.js)
 function raccourcis() {
   const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Découper : choisir plusieurs points, tous les points", "Maj + clic, ⌘A"], ["Découper : déplacer un côté droit en entier", "⌥ en glissant le côté"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],

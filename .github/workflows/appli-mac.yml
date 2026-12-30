@@ -74,6 +74,14 @@ jobs:
         shell: bash
         run: |
           ATELIER_ESSAI_WEB=1 ATELIER_ESSAI="$RUNNER_TEMP/essai-web.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-web.log"
+      # Le correcteur d'orthographe sans connexion : vrais téléchargements (Adoptium, Maven Central, ~150 Mo), serveur LanguageTool, soulignés dans WebKit.
+      - name: Essayer le correcteur d'orthographe
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          export ATELIER_APPUI="$RUNNER_TEMP/appui-correcteur" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier correcteur" ATELIER_ESSAI_LIMITE=600
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-correcteur.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-correcteur.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-correcteur.log" 640
+          tail -n 40 "$RUNNER_TEMP/appui-correcteur/correcteur/serveur.log" 2>/dev/null || true
       # Un site en ligne qui demande de ralentir (429, 503) : la première ouverture doit patienter, puis tout copier.
       - name: Essayer la première ouverture quand le site demande de ralentir
         if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
@@ -99,7 +107,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for f in essai-mac essai essai-web essai-ralenti essai-en-ligne; do
+          for f in essai-mac essai essai-web essai-correcteur essai-ralenti essai-en-ligne; do
             [ -f "$RUNNER_TEMP/$f.log" ] || continue
             { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 4 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
               case "$ligne" in
@@ -128,6 +136,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           FICHIERS=""
-          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-ralenti.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-correcteur.log essai-ralenti.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
           gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS
