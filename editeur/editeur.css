@@ -505,6 +505,43 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .ds-teintes button.vide{background:linear-gradient(135deg,#0000 46%,#ff5d73 47% 53%,#0000 54%)!important}
 .ds-piece{position:absolute;border:1px solid var(--lav);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0006}
 .ds-piece.vue{border-style:dashed;opacity:.8}
+/* « Vaut pour » et la fenêtre « Fond des pages » (portee.js) */
+.portee{border-bottom:1px solid var(--trait);margin:0 0 10px;padding-bottom:6px}
+.portee .petit{margin:4px 0 6px}
+.lien-page{display:inline;padding:0;border:0;background:none;color:var(--lav);font:inherit;text-decoration:underline;cursor:pointer}
+.fonds-pages{display:block;margin:8px 0}
+.fpg{display:flex;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--trait);border-radius:8px;margin-bottom:6px}
+.fpg>div{flex:1;min-width:0;display:flex;flex-direction:column}.fpg small{color:var(--doux);font-size:11.5px}.fpg button{flex:none}
+.fpg.commun{border-color:var(--lav)}.fpg.propre small{color:var(--txt)}
+.fpg-vue{position:relative;flex:none;width:34px;height:34px;border-radius:7px;box-shadow:0 0 0 1px var(--trait) inset,0 0 0 1px var(--trait);cursor:pointer;overflow:hidden}
+.fpg-vue.rien{background:repeating-linear-gradient(-45deg,transparent 0 5px,rgba(255,255,255,.14) 5px 7px)}
+.fpg-vue input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fpg-vue:focus-within{outline:2px solid var(--lav);outline-offset:2px}
+.fonds-pages .pastilles{margin:0 0 8px}
+.fpg-liste{max-height:min(46vh,430px);overflow:auto;padding-right:4px}
+/* modèles de sites et de pages (modeles-sites.js) */
+dialog:has(.ms-grille){max-width:920px}
+dialog:has(.ms-pages:not([hidden])){max-width:860px}
+.ms-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:12px 0}
+.ms-carte{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:8px;border:1px solid var(--trait);border-radius:10px;background:#ffffff08;color:var(--txt);cursor:pointer;font:inherit}
+.ms-carte:hover{border-color:#ffffff55}
+.ms-carte.choisie{border-color:var(--lav);box-shadow:0 0 0 2px var(--lav)}
+.ms-carte img,.ms-vide{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:6px;background:#fff1;display:block}
+.ms-vide{display:flex;align-items:center;justify-content:center;font-size:42px;color:#ffffff66;border:1px dashed #ffffff33;box-sizing:border-box}
+.ms-carte b{font-size:13px}
+.ms-carte .petit{font-size:11px;margin:0}
+.ms-pastilles{display:flex;gap:3px;margin-top:2px}
+.ms-pastilles i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff33}
+.ms-idee{min-height:3em}
+.ms-pages{max-height:46vh;overflow:auto;margin:6px 0 0;padding-right:4px}
+.ms-groupe{margin:8px 0 10px}
+.ms-rang{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px}
+.ms-petite{flex:0 0 132px;padding:6px}
+.ms-petite b{font-size:12px;font-weight:500}
+.ms-bulle{position:fixed;z-index:100000;pointer-events:none;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px #000a;background:#fff;border:1px solid #ffffff33}
+.ms-bulle div{width:100%;height:100%;background-size:100% auto;background-repeat:no-repeat;animation:ms-defile 9s ease-in-out 0.6s infinite alternate}
+@keyframes ms-defile{from{background-position:50% 0%}to{background-position:50% 100%}}
+@media (prefers-reduced-motion:reduce){.ms-bulle div{animation:none}}
 
 /* le correcteur d'orthographe (correcteur.js) : la bulle des corrections, posée sous le mot souligné, et sa rubrique dans « Options » */
 #mep-corr{position:fixed;z-index:9000;width:max-content;max-width:330px;background:#1b1826;border:1px solid var(--trait);border-left:3px solid #3d8bff;border-radius:8px;padding:9px 11px 10px;box-shadow:0 10px 30px #000a;user-select:none;-webkit-user-select:none}

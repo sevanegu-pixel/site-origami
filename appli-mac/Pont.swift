@@ -173,7 +173,7 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
             }
 
         // ---- les sites ----
-        case "site.nouveau": appli.nouveauSite(nil); replyHandler(true, nil)
+        case "site.nouveau": appli.creeSite(modele: texte(0)); replyHandler(true, nil)      // le modèle choisi dans l'éditeur ("" : page vierge)
         case "site.ouvrir": appli.ouvrirSite(nil); replyHandler(true, nil)
         case "site.sous": appli.enregistreSous(texte(0)) { r in replyHandler(r, nil) }      // le contenu à y mettre : les réglages tels qu'ils sont à l'écran
         case "site.renomme":

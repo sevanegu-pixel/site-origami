@@ -171,7 +171,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             c.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         guard let s = carte.site, env["ATELIER_ESSAI_WEB"] == nil else { return }
-        let moi: [String: Any] = ["version": 4, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
+        let moi: [String: Any] = ["version": 4, "modeles": true, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
         c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')window.ATELIER_MAC=\(json(moi));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let r = reprend {
             c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')(function(r){for(var k in r)if(localStorage.getItem(k)===null)localStorage.setItem(k,r[k])})(\(r));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -408,10 +408,21 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         p.directoryURL = Lieux.sites; p.canCreateDirectories = true
         p.beginSheetModal(for: fenetre) { r in if r == .OK, let u = p.url { suite((u.lastPathComponent, u.deletingLastPathComponent())) } else { suite(nil) } }
     }
+    /// « Nouveau site… » du menu : l'éditeur montre d'abord les modèles (page vierge ou un modèle), puis revient par « site.nouveau ».
+    /// Sans éditeur ouvert, ou dans un essai, le site part d'une page vierge.
     @objc func nouveauSite(_ s: Any?) {
+        if !enEssai, carte.site != nil, s is NSMenuItem {
+            web.evaluateJavaScript("window.atelierNouveauSite ? (atelierNouveauSite(), true) : false") { r, _ in
+                if (r as? Bool) != true { self.creeSite(modele: "") }
+            }
+            return
+        }
+        creeSite(modele: "")
+    }
+    func creeSite(modele: String) {
         ouPlacer("Nouveau site", "Mon site", "Le site sera un dossier de l'ordinateur, avec ses images et ses pages dedans.") { ou in
             guard let (nom, parent) = ou else { return }
-            do { let x = try Site.neuf(nom: nom, dans: parent); self.change(x) } catch { self.dis("Le site n'a pas pu être créé.", error.localizedDescription) }
+            do { let x = try Site.neuf(nom: nom, dans: parent, modele: modele); self.change(x) } catch { self.dis("Le site n'a pas pu être créé.", error.localizedDescription) }
         }
     }
     func enregistreSous(_ contenu: String, _ suite: @escaping (Bool) -> Void) {

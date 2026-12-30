@@ -1,0 +1,152 @@
+/* Origami Atelier : les modèles de sites et de pages (modeles/sites/<id>/, faits par outils/modeles/fabrique.js, copiés dans editeur/modeles/sites/ par mep.modeles_sites).
+   « Nouveau site… » (appli Mac) : une page vierge ou un modèle entier ; l'appli recopie le modèle dans le nouveau dossier (Sites.swift, Site.neuf).
+   « Nouvelle page » (pages.js, fenetreNouvelle) : une page vierge ou une page d'un modèle, qui prend les couleurs et les styles de texte du site
+   (elle les lit par var(--mep-cN) et t1…t5), avec ses images, ajoutées au site comme un import. La page « Page introuvable » se pose sur la 404.
+   Les images des modèles sont dessinées par code (outils/modeles/images.js) : libres de droits, sans personne, et là sans connexion. */
+"use strict";
+const ModelesSites = (() => {
+  const BASE = "modeles/sites/";
+  const ATTENTE = "atelier-modele-attente";      // une appli Mac d'avant les modèles crée un site vierge : l'éditeur y pose alors le modèle lui-même
+  let liste = null;
+  const charge = async () => {
+    if (!liste) { try { const r = await fetch(BASE + "index.json", { cache: "no-cache" }); liste = r.ok ? await r.json() : []; } catch (e) { liste = []; } }
+    return liste;
+  };
+  const apercu = (m, f, long) => `${BASE}${m.id}/apercus/${f.replace(/\.html$/, "")}${long ? "-long" : ""}.webp`;
+  const pastilles = m => `<span class="ms-pastilles">${(m.couleurs || []).map(c => `<i style="background:${esc(c)}"></i>`).join("")}</span>`;
+
+  /* ---------- l'aperçu au survol : la page entière, qui défile doucement ---------- */
+  let bulle = null;
+  function montre(src, ancre) {
+    if (!bulle) { bulle = document.createElement("div"); bulle.className = "ms-bulle"; document.body.appendChild(bulle); }
+    bulle.innerHTML = `<div style="background-image:url('${esc(src)}')"></div>`;
+    const r = ancre.getBoundingClientRect(), L = 300, H = Math.min(520, innerHeight - 40);
+    bulle.style.width = L + "px"; bulle.style.height = H + "px";
+    bulle.style.left = (r.right + 14 + L < innerWidth ? r.right + 14 : Math.max(10, r.left - 14 - L)) + "px";
+    bulle.style.top = Math.max(10, Math.min(innerHeight - H - 10, r.top + r.height / 2 - H / 2)) + "px";
+    if (dlg.open && bulle.parentNode !== dlg) dlg.appendChild(bulle);      // au-dessus de la fenêtre (showModal la met à part)
+    bulle.hidden = false;
+  }
+  const cache = () => { if (bulle) bulle.hidden = true; };
+  function survols(boite) {
+    boite.querySelectorAll("[data-long]").forEach(c => {
+      c.addEventListener("mouseenter", () => montre(c.dataset.long, c));
+      c.addEventListener("mouseleave", cache);
+    });
+  }
+
+  /* ---------- « Nouveau site… » ---------- */
+  async function nouveauSite() {
+    if (dlg.hasAttribute("open")) return dit("Finir d'abord ce que demande la fenêtre ouverte");
+    const l = (await charge()).filter(m => !m.special);
+    dlg.innerHTML = `<h3>Nouveau site</h3>
+      <p class="petit">Partir d'une page vierge, ou d'un modèle : ses pages, ses couleurs, ses polices et ses images arrivent dans le nouveau site, et tout s'y change ensuite. Les images des modèles sont des dessins faits pour eux, libres de droits.</p>
+      <div class="ms-grille">
+        <button class="ms-carte choisie" data-m=""><span class="ms-vide">+</span><b>Page vierge</b><span class="petit">Tout se compose ici, section par section</span></button>
+        ${l.map(m => `<button class="ms-carte" data-m="${esc(m.id)}" data-long="${esc(apercu(m, "index.html", true))}"><img src="${esc(apercu(m, "index.html"))}" alt="" loading="lazy"><b>${esc(m.nom)}</b><span class="petit">${esc(m.pour || "")}</span>${pastilles(m)}</button>`).join("")}
+      </div>
+      <p class="petit ms-idee" data-idee>Un site d'une seule page, vide, avec les styles de base.</p>
+      <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Créer le site…</button></div>`;
+    let choix = "";
+    dlg.querySelectorAll(".ms-carte").forEach(b => b.onclick = () => {
+      choix = b.dataset.m; dlg.querySelectorAll(".ms-carte").forEach(x => x.classList.toggle("choisie", x === b));
+      const m = l.find(x => x.id === choix);
+      $("[data-idee]", dlg).innerHTML = m ? `<b>${esc(m.nom)}</b> : ${esc(m.idee)}<br>Pages : ${m.pages.map(p => esc(p.nom)).join(", ")}. Polices : ${esc((m.polices || []).join(", "))}.` : "Un site d'une seule page, vide, avec les styles de base.";
+    });
+    dlg.querySelectorAll(".ms-carte").forEach(b => b.ondblclick = () => { b.onclick(); $("[data-ok]", dlg).onclick(); });
+    survols(dlg);
+    $("[data-x]", dlg).onclick = () => { cache(); fermeDlg(); };
+    $("[data-ok]", dlg).onclick = () => {
+      cache(); fermeDlg();
+      try { if (choix && !appliSaitModeles()) localStorage.setItem(ATTENTE, JSON.stringify({ id: choix, t: Date.now() })); else localStorage.removeItem(ATTENTE); } catch (e) {}
+      if (window.atelierDemande) window.atelierDemande("site.nouveau", choix).catch(e => dit("Le site n'a pas pu être créé : " + e.message, 8000));
+    };
+    ouvreDlg();
+  }
+  const appliSaitModeles = () => !!(window.ATELIER_MAC && window.ATELIER_MAC.modeles);      // une appli qui recopie le modèle elle-même (Site.neuf)
+
+  /* ---------- une appli Mac d'avant les modèles : le site vierge qu'elle vient de créer reçoit le modèle ici ---------- */
+  async function poseEnAttente() {
+    let a = null; try { a = JSON.parse(localStorage.getItem(ATTENTE)); } catch (e) {}
+    if (!a) return;
+    localStorage.removeItem(ATTENTE);
+    const disque = window.ATELIER_DISQUE;
+    if (!disque || Date.now() - a.t > 5 * 60000 || appliSaitModeles()) return;
+    const vide = Object.keys(store.pages).every(k => !store.pages[k] || !Object.keys(store.pages[k]).length) && !(site.photos || []).length;
+    if (!vide) return;
+    const m = (await charge()).find(x => x.id === a.id);
+    if (!m) return;
+    try {
+      const r = await fetch(`${BASE}${m.id}/mise-en-page.json`), d = await r.json();
+      for (const n of m.photos || []) {
+        const b = await (await fetch(`${BASE}${m.id}/photos/${n}`)).blob();
+        await disque.ecrit("photos/" + n, b);
+        if (!site.photos.includes(n)) site.photos.push(n);
+      }
+      finTexte();
+      Object.keys(store.pages).forEach(k => { if (k.startsWith(version + "/")) { delete store.pages[k]; marque(k); } });
+      for (const k in d.pages) { const kk = version + k.slice(k.indexOf("/")); store.pages[kk] = d.pages[k]; marque(kk); }
+      page = "index.html"; listes(); ouvre();
+      dit(`Site créé d'après le modèle « ${m.nom} ». Il est à enregistrer (⌘S).`, 8000);
+    } catch (e) { dit("Le modèle n'a pas pu être posé : " + e.message, 8000); }
+  }
+
+  /* ---------- « Nouvelle page » : la liste des pages des modèles ---------- */
+  async function dansNouvelle(boite, auChoix) {
+    const l = await charge(), sp = l.filter(m => m.special), autres = l.filter(m => !m.special);
+    const carte = (m, p) => `<button type="button" class="ms-carte ms-petite" data-m="${esc(m.id)}" data-f="${esc(p.f)}" data-long="${esc(apercu(m, p.f, true))}" title="${esc(p.idee || "")}"><img src="${esc(apercu(m, p.f))}" alt="" loading="lazy"><b>${esc(p.nom)}</b></button>`;
+    boite.innerHTML = sp.concat(autres).map(m => `<div class="ms-groupe"><div class="petit"><b>${esc(m.nom)}</b> ${m.special ? "" : "· " + esc(m.pour || "")}</div><div class="ms-rang">${m.pages.map(p => carte(m, p)).join("")}</div></div>`).join("") || `<p class="petit">Aucun modèle de page dans ce logiciel.</p>`;
+    boite.querySelectorAll(".ms-carte").forEach(b => b.onclick = () => {
+      boite.querySelectorAll(".ms-carte").forEach(x => x.classList.toggle("choisie", x === b));
+      const m = l.find(x => x.id === b.dataset.m), p = m.pages.find(x => x.f === b.dataset.f);
+      auChoix({ m, p });
+    });
+    survols(boite);
+  }
+
+  /* l'entrée de mise en page d'une page de modèle, prête pour ce site : ses objets ont des noms neufs, ses images sont dans le site */
+  async function entreePour(m, p) {
+    const d = await (await fetch(`${BASE}${m.id}/mise-en-page.json`)).json(), e = d.pages["vierge/" + p.f];
+    if (!e) throw new Error("cette page manque au modèle");
+    let s = JSON.stringify({ el: e.el || {}, aj: e.aj || [], sec: e.sec });
+    const ids = new Set(); s.replace(/data-id=\\"([a-z][a-z0-9]{5,})\\"/g, (x, id) => ids.add(id));
+    const neuf = {}; ids.forEach(id => { neuf[id] = id[0] + nouvelId().slice(1); });
+    s = s.replace(/[a-z][a-z0-9]{5,}/g, t => neuf[t] || t);      // mot à mot : un nom ne se confond pas avec un plus long qui le contient
+    const bases = new Set(); s.replace(/photos\/([a-z0-9-]+?)-(?:500|900|1800)\.webp/g, (x, b) => bases.add(b));
+    const manque = [...bases].filter(b => !(site.photos || []).includes(`${b}-900.webp`));
+    if (manque.length) {
+      const fichiers = [];
+      for (const b of manque) {
+        const blob = await (await fetch(`${BASE}${m.id}/photos/${b}-1800.webp`)).blob();
+        fichiers.push({ fichier: new File([blob], `${b}.webp`, { type: "image/webp" }), fiche: { nom: `${b} (modèle ${m.nom})` } });
+      }
+      dit(`Les ${fichiers.length} image${fichiers.length > 1 ? "s" : ""} du modèle arrivent dans le site…`, 20000);
+      const r = await xpMedias.importe(fichiers);
+      manque.forEach((b, j) => {
+        const k = r.par[j]; if (!k) return;
+        const n = k.replace(/^photos\//, ""), ext = n.slice(n.lastIndexOf(".")), racine = n.slice(0, n.lastIndexOf("."));
+        s = s.replace(new RegExp(`photos/${b}-(500|900|1800)\\.webp`, "g"), (x, w) => `photos/${racine}-${w}${ext}`);
+      });
+      if (r.rates.length) dit(`${r.rates.length} image${r.rates.length > 1 ? "s" : ""} du modèle n'ont pas pu entrer dans le site : ${r.rates[0].raison}`, 10000);
+    }
+    const n = JSON.parse(s);
+    if (!n.sec) delete n.sec;
+    const polices = (d.pages["vierge/*"] && d.pages["vierge/*"].page && d.pages["vierge/*"].page.polices || []).map(x => x.n).filter(x => s.includes(x));
+    return { e: n, polices };
+  }
+  /* pose la page choisie à la clé k (une page neuve, ou la 404 ; garde sa fiche) */
+  async function pose(k, m, p) {
+    const { e, polices } = await entreePour(m, p), avant = store.pages[k] || {};
+    if (e.el.body && fondCommun()) { const b = porteePrend(e.el.body, q => q !== "fond"); if (porteePleines(b).length) e.el.body = b; else delete e.el.body; }      // un fond vaut déjà pour toutes les pages de ce site : la nouvelle le suit (portee.js)
+    const la = Object.assign(e, { page: avant.page });
+    if (!la.page) delete la.page;
+    la.out = sortie(k, la); store.pages[k] = la; marque(k);
+    const site_ = ((store.pages[clePartout()] || {}).page || {}).polices || [];
+    const neuves = polices.filter(n => !site_.some(x => x.n === n));
+    if (neuves.length) policeSite(l => neuves.forEach(n => l.push({ n })));
+  }
+
+  if (window.atelierCommande && !appliSaitModeles()) atelierCommande({ menu: "Fichier", titre: "Nouveau site d'après un modèle…", nom: "site-modele" }, nouveauSite);
+  window.atelierNouveauSite = nouveauSite;
+  return { charge, nouveauSite, dansNouvelle, pose, poseEnAttente, cache };
+})();

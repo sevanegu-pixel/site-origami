@@ -1,4 +1,4 @@
-// Essai de l'appli Mac, fin : la copie faite par « Enregistrer sous… » est un site à elle, avec ce qui était à l'écran.
+// Essai de l'appli Mac, suite : la copie faite par « Enregistrer sous… » est un site à elle, avec ce qui était à l'écran.
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
   (async function voir() { let r = false, pb = ""; try { r = await ok(); } catch (e) { pb = " (" + e.message + ")"; } if (r) oui(r); else if (Date.now() - debut > (limite || 30000)) non(new Error("trop long : " + quoi + pb)); else setTimeout(voir, 60); })();
@@ -12,4 +12,5 @@ const texte = await window.ATELIER_DISQUE.texte("mise-en-page.json"); verifie(/B
 verifie(!sales.size, "rien à enregistrer dans la copie", [...sales]);
 const h = await synchro.histoire(); verifie(h.length === 1, "un historique à elle", h);
 bilan.faits = faits.length; bilan.erreurs = window.__erreurs || []; verifie(!bilan.erreurs.length, "aucune erreur dans la page", bilan.erreurs);
-return JSON.stringify(bilan);
+setTimeout(() => atelierDemande("site.nouveau", "journal"), 400);      // la suite (essai-mac-5.js) : un site d'après un modèle
+return JSON.stringify(Object.assign(bilan, { suite: "un site d'après un modèle" }));
