@@ -78,8 +78,9 @@ function poseObjets(f, nom) {         // des objets ensemble, dans une boîte in
   const v = valide, p = peint; valide = () => {}; peint = () => {};      // la boîte et ce qu'elle tient : un seul pas
   try { ajoute("boite", {}, f.w, f.h, { nom: f.nom || nom || "Boîte", c: f.c }); } finally { valide = v; peint = p; }
   const B = sel, it = P.el[B]; if (!it) return;
-  if (f.wm) { it.m.w = f.wm; it.m.x = -Math.round(f.wm / 2); }
-  if (f.hm) it.m.h = f.hm;
+  if (f.wm || f.hm) {                 // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée
+    const wm = f.wm || it.m.w; Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm }); delete it.m.wl; if (f.hm) it.m.h = f.hm;
+  }
   f.objets.forEach(o => poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
   sel = B; sels = [B]; rendu(); valide(); peint();
 }
