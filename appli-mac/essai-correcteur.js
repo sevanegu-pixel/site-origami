@@ -30,12 +30,12 @@ verifie(/LanguageTool/.test(etatC.version) && etatC.taille > 100e6, "installé",
 
 // 2. une phrase relue par le serveur de l'ordinateur (il démarre à la première demande)
 const t0 = Date.now();
-const rep = JSON.parse(await pont("correcteur.verifie", new URLSearchParams({ language: "fr", text: "Les enfant sont aller a la plage." }).toString()));
+const rep = JSON.parse(await pont("correcteur.verifie", new URLSearchParams({ language: "fr", motherTongue: "fr", text: "Les enfant sont aller a la plage." }).toString()));
 bilan.premiere = Math.round((Date.now() - t0) / 1000) + " s";
 const reglesVues = rep.matches.map(m => m.rule.id);
 verifie(reglesVues.includes("D_N") && reglesVues.includes("A_ACCENT"), "le serveur de l'ordinateur relit le français", reglesVues);
 const t1 = Date.now();
-await pont("correcteur.verifie", new URLSearchParams({ language: "fr", text: "Il fesait beau." }).toString());
+await pont("correcteur.verifie", new URLSearchParams({ language: "fr", motherTongue: "fr", text: "Il fesait beau." }).toString());
 bilan.suivante = (Date.now() - t1) + " ms";
 verifie((await pont("correcteur.etat")).marche === true, "le serveur tourne");
 
@@ -48,7 +48,7 @@ texte(para);
 verifie(enTexte === para && para.getAttribute("spellcheck") === "false", "il s'écrit, sans le correcteur du Mac par-dessus");
 para.textContent = "Les enfant sont aller a la plage.";
 para.dispatchEvent(new InputEvent("input", { bubbles: true }));
-await attends(() => Correcteur.fautes.length >= 3, "les fautes soulignées", 30000);
+await attends(() => Correcteur.fautes.length >= 3, "les fautes soulignées", 90000);
 verifie(win.CSS && win.CSS.highlights && win.CSS.highlights.get("mep-gram") && win.CSS.highlights.get("mep-gram").size >= 2, "WebKit les souligne (surlignages)", [...(win.CSS.highlights ? win.CSS.highlights.keys() : [])]);
 verifie(!para.querySelector("*"), "sans rien ajouter à la page");
 const posA = para.firstChild.nodeValue.indexOf(" a ") + 1;

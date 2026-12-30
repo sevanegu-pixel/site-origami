@@ -224,8 +224,10 @@ final class Correcteur {
         guard estInstalle else { throw Souci("le correcteur n'est pas encore téléchargé dans cet ordinateur") }
         arreteAncien()
         let p = try portLibre()
+        // pipelineCaching : sans lui, LanguageTool recharge toutes ses règles à chaque vérification (1 s par phrase sur un PC rapide,
+        // 15 à 20 s sur un Mac de GitHub) ; avec, une phrase se relit en quelques centièmes de seconde une fois le français chargé
         let reglages = dossier.appendingPathComponent("reglages.properties")
-        if !Lieux.existe(reglages) { try Data().write(to: reglages) }
+        try Data("pipelineCaching=true\nmaxPipelinePoolSize=4\npipelineExpireTimeInSeconds=86400\n".utf8).write(to: reglages, options: .atomic)
         FileManager.default.createFile(atPath: journal.path, contents: nil)
         let pr = Process()
         pr.executableURL = java
@@ -245,7 +247,7 @@ final class Correcteur {
             if (try? envoie("/v2/languages", nil, delai: 3)) != nil {
                 trace("serveur prêt sur le port \(p)")
                 let t = Date()
-                _ = try? envoie("/v2/check", "language=fr&text=Bonjour%2C+ceci+est+une+phrase.", delai: 300)      // la première relecture charge tout le français : longue sur un Mac lent
+                _ = try? envoie("/v2/check", "language=fr&motherTongue=fr&text=Bonjour%2C+ceci+est+une+phrase.", delai: 300)      // la première relecture charge tout le français : longue sur un Mac lent
                 trace(String(format: "réveillé en %.1f s", Date().timeIntervalSince(t)))
                 surveille(); return
             }

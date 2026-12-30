@@ -35,7 +35,7 @@ def essai():
         lib = os.path.join(t, "lib"); os.mkdir(lib)
         for p in L["paquets"]:
             os.symlink(os.path.join(DEPOT, p["u"][len(MAVEN):]), os.path.join(lib, p["f"]))
-        open(os.path.join(t, "reglages.properties"), "w").close()
+        open(os.path.join(t, "reglages.properties"), "w").write("pipelineCaching=true\nmaxPipelinePoolSize=4\npipelineExpireTimeInSeconds=86400\n")      # comme Correcteur.swift
         s = subprocess.Popen(["java", "-Xmx1200m", "-cp", lib + "/*", "org.languagetool.server.HTTPServer", "--port", "8095",
                               "--config", os.path.join(t, "reglages.properties")], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
         try:
