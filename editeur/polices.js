@@ -173,7 +173,7 @@ const Polices = (() => {
   }
 
   /* ---------- donner une police ---------- */
-  const sert = n => { const m = `\\"${n}\\"`; return [P.el, P.aj].concat(Object.keys(store.pages).filter(k => k.startsWith(version + "/") && k !== `${version}/${page}`).map(k => [store.pages[k].el, store.pages[k].aj])).some(x => JSON.stringify(x || null).includes(m)) || JSON.stringify((themeSite() || {}).textes || null).includes(m); };
+  const sert = n => { const m = `\\"${n}\\"`; return [P.el, P.aj].concat(Object.keys(store.pages).filter(k => k.startsWith(version + "/") && k !== `${version}/${page}`).map(k => [store.pages[k].el, store.pages[k].aj])).some(x => JSON.stringify(x || null).includes(m)) || JSON.stringify([(themeSite() || {}).textes, Teintes.polices()]).includes(m); };
   const cible = () => {               // à quoi va la police qu'on clique ; pour : ce pour quoi on a ouvert la fenêtre, un style du thème (son id) ou un réglage à part ({ nom, actuelle, met, hors })
     if (pour && pour.met) return pour;
     if (pour) { const s = themeCourant().textes.find(x => x.id === pour); if (s) return { nom: `le style « ${s.nom || s.id} » du thème`, actuelle: s.font, met: f => changeTheme(th => { th.textes.find(x => x.id === pour).font = f; }) }; pour = null; }

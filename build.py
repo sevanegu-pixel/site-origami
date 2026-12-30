@@ -13,6 +13,7 @@ import importlib.util, os, shutil, sys, tempfile
 
 from content import SITE, REDIRECTS
 import mep
+import teintes
 mep.ADRESSE, mep.MAIL = SITE["url"], SITE["email"]    # pour l'image de partage des pages réglées dans l'éditeur ; l'adresse de contact que les gabarits écrivent
 
 # (dossier, nom affiché)
@@ -73,6 +74,7 @@ def build_version(name, brutes):
     spec.loader.exec_module(mod)
     mod.DIST = os.path.join(DIST, name)
     mod.build()
+    teintes.passe(mod.DIST)      # ses couleurs et ses polices, à changer d'un seul endroit dans l'appli (fenêtre « Couleurs du site »)
     mep.garde_brutes(mod.DIST, os.path.join(brutes, name))    # les pages telles que le gabarit les fait, pour l'appli Mac
     mep.cree_pages(mod.DIST, name)    # les pages créées dans l'éditeur, et ses deux pages de départ
     mep.pose_dossier(mod.DIST, name)  # la mise en page faite dans l'éditeur
@@ -150,6 +152,7 @@ def build_public(out, base="/"):
     spec.loader.exec_module(mod)
     mod.DIST = out
     mod.build()
+    teintes.passe(out)
     os.remove(os.path.join(out, "_redirects"))
     mep.cree_pages(out, PUBLIC, coques=False)
     mep.pose_dossier(out, PUBLIC)

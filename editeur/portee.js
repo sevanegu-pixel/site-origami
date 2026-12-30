@@ -14,6 +14,7 @@ const PORTEE = {                      // les rubriques de « Toute la page » : 
   texte: { k: /^(st|font|gras|ital|deco|maj|align|alignf|ls|ws|retrait|color|ombt|contour|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
   bordure: { k: /^(bd|rayon|rayons|rond)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },
+  nav: { k: /^(pas|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
   plus: { k: /./, nom: "Plus", son: "ses propres réglages", leur: "leurs propres réglages", commun: "les réglages communs", ce: "Ces réglages" },
 };
 const PORTEE_ELEMENT = { nom: "Réglages", son: "ses propres réglages pour cet élément", leur: "leurs propres réglages pour cet élément", commun: "les réglages communs", ce: "Ces réglages" };
@@ -119,7 +120,7 @@ function sortieCommune(k, e) {        // l'entrée commune d'une version, tradui
 /* ---------- changer ce pour quoi un réglage vaut ---------- */
 function porteeSait(s, p) {           // où en est ce réglage : commun (cette page le suit), cache (il y en a un commun, et la page a le sien), propre (elle en a un), sauf (les autres pages qui ont le leur)
   const it = P.el[s], com = (P.com || {})[s];
-  if (s === "body") { const tp = !!(it && it.tp && it.tp[p]); return { commun: tp, cache: !tp && porteePleines(com).includes(p), propre: !tp && porteeRubs(it).includes(p), plein: porteePleines(it).includes(p), sauf: porteeSauf(s, p) }; }
+  if (s === "body") { const tp = !!(it && it.tp && it.tp[p]) || porteeLibre(it, p); return { commun: tp, cache: !tp && porteePleines(com).includes(p), propre: !tp && porteeRubs(it).includes(p), plein: porteePleines(it).includes(p), sauf: porteeSauf(s, p) }; }
   const commun = it ? !!it.partout : communAuSite(trouve(s));
   return { commun, cache: !commun && !!com, propre: !commun && !!it && (!vide(it) || !!com), plein: !!it && !vide(it), sauf: porteeSauf(s) };
 }
@@ -127,6 +128,10 @@ function porteeSauf(s, p) {           // les autres pages de la version qui ont 
   return pagesVersion().filter(f => f !== page && porteeAUne(f, s, p));
 }
 const porteeAUne = (f, s, p) => { const x = ((store.pages[`${version}/${f}`] || {}).el || {})[s]; return !!x && (s !== "body" || porteeRubs(x).includes(p)); };
+/* Une rubrique peut valoir d'office pour toutes les pages (PORTEE, « tous »). Tant que rien n'y est réglé, ni ici ni en commun, et que la page n'a pas
+   choisi d'être à part (px), son premier réglage ira à toutes : itemDe (editeur.js) le note avant qu'il s'écrive. */
+const porteeLibre = (it, p) => !!PORTEE[p] && !!PORTEE[p].tous && !porteeRubs(it).includes(p) && !porteePleines((P.com || {}).body).includes(p);
+const porteeDoffice = it => Object.keys(PORTEE).forEach(p => { if (porteeLibre(it, p)) (it.tp = it.tp || {})[p] = 1; });
 function porteeVers(s, p, tous) {     // « Vaut pour : toutes les pages » : ce qu'on voit devient le réglage commun ; « cette page » : elle en garde une copie à elle, les autres gardent le commun
   const it = itemDe(s, true), com = P.com = P.com || {};
   if (s === "body") {
@@ -136,6 +141,7 @@ function porteeVers(s, p, tous) {     // « Vaut pour : toutes les pages » : ce
     C.it.nom = C.it.nom || it.nom; P.el.body = C.it; if (C.com) com.body = C.com; else delete com.body;
     if (tous) (C.it.tp = C.it.tp || {})[p] = 1; else if (C.it.tp) { delete C.it.tp[p]; if (!Object.keys(C.it.tp).length) delete C.it.tp; }      // rien de choisi encore : le premier réglage ira là
     if (C.it.px) { delete C.it.px[p]; if (!Object.keys(C.it.px).length) delete C.it.px; }
+    if (!tous && PORTEE[p].tous && !porteePleines(C.it).includes(p)) (C.it.px = C.it.px || {})[p] = 1;      // à part avant d'avoir rien réglé : sans cette marque, son premier réglage irait à toutes les pages
   } else if (tous) { it.partout = true; delete it.px; delete com[s]; }
   else { if (it.partout && !vide(it)) { com[s] = copie(it); delete com[s].partout; } delete it.partout; }
 }

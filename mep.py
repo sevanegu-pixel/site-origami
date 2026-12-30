@@ -504,7 +504,7 @@ def _meta(html, attr, nom, valeur):
     return html.replace("</title>", "</title>" + balise, 1)
 
 
-_VARS = r"\{(?:--mep-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
+_VARS = r"\{(?:--(?:mep|g)-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
 THEME = re.compile(r":root%s(?:@media \(min-width:761px\) and \(max-width:1100px\)\{:root%s\})?(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème (cssTheme, dans theme.js)
 
 
@@ -1159,6 +1159,7 @@ def deballe_python(dest):
 def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-origami", branche="main"):
     """L'éditeur, servi à côté de l'aperçu (même adresse, pour qu'il puisse toucher aux pages). fabrique : voir a_la_racine."""
     import shutil
+    import teintes      # les couleurs et les polices que chaque version donne à changer (fenêtre « Couleurs du site »)
     dest = os.path.join(out, "editeur")
     shutil.copytree(os.path.join(HERE, "editeur"), dest, ignore=shutil.ignore_patterns("fabrique.py"))
     deballe_ateliers(dest)
@@ -1167,7 +1168,7 @@ def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-or
         "depot": depot, "branche": branche, "public": public, "css": BASE_CSS, "fabrique": fabrique,
         "versions": [{"nom": v, "titre": t, "pages": sorted(f for f in os.listdir(os.path.join(out, v)) if f.endswith(".html") and not f.startswith("_")),
                       "creees": sorted(k.split("/", 1)[1] for k, p in charge().items() if k.startswith(v + "/") and ((p or {}).get("page") or {}).get("cree")),
-                      "gabarit": os.path.exists(os.path.join(out, v, GABARIT)), "menu": menu_version(os.path.join(out, v))} for v, t in versions],
+                      "gabarit": os.path.exists(os.path.join(out, v, GABARIT)), "menu": menu_version(os.path.join(out, v)), "teintes": teintes.releve(os.path.join(out, v))} for v, t in versions],
         "photos": sorted(os.listdir(os.path.join(HERE, "photos"))),
         "videos": sorted(os.listdir(os.path.join(HERE, "videos"))) if os.path.isdir(os.path.join(HERE, "videos")) else [],
         "fichiers": sorted(os.listdir(os.path.join(HERE, "fichiers"))) if os.path.isdir(os.path.join(HERE, "fichiers")) else [],

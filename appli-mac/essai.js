@@ -1991,6 +1991,47 @@ range();
   } finally { if (dlg.hasAttribute("open")) fermeDlg(); if (page !== page97) await va97(page97); choisit(null); peint(); }
   verifie(fond97() === origine97 && garde97() === avant97, "fond commun retiré : tout est comme avant (" + fond97() + ")");
 }
+// 99. « Couleurs du site » : une couleur du gabarit changée partout, ses nuances avec elle, ⌘Z, ⌘⇧Z, une police, « Tout remettre d'origine » (teintes.py, teintes.js)
+if (Teintes.la()) {
+  choisit(null); peint(); const theme99 = JSON.stringify(themeSite() || null), n99 = pile.length + pileJ.length, sales99 = [...sales].sort().join();
+  const F99 = Teintes.familles(), gab99 = () => (themeSite() || {}).gab || {}, var99 = (e, n) => win.getComputedStyle(e).getPropertyValue(n).trim();
+  const vu99 = () => { for (const f of F99) for (const x of f.l) { if (/^(000000|ffffff)$/.test(x.h)) continue; const v = "rgb(" + [0, 2, 4].map(i => parseInt(x.h.slice(i, i + 2), 16)).join(", ") + ")", e = [...doc.querySelectorAll("main *, footer *, header *")].find(e => !e.closest("mep-a,mep-s") && !e.matches("[style*='--mep']") && !P.el[selecteur(e)] && win.getComputedStyle(e).color === v); if (e) return { f, x, e, v }; } return null; }, V = vu99();
+  verifie(F99.length > 3 && F99.every((f, i) => !i || F99[i - 1].n >= f.n), "les couleurs du site se rangent par familles, la plus employée d'abord (" + F99.length + ")");
+  await Teintes.ouvre(); const R99 = window.ATELIER_FENETRE.ouverte("teintes"); await attends(() => R99.querySelector(".tei"), "la fenêtre « Couleurs du site »");
+  verifie(R99.querySelectorAll(".tei[data-h]").length === F99.length && R99.querySelectorAll(".tei[data-p]").length > 0, "la fenêtre « Couleurs du site » les montre, et les polices (" + R99.querySelectorAll(".tei").length + ")");
+  if (V) {
+    const i = R99.querySelector('.tei[data-h="' + V.f.h + '"] [data-hexa]'); i.value = "#118844"; i.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(f => setTimeout(f, 700));
+    verifie(gab99().c[V.f.h] === "#118844" && var99(doc.documentElement, "--g-" + V.f.h) === "#118844" && var99(doc.documentElement, "--g-" + V.f.h + "-v") === "17,136,68", "une couleur changée par son code : la feuille du thème la dit");
+    const vert99 = win.getComputedStyle(V.e).color; verifie(vert99 !== V.v && Teintes.quelle(hexRgb(vert99)) === V.x.h, "ce qui la portait dans la page a changé (" + V.v + " → " + vert99 + ")");
+    verifie(V.f.l.every(x => gab99().c[x.h] || x.h === V.f.h), "ses nuances ont suivi (" + V.f.l.length + ")");
+    recule(pile, avenir); await new Promise(f => setTimeout(f, 700)); verifie(!gab99().c && win.getComputedStyle(V.e).color === V.v, "⌘Z la rend (" + win.getComputedStyle(V.e).color + ")");
+    recule(avenir, pile); await new Promise(f => setTimeout(f, 700)); verifie(gab99().c && gab99().c[V.f.h] === "#118844" && win.getComputedStyle(V.e).color === vert99, "⌘⇧Z la remet");
+  }
+  R99.querySelector("[data-tout]").click(); await new Promise(f => setTimeout(f, 700)); verifie(!gab99().c && !gab99().p && (!V || win.getComputedStyle(V.e).color === V.v) && !/--g-/.test((doc.querySelector("style[data-mep-theme]") || {}).textContent || ""), "« Tout remettre d'origine » : le site a ses couleurs");
+  while (pile.length + pileJ.length > n99) recule(pile, avenir); window.ATELIER_FENETRE.ferme("teintes");
+  verifie(JSON.stringify(themeSite() || null) === theme99, "couleurs du site : tout annulé, le thème est comme avant"); if (!sales99.split(",").includes(version + "/*")) sales.delete(version + "/*"); choisit(null); peint();
+}
+// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, et une page sans son en-tête (navigation.js)
+{
+  choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
+  try {
+    choisit(doc.body); peint(); panneau.querySelector('.rubriques [data-rub="nav"]').click(); await dort100(60);
+    verifie(panneau.querySelectorAll('[data-act="passage"]').length === Object.keys(PASSAGES).length + 1 && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre, réglés d'office pour toutes les pages");
+    panneau.querySelector('[data-act="passage"][data-v="tordu"]').click(); await dort100(30);
+    verifie(P.el.body.c.pas.t === "tordu" && P.el.body.tp.nav === 1 && /@view-transition\{navigation:auto\}/.test(css100()), "« Volet tordu » choisi : noté, et écrit pour le site");
+    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, changer de page ne le joue pas");
+    if (doc.startViewTransition) { await attends(() => !doc.getElementById("mep-passage") && !doc.getAnimations({ subtree: true }).some(x => /^mep-vt/.test(x.animationName || "")), "le passage montré sur la page est fini", 20000); verifie(true, "il s'est montré sur la page, qui est revenue"); }
+    peint(); pose("c.pas.d", "900"); verifie(/animation:900ms/.test(css100()), "sa durée");
+    ecrire("c.lns.c", "#ffd400"); ecrire("c.lns.u", "non"); ecrire("c.barr.l", "fine"); ecrire("c.barr.c", "#ed1566"); ecrire("c.selt.bg", "#ed1566"); rendu(); valide(); peint();
+    ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
+    verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
+    verifie(/::selection\{[^}]*#ed1566/.test(css100()) && /scrollbar-width:thin/.test(css100()), "le texte sélectionné et la barre de défilement sont écrits pour le site");
+    choisit(doc.body); peint(); const Z100 = zonesDePage(); verifie(Z100.length > 1, "ce qui entoure la page (" + Z100.map(z => z.nom).join(", ") + ")");
+    const s100 = Z100[0].s, case100 = () => [...panneau.querySelectorAll('[data-act="zonePage"]')].find(x => x.dataset.v === s100), avant100 = JSON.stringify(P.el[s100] || null); case100().click(); await dort100(60);
+    verifie(!vu100(s100) && !P.el[s100].partout, "« " + Z100[0].nom + " » décoché : caché sur cette page seulement"); case100().click(); await dort100(60); verifie(vu100(s100) && JSON.stringify(P.el[s100] || null) === avant100, "recoché : revenu, sans rien laisser");
+  } finally { const x = doc.getElementById("mep-passage"); if (x) x.remove(); choisit(null); while (pile.length > n100) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P100, "navigation : tout annulé, la page est comme avant");
+}
 // 90. ce que le site cache tant qu'on ne clique pas (sous-menu, visionneuse) s'ouvre pour être réglé, et les états « page en cours » et « après défilement » se règlent (etats.js)
 {
   choisit(null); const P90 = JSON.stringify(P), n90 = pile.length, vu90 = e => !!e && e.getClientRects().length > 0 && win.getComputedStyle(e).display !== "none";

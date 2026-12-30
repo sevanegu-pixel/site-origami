@@ -347,7 +347,7 @@ html{scrollbar-gutter:stable}
 /* ---------- biseaux (séparateurs de section Wix) ---------- */
 .dvg{position:absolute;inset:0;pointer-events:none;z-index:2}
 .dv{position:absolute;left:0;right:0;display:block;height:calc(var(--h) * var(--u));background:var(--c);opacity:var(--o)}
-.dv[style*="--c:#000000"]{background:var(--mep-fo,var(--c))}
+.dv[style*="--c:#000000"],.dv[style*="--c:var(--g-000000"]{background:var(--mep-fo,var(--c))}
 .dv.tl{top:0;clip-path:polygon(0 0,100% 0,0 100%)}
 .dv.br{bottom:0;clip-path:polygon(100% 0,100% 100%,0 100%)}
 .dv.bl{bottom:0;clip-path:polygon(0 0,0 100%,100% 100%)}

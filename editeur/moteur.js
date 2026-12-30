@@ -702,6 +702,42 @@ function declZones(c) {
   return aFond(c) ? `:root{--mep-fp:${nu ? "transparent" : c.bg}${/^(#[0-9a-f]{6}|var\(--mep-c\d+,#[0-9a-f]{6}\))$/i.test(o) ? `;--mep-fo:${o}` : ""}}` : "";
 }
 const aFond = c => !!(c && ((c.bg && !/^#[0-9a-f]{6}00$/i.test(c.bg)) || c.bgi || (c.deg && c.deg.c1 && c.deg.c2) || listeTextures(c).length));
+/* « Toute la page », rubrique « Navigation » (navigation.js) : le passage d'une page à l'autre (c.pas), le défilement (c.doux, c.arret), la barre de
+   défilement (c.barr), les liens dans les textes (c.lns), le texte sélectionné (c.selt). Le passage est une « transition de vue » entre deux documents :
+   il se voit quand les deux pages l'ont, dans les navigateurs qui le savent (Chrome 126, Safari 18.2, Firefox 162) ; ailleurs, la page change simplement. */
+const PASSAGES = { fondu: ["Fondu"], couleur: ["Par une couleur"], flou: ["Dans le flou"], zoom: ["Zoom"], glisse: ["Glissé", 1], couvre: ["Par-dessus", 1], volet: ["Volet droit", 1], biais: ["Volet en biais", 1], tordu: ["Volet tordu", 1], cercle: ["Cercle"] };      // 1 : la nouvelle page arrive d'un côté, au choix
+function clesPassage(t, s) {          // les images-clés de la page qui part et de celle qui arrive. s : d'où arrive la nouvelle (rien : de droite ; g, b, h : de gauche, d'en bas, d'en haut)
+  const n = v => +v.toFixed(2), vers = { g: ([x, y]) => [100 - x, y], b: ([x, y]) => [y, x], h: ([x, y]) => [y, 100 - x] }[s] || (p => p), poly = l => `clip-path:polygon(${l.map(vers).map(p => p.map(v => n(v) + "%").join(" ")).join(",")})`;
+  const de = v => ({ g: `translate(${-v}%,0)`, b: `translate(0,${v}%)`, h: `translate(0,${-v}%)` }[s] || `translate(${v}%,0)`), reste = "from,to{opacity:1}", bord = (l, x) => poly(l.map((o, i) => [x + o, i * 100 / (l.length - 1)]).concat([[130, 100], [130, 0]]));
+  const TORDU = [6, 19, 3, 15, 0, 22, 9, 17, 4], EPAIS = 22;      // le bord d'un volet tordu, de haut en bas ; à mi-chemin, il a bougé
+  return { couleur: ["50%,to{opacity:0}", "from,50%{opacity:0}"], flou: ["to{opacity:0;filter:blur(24px)}", "from{opacity:0;filter:blur(24px)}"], zoom: ["to{opacity:0;transform:scale(1.14)}", "from{opacity:0;transform:scale(.9)}"],
+    glisse: [`to{transform:${de(-100)}}`, `from{transform:${de(100)}}`], couvre: [`to{transform:${de(-20)};opacity:.5}`, `from{transform:${de(100)}}`], volet: [reste, `from{${bord([0, 0], 100)}}to{${bord([0, 0], 0)}}`],
+    biais: [reste, `from{${bord([30, 0], 100)}}to{${bord([30, 0], -30)}}`], tordu: [reste, `from{${bord(TORDU, 100)};animation-timing-function:ease-in}50%{${bord(TORDU.slice().reverse(), 50 - EPAIS / 2)};animation-timing-function:ease-out}to{${bord(TORDU, -EPAIS)}}`],
+    cercle: [reste, "from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}"] }[t];
+}
+function declPassage(p) {
+  if (!p || !PASSAGES[p.t]) return "";
+  const d = Math.max(50, Math.min(5000, Math.round(+p.d || 600))), K = clesPassage(p.t, p.s), v = q => `::view-transition-${q}(root)`, douce = /^(couleur|flou)$/.test(p.t) ? "ease" : p.t === "tordu" ? "linear" : "cubic-bezier(.65,0,.25,1)";
+  return "@view-transition{navigation:auto}" + (K ? `${v("image-pair")}{isolation:auto}${v("old")},${v("new")}{mix-blend-mode:normal;animation:${d}ms ${douce} both mep-vt-part}${v("new")}{animation-name:mep-vt-vient}@keyframes mep-vt-part{${K[0]}}@keyframes mep-vt-vient{${K[1]}}` : `${v("old")},${v("new")}{animation-duration:${d}ms}`)
+    + (p.t === "couleur" ? `::view-transition{background:${p.c || "#000"}}` : "") + "@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}";
+}
+const LIENS_TEXTE = ':where(main,footer,mep-s) :where(p,dd,td,blockquote,figcaption) :where(a:not([class])),:where(mep-a[data-type="texte"]) :where(a)';      // sans aucun poids : un lien réglé à part garde son allure
+function declNavigation(c) {
+  const b = c.barr || {}, l = c.lns || {}, x = c.selt || {}, site_ = "html:not(.mep-edit)", etats = q => LIENS_TEXTE.replace(/:where\((a[^,]*)\)(?=,|$)/g, `:where($1)${q}`); let r = declPassage(c.pas);
+  if (c.doux) r += `${site_}{scroll-behavior:${+c.doux ? "smooth" : "auto"}` + I + "}" + (+c.doux ? `@media (prefers-reduced-motion:reduce){${site_}{scroll-behavior:auto` + I + "}}" : "");
+  if (+c.arret > 0) r += `${site_}{scroll-padding-top:${Math.round(+c.arret)}px` + I + "}";
+  if (b.l === "non") r += "html{scrollbar-width:none" + I + "}html::-webkit-scrollbar{display:none" + I + "}";
+  else if (b.l || b.c || b.f) {
+    const k = b.c || "#8a8a8a", f = b.f || "transparent", w = b.l === "fine" ? 8 : 15;
+    r += "html{" + (b.l === "fine" ? "scrollbar-width:thin" + I : "") + (b.c || b.f ? `scrollbar-color:${k} ${f}` + I : "") + "}"
+      + `@supports not (scrollbar-color:auto){html::-webkit-scrollbar{width:${w}px;height:${w}px;background:${f}}html::-webkit-scrollbar-thumb{background:${k};background-clip:padding-box;border:${w > 8 ? 4 : 1}px solid transparent;border-radius:${w}px}}`;      // les Safari d'avant 26.2
+  }
+  if (l.c) r += `${LIENS_TEXTE}{color:${l.c}` + I + "}";
+  if (l.u) r += `${LIENS_TEXTE}{text-decoration:${l.u === "oui" ? "underline" : "none"}` + I + "}" + (l.u === "sv" ? `${etats(":hover")},${etats(":focus-visible")}{text-decoration:underline` + I + "}" : "");
+  if (l.sv) r += `${etats(":hover")},${etats(":focus-visible")}{color:${l.sv}` + I + "}";
+  if (x.bg || x.c) r += [":root ::selection", ":root::selection"].map(q => `${q}{${x.bg ? `background-color:${x.bg}` + I : ""}${x.c ? `color:${x.c}` + I : ""}}`).join("");
+  return r;
+}
 /* ---------- la chaîne des retouches de tout l'objet (c.fx, rubrique « Effets ») ----------
    c.fx = [{ t, f, … }], dans l'ordre où elles s'appliquent : chacune retouche ce que donnent celles d'avant (un flou, puis un grain net par-dessus).
    Toute la chaîne devient UN filtre SVG écrit dans la page même (<mep-x>, à la fin de <body> : WebKit n'accepte pas un filtre en adresse data:),
@@ -1274,6 +1310,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
+    if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
       commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");

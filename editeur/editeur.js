@@ -120,6 +120,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   Dessins.rafraichit();                // la copie d'un dessin du site, dans le volet (dessins.js)
   figeEditeur();                       // les animations du gabarit coupées (elements-site.js)
   eveilleCopies();                     // une copie qui vient d'arriver se montre comme ses semblables (copies.js)
+  suitNavigation();                    // ce que le volet montre de la barre de défilement et du texte sélectionné (navigation.js)
 }
 let loupes = [];
 function noteLoupes() {
@@ -353,6 +354,7 @@ function itemDe(s, creer) {
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
+  if (creer && it && s === "body") porteeDoffice(it);      // ce qui vaut d'office pour toutes les pages (portee.js)
   if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) noteCalques(it, e); }      // noté avant que les bordures suivent la découpe
   if (creer && it && !it.nat && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)
   return it;
@@ -1015,7 +1017,7 @@ function brancheCadre() {
   const vieux = $("#mep-css", doc); if (vieux) vieux.remove();
   const st = doc.createElement("style"); st.id = "mep-css"; doc.head.appendChild(st);
   const ed = doc.createElement("style");
-  ed.textContent = "html{scrollbar-width:none!important;scrollbar-gutter:auto!important}html::-webkit-scrollbar{display:none!important}"      // pas de barre de défilement à la page : là où elle prend de la place, la page ne ferait plus la largeur de travail (l'appli dessine la sienne : l'ascenseur)
+  ed.textContent = "@view-transition{navigation:none}html:root{scrollbar-width:none!important;scrollbar-gutter:auto!important}html:root::-webkit-scrollbar{display:none!important}"      // pas de barre de défilement à la page : là où elle prend de la place, la page ne ferait plus la largeur de travail (l'appli dessine la sienne : l'ascenseur)
     + "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
     + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)

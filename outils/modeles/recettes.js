@@ -427,7 +427,7 @@ const RECETTES = (() => {
           I("trame-1", C(140, 90, 380, { h: 253 }), C(-165, 640, 330, { h: 220 }), {}, "Image"),
           T("Le jardin en dessin, par un membre de l'atelier de gravure.", "t5", C(140, 356, 380, { fs: 14 }), C(-165, 870, 330, { fs: 14 }), { ital: "italic", color: col("c2", 70) }, "Légende"),
           B("Lire l'article", "actualites.html", C(-520, 580, 190, { h: 50 }), C(-165, 960, 190, { h: 50 }), { color: col("c1"), bg: col("c2"), gras: "600", font: MO, maj: "uppercase" }, "Bouton"),
-          L({ pts: [[50, 0], [50, 100]], couleur: col("c2"), ep: 1 }, C(110, 90, 10, { h: 560 }), C(-200, 0, 4, { h: 4 }), "Filet vertical"),
+          L({ pts: [[50, 0], [50, 100]], couleur: col("c2"), ep: 1 }, C(110, 90, 10, { h: 560 }), C(-205, 0, 8, { h: 8 }), "Filet vertical"),
           T("Brève · La bibliothèque de rue a fêté son millième livre prêté. Merci à toutes les lectrices et tous les lecteurs.", "t5", C(140, 420, 380, { fs: 16 }), C(-165, 1040, 330, { fs: 15 }), {}, "Brève"),
         ] },
         { alias: "Articles", h: 720, hm: 1420, c: { bg: col("c1") }, objets: [

@@ -68,6 +68,7 @@ function cssTheme(t) {                // la traduction du thème : des variables
     if (+s.fst > 0) moyen.push(`${p}s:${+s.fst}px`);
     petit.push(`${p}s:${+s.fsm || +s.fs || 16}px`);
   });
+  grand.push(...Teintes.vars(t));      // les couleurs et les polices du site lui-même (teintes.js)
   return `:root{${grand.join(";")}}` + (moyen.length ? `@media ${TAB_ICI}{:root{${moyen.join(";")}}}` : "") + (petit.length ? `@media (max-width:760px){:root{${petit.join(";")}}}` : "");
 }
 function poseTheme() {                // le thème arrive dans la page ouverte (sur le site, c'est mep.py qui pose la même feuille)
@@ -188,7 +189,7 @@ function fenetreTheme(ouvert) {
     <div class="theme-couleurs">${couleurs.map(c => `<div class="tc" data-id="${c.id}"><input type="color" value="${c.v.slice(0, 7)}" title="Changer cette couleur partout où elle sert"><input type="text" value="${esc(c.nom || "")}" placeholder="Nom" title="Le nom de la couleur"><button data-sansc title="Retirer cette couleur du thème : ce qui s'en sert garde sa couleur">✕</button></div>`).join("")}</div>
     <div class="outils"><button data-plusc>＋ Couleur</button></div>
     <p class="petit">Dans le volet de droite, elles viennent en tête des pastilles de chaque couleur, cerclées de blanc.</p>
-    ${htmlFondTheme()}
+    ${htmlFondTheme()}${Teintes.html()}
     <h3>Styles de texte</h3>
     <div class="theme-textes">${textes.map(s => `<details class="ts" data-id="${s.id}"${ouvert === s.id ? " open" : ""}><summary><span class="apercu" style="font-family:${esc(sainePolice(s.font))};font-weight:${esc(s.gras)};font-style:${esc(s.ital)};text-transform:${esc(s.maj)};letter-spacing:${+s.ls || 0}px;color:${esc(hexCouleur(s.color) || "#ffffff")}">${esc(s.nom || s.id)}</span><small>${+s.fs} px · ${+s.fst ? +s.fst + " px sur tablette · " : ""}${+s.fsm} px sur téléphone</small></summary>
       ${ligne("Nom", `<input type="text" data-s="nom" value="${esc(s.nom || "")}">`)}
@@ -219,6 +220,7 @@ function fenetreTheme(ouvert) {
     $("[data-sansc]", r).onclick = () => { retire("couleurs", id); refait(); };
   });
   brancheFondTheme(dlg);              // le fond de toutes les pages (portee.js)
+  dlg.querySelectorAll("[data-teintes]").forEach(b => b.onclick = () => { fermeDlg(); peint(); Teintes.ouvre(); });
   $("[data-plusc]", dlg).onclick = () => { changeTheme(th => { th.couleurs.push({ id: idNeuf(th, "c"), nom: "Couleur " + (th.couleurs.filter(x => !x.retire).length + 1), v: "#9781ff" }); }); refait(); };
   dlg.querySelectorAll(".ts").forEach(d => {
     const id = d.dataset.id;
