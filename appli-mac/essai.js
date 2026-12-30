@@ -1556,8 +1556,9 @@ range();
   choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
   try {
     win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
-    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
-    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80); calqueAJour();      // le cadre se redessine d'habitude à l'image suivante, qui tarde parfois de plus de deux secondes sur le Mac de GitHub : ici tout de suite, comme dans les autres sections
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"); verifie(p71, "la section ajoutée a sa poignée du bas (" + sel + ")");
+    const r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
     va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
     verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
     va71("mouseup", -120, window); await dort71(200);
