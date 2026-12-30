@@ -92,7 +92,9 @@ function etendCurseur(i, v) {          // i : le curseur ; v : la valeur du rég
   const [a, b] = i.dataset.etend.split(",").map(Number), plus = x => { const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.ceil(x * 1.5 / p) * p; };
   i.max = v >= b ? plus(v) : b; if (a < 0) i.min = v <= a ? -plus(-v) : a;
 }
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+/* o.suit : [un autre réglage, sa valeur de départ, un facteur] : laissée vide, la case vaut ce que vaut ce réglage-là, le montre, et le suit (suivent) */
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.suit ? ` data-suit="${o.suit[0]}" data-suitd="${o.suit[1]}"${o.suit[2] ? ` data-suitk="${o.suit[2]}"` : ""}` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const numTab = (label, k, ici, o) => num(label + ", tablette", k, Object.assign({ suit: ici, aide: "Vide : comme sur ordinateur" }, o));      // un réglage à part pour la tablette ; ici : [celui de l'ordinateur, sa valeur de départ]
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
@@ -393,7 +395,7 @@ function peint() {
     ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
     ${retour("ombt", "Ombre des lettres")}${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}${retour("contour", "Contour")}
-    ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${num("Entre colonnes", "c.colg", { u: "px" })}
+    ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${numTab("Colonnes", "c.colst", ["c.cols", 1], { min: 1, max: 6 })}${num("Colonnes, téléphone", "c.colsm", { min: 1, max: 6, suit: ["c.cols", 1], aide: "Vide : comme sur ordinateur" })}${num("Entre colonnes", "c.colg", { u: "px" })}
     ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
   const sepa = (a && a.type === "separateur") || G === "sepsite";      // un séparateur : son fond remplit sa forme
   const propre = svRegle() ? (it.c || {})[svCle()] || {} : c, degMontre = !!(propre.deg && propre.deg.c1);      // un dégradé remplace la couleur : sa case ne se montre pas (au survol, une couleur peut encore venir à la place du dégradé de tous les jours)
@@ -469,8 +471,15 @@ function departCase(i) {              // i : une case à chiffre du volet, ou so
   if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
   return parseFloat(c && c.placeholder) || 0;
 }
+function suivent() {                  // les cases qui suivent un autre réglage tant qu'elles sont vides (celles de tablette suivent l'ordinateur) montrent sa valeur
+  panneau.querySelectorAll("[data-suit]").forEach(i => {
+    const v = lire(i.dataset.suit), c = panneau.querySelector(`input[type=number][data-k="${i.dataset.suit}"]`), d = c && c.dataset.or ? c.dataset.or : i.dataset.suitd;      // sans réglage : ce que le gabarit dessine (origine.js), sinon la valeur de départ de l'élément
+    i.placeholder = +((v == null || v === "" ? +d : +v) * (+i.dataset.suitk || 1)).toFixed(1);
+  });
+}
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
   poseOrigines();                      // d'abord ce que le gabarit dessine : les cases vides le montrent (origine.js)
+  suivent();
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
     let v = lire(i.dataset.k);
@@ -514,7 +523,7 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") { const x = i.value === "" && j.type === "range" ? departCase(j) : i.value; if (j.type === "range") etendCurseur(j, +x); j.value = x; } }); if (ENS.test(k)) champs(); };
+    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") { const x = i.value === "" && j.type === "range" ? departCase(j) : i.value; if (j.type === "range") etendCurseur(j, +x); j.value = x; } }); if (ENS.test(k) || panneau.querySelector(`[data-suit="${k}"]`)) champs(); };
     i.onchange = () => { if (sel !== pour) return; pose(); if (ENS.test(k)) Groupes.pose(); else if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re || k === "ens.nom") peint(); else if (GEO.test(k) || ENS.test(k) || adopte) champs();
       if (i.type === "range" && i.isConnected) { const x = +i.value; etendCurseur(i, x); i.value = x; }      // lâché au bout : la prochaine prise ira plus loin
       adopte = false; if (i.dataset.n && i.type === "number" && i.value === "") { const v = lire(k); if (v != null) i.value = v; } };      // une case vidée qui est revenue à la valeur du gabarit la montre

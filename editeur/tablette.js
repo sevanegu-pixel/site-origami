@@ -128,16 +128,21 @@ function oublieTablettes() {          // à la fin d'une modification : un objet
     if (pareil) { delete it.t; delete tabNes[s]; }
   }
 }
-const reglesTablette = () => Object.keys(P.el).filter(s => P.el[s].t && trouve(s));
+const REGLES_TAB = { colst: "colonnes", vist: "images visibles", ctt: "taille", gapt: "écart" };      // ce qui se règle à part sur tablette sans être une place : dans le contenu d'un ajout (elements.js), ou l'allure d'un texte (c.colst). Vide : comme sur ordinateur
+const reglesA = s => { const d = (ajoutDe(s) || {}).data || {}, c = (P.el[s] || {}).c || {}; return Object.keys(REGLES_TAB).filter(k => d[k] != null || (k === "colst" && c[k] != null)); };
+const reglesTablette = () => Object.keys(P.el).filter(s => (P.el[s].t || reglesA(s).length) && trouve(s));
 function versAuto(ss) {               // « Revenir à l'automatique »
-  finTexte(); ss.forEach(s => { if (P.el[s] && !verrou(s)) { delete P.el[s].t; delete tabNes[s]; } });
+  finTexte(); ss.forEach(s => {
+    const it = P.el[s]; if (!it || verrou(s)) return;
+    reglesA(s).forEach(k => [(ajoutDe(s) || {}).data, it.c].forEach(o => { if (o) delete o[k]; })); delete it.t; delete tabNes[s];
+  });
   rendu(); valide(); peint();
 }
 function voletTablette(ss) {          // en haut du volet, en vue « Tablette » : automatique, ou réglé à part
   if (appareil !== "t") return "";
-  const n = ss.filter(s => (P.el[s] || {}).t).length, z = ss.length ? zoomSel(ss[0]) : 1, tous = ss.length ? 0 : reglesTablette().length;
-  const mot = ss.length ? n ? `<b>Réglé à part sur tablette.</b> Ce que tu changes sur ordinateur ne le bouge plus ici.` : `<b>Automatique.</b> ${ss.length > 1 ? "Ils suivent" : "Il suit"} l'ordinateur ; déplacer ou régler quelque chose ici lui donne sa place à lui, sur tablette seulement.`
+  const n = ss.filter(s => (P.el[s] || {}).t).length, sauf = Object.keys(REGLES_TAB).filter(k => ss.some(s => reglesA(s).includes(k))).map(k => REGLES_TAB[k]).join(", "), z = ss.length ? zoomSel(ss[0]) : 1, tous = ss.length ? 0 : reglesTablette().length;
+  const mot = ss.length ? n ? `<b>Réglé à part sur tablette.</b> Ce que tu changes sur ordinateur ne le bouge plus ici.` : sauf ? `<b>Automatique, sauf : ${sauf}.</b> Le reste suit l'ordinateur.` : `<b>Automatique.</b> ${ss.length > 1 ? "Ils suivent" : "Il suit"} l'ordinateur ; déplacer ou régler quelque chose ici lui donne sa place à lui, sur tablette seulement.`
     : tous ? `<b>${tous} objet${tous > 1 ? "s" : ""} réglé${tous > 1 ? "s" : ""} à part sur tablette.</b> Le reste suit l'ordinateur tout seul.` : "<b>Tout est automatique.</b> La page se range seule d'après l'ordinateur ; un objet déplacé ici garde sa place à lui, sur tablette seulement.";
-  return `<div class="tab-etat${n || tous ? " a-part" : ""}"><p>${mot}${z < 0.995 ? ` Ici, ${ss.length > 1 ? "ils sont montrés" : "il est montré"} à ${Math.round(z * 100)} % pour que sa section tienne dans l'écran.` : ""}</p>${n ? bouton("tabAuto", "Revenir à l'automatique") : tous ? bouton("tabToutAuto", "Tout remettre en automatique") : ""}</div>`;
+  return `<div class="tab-etat${n || sauf || tous ? " a-part" : ""}"><p>${mot}${z < 0.995 ? ` Ici, ${ss.length > 1 ? "ils sont montrés" : "il est montré"} à ${Math.round(z * 100)} % pour que sa section tienne dans l'écran.` : ""}</p>${n || sauf ? bouton("tabAuto", "Revenir à l'automatique") : tous ? bouton("tabToutAuto", "Tout remettre en automatique") : ""}</div>`;
 }
 if (window.atelierCommande) atelierCommande({ menu: "Présentation", apres: "ordinateur", titre: "Tablette", nom: "tablette", touche: "3" }, () => $('#appareil [data-v="t"]').click());
