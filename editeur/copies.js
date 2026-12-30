@@ -374,11 +374,11 @@ function refusRetrait(s) {            // une copie de l'en-tête ou du pied de p
 }
 function retireCopie(s) {             // elle s'en va, avec ses réglages, les objets posés dessus et les copies faites dedans. Reste à appeler rendu(), valide() et peint()
   const x = copieDe(s), n = trouve(s); if (!x) return false;
-  if (!n) { P.cop.splice(P.cop.indexOf(x), 1); Object.keys(P.el).forEach(k => { if (k.includes(s)) delete P.el[k]; }); return true; }
+  if (!n) { P.cop.splice(P.cop.indexOf(x), 1); [P.el, P.com || {}].forEach(o => Object.keys(o).forEach(k => { if (k.includes(s)) delete o[k]; })); return true; }
   const p = n.parentElement, dans = k => { const y = k && trouve(k); return !!y && n.contains(y); };
   P.aj.filter(a => !estAjout(a.dans) && dans(a.dans)).forEach(a => { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[cleAjout(a)]; }); nettoieBoites();
   Object.keys(P.el).forEach(k => { if (!estAjout(k) && dans(k)) delete P.el[k]; else chaqueGeo(P.el[k], g => { if (dans(g.ancre)) delete g.ancre; }); });
-  Object.keys(P.ord).forEach(k => { if (dans(k)) delete P.ord[k]; });
+  Object.keys(P.ord).forEach(k => { if (dans(k)) delete P.ord[k]; }); Object.keys(P.com || {}).forEach(k => { if (dans(k)) delete P.com[k]; });
   sels = sels.filter(k => !dans(k)); if (!sels.includes(sel)) sel = sels[sels.length - 1] || null;
   gardeReperes(() => { P.cop = P.cop.filter(y => !dans(cleCopie(y))); n.remove(); }, x.partout);
   noteOrdre(p); return true;

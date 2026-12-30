@@ -113,7 +113,8 @@ function menuSorti() {                // ce que les pages fabriquées doivent sa
   return m;
 }
 function sortie(k, e) {               // ce qu'une entrée donne aux pages fabriquées : ses réglages traduits et, pour l'entrée du site, le plan des menus
-  const out = compile(e.el || {}, e.aj || [], e.ord, e.sec, e.cop);
+  const out = porteeUnique(k) ? compile(e.el || {}, e.aj || [], e.ord, e.sec, e.cop) : sortieCommune(k, e);      // l'entrée commune laisse à part ce qu'une page peut avoir à elle (portee.js)
+  if (porteeUnique(k) && (e.el || {}).body) out.propres = porteeRubs(e.el.body);      // les rubriques de « Toute la page » que cette page ne suit pas
   if (k === clePartout()) { const m = menuSorti(); if (m) out.menu = m; }
   else if (e.out && e.out.menu && k.slice(-2) === "/*") out.menu = e.out.menu;      // l'entrée du site d'une autre version que celle ouverte : son plan ne se recalcule pas d'ici
   return out;

@@ -287,13 +287,13 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
     if (k === CLE_SITE) { store.pages[k] = e; return; }      // les réglages du site ne se traduisent pas
     if (e.page && e.page.theme && Array.isArray(e.page.theme.couleurs) && Array.isArray(e.page.theme.textes)) e.page.theme.css = cssTheme(e.page.theme);
     const menu = (vieux[k].out || {}).menu;
-    e.out = compile(e.el || {}, e.aj || [], e.ord, e.sec, e.cop);      // traduit par l'appli d'aujourd'hui, comme tout ce qu'elle enregistre
-    if (menu) e.out.menu = menu;      // le plan des menus d'alors (celui de la version ouverte est refait juste après, d'après les pages d'aujourd'hui)
+    e.out = menu ? { menu } : {};      // le plan des menus d'alors (celui de la version ouverte est refait d'après les pages d'aujourd'hui)
     store.pages[k] = e;
   });
-  cles.forEach(marque);
+  /* Traduit par l'appli d'aujourd'hui, comme tout ce qu'elle enregistre, une fois toutes les entrées en place : celle qui est commune à une
+     version laisse à part ce que ses pages ont à elles (sortieCommune, portee.js). */
+  new Set(cles.concat(cles.map(k => k.slice(0, k.indexOf("/")) + "/*"), clePartout())).forEach(k => { const e = store.pages[k]; if (e && k !== CLE_SITE) e.out = sortie(k, e); marque(k); });
   if (cles.includes(CLE_SITE)) suisMail(mail);
-  if (store.pages[clePartout()]) { const e = store.pages[clePartout()]; e.out = sortie(clePartout(), e); marque(clePartout()); }
   if (!pagesVersion().includes(page)) page = "index.html";
   listes(); ouvre();
   dit(`Version ${de} reprise : ${quoi}. ${sales.size ? "« Enregistrer » la garde." : "C'est aussi ce qui est déjà enregistré : il n'y a rien à enregistrer."} Pour revenir en arrière : bouton 🕘, « Annuler la reprise ».`, 12000);

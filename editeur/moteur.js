@@ -693,6 +693,15 @@ function declFond(c) {
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
+/* Ce qui a la couleur de la page dans les versions du site (var(--mep-fp,…) et var(--mep-fo,…) dans leurs feuilles : voir porteeZones, portee.js). Sous une
+   couleur pleine, il la prend. Sous un dégradé, une image, une texture ou une couleur transparente, il s'efface pour les laisser voir ; ce qui passe
+   par-dessus la page (fo) reste plein : la première couleur du dégradé, ou celle qui est derrière l'image. */
+function declZones(c) {
+  const deg = !!(c.deg && c.deg.c1 && c.deg.c2), opaque = v => { v = String(v || ""); const m = /^color-mix\(in srgb,(var\([^()]*\)) /.exec(v); return m ? m[1] : /^#[0-9a-f]{8}$/i.test(v) ? v.slice(0, 7) : v; }, o = opaque(deg ? c.deg.c1 : c.bg);
+  const nu = deg || c.bgi || listeTextures(c).length || o !== c.bg;
+  return aFond(c) ? `:root{--mep-fp:${nu ? "transparent" : c.bg}${/^(#[0-9a-f]{6}|var\(--mep-c\d+,#[0-9a-f]{6}\))$/i.test(o) ? `;--mep-fo:${o}` : ""}}` : "";
+}
+const aFond = c => !!(c && ((c.bg && !/^#[0-9a-f]{6}00$/i.test(c.bg)) || c.bgi || (c.deg && c.deg.c1 && c.deg.c2) || listeTextures(c).length));
 /* ---------- la chaîne des retouches de tout l'objet (c.fx, rubrique « Effets ») ----------
    c.fx = [{ t, f, … }], dans l'ordre où elles s'appliquent : chacune retouche ce que donnent celles d'avant (un flou, puis un grain net par-dessus).
    Toute la chaîne devient UN filtre SVG écrit dans la page même (<mep-x>, à la fin de <body> : WebKit n'accepte pas un filtre en adresse data:),
@@ -1180,7 +1189,7 @@ function plansBas(el, aj) {
   }
   return R;
 }
-function compile(el, aj, ord, sec, cop) {
+function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que ces éléments-là (portee.js) ; les autres restent connus, pour ce qui dépend d'eux
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
@@ -1202,6 +1211,7 @@ function compile(el, aj, ord, sec, cop) {
   const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
   const filtres = {};
   for (const s in el) {
+    if (garde && !garde(s)) continue;
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
@@ -1262,6 +1272,7 @@ function compile(el, aj, ord, sec, cop) {
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
+    if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
       commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");
@@ -1319,8 +1330,8 @@ function compile(el, aj, ord, sec, cop) {
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
   out.css = (out.fixes ? CSS_FIXE : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
-  const nat = natures(el); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
-  const cadres = Object.keys(el).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
+  const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
+  const cadres = Object.keys(pris).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
   if (anim.length) out.anim = anim;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
