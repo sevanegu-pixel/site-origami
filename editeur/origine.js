@@ -112,7 +112,7 @@ function origineDe(s) {               // les valeurs de départ d'un élément d
   if (it && !vide(it)) {              // l'objet a déjà des réglages : la page est lue un instant sans eux
     const css = st.textContent;
     P.el[s] = { d: {}, m: {}, c: {} };      // à la même place dans la liste : « Annuler » n'y voit aucun changement
-    try { st.textContent = site.css + compile(P.el, P.aj, P.ord, P.sec).css; o = litOrigine(e); } catch (x) { o = null; } finally { P.el[s] = it; st.textContent = css; }
+    try { st.textContent = site.css + compile(P.el, P.aj, P.ord, P.sec, P.cop).css; o = litOrigine(e); } catch (x) { o = null; } finally { P.el[s] = it; st.textContent = css; }
   } else o = litOrigine(e);
   if (o && o.enCours) return o;       // une animation d'entrée joue encore : rien n'est retenu, la page sera relue
   return origines[cle] = o;
