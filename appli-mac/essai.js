@@ -2199,7 +2199,8 @@ range();
 // en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
 {
   choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
-  const ids98 = Object.keys(MODELES).filter(k => /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
+  const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
+  const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
   try {
     window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
     verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
