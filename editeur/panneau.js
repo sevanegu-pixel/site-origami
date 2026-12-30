@@ -72,6 +72,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
       return;
     }
     for (let i = pile.length - 1; i >= 0; i--) if (!plein(pile[i][0][pile[i][1]])) delete pile[i][0][pile[i][1]];      // un groupe vidé disparaît
+    if (p[0] === "c" && (p[1] === "des" || p[2] === "des")) Dessins.note(s);      // un dessin du site : ses pièces sont notées avec ses réglages (dessins.js)
     if (p[0] === "c" && p[1] === "svx") lieSvx(s);      // ce qu'il devient au survol d'un autre objet : attaché à cet objet (survol.js)
     if (p[0] === "b" && k === "type" && v === "libre" && !(o.pts && o.pts.length)) o.pts = [[0, 0], [0.3, 30], [0.65, 8], [1, 40]];
   });
@@ -277,7 +278,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
+  queueMicrotask(() => { Polices.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus();
   if (!doc) { panneau.innerHTML = ""; return; }
@@ -346,6 +347,7 @@ function peint() {
   else if (G === "sepsite") h += groupeSepSite(e, ou);
   if (un && !a) h += groupeCadreSite(e) + groupeFormulaire(e);      // une vidéo intégrée, un formulaire du site (elements-site.js)
   h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
+  if (G === "dessin") h += Dessins.volet();      // un dessin du site : ses couleurs, ses traits, ses pièces (dessins.js)
   if (G === "image") h += groupe("image", "Image", `<div class="outils">${bouton("photo", "Changer l'image…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser l\'image dans son cadre, la zoomer, la rogner (ou double-clic sur l\'image)"') : ""}${atelierBoutons()}</div>
     ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
     ${champ("Description", a ? "a.alt" : "c.alt", e.getAttribute("alt") || "pour les personnes malvoyantes et Google")}
@@ -451,7 +453,7 @@ function peint() {
     <p class="petit">Pour Claude ou les curieux : n'importe quelle règle CSS, séparées par des points-virgules.</p><p class="petit repere" title="Le repère de cet objet dans la page">${esc(sel)}</p>`);
   h += `<datalist id="mep-pages">${pages.map(p => `<option value="${esc(p)}">`).join("")}${optionsLiensFen()}</datalist>` + caches + alerte;
   const E = a && ELEMENTS[a.type];
-  h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : nomContenu(un && !a ? e : null, h)));
+  h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : / data-g="w-dessin"/.test(h) ? ["✎", "Dessin"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : nomContenu(un && !a ? e : null, h)));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
   marqueSurvol(); branchePanneau(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
@@ -585,7 +587,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, Dessins.FAITS);
   brancheFen(pour); brancheSep(); brancheBoite();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

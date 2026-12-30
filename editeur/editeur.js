@@ -101,7 +101,9 @@ function rendu() {                    // repose toute la mise en page sur la pag
   mepOrdonne(doc, out.ordre, out.sections);      // les sections ajoutées et l'ordre des sections d'abord : les repères sont notés dans cet ordre-là
   { const f = $("#mep-css", doc), css = site.css + out.css; if (f.textContent !== css) f.textContent = css; }      // réécrite pour rien, la feuille ferait relire à WebKit les grandes photos de fond à chaque mouvement d'un curseur
   poseFiltres(doc, out.filtres);      // la chaîne des retouches : ses filtres SVG (textures.js)
-  doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son image, son lien d'origine
+  const redessines = new Set(Object.keys(out.dessins || {}).map(s => { const e = trouve(s); if (e) e.__mepSel = s; return e; }));
+  doc.querySelectorAll("*").forEach(e => {   // ce qui n'est plus réglé reprend son texte, son dessin, son image, son lien d'origine
+    if (e.__mepDes && !redessines.has(e)) mepDessin(e, null);
     if (e.__mepOrig !== undefined && e !== enTexte && !(e.__mepSel in out.textes)) { e.innerHTML = e.__mepOrig; delete e.__mepOrig; }
     if (e.__mepAttrs) { const v = out.attrs[e.__mepSel] || {}; for (const a in e.__mepAttrs) if (!(a in v)) { e.__mepAttrs[a] == null ? e.removeAttribute(a) : e.setAttribute(a, e.__mepAttrs[a]); delete e.__mepAttrs[a]; } }
   });
@@ -113,6 +115,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   if (survolMontre) survolAJour();     // l'objet dont on montre le survol (survol.js)
   marqueVus();                         // un objet choisi qui n'apparaît qu'au survol d'un autre (survol.js)
   fenAJour();                          // la fenêtre surgissante qu'on compose reste ouverte dans la page (fenetres.js)
+  Dessins.rafraichit();                // la copie d'un dessin du site, dans le volet (dessins.js)
   figeEditeur();                       // les animations du gabarit coupées (elements-site.js)
 }
 let loupes = [];
@@ -129,6 +132,7 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
+  if (Dessins.menage()) rendu();      // les pièces d'un dessin du site ne restent notées que si un réglage s'en sert (dessins.js)
   noteNatures(); oublieTablettes();   // ce que l'automatique des tablettes doit savoir (tablette.js)
   const j = JSON.stringify(P);
   if (j === dernier) return;
@@ -293,6 +297,7 @@ function nomDe(el) {
   if (el.tagName === "MEP-S" && el.parentElement && el.parentElement.tagName === "MEP-F") return "Fenêtre surgissante";
   if (estSepSite(el)) return estGroupeSep(el) ? "Séparateur" : "Couche de séparateur";
   if (el !== doc.body && el.tagName !== "IMG" && el.tagName !== "VIDEO" && estFond(el)) return "Fond";
+  if (Dessins.estDessin(el)) return Dessins.nom(el);
   let n = NOMS[el.tagName] || el.tagName.toLowerCase();
   if (el.tagName === "A" && /btn|bouton|button|cta/i.test(el.className)) n = "Bouton";
   if ((el.tagName === "IMG" || el.tagName === "VIDEO") && mediaDeFond(el)) n += " de fond";
@@ -433,14 +438,16 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
   const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
   const LS = liensSurvol();      // en mode Survol : la place normale, la flèche vers la place survolée, les traits vers ce qui apparaît (survol.js)
+  const DS = Dessins.cadres();      // la pièce choisie d'un dessin du site (dessins.js)
   const vise = boiteVisee && trouve(boiteVisee), pv = vise ? repere(vise) : null;      // la boîte où va entrer ce qu'on glisse (boites.js)
-  const sig = JSON.stringify([pv, LS, ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu()]);
+  const sig = JSON.stringify([pv, LS, ps, p, autres, sel, cote, appareil, zoom, !!enTexte, a && a.type === "ligne" ? [a.data.pts, a.data.ep, futur && [futur.x, futur.y]] : 0, bd ? bd.pts : 0, guides, cadreSel, bulle, defile, sel && verrou(sel), signeLigneP(), signeFxAu(), DS]);
   if (sig === signature) return;
   signature = sig; calque.textContent = "";
   if (ps && !ps.rien) boite(ps, "survol", nomDe(survol), margeCadre(ps, survol.tagName === "MEP-A" && ajoutDe(selecteur(survol))));
   autres.forEach(q => { if (!q.rien) boite(q, "autre"); });
   if (pv && !pv.rien) boite(pv, "vise", nomBoite(boiteVisee));
   peintLiensSurvol(LS);
+  DS.forEach(q => { const i = document.createElement("i"); i.className = q[4]; i.style.cssText = `left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;height:${q[3]}px`; calque.appendChild(i); });
   if (outil === "pousser") peintLigneP();      // la coupure, et l'espace qu'elle ouvre (pousser.js)
   if (p && !p.rien && !enTexte) peintFxAu();      // la flèche des retouches, quand la rubrique « Effets » est ouverte (textures.js)
   peintGuides();
@@ -1050,6 +1057,7 @@ function brancheCadre() {
   doc.addEventListener("dblclick", e => { if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return; e.preventDefault(); if (outil !== "libre") return; const t = cible(e); if (verrou(selecteur(t)) || retireSous(e)) return;
     const vise = e.target.nodeType === 1 ? e.target : e.target.parentElement; choisit(t, false, true);
     if (!vise.closest("[data-e]")) { const q = viseImage(t, vise); if (q ? recadre(sel, q.i, q.vue) : recadrable(sel) && recadre(sel)) return; }      // une image : on la recadre (recadrer.js)
+    if (Dessins.vise(t, vise)) return;      // un dessin du site : la pièce sous la souris (dessins.js)
     texte(t, vise); }, true);
   doc.addEventListener("contextmenu", e => {
     if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return;
@@ -1110,6 +1118,7 @@ function touche(e) {
   if (e.key === "Escape") {
     fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
     const el = sel && trouve(sel);
+    if (Dessins.sort()) return;      // une pièce d'un dessin : tout le dessin
     if (!el && fenId) { fermeFen(); return; }      // rien de choisi, une fenêtre surgissante ouverte : on revient à la page
     if (el && enBoite(el)) { choisit(el.parentElement, false, true); return; }      // dans une boîte : sa boîte
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
@@ -1227,6 +1236,7 @@ function collerStyle() {
   sels.forEach(s => {
     const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
     ["html", "src", "href", "alt", "bulle", "cible"].forEach(k => delete c[k]);
+    Dessins.style(c, it.c, s);        // un dessin du site : ses couleurs et ses traits passent à un autre dessin, pas ses pièces (dessins.js)
     Object.assign(it.c, c);
     const ici = geoDe(s, true); ["fs", "lh", "rot", "pad", "forme", "tr", "bords"].forEach(k => { if (g[k] != null) ici[k] = copie({ v: g[k] }).v; });
   });
@@ -1431,6 +1441,7 @@ function menuObjet(x, y, dessous) {
     if (n === 1 && e !== doc.body) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
       if (recadrable(sel)) L.push({ l: "Recadrer", k: "double-clic", f: () => recadre(sel) });
+      L.push(...Dessins.menu());        // un dessin du site (dessins.js)
       L.push(...atelierOuvre.menu());
       if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
       else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });

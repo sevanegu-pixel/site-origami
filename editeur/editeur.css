@@ -489,6 +489,21 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 #panneau .sv-bandeau.sv-autre{border-color:#5be7c4}      /* mode Survol : un objet que le survol de l'épinglé change */
 .sv-bandeau .sv-aide{display:block;margin-top:4px;opacity:.8}
 
+/* les dessins du site : la copie du volet, où chaque pièce se choisit d'un clic (dessins.js) */
+.ds-apercu{height:150px;border-radius:9px;padding:12px;margin:0 0 8px;display:flex;border:1px solid var(--trait);overflow:hidden}
+.ds-apercu>svg{display:block;flex:1;min-width:0;width:100%;height:100%}
+.ds-apercu [data-i]{cursor:pointer;pointer-events:all}
+.ds-apercu [data-i]:hover{filter:brightness(1.25) drop-shadow(0 0 1px #fff)}
+.ds-apercu.une [data-i]:not(.on){opacity:.18!important}
+.outils .long{grid-column:1/-1}
+.ds-ou{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.ds-ou b{flex:1;font-weight:600}
+.ds-ou small{color:var(--doux)}
+.ds-ou button:first-child,.ds-ou button:last-child{width:28px;padding:0}
+.ds-teintes button.vide{background:linear-gradient(135deg,#0000 46%,#ff5d73 47% 53%,#0000 54%)!important}
+.ds-piece{position:absolute;border:1px solid var(--lav);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0006}
+.ds-piece.vue{border-style:dashed;opacity:.8}
+
 /* le correcteur d'orthographe (correcteur.js) : la bulle des corrections, posée sous le mot souligné, et sa rubrique dans « Options » */
 #mep-corr{position:fixed;z-index:9000;width:max-content;max-width:330px;background:#1b1826;border:1px solid var(--trait);border-left:3px solid #3d8bff;border-radius:8px;padding:9px 11px 10px;box-shadow:0 10px 30px #000a;user-select:none;-webkit-user-select:none}
 #mep-corr.mep-ortho{border-left-color:#ff4d5e}
