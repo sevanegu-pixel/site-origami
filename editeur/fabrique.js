@@ -26,7 +26,7 @@
     return r;
   }
 
-  /* les pages du vrai site : { fichiers: { nom: texte }, polices: [« barlow/police.css », « pages/….css »], autres: [les autres fichiers de la version] } */
+  /* les pages du vrai site : { fichiers: { nom: texte }, polices: [« barlow/police.css », « pages/….css »], composants: [« glitch », …], autres: [les autres fichiers de la version] } */
   async function refait(ici) {
     finTexte(); if (doc) range();
     await avantSortie();
@@ -49,6 +49,10 @@
     dit("Le site se prépare, depuis les fichiers de cet ordinateur…", 60000);
     const r = await refait(true), s = await demande("sortie.passage");
     for (const n in r.fichiers) await demande("sortie.ecrit", s.id, n, r.fichiers[n]);
+    for (const id of r.composants || []) for (const f of [...((COMPOSANTS[id] || {}).f || []), "LICENCE"]) {      // les composants libres des pages, depuis le logiciel
+      const t = await D.texte(`editeur/composants/${id}/${f}`);
+      if (t != null) await demande("sortie.ecrit", s.id, `composants/${id}/${f}`, t);
+    }
     const u = await demande("sortie.montre", s.id, version, r.fichiers[page] && page !== "index.html" ? page : "");
     dit(sales.size ? "Ouvert dans le navigateur, depuis cet ordinateur, avec tes changements pas encore enregistrés" : "Ouvert dans le navigateur, depuis les fichiers de cet ordinateur", 7000);
     return u;
@@ -61,6 +65,7 @@
     const r = await refait(false), a = [];      // a : ce qui se copie tel quel, [vers, de]
     r.autres.forEach(n => a.push([n, version + "/" + n]));
     for (const d of MEDIAS) (await fichiersDe(d)).forEach(n => a.push([d + "/" + n, d + "/" + n]));
+    (r.composants || []).forEach(id => a.push(["composants/" + id, "editeur/composants/" + id]));      // le dossier entier d'un composant libre : ses fichiers et sa licence
     for (const p of r.polices) {
       const dossier = p.replace(/\/[^/]*$/, "");
       if (dossier !== "pages") { a.push(["polices/" + dossier, "polices/" + dossier]); continue; }      // le dossier entier d'une police : ses fichiers et sa licence

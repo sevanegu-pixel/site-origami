@@ -1,0 +1,42 @@
+{
+ "id": "journal",
+ "ordre": 4,
+ "special": false,
+ "nom": "Carnet commun",
+ "idee": "Une une de journal : titres serrés, filets, deux encres d'imprimerie, des actualités en colonnes et un agenda clair.",
+ "pour": "Association, collectif, revue",
+ "couleurs": [
+  "#fbf7ef",
+  "#1b1a17",
+  "#d6402b",
+  "#1d4e89",
+  "#e8b23a"
+ ],
+ "polices": [
+  "Playfair Display",
+  "Source Serif 4",
+  "IBM Plex Mono"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Une à la manière d'un journal : grand titre, chapô, trois articles en colonnes, un appel à bénévoles."
+  },
+  {
+   "f": "actualites.html",
+   "nom": "Actualités",
+   "idee": "Les articles en liste, avec rubrique, date, résumé et image en trame."
+  },
+  {
+   "f": "agenda.html",
+   "nom": "Agenda",
+   "idee": "Les rendez-vous du mois dans un tableau lisible, et les rendez-vous réguliers."
+  },
+  {
+   "f": "nous-rejoindre.html",
+   "nom": "Nous rejoindre",
+   "idee": "Adhérer ou devenir bénévole : les manières d'aider, un formulaire d'inscription."
+  }
+ ]
+}

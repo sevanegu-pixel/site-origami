@@ -1,0 +1,41 @@
+{
+ "id": "festival",
+ "ordre": 2,
+ "special": false,
+ "nom": "Nuit électrique",
+ "idee": "Une affiche qui bouge : lettres immenses, néons, bandeau défilant, compte à rebours jusqu'à l'ouverture, programme jour par jour.",
+ "pour": "Festival, concert, événement",
+ "couleurs": [
+  "#09080d",
+  "#f5f3ff",
+  "#c6ff00",
+  "#1a0b2e",
+  "#ff2e88"
+ ],
+ "polices": [
+  "Anton",
+  "Space Grotesk"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Une affiche en lettres géantes, un bandeau qui défile, le compte à rebours, les têtes d'affiche."
+  },
+  {
+   "f": "programme.html",
+   "nom": "Programme",
+   "idee": "Le programme jour par jour en accordéon, avec horaires et scènes."
+  },
+  {
+   "f": "infos.html",
+   "nom": "Infos pratiques",
+   "idee": "Venir, dormir, manger : trois blocs, une foire aux questions, la carte."
+  },
+  {
+   "f": "billetterie.html",
+   "nom": "Billetterie",
+   "idee": "Les tarifs en trois cartes, une vraie mise en avant pour le pass, un formulaire d'inscription."
+  }
+ ]
+}
