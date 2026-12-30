@@ -5,7 +5,7 @@ function mepApplique(doc, out, sauf) {
   var win = doc.defaultView;
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
-  mepOrdonne(doc, out.ordre, out.sections);      // d'abord les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
+  mepOrdonne(doc, out.ordre, out.sections, out.copies);      // d'abord les copies, les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
   mepMenu(doc, out.menu, out.ici || mepIci(doc), sauf);      // puis les menus du gabarit, rangés d'après le plan du site
   for (s in out.textes || {}) {
     e = q(s);
@@ -13,6 +13,9 @@ function mepApplique(doc, out, sauf) {
     if (e.__mepOrig === undefined) e.__mepOrig = e.innerHTML;
     if (e.innerHTML !== out.textes[s]) e.innerHTML = out.textes[s];
   }
+  var tard = 0, dessine = function () { for (var k in out.dessins || {}) { var S = q(k); if (S) mepDessin(S, out.dessins[k]); else tard = 1; } };      // les dessins du site, redessinés ou remplacés
+  dessine();
+  if (tard && doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", dessine);      // un dessin que le script de la page n'a pas encore dessiné
   for (s in out.attrs || {}) {
     e = q(s);
     if (!e) continue;
@@ -69,6 +72,27 @@ function mepApplique(doc, out, sauf) {
     win.addEventListener("load", suit);
     if (win.ResizeObserver) new win.ResizeObserver(suit).observe(doc.body);
   }
+}
+/* Un dessin du site (un <svg> du gabarit) redessiné ou remplacé, voir editeur/dessins.js. x : { h : tout ce qu'il y a dans le <svg>, vb : son cadre }, ou
+   { p : [[le chemin d'une pièce, celle qui prend sa place]…], a : [les pièces en plus] } ; rien : le dessin du gabarit. Les pièces remplacées sont gardées de
+   côté et les autres ne sont pas refaites : les scripts de la page qui les font bouger les ont toujours en main. */
+function mepDessin(e, x) {
+  var d = e.__mepDes, sig = x ? JSON.stringify(x) : "", vb;
+  if (!d) { if (!x) return; d = e.__mepDes = { sig: "", vb: e.getAttribute("viewBox"), mis: [] }; }
+  if (d.sig === sig) return;
+  d.sig = sig;
+  d.mis.reverse().forEach(function (m) {
+    if (m.tout) { e.textContent = ""; m.tout.forEach(function (n) { e.appendChild(n); }); }
+    else if (m.vrai) m.mis.parentNode.replaceChild(m.vrai, m.mis); else m.mis.remove();
+  });
+  d.mis = []; vb = x && x.vb || d.vb;
+  if (vb == null) e.removeAttribute("viewBox"); else if (e.getAttribute("viewBox") !== vb) e.setAttribute("viewBox", vb);
+  if (!x) return;
+  if (x.h != null) { d.mis.push({ tout: [].slice.call(e.childNodes) }); e.innerHTML = x.h; return; }
+  var lit = function (h) { var t = e.cloneNode(false); t.innerHTML = h; return t.firstElementChild; };
+  (x.p || []).map(function (p) { var v = null; try { v = e.querySelector(":scope" + p[0]); } catch (err) {} return { vrai: v, mis: v && lit(p[1]) }; })
+    .forEach(function (m) { if (m.mis) { m.vrai.parentNode.replaceChild(m.mis, m.vrai); d.mis.push(m); } });
+  (x.a || []).forEach(function (h) { var n = lit(h); if (n) { e.appendChild(n); d.mis.push({ mis: n }); } });
 }
 function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas, ni son image tenue à l'écran (mepFixes)
   [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A" && x.tagName !== "MEP-B") x.remove(); });
@@ -216,13 +240,36 @@ function mepCroix(doc, boite, fen) {   // la croix qui ferme la fenêtre, dans l
   if (fen.x === 0) { if (b) b.remove(); return; }
   if (!b) { b = doc.createElement("button"); b.type = "button"; b.className = "mepf-x"; b.setAttribute("aria-label", "Fermer"); b.textContent = "\u00d7"; boite.appendChild(b); }
 }
+/* Les copies d'éléments du site faites dans l'éditeur (une date de l'agenda, une photo de galerie, une carte, une zone, une section) : mep.py les a
+   écrites dans le fichier, chacune à côté de ce qu'elle suit (data-mep-c="<id>"), et les scripts du gabarit les trouvent comme le reste.
+   copies : [{ id }]. L'éditeur, qui travaille sur une page déjà ouverte, les pose lui-même (__mepPose : poseCopies, dans copies.js). Note le
+   voisin de chacune : ce qui la précède (la toute première : l'élément du gabarit qui la suit). Rend les zones qui en contiennent. */
+function mepCopieDe(doc, id) { var r = null; doc.querySelectorAll("[data-mep-c]").forEach(function (n) { if (n.getAttribute("data-mep-c") === id) r = n; }); return r; }
+function mepVoisin(n) {
+  var l = mepEnfants(n.parentNode), i = l.indexOf(n), k = i + 1;
+  if (i > 0) { n.__mepDe = l[i - 1]; n.__mepAv = false; return; }
+  while (l[k] && l[k].hasAttribute("data-mep-c")) k++;
+  n.__mepDe = l[k] || null; n.__mepAv = !!l[k];
+}
+function mepCopies(doc, copies) {
+  if (doc.__mepPose) return doc.__mepPose(copies || []);
+  var zones = [];
+  (copies || []).forEach(function (x) {
+    var n = mepCopieDe(doc, x.id), z = n && n.parentNode; if (!n) return;
+    if (n.__mepDe === undefined) mepVoisin(n);
+    if (z.hasAttribute("data-mep-z") && z.__mepDe === undefined) z.__mepDe = z.previousElementSibling;      // une zone que le gabarit n'écrit plus, refaite par mep.py
+    if (zones.indexOf(z) < 0) zones.push(z);
+  });
+  return zones;
+}
 /* Change l'ordre d'éléments voisins (les sections d'une page, par exemple). ordre : { repère du parent : [dans l'ordre voulu, le rang
-   d'origine de chaque élément du gabarit, ou "s:<id>" pour une section ajoutée] }.
+   d'origine de chaque élément du gabarit, "s:<id>" pour une section ajoutée, "c:<id>" pour une copie] }. Une copie qui n'y est pas suit son
+   voisin (voir mepCopies).
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
    leur ordre et les sections ajoutées vont à la fin. Les sections communes vont tout en haut ou tout en bas. */
 function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
-  var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S"; });
+  var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S" && !c.hasAttribute("data-mep-c") && !c.hasAttribute("data-mep-z"); });
   enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
   return enf.sort(function (x, y) { return x.__mepRang - y.__mepRang; });
 }
@@ -234,29 +281,38 @@ function mepPlace(p, voulu) {          // met les enfants de p dans l'ordre voul
     enf.splice(enf.indexOf(c), 1); enf.splice(i, 0, c); i++;
   });
 }
-function mepOrdonne(doc, ordre, sections) {
+function mepOrdonne(doc, ordre, sections, copies) {
+  var zones = mepCopies(doc, copies);  // les copies d'abord : elles comptent dans les rangs que disent tous les autres repères
   mepSections(doc, sections);
   var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [], parents = {};
   (sections || []).forEach(function (x) { if (!x.fen) (parents[x.dans] = parents[x.dans] || []).push(x); });      // une fenêtre surgissante n'est pas dans le fil de la page
   Object.keys(ordre || {}).forEach(function (s) { parents[s] = parents[s] || []; });
   var range = function (p, liste, secs) {
     var origine = mepOrigine(p), noeud = {}, place = {}, vu = {};
-    mepEnfants(p).forEach(function (c) { if (c.tagName === "MEP-S") noeud[c.getAttribute("data-id")] = c; });
-    (secs || []).forEach(function (x) { if (x.place) place[x.id] = x.place; });
+    mepEnfants(p).forEach(function (c) { if (c.tagName === "MEP-S") noeud["s:" + c.getAttribute("data-id")] = c; else if (c.hasAttribute("data-mep-c")) noeud["c:" + c.getAttribute("data-mep-c")] = c; });
+    (secs || []).forEach(function (x) { if (x.place) place["s:" + x.id] = x.place; });
     var nums = (liste || []).filter(function (x) { return typeof x === "number"; });
     var bon = !!liste && nums.length === origine.length && nums.every(function (i) { if (!origine[i] || vu[i]) return false; vu[i] = 1; return true; });
     var milieu = [];
     if (bon) liste.forEach(function (x) {
-      var c = typeof x === "number" ? origine[x] : place[String(x).slice(2)] ? null : noeud[String(x).slice(2)];
+      var c = typeof x === "number" ? origine[x] : place[x] ? null : noeud[x];
       if (c && milieu.indexOf(c) < 0) milieu.push(c);
     }); else milieu = origine.slice();
+    var suit = function (n) {          // à côté de son voisin (rien : à la fin)
+      var k = n.__mepDe ? milieu.indexOf(n.__mepDe) : -1;
+      if (milieu.indexOf(n) < 0) milieu.splice(k < 0 ? milieu.length : n.__mepAv ? k : k + 1, 0, n);
+    };
+    mepEnfants(p).forEach(function (c) { if (c.hasAttribute("data-mep-c")) suit(c); });
+    mepEnfants(p).forEach(function (c) { if (c.hasAttribute("data-mep-z")) suit(c); });
     var haut = [], bas = [], reste = [];
     (secs || []).forEach(function (x) {
-      var n = noeud[x.id]; if (!n) return;
+      var n = noeud["s:" + x.id]; if (!n) return;
       if (x.place === "haut") haut.push(n); else if (x.place === "bas") bas.push(n); else if (milieu.indexOf(n) < 0) reste.push(n);
     });
     mepPlace(p, haut.concat(milieu, reste, bas));
+    p.__mepListe = !!liste || !!(secs && secs.length);
   };
+  zones.forEach(function (p) { if (!p.__mepListe) range(p, null, null); if (vus.indexOf(p) < 0) vus.push(p); });      // chaque copie à sa place avant de lire les repères, qui comptent avec elles (une zone qui a son ordre à elle est rangée juste après)
   Object.keys(parents).sort(function (x, y) { return x.split(">").length - y.split(">").length; }).forEach(function (s) {
     var p = null; try { p = doc.querySelector(s); } catch (err) {}
     if (!p) return;

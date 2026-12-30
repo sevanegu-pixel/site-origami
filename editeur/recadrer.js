@@ -160,7 +160,7 @@ function voisinRec(d) {               // l'image suivante ou précédente de la 
 function finRec(garde) {
   if (!rec) return;
   const r = rec; rec = null; r.hote.remove(); signature = "";
-  if (!garde) { P = JSON.parse(r.avant); P.ord = P.ord || {}; P.sec = P.sec || []; oublieOrigines(); }
+  if (!garde) { P = JSON.parse(r.avant); P.ord = P.ord || {}; P.sec = P.sec || []; P.cop = P.cop || []; oublieOrigines(); }
   rendu(); if (garde && r.bouge && accroche(r.s)) rendu();
   valide(); peint();
   const a = ajoutDe(r.s); if (garde && r.vue === "objet" && a && a.type === "film" && a.data.commandes !== false && zoomImage(itemDe(r.s).c)) dit("Zoomée, cette vidéo sort une partie de ses commandes du cadre : elles se coupent dans sa rubrique « Vidéo »", 9000);

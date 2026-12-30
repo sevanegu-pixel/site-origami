@@ -58,13 +58,13 @@ function poseMail() {                 // le gabarit écrit son adresse à lui da
 function suisMail(avant) {            // l'adresse du site n'est plus « avant » : tout ce qu'on a posé et qui la portait prend la nouvelle, dans toutes les pages, sans rien retirer à « Annuler »
   const neuf = mailSite(); if (!avant || !neuf || neuf === avant) return;
   const m = motifMail(avant), la = t => t.includes(avant), f = t => la(t) ? t.replace(m, (tout, a) => a + neuf) : t, refait = j => la(j) ? JSON.stringify(changeTextes(JSON.parse(j), f)) : j;
-  const parts = ["el", "aj", "sec", "ord", "page"];
+  const parts = ["el", "aj", "sec", "cop", "ord", "page"];
   Object.keys(store.pages).forEach(k => {
     const e = store.pages[k]; if (k === CLE_SITE || !la(JSON.stringify(parts.map(q => e[q])))) return;
     parts.forEach(q => { if (e[q]) changeTextes(e[q], f); });
     e.out = sortie(k, e); marque(k);
   });
-  changeTextes(P, f); pile = pile.map(refait); avenir = avenir.map(refait); dernier = refait(dernier); sels = sels.map(f); sel = sel && f(sel);
+  changeTextes(P, f); srcCopies.clear(); pile = pile.map(refait); avenir = avenir.map(refait); dernier = refait(dernier); sels = sels.map(f); sel = sel && f(sel);
 }
 function changeMail(v) {              // v : la nouvelle adresse (vide : celle du gabarit)
   finTexte(); if (doc) range();

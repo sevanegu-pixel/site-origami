@@ -112,7 +112,7 @@ function origineDe(s) {               // les valeurs de départ d'un élément d
   if (it && !vide(it)) {              // l'objet a déjà des réglages : la page est lue un instant sans eux
     const css = st.textContent;
     P.el[s] = { d: {}, m: {}, c: {} };      // à la même place dans la liste : « Annuler » n'y voit aucun changement
-    try { st.textContent = site.css + compile(P.el, P.aj, P.ord, P.sec).css; o = litOrigine(e); } catch (x) { o = null; } finally { P.el[s] = it; st.textContent = css; }
+    try { st.textContent = site.css + compile(P.el, P.aj, P.ord, P.sec, P.cop).css; o = litOrigine(e); } catch (x) { o = null; } finally { P.el[s] = it; st.textContent = css; }
   } else o = litOrigine(e);
   if (o && o.enCours) return o;       // une animation d'entrée joue encore : rien n'est retenu, la page sera relue
   return origines[cle] = o;
@@ -137,6 +137,7 @@ function surveilleOrigine() {         // après un choix, la page peut encore bo
 }
 function valeurOrigine(O, k) {        // la valeur de départ d'un réglage (« c.bd.e », « g.fs »…), ou rien
   const m = /^a\.coul\.x([0-9a-f]{6})$/.exec(k); if (m) return "#" + m[1];      // une couleur du dessin d'un symbole : son réglage porte son nom (symboles.js)
+  if (/^c\.des\./.test(k)) return Dessins.valeur(k);      // un dessin du site (dessins.js)
   if (!O) return undefined;
   const p = k.split(".");
   if (p[0] === "g") return p.length === 2 && (p[1] === "fs" || p[1] === "lh") ? O[p[1]] : undefined;

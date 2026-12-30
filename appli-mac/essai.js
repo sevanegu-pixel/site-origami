@@ -1829,6 +1829,35 @@ range();
   }
   verifie(JSON.stringify(P) === P80, "formes : tout annulé, la page est comme avant");
 }
+// 81. les dessins du site (la roue, une étoile) : ses couleurs, une pièce à part, le survol, un autre dessin à la place, une pièce redessinée à la souris, une de plus, défaire
+{
+  choisit(null); range(); const P81 = JSON.stringify(P), n81 = pile.length, y81 = win.scrollY, memo81 = ["mep-formes-edit", "mep-formes-dessin"].map(k => [k, localStorage.getItem(k)]);
+  const vrai81 = async (ok, quoi, dire) => { await attends(ok, quoi, 15000).catch(e => { throw new Error(e.message + (dire ? " (" + JSON.stringify(dire()) + ")" : "")); }); verifie(true, quoi); };
+  const S81 = [...doc.querySelectorAll("svg")].find(e => Dessins.estDessin(e) && !Dessins.estVif(e) && e.getBoundingClientRect().width > 40 && Dessins.rangsGeo(Dessins.lis(e)).length > 4), L81 = () => Dessins.elementsDe(trouve(sel)), css81 = (i, k) => win.getComputedStyle(L81()[i]).getPropertyValue(k), des81 = () => ((P.el[sel] || {}).c || {}).des || {};
+  const D81 = s => document.querySelector(".fe" + (s ? " " + s : "")), etat81 = () => FormesEdit.ici().etat(), fait81 = async k => { await attends(() => D81(`[data-fe="${k}"]`) && !D81(`[data-fe="${k}"]`).disabled, "le bouton " + k, 10000); D81(`[data-fe="${k}"]`).click(); }, regle81 = (k, v) => { const c = panneau.querySelector(`input[data-k="${k}"]:not([type="range"])`); c.value = v; ["input", "change"].forEach(t => c.dispatchEvent(new Event(t, { bubbles: true }))); };
+  const geste81 = async (l, pendant) => { const e = etat81(), r = D81(".fe-scene").getBoundingClientRect(); l = l.map(([x, y]) => [r.left + e.vue.x + x / 100 * e.T.l * e.vue.z, r.top + e.vue.y + y / 100 * e.T.h * e.vue.z]); const ev = (t, p, b) => D81(".fe-scene > svg").dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "mouse", isPrimary: true, button: 0, buttons: b, clientX: p[0], clientY: p[1] })); ev("pointermove", l[0], 0); ev("pointerdown", l[0], 1);
+    for (let i = 1; i < l.length; i++) { ev("pointermove", [(l[i - 1][0] + l[i][0]) / 2, (l[i - 1][1] + l[i][1]) / 2], 1); ev("pointermove", l[i], 1); } if (pendant) await pendant(); ev("pointerup", l[l.length - 1], 0); };
+  try {
+    verifie(!!S81, "la page a un dessin à plusieurs pièces"); choisit(S81); amene(S81, "center"); const N81 = L81().length, h81 = S81.innerHTML;
+    await vrai81(() => panneau.querySelectorAll("[data-ds] svg [data-i]").length === Dessins.rangsGeo(Dessins.nues(sel)).length, "« " + nomDe(S81) + " » : le volet en montre une copie, pièce par pièce", () => [panneau.querySelectorAll("[data-ds] [data-i]").length, N81]);
+    const T81 = Dessins.teintes(Dessins.nues(sel))[0], ou81 = Dessins.nues(sel).q.map((x, i) => x[1] === T81.v ? [i, "fill"] : x[2] === T81.v ? [i, "stroke"] : null).filter(Boolean); regle81("c.des.coul." + T81.k, "#ff0000");
+    await vrai81(() => ou81.length === 0 ? false : ou81.every(([i, k]) => css81(i, k) === "rgb(255, 0, 0)"), "une de ses couleurs, remplacée partout où elle sert (" + ou81.length + " pièces)", () => ou81.map(([i, k]) => css81(i, k)));
+    const i81 = Dessins.rangsGeo(Dessins.nues(sel))[3]; panneau.querySelector(`[data-ds] [data-i="${i81}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true })); await vrai81(() => Dessins.piece() === i81, "un clic sur une pièce de la copie la règle toute seule");
+    regle81(`c.des.p.${i81}.s`, "#00ff00"); regle81(`c.des.p.${i81}.e`, "8"); const px81 = () => { const m = L81()[i81].getCTM(); return parseFloat(css81(i81, "stroke-width")) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }; await vrai81(() => css81(i81, "stroke") === "rgb(0, 255, 0)" && Math.abs(px81() - 8) < 0.3, "son trait : la couleur et 8 pixels, quelle que soit la taille du dessin", () => [css81(i81, "stroke"), px81()]);
+    passeSurvol(true); regle81(`c.des.p.${i81}.s`, "#0000ff"); await vrai81(() => (((P.el[sel].c.sv || {}).des || {}).p || {})[i81] && css81(i81, "stroke") === "rgb(0, 0, 255)", "en mode Survol, la couleur qu'elle prend sous la souris", () => [P.el[sel].c.sv, css81(i81, "stroke")]); passeSurvol(false); await vrai81(() => css81(i81, "stroke") === "rgb(0, 255, 0)", "et sa couleur ordinaire ne change pas", () => css81(i81, "stroke"));
+    Dessins.choisitPiece(-1); const pas81 = pile.length; Dessins.depuisTexte('<svg viewBox="0 0 10 10"><g fill="#00f"><rect width="4" height="10"/><path fill="red" d="M5 0h5v10z"/></g><script>alert(1)</script></svg>', "Essai de dessin"); await vrai81(() => trouve(sel).getAttribute("viewBox") === "0 0 10 10" && css81(0, "fill") === "rgb(0, 0, 255)" && css81(1, "fill") === "rgb(255, 0, 0)" && !trouve(sel).querySelector("script") && nomDe(trouve(sel)) === "Essai de dessin", "un fichier SVG à la place, sans son script, avec son nom", () => trouve(sel).outerHTML.slice(0, 200));
+    recule(pile, avenir); await vrai81(() => pile.length === pas81 && L81().length === N81 && css81(i81, "stroke") === "rgb(0, 255, 0)", "« Annuler » rend le dessin du site avec ses réglages"); Dessins.FAITS.dessinZero(); await vrai81(() => !P.el[sel] && trouve(sel).innerHTML === h81, "« Tout comme à l'origine »");
+    Dessins.choisitPiece(i81); panneau.querySelector('[data-act="dessinPoints"]').click(); await attends(() => FormesEdit.ici() && etat81().pour === "piece" && etat81().T.p.length > 1, "la fenêtre, sur cette pièce"); await vrai81(() => trouve(sel).innerHTML === h81 && D81(".fe-image .fe-dessin [data-i].on"), "« Redessiner » ouvre la pièce dans la fenêtre des formes, sans rien changer à la page");
+    const p81 = etat81().T.p[0], v81 = L81()[i81], autre81 = L81()[i81 + 1]; await geste81([p81.slice(0, 2), [p81[0] - 14, p81[1] + 9]], () => vrai81(() => L81()[i81] !== v81 && L81()[i81].localName === "path" && Math.abs(etat81().T.p[0][0] - p81[0] + 14) < 2, "un point tiré : la pièce de la page suit pendant le geste", () => [L81()[i81].outerHTML.slice(0, 160), etat81().T.p[0]]));
+    verifie(L81()[i81 + 1] === autre81 && des81().pc && Object.keys(des81().pc).join() === String(i81), "les autres pièces restent celles du site"); await fait81("annule"); await vrai81(() => L81()[i81] === v81 && !P.el[sel], "« Annuler » remet la pièce du site");
+    await fait81("pieceNeuve"); await fait81("neuveTrait"); D81('[data-outil="crayon"]').click(); await geste81([[20, 20], [40, 60], [60, 30], [85, 75]]); await vrai81(() => L81().length === N81 + 1 && L81()[N81].localName === "path" && !/z/i.test(L81()[N81].getAttribute("d")) && css81(N81, "fill") === "none" && Dessins.changee(N81) === "neuve", "une pièce de plus, au crayon : un trait qui reste ouvert", () => L81().slice(N81).map(e => e.outerHTML.slice(0, 160)));
+    await fait81("origineP"); await vrai81(() => L81().length === N81 && trouve(sel).innerHTML === h81, "« Retirer cette pièce »");
+  } finally {
+    ATELIER_FENETRE.ferme("formes-edit"); if (enSurvol) passeSurvol(false); memo81.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+    choisit(null); while (pile.length > n81) recule(pile, avenir); choisit(null); win.scrollTo({ top: y81, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P81, "dessins du site : tout annulé, la page est comme avant");
+}
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
@@ -1842,7 +1871,8 @@ range();
     const liste78 = panneau.querySelector('select[data-k="c.bga"]'); liste78.value = "fixed"; liste78.dispatchEvent(new Event("change", { bubbles: true })); await dort78(100);
     choisit(trouve(T78)); ajoute("forme", { forme: "rect" }, 500, 700, { c: { bgi: im78, bga: "fixed" } }); const R78 = sel; choisit(null);
     const haut78 = trouve(S78).getBoundingClientRect().top + win.scrollY, tenue78 = s => { const r = trouve(s).querySelector(":scope>mep-b>i").getBoundingClientRect(); return Math.abs(r.left) < 1 && Math.abs(r.top) < 1 && Math.abs(r.width - doc.documentElement.clientWidth) < 1 && Math.abs(r.height - win.innerHeight) < 2; };
-    const suite78 = []; for (const v of [0, 130, 260, 900]) { win.scrollTo({ top: haut78 + v, behavior: "instant" }); await dort78(120); for (let i = 0; i < 40 && !tenue78(R78); i++) await dort78(50); suite78.push([Math.round(win.scrollY - haut78), tenue78(S78), tenue78(R78)]); }
+    const suite78 = []; for (const v of [0, 130, 260, 900]) { const y = win.scrollY, dit78 = new Promise(f => win.addEventListener("scroll", f, { once: true })); win.scrollTo({ top: haut78 + v, behavior: "instant" }); if (win.scrollY !== y) await Promise.race([dit78, dort78(15000)]);      // Safari n'annonce le défilement qu'avec l'image suivante : plus de deux secondes, parfois, sur le Mac de GitHub
+      await dort78(120); for (let i = 0; i < 40 && !tenue78(R78); i++) await dort78(50); suite78.push([Math.round(win.scrollY - haut78), tenue78(S78), tenue78(R78)]); }
     verifie(suite78.every(x => x[1]) && suite78[1][0] > suite78[0][0], "« Reste en place » : l'image tient à l'écran pendant que la page défile (" + JSON.stringify(suite78) + ")");
     verifie(suite78.every(x => x[2]), "« Reste en place » dans un rectangle déplacé (" + JSON.stringify(suite78) + " " + (b => b.className + " " + b.innerHTML + " " + JSON.stringify(b.firstChild.getBoundingClientRect()) + " " + [doc.documentElement.clientWidth, win.innerWidth, win.innerHeight])(trouve(R78).querySelector("mep-b")) + ")");
     choisit(trouve(S78)); const l78 = panneau.querySelector('select[data-k="c.bga"]'); l78.value = ""; l78.dispatchEvent(new Event("change", { bubbles: true })); await dort78(50);
@@ -1908,6 +1938,39 @@ range();
     }
   } finally { win.scrollTo({ top: y91, behavior: "instant" }); choisit(null); while (pile.length > n91) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P91 && [film91, img91, form91].every((e, i) => !e || pose91(e) === avant91[i]), "éléments du site : tout annulé, leurs attributs sont ceux du gabarit");
+}
+// 92. un morceau du site se duplique, se colle sur une autre page avec son allure, s'ajoute et se retire dans sa liste ; une date ajoutée se range à son jour (copies.js, allure.js, listes.js)
+{
+  choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
+  const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
+  try {
+    choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
+    ecrire("c.bg", "#203040"); rendu(); valide(); verifie(win.getComputedStyle(c).backgroundColor === "rgb(32, 48, 64)" && win.getComputedStyle(un92).backgroundColor === fond92, "la copie a ses réglages à elle"); recule(pile, avenir); recule(pile, avenir); verifie(!P.cop.length && !doc.querySelector("[data-mep-c]"), "⌘Z la retire");
+    const li92 = [...doc.querySelectorAll("main li")].find(e => vu92(e) && entreeListe(e) === e && pareillesDe(e).length > 2);
+    if (li92) {
+      const n = pareillesDe(li92).length; choisit(li92); act92("listePlus"); const e = trouve(sel); verifie(estCopie(e) && e.previousElementSibling === li92 && pareillesDe(li92).length === n + 1, "« Ajouter » dans une liste du site : une entrée de plus");
+      act92("listeMonte"); verifie(li92.previousElementSibling === trouve(sel), "▲ la fait passer avant la précédente");
+      choisit(li92); act92("listeOte"); verifie(!vu92(li92) && P.el[selecteur(li92)].c.ote === 1, "« Retirer » : l'entrée du gabarit n'est plus dans la page"); choisit(trouve(P.cop[0] && cleCopie(P.cop[0]))); act92("listeRemet"); verifie(vu92(li92) && trouve(sel) === li92, "« ↺ » la remet");
+      choisit(null); while (pile.length > n92) recule(pile, avenir); verifie(JSON.stringify(P) === P92, "la liste est comme avant");
+    }
+    choisit(un92); const pos92 = win.getComputedStyle(un92).position; copier();
+    if (site.versions.find(x => x.nom === version).pages.includes("agenda.html")) {
+      await va92("agenda.html"); const a = JSON.stringify(P), n = pile.length, l = [...doc.querySelectorAll("main > *")].filter(vu92); choisit(l[l.length - 1]); coller(); const k = trouve(sel);
+      verifie(estCopie(k) && k.parentElement.tagName === "MAIN" && Math.abs(k.offsetHeight - haut92) < 2 && win.getComputedStyle(k).position === pos92, "collée sur une autre page, elle garde son allure (" + [k.offsetHeight, haut92, win.getComputedStyle(k).position, pos92] + ")");
+      choisit(null); while (pile.length > n) recule(pile, avenir);
+      const d = doc.querySelector("main li[data-mep-j]"), hier = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+      if (d) {
+        const avenir92 = jourVu(d) > hier; choisit(d); act92("listePlus"); verifie(estCopie(trouve(sel)) && trouve(sel).previousElementSibling === d && !!panneau.querySelector("[data-jour]"), "une date de plus à l'agenda, avec son jour à choisir"); verifie(nomCalque(d, null, 3).includes(d.querySelector("time").textContent.trim().slice(-4)), "dans les calques, une date se reconnaît à son jour (" + nomCalque(d, null, 3) + ")");
+        const j = panneau.querySelector("[data-jour]"); j.value = hier; j.onchange(); const e = trouve(sel), t = e.querySelector("time");
+        verifie(t.getAttribute("datetime").slice(0, 10) === hier && t.textContent.includes(hier.slice(0, 4)), "son jour changé, son texte le dit (" + t.textContent + ")");
+        if (avenir92 && !e.hasAttribute("data-iso")) verifie(e.parentElement !== d.parentElement && memeSorte(e.parentElement, "li").every(x => jourVu(x) < aujourdhui()), "un jour passé : elle rejoint les dates passées");
+      }
+      choisit(null); while (pile.length > n) recule(pile, avenir); verifie(JSON.stringify(P) === a && !doc.querySelector("[data-mep-c]"), "l'agenda est comme avant"); await va92(page92);
+    }
+  } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
