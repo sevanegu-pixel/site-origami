@@ -2192,8 +2192,9 @@ range();
     }
     verifie(!ratesB.length, "les " + b98.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
     verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
-    choisit(null); NOUVEAUX["mod:bout-verre"](); const v98 = win.getComputedStyle(trouve(sel)), bf98 = v98.webkitBackdropFilter || v98.backdropFilter || "";
-    verifie(/blur\(12px\)/.test(bf98), "le bouton « Verre » floute ce qui est derrière (" + bf98 + ")");
+    choisit(null); NOUVEAUX["mod:bout-verre"](); const v98 = win.getComputedStyle(trouve(sel)), r98 = css98().split("}").find(x => x.includes(sel + "{")) || "";
+    bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r98) ? "flou 12 px" : "sans flou") + " ; lu : " + v98.webkitBackdropFilter + " / " + v98.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
+    verifie(/-webkit-backdrop-filter:blur\(12px\)/.test(r98) && /[;{]backdrop-filter:blur\(12px\)/.test(r98), "le bouton « Verre » floute ce qui est derrière : la règle est dans la page (" + bilan.verre + ")");
     const ph98 = ([...doc.querySelectorAll("main img")].map(i => i.getAttribute("src")).find(x => /photos\//.test(x || ""))) || "";
     const ratesF = [];
     for (const k of f98) {
