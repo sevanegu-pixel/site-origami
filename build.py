@@ -91,7 +91,7 @@ def build_version(name, brutes):
 
 NOINDEX, MEDIAS = mep.INVISIBLE, mep.MEDIAS
 # Ce que ce site a de particulier quand il devient le vrai site (mep.a_la_racine). L'appli Mac s'en sert aussi, pour le refabriquer sans connexion (site.json).
-FABRIQUE = {"mail": SITE["email"], "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS, "court": True,
+FABRIQUE = {"mail": SITE["email"], "envoi": SITE.get("envoi", ""), "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS, "court": True,
             "domaines": ["compagnieorigami.com", "cie-origami.com", "sevanegu-pixel.github.io"]}
 
 
@@ -113,7 +113,10 @@ def build_apercu(out):
     global DIST
     DIST = out
     os.makedirs(out)
-    formulaires = mep.formulaires(mep.reglages_site(mep.charge(), FABRIQUE)["mail"])
+    rs = mep.reglages_site(mep.charge(), FABRIQUE)
+    formulaires = mep.formulaires(rs["mail"], rs.get("envoi", ""))
+    with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
+        f.write(mep.adresses_formulaires(mep.charge(), rs))
     with tempfile.TemporaryDirectory() as brutes:
         dossiers = []
         for name, _ in VERSIONS:
@@ -152,6 +155,8 @@ def build_public(out, base="/"):
     mep.retire_pages(out, PUBLIC)
     r = mep.renvois(out, mep.reglages_site(mep.charge(), FABRIQUE))
     edit(out, lambda s, f: mep.a_la_racine(s, f, r, base))
+    with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
+        f.write(mep.adresses_formulaires(mep.charge(), r))
     if not REFERENCE:
         os.remove(os.path.join(out, "sitemap.xml"))
         with open(os.path.join(out, "robots.txt"), "w") as f:
