@@ -353,7 +353,7 @@ function rangDansBoite() {            // en tête de « Place et taille » : dan
   const ss = sansContenu(sels), B = boiteDe(sel), a = ajout();
   if (B) return `<div class="rang"><label>Dans la boîte</label><span class="petit">« ${esc(nomBoite(B))} »</span></div><div class="outils">${bouton("parent", "Choisir la boîte")}${bouton("sortBoite", "Sortir de la boîte")}</div>`;
   if (!a || a.type === "separateur" || !ss.some(ajoutDe)) return "";
-  return `<div class="outils">${a.type === "forme" && ss.length === 1 ? bouton("devientBoite", "En faire une boîte", ' title="La forme garde son allure ; ce qui est posé dessus entre dedans, et la suivra"') : ""}${bouton("encadre", "Mettre dans une boîte", ' title="Une boîte autour de ce qui est choisi : tout bougera ensemble (⌥⌘G)"')}</div>`;
+  return `<div class="outils">${a.type === "forme" && ss.length === 1 ? bouton("devientBoite", "En faire une boîte", ' class="long" title="La forme garde son allure ; ce qui est posé dessus entre dedans, et la suivra"') : ""}${bouton("encadre", "Mettre dans une boîte", ' class="long" title="Une boîte autour de ce qui est choisi : tout bougera ensemble (⌥⌘G)"')}</div>`;
 }
 const FAITS_BOITE = { ajusteBoite, empileBoite, defaitBoite, devientBoite, encadre, sortBoite,
   parBoite: () => { const B = boiteDe(sel); if (!B) return; attachePar(sel, B); rendu(); valide(); peint(); dit(`Il n'apparaît plus qu'au survol de « ${nomBoite(B)} ».`); },      // caché jusqu'à ce que la souris passe sur sa boîte (survol.js)

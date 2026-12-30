@@ -137,6 +137,7 @@ def build_apercu(out):
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
     mep.modele_neuf(out, lambda s: s.replace(formulaires, ""))
+    mep.modeles_sites(out)
     mep.inventaire(out, SITE["name"])      # en dernier : la liste de tout ce qui précède
 
 

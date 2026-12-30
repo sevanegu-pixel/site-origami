@@ -95,22 +95,38 @@ final class Site {
 
     func renomme(_ nom: String) throws { fiche.nom = nom; try ecrisFiche() }
 
-    /// Un site neuf : la page vierge livrée avec le logiciel (editeur/neuf/), et rien d'autre.
-    static func neuf(nom: String, dans parent: URL) throws -> Site {
-        let modele = Lieux.logiciel.appendingPathComponent("editeur/neuf", isDirectory: true)
-        guard Lieux.existe(modele) else { throw Souci("le modèle de site vierge manque au logiciel") }
+    /// Un site neuf : la page vierge livrée avec le logiciel (editeur/neuf/), et rien d'autre ; ou, avec un modèle
+    /// (editeur/modeles/sites/<modele>/), ses pages, sa mise en page et ses images.
+    static func neuf(nom: String, dans parent: URL, modele: String = "") throws -> Site {
+        let vierge = Lieux.logiciel.appendingPathComponent("editeur/neuf", isDirectory: true)
+        guard Lieux.existe(vierge) else { throw Souci("le modèle de site vierge manque au logiciel") }
         try Lieux.cree(parent)
         let dossier = Lieux.place(nom, dans: parent)
         try Lieux.cree(dossier)
         do {
             let s = try cree(dossier, nom: nom)
             try FileManager.default.removeItem(at: s.pages)
-            try FileManager.default.copyItem(at: modele.appendingPathComponent("pages", isDirectory: true), to: s.pages)
-            for f in ["site.json", "medias.json"] { try FileManager.default.copyItem(at: modele.appendingPathComponent(f), to: s.cache.appendingPathComponent(f)) }
+            try FileManager.default.copyItem(at: vierge.appendingPathComponent("pages", isDirectory: true), to: s.pages)
+            for f in ["site.json", "medias.json"] { try FileManager.default.copyItem(at: vierge.appendingPathComponent(f), to: s.cache.appendingPathComponent(f)) }
             try Data("{\"pages\": {}}\n".utf8).write(to: dossier.appendingPathComponent("mise-en-page.json"))
             try Data("{\"dossiers\": {}, \"fiches\": {}}\n".utf8).write(to: dossier.appendingPathComponent("mediatheque.json"))
+            if !modele.isEmpty { try poseModele(modele, dans: dossier) }
             return s
         } catch { try? FileManager.default.removeItem(at: dossier); throw error }
+    }
+
+    /// Le modèle choisi dans « Nouveau site… » : sa mise en page remplace la page vierge, ses images vont dans photos/.
+    private static func poseModele(_ id: String, dans dossier: URL) throws {
+        guard !id.contains("/"), !id.contains(".") else { throw Souci("ce modèle n'existe pas") }
+        let m = Lieux.logiciel.appendingPathComponent("editeur/modeles/sites/\(id)", isDirectory: true), fm = FileManager.default
+        let mep = m.appendingPathComponent("mise-en-page.json")
+        guard Lieux.existe(mep) else { throw Souci("le modèle « \(id) » manque au logiciel") }
+        try Data(contentsOf: mep).write(to: dossier.appendingPathComponent("mise-en-page.json"), options: .atomic)
+        let photos = m.appendingPathComponent("photos", isDirectory: true)
+        for f in (try? fm.contentsOfDirectory(atPath: photos.path)) ?? [] where !f.hasPrefix(".") {
+            let cible = dossier.appendingPathComponent("photos").appendingPathComponent(f)
+            if !Lieux.existe(cible) { try fm.copyItem(at: photos.appendingPathComponent(f), to: cible) }
+        }
     }
 
     /// « Enregistrer sous » : une copie entière, qui devient un site à elle. Elle ne reste pas reliée au dépôt : deux dossiers qui envoient au même endroit s'écraseraient.

@@ -804,7 +804,8 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.ws != null) r += `word-spacing:${c.ws}px` + I;
   if (c.retrait != null) r += `text-indent:${c.retrait}px` + I;
   if (c.blanc) r += `white-space:${c.blanc}` + I;
-  if (c.cols) r += `column-count:${c.cols}` + I + (c.colg != null ? `column-gap:${c.colg}px` + I : "");
+  if (c.cols) r += `column-count:${c.cols}` + I;
+  if (c.colg != null && (c.cols || c.colst || c.colsm)) r += `column-gap:${c.colg}px` + I;
   if (c.ombt && (c.ombt.x || c.ombt.y || c.ombt.f)) r += `text-shadow:${ombre(c.ombt, true)}` + I;
   else if (sansRien(c.ombt, "xyf")) r += "text-shadow:none" + I;
   if (c.contour && c.contour.e) r += `-webkit-text-stroke:${c.contour.e}px ${c.contour.c || "currentColor"}!important;paint-order:stroke fill` + I;
@@ -1282,6 +1283,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     }      // les décors du gabarit (origine.js)
     if (img && estAjout(s) && sortes[s] !== "boite") commun += `${s} img,${s} .mepw-film>video{${img}}`;
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
+    [["tab", c.colst], ["petit", c.colsm]].forEach(([q, n]) => { if (+n > 0) sur[q] += `${s}{column-count:${+n}${I}}`; });      // un texte en colonnes peut en avoir moins sur tablette ou sur téléphone
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
       if (+sv.retard > 0) commun += `${hors}{transition-delay:${Math.round(+sv.retard)}ms!important}`;      // le retard : la souris arrive, le passage attend ; elle repart, l'objet revient tout de suite
