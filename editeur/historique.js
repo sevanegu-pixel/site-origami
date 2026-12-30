@@ -258,7 +258,7 @@ function fenetreReprise() {           // quoi reprendre : seules les parts qui d
   const precise = k => !V[k] ? (cree(A[k]) ? " (créée depuis : elle sera supprimée)" : " (pas encore de mise en page à cette date : elle perd la sienne)") : !A[k] && cree(V[k]) ? " (supprimée depuis : elle revient)" : "";
   const autres = E.filter(k => k.startsWith(v) && k !== ici && k !== commun), ailleurs = E.filter(k => !k.startsWith(v) && k !== CLE_SITE), vs = [...new Set(ailleurs.map(k => titreVersion(k.slice(0, k.indexOf("/")))))];
   const G = [["ici", E.filter(k => k === ici), `La page « ${esc(nomPage(page))} »${esc(precise(ici))}`],
-    ["commun", E.filter(k => k === commun), `Ce qui est commun à toutes les pages de « ${esc(t)} » : objets et sections mis partout, polices ajoutées, thème`],
+    ["commun", E.filter(k => k === commun), `Ce qui est commun à toutes les pages de « ${esc(t)} » : fond, objets et sections mis partout, polices ajoutées, thème`],
     ["autres", autres, `${autres.length > 1 ? `Les ${autres.length} autres pages` : "L'autre page"} de « ${esc(t)} » qui ${autres.length > 1 ? "diffèrent" : "diffère"} : ${autres.map(k => esc(nomCle(k) + precise(k))).join(", ")}`],
     ["ailleurs", ailleurs, `Les autres versions du site : ${esc(compteJadis(ailleurs))} (${esc(vs.join(", "))})`],
     ["site", E.filter(k => k === CLE_SITE), "Les réglages du site : nom, langue, icône, Google et partages, contact, anciennes adresses"]].filter(g => g[1].length);

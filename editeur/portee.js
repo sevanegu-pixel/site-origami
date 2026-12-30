@@ -74,11 +74,17 @@ function porteeOuvre(A, B) {          // à l'ouverture d'une page (ouvre, edite
 function porteeRange(moi, tous) {     // au moment d'écrire (range, editeur.js) : « Toute la page » partagée entre ses deux entrées, et ce que la page cache du commun
   const com = P.com || {}, C = P.el.body || com.body ? porteeFermeCorps(P.el.body, com.body) : null, el = {};
   if (C && C.A) { for (const s in P.el) if (s === "body") el.body = porteeTelle(cle(), C.A); else if (s in moi.el) el[s] = moi.el[s]; moi.el = el; }
-  if (C && C.B) tous.el.body = porteeTelle(clePartout(), C.B);
+  if (C && C.B) { tous.el.body = porteeTelle(clePartout(), C.B); porteeAnciennes(); }
   for (const s in com) if (s !== "body" && !(P.el[s] && P.el[s].partout)) tous.el[s] = copie(com[s]);
   const rang = Object.keys(porteeLue(clePartout())), ordre = {};      // dans l'ordre où ils sont enregistrés : faire une exception et y renoncer ne laisse rien à enregistrer
   rang.concat(Object.keys(tous.el)).forEach(s => { if (s in tous.el) ordre[s] = tous.el[s]; });
   tous.el = ordre;
+}
+function porteeAnciennes() {          // une page réglée à part avant ce partage ne dit pas encore quelles rubriques sont à elle (out.propres) : on l'ajoute dès qu'il y a un commun à lui cacher
+  Object.keys(store.pages).forEach(k => {
+    const e = store.pages[k]; if (k.indexOf(version + "/") || k === cle() || k === clePartout() || (e.out || {}).propres || !porteeRubs((e.el || {}).body).length) return;
+    e.out = sortie(k, e); marque(k);
+  });
 }
 function porteeRend() {               // à la fin d'un geste : un réglage propre à la page vient d'être retiré d'un coup, le commun qu'il cachait revient. Rend « oui » si la page est à reposer
   let n = 0; const com = P.com || {};
