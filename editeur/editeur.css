@@ -503,3 +503,26 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .ds-teintes button.vide{background:linear-gradient(135deg,#0000 46%,#ff5d73 47% 53%,#0000 54%)!important}
 .ds-piece{position:absolute;border:1px solid var(--lav);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0006}
 .ds-piece.vue{border-style:dashed;opacity:.8}
+/* modèles de sites et de pages (modeles-sites.js) */
+dialog:has(.ms-grille){max-width:920px}
+dialog:has(.ms-pages:not([hidden])){max-width:860px}
+.ms-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:12px 0}
+.ms-carte{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:8px;border:1px solid var(--trait);border-radius:10px;background:#ffffff08;color:var(--txt);cursor:pointer;font:inherit}
+.ms-carte:hover{border-color:#ffffff55}
+.ms-carte.choisie{border-color:var(--lav);box-shadow:0 0 0 2px var(--lav)}
+.ms-carte img,.ms-vide{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:6px;background:#fff1;display:block}
+.ms-vide{display:flex;align-items:center;justify-content:center;font-size:42px;color:#ffffff66;border:1px dashed #ffffff33;box-sizing:border-box}
+.ms-carte b{font-size:13px}
+.ms-carte .petit{font-size:11px;margin:0}
+.ms-pastilles{display:flex;gap:3px;margin-top:2px}
+.ms-pastilles i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff33}
+.ms-idee{min-height:3em}
+.ms-pages{max-height:46vh;overflow:auto;margin:6px 0 0;padding-right:4px}
+.ms-groupe{margin:8px 0 10px}
+.ms-rang{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px}
+.ms-petite{flex:0 0 132px;padding:6px}
+.ms-petite b{font-size:12px;font-weight:500}
+.ms-bulle{position:fixed;z-index:100000;pointer-events:none;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px #000a;background:#fff;border:1px solid #ffffff33}
+.ms-bulle div{width:100%;height:100%;background-size:100% auto;background-repeat:no-repeat;animation:ms-defile 9s ease-in-out 0.6s infinite alternate}
+@keyframes ms-defile{from{background-position:50% 0%}to{background-position:50% 100%}}
+@media (prefers-reduced-motion:reduce){.ms-bulle div{animation:none}}

@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           E="$PWD/appli-mac"
-          ATELIER_ESSAI="$RUNNER_TEMP/essai-mac.png" ATELIER_ESSAI_JS="$E/essai-mac.js:$E/essai-mac-2.js:$E/essai-mac-3.js:$E/essai-mac-4.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-mac.log"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-mac.png" ATELIER_ESSAI_JS="$E/essai-mac.js:$E/essai-mac-2.js:$E/essai-mac-3.js:$E/essai-mac-4.js:$E/essai-mac-5.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-mac.log"
       - name: Essayer l'éditeur, dans l'ordinateur
         if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
         shell: bash

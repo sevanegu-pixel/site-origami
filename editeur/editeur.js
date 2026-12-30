@@ -1846,5 +1846,6 @@ async function demarre() {
   peintAjouter();
   document.body.classList.toggle("un-site", site.versions.length < 2);      // un site créé ici n'a qu'une version : pas de choix à montrer
   document.body.classList.toggle("sans-depot", !!synchro && !site.depot);   // et rien à relier ni à publier : il s'exporte (menu Fichier)
+  if (synchro) ModelesSites.poseEnAttente().catch(e => console.warn(e));      // un site que vient de créer une appli Mac d'avant les modèles (modeles-sites.js)
   if (synchro) { setTimeout(() => synchro.passe(), 1500); setTimeout(() => Polices.partage().catch(e => console.warn(e)), 4000); }      // les polices ajoutées à ce site se proposent aussi dans les autres
 }

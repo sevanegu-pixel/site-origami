@@ -284,7 +284,9 @@ const hautAuto = a => !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].auto && ELEME
 /* ---------- les règles CSS des éléments (ajoutées à « out.css » pour ceux qui servent) ---------- */
 const M = "mep-a .mepw", H = "html:not(.mep-edit) mep-a";
 const CSS_ELEMENTS = {
-  base: `${M}{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;box-sizing:border-box}${M} *,${M} *::before,${M} *::after{box-sizing:border-box}`
+  // :where(mep-a) : le socle pèse moins que les règles de chaque sorte (mep-a .mepw-res…). Il revient avec chaque page qui a des éléments,
+  // après ceux de l'en-tête ou du pied de page communs : plus lourd, il leur reprenait leur display:flex et leur height:auto.
+  base: `:where(mep-a) .mepw{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;box-sizing:border-box}:where(mep-a) .mepw *,:where(mep-a) .mepw *::before,:where(mep-a) .mepw *::after{box-sizing:border-box}`
     + `${M} button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;min-width:0;min-height:0;width:auto;height:auto;line-height:inherit;letter-spacing:inherit;text-transform:none;box-shadow:none;cursor:pointer;-webkit-appearance:none;appearance:none}`
     + `${M} a{color:inherit;text-decoration:none}mep-a ul.mepw,${M} ul,${M} ol{list-style:none;margin:0;padding:0}${M} li{margin:0;padding:0}${M} p{margin:0 0 .6em}${M} p:last-child{margin-bottom:0}${M} img{max-width:none}`
     + `${M} [data-e] a{text-decoration:underline}${M} [data-e] ul{list-style:disc;padding-left:1.3em;margin:.4em 0}${M} [data-e] ol{list-style:decimal;padding-left:1.5em;margin:.4em 0}`
