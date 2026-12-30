@@ -2,14 +2,16 @@
    (formes-edit.js).
    Un « morceau » est une liste de points, au même format que dans une forme dessinée (g.tr.p, voir moteur.js) : [x, y], [x, y, arrondi] ou
    [x, y, "c", tige d'avant, tige d'après]. Une forme est une liste de morceaux ; ce que deux morceaux couvrent ensemble est vide (règle
-   « evenodd »). Ici, les points sont dans n'importe quelle unité ; enCadre() les ramène de 0 à 100 dans leur cadre. */
+   « evenodd »). Ici, les points sont dans n'importe quelle unité ; enCadre() les ramène de 0 à 100 dans leur cadre.
+   Un morceau marqué P.ouvert est un trait qui ne se referme pas : seulement dans une pièce d'un dessin du site (dessins.js). */
 "use strict";
 const FormesGeo = (() => {
   const c2 = v => { v = Math.round(v * 100) / 100; return v === 0 ? 0 : v; }, borne = (v, a, b) => Math.max(a, Math.min(b, v)), RAD = Math.PI / 180;
   const pres = (a, b, e) => Math.abs(a[0] - b[0]) <= e && Math.abs(a[1] - b[1]) <= e;
 
   /* ---------- changer tous les points d'un coup ---------- */
-  const change = (P, f) => P.map(p => { const a = f(p[0], p[1]); return estCourbe(p) ? [a[0], a[1], "c", ...f(p[3], p[4]), ...f(p[5], p[6])] : typeof p[2] === "number" ? [a[0], a[1], p[2]] : [a[0], a[1]]; });
+  const marque = (P, o) => { if (o) P.ouvert = true; else delete P.ouvert; return P; };
+  const change = (P, f) => marque(P.map(p => { const a = f(p[0], p[1]); return estCourbe(p) ? [a[0], a[1], "c", ...f(p[3], p[4]), ...f(p[5], p[6])] : typeof p[2] === "number" ? [a[0], a[1], p[2]] : [a[0], a[1]]; }), P.ouvert);
   const changeTout = (M, f) => M.map(P => change(P, f));
   const rebours = P => P.slice().reverse().map(p => estCourbe(p) ? [p[0], p[1], "c", p[5], p[6], p[3], p[4]] : p.slice());      // le même morceau, parcouru dans l'autre sens
   const deplace = (M, dx, dy) => changeTout(M, (x, y) => [x + dx, y + dy]);
@@ -18,7 +20,10 @@ const FormesGeo = (() => {
   const penche = (M, ax, ay, cx, cy) => { const a = Math.tan(ax * RAD), b = Math.tan(ay * RAD); return changeTout(M, (x, y) => [x + (y - cy) * a, y + (x - cx) * b]); };
 
   /* ---------- mesurer ---------- */
-  const cotes = P => P.map((p, i) => { const q = P[(i + 1) % P.length]; return [[p[0], p[1]], estCourbe(p) ? [p[5], p[6]] : [p[0], p[1]], estCourbe(q) ? [q[3], q[4]] : [q[0], q[1]], [q[0], q[1]]]; });      // sans les arrondis
+  const cotes = P => { const r = P.map((p, i) => { const q = P[(i + 1) % P.length]; return [[p[0], p[1]], estCourbe(p) ? [p[5], p[6]] : [p[0], p[1]], estCourbe(q) ? [q[3], q[4]] : [q[0], q[1]], [q[0], q[1]]]; }); return P.ouvert ? r.slice(0, -1) : r; };      // sans les arrondis
+  function cotesDe(tr, P) {            // les côtés d'un morceau, arrondis compris (cotesForme, moteur.js) ; un trait ouvert n'en a pas du dernier point au premier, et ses deux bouts ne s'arrondissent pas
+    if (!P.ouvert) return cotesForme(tr, P); const z = P.length - 1; return cotesForme(tr, P.map((p, i) => (i && i < z) || estCourbe(p) ? p : [p[0], p[1], 0])).filter(c => c.coin || c.i !== z);
+  }
   const droit = (k, e) => { e = e || 1e-6; const l = Math.hypot(k[3][0] - k[0][0], k[3][1] - k[0][1]) || 1, h = q => Math.abs((k[3][0] - k[0][0]) * (k[0][1] - q[1]) - (k[0][0] - q[0]) * (k[3][1] - k[0][1])) / l; return h(k[1]) <= e * l + 1e-9 && h(k[2]) <= e * l + 1e-9; };
   function boite(M) {                  // le cadre qui les tient tout juste : { x, y, l, h }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -32,29 +37,32 @@ const FormesGeo = (() => {
     }));
     return x1 < x0 ? { x: 0, y: 0, l: 1, h: 1 } : { x: x0, y: y0, l: x1 - x0, h: y1 - y0 };
   }
-  const enLigne = (P, pas) => [].concat(...cotes(P).map(k => { if (droit(k)) return [k[0]]; const l = [0, 1, 2].reduce((s, j) => s + Math.hypot(k[j + 1][0] - k[j][0], k[j + 1][1] - k[j][1]), 0), n = borne(Math.ceil(l / pas), 4, 40); return Array.from({ length: n }, (x, j) => surCourbe(...k, j / n)); }));      // en une suite de points serrés
+  const enLigne = (P, pas) => (P.ouvert ? l => l.concat([P[P.length - 1].slice(0, 2)]) : l => l)([].concat(...cotes(P).map(k => { if (droit(k)) return [k[0]]; const l = [0, 1, 2].reduce((s, j) => s + Math.hypot(k[j + 1][0] - k[j][0], k[j + 1][1] - k[j][1]), 0), n = borne(Math.ceil(l / pas), 4, 40); return Array.from({ length: n }, (x, j) => surCourbe(...k, j / n)); })));      // en une suite de points serrés
   const aireLigne = l => { let s = 0; for (let i = 0, j = l.length - 1; i < l.length; j = i++) s += l[j][0] * l[i][1] - l[i][0] * l[j][1]; return s / 2; };
   const aire = P => { const b = boite([P]); return aireLigne(enLigne(P, Math.max(b.l, b.h, 1e-6) / 40)); };
   function dansLigne(l, x, y) { let r = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; }
   const dedans = (M, x, y) => { let r = false; M.forEach(P => { const b = boite([P]); if (dansLigne(enLigne(P, Math.max(b.l, b.h) / 60), x, y)) r = !r; }); return r; };
 
+  const tient = P => P.length > (P.ouvert ? 1 : 2);
+
   /* ---------- d'un cadre à l'autre ---------- */
   function enCadre(M, b) {             // une forme toute prête (points de 0 à 100) d'après des morceaux ; b : leur cadre, celui qui les tient tout juste d'office
-    b = b || boite(M); const l = b.l || 1, h = b.h || 1, N = changeTout(M.filter(P => P.length > 2), (x, y) => [c2((x - b.x) / l * 100), c2((y - b.y) / h * 100)]);
+    b = b || boite(M); const l = b.l || 1, h = b.h || 1, N = changeTout(M.filter(tient), (x, y) => [c2((x - b.x) / l * 100), c2((y - b.y) / h * 100)]);
     const r = { p: N[0] || [], l: c2(l), h: c2(h) }; if (N.length > 1) r.m = N.slice(1); return r;
   }
   const enPixels = tr => { const l = tr.l > 0 ? tr.l : 100, h = tr.h > 0 ? tr.h : 100; return changeTout(morceauxForme(tr), (x, y) => [x / 100 * l, y / 100 * h]); };      // les morceaux d'une forme, à la taille de son cadre
   const dePixels = (tr, M) => { const l = tr.l > 0 ? tr.l : 100, h = tr.h > 0 ? tr.h : 100, N = changeTout(M, (x, y) => [c2(x / l * 100), c2(y / h * 100)]), r = Object.assign({}, tr, { p: N[0] || [] }); if (N.length > 1) r.m = N.slice(1); else delete r.m; return r; };      // et retour, dans le même cadre
   function fige(tr) {                  // les morceaux à la taille du cadre, où les angles arrondis sont devenus de vraies courbes
     const l = tr.l > 0 ? tr.l : 100, h = tr.h > 0 ? tr.h : 100, px = q => [q[0] / 100 * l, q[1] / 100 * h];
-    return morceauxForme(tr).filter(P => P.length > 2).map(P => { const K = cotesForme(tr, P).map(c => c.k.map(px)).filter((k, i, t) => t.length < 4 || !pres(k[0], k[3], 1e-6)); return noeuds(K); });
+    return morceauxForme(tr).filter(tient).map(P => { const K = cotesDe(tr, P).map(c => c.k.map(px)).filter((k, i, t) => t.length < 4 || !pres(k[0], k[3], 1e-6)); return P.ouvert ? noeudsOuverts(K) : noeuds(K); });
   }
   const noeuds = K => K.map((k, i) => { const a = K[(i || K.length) - 1][2], o = k[0], b = k[1], nul = 1e-6; return pres(a, o, nul) && pres(b, o, nul) ? [o[0], o[1]] : [o[0], o[1], "c", a[0], a[1], b[0], b[1]]; });      // des côtés, chacun avec ses tiges, aux points
+  const noeudsOuverts = K => { const z = K[K.length - 1], n = noeuds(K.concat([[z[3], z[3], K[0][0], K[0][0]]])); return marque(n, true); };      // pareil, sans revenir au premier
 
   /* ---------- les dessins SVG ---------- */
   function chemin(tr, w, h) {          // une forme en tracé SVG, dans un cadre de w sur h (100 sur 100, d'office)
     w = w || 100; h = h || 100; const f = q => `${c2(q[0] / 100 * w)} ${c2(q[1] / 100 * h)}`;
-    return morceauxForme(tr).map(P => { const l = P.length > 2 ? cotesForme(tr, P) : []; return l.length ? `M${f(l[0].k[0])}${l.map(c => c.droit ? `L${f(c.k[3])}` : `C${f(c.k[1])} ${f(c.k[2])} ${f(c.k[3])}`).join("")}Z` : ""; }).join("");
+    return morceauxForme(tr).map(P => { const l = tient(P) ? cotesDe(tr, P) : []; return l.length ? `M${f(l[0].k[0])}${l.map(c => c.droit ? `L${f(c.k[3])}` : `C${f(c.k[1])} ${f(c.k[2])} ${f(c.k[3])}`).join("")}${P.ouvert ? "" : "Z"}` : ""; }).join("");
   }
   function arcs(x0, y0, rx, ry, rot, grand, sens, x, y) {      // un arc d'ellipse SVG en courbes : [[tige, tige, arrivée], …]
     if (!rx || !ry || (x0 === x && y0 === y)) return [[[x0, y0], [x, y], [x, y]]];
@@ -102,6 +110,19 @@ const FormesGeo = (() => {
     });
     return { m, par };
   }
+  function traces(e) {                 // le tracé d'une pièce de dessin, dans ses propres unités : [{ P, ferme }] ; rien pour un texte ou une image
+    const nb = k => parseFloat(e.getAttribute(k)) || 0, a = k => e.getAttribute(k), n = e.localName, un = (P, ferme) => [{ P, ferme }];
+    if (n === "path") { try { return lisChemin(a("d") || ""); } catch (x) { return []; } }
+    if (n === "rect") {
+      const x = nb("x"), y = nb("y"), w = nb("width"), h = nb("height"); if (!(w > 0 && h > 0)) return []; let rx = a("rx") == null ? nb("ry") : nb("rx"), ry = a("ry") == null ? rx : nb("ry"); rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2);
+      return rx > 0 && ry > 0 ? lisChemin(`M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`) : un([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
+    }
+    if (n === "circle") return nb("r") > 0 ? un(rondSvg(nb("cx"), nb("cy"), nb("r"), nb("r")), true) : [];
+    if (n === "ellipse") return nb("rx") > 0 && nb("ry") > 0 ? un(rondSvg(nb("cx"), nb("cy"), nb("rx"), nb("ry")), true) : [];
+    if (n === "line") return un([[nb("x1"), nb("y1")], [nb("x2"), nb("y2")]], false);
+    if (/^poly(gon|line)$/.test(n)) { const v = (a("points") || "").match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [], P = []; for (let i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]); return P.length > 1 ? un(P, n === "polygon") : []; }
+    return [];
+  }
   /* Ce qu'un dessin SVG peint, réuni en une seule forme. racine : l'élément <svg>, déjà nettoyé (symboles.nettoie). Un dessin fait de traits
      seulement (sans surface peinte) donne ses contours, remplis. */
   function deSvg(racine) {
@@ -111,11 +132,7 @@ const FormesGeo = (() => {
       const { m, par } = lisMatrice(e.getAttribute && e.getAttribute("transform")), K = par(M, m), a = k => e.getAttribute && e.getAttribute(k);
       if (a("display") === "none" || a("visibility") === "hidden" || a("opacity") === "0") return;
       fond = a("fill") || fond; trait = a("stroke") || trait; regle = a("fill-rule") || regle; let l = null;
-      if (e.localName === "path") { try { l = lisChemin(a("d") || "").map(x => x.P); } catch (x) { l = null; } }
-      else if (e.localName === "rect") { const x = nb(e, "x"), y = nb(e, "y"), w = nb(e, "width"), h = nb(e, "height"); let rx = a("rx") == null ? nb(e, "ry") : nb(e, "rx"), ry = a("ry") == null ? rx : nb(e, "ry"); rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2); if (w > 0 && h > 0) l = rx > 0 && ry > 0 ? trace(`M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`) : [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]]; }
-      else if (e.localName === "circle") { if (nb(e, "r") > 0) l = [rondSvg(nb(e, "cx"), nb(e, "cy"), nb(e, "r"), nb(e, "r"))]; }
-      else if (e.localName === "ellipse") { if (nb(e, "rx") > 0 && nb(e, "ry") > 0) l = [rondSvg(nb(e, "cx"), nb(e, "cy"), nb(e, "rx"), nb(e, "ry"))]; }
-      else if (/^poly(gon|line)$/.test(e.localName)) { const v = (a("points") || "").match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [], P = []; for (let i = 0; i + 1 < v.length; i += 2) P.push([+v[i], +v[i + 1]]); if (P.length > 2) l = [P]; }
+      if (e.localName !== "use" && e.localName !== "line") l = traces(e).map(x => x.P);
       else if (e.localName === "use" && !vu) { const c = racine.querySelector(`[id="${(a("href") || "").slice(1).replace(/["\\]/g, "")}"]`); if (c) visite(c, par(K, [1, 0, 0, 1, nb(e, "x"), nb(e, "y")]), fond, trait, regle, true); return; }
       if (l) { l = changeTout(l.filter(P => P.length > 2), (x, y) => [K[0] * x + K[2] * y + K[4], K[1] * x + K[3] * y + K[5]]); if (l.length) (fond === "none" ? traits : plein).push({ l, regle: regle === "evenodd" ? "evenodd" : "nonzero" }); }
       [...(e.children || [])].forEach(c => visite(c, K, fond, trait, regle, vu));
@@ -253,13 +270,14 @@ const FormesGeo = (() => {
     let ta = sens(0, 1), tz = sens(Q.length - 1, -1); if (ferme) { const c = un(moins(ta, tz)); if (dot(ta, tz) < -0.5) { ta = c; tz = [-c[0], -c[1]]; } }      // un tour complet sans angle au départ : il s'y ferme en douceur
     passe(0, Q.length - 1, ta, tz, 0); return R;
   }
-  function crayon(Q, tol) {            // un tour à main levée, en morceau
+  function crayon(Q, tol, ouvert) {    // un tour à main levée, en morceau ; ouvert : un trait, qui ne se referme pas
     const l = [Q[0]]; Q.forEach(q => { const z = l[l.length - 1]; if (Math.hypot(q[0] - z[0], q[1] - z[1]) > tol * 0.4) l.push(q); }); if (l.length < 4) return null;
-    return allege([l], tol, 55)[0] || null;
+    return allege([marque(l, ouvert)], tol, 55)[0] || null;
   }
   function allege(M, tol, coin) {      // les mêmes contours avec moins de points : les vrais angles restent, le reste devient de longues courbes ; coin : à partir de quel virage (°) c'est un angle
     coin = coin || 32;
     return M.map(P => {
+      if (P.ouvert) return allegeTrait(P, tol, coin);
       const b = boite([P]), pas = Math.max(tol * 1.5, Math.max(b.l, b.h) / 90), B_ = enLigne(P, pas), L = []; if (B_.length < 5) return P.map(p => p.slice());
       B_.forEach((a, i) => { const z = B_[(i + 1) % B_.length], m = Math.floor(Math.hypot(z[0] - a[0], z[1] - a[1]) / pas / 1.5) + 1; for (let j = 0; j < m; j++) L.push(j ? [a[0] + (z[0] - a[0]) * j / m, a[1] + (z[1] - a[1]) * j / m] : a); });      // un côté droit a ses points lui aussi : sans eux, la courbe ferait ce qu'elle veut entre ses deux bouts
       const n = L.length;
@@ -274,9 +292,19 @@ const FormesGeo = (() => {
       const N = noeuds(K); return N.length > 2 ? N : N.length === 2 && N.some(estCourbe) ? coupeEnDeux(N) : P.map(p => p.slice());
     });
   }
+  function allegeTrait(P, tol, coin) { // la même chose pour un trait ouvert : d'un vrai angle au suivant, de longues courbes
+    const b = boite([P]), pas = Math.max(tol * 1.5, Math.max(b.l, b.h) / 90), B_ = enLigne(P, pas), L = [B_[0]]; if (B_.length < 4) return marque(P.map(p => p.slice()), true);
+    B_.slice(1).forEach((z, i) => { const a = B_[i], m = Math.floor(Math.hypot(z[0] - a[0], z[1] - a[1]) / pas / 1.5) + 1; for (let j = 1; j <= m; j++) L.push([a[0] + (z[0] - a[0]) * j / m, a[1] + (z[1] - a[1]) * j / m]); });
+    const n = L.length, long = [0]; for (let i = 1; i < n; i++) long.push(long[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const bras = Math.max(tol * 4, long[n - 1] / 140);
+    const loin = (i, d) => { let j = i; while (j + d >= 0 && j + d < n && Math.abs(long[j] - long[i]) < bras) j += d; return L[j]; };
+    const vire = L.map((q, i) => { if (!i || i === n - 1) return 0; const a = loin(i, -1), c = loin(i, 1); let d = Math.abs(Math.atan2(c[1] - q[1], c[0] - q[0]) - Math.atan2(q[1] - a[1], q[0] - a[0])) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d / RAD; });
+    const coins = [0].concat(vire.map((v, i) => i).filter(i => vire[i] >= coin && vire.every((v, j) => j === i || Math.abs(long[j] - long[i]) > bras || v < vire[i] || (v === vire[i] && j > i))), [n - 1]);
+    const K = [].concat(...coins.slice(1).map((z, i) => ajuste(L.slice(coins[i], z + 1), tol))).map(k => droit(k, 0.004) ? [k[0], k[0], k[3], k[3]] : k); return K.length ? noeudsOuverts(K) : marque(P.map(p => p.slice()), true);
+  }
   function lisse(P, force) {           // tous les points d'un morceau en courbes, qui passent par eux (force : 1, d'office)
     const n = P.length, f = force == null ? 1 : force;
+    if (P.ouvert) return marque(P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1; return [p[0], p[1], "c", p[0] - ux / l * la / 3 * f, p[1] - uy / l * la / 3 * f, p[0] + ux / l * lb / 3 * f, p[1] + uy / l * lb / 3 * f]; }), true);
     return P.map((p, i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1; return [p[0], p[1], "c", p[0] - ux / l * la / 3 * f, p[1] - uy / l * la / 3 * f, p[0] + ux / l * lb / 3 * f, p[1] + uy / l * lb / 3 * f]; });
   }
-  return { c2, borne, change, changeTout, rebours, deplace, tourne, etire, penche, cotes, droit, boite, enLigne, aire, dedans, enCadre, enPixels, dePixels, fige, noeuds, chemin, lisChemin, trace, rondSvg, deSvg, combine, reunit, decale, symetrie, ajuste, crayon, allege, lisse };
+  return { c2, borne, marque, tient, cotesDe, traces, change, changeTout, rebours, deplace, tourne, etire, penche, cotes, droit, boite, enLigne, aire, dedans, enCadre, enPixels, dePixels, fige, noeuds, chemin, lisChemin, trace, rondSvg, deSvg, combine, reunit, decale, symetrie, ajuste, crayon, allege, lisse };
 })();

@@ -1,6 +1,8 @@
 /* Origami Atelier : la fenêtre « Dessiner une forme » (FormesEdit.ouvre). On y dessine et on y modifie une forme en grand : ses points, ses courbes,
-   ses arrondis, ses trous et ses îlots. Deux façons d'y travailler :
+   ses arrondis, ses trous et ses îlots. Trois façons d'y travailler :
      objet   la forme de l'objet choisi dans la page : la page suit chaque geste, et « Annuler » est celui de la page ;
+     piece   une pièce d'un dessin du site (l'œil, une étoile), pareil ; elle peut être faite de traits qui ne se referment pas (T.o : le rang
+             de ces morceaux-là) ; ce qu'on sait d'elle est dans PC (Dessins.trace) ;
      libre   une forme à part, avec son propre « Annuler » : à garder dans « Mes formes », à poser sur la page ou à donner à un objet.
    T est la forme en main, au même format que g.tr (moteur.js) : des points de 0 à 100 dans un cadre de T.l sur T.h pixels. Une forme libre encore
    vide a T.p vide. ch : les points choisis, comptés tous morceaux à la suite (ouPoint).
@@ -24,7 +26,7 @@ const FormesEdit = (() => {
   const noteGouts = () => { try { localStorage.setItem(GARDE, JSON.stringify(gouts)); } catch (e) {} };
   let ici = null, presse = null;       // ici : la fenêtre ouverte ; presse : des morceaux copiés, en pixels
 
-  async function ouvre(o) {            // o : { objet : true } la forme de l'objet choisi ; { tr, nom, id } une forme à reprendre (id : dans « Mes formes ») ; { neuve : true } une page blanche ; { libre : true } le dessin libre, là où on l'avait laissé
+  async function ouvre(o) {            // o : { objet : true } la forme de l'objet choisi ; { piece : true } la pièce choisie du dessin choisi ; { tr, nom, id } une forme à reprendre (id : dans « Mes formes ») ; { neuve : true } une page blanche ; { libre : true } le dessin libre, là où on l'avait laissé
     o = o || {};
     const R = await window.ATELIER_FENETRE("formes-edit", "Dessiner une forme", 1120, 760); if (!R) return null;
     if (!ici || ici.R !== R) ici = fenetre(R);
@@ -40,21 +42,24 @@ const FormesEdit = (() => {
     let pour = "libre", T = vide(), ch = [], outilF = "choix", espace = false, non = "";
     let nom = "Ma forme", idM = "";    // la forme libre : son nom, et celle de « Mes formes » qu'elle reprend
     let vue = { z: 1, x: 0, y: 0, auto: true }, suis_ = null, plume = null, neuf = null, cadreSel = null, guides_ = [], survole = null, clic = { t: 0 }, calque_ = null, sig = "", objet_ = "";
-    let U = { pile: [], avenir: [], d: "" };
+    let U = { pile: [], avenir: [], d: "" }, PC = null, neuveP = "", bordP = 0;      // neuveP : la pièce que l'on ajoute au dessin, « plein » (une surface) ou « trait »
 
     /* ---------- d'un point de la forme à l'écran, et retour ---------- */
     const E = p => [vue.x + p[0] / 100 * T.l * vue.z, vue.y + p[1] / 100 * T.h * vue.z], V = { vers: E };
     const depuis = (x, y) => [(x - vue.x) / vue.z / T.l * 100, (y - vue.y) / vue.z / T.h * 100];
     const px = p => [p[0] / 100 * T.l, p[1] / 100 * T.h], pc = p => [centieme(p[0] / T.l * 100), centieme(p[1] / T.h * 100)];
     const souris = ev => { const r = scn.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
-    const mcx = () => T.p.length ? morceauxForme(T) : [], enPx = M => G.changeTout(M, (x, y) => [x / 100 * T.l, y / 100 * T.h]), enPc = M => M.map(P => G.change(P, (x, y) => pc([x, y])));
-    const poseM = (tr, M) => { tr.p = M[0] || []; if (M.length > 1) tr.m = M.slice(1); else delete tr.m; return tr; };
+    const mDe = tr => (tr.p || []).length ? morceauxForme(tr).map((P, m) => G.marque(P, !!tr.o && tr.o.includes(m))) : [], mcx = () => mDe(T), copieM = M => M.map(P => G.marque(copie(P), P.ouvert)), enPx = M => G.changeTout(M, (x, y) => [x / 100 * T.l, y / 100 * T.h]), enPc = M => M.map(P => G.change(P, (x, y) => pc([x, y])));
+    const poseM = (tr, M) => { tr.p = M[0] || []; if (M.length > 1) tr.m = M.slice(1); else delete tr.m; const o = M.map((P, m) => P.ouvert ? m : -1).filter(m => m >= 0); if (o.length) tr.o = o; else delete tr.o; return tr; };
+    const fermes = l => l.filter(m => !mcx()[m].ouvert), auTrait = () => pour === "piece" && !!PC && PC.trait, tient = () => mcx().some(G.tient);
+    const deTrop = (tr, c) => { if (c.coin || !tr.o || !tr.o.includes(c.m)) return false; const o = ouPoint(tr, c.i); return o.j === o.n - 1; };      // le côté qui refermerait un trait ouvert : on ne le voit pas, on ne le prend pas
+    const bouts = tr => { mDe(tr).forEach(P => { if (P.ouvert) [0, P.length - 1].forEach(j => { const p = P[j]; if (!estCourbe(p) && (p[2] > 0 || tr.r > 0)) P[j] = [p[0], p[1], 0]; }); }); return tr; };      // les deux bouts d'un trait n'ont pas d'angle à arrondir
     const nbPoints = () => tousPoints(T).length;
     const debuts = () => { let d = 0; return mcx().map(P => { const r = d; d += P.length; return r; }); };
     const rangsDe = l => { const D = debuts(), M = mcx(); return [].concat(...l.map(m => M[m].map((p, j) => D[m] + j))); };      // les points de ces morceaux
     const entiers = () => { const D = debuts(), C = new Set(ch); return mcx().map((P, m) => m).filter(m => mcx()[m].every((p, j) => C.has(D[m] + j))); };      // les morceaux dont tous les points sont choisis
     const parle = t => { motP.textContent = motP.title = t; motP.classList.add("vif"); clearTimeout(parle.t); parle.t = setTimeout(() => { if (!fini) aide(); }, 4500); };
-    const aide = () => { motP.classList.remove("vif"); motP.textContent = motP.title = plume ? "Revenir sur le premier point ferme la forme (ou Entrée). ⌫ : reprendre le dernier point. Échap : abandonner." : OUTILS_F.find(o => o[0] === outilF)[3]; };
+    const aide = () => { motP.classList.remove("vif"); motP.textContent = motP.title = plume ? (auTrait() ? "Revenir sur le premier point ferme le contour ; Entrée, ou un double-clic : finir là, sans le fermer. ⌫ : reprendre le dernier point. Échap : abandonner." : "Revenir sur le premier point ferme la forme (ou Entrée). ⌫ : reprendre le dernier point. Échap : abandonner.") : (pour === "piece" && !non && PC && PC.N > 1 && outilF === "choix" ? "Double-clic sur une autre pièce : la reprendre à son tour. " : "") + OUTILS_F.find(o => o[0] === outilF)[3]; };
 
     /* ---------- la vue ---------- */
     function etendue() {               // ce qu'il faut voir : le cadre, et ce qui en dépasse
@@ -62,15 +67,16 @@ const FormesEdit = (() => {
     }
     function ajusteVue() {
       const w = scn.clientWidth, h = scn.clientHeight, b = etendue(); if (!w || !h) return;
-      vue.z = borne(Math.min((w - 88) / b.l, (h - 88) / b.h), 0.02, 12); vue.x = (w - b.l * vue.z) / 2 - b.x * vue.z; vue.y = (h - b.h * vue.z) / 2 - b.y * vue.z; vue.auto = true;
+      vue.z = borne(Math.min((w - 88) / b.l, (h - 88) / b.h), 0.02, 60); vue.x = (w - b.l * vue.z) / 2 - b.x * vue.z; vue.y = (h - b.h * vue.z) / 2 - b.y * vue.z; vue.auto = true;
     }
-    function zoome_(k, x, y) { const z = borne(vue.z * k, 0.02, 40); if (x == null) { x = scn.clientWidth / 2; y = scn.clientHeight / 2; } vue.x = x - (x - vue.x) / vue.z * z; vue.y = y - (y - vue.y) / vue.z * z; vue.z = z; vue.auto = false; dessine(); }
+    function zoome_(k, x, y) { const z = borne(vue.z * k, 0.02, 200); if (x == null) { x = scn.clientWidth / 2; y = scn.clientHeight / 2; } vue.x = x - (x - vue.x) / vue.z * z; vue.y = y - (y - vue.y) / vue.z * z; vue.z = z; vue.auto = false; dessine(); }
 
     /* ---------- dessiner ---------- */
     const f = p => { const e = E(p); return e[0].toFixed(1) + " " + e[1].toFixed(1); };
-    const enLignes = l => l.map(c => "M" + c.map(f).join("L") + "Z").join("");
-    const enCourbes = (tr, l) => l.map(P => { const k = P.length > 2 ? cotesForme(tr, P) : []; return k.length ? `M${f(k[0].k[0])}${k.map(c => c.droit ? `L${f(c.k[3])}` : `C${f(c.k[1])} ${f(c.k[2])} ${f(c.k[3])}`).join("")}Z` : ""; }).join("");
-    const contour = () => T.trm > 0 && T.p.length ? enLignes(contoursForme(T)) : enCourbes(T, mcx());
+    const enLignes = (l, ou) => l.map(c => "M" + c.map(ou || f).join("L") + (c.ouvert ? "" : "Z")).join("");
+    const enCourbes = (tr, l, ou) => { const u = ou || f; return l.map(P => { const k = G.tient(P) ? G.cotesDe(tr, P) : []; return k.length ? `M${u(k[0].k[0])}${k.map(c => c.droit ? `L${u(c.k[3])}` : `C${u(c.k[1])} ${u(c.k[2])} ${u(c.k[3])}`).join("")}${P.ouvert ? "" : "Z"}` : ""; }).join(""); };
+    const trembles = tr => mDe(tr).map((P, m) => { if (!G.tient(P)) return []; const c = contourForme(tr, m); return P.ouvert ? G.marque(c.slice(0, c.length - borne(Math.round(tr.trn || 5), 1, 40) + 1), true) : c; }).filter(c => c.length > 1);      // comme contoursForme, sans le côté qui refermerait un trait
+    const enTrace = (tr, ou) => tr.trm > 0 && (tr.p || []).length ? enLignes(trembles(tr), ou) : enCourbes(tr, mDe(tr), ou), contour = () => enTrace(T);
     function cadreT() {                // le cadre des points choisis, avec ses poignées : { x, y, l, h } en pixels de la forme
       if (outilF !== "choix" || !ch.length || non) return null;
       const e = entiers(), M = mcx(); if (!e.length && ch.length < 3) return null;
@@ -122,7 +128,14 @@ const FormesEdit = (() => {
 
     /* ---------- ce qu'on voit dessous : l'image de l'objet, son fond, ou une image à décalquer ---------- */
     let sigI = "";
+    let copieD = null;                 // la copie du dessin dont on reprend une pièce : { svg, e : la pièce }
+    function peintDessin() {           // la pièce suit chaque geste, le reste du dessin est pâle
+      const s = non || !PC || !gouts.image ? "" : "piece" + PC.i; if (s !== sigI) { sigI = s; I.textContent = ""; copieD = s ? Dessins.copieDe(PC) : null; if (copieD) I.appendChild(copieD.svg); }
+      I.hidden = !s; I.classList.toggle("plein", !!s); if (!s) return; I.style.cssText = `width:${T.l * vue.z}px;height:${T.h * vue.z}px;transform:translate(${vue.x}px,${vue.y}px)`;
+      if (copieD && copieD.e) copieD.e.setAttribute("d", enTrace(T, PC.ecrit));
+    }
     function peintImage() {
+      if (pour === "piece") { peintDessin(); return; }
       const e = pour === "objet" && !non && gouts.image ? trouve(sel) : null, m = e && mediaDe(e), cs = e && win.getComputedStyle(e), fond = cs && !m && (cs.backgroundImage !== "none" || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(cs.backgroundColor));
       const src = m ? (m.tagName === "IMG" ? m.currentSrc || m.src : "video") : "", n = m ? win.getComputedStyle(m) : null, c = e ? (itemDe(sel) || {}).c || {} : {};
       const pose_ = m ? `object-fit:${n.objectFit};object-position:${n.objectPosition};` + (m !== e ? `scale:${n.scale};transform:${n.transform};transform-origin:${n.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "") : fond ? ["background-image", "background-color", "background-size", "background-position", "background-repeat", "background-origin", "background-clip"].map(k => `${k}:${cs.getPropertyValue(k)}`).join(";") : "";
@@ -143,14 +156,19 @@ const FormesEdit = (() => {
 
     /* ---------- changer la forme ---------- */
     let ecrit = 0;
-    const pageSuit = () => { ptForme = null; ecrisForme(sel, copie(T)); rendu(); };
+    const special = tr => tr.r > 0 || tr.trm > 0 || tousPoints(tr).some(p => typeof p[2] === "number" && p[2] > 0);      // ce que le tracé seul ne dirait pas : un angle arrondi qu'on peut encore changer, un tremblé
+    const pageSuit = () => { if (pour === "piece") { Dessins.redessine(PC, enTrace(T, PC.ecrit), special(T) ? copie(T) : null, mcx().length > 0 && mcx().every(P => P.ouvert)); rendu(); return; } ptForme = null; ecrisForme(sel, copie(T)); rendu(); };
     function change(n) {               // pendant un geste : le dessin suit, la page aussi
       if (n.de && JSON.stringify([n.p, n.m]) !== JSON.stringify([T.p, T.m])) delete n.de;      // un point changé à la main : ce n'est plus une forme de la banque
-      T = n; dessine(); if (pour === "objet" && !ecrit) ecrit = Fn.requestAnimationFrame(() => { ecrit = 0; if (!fini && pour === "objet" && !non) pageSuit(); });
+      T = bouts(n); dessine(); if (pour !== "libre" && !neuveP && !ecrit) ecrit = Fn.requestAnimationFrame(() => { ecrit = 0; if (!fini && pour !== "libre" && !non) pageSuit(); });
     }
     function range_() {                // le changement est fini : un pas dans « Annuler »
       if (ecrit) { Fn.cancelAnimationFrame(ecrit); ecrit = 0; }
-      if (pour === "objet") { if (T.p.length < 3) { sig = ""; suit(); return; } pageSuit(); sig = signe(); valide(); peint(); sig = signe(); } else noteU();
+      T = bouts(T);
+      if (pour !== "libre") {
+        if (!tient()) { sig = ""; suit(); return; } pageSuit(); if (neuveP) { neuveP = ""; const i = PC.i; valide(); objet_ = Dessins.cle(i); Dessins.choisitPiece(i); sig = ""; suit(); return; }      // la pièce ajoutée est dans le dessin : on continue avec elle
+        sig = signe(); valide(); peint(); sig = signe();
+      } else noteU();
       dessine(); peintFiche();
     }
     const fais = n => { change(n); range_(); };
@@ -160,7 +178,7 @@ const FormesEdit = (() => {
     }
     function annule(refaire) {
       if (suis_) return; if (plume) { if (!refaire) { plume.P.pop(); if (!plume.P.length) plume = null; aide(); peintDessus(); } return; }
-      if (pour === "objet") { if (dlg.hasAttribute("open")) return; if (refaire) recule(avenir, pile); else recule(pile, avenir); return; }
+      if (pour !== "libre") { if (dlg.hasAttribute("open")) return; if (refaire) recule(avenir, pile); else recule(pile, avenir); return; }
       const a = refaire ? U.avenir : U.pile, b = refaire ? U.pile : U.avenir; if (!a.length) return;
       b.push(U.d); U.d = a.pop(); [T, nom, idM] = JSON.parse(U.d); try { localStorage.setItem(BROUILLON, U.d); } catch (e) {}
       ch = ch.filter(i => lePoint(T, i)); dessine(); peintFiche(); peintHaut();
@@ -168,30 +186,40 @@ const FormesEdit = (() => {
 
     /* ---------- l'objet choisi dans la page ---------- */
     const raison = () => Formes.empeche() || refusForme();
-    const signe = () => { const e = sel && trouve(sel), g = geoDe(sel) || {}, c = (itemDe(sel) || {}).c || {}; return JSON.stringify([sel, sels.length, appareil, raison(), g.forme, g.tr, g.bords, e ? tailleForme(e) : 0, c.rond, c.rayon, c.rayons, c.posx, c.posy, c.zoom, c.bg]); };
+    const signe = () => { if (pour === "piece") return Dessins.signe() + neuveP; const e = sel && trouve(sel), g = geoDe(sel) || {}, c = (itemDe(sel) || {}).c || {}; return JSON.stringify([sel, sels.length, appareil, raison(), g.forme, g.tr, g.bords, e ? tailleForme(e) : 0, c.rond, c.rayon, c.rayons, c.posx, c.posy, c.zoom, c.bg]); };
     function suit() {                  // la page a changé : un autre objet choisi, une annulation, un réglage du volet
       if (fini || suis_ || champ) return;
-      peintHaut(); if (pour !== "objet") { peintFiche(); return; }
-      const s = signe(); if (s === sig) return; sig = s; lisObjet();
+      if (pour === "piece" && !Dessins.estDessin(sel && trouve(sel))) { va("objet"); return; }
+      peintHaut(); if (pour === "libre") { peintFiche(); return; }
+      const s = signe(); if (pour === "piece") { sigI = "-"; dessine(); } if (s === sig) { if (pour === "piece") peintFiche(); return; } sig = s; if (pour === "piece") lisPiece(); else lisObjet();
     }
+    function lisPiece() {              // la pièce choisie du dessin choisi (dessins.js), ou celle qu'on ajoute
+      PC = Dessins.trace(neuveP, PC && PC.i); non = PC.non || ""; const cle = non ? "" : Dessins.cle(PC.i), autre = objet_ !== cle; objet_ = cle; sigI = "-";
+      if (non) T = vide(); else { const d = Math.abs(PC.T.l - T.l) > 1 || Math.abs(PC.T.h - T.h) > 1; T = PC.T; if (!autre && d && vue.auto) ajusteVue(); if (autre) bordP = +(Math.min(T.l, T.h) * .04).toFixed(1); }
+      if (autre) { ch = []; plume = null; if (!non) ajusteVue(); if (!neuveP && !/^(choix|main)$/.test(outilF)) prend("choix"); aide(); } else ch = ch.filter(i => lePoint(T, i));
+      const m = q(".fe-non"); m.hidden = !non; m.textContent = non; dessine(); peintHaut(); peintFiche();
+      if (autre && !non && !neuveP && PC.N > 1 && Dessins.piece() < 0) Dessins.choisitPiece(PC.i);      // le volet de droite règle la même pièce
+    }
+    const ajoutePiece = genre => { neuveP = genre; ch = []; sig = ""; suit(); if (genre) prend(outilF === "choix" || outilF === "main" ? "plume" : outilF); };
     function lisObjet() {
       non = raison(); const e = non ? null : trouve(sel), autre = objet_ !== (non ? "" : sel + appareil); objet_ = non ? "" : sel + appareil;
       if (e) { T = formeDepart(sel); const [w, h] = tailleForme(e), neuve = Math.abs(w - T.l) > 1 || Math.abs(h - T.h) > 1; T.l = w; T.h = h; if (neuve && vue.auto) ajusteVue(); } else T = vide();
       if (autre) { ch = []; plume = null; if (!non) ajusteVue(); } else ch = ch.filter(i => lePoint(T, i));
       const m = q(".fe-non"); m.hidden = !non; m.textContent = non; dessine(); peintHaut(); peintFiche();
     }
-    function va(p) {                   // objet, ou libre
+    function va(p) {                   // objet, piece ou libre
       if (ecrit) { Fn.cancelAnimationFrame(ecrit); ecrit = 0; }
-      plume = null; suis_ = null; ch = []; pour = p; survole = null; guides_ = []; neuf = null; sigI = "-"; vue.auto = true;
-      if (p === "objet") {
+      plume = null; suis_ = null; ch = []; pour = p; survole = null; guides_ = []; neuf = null; sigI = "-"; vue.auto = true; neuveP = ""; PC = null; I.textContent = "";
+      if (p === "piece") { if (enSurvol) quitteSurvol("redessiner cette pièce"); objet_ = "-"; sig = signe(); lisPiece(); }
+      else if (p === "objet") {
         if (enSurvol) quitteSurvol("dessiner sa forme"); const e = sel && trouve(sel), o = e && objetForme(e); if (o && sels.length < 2 && selecteur(o) !== sel) choisit(o, false, true);      // une image de fond se découpe par la bande de page qui la montre
         objet_ = "-"; sig = signe(); lisObjet();
       } else { non = ""; objet_ = ""; q(".fe-non").hidden = true; if (U.d) [T, nom, idM] = JSON.parse(U.d); else { T = vide(); noteU(); } ajusteVue(); dessine(); peintHaut(); peintFiche(); }
       aide();
     }
     function finie() {                 // la forme libre, dans un cadre à sa mesure ; rien tant qu'il n'y a pas de contour
-      if (!mcx().some(P => P.length > 2)) return null;
-      const n = G.enCadre(enPx(mcx())); n.l = Math.max(1, n.l); n.h = Math.max(1, n.h); return Object.assign({}, T.r ? { r: T.r } : {}, copie(Formes.effetsDe(T)), n);
+      const M = mcx().filter(P => !P.ouvert && P.length > 2); if (!M.length) return null;
+      const n = G.enCadre(enPx(M)); n.l = Math.max(1, n.l); n.h = Math.max(1, n.h); return Object.assign({}, T.r ? { r: T.r } : {}, copie(Formes.effetsDe(T)), n);
     }
 
     /* ---------- un morceau de plus ---------- */
@@ -199,16 +227,17 @@ const FormesEdit = (() => {
     const airePx = M => Math.abs(M.reduce((s, P) => s + G.aire(P), 0));
     function ajouteMorceau(P, creuse, quoi) {      // P : en % ; il se fond dans la forme là où il la croise, ou il la creuse ; tout entier dedans, c'est un trou, à côté, un îlot
       const n = copie(T), M = mcx(); let dit_ = "";
-      if (!M.length) poseM(n, [P]);
+      const traits = M.filter(Q => Q.ouvert), pleins = M.filter(Q => !Q.ouvert);
+      if (!pleins.length || P.ouvert || auTrait()) poseM(n, M.concat([P]));      // rien à réunir ni à creuser : un trait de plus
       else {
-        const A = G.fige(T), B = enPx([P]), total = airePx(G.combine(B, [], "union").length ? G.combine(B, [], "union") : B), part = airePx(G.combine(A, B, "commun")), nu = () => { delete n.r; delete n.de; };
-        if (part < total * 1e-3) { if (creuse) { parle("Rien à creuser à cet endroit : la forme n'est pas dessous"); return false; } poseM(n, M.concat([P])); }
+        const A = G.fige(poseM(copie(T), copieM(pleins))), B = enPx([P]), total = airePx(G.combine(B, [], "union").length ? G.combine(B, [], "union") : B), part = airePx(G.combine(A, B, "commun")), nu = () => { delete n.r; delete n.de; };
+        const avec = l => l.concat(copieM(traits)); if (part < total * 1e-3) { if (creuse) { parle("Rien à creuser à cet endroit : la forme n'est pas dessous"); return false; } poseM(n, M.concat([P])); }
         else if (part > total * 0.999) { poseM(n, M.concat([P])); dit_ = "À l'intérieur de la forme : c'est un trou"; }
-        else if (creuse) { const r = G.combine(A, B, "moins"); if (!r.length) { parle("Il ne resterait rien de la forme"); return false; } nu(); poseM(n, enPc(r)); }
+        else if (creuse) { const r = G.combine(A, B, "moins"); if (!r.length) { parle("Il ne resterait rien de la forme"); return false; } nu(); poseM(n, avec(enPc(r))); }
         else if (part > airePx(G.combine(A, [], "union")) * 0.999) { poseM(n, M.concat([P])); dit_ = "Il entoure la forme d'avant, qui devient un trou"; }
-        else { nu(); poseM(n, enPc(G.combine(A, B, "union"))); dit_ = "Réuni avec la forme, là où ils se touchent"; }
+        else { nu(); poseM(n, avec(enPc(G.combine(A, B, "union")))); dit_ = "Réuni avec la forme, là où ils se touchent"; }
       }
-      T = n; ch = !M.length || morceauxForme(n).length === M.length + 1 ? rangsDe([morceauxForme(n).length - 1]) : []; if (dit_) parle((quoi ? `« ${quoi} » : ` : "") + dit_); range_(); return true;
+      T = bouts(n); ch = !M.length || morceauxForme(n).length === M.length + 1 ? rangsDe([morceauxForme(n).length - 1]) : []; if (dit_) parle((quoi ? `« ${quoi} » : ` : "") + dit_); range_(); return true;
     }
     function forme_(sorte, x, y, l, h) {      // un rectangle, un ovale, un polygone ou une étoile dans ce cadre, en pixels
       if (sorte === "rect") return [[x, y], [x + l, y], [x + l, y + h], [x, y + h]]; if (sorte === "ovale") return G.rondSvg(x + l / 2, y + h / 2, Math.abs(l) / 2, Math.abs(h) / 2);
@@ -222,13 +251,15 @@ const FormesEdit = (() => {
       if (ch.length <= 16) for (const i of ch) { const p = lePoint(T, i); if (p && estCourbe(p)) for (const k of [3, 5]) if (loin([p[k], p[k + 1]]) <= 8 && loin(p) > 6) return { quoi: "tige", i, k }; }
       let b = null; tousPoints(T).forEach((p, i) => { const d = loin(p); if (d <= 9 && (!b || d < b.d)) b = { quoi: "point", i, d }; }); if (b) return b;
       const c = cadreT(); if (c) for (const [k, a] of Object.entries(placesT(c).r)) if (Math.hypot(a[0] - x, a[1] - y) <= 9) return { quoi: "poignee", k };
-      let s = null; tousCotes(T).forEach((c, j) => { const k = c.k.map(E); if (x < Math.min(...k.map(a => a[0])) - 8 || x > Math.max(...k.map(a => a[0])) + 8 || y < Math.min(...k.map(a => a[1])) - 8 || y > Math.max(...k.map(a => a[1])) + 8) return; const r = presDuCote(c, V, x, y); if (r.d <= 7 && (!s || r.d < s.r.d)) s = { quoi: "cote", c, j, r }; }); if (s) return s;
-      const p = px(depuis(x, y)); let m = -1, a = Infinity; mcx().forEach((P, i) => { const Q = enPx([P]); if (G.dedans(Q, p[0], p[1])) { const v = Math.abs(G.aire(Q[0])); if (v < a) { a = v; m = i; } } });
+      let s = null; tousCotes(T).forEach((c, j) => { if (deTrop(T, c)) return; const k = c.k.map(E); if (x < Math.min(...k.map(a => a[0])) - 8 || x > Math.max(...k.map(a => a[0])) + 8 || y < Math.min(...k.map(a => a[1])) - 8 || y > Math.max(...k.map(a => a[1])) + 8) return; const r = presDuCote(c, V, x, y); if (r.d <= 7 && (!s || r.d < s.r.d)) s = { quoi: "cote", c, j, r }; }); if (s) return s;
+      const p = px(depuis(x, y)); let m = -1, a = Infinity; mcx().forEach((P, i) => { if (P.ouvert) return; const Q = enPx([P]); if (G.dedans(Q, p[0], p[1])) { const v = Math.abs(G.aire(Q[0])); if (v < a) { a = v; m = i; } } });
+      if (m < 0 && c && entiers().some(i => mcx()[i].ouvert) && p[0] >= c.x && p[0] <= c.x + c.l && p[1] >= c.y && p[1] <= c.y + c.h) m = entiers().find(i => mcx()[i].ouvert);      // un trait choisi se prend par son cadre
       return m >= 0 ? { quoi: "morceau", m } : { quoi: "rien" };
     }
+    const dit1 = v => Math.max(T.l, T.h) < 160 ? v.toFixed(1).replace(/\.0$/, "").replace(".", ",") : String(Math.round(v));
     const CURSEURS = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", rot: "grab" };
     function survoleA(ev) {
-      const [x, y] = souris(ev), a = survole; survole = null; let c = "crosshair"; mesure.textContent = non ? "" : (p => `x ${Math.round(p[0])} · y ${Math.round(p[1])}`)(px(depuis(x, y)));
+      const [x, y] = souris(ev), a = survole; survole = null; let c = "crosshair"; mesure.textContent = non ? "" : (p => `x ${dit1(p[0])} · y ${dit1(p[1])}`)(px(depuis(x, y)));
       if (non) c = "default"; else if (espace || outilF === "main") c = "grab";
       else if (outilF === "choix") { survole = vise_(x, y); c = { point: "move", tige: "move", cote: "copy", morceau: "move", rien: "default" }[survole.quoi] || CURSEURS[survole.k]; if (survole.quoi === "cote" && survole.c.droit && ev.altKey) c = "move"; }
       else if (plume) { plume.ferme = plume.P.length > 1 && Math.hypot(E(plume.P[0])[0] - x, E(plume.P[0])[1] - y) <= 10; plume.q = plume.ferme ? plume.P[0].slice(0, 2) : tourDroit(colle(depuis(x, y), [], ev, true), plume.P[plume.P.length - 1], ev); }
@@ -251,7 +282,7 @@ const FormesEdit = (() => {
     }
     function finSuis(ev) { const g = suis_; if (!g) return; suis_ = null; guides_ = []; cadreSel = null; if (g.parti) clic = { t: 0 }; try { S.releasePointerCapture(g.id); } catch (e) {} g.fin(g.parti, ev); dessine(); }
     const vers = (p, dx, dy) => [p[0] + dx / vue.z / T.l * 100, p[1] + dy / vue.z / T.h * 100], droitS = (dx, dy, e) => !e.shiftKey ? [dx, dy] : Math.abs(dx) > Math.abs(dy) ? [dx, 0] : [0, dy];
-    const mesureP = p => { const a = px(p); mesure.textContent = `x ${Math.round(a[0])} · y ${Math.round(a[1])}`; };
+    const mesureP = p => { const a = px(p); mesure.textContent = `x ${dit1(a[0])} · y ${dit1(a[1])}`; };
     function tirePoints(ev, i, l, neuf_) {      // le point i, et ceux qui sont choisis avec lui
       const B = copie(T), p0 = lePoint(B, i).slice(0, 2), avant = neuf_ || JSON.stringify(T);
       suis(ev, (dx, dy, e) => { const [a, b] = droitS(dx, dy, e), z = colle(vers(p0, a, b), l, e), n = copie(B); l.forEach(k => deplacePoint(lePoint(n, k), z[0] - p0[0], z[1] - p0[1])); mesureP(z); change(n); }, () => { if (JSON.stringify(T) !== avant) range_(); else { dessine(); peintFiche(); } });
@@ -272,7 +303,7 @@ const FormesEdit = (() => {
       const e = entiers(); if (ev.shiftKey) { const l = rangsDe([m]); ch = e.includes(m) ? ch.filter(i => !l.includes(i)) : [...new Set(ch.concat(l))]; dessine(); peintFiche(); return; }
       const deja = e.includes(m); if (!deja) ch = rangsDe([m]); let l = ch.slice(), B = copie(T), copies = false; const b = G.boite(enPx(entiers().map(i => mcx()[i]))), bords = [b.x, b.x + b.l / 2, b.x + b.l].map(v => v / T.l * 100), hauts = [b.y, b.y + b.h / 2, b.y + b.h].map(v => v / T.h * 100);
       dessine(); suis(ev, (dx, dy, e) => {
-        if (e.altKey && !copies) { copies = true; const M = morceauxForme(B), n = M.length, L = entiers(); poseM(B, M.concat(copie(L.map(i => M[i])))); T = copie(B); l = ch = rangsDe(L.map((z, i) => n + i)); }
+        if (e.altKey && !copies) { copies = true; const M = mDe(B), n = M.length, L = entiers(); poseM(B, M.concat(copieM(L.map(i => M[i])))); T = copie(B); l = ch = rangsDe(L.map((z, i) => n + i)); }
         const [ax, ay] = droitS(dx, dy, e), v = vers([0, 0], ax, ay), S_ = new Set(l), u = colleA(bords.map(z => z + v[0]), 0, S_, e), w = colleA(hauts.map(z => z + v[1]), 1, S_, e); guides_ = [u && u.b != null && { x: u.b }, w && w.b != null && { y: w.b }].filter(Boolean);
         const n = copie(B), x = v[0] + (u ? u.a : 0), y = v[1] + (w ? w.a : 0); l.forEach(k => deplacePoint(lePoint(n, k), x, y)); mesureP([bords[0] + x, hauts[0] + y]); change(n);
       }, parti => { if (parti) range_(); else { if (deja && e.length > 1) ch = rangsDe([m]); dessine(); peintFiche(); } });
@@ -291,7 +322,7 @@ const FormesEdit = (() => {
         if (n_ || s_) { const v = (n_ ? b.y : b.y + b.h) + y, c = colleA([v / T.h * 100], 1, S_, e); if (c && !e.shiftKey) { y += c.a / 100 * T.h; if (c.b != null) guides_.push({ y: c.b }); } } else y = 0;
         let sx = b.l > .01 ? (b.l + (o ? -x : x) * m) / b.l : 1, sy = b.h > .01 ? (b.h + (n_ ? -y : y) * m) / b.h : 1;
         if (e.shiftKey) { if (!(o || e_)) sx = sy; else if (!(n_ || s_)) sy = sx; else sx = sy = Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy; }
-        const ax = e.altKey || !(o || e_) ? cx : o ? b.x + b.l : b.x, ay = e.altKey || !(n_ || s_) ? cy : n_ ? b.y + b.h : b.y; mesure.textContent = `${Math.round(Math.abs(b.l * sx))} × ${Math.round(Math.abs(b.h * sy))}`;
+        const ax = e.altKey || !(o || e_) ? cx : o ? b.x + b.l : b.x, ay = e.altKey || !(n_ || s_) ? cy : n_ ? b.y + b.h : b.y; mesure.textContent = `${dit1(Math.abs(b.l * sx))} × ${dit1(Math.abs(b.h * sy))}`;
         change(transforme(copie(B), l, (x, y) => [ax + (x - ax) * sx, ay + (y - ay) * sy]));
       }, parti => { if (parti) range_(); });
     }
@@ -304,24 +335,25 @@ const FormesEdit = (() => {
       const a = px(colle(depuis(...souris(ev)), [], ev));
       suis(ev, (dx, dy, e, x, y) => {
         suis_.alt = false; const b = px(colle(depuis(x, y), [], e)); let l = b[0] - a[0], h = b[1] - a[1], x0 = a[0], y0 = a[1]; if (e.shiftKey) { const m = Math.max(Math.abs(l), Math.abs(h)); l = l < 0 ? -m : m; h = h < 0 ? -m : m; } if (e.altKey) { x0 -= l; y0 -= h; l *= 2; h *= 2; }
-        neuf = { P: forme_(sorte, Math.min(x0, x0 + l), Math.min(y0, y0 + h), Math.abs(l) || .1, Math.abs(h) || .1).map(p => estCourbe(p) ? [...pc(p), "c", ...pc([p[3], p[4]]), ...pc([p[5], p[6]])] : pc(p)), grand: Math.abs(l) * vue.z > 4 && Math.abs(h) * vue.z > 4 }; mesure.textContent = `${Math.round(Math.abs(l))} × ${Math.round(Math.abs(h))}`; peintDessus();
+        neuf = { P: forme_(sorte, Math.min(x0, x0 + l), Math.min(y0, y0 + h), Math.abs(l) || .1, Math.abs(h) || .1).map(p => estCourbe(p) ? [...pc(p), "c", ...pc([p[3], p[4]]), ...pc([p[5], p[6]])] : pc(p)), grand: Math.abs(l) * vue.z > 4 && Math.abs(h) * vue.z > 4 }; mesure.textContent = `${dit1(Math.abs(l))} × ${dit1(Math.abs(h))}`; peintDessus();
       }, () => { const n = neuf; neuf = null; if (n && n.grand) ajouteMorceau(n.P, gouts.mode === "moins"); });
     }
     function tireCrayon(ev) {
       const Q = [souris(ev)]; neuf = { libre: Q };
       suis(ev, (dx, dy, e, x, y) => { const l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (l.length ? l.map(souris) : [[x, y]]).forEach(p => Q.push(p)); peintDessus(); }, () => {
-        neuf = null; const t = 1.8 / vue.z, P = Q.length > 6 ? G.crayon(Q.map(p => px(depuis(p[0], p[1]))), t) : null, b = P && G.boite([P]); if (!P || P.length < 3 || b.l * vue.z < 6 || b.h * vue.z < 6) { parle("Trop petit pour faire un contour"); return; } ajouteMorceau(enPc([P])[0], gouts.mode === "moins");
+        neuf = null; const z = Q[Q.length - 1], trait = auTrait() && Math.hypot(z[0] - Q[0][0], z[1] - Q[0][1]) > 12, t = 1.8 / vue.z, P = Q.length > 6 ? G.crayon(Q.map(p => px(depuis(p[0], p[1]))), t, trait) : null, b = P && G.boite([P]); if (!P || !G.tient(P) || (trait ? Math.max(b.l, b.h) * vue.z < 6 : b.l * vue.z < 6 || b.h * vue.z < 6)) { parle("Trop petit pour faire un contour"); return; } ajouteMorceau(enPc([P])[0], gouts.mode === "moins");
       });
     }
     function plumePresse(ev) {
       const [x, y] = souris(ev);
       if (plume && plume.P.length > 1 && Math.hypot(E(plume.P[0])[0] - x, E(plume.P[0])[1] - y) <= 10) { fermePlume(); return; }
-      const der = plume && plume.P[plume.P.length - 1]; if (der && Math.hypot(E(der)[0] - x, E(der)[1] - y) < 4) { fermePlume(); return; }      // un double-clic ferme aussi
+      const der = plume && plume.P[plume.P.length - 1]; if (der && Math.hypot(E(der)[0] - x, E(der)[1] - y) < 4) { fermePlume(auTrait()); return; }      // un double-clic ferme aussi
       const p = tourDroit(colle(depuis(x, y), [], ev), der, ev).map(centieme); if (!plume) plume = { P: [] }; plume.P.push(p); plume.q = null; const i = plume.P.length - 1; aide(); peintDessus();
       suis(ev, (dx, dy, e, X_, Y_) => { if (!plume) return; const z = tourDroit(depuis(X_, Y_), p, e).map(centieme); plume.P[i] = [p[0], p[1], "c", centieme(2 * p[0] - z[0]), centieme(2 * p[1] - z[1]), z[0], z[1]]; peintDessus(); }, () => peintDessus());
     }
-    function fermePlume() {
-      const P = plume && plume.P; if (!P) return; let N = P; if (P.length === 2 && P.some(estCourbe)) { const K = [].concat(...G.cotes(P).map(k => coupeCourbe(k, .5))); N = G.noeuds(K); }
+    function fermePlume(ouvert) {
+      const P = plume && plume.P; if (!P) return; if (ouvert) { if (P.length < 2) { parle("Il faut au moins deux points pour un trait"); return; } plume = null; aide(); ajouteMorceau(G.marque(P.map(p => p.map(v => typeof v === "number" ? centieme(v) : v)), true)); return; }
+      let N = P; if (P.length === 2 && P.some(estCourbe)) { const K = [].concat(...G.cotes(P).map(k => coupeCourbe(k, .5))); N = G.noeuds(K); }
       if (N.length < 3) { parle("Il faut au moins trois points pour fermer une forme"); return; } plume = null; aide(); ajouteMorceau(N.map(p => p.map(v => typeof v === "number" ? centieme(v) : v)), gouts.mode === "moins");
     }
     function tireVue(ev) { const x = vue.x, y = vue.y; scn.style.cursor = "grabbing"; suis(ev, (dx, dy) => { vue.x = x + dx; vue.y = y + dy; vue.auto = false; dessine(); }, () => { scn.style.cursor = "grab"; }); }
@@ -346,6 +378,10 @@ const FormesEdit = (() => {
       const [x, y] = souris(ev), dx = x - suis_.x0, dy = y - suis_.y0; if (!suis_.parti && Math.hypot(dx, dy) < 3) return; suis_.parti = true; suis_.bouge(dx, dy, ev, x, y);
     });
     ["pointerup", "pointercancel"].forEach(n => S.addEventListener(n, ev => { if (suis_ && ev.pointerId === suis_.id) finSuis(ev); }));
+    S.addEventListener("dblclick", ev => {      // sur une autre pièce du dessin : c'est elle qu'on reprend
+      if (fini || pour !== "piece" || non || outilF !== "choix" || !copieD) return; const [x, y] = souris(ev); if (/point|tige|cote|poignee/.test(vise_(x, y).quoi)) return;
+      const i = Dessins.sous(copieD.svg, ...depuis(x, y), PC.i); if (i >= 0 && i !== PC.i) { neuveP = ""; Dessins.choisitPiece(i); }
+    });
     S.addEventListener("pointerleave", () => { if (suis_) return; survole = null; if (plume) plume.q = null; peintDessus(); mesure.textContent = ""; });
     scn.addEventListener("contextmenu", ev => ev.preventDefault());
     xpPince(scn, (k, x, y) => { const r = scn.getBoundingClientRect(); zoome_(k, x - r.left, y - r.top); });
@@ -354,17 +390,22 @@ const FormesEdit = (() => {
     /* ---------- les commandes ---------- */
     function retire(l) {               // des points ; tous ceux d'un morceau : il s'en va
       const n = copie(T); if (!l.length) return;
-      if (!retireDesPoints(n, l)) { if (pour === "objet" || l.length < nbPoints()) { parle(l.length < nbPoints() ? "Un morceau garde au moins trois points" : "Une forme garde au moins un morceau. « Retirer la découpe » rend l'objet entier."); return; } n.p = []; delete n.m; }
-      ch = []; fais(n);
+      let d = 0; const reste = mcx().map(P => { const r = G.marque(P.filter((p, j) => !l.includes(d + j)), P.ouvert); d += P.length; return r; }).filter(G.tient);      // un morceau qui n'a plus trois points (deux, pour un trait) s'en va avec eux
+      if (!reste.length && (pour !== "libre" || l.length < nbPoints())) { parle(l.length < nbPoints() ? "Un morceau garde au moins trois points" : pour === "piece" ? "Une pièce garde au moins un morceau. Dans le volet de droite, « Masquer » la cache en entier." : "Une forme garde au moins un morceau. « Retirer la découpe » rend l'objet entier."); return; }
+      poseM(n, copieM(reste)); ch = []; fais(n);
+    }
+    function typeP(n, l, t) {          // des points en angles, arrondis ou courbes ; au bout d'un trait, la courbe part vers son seul voisin
+      typeDesPoints(n, l, t, null, n.l, n.h); if (t !== "c") return;
+      l.forEach(k => { const o = ouPoint(n, k); if (!o || !n.o || !n.o.includes(o.m) || (o.j && o.j < o.n - 1)) return; const p = o.P[o.j], v = o.P[o.j ? o.j - 1 : 1], s = o.j ? -1 : 1, x = (v[0] - p[0]) / 3 * s, y = (v[1] - p[1]) / 3 * s; o.P[o.j] = [p[0], p[1], "c", centieme(p[0] - x), centieme(p[1] - y), centieme(p[0] + x), centieme(p[1] + y)]; });
     }
     const portee_ = () => { const e = entiers(); return e.length ? e : mcx().map((P, m) => m); };      // ce que vise une commande : les morceaux choisis, sinon tout
     function surMorceaux(fn, l) {      // fn(morceaux en pixels, leur cadre) → morceaux en pixels, dans le même ordre et avec autant de points
       const e = l || portee_(); if (!e.length) return; const n = copie(T), M = mcx(), avant = entiers().length > 0, N = enPc(fn(enPx(e.map(m => M[m])), G.boite(enPx(e.map(m => M[m]))))); poseM(n, M.map((P, m) => e.includes(m) ? N[e.indexOf(m)] : P)); T = n; if (avant) ch = rangsDe(e); else ch = []; range_();
     }
     function surPoints(fn) { const l = ch.length && !entiers().length ? ch : rangsDe(portee_()); if (!l.length) return; const n = copie(T); fn(n, l); fais(n); }      // les points choisis, sinon ceux des morceaux visés
-    function remplaceM(e, N) { const M = mcx(), n = copie(T), reste = M.filter((x, m) => !e.includes(m)), P = (T.r > 0 && reste.length ? enPc(G.fige(poseM(copie(T), copie(reste)))) : reste).concat(enPc(N)); if (!P.length) { parle("Il ne resterait rien"); return; } delete n.r; delete n.de; poseM(n, P); T = n; ch = rangsDe(N.map((x, i) => P.length - N.length + i)); range_(); }
+    function remplaceM(e, N) { const M = mcx(), n = copie(T), reste = M.filter((x, m) => !e.includes(m)), P = (T.r > 0 && reste.length ? enPc(G.fige(poseM(copie(T), copieM(reste)))) : reste).concat(enPc(N)); if (!P.length) { parle("Il ne resterait rien"); return; } delete n.r; delete n.de; poseM(n, P); T = n; ch = rangsDe(N.map((x, i) => P.length - N.length + i)); range_(); }
     function croise(op) {              // réunir, creuser, garder le commun, exclure : entre les morceaux choisis ; un seul : avec le reste de la forme
-      const e = entiers(), M = mcx(); if (!e.length || M.length < 2) return; const fige1 = l => G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(l.map(m => M[m]))));
+      const e = entiers(), M = mcx(); if (!e.length || M.length < 2) return; if (fermes(M.map((P, m) => m)).length < M.length) { parle("Un trait ouvert n'a pas de dedans : « Fermer » d'abord"); return; } const fige1 = l => G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(l.map(m => M[m]))));
       if (e.length > 1) remplaceM(e, G.combine(fige1([e[0]]), e.slice(1).map(m => fige1([m])), op));
       else { const reste = M.map((P, m) => m).filter(m => m !== e[0]); const A = fige1(reste), B = fige1(e); remplaceM(M.map((P, m) => m), G.combine(A, B, op)); ch = []; dessine(); peintFiche(); }
     }
@@ -372,9 +413,10 @@ const FormesEdit = (() => {
     const FAITS = {
       annule: () => annule(), retablis: () => annule(true), moinsz: () => zoome_(1 / 1.25), plusz: () => zoome_(1.25), ajustez: () => { ajusteVue(); dessine(); },
       aimant: () => { gouts.aimant = !gouts.aimant; noteGouts(); peintHaut(); }, image: () => { gouts.image = !gouts.image; noteGouts(); sigI = "-"; peintHaut(); dessine(); },
-      angle: () => surPoints((n, l) => typeDesPoints(n, l, "a", null, n.l, n.h)), arrondi: () => surPoints((n, l) => typeDesPoints(n, l, "r", null, n.l, n.h)), courbe: () => surPoints((n, l) => typeDesPoints(n, l, "c", null, n.l, n.h)),
+      angle: () => surPoints((n, l) => typeP(n, l, "a")), arrondi: () => surPoints((n, l) => typeP(n, l, "r")), courbe: () => surPoints((n, l) => typeP(n, l, "c")),
       retire: () => retire(ch), egales: () => surPoints((n, l) => l.forEach(k => { const p = lePoint(n, k); if (!estCourbe(p)) return; const a = px([p[3] - p[0], p[4] - p[1]]), b = px([p[5] - p[0], p[6] - p[1]]), u = [b[0] - a[0], b[1] - a[1]], lu = Math.hypot(...u) || 1, r = (Math.hypot(...a) + Math.hypot(...b)) / 2, z = pc([u[0] / lu * r, u[1] / lu * r]); p[3] = centieme(p[0] - z[0]); p[4] = centieme(p[1] - z[1]); p[5] = centieme(p[0] + z[0]); p[6] = centieme(p[1] + z[1]); })),
-      double: () => { const e = entiers(), M = mcx(), n = copie(T); poseM(n, M.concat(G.deplace(copie(e.map(m => M[m])), 14 / T.l * 100, 14 / T.h * 100).map(P => P.map(p => p.map(v => typeof v === "number" ? centieme(v) : v))))); T = n; ch = rangsDe(e.map((z, i) => M.length + i)); range_(); },
+      double: () => { const e = entiers(), M = mcx(), n = copie(T), d = Math.min(14, Math.max(T.l, T.h) * .06); poseM(n, M.concat(enPc(G.deplace(enPx(e.map(m => M[m])), d, d)))); T = n; ch = rangsDe(e.map((z, i) => M.length + i)); range_(); },
+      ouvreM: () => ouvreM_(true), fermeM: () => ouvreM_(false),
       oteM: () => retire(rangsDe(entiers())), tous: () => { ch = [...Array(nbPoints()).keys()]; dessine(); peintFiche(); }, aucun: () => { ch = []; dessine(); peintFiche(); },
       union: () => croise("union"), moins: () => croise("moins"), commun: () => croise("commun"), exclut: () => croise("exclut"),
       mh: () => surMorceaux((M, b) => G.etire(M, -1, 1, b.x + b.l / 2, 0)), mv: () => surMorceaux((M, b) => G.etire(M, 1, -1, 0, b.y + b.h / 2)), qt: () => surMorceaux((M, b) => G.tourne(M, 90, b.x + b.l / 2, b.y + b.h / 2)),
@@ -383,26 +425,30 @@ const FormesEdit = (() => {
       centre: () => surMorceaux((M, b) => G.deplace(M, T.l / 2 - b.x - b.l / 2, T.h / 2 - b.y - b.h / 2)),
       lisse: () => surMorceaux(M => M.map(P => G.lisse(P))), redresse: () => surPoints((n, l) => l.forEach(k => { const o = ouPoint(n, k); o.P[o.j] = o.P[o.j].slice(0, 2); })),
       simplifie: () => { const e = portee_(), M = mcx(); if (!e.length) return; const a = nbPoints(), N = enPc(tasse(enPx(e.map(m => M[m])))), n = copie(T); poseM(n, M.map((P, m) => e.includes(m) ? N[e.indexOf(m)] : P)); ch = []; T = n; range_(); parle(nbPoints() < a ? `${a} points avant, ${nbPoints()} maintenant` : "Rien à simplifier : chaque point compte"); },
-      affine: () => surPoints((n, l) => { const C = new Set(l); [...tousCotes(n)].map((c, j) => ({ c, j })).filter(x => !x.c.coin && C.has(x.c.i)).reverse().forEach(x => { const j = tousCotes(n).findIndex(c => c.i === x.c.i && !c.coin); if (j >= 0) glisseUnPoint(n, j, .5); }); ch = []; }),
-      inverse: () => { const r = G.combine([[[0, 0], [T.l, 0], [T.l, T.h], [0, T.h]]], G.fige(T), "moins"); if (!r.length) { parle("La forme remplit tout le cadre : il ne resterait rien"); return; } const n = copie(T); delete n.r; delete n.de; poseM(n, enPc(r)); ch = []; fais(n); },
+      affine: () => surPoints((n, l) => { const C = new Set(l); [...tousCotes(n)].map((c, j) => ({ c, j })).filter(x => !x.c.coin && !deTrop(n, x.c) && C.has(x.c.i)).reverse().forEach(x => { const j = tousCotes(n).findIndex(c => c.i === x.c.i && !c.coin); if (j >= 0) glisseUnPoint(n, j, .5); }); ch = []; }),
+      inverse: () => { const r = G.combine([[[0, 0], [T.l, 0], [T.l, T.h], [0, T.h]]], G.fige(poseM(copie(T), copieM(mcx().filter(P => !P.ouvert)))), "moins"); if (!r.length) { parle("La forme remplit tout le cadre : il ne resterait rien"); return; } const n = copie(T); delete n.r; delete n.de; poseM(n, enPc(r)); ch = []; fais(n); },
       grossit: () => bord_(1), maigrit: () => bord_(-1), evide: () => bord_(0),
       demiG: () => symetrie("g"), demiD: () => symetrie("d"), demiH: () => symetrie("h"), demiB: () => symetrie("b"),
-      fige: () => { const n = copie(T); if (T.trm > 0) { poseM(n, enPc(G.allege(enPx(contoursForme(T)), .5, 14))); ["trm", "trn", "gr"].forEach(k => delete n[k]); } else poseM(n, enPc(G.fige(T))); delete n.r; delete n.de; ch = []; fais(n); },
+      fige: () => { const n = copie(T); if (T.trm > 0) { poseM(n, enPc(G.allege(enPx(trembles(T)), .5, 14))); ["trm", "trn", "gr"].forEach(k => delete n[k]); } else poseM(n, enPc(G.fige(T))); delete n.r; delete n.de; ch = []; fais(n); },
       autre: () => { const n = copie(T); n.gr = Math.floor(Math.random() * 9000) + 1; fais(n); },
       plus: () => { gouts.mode = "plus"; noteGouts(); peintFiche(); }, creuse: () => { gouts.mode = "moins"; noteGouts(); peintFiche(); }, etoile: () => { gouts.etoile = !gouts.etoile; noteGouts(); peintFiche(); },
       banque: () => Formes.ouvre({ pour: "dessin" }), svg: () => q('[data-pour="svg"]').click(), calque: () => q('[data-pour="calque"]').click(), otecalque: () => { calque_ = null; sigI = "-"; peintFiche(); dessine(); },
       recommence: () => { idM = ""; nom = "Ma forme"; T = vide(T.l, T.h); ch = []; plume = null; range_(); }, sans: () => { if (non) return; retireForme(); },
-      garde: async () => garde_(""), enregistre: async () => garde_(idM), fichier: () => { const t = pour === "libre" ? finie() : copie(T); if (t) Formes.telecharge(t, pour === "libre" ? nom : nomDe(trouve(sel))); else parle("Rien encore à enregistrer"); },
-      pose: () => poser(), boite: () => poser(true), libre: () => { const t = copie(T); va("libre"); T = Formes.petite(t); delete T.de; nom = "Ma forme"; idM = ""; ajusteVue(); range_(); },
+      garde: async () => garde_(""), enregistre: async () => garde_(idM), fichier: () => { const t = pour === "objet" ? copie(T) : finie(); if (t) Formes.telecharge(t, pour === "libre" ? nom : nomDe(trouve(sel))); else parle("Rien encore à enregistrer"); },
+      pieceAvant: () => autrePiece(-1), pieceApres: () => autrePiece(1), pieceNeuve: () => ajoutePiece("plein"), neuvePlein: () => ajoutePiece("plein"), neuveTrait: () => ajoutePiece("trait"), neuveNon: () => { ajoutePiece(""); prend("choix"); }, origineP: () => { ch = []; Dessins.origine(PC.i); },
+      pose: () => poser(), boite: () => poser(true), libre: () => { const t = pour === "piece" ? finie() : copie(T); if (!t) { parle("Cette pièce est faite de traits : une forme a besoin d'un contour fermé"); return; } va("libre"); T = Formes.petite(t); delete T.de; nom = "Ma forme"; idM = ""; ajusteVue(); range_(); },
       donne: () => { const t = finie(), { l, non: n } = Formes.cibles(); if (!t) { parle("Rien encore à donner"); return; } if (!l.length) { parle(n); return; } Formes.donneA(l, ta => Formes.dansLeCadre(copie(t), ta), true); if (l.length === 1) va("objet"); },
     };
+    const autrePiece = d => { neuveP = ""; const i = Dessins.voisine(PC && PC.i, d); if (i >= 0) Dessins.choisitPiece(i); };
+    function ouvreM_(o) { const e = entiers(), M = mcx(); if (!e.length) return; if (!o && e.some(m => M[m].length < 3)) { parle("Il faut au moins trois points pour fermer un trait"); return; } const n = copie(T); poseM(n, M.map((P, m) => e.includes(m) ? G.marque(P.slice(), o) : P)); T = n; range_(); }      // un trait qui se referme, ou un contour qui s'ouvre après son dernier point
     const tourneDe = s => { const i = F.querySelector('[data-f="angle"]'), a = (i && parseFloat(i.value)) || 15; angle_ = a; surMorceaux((M, b) => G.tourne(M, a * s, b.x + b.l / 2, b.y + b.h / 2)); }; let angle_ = 15;
-    function symetrie(c) { const e = portee_(), M = mcx(); if (!e.length) return; const A = G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(e.map(m => M[m])))), N = G.symetrie(A, c, G.boite(A)); if (!N.length) return; remplaceM(e, N); if (e.length === M.length) { ch = []; dessine(); peintFiche(); } }
+    const bordDe = () => pour === "piece" ? bordP : gouts.bord;
+    function symetrie(c) { const e = fermes(portee_()), M = mcx(); if (!e.length) return; const A = G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(e.map(m => M[m])))), N = G.symetrie(A, c, G.boite(A)); if (!N.length) return; remplaceM(e, N); if (e.length === M.length) { ch = []; dessine(); peintFiche(); } }
     function bord_(s) {                // le contour poussé dehors (1) ou rentré (-1) de tant de pixels ; 0 : un bord de cette épaisseur, et le reste vide
-      const e = portee_(), M = mcx(); if (!e.length) return; const tout_ = e.length === M.length, A = G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(e.map(m => M[m])))), N = G.decale(A, (s || -1) * gouts.bord);
-      if (!N.length) { parle(`Trop : à ${gouts.bord} px du bord, il ne reste rien`); return; } remplaceM(e, s ? N : G.combine(A, [], "union").concat(N)); if (tout_) { ch = []; dessine(); peintFiche(); }
+      const e = fermes(portee_()), M = mcx(); if (!e.length) return; const tout_ = e.length === M.length, A = G.fige(poseM(Object.assign(copie(T), { trm: 0 }), copie(e.map(m => M[m])))), N = G.decale(A, (s || -1) * bordDe());
+      if (!N.length) { parle(`Trop : à ${bordDe()} px du bord, il ne reste rien`); return; } remplaceM(e, s ? N : G.combine(A, [], "union").concat(N)); if (tout_) { ch = []; dessine(); peintFiche(); }
     }
-    async function garde_(id) { const t = pour === "libre" ? finie() : copie(T); if (!t) { parle("Rien encore à garder"); return; } const f = await Formes.garde(t, pour === "libre" ? nom : "Ma forme", id); if (pour === "libre") { idM = f.id; noteU(); } parle(`« ${f.nom} » est dans « Mes formes »`); peintFiche(); }
+    async function garde_(id) { const t = pour === "objet" ? copie(T) : finie(); if (!t) { parle("Rien encore à garder"); return; } const f = await Formes.garde(t, pour === "libre" ? nom : "Ma forme", id); if (pour === "libre") { idM = f.id; noteU(); } parle(`« ${f.nom} » est dans « Mes formes »`); peintFiche(); }
     function poser(boite) { const t = finie(); if (!t) { parle("Rien encore à poser : dessiner d'abord un contour"); return; } const s = Formes.poseSurPage(t, nom, null, boite); if (s) parle(`« ${nom} » est sur la page`); else parle(Formes.empeche()); }
     function ajoute(tr, n) {           // une forme venue de la banque, d'un symbole ou d'un fichier : au milieu de ce qu'on voit
       if (non) { parle(non); return; } const M = G.fige(Object.assign(copie(tr), { l: tr.l, h: tr.h })), seule = !mcx().length;
@@ -425,7 +471,7 @@ const FormesEdit = (() => {
       else L.forEach(z => { const but = /gauche|haut/.test(k) ? D[0] : /droite|bas/.test(k) ? D[1] - z.b[t] : (D[0] + D[1] - z.b[t]) / 2; va_(z, but - z.b[a]); });
       fais(n);
     }
-    function sorte(m, M, Px) { const p = Px[m][0]; let n = 0; Px.forEach((P, i) => { if (i !== m && G.dedans([P], p[0], p[1])) n++; }); return n % 2 ? "Trou" : n ? "Îlot dans un trou" : M.length > 1 ? "Plein" : "Contour"; }
+    function sorte(m, M, Px) { if (M[m].ouvert) return "Trait"; const p = Px[m][0]; let n = 0; Px.forEach((P, i) => { if (i !== m && !P.ouvert && G.dedans([P], p[0], p[1])) n++; }); return auTrait() ? "Contour fermé" : n % 2 ? "Trou" : n ? "Îlot dans un trou" : M.length > 1 ? "Plein" : "Contour"; }
     function blocPoints() {
       const l = ch.filter(i => lePoint(T, i)), entier = entiers().length > 0 && rangsDe(entiers()).length === l.length; if (!l.length) return "";
       const ts = new Set(l.map(i => typePoint(T, i))), t = ts.size === 1 ? [...ts][0] : "", P = l.map(i => px(lePoint(T, i))), egal = k => P.every(p => Math.abs(p[k] - P[0][k]) < .05) ? +P[0][k].toFixed(1) : null, r = l.map(i => lePoint(T, i)).filter(p => !estCourbe(p)).map(p => typeof p[2] === "number" ? p[2] : +T.r || 0);
@@ -436,41 +482,47 @@ const FormesEdit = (() => {
     }
     function blocMorceaux() {
       const M = mcx(), e = entiers(); if (!M.length) return ""; const Px = enPx(M), b = e.length ? cadreT() || G.boite(e.map(m => Px[m])) : null;
-      return `<section><h4>Morceaux</h4><div class="fe-m">${M.map((P, m) => { const c = G.boite([Px[m]]), k = 24 / Math.max(c.l, c.h, .01); return `<button data-m="${m}" class="${e.includes(m) ? "on" : ""}"><svg width="28" height="28" viewBox="-2 -2 28 28"><path d="${Formes.chemin({ p: P, l: T.l, h: T.h, r: T.r }, T.l * k, T.h * k)}" transform="translate(${centieme(-c.x * k + (24 - c.l * k) / 2)} ${centieme(-c.y * k + (24 - c.h * k) / 2)})"/></svg><span>${sorte(m, M, Px)}</span><i>${P.length} points</i></button>`; }).join("")}</div>`
-        + (e.length ? `<div class="fe-2">${N_("bx", "X", +b.x.toFixed(1))}${N_("by", "Y", +b.y.toFixed(1))}${N_("bl", "Largeur", +b.l.toFixed(1), { min: 1 })}${N_("bh", "Hauteur", +b.h.toFixed(1), { min: 1 })}</div><div class="fe-al">${ALIGNE.slice(0, e.length > 2 ? 8 : 6).map(a => `<button data-al="${a[0]}" title="${a[1]}${e.length > 1 ? "" : " du cadre"}" aria-label="${a[1]}">${icone(`<path d="${a[2]}"/>`)}</button>`).join("")}</div><div class="fe-l">${B_("double", "Dupliquer", "⌘D, ou ⌥ en glissant le morceau")}${B_("oteM", "Supprimer", "⌫")}</div>` : "")
-        + (e.length && M.length > 1 ? `<p class="sy-petit">${e.length > 1 ? "Entre les morceaux choisis" : "Ce morceau, avec le reste de la forme"} :</p><div class="fe-l">${B_("union", "Réunir", "Les fondre en un seul contour")}${B_("moins", "Creuser", e.length > 1 ? "Le premier, creusé par les autres" : "Il découpe le reste de la forme")}${B_("commun", "Commun", "Ne garder que ce qu'ils couvrent ensemble")}${B_("exclut", "Exclure", "Vider ce qu'ils couvrent ensemble")}</div>` : "") + `</section>`;
+      return `<section><h4>Morceaux</h4><div class="fe-m">${M.map((P, m) => { const c = G.boite([Px[m]]), k = 24 / Math.max(c.l, c.h, .01); return `<button data-m="${m}" class="${e.includes(m) ? "on" : ""}"><svg width="28" height="28" viewBox="-2 -2 28 28"${P.ouvert || auTrait() ? ' class="fe-trait"' : ""}><path d="${G.chemin({ p: P, l: T.l, h: T.h, r: T.r }, T.l * k, T.h * k)}" transform="translate(${centieme(-c.x * k + (24 - c.l * k) / 2)} ${centieme(-c.y * k + (24 - c.h * k) / 2)})"/></svg><span>${sorte(m, M, Px)}</span><i>${P.length} points</i></button>`; }).join("")}</div>`
+        + (e.length ? `<div class="fe-2">${N_("bx", "X", +b.x.toFixed(1))}${N_("by", "Y", +b.y.toFixed(1))}${N_("bl", "Largeur", +b.l.toFixed(1), { min: 1 })}${N_("bh", "Hauteur", +b.h.toFixed(1), { min: 1 })}</div><div class="fe-al">${ALIGNE.slice(0, e.length > 2 ? 8 : 6).map(a => `<button data-al="${a[0]}" title="${a[1]}${e.length > 1 ? "" : " du cadre"}" aria-label="${a[1]}">${icone(`<path d="${a[2]}"/>`)}</button>`).join("")}</div><div class="fe-l">${B_("double", "Dupliquer", "⌘D, ou ⌥ en glissant le morceau")}${B_("oteM", "Supprimer", "⌫")}${pour !== "piece" ? "" : e.some(m => M[m].ouvert) ? B_("fermeM", "Fermer", "Relier son dernier point au premier") : auTrait() ? B_("ouvreM", "Ouvrir", "Retirer le côté qui va du dernier point au premier") : ""}</div>` : "")
+        + (e.length && M.length > 1 && !auTrait() ? `<p class="sy-petit">${e.length > 1 ? "Entre les morceaux choisis" : "Ce morceau, avec le reste de la forme"} :</p><div class="fe-l">${B_("union", "Réunir", "Les fondre en un seul contour")}${B_("moins", "Creuser", e.length > 1 ? "Le premier, creusé par les autres" : "Il découpe le reste de la forme")}${B_("commun", "Commun", "Ne garder que ce qu'ils couvrent ensemble")}${B_("exclut", "Exclure", "Vider ce qu'ils couvrent ensemble")}</div>` : "") + `</section>`;
     }
     function blocTout() {
-      if (!T.p.length) return ""; const e = entiers().length;
+      if (!T.p.length) return ""; const e = entiers().length, plein_ = fermes(portee_()).length > 0;
       return `<section><h4>${e ? "Agir sur ce morceau" : "Agir sur toute la forme"}</h4><div class="fe-l">${B_("mh", "⇋", "Retourner de gauche à droite")}${B_("mv", "⇵", "Retourner de haut en bas")}${B_("qt", "↻ 90°", "Tourner d'un quart de tour")}<span class="fe-g">${B_("tourneG", "↺", "Tourner vers la gauche, du nombre de degrés d'à côté")}<label class="fe-n court"><input type="number" data-f="angle" value="${angle_}" min="1" max="180" aria-label="Degrés"></label>${B_("tourneD", "↻", "Tourner vers la droite, du nombre de degrés d'à côté")}</span>${B_("pencheG", "⟋", "Pencher")}${B_("pencheD", "⟍", "Pencher dans l'autre sens")}</div>`
-        + `<div class="fe-l">${B_("lisse", "Lisser", "Tous les angles deviennent des courbes")}${B_("redresse", "Redresser", "Toutes les courbes redeviennent des angles")}${B_("simplifie", "Simplifier", "Le même dessin, avec moins de points")}${B_("affine", "Affiner", "Un point de plus au milieu de chaque côté")}${B_("centre", "Centrer", "Au milieu du cadre")}${B_("remplit", pour === "libre" ? "Ajuster le cadre" : "Remplir le cadre", pour === "libre" ? "Le cadre se met à la mesure de la forme" : "La forme s'étire jusqu'aux bords de l'objet")}${B_("inverse", "Inverser", "Ce qui est plein devient vide, dans le cadre")}</div>`
-        + `<p class="sy-petit">Son contour, partout de la même épaisseur</p><div class="fe-l">${B_("maigrit", "− Maigrir", "Le contour rentre")}<label class="fe-n court" title="De combien, en pixels"><input type="number" data-f="bord" value="${gouts.bord}" min="1" max="400" aria-label="Pixels"></label>${B_("grossit", "+ Grossir", "Le contour s'écarte")}${B_("evide", "Évider", "Ne garder qu'un bord de cette épaisseur")}</div>`
-        + `<p class="sy-petit">Symétrie : garder une moitié, et la répéter en miroir</p><div class="fe-l">${B_("demiG", "◧ Gauche")}${B_("demiD", "◨ Droite")}${B_("demiH", "⬒ Haut")}${B_("demiB", "⬓ Bas")}</div>`
+        + `<div class="fe-l">${B_("lisse", "Lisser", "Tous les angles deviennent des courbes")}${B_("redresse", "Redresser", "Toutes les courbes redeviennent des angles")}${B_("simplifie", "Simplifier", "Le même dessin, avec moins de points")}${B_("affine", "Affiner", "Un point de plus au milieu de chaque côté")}${B_("centre", "Centrer", "Au milieu du cadre")}${B_("remplit", pour === "libre" ? "Ajuster le cadre" : "Remplir le cadre", pour === "libre" ? "Le cadre se met à la mesure de la forme" : pour === "piece" ? "Elle s'étire jusqu'aux bords du dessin" : "La forme s'étire jusqu'aux bords de l'objet")}${plein_ && !auTrait() ? B_("inverse", "Inverser", "Ce qui est plein devient vide, dans le cadre") : ""}</div>`
+        + (!plein_ ? "" : `<p class="sy-petit">Son contour, partout de la même épaisseur</p><div class="fe-l">${B_("maigrit", "− Maigrir", "Le contour rentre")}<label class="fe-n court" title="De combien, en pixels"><input type="number" data-f="bord" value="${bordDe()}" min="0.1" max="400" step="${bordDe() < 5 ? .1 : 1}" aria-label="Pixels"></label>${B_("grossit", "+ Grossir", "Le contour s'écarte")}${B_("evide", "Évider", "Ne garder qu'un bord de cette épaisseur")}</div>`
+        + `<p class="sy-petit">Symétrie : garder une moitié, et la répéter en miroir</p><div class="fe-l">${B_("demiG", "◧ Gauche")}${B_("demiD", "◨ Droite")}${B_("demiH", "⬒ Haut")}${B_("demiB", "⬓ Bas")}</div>`)
         + C_("r", "Arrondir tous les angles", 0, 100, +T.r || 0) + C_("trm", "Trembler, comme à main levée", 0, 60, +T.trm || 0) + (T.trm > 0 ? C_("trn", "Hésitations", 1, 40, T.trn || 5) : "") + (T.trm > 0 || T.r > 0 || tousPoints(T).some(p => p[2] > 0) ? `<div class="fe-l">${T.trm > 0 ? B_("autre", "Autre tracé", "Une autre main, au hasard") : ""}${B_("fige", "En faire des points", T.trm > 0 ? "Le tremblé devient des points à tirer un par un" : "Les arrondis deviennent des courbes à tirer")}</div>` : "") + `</section>`;
     }
     function blocAjoute() {
       const p = outilF === "poly";
-      return `<section><h4>Ajouter une forme</h4>` + (mcx().length ? `<div class="sy-segs" title="Ce que fait un nouveau contour là où il croise la forme">${B_("plus", "Réunir", "", ` class="${gouts.mode === "plus" ? "on" : ""}"`)}${B_("creuse", "Creuser", "", ` class="${gouts.mode === "moins" ? "on" : ""}"`)}</div>` : "")
+      return `<section><h4>${pour === "piece" ? "Ajouter à cette pièce" : "Ajouter une forme"}</h4>` + (mcx().length && !auTrait() ? `<div class="sy-segs" title="Ce que fait un nouveau contour là où il croise la forme">${B_("plus", "Réunir", "", ` class="${gouts.mode === "plus" ? "on" : ""}"`)}${B_("creuse", "Creuser", "", ` class="${gouts.mode === "moins" ? "on" : ""}"`)}</div>` : "")
         + (p ? C_("n", gouts.etoile ? "Branches" : "Côtés", 3, 40, gouts.n) + `<label class="fo-c"><input type="checkbox" data-f="etoile"${gouts.etoile ? " checked" : ""}> En étoile</label>` + (gouts.etoile ? C_("creux", "Creux", 5, 95, gouts.creux) : "") : "")
         + `<div class="fe-t">${AJOUTS_F.map(k => `<button data-k="${k}" title="${esc(FormesBanque.CLES[k].nom)}" aria-label="${esc(FormesBanque.CLES[k].nom)}">${minis[k] || (minis[k] = Formes.dessin(FormesBanque.forme(k)))}</button>`).join("")}</div>`
         + `<div class="fe-l">${B_("banque", "Toute la banque…", "Les 321 formes, et les tiennes")}${B_("svg", "Un dessin SVG…", "Un fichier SVG devient un contour ; on peut aussi en coller un")}${pour === "libre" ? B_("calque", "Image à décalquer…", "Une image posée sous le dessin, pour en suivre les bords") : ""}</div>${calque_ ? C_("calque", "Image à décalquer", 5, 100, Math.round(calque_.o * 100)) + `<div class="fe-l">${B_("otecalque", "Retirer l'image")}</div>` : ""}</section>`;
     }
     const minis = {};
+    function blocPiece() {             // quelle pièce du dessin est en main ; ou celle qu'on y ajoute
+      if (pour !== "piece" || non || !PC) return "";
+      if (neuveP) return `<section><h4>Une pièce de plus</h4><div class="sy-segs">${B_("neuvePlein", "Une surface", "Un contour rempli", ` class="${neuveP === "plein" ? "on" : ""}"`)}${B_("neuveTrait", "Un trait", "Une ligne, qui peut rester ouverte", ` class="${neuveP === "trait" ? "on" : ""}"`)}</div><p class="sy-petit">À dessiner avec la plume, le crayon ou une forme toute faite. Elle prend la couleur du dessin ; le volet de droite la change.</p><div class="fe-l">${B_("neuveNon", "Laisser tomber")}</div></section>`;
+      const c = Dessins.changee(PC.i); return `<section><div class="ds-ou">${B_("pieceAvant", "‹", "La pièce d'avant", PC.N > 1 ? "" : " disabled")}<b>${PC.N > 1 ? `Pièce ${PC.n} sur ${PC.N}` : "Une seule pièce"}</b>${B_("pieceApres", "›", "La pièce d'après", PC.N > 1 ? "" : " disabled")}</div><div class="fe-l">${B_("pieceNeuve", "＋ Une pièce de plus", "Dessiner une pièce nouvelle dans ce dessin")}${c === "neuve" ? B_("origineP", "Retirer cette pièce") : c ? B_("origineP", "↺ Son tracé d'origine", "Reprendre le tracé que le site lui donnait") : ""}</div>${PC.pose ? '<p class="sy-petit">Le site fait bouger ce dessin. Dès qu\'une pièce y change, il s\'arrête dans cette pose.</p>' : ""}</section>`;
+    }
     function blocFin() {
+      if (pour === "piece") return non || neuveP ? "" : `<section class="fe-fin"><div class="sy-actes">${B_("garde", "Garder dans mes formes")}${B_("libre", "En faire une forme libre", "Une copie à part, qui ne change plus ce dessin")}${B_("fichier", "Enregistrer en SVG…")}</div></section>`;
       if (pour === "objet") return non ? "" : `<section class="fe-fin"><div class="sy-actes">${B_("garde", "Garder dans mes formes")}${B_("libre", "En faire une forme libre", "Une copie à part, qui ne change plus cet objet")}${B_("fichier", "Enregistrer en SVG…")}${(geoDe(sel) || {}).forme ? B_("sans", "Retirer la découpe", "L'objet redevient entier") : ""}</div></section>`;
       const { l } = Formes.cibles();
       return `<section class="fe-fin"><h4>Cette forme</h4><input type="text" data-f="nom" value="${esc(nom)}" maxlength="60" aria-label="Nom de la forme"><div class="fe-2">${N_("cl", "Cadre, largeur", Math.round(T.l), { min: 10, max: 4000 })}${N_("ch", "Cadre, hauteur", Math.round(T.h), { min: 10, max: 4000 })}</div><div class="sy-actes">${B_("pose", "Poser sur la page", "", ' class="fort"')}${B_("boite", "Poser en boîte conteneur", "Ce qu'on y glisse bouge avec elle")}${B_("donne", l.length > 1 ? `La donner aux ${l.length} objets choisis` : "La donner à l'objet choisi", l.length ? "Elle s'étire à sa mesure" : "Choisir d'abord un objet dans la page", l.length ? "" : " disabled")}${idM ? B_("enregistre", "Enregistrer dans mes formes", "Remplace celle qu'on avait gardée") + B_("garde", "En garder une copie") : B_("garde", "Garder dans mes formes")}${B_("fichier", "Enregistrer en SVG…")}${mcx().length ? B_("recommence", "Recommencer", "Une page blanche. « Annuler » rend ce dessin") : ""}</div></section>`;
     }
     function peintFiche() {
       if (fini) return; if (appui) { peindre = true; return; }      // un bouton est enfoncé : le repeindre maintenant ferait perdre le clic
-      const h = non ? `<p class="sy-petit">${esc(non)}</p>` : (entiers().length ? blocMorceaux() + blocPoints() : blocPoints() + blocMorceaux()) + blocTout() + blocAjoute() + blocFin(); if (h === dernierF) return; dernierF = h;
+      const h = non ? `<p class="sy-petit">${esc(non)}</p>` : blocPiece() + (entiers().length ? blocMorceaux() + blocPoints() : blocPoints() + blocMorceaux()) + blocTout() + blocAjoute() + blocFin(); if (h === dernierF) return; dernierF = h;
       const a = Dd.activeElement, k = a && F.contains(a) && a.dataset.f, haut_ = F.scrollTop; F.innerHTML = h; F.scrollTop = haut_; if (k) { const i = F.querySelector(`[data-f="${k}"]${a.type === "number" ? '[type="number"]' : ""}`); if (i) i.focus({ preventScroll: true }); }
     }
     function peintHaut() {
-      const libre = pour === "libre", b = (k, t, titre, on, plus) => `<button data-fe="${k}" title="${esc(titre)}" aria-label="${esc(titre)}" class="${on ? "on" : ""}"${plus || ""}>${t}</button>`;
-      const h = `<div class="sy-segs" role="tablist"><button role="tab" data-va="objet" class="${libre ? "" : "on"}" aria-selected="${!libre}">Objet choisi</button><button role="tab" data-va="libre" class="${libre ? "on" : ""}" aria-selected="${libre}">Forme libre</button></div><b class="fe-nom">${esc(libre ? nom : non ? "" : nomDe(trouve(sel)))}</b>`
+      const libre = pour === "libre", dessin = Dessins.estDessin(sel && trouve(sel)), onglet = (k, t) => `<button role="tab" data-va="${k}" class="${pour === k ? "on" : ""}" aria-selected="${pour === k}">${t}</button>`, b = (k, t, titre, on, plus) => `<button data-fe="${k}" title="${esc(titre)}" aria-label="${esc(titre)}" class="${on ? "on" : ""}"${plus || ""}>${t}</button>`;
+      const h = `<div class="sy-segs" role="tablist">${dessin || pour === "piece" ? onglet("piece", "Pièce du dessin") : ""}${onglet("objet", dessin ? "Sa découpe" : "Objet choisi")}${onglet("libre", "Forme libre")}</div><b class="fe-nom">${esc(libre ? nom : non ? "" : nomDe(trouve(sel)))}</b>`
         + `<span class="fe-g">${b("annule", "↶", "Annuler (⌘Z)", false, (libre ? U.pile : pile).length ? "" : " disabled")}${b("retablis", "↷", "Rétablir (⇧⌘Z)", false, (libre ? U.avenir : avenir).length ? "" : " disabled")}</span>`
-        + `<label title="Une grille, en pixels, où les points se posent">Grille <select data-f="grille">${[0, 5, 10, 20, 50, 100].map(v => `<option value="${v}"${v === gouts.grille ? " selected" : ""}>${v ? v + " px" : "non"}</option>`).join("")}</select></label>${b("aimant", "Aimant", "Les points s'alignent sur le cadre et sur les autres points (⌘ en glissant : non)", gouts.aimant)}${libre ? "" : b("image", "Image", "Voir l'image ou le fond de l'objet sous sa forme", gouts.image)}`
+        + `<label title="Une grille, en pixels, où les points se posent">Grille <select data-f="grille">${[0, 5, 10, 20, 50, 100].map(v => `<option value="${v}"${v === gouts.grille ? " selected" : ""}>${v ? v + " px" : "non"}</option>`).join("")}</select></label>${b("aimant", "Aimant", "Les points s'alignent sur le cadre et sur les autres points (⌘ en glissant : non)", gouts.aimant)}${libre ? "" : b("image", pour === "piece" ? "Dessin" : "Image", pour === "piece" ? "Voir le reste du dessin sous la pièce" : "Voir l'image ou le fond de l'objet sous sa forme", gouts.image)}`
         + `<span class="fe-g">${b("moinsz", "−", "Zoom arrière")}${b("ajustez", `<span class="fe-pc">${Math.round(vue.z * 100)} %</span>`, "Tout voir (⌘0)")}${b("plusz", "+", "Zoom avant")}</span>`;
       if (h !== haut.__h) { haut.__h = h; haut.innerHTML = h; }
     }
@@ -489,7 +541,7 @@ const FormesEdit = (() => {
     });
     function regle(i, fini_) {         // une case du volet ; fini_ : elle est validée
       const k = i.dataset.f, v = i.type === "checkbox" ? i.checked : parseFloat(i.value);
-      if (k === "nom") { nom = i.value.trim() || "Ma forme"; if (fini_) { noteU(); peintHaut(); } return; } if (k === "grille") { gouts.grille = +i.value; noteGouts(); dessine(); return; } if (k === "angle") { if (v > 0) angle_ = v; return; } if (k === "bord") { if (v > 0) { gouts.bord = Math.min(400, v); noteGouts(); } return; }
+      if (k === "nom") { nom = i.value.trim() || "Ma forme"; if (fini_) { noteU(); peintHaut(); } return; } if (k === "grille") { gouts.grille = +i.value; noteGouts(); dessine(); return; } if (k === "angle") { if (v > 0) angle_ = v; return; } if (k === "bord") { if (v > 0) { if (pour === "piece") bordP = Math.min(400, v); else { gouts.bord = Math.min(400, v); noteGouts(); } } return; }
       if (k === "etoile") { gouts.etoile = v; noteGouts(); peintFiche(); return; } if (k === "calque") { if (calque_ && isFinite(v)) { calque_.o = v / 100; dessine(); } return; }
       const jumelle = F.querySelector(`[data-f="${k}"][type="${i.type === "range" ? "number" : "range"}"]`); if (jumelle && isFinite(v)) jumelle.value = v;
       if (k === "n" || k === "creux") { if (isFinite(v)) { gouts[k] = v; if (fini_) { noteGouts(); peintFiche(); } } return; }
@@ -518,9 +570,9 @@ const FormesEdit = (() => {
       if (cmd && (k === "=" || k === "+")) return fait(FAITS.plusz); if (cmd && k === "-") return fait(FAITS.moinsz); if (cmd && k === "0") return fait(FAITS.ajustez); if (cmd || ev.altKey) return;
       if (k === " " && ev.target.tagName !== "BUTTON") return fait(() => { if (!espace) { espace = true; scn.style.cursor = "grab"; } });
       if (k === "escape") return fait(() => { if (plume) { plume = null; aide(); peintDessus(); } else if (outilF !== "choix") prend("choix"); else if (ch.length) FAITS.aucun(); });
-      if (k === "enter" && plume) return fait(fermePlume);
+      if (k === "enter" && plume) return fait(() => fermePlume(auTrait()));
       if (k === "backspace" || k === "delete") return fait(() => { if (plume) annule(); else retire(ch); });
-      const pas = ev.shiftKey ? 10 : 1, d = { arrowleft: [-pas, 0], arrowright: [pas, 0], arrowup: [0, -pas], arrowdown: [0, pas] }[k];
+      const pas = (ev.shiftKey ? 10 : 1) * (pour === "piece" ? Math.min(1, Math.max(T.l, T.h) / 200) : 1), d = { arrowleft: [-pas, 0], arrowright: [pas, 0], arrowup: [0, -pas], arrowdown: [0, pas] }[k];
       if (d && ch.length && !non && ev.target.type !== "range") return fait(() => { const n = copie(T); ch.forEach(i => deplacePoint(lePoint(n, i), d[0] / T.l * 100, d[1] / T.h * 100)); fais(n); });
       const o = OUTILS_F.find(x => x[2].toLowerCase() === k); if (o && !ev.shiftKey) fait(() => prend(o[0]));
     });
@@ -533,7 +585,7 @@ const FormesEdit = (() => {
       if (presse && (!/<svg[\s>]/i.test(t) || t.length < 1 || ev.shiftKey)) { ev.preventDefault(); colleM(presse); }
       else if (/<svg[\s>]/i.test(t)) { ev.preventDefault(); if (presse && t.startsWith(`<svg ${NS} viewBox="0 0 ${G.enCadre(presse).l} `)) colleM(presse); else try { ajoute(Formes.duSvg(t), "Dessin collé"); } catch (e) { parle("Pas collé : " + e.message); } }
     });
-    const colleM = M => { const n = copie(T), a = mcx(), d = a.length ? 16 : 0; poseM(n, a.concat(enPc(G.deplace(M, d, d)))); presse = G.deplace(M, d, d); T = n; ch = rangsDe(M.map((P, i) => a.length + i)); range_(); };
+    const colleM = M_ => { const M = pour === "piece" ? M_ : M_.filter(P => P.length > 2).map(P => G.marque(P.slice(), false)); if (!M.length) return; const n = copie(T), a = mcx(), d = a.length ? 16 : 0; poseM(n, a.concat(enPc(G.deplace(M, d, d)))); presse = G.deplace(M, d, d); T = n; ch = rangsDe(M.map((P, i) => a.length + i)); range_(); };
     scn.addEventListener("dragover", ev => { ev.preventDefault(); });
     scn.addEventListener("drop", ev => { const x = [...(ev.dataTransfer.files || [])].find(y => /svg/.test(y.type) || /\.svg$/i.test(y.name)); if (!x) return; ev.preventDefault(); ev.stopPropagation(); x.text().then(t => ajoute(Formes.duSvg(t), x.name.replace(/\.svg$/i, ""))).catch(e => parle("Pas ouvert : " + e.message)); });
     const taille = new Fn.ResizeObserver(() => { W.classList.toggle("etroit", W.clientWidth < 760); if (vue.auto) ajusteVue(); dessine(); }); taille.observe(scn);      // le guetteur de sa propre fenêtre
@@ -545,7 +597,7 @@ const FormesEdit = (() => {
     return {
       R, suit, ajoute, annule, actif: () => Dd.hasFocus() && (Dd !== document || R.contains(Dd.activeElement)), etat: () => ({ T, ch: ch.slice(), pour, outil: outilF, vue, nom, idM, non, plume }), prend, E, fais: k => FAITS[k](),
       vise(o) {
-        if (o.objet) va("objet"); else if (o.neuve) reprend(vide(), "Ma forme", ""); else if (o.tr) { const t = Formes.propre(copie(o.tr)); delete t.de; reprend(t, o.nom || "Ma forme", o.id || ""); } else va(o.libre || pour === "libre" ? "libre" : pour);
+        if (o.piece) va("piece"); else if (o.objet) va("objet"); else if (o.neuve) reprend(vide(), "Ma forme", ""); else if (o.tr) { const t = Formes.propre(copie(o.tr)); delete t.de; reprend(t, o.nom || "Ma forme", o.id || ""); } else va(o.libre || pour === "libre" ? "libre" : pour);
         scn.focus({ preventScroll: true });
       },
     };

@@ -31,7 +31,7 @@ const DANS_SURVOL = ".mepw-cadre,.mepw-liens>li>a,.mepw-bt,.mepw-res a,.mepw-res
 /* Les réglages qui ont une version survolée : leur chemin en mode Survol. Ceux d'allure passent sous c.sv ; la taille du texte et l'interligne
    (réglés par appareil en temps normal) y passent aussi, communs aux deux appareils ; les réglages « Au survol » d'un élément tout fait
    (galerie, menu, pastilles…) restent les leurs. */
-const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|op|rayon|rayons|rond|bd|omb|fil|bflou|mel|curseur)(\.|$)/;
+const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|op|rayon|rayons|rond|bd|omb|fil|bflou|mel|curseur|des)(\.|$)/;
 const SV_G = { "g.fs": "c.sv.fs", "g.lh": "c.sv.lh" };
 const SV_A = /^a\.(fonds|couleurs|survol|cs|fs|ts|zoom|trait|te)$/;
 const SV_ANCIENS = { "c.sv.bd.c": "c.sv.bdc", "c.sv.fil.lum": "c.sv.lum" };      // deux réglages d'avant ce mode, gardés tels quels : la couleur de bordure et la luminosité au survol
@@ -194,6 +194,7 @@ function marqueSurvol() {             // après chaque dessin du volet (peint, p
   }
   panneau.querySelectorAll(".grp").forEach(g => {
     if (g.dataset.g === "revele") return;      // s'attacher à un autre objet : se règle aussi en mode Survol
+    if (g.dataset.g === "w-dessin") { g.querySelectorAll('[data-act="dessinChange"],[data-act="dessinFichier"],[data-act="dessinRetour"],[data-act="dessinPoints"]').forEach(b => { b.disabled = true; b.title = NeChangePas; }); return; }      // la copie d'un dessin : ses pièces se choisissent aussi au survol, ses couleurs y changent (dessins.js)
     const ks = [...g.querySelectorAll("[data-k]")];
     if (ks.some(i => cheminSv(i.dataset.k))) return;
     g.classList.add("sv-non"); g.inert = true;      // rien là-dedans ne change au survol : le texte, le lien, la place, les marges…
