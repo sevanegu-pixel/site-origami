@@ -61,8 +61,16 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #ajouter:not(.cherche) section.plie .cat{display:none}
 #ajouter section:not(.plie) .cat,#ajouter.cherche .cat{padding-bottom:10px}
 #ajouter .cat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8px}
-#ajouter .cat button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:68px;padding:6px 2px;font-size:10.5px;color:var(--doux);overflow:hidden}
-#ajouter .cat button>:first-child{flex:1;display:grid;place-items:center;color:var(--txt);font-style:normal}
+#ajouter .cat button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:76px;padding:6px 2px 5px;font-size:10.5px;color:var(--doux);overflow:hidden;position:relative}
+#ajouter .cat button>:first-child{flex:1;min-height:0;display:grid;place-items:center;color:var(--txt);font-style:normal}
+#ajouter .cat button>span{flex:none;height:2.3em;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;overflow:hidden}      /* le nom tient sur deux lignes au plus, toujours à la même hauteur : les dessins de la rangée restent alignés */
+#ajouter .cat button.vu{border-color:var(--lav);color:var(--txt)}
+#ajouter .gestes-modele{position:absolute;top:2px;right:2px;display:none;gap:2px;font-style:normal}
+#ajouter .cat button:hover .gestes-modele{display:flex}
+#ajouter .gestes-modele i{font-style:normal;font-size:11px;line-height:1;padding:3px 4px;border-radius:4px;background:var(--fond, #15131d);color:var(--txt)}
+#ajouter .gestes-modele i:hover{background:var(--lav);color:#0b0a10}
+#ajouter .cat:empty{display:none}
+#ajouter .entrees.mes-modeles{grid-template-columns:1fr;padding-top:0}
 #ajouter .pf{display:block;width:38px;height:34px;background:var(--lav)}
 #ajouter .pi{display:block;width:46px;height:34px;background:linear-gradient(135deg,#3257a8,#ed11ff 60%,#ffe0d9)}
 #ajouter .pb{display:block;font-size:10px;padding:3px 8px;font-style:normal}
