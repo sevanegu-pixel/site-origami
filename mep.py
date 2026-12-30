@@ -165,16 +165,38 @@ MEDIAS = ("photos", "videos", "fichiers")      # communs à toutes les versions 
 INVISIBLE = '<meta name="robots" content="noindex, nofollow">'
 
 
-def formulaires(mail):
-    """Le site n'a pas de serveur (GitHub Pages) : ses formulaires ouvrent un mail déjà rempli, adressé à « mail »."""
-    return """<script data-formulaires data-mail="%s">
+def formulaires(mail, envoi=""):
+    """Le script des formulaires du gabarit (contact, infolettre). Le site n'a pas de serveur (GitHub Pages) : avec « envoi » (l'adresse du
+    script Google des formulaires, que fait installer « Réglages du site », Contact ; editeur/envoi-formulaires.js), le message y part et arrive
+    par mail à « mail » (ou à l'adresse donnée au formulaire, data-mep-dest) ; sans, le formulaire ouvre la messagerie du visiteur avec le message
+    déjà écrit. Les formulaires faits dans l'éditeur lisent aussi data-mail et data-envoi (vivant.js)."""
+    return """<script data-formulaires data-mail="%s"%s>
+(function(){var S=document.currentScript;
 document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
- e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],n=f.getAttribute("name");
- d.forEach(function(v,k){if(v&&k!=="form-name"&&k!=="bot-field")l.push(k==="message"?"\\n"+v:k+" : "+v)});
- location.href="mailto:"+(f.getAttribute("data-mep-dest")||document.querySelector("script[data-formulaires]").getAttribute("data-mail"))+"?subject="+encodeURIComponent(f.getAttribute("data-mep-objet")||(n==="newsletter"?"Inscription à la newsletter":"Message depuis le site"))+"&body="+encodeURIComponent(l.join("\\n"));
- var p=f.querySelector(".form-note");if(p){p.hidden=false;p.textContent=f.getAttribute("data-mep-merci")||"Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer."}
-},true);
-</script>""" % E(mail)
+ e.preventDefault();e.stopImmediatePropagation();var d=new FormData(f),l=[],c=[],n=f.getAttribute("name");
+ if(f.querySelector("[name=bot-field]")&&f.querySelector("[name=bot-field]").value)return;
+ d.forEach(function(v,k){if(typeof v==="string"&&v.trim()&&k!=="form-name"&&k!=="bot-field"){l.push(k==="message"?"\\n"+v:k+" : "+v);c.push([k,v])}});
+ var a=f.getAttribute("data-mep-dest")||S.getAttribute("data-mail"),o=f.getAttribute("data-mep-objet")||(n==="newsletter"?"Inscription à l'infolettre":"Message depuis le site"),
+ p=f.querySelector(".form-note"),dit=function(t){if(p){p.hidden=false;p.textContent=t}},u=S.getAttribute("data-envoi"),b=f.querySelector("[type=submit]");
+ if(!u){location.href="mailto:"+a+"?subject="+encodeURIComponent(o)+"&body="+encodeURIComponent(l.join("\\n"));
+  dit(f.getAttribute("data-mep-merci")||"Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.");return}
+ if(b)b.disabled=true;dit("Envoi en cours…");
+ fetch(u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({formulaire:n,objet:o,a:a,page:location.href,champs:c})})
+ .then(function(r){return r.json()}).then(function(r){if(!r.ok)throw 0;f.reset();dit(f.getAttribute("data-mep-merci")||(n==="newsletter"?"Merci, votre inscription est bien arrivée.":"Merci, votre message est bien parti."))})
+ .catch(function(){dit("Le message n'a pas pu partir. Merci de réessayer"+(a?", ou d'écrire à "+a:" un peu plus tard")+".")})
+ .then(function(){if(b)b.disabled=false});
+},true)})();
+</script>""" % (E(mail), ' data-envoi="%s"' % E(envoi) if envoi else "")
+
+
+def adresses_formulaires(pages, r):
+    """formulaires.json, à la racine du site : les adresses auxquelles le script des formulaires accepte d'envoyer (celle du site, et toutes
+    celles qu'écrivent ses pages et ses réglages, donc celles données aux formulaires). Le script la relit sur le site en ligne : un visiteur ne
+    peut pas faire partir de mail vers une adresse que le site ne montre pas."""
+    vues = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", json.dumps(pages, ensure_ascii=False)))
+    if r.get("mail"):
+        vues.add(r["mail"])
+    return json.dumps({"adresses": sorted(a.lower() for a in vues)}, ensure_ascii=False)
 
 
 def figeScript(vises):
@@ -210,8 +232,8 @@ def a_la_racine(s, f, r, base="/"):
     for d in MEDIAS + ("polices", "composants"):
         s = s.replace(f"../{d}/", f"{d}/")
     if f.endswith(".html"):
-        if r.get("mail"):
-            s = s.replace("</body>", formulaires(r["mail"]) + "</body>", 1)
+        if r.get("mail") or r.get("envoi"):
+            s = s.replace("</body>", formulaires(r.get("mail") or "", r.get("envoi", "")) + "</body>", 1)
         if r.get("provisoire") and f != "404.html":
             s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + INVISIBLE, 1))
             s = s.replace(r["adresse"], r["provisoire"])
@@ -225,6 +247,7 @@ def a_la_racine(s, f, r, base="/"):
 
 # ---------- les réglages du site (fenêtre « Réglages du site » de l'éditeur) ----------
 COURRIEL = r"[^\s@\"'<>&\\]+@[^\s@\"'<>&\\]+\.[^\s@\"'<>&\\]{2,}"
+ENVOI = r"https://script\.google\.com/(a/macros/[A-Za-z0-9.-]+/|macros/)s/[A-Za-z0-9_-]{20,}/exec"      # le script Google des formulaires (son code et son guide : editeur/envoi-formulaires.js)
 ANCIENNE = r"/[^\s\"<>\\]+"                                      # une ancienne adresse, comme le navigateur la dit : « /spectacles/le-bal »
 ICONE = r"\.\./fichiers/[A-Za-z0-9._-]+\.png"                      # fabriquée par l'éditeur (reglages-site.js) : « u » pour l'onglet, « t » pour l'écran d'accueil d'un téléphone
 FICHIER_SITE = r"(?:%s)/[A-Za-z0-9._-]+" % "|".join(MEDIAS)
@@ -247,6 +270,7 @@ def reglages_site(pages, r=None):
         "image": bon(e.get("image"), r"(\.\./photos/|https?://)[^\s\"'<>]+"),
         "langue": bon(e.get("langue"), r"[a-z]{2,3}(-[A-Z]{2})?"),
         "mail": bon(e.get("mail"), COURRIEL),
+        "envoi": bon(e.get("envoi"), ENVOI),
         "icone": bon(icone.get("u"), ICONE),
         "tel": bon(icone.get("t"), ICONE) or bon(icone.get("u"), ICONE),
         "verif": bon(e.get("verif"), r"[A-Za-z0-9_-]{10,120}"),
@@ -256,6 +280,11 @@ def reglages_site(pages, r=None):
     r = dict(r or {}, site=s)
     if s["mail"]:
         r["mail"] = s["mail"]
+    envoi = bon(e.get("envoi"), ENVOI)
+    if envoi:
+        r["envoi"] = envoi
+    elif not re.fullmatch(ENVOI, str(r.get("envoi") or "")):
+        r.pop("envoi", None)
     if isinstance(e.get("anciennes"), list):
         r["anciennes"] = {x["de"]: x["vers"] for x in e["anciennes"] if isinstance(x, dict) and bon(x.get("de"), ANCIENNE) and bon(x.get("vers"), CIBLE)}
     adresse = bon(e.get("adresse"), r"https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/?").rstrip("/")
@@ -346,6 +375,8 @@ def annexes(dossier, version, pages, r):
         adresses = "".join(f"<url><loc>{E(adresse_page(f, r))}</loc></url>" for f in montrees)
         rend["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
+    if r.get("envoi"):      # le script des formulaires y lit les adresses auxquelles il peut écrire (editeur/envoi-formulaires.js)
+        rend["formulaires.json"] = adresses_formulaires(pages, r)
     return {f: x for f, x in rend.items() if x}
 
 
