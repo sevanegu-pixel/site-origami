@@ -2012,6 +2012,18 @@ if (Teintes.la()) {
   while (pile.length + pileJ.length > n99) recule(pile, avenir); window.ATELIER_FENETRE.ferme("teintes");
   verifie(JSON.stringify(themeSite() || null) === theme99, "couleurs du site : tout annulé, le thème est comme avant"); if (!sales99.split(",").includes(version + "/*")) sales.delete(version + "/*"); choisit(null); peint();
 }
+// 102. une ambiance (modeles-ambiances.js) emmène le fond de toutes les pages quand c'est une couleur choisie à la main ; « Annuler » remet le fond et le thème, même après une deuxième
+{
+  const theme102 = () => JSON.stringify(themeSite() || null), fond102 = () => win.getComputedStyle(doc.body).backgroundColor, id102 = ["amb-kraft", "amb-mer"];
+  choisit(null); range(); const avant102 = theme102(), n102 = pile.length, sales102 = [...sales].sort().join(), origine102 = fond102();
+  porteeRegleCommun(c => { c.bg = "#aa0000"; }); rendu(); valide(); peint(); verifie(fond102() === "rgb(170, 0, 0)", "un fond commun rouge (" + fond102() + ")"); const rouge102 = theme102();
+  poseModele(id102[0]); const un102 = fond102(); verifie(couleurLiee(fondCommun().bg) && un102 !== "rgb(170, 0, 0)" && theme102() !== rouge102, "une ambiance : le fond de toutes les pages prend sa couleur (" + un102 + ")");
+  poseModele(id102[1]); verifie(fond102() !== un102, "une autre ambiance : il suit encore (" + fond102() + ")");
+  recule(pile, avenir); verifie(fond102() === un102, "« Annuler » : la première ambiance et son fond (" + fond102() + ")"); recule(pile, avenir);
+  verifie(fond102() === "rgb(170, 0, 0)" && theme102() === rouge102, "encore : le rouge et le thème d'avant (" + fond102() + ")");
+  while (pile.length > n102) recule(pile, avenir); range();
+  verifie(fond102() === origine102 && theme102() === avant102, "ambiances annulées : le fond et le thème du début (" + fond102() + ")"); if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
+}
 // 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
   choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
