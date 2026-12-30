@@ -2,8 +2,9 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (400 secondes) sans rien savoir.
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 360000))]);
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 600 secondes) sans rien savoir. L'essai entier prend de quatre à cinq
+// minutes sur le Mac de GitHub, et plus de six quand il est lent (le 30.12.2026, arrêté à 360 secondes alors qu'il avançait encore).
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 560000))]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -1991,7 +1992,7 @@ range();
   } finally { if (dlg.hasAttribute("open")) fermeDlg(); if (page !== page97) await va97(page97); choisit(null); peint(); }
   verifie(fond97() === origine97 && garde97() === avant97, "fond commun retiré : tout est comme avant (" + fond97() + ")");
 }
-// 99. « Couleurs du site » : une couleur du gabarit changée partout, ses nuances avec elle, ⌘Z, ⌘⇧Z, une police, « Tout remettre d'origine » (teintes.py, teintes.js)
+// 101. « Couleurs du site » : une couleur du gabarit changée partout, ses nuances avec elle, ⌘Z, ⌘⇧Z, une police, « Tout remettre d'origine » (teintes.py, teintes.js)
 if (Teintes.la()) {
   choisit(null); peint(); const theme99 = JSON.stringify(themeSite() || null), n99 = pile.length + pileJ.length, sales99 = [...sales].sort().join();
   const F99 = Teintes.familles(), gab99 = () => (themeSite() || {}).gab || {}, var99 = (e, n) => win.getComputedStyle(e).getPropertyValue(n).trim();
