@@ -1234,7 +1234,18 @@ function plansBas(el, aj) {
   }
   return R;
 }
+const estPareils = s => s.indexOf(":where(") === 0;      // la clé de « tous les pareils » d'un élément du site (pareils.js)
+function poidsSelecteur(s) {          // ce que pèse un sélecteur : un identifiant 10 000, une classe 100, une balise 1
+  const t = s.replace(/:where\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, ""), n = re => (t.match(re) || []).length;
+  return n(/#[\w-]+/g) * 1e4 + n(/\.[\w-]+|\[[^\]]*\]|:(?!:|is\b|not\b)[a-z-]+/g) * 100 + n(/(?:^|[\s>+~(])[a-z][\w-]*/g);
+}
+function pareilsDabord(el) {          // leurs réglages s'écrivent les premiers, du genre le plus large (« a ») au plus précis (« nav a ») : ceux d'un élément réglé à part passent devant
+  const l = Object.keys(el), p = l.filter(estPareils); if (!p.length) return el;
+  const w = new Map(p.map((s, i) => [s, [poidsSelecteur(s.slice(6).split(":not(mep-a *)")[0]), i]])), r = {};
+  p.sort((a, b) => w.get(a)[0] - w.get(b)[0] || w.get(a)[1] - w.get(b)[1]).concat(l.filter(s => !estPareils(s))).forEach(s => { r[s] = el[s]; }); return r;
+}
 function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que ces éléments-là (portee.js) ; les autres restent connus, pour ce qui dépend d'eux
+  el = pareilsDabord(el || {});
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";

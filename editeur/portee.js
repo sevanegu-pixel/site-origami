@@ -121,7 +121,7 @@ function sortieCommune(k, e) {        // l'entrée commune d'une version, tradui
 function porteeSait(s, p) {           // où en est ce réglage : commun (cette page le suit), cache (il y en a un commun, et la page a le sien), propre (elle en a un), sauf (les autres pages qui ont le leur)
   const it = P.el[s], com = (P.com || {})[s];
   if (s === "body") { const tp = !!(it && it.tp && it.tp[p]) || porteeLibre(it, p); return { commun: tp, cache: !tp && porteePleines(com).includes(p), propre: !tp && porteeRubs(it).includes(p), plein: porteePleines(it).includes(p), sauf: porteeSauf(s, p) }; }
-  const commun = it ? !!it.partout : communAuSite(trouve(s));
+  const commun = it ? !!it.partout : Pareils.est(s) || communAuSite(trouve(s));
   return { commun, cache: !commun && !!com, propre: !commun && !!it && (!vide(it) || !!com), plein: !!it && !vide(it), sauf: porteeSauf(s) };
 }
 function porteeSauf(s, p) {           // les autres pages de la version qui ont leur propre réglage

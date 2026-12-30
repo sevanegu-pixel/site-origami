@@ -150,18 +150,18 @@ function recule(de, vers) {
   if (reculeJalons(de === pile)) return;      // le dernier geste portait sur un repère posé : c'est lui qu'on défait, ou qu'on refait (regles.js)
   if (!de.length) return;
   finTexte();
-  const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
+  const suivi = s => Pareils.est(s) ? s : trouve(s), tenus = sels.map(suivi), tenu = suivi(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
   vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || []; P.cop = P.cop || []; oublieOrigines();
   reculeTheme(vers[vers.length - 1], de === pile);      // une ambiance posée ou défaite : le thème du site suit (modeles-ambiances.js)
   if (fenId && !P.sec.some(x => x.fen && x.id === fenId)) fenId = null;      // la fenêtre surgissante ouverte n'existe plus
   rendu();
-  const nom = e => e && e.isConnected ? selecteur(e) : null;
+  const nom = e => typeof e === "string" ? e : e && e.isConnected ? selecteur(e) : null;
   sels = tenus.map(nom).filter(Boolean); sel = nom(tenu) || sels[sels.length - 1] || null;
   range(); peint();
 }
 
 /* ---------- repérer les éléments ---------- */
-function trouve(s) { try { return s && doc ? doc.querySelector(s) : null; } catch (e) { return null; } }
+function trouve(s) { try { return !s || !doc ? null : Pareils.est(s) ? Pareils.tenu(s) : doc.querySelector(s); } catch (e) { return null; } }
 const guilCss = v => String(v).replace(/["\\]/g, "\\$&");
 function entreeMenu(el) {             // l'entrée d'un menu du gabarit dont el est le lien ou la balise (mepMenuLit, applique.js), si son adresse la désigne sans doute possible
   if (!el.closest || !el.closest("nav")) return null;
@@ -351,13 +351,14 @@ function itemDe(s, creer) {
   if (!P.el[s] && creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
-    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
+    if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
+    else if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
   if (creer && it && s === "body") porteeDoffice(it);      // ce qui vaut d'office pour toutes les pages (portee.js)
   if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) noteCalques(it, e); }      // noté avant que les bordures suivent la découpe
-  if (creer && it && !it.nat && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)
+  if (creer && it && !it.nat && !Pareils.est(s) && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)
   return it;
 }
 const item = creer => itemDe(sel, creer);
@@ -365,7 +366,7 @@ const ajoutDe = s => s && estAjout(s) ? P.aj.find(a => s === cleAjout(a)) : null
 const ajout = () => ajoutDe(sel);
 const geoDe = (s, creer) => { const it = itemDe(s, creer); return !it ? {} : appareil === "t" ? geoTablette(s, it, creer) : it[appareil]; };      // sa place sur l'appareil regardé ; sur tablette, celle que l'automatique lui donne tant qu'il n'en a pas une à lui
 const geo = creer => geoDe(sel, creer);
-const verrou = s => !!(P.el[s] && P.el[s].ver);
+const verrou = s => Pareils.est(s) || !!(P.el[s] && P.el[s].ver);      // tous les pareils à la fois : leur allure se règle, chacun garde sa place
 function cibles() {                   // les objets choisis qu'on a le droit de bouger ; une boîte, une zone choisies emmènent ce qu'elles contiennent
   const l = sansContenu(sels).filter(s => !verrou(s) && trouve(s)), es = l.length > 1 ? l.map(trouve) : [];
   return es.length ? l.filter((s, i) => !es.some((e, j) => j !== i && e !== es[i] && e.contains(es[i]))) : l;
@@ -466,7 +467,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   if (outil === "decouper" && decoupeAJour()) return;      // le contour de l'objet choisi, avec ses points (decouper.js)
   const e = sel && trouve(sel), a = ajout(), g = geo();
   const ps = survol && survol !== e && survol.isConnected && !(depart && depart.bouge) ? repere(survol) : null, p = e ? repere(e) : null;
-  const autres = sels.filter(s => s !== sel).map(trouve).filter(Boolean).map(repere);
+  const autres = (Pareils.la() ? Pareils.autres() : sels.filter(s => s !== sel).map(trouve).filter(Boolean)).map(repere);
   const bd = e && g.bords && g.bords[cote] && g.bords[cote].type === "libre" && !g.forme ? g.bords[cote] : null;
   const defile = guides.length || cadreSel ? [win.scrollX, win.scrollY] : 0;
   const LS = liensSurvol();      // en mode Survol : la place normale, la flèche vers la place survolée, les traits vers ce qui apparaît (survol.js)
@@ -491,7 +492,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   }
   if (GR.G) { Groupes.peintCadre(GR.G); return; }
   if (!p || p.rien) return;
-  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
+  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (Pareils.la() ? "⧉ Tous les pareils · " : verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
   const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
@@ -1101,7 +1102,7 @@ function brancheCadre() {
     if (mode !== "edit" || (enTexte && enTexte.contains(e.target))) return;
     e.preventDefault();
     const t = cible(e), f = frame.getBoundingClientRect();
-    if (t !== doc.body && t !== doc.documentElement && !sels.map(trouve).some(c => c && c.contains(t))) choisit(t);
+    if (t !== doc.body && t !== doc.documentElement && (Pareils.la() || !sels.map(trouve).some(c => c && c.contains(t)))) choisit(t);
     menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
@@ -1156,6 +1157,7 @@ function touche(e) {
   if (e.key === "Escape") {
     fermeMenu(); if (depart && depart.cadre) { depart = null; cadreSel = null; return; }
     const el = sel && trouve(sel);
+    if (Pareils.sort()) return;      // tous les pareils : l'élément d'où l'on est parti
     if (Dessins.sort()) return;      // une pièce d'un dessin : tout le dessin
     if (!el && fenId) { fermeFen(); return; }      // rien de choisi, une fenêtre surgissante ouverte : on revient à la page
     if (Groupes.remonte()) return;      // entré dans un groupe : le groupe entier
@@ -1266,11 +1268,12 @@ function poseFiches(fiches, dx, dy, ici, B) {      // repose des objets copiés 
 const duSite = s => { const e = trouve(s); return !!e && e !== doc.body && !estAjout(s) && !estSection(s) && !estSepSite(e) && (estEntree(e) || !enAjout(e)); };      // une zone, une section, une entrée d'une liste du site : sa copie reste un morceau du site (copies.js). Un texte, une image ou un bouton du site se copie en objet libre
 const ficheChoisie = s => duSite(s) ? ficheSite(s, true) : fiche(s);
 function copier() {
+  if (Pareils.refuse("Copier")) return;
   const ss = sansContenu(sels), fs = ss.map(ficheChoisie).filter(Boolean), non = ss.filter(duSite).map(s => refusCopie(trouve(s))).find(Boolean);
   presse = { fiches: fs, cle: cle(), groupes: Groupes.copies(ss), style: presse && presse.style };
   dit(fs.length ? (fs.length > 1 ? fs.length + " objets copiés" : "Copié") : non || "Cet objet ne se copie pas tel quel : « Copier le style » marche pour tout.", non && !fs.length ? 8000 : undefined);
 }
-function couper() { copier(); if (presse.fiches.length) supprimer(); }
+function couper() { if (Pareils.refuse("Couper")) return; copier(); if (presse.fiches.length) supprimer(); }
 function coller() {
   if (!presse || !presse.fiches || !presse.fiches.length) { dit("Rien à coller pour l'instant"); return; }
   const fs = presse.fiches.filter(f => !f.site), sites = presse.fiches.filter(f => f.site);
@@ -1278,6 +1281,7 @@ function coller() {
   Groupes.ensemble(() => poseEnsemble(sites.length ? colleSite(sites) : [], fs, presse.cle !== cle(), B), presse.groupes);
 }
 function dupliquer() {
+  if (Pareils.refuse("Dupliquer")) return;
   const ss = sansContenu(sels), sites = ss.filter(duSite), fs = ss.filter(s => !sites.includes(s)).map(fiche).filter(Boolean);
   if (!Groupes.ensemble(() => poseEnsemble(sites.length ? dupliqueSites(sites.map(trouve)) : [], fs), Groupes.copies(ss)) && !sites.length) dit("Cet objet ne se duplique pas.");
 }
@@ -1318,7 +1322,7 @@ function gardeTout() {                // elle ne se supprime pas et ne se masque
   dit("Cette zone contient toutes les sections de la page : elle ne se supprime pas. Choisir une section, puis la supprimer.", 7000); return true;
 }
 function supprimer() {                // un ajout, une copie disparaissent ; un objet du site est masqué (il revient par l'œil des calques), une entrée d'une de ses listes retirée (listes.js)
-  let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0; if (gardeTout()) return;
+  let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0; if (Pareils.refuse("Supprimer") || gardeTout()) return;
   const tenus = new Map(sels.map(s => [s, trouve(s)])), groupes = [].concat(...sels.map(Groupes.notes));      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
   sels.slice().forEach(s0 => {
     const e0 = tenus.get(s0), s = estAjout(s0) || estSection(s0) || !e0 || !e0.isConnected ? s0 : selecteur(e0), a = ajoutDe(s), x = secDe(s);
@@ -1404,10 +1408,10 @@ function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(se
 /* aligner, répartir, donner la même taille, grouper : un groupe entier compte pour un seul objet (groupes.js) */
 const aligne = quoi => Groupes.aligne(quoi), repartit = axe => Groupes.repartit(axe), memeTaille = quoi => Groupes.memeTaille(quoi);
 const grouper = () => Groupes.grouper(), degrouper = () => Groupes.degrouper();
-function verrouille() { const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
+function verrouille() { if (Pareils.refuse("Verrouiller")) return; const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
 function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
 function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire des éléments dans la page : les repères qui passent par eux (« la 3e section ») changent de nom, et on les suit.
-  const reps = new Map(), note = s => { if (s && !reps.has(s)) { const x = trouve(s); if (x) reps.set(s, x); } };      // partout : le changement vaut pour toutes les pages (une copie dans le pied de page), les réglages communs changent donc de nom aussi
+  const reps = new Map(), note = s => { if (s && !reps.has(s) && !Pareils.est(s)) { const x = trouve(s); if (x) reps.set(s, x); } };      // partout : le changement vaut pour toutes les pages (une copie dans le pied de page), les réglages communs changent donc de nom aussi
   const VERS = ["svpar", "svx"], change = (o, k, f) => { if (o && o[k]) o[k] = f(o[k]); };
   Object.keys(P.el).forEach(s => { const it = P.el[s]; if (partout || !it.partout) note(s); chaqueGeo(it, g => note(g.ancre)); VERS.forEach(k => note(it[k])); });
   if (partout) Object.keys(P.com || {}).forEach(note);

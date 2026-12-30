@@ -2012,6 +2012,23 @@ if (Teintes.la()) {
   while (pile.length + pileJ.length > n99) recule(pile, avenir); window.ATELIER_FENETRE.ferme("teintes");
   verifie(JSON.stringify(themeSite() || null) === theme99, "couleurs du site : tout annulé, le thème est comme avant"); if (!sales99.split(",").includes(version + "/*")) sales.delete(version + "/*"); choisit(null); peint();
 }
+// 103. « Tous les pareils » (pareils.js) : un titre du site, puis tous ceux que le site dessine comme lui, sur toutes les pages ; un titre réglé à part garde ses réglages
+{
+  choisit(null); range(); const n103 = pile.length, avant103 = JSON.stringify(P), px103 = l => [...new Set([].map.call(l, x => win.getComputedStyle(x).fontSize))].join();
+  const T103 = [].filter.call(doc.querySelectorAll("main h2, main h3, main a, main p"), e => e.getClientRects().length && !e.closest("mep-a") && e.textContent.trim()).map(e => ({ e, k: Pareils.cle(e) })).filter(x => x.k).map(x => Object.assign(x, { l: Pareils.tous(x.k) })).filter(x => x.l.length > 2 && !x.l.some(y => P.el[selecteur(y)]))[0];
+  verifie(!!T103, "un élément du site qui a des pareils");
+  if (T103) {
+    const seul103 = T103.l.find(x => x !== T103.e), avait103 = px103([T103.e]);
+    choisit(T103.e); peint(); const b = panneau.querySelector('[data-act="pareils"]'); verifie(b && b.textContent.includes(T103.l.length), "« " + (b && b.textContent) + " » dans son volet");
+    b.click(); verifie(Pareils.la() && sel === T103.k && !panneau.querySelector('[data-rub="place"]') && !!panneau.querySelector('[data-act="pareilsSort"]'), "le volet règle tous les pareils : leur allure, pas leur place");
+    ecrire("g.fs", 33); rendu(); valide(); peint(); verifie(px103(T103.l) === "33px", "leur taille change d'un coup (" + T103.l.length + " : " + px103(T103.l) + ")");
+    panneau.querySelector('[data-act="pareilsSort"]').click(); verifie(!Pareils.la() && trouve(sel) === T103.e, "« Celui-ci seulement » : de retour à l'élément");
+    choisit(seul103); ecrire("g.fs", 21); rendu(); valide(); peint(); verifie(px103([seul103]) === "21px" && px103(T103.l.filter(x => x !== seul103)) === "33px", "un élément réglé à part garde sa taille (" + px103([seul103]) + ")");
+    range(); const E103 = store.pages[version + "/*"], O103 = E103 && E103.out ? E103.out.css : ""; verifie(E103 && E103.el[T103.k] && O103.includes(T103.k + "{"), "rangés pour toutes les pages, et écrits pour le site");
+    while (pile.length > n103) recule(pile, avenir); range(); choisit(null); peint();
+    verifie(px103([T103.e]) === avait103 && JSON.stringify(P) === avant103, "tout annulé : la page est comme avant (" + px103([T103.e]) + ")");
+  }
+}
 // 102. une ambiance (modeles-ambiances.js) emmène le fond de toutes les pages quand c'est une couleur choisie à la main ; « Annuler » remet le fond et le thème, même après une deuxième
 {
   const theme102 = () => JSON.stringify(themeSite() || null), fond102 = () => win.getComputedStyle(doc.body).backgroundColor, id102 = ["amb-kraft", "amb-mer"];
