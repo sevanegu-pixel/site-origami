@@ -526,3 +526,20 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 .ms-bulle div{width:100%;height:100%;background-size:100% auto;background-repeat:no-repeat;animation:ms-defile 9s ease-in-out 0.6s infinite alternate}
 @keyframes ms-defile{from{background-position:50% 0%}to{background-position:50% 100%}}
 @media (prefers-reduced-motion:reduce){.ms-bulle div{animation:none}}
+
+/* le correcteur d'orthographe (correcteur.js) : la bulle des corrections, posée sous le mot souligné, et sa rubrique dans « Options » */
+#mep-corr{position:fixed;z-index:9000;width:max-content;max-width:330px;background:#1b1826;border:1px solid var(--trait);border-left:3px solid #3d8bff;border-radius:8px;padding:9px 11px 10px;box-shadow:0 10px 30px #000a;user-select:none;-webkit-user-select:none}
+#mep-corr.mep-ortho{border-left-color:#ff4d5e}
+#mep-corr.mep-style{border-left-color:#a77bff}
+#mep-corr p{margin:0 0 6px;line-height:1.35}
+#mep-corr .corr-t{font-weight:600}
+#mep-corr .corr-m{color:var(--doux);font-size:12px}
+#mep-corr .corr-r{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px}
+#mep-corr .corr-r button{background:var(--lav);color:#0b0a10;border-color:var(--lav);font-weight:600;padding:4px 9px}
+#mep-corr .corr-o{display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid var(--trait);padding-top:7px}
+#mep-corr .corr-o button{padding:3px 8px;font-size:12px}
+#opt-corr textarea{width:100%;margin-top:5px;resize:vertical;font-size:12px;line-height:1.4;user-select:text;-webkit-user-select:text}
+#opt-corr .c-o{color:#ff4d5e}#opt-corr .c-g{color:#3d8bff}#opt-corr .c-s{color:#a77bff}
+#opt-corr .corr-p{width:100%;height:8px;accent-color:var(--lav);margin:5px 0}
+#opt-corr .corr-souci{color:#ff8a95}
+#opt-corr .outils{margin-top:7px}
