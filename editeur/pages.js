@@ -237,8 +237,12 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   m.className = "pgs-menu"; m.dataset.i = L.dataset.i; m.dataset.j = L.dataset.j;
   m.innerHTML = l.map(o => o ? `<button data-a="${o[0]}">${esc(o[1])}</button>` : "<hr>").join("");
   R.appendChild(m);
-  const rb = b.getBoundingClientRect(), rr = R.getBoundingClientRect(), dessous = rb.bottom - rr.top + R.scrollTop + 2;
-  m.style.top = Math.max(R.scrollTop + 2, rb.bottom + m.offsetHeight > rr.bottom - 4 ? rb.top - rr.top + R.scrollTop - m.offsetHeight - 2 : dessous) + "px";
+  const rb = b.getBoundingClientRect(), rr = R.getBoundingClientRect(), h = m.offsetHeight + 4, haut = rb.top - rr.top, y = t => { m.style.top = R.scrollTop + t + "px"; };
+  if (rr.bottom - rb.bottom > h) y(rb.bottom - rr.top + 2); else if (haut > h) y(haut - h + 2);
+  else {                              // ni dessous ni dessus : à côté des boutons de sa ligne, jamais sur eux
+    m.style.right = rr.right - (L.querySelector("[data-a]:not(.pgs-nom)") || b).getBoundingClientRect().left + 6 + "px"; m.style.maxWidth = "240px";
+    y(Math.max(2, Math.min(haut, rr.height - m.offsetHeight - 6)));
+  }
 }
 function agitPage(a, i, j) {          // une action sur la ligne (i, j) du plan
   const plan = planSite(), x = entreePlan(plan, i, j); if (!x) return;
