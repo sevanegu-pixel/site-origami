@@ -64,6 +64,7 @@ function mepApplique(doc, out, sauf) {
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
+  doc.__mepCp = out.cp || "";       // d'où charger les composants libres (vivant.js) ; dans l'appli, c'est elle qui le dit (composants.js)
   if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus, animations… (vivant.js, présent seulement si la page en a)
   if (!doc.__mepSuivi) {   // les ajouts suivent leur section quand la page change de taille
     doc.__mepSuivi = 1;

@@ -207,7 +207,7 @@ def a_la_racine(s, f, r, base="/"):
     """Une page (ou une feuille de style) comme le vrai site la sert : tout y est à la racine, « ../photos/ » devient « photos/ ».
     r, ce que ce site a de particulier : mail (celui de ses formulaires), adresse (celle écrite dans ses pages), provisoire (celle à mettre à la place
     tant que le site se cache de Google ; vide ensuite), anciennes (adresses d'avant → page, renvoyées par la page 404)."""
-    for d in MEDIAS + ("polices",):
+    for d in MEDIAS + ("polices", "composants"):
         s = s.replace(f"../{d}/", f"{d}/")
     if f.endswith(".html"):
         if r.get("mail"):
@@ -583,6 +583,28 @@ def copie_polices(out, dossiers):
     for v in sorted(vues):
         if os.path.isdir(os.path.join(POLICES, v)):
             shutil.copytree(os.path.join(POLICES, v), os.path.join(out, "polices", v), dirs_exist_ok=True)
+
+
+COMPOSANTS = os.path.join(HERE, "editeur", "composants")      # les composants libres, rangés avec le logiciel (voir editeur/composants.js)
+COMPOSANT_PRIS = re.compile(r'data-cp=\\?"([a-z0-9]+)\\?" data-f=')      # une boîte qui charge des fichiers (écrite par cpBoite), dans la page ou dans son JSON
+
+
+def composants_de(texte):
+    """Les composants libres dont une page (ou une feuille) se sert : leurs noms de dossier."""
+    return set(COMPOSANT_PRIS.findall(texte))
+
+
+def copie_composants(out, dossiers):
+    """Copie dans out/composants/ les composants libres dont se servent les pages de ces dossiers (avec leur licence), et eux seuls."""
+    import shutil
+    vus = set()
+    for d in dossiers:
+        for f in os.listdir(d):
+            if f.endswith(".html"):
+                vus |= composants_de(open(os.path.join(d, f), encoding="utf-8").read())
+    for c in sorted(vus):
+        if os.path.isdir(os.path.join(COMPOSANTS, c)):
+            shutil.copytree(os.path.join(COMPOSANTS, c), os.path.join(out, "composants", c), dirs_exist_ok=True)
 
 
 # Les filtres de la chaîne des retouches, tels que l'éditeur les écrit (filtreChaine dans editeur/moteur.js) : rien d'autre ne passe.
@@ -1015,6 +1037,9 @@ def pose(html, version, page, pages=None, commune=""):
         # Sans JavaScript ils sont simplement là ; si le script de la page ne démarre pas, ils se montrent au bout de 4 secondes.
         attente += ('<script>document.documentElement.classList.add("mep-anim");'
                     'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
+    if any('class="mepw mepw-cp ' in a.get("html", "") for a in data["ajouts"]):
+        # Des composants libres (editeur/composants.js) : vivant.js charge leurs fichiers depuis ce dossier, que copie_composants remplit.
+        data["cp"] = "../composants/"
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
     if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):

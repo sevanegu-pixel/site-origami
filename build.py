@@ -129,6 +129,7 @@ def build_apercu(out):
         copy_medias(out)
         mep.polices_ici(dossiers)
         mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
+        mep.copie_composants(out, [os.path.join(out, v) for v, _ in VERSIONS])
         mep.copie_editeur(out, VERSIONS, PUBLIC, FABRIQUE)
         shutil.copytree(brutes, os.path.join(out, "editeur", "brut"))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
@@ -157,6 +158,7 @@ def build_public(out, base="/"):
             f.write("User-agent: *\nAllow: /\n")  # Google doit pouvoir lire le « noindex » des pages
     copy_medias(out)
     mep.copie_polices(out, [out])
+    mep.copie_composants(out, [out])
 
 
 if __name__ == "__main__":
