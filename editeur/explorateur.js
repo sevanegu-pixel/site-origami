@@ -102,7 +102,7 @@ const { xpMonte, xpOuvre } = (() => {
       const p = porte, x = ev.clientX, y = ev.clientY, vise = ev.altKey ? ev.target.closest("mep-a[data-type=image],img") : null, fs = p ? null : [...ev.dataTransfer.files]; porte = null;
       const i = p ? p.instance : await xpOuvre({ discret: true }); if (!i) return;
       const ms = await i.convertit(p ? p.objets : fs.map(f => i.duFichier(f))); repart(); if (!ms || !ms.length) return;
-      if (vise && ms.length === 1 && ms[0].sorte === "image") { choisit(vise.closest("mep-a") || vise); const r = recoit(ms[0]); if (r) { r.fait(); return; } }
+      if (vise && ms.length === 1 && ms[0].sorte === "image") { choisit(vise.closest("mep-a") || vise, false, true); const r = recoit(ms[0]); if (r) { r.fait(); return; } }
       if (await posePage(ms, { x, y })) i.apresPose(ms, sel);
     }, true);
   }

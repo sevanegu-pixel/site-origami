@@ -15,7 +15,9 @@ function racine(ou, s, creer) {
   if (ou === "b") { const g = geoDe(s, creer) || {}; if (!creer) return (g.bords || {})[cote] || {}; g.bords = g.bords || {}; return g.bords[cote] = g.bords[cote] || {}; }
   return {};
 }
+const ENS = /^ens\./;                  // ce qui se règle d'un bloc sur plusieurs objets choisis (groupes.js)
 function lire(chemin, s) {             // en mode Survol, une case d'allure lit le réglage de survol (survol.js)
+  if (ENS.test(chemin)) return Groupes.lis(chemin.slice(4));
   if (svRegle(s || sel) && SV_GEO[chemin]) return lireGeoSv(chemin, s || sel);      // la place survolée (survol.js)
   const m = svRegle(s || sel) ? cheminSv(chemin) : "";
   if (m && m !== chemin) { const v = lireIci(m, s); return v == null && SV_ANCIENS[m] ? lireIci(SV_ANCIENS[m], s) : v; }
@@ -36,6 +38,7 @@ function lireIci(chemin, s) {
 }
 function ecrire(chemin, v) {          // les réglages de place et d'allure valent pour tous les objets choisis
   if (v === "" || v == null || (typeof v === "number" && isNaN(v))) v = undefined;
+  if (ENS.test(chemin)) { Groupes.ecris(chemin.slice(4), v); return; }
   if (svRegle() && SV_GEO[chemin]) { (sels.length ? sels : [sel]).forEach(s => { if (s) ecrireGeoSv(chemin, v, s); }); return; }      // la place survolée (survol.js)
   if (svRegle()) { const m = cheminSv(chemin); if (m && m !== chemin) { if (SV_ANCIENS[m]) ecrire(SV_ANCIENS[m], undefined); chemin = m; } }      // en mode Survol : le réglage de survol (survol.js) ; un réglage d'avant ce mode laisse sa place
   const p = chemin.split("."), k = p[p.length - 1];
@@ -89,7 +92,9 @@ function etendCurseur(i, v) {          // i : le curseur ; v : la valeur du rég
   const [a, b] = i.dataset.etend.split(",").map(Number), plus = x => { const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.ceil(x * 1.5 / p) * p; };
   i.max = v >= b ? plus(v) : b; if (a < 0) i.min = v <= a ? -plus(-v) : a;
 }
-const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+/* o.suit : [un autre réglage, sa valeur de départ, un facteur] : laissée vide, la case vaut ce que vaut ce réglage-là, le montre, et le suit (suivent) */
+const num = (label, k, o) => { o = o || {}; return rang(label, (o.min != null ? `<input type="range" data-k="${k}" data-n="1" min="${o.min}" max="${o.max}" step="${o.pas || 1}"${o.u === "px" && o.max > 0 ? ` data-etend="${o.min},${o.max}"` : ""}${o.re ? RE : ""}>` : "") + `<input type="number" data-k="${k}" data-n="1" step="${o.pas || 1}"${o.ph != null ? ` placeholder="${o.ph}"` : ""}${o.suit ? ` data-suit="${o.suit[0]}" data-suitd="${o.suit[1]}"${o.suit[2] ? ` data-suitk="${o.suit[2]}"` : ""}` : ""}${o.re ? RE : ""}${o.aide ? "" : AIDE_CASE}>` + (o.u ? `<span class="petit">${o.u}</span>` : ""), o.aide); };
+const numTab = (label, k, ici, o) => num(label + ", tablette", k, Object.assign({ suit: ici, aide: "Vide : comme sur ordinateur" }, o));      // un réglage à part pour la tablette ; ici : [celui de l'ordinateur, sa valeur de départ]
 const couleur = (label, k) => rang(label, `<input type="color" data-k="${k}"><input type="number" class="alpha" data-alpha="${k}" min="0" max="100" step="5" placeholder="100" title="Opacité de cette couleur, en %"><div class="pastilles">${couleursTheme().map(c => `<i class="liee" style="background:${c.v}" data-k="${k}" data-c="${ecritLiee(c.id, c.v.slice(0, 7))}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i style="background:${c}" data-k="${k}" data-c="${c}" title="${c}"></i>`).join("")}<i data-k="${k}" data-c="" title="D'origine (retirer)" class="sans"></i></div>`);
 const choix = (label, k, opts, re) => rang(label, `<select data-k="${k}"${re ? RE : ""}>${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("")}</select>`);
 const coche = (k, texte, faux, re) => `<div class="rang seul"><label><input type="checkbox" data-k="${k}"${faux ? ' data-faux="1"' : ""}${re ? RE : ""}> ${texte}</label></div>`;
@@ -172,7 +177,7 @@ const FAITS_FORME = {
     const e = trouve(sel), g = geo(true), w = e.offsetWidth, h = e.offsetHeight, n = Math.min(w, h); rebase(sel);
     if (ajout()) { g.x = Math.round((g.x || 0) + (w - n) / 2); g.y = Math.round((g.y || 0) + (h - n) / 2); }
     g.w = g.h = n; const c = item(true).c; if (!c.fit && win.getComputedStyle(e.tagName === "MEP-A" ? e.querySelector("img,video") || e : e).objectFit === "fill") c.fit = "cover";
-    rendu(); if (accroche(sel)) rendu(); valide(); peint();
+    rendu(); if (accroches([sel])) rendu(); valide(); peint();
   },
 };
 const AIDES_FOND = {
@@ -301,7 +306,7 @@ function peint() {
       <p><b>Boîtes</b> : dans « Ajouter ». Ce qu'on glisse sur une boîte entre dedans et bouge avec elle ; le glisser dehors l'en sort.</p>
       <p><b>Fonds</b> : une image de fond se choisit d'un clic et se recadre en la glissant. Quand une section ou une zone est choisie, ses fonds (image, vidéo) sont proposés en haut de ce volet.</p>
       <p><b>Réglages</b> : les icônes en haut de ce volet rangent les réglages par rubrique ; « Tout » les montre à la suite.</p>
-      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("raccourcis", "Raccourcis clavier")}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
+      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${bouton("raccourcis", "Raccourcis clavier", ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
     branchePanneau(); brancheRegles(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
@@ -313,14 +318,13 @@ function peint() {
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion(), chez = un && boiteDe(sel) ? "sa boîte" : "sa section";
-  let h = `<div class="entete"><span class="ic">${icone(e, sectionDe(e) === e ? 0 : 1)}</span><div><b>${esc(un ? it.alias || nomDe(e) : n + " objets choisis")}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : ""}réglages pour ${ou}</small></div></div>${voletTablette(sels)}
+  let h = `<div class="entete"><span class="ic">${un ? icone(e, sectionDe(e) === e ? 0 : 1) : "⧉"}</span><div><b>${esc(un ? it.alias || nomDe(e) : Groupes.titre(Groupes.exact()))}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : Groupes.exact() ? `groupe de ${n} objets · ` : ""}réglages pour ${ou}${un && !a && !S && !corps && (it.partout || (!P.el[sel] && communAuSite(e))) ? ", sur toutes les pages" : un && !a && (P.com || {})[sel] && !corps ? ", sur cette page" : ""}</small></div></div>${voletTablette(sels)}
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
     ${dansZone.length ? `<div class="fil fonds" title="Les images et vidéos de cette zone : un clic pour en choisir une et la régler"><span>Dans cette zone</span>${dansZone.map((x, i) => `<button data-danszone="${i}" title="${esc(etiquette(x))}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière tout le contenu de la section, sur toute sa largeur : un clic pour en choisir une et la régler"><span>${G === "zone" ? "Fond de toute la section" : "Fond de la section"}</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${rangSeps()}${rangListes(un ? e : null)}
-    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un || motRetrait(e) ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : motRetrait(e) || "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + ((a && !boiteDe(sel)) || S ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div><!--rubriques-->`;
-  if (n > 1) h += groupe("plusieurs", "Ranger ensemble", actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]])
-    + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) + `<div class="outils">${bouton("grouper", "Grouper (⌘G)")}${bouton("degrouper", "Dégrouper")}</div><p class="petit">Les réglages ci-dessous s'appliquent à tous les objets choisis.</p>`, true);
+    ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un || motRetrait(e) ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : motRetrait(e) || "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (!Groupes.dessus() && ((a && !boiteDe(sel)) || S || !un) ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}</div><!--rubriques-->`;
+  if (n > 1) h += Groupes.volet();     // la place, la taille, l'angle de l'ensemble (groupes.js)
   if (S && S.fen) h += groupesFen(e, it, g, ou);      // une fenêtre surgissante : sa place dans l'écran, ce qui l'ouvre et la ferme, son voile (fenetres.js)
   else if (S) h += groupe("section", "Section", `${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0), re: 1, aide: "Se règle aussi en tirant la poignée du bas de la section" })}
     ${num("Part de l'écran", "g.hv", { min: 10, max: 100, pas: 5, u: "%", aide: "Vide : la hauteur en pixels ci-dessus. 100 : la section prend toute la hauteur de l'écran du visiteur" })}
@@ -331,14 +335,14 @@ function peint() {
     ${coche("c.colle", "Reste en haut de l'écran quand la page défile")}
     <div class="outils">${bouton("plusSection", "＋ Section après")}${appareil === "m" ? bouton("empile", "Empiler ses objets", ' title="Range les objets de la section les uns sous les autres, centrés, dans l\'ordre où ils se lisent sur ordinateur"') : ""}</div>
     <p class="petit">La section tient toute la largeur de la page. Sa hauteur se règle à part ${ailleursQue(appareil)}. Fond, dégradé, image, bords tordus : plus bas.</p>`, true);
-  else if (!corps) h += groupe("place", "Place et taille", `${rangDansBoite()}<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${n > 1 ? "de la sélection" : "de sa zone"}">${x[1]}</button>`).join("")}</div>
-    ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de " + chez : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de " + chez : "Décalage depuis sa place d'origine" })}
+  else if (!corps) h += groupe("place", un ? "Place et taille" : "Chaque objet", `${un ? `${rangDansBoite()}<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} de sa zone">${x[1]}</button>`).join("")}</div>
+    ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de " + chez : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de " + chez : "Décalage depuis sa place d'origine" })}` : ""}
     ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
-    ${a && zoneAccroche(sel) ? reglagesAccroche() : ""}
+    ${un && a && zoneAccroche(sel) ? reglagesAccroche() : ""}
     ${num("Rotation", "g.rot", { min: -180, max: 180, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.1, max: 4, pas: 0.01 })}
     <div class="rang"><label>Miroir</label><div class="duo"><label><input type="checkbox" data-k="g.mh"> ↔ gauche-droite</label><label><input type="checkbox" data-k="g.mv"> ↕ haut-bas</label></div></div>
     ${num("Inclinaison ↔", "g.incx", { min: -60, max: 60, u: "°" })}${num("Inclinaison ↕", "g.incy", { min: -60, max: 60, u: "°" })}
-    ${actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])}
+    ${!un ? "" : actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])}
     ${num("Niveau", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex, aide: "Plus le nombre est grand, plus l'objet passe devant" })}
     ${!a && un ? actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant son voisin du dessus"], ["1", "▼ Descendre", "Passer après son voisin du dessous"]]) : ""}`, true);
   if (un && a && a.type === "boite") h += groupeBoite(a);      // une boîte conteneur : ce qu'elle contient, ce qui en dépasse, son lien (boites.js)
@@ -373,7 +377,7 @@ function peint() {
     ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
     <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true);
   if (un && !a) h += groupeLienClic(e, G) + groupeCaches();      // un objet du site rendu cliquable (elements-site.js) ; ce qu'il ouvre ou ce qui le cache, et ses états (etats.js)
-  if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (enTexte ? `<div class="riche">
+  if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
       <button data-riche="insertUnorderedList" title="Liste à puces">•</button><button data-riche="insertOrderedList" title="Liste numérotée">1.</button><button data-riche="superscript" title="Exposant">x²</button><button data-riche="subscript" title="Indice">x₂</button>
       <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
@@ -391,11 +395,11 @@ function peint() {
     ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
     ${retour("ombt", "Ombre des lettres")}${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}${retour("contour", "Contour")}
-    ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${num("Entre colonnes", "c.colg", { u: "px" })}
+    ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${numTab("Colonnes", "c.colst", ["c.cols", 1], { min: 1, max: 6 })}${num("Colonnes, téléphone", "c.colsm", { min: 1, max: 6, suit: ["c.cols", 1], aide: "Vide : comme sur ordinateur" })}${num("Entre colonnes", "c.colg", { u: "px" })}
     ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
   const sepa = (a && a.type === "separateur") || G === "sepsite";      // un séparateur : son fond remplit sa forme
   const propre = svRegle() ? (it.c || {})[svCle()] || {} : c, degMontre = !!(propre.deg && propre.deg.c1);      // un dégradé remplace la couleur : sa case ne se montre pas (au survol, une couleur peut encore venir à la place du dégradé de tous les jours)
-  h += groupe("fond", "Fond", `${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg")}
+  h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg")}
     ${!sepa && O && (O.bgi || O.bg) && !c.bg && !c.bgi && !(c.deg && c.deg.c1) ? `<p class="petit">Le gabarit pose ici ${O.bgi === "img" ? "une image de fond" : O.bgi ? "un dégradé" : "cette couleur"}. Une couleur, un dégradé ou une image choisis ici le remplacent.</p><div class="outils">${bouton("sansfond", "Retirer le fond du gabarit")}</div>` : ""}
     ${sepa ? "" : blocDegrade(c, degMontre ? "Il remplace la couleur, qui revient si on le retire. Là où il est transparent, on voit ce qui est derrière l'objet." : "")}
     ${sous("Image de fond")}<div class="outils">${bouton("bgphoto", c.bgi ? "Changer l'image…" : "Choisir une image…")}${c.bgi ? bouton("bgretire", "Retirer") + atelierBoutons("c.bgi") : ""}</div>
@@ -405,12 +409,12 @@ function peint() {
       ${choix("Répétition", "c.bgr", [["", "Une seule fois"], ["repeat", "En mosaïque"], ["repeat-x", "En frise horizontale"], ["repeat-y", "En frise verticale"]])}
       ${choix("Quand la page défile", "c.bga", [["", "Suit la page"], ["fixed", "Reste en place"]])}${c.bga === "fixed" ? aideFondFixe() : ""}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
     ${groupeTextures(c, O)}
-    ${sepa ? "" : coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme" || G === "boite");
-  h += groupe("bordure", "Bordure", `${num("Épaisseur", "c.bd.e", { min: 0, max: 40, u: "px" })}${choix("Trait", "c.bd.s", [["", "Plein"], ["dashed", "Tirets"], ["dotted", "Points"], ["double", "Double"], ["groove", "En creux"], ["ridge", "En relief"]])}${couleur("Couleur", "c.bd.c")}
+    ${corps ? cocheZones(c) : sepa ? "" : coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme" || G === "boite");
+  h += groupe("bordure", "Bordure", `${corps ? porteeRang("body", "bordure") : ""}${num("Épaisseur", "c.bd.e", { min: 0, max: 40, u: "px" })}${choix("Trait", "c.bd.s", [["", "Plein"], ["dashed", "Tirets"], ["dotted", "Points"], ["double", "Double"], ["groove", "En creux"], ["ridge", "En relief"]])}${couleur("Couleur", "c.bd.c")}
     <div class="rang"><label>Côtés</label><div class="duo cotes4">${[["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(x => `<label><input type="checkbox" data-k="c.bd.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
     ${O && O.bd ? `<p class="petit">Le gabarit dessine ici une bordure : épaisseur 0 l'enlève.</p>` : ""}${retour("bd", "Bordure")}`);
   h += groupe("coins", "Coins", `${num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px" })}${quatre("Coin par coin", ["c.rayons.0", "c.rayons.1", "c.rayons.2", "c.rayons.3"], ["↖", "↗", "↘", "↙"])}${coche("c.rond", "Tout rond (cercle ou ovale)")}`);
-  h += groupe("ombre", "Ombre", `${num("Décalage →", "c.omb.x", { min: -80, max: 80, u: "px" })}${num("Décalage ↓", "c.omb.y", { min: -80, max: 80, u: "px" })}${num("Flou", "c.omb.f", { min: 0, max: 120, u: "px" })}${num("Étendue", "c.omb.e", { min: -40, max: 80, u: "px" })}${couleur("Couleur", "c.omb.c")}
+  h += groupe("ombre", "Ombre", `${corps ? porteeRang("body", "effets") : ""}${num("Décalage →", "c.omb.x", { min: -80, max: 80, u: "px" })}${num("Décalage ↓", "c.omb.y", { min: -80, max: 80, u: "px" })}${num("Flou", "c.omb.f", { min: 0, max: 120, u: "px" })}${num("Étendue", "c.omb.e", { min: -40, max: 80, u: "px" })}${couleur("Couleur", "c.omb.c")}
     ${coche("c.omb.int", "Ombre à l'intérieur")}${coche("c.omb.forme", "Suivre la découpe (bords tordus, formes, images détourées)")}
     ${O && O.omb ? `<p class="petit">Le gabarit dessine ici une ombre : tout à 0 l'enlève.</p>` : ""}${retour("omb", "Ombre")}`);
   h += groupe("effets", "Effets", `${num("Opacité", "c.op", { min: 0, max: 1, pas: 0.05 })}
@@ -443,9 +447,9 @@ function peint() {
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
   else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
-  h += groupe("affichage", "Affichage", `${corps || (tientTout(e) && !geo().hide) ? "" : un && !S && otee(e) ? `<div class="fil">${bouton("remet", "↺ Remettre dans la page", ' title="Cet objet a été retiré de la page, sur tous les écrans"')}</div>` : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
+  h += groupe("affichage", "Affichage", `${corps ? porteeRang("body", "plus") : ""}${corps || (tientTout(e) && !geo().hide) ? "" : un && !S && otee(e) ? `<div class="fil">${bouton("remet", "↺ Remettre dans la page", ' title="Cet objet a été retiré de la page, sur tous les écrans"')}</div>` : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
     ${a && !boiteDe(sel) && !fenDe(a.dans) ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
-    ${un && !S && !boiteDe(sel) && !copieAutour(e) ? cocheAct("partout", it.partout || (!P.el[sel] && communAuSite(e)), "Valable sur toutes les pages (menu, pied de page…)") : ""}
+    ${!un || S || corps || boiteDe(sel) || copieAutour(e) ? "" : a ? cocheAct("partout", it.partout, "Valable sur toutes les pages") : porteeRang(sel)}
     ${un && !corps ? reglagesFixe(g, ou) : ""}
     ${G === "boite" ? "" : choix("Ce qui dépasse", "c.dep", [["", "D'origine"], ["visible", "Reste visible"], ["hidden", "Est coupé"], ["auto", "Défile dans le cadre"]])}
     ${choix("Curseur", "c.curseur", [["", "D'origine"], ["pointer", "Main (cliquable)"], ["default", "Flèche"], ["zoom-in", "Loupe"], ["grab", "Main ouverte"], ["crosshair", "Croix"], ["not-allowed", "Interdit"], ["none", "Aucun"]])}`);
@@ -467,8 +471,15 @@ function departCase(i) {              // i : une case à chiffre du volet, ou so
   if (i.dataset.k in DEPART) return DEPART[i.dataset.k];
   return parseFloat(c && c.placeholder) || 0;
 }
+function suivent() {                  // les cases qui suivent un autre réglage tant qu'elles sont vides (celles de tablette suivent l'ordinateur) montrent sa valeur
+  panneau.querySelectorAll("[data-suit]").forEach(i => {
+    const v = lire(i.dataset.suit), c = panneau.querySelector(`input[type=number][data-k="${i.dataset.suit}"]`), d = c && c.dataset.or ? c.dataset.or : i.dataset.suitd;      // sans réglage : ce que le gabarit dessine (origine.js), sinon la valeur de départ de l'élément
+    i.placeholder = +((v == null || v === "" ? +d : +v) * (+i.dataset.suitk || 1)).toFixed(1);
+  });
+}
 function champs() {                   // remet les valeurs dans les cases sans reconstruire le volet
   poseOrigines();                      // d'abord ce que le gabarit dessine : les cases vides le montrent (origine.js)
+  suivent();
   panneau.querySelectorAll("[data-k]").forEach(i => {
     if (i === document.activeElement) return;
     let v = lire(i.dataset.k);
@@ -485,7 +496,8 @@ function champs() {                   // remet les valeurs dans les cases sans r
   champsAccroche(); jeuCadrage(); pointsSurvol();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
-  if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = P.el[sel] ? !!P.el[sel].partout : communAuSite(trouve(sel)); });      // un objet de l'en-tête ou du pied de page : coché d'office
+  if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = !!(P.el[sel] || {}).partout; });
+  porteeAJour();                       // « Vaut pour » : toutes les pages, ou celle-ci (portee.js)
 }
 function changeMedia(src, garde, media) {      // une autre image ou une autre vidéo à la place de celle de l'objet choisi ; garde : le cadrage va encore (la même, retouchée) ; media : sa fiche, quand on l'a
   const a = ajout(), c = a ? a.data : item(true).c, e = mediaDe(trouve(sel)); c.src = src;
@@ -512,8 +524,8 @@ function branchePanneau() {
       return i.dataset.n ? (i.value === "" ? undefined : parseFloat(i.value)) : i.dataset.html ? riche(i.value) : i.value;
     };
     const pose = () => { ecrire(k, valeur()); rendu(); };
-    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") { const x = i.value === "" && j.type === "range" ? departCase(j) : i.value; if (j.type === "range") etendCurseur(j, +x); j.value = x; } }); };
-    i.onchange = () => { if (sel !== pour) return; pose(); if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re) peint(); else if (GEO.test(k) || adopte) champs();
+    i.oninput = () => { if (sel !== pour) return; pose(); if (adopte) { adopte = false; champs(); } if (k === "c.zoom") jeuCadrage(); q(`[data-k="${k}"]`).forEach(j => { if (j !== i && /^(number|range|text)$/.test(j.type) && j.tagName === "INPUT") { const x = i.value === "" && j.type === "range" ? departCase(j) : i.value; if (j.type === "range") etendCurseur(j, +x); j.value = x; } }); if (ENS.test(k) || panneau.querySelector(`[data-suit="${k}"]`)) champs(); };
+    i.onchange = () => { if (sel !== pour) return; pose(); if (ENS.test(k)) Groupes.pose(); else if (GEO.test(k) && accroches(sels.length ? sels : [sel])) rendu(); valide(); if (REPEINT.test(k) || i.dataset.re || k === "ens.nom") peint(); else if (GEO.test(k) || ENS.test(k) || adopte) champs();
       if (i.type === "range" && i.isConnected) { const x = +i.value; etendCurseur(i, x); i.value = x; }      // lâché au bout : la prochaine prise ira plus loin
       adopte = false; if (i.dataset.n && i.type === "number" && i.value === "") { const v = lire(k); if (v != null) i.value = v; } };      // une case vidée qui est revenue à la valeur du gabarit la montre
   });
@@ -553,9 +565,10 @@ function branchePanneau() {
   const fait = {
     corps: () => choisit(doc.body), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,
     tabAuto: () => versAuto(sels), tabToutAuto: () => versAuto(reglesTablette()),
-    parent: () => { const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement); },
+    parent: () => { if (Groupes.remonte()) return; const e = trouve(sel); if (e && e.parentElement && e.parentElement !== doc.documentElement) choisit(e.parentElement, false, true); },
+    retourne: ev => Groupes.retourne(ev.currentTarget.dataset.v), propEns: ev => { regleOption("propEns", ev.currentTarget.checked ? undefined : 0); },
     recolle: () => { recolle(trouve(sel)); chaqueGeo(P.el[sel], g => { delete g.x; }); if (P.el[sel] && vide(P.el[sel])) delete P.el[sel]; rendu(); valide(); peint(); },
-    zero: () => { delete P.el[sel]; rendu(); valide(); peint(); },
+    zero: () => { porteeOublie(sel); rendu(); valide(); peint(); },
     aligne: ev => aligne(ev.currentTarget.dataset.v), plan: ev => plan(ev.currentTarget.dataset.v), ordre: ev => ordre(+ev.currentTarget.dataset.v),
     repartit: ev => repartit(ev.currentTarget.dataset.v), meme: ev => memeTaille(ev.currentTarget.dataset.v),
     accx: ev => regleAccroche("x", ev.currentTarget.dataset.v), accy: ev => regleAccroche("y", ev.currentTarget.dataset.v),
@@ -587,7 +600,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, Dessins.FAITS);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, Dessins.FAITS);
   brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
@@ -607,12 +620,12 @@ function branchePanneau() {
   }
 }
 // Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
-document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target); if (enTexte && !tientTexte) finTexte(); }, true);
+document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target) || !!(e.target.closest && e.target.closest("#mep-corr")); if (enTexte && !tientTexte) finTexte(); }, true);      // la bulle du correcteur aussi (correcteur.js)
 function raccourcis() {
   const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Découper : choisir plusieurs points, tous les points", "Maj + clic, ⌘A"], ["Découper : déplacer un côté droit en entier", "⌥ en glissant le côté"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Pousser : laisser en place ce que la ligne traverse", "⌥ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"], ["Un texte : grossir ses lettres, ou son cadre seul", "Maj sur sa poignée : l'inverse de l'option"], ["Pousser : par dizaines, par-dessus ce qui est au-dessus", "Maj, ⌘ en glissant"],
-    ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Mettre dans une boîte", "⌥⌘G"], ["Passer sur une boîte sans y entrer", "⌘ en glissant"], ["Boîte qui contient l'objet", "Échap"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
+    ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Entrer dans un groupe, en ressortir", "Second clic, Échap"], ["Mettre dans une boîte", "⌥⌘G"], ["Passer sur une boîte sans y entrer", "⌘ en glissant"], ["Boîte qui contient l'objet", "Échap"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
     ["Monter, baisser une valeur du volet", "Glisser sur sa case vers le haut, vers le bas (⇧ : plus vite, ⌥ : plus finement)"], ["Valeur de départ", "Double-clic sur la case ou sur son curseur"],
     ["Règles et repères", "Maj+R"], ["Grille de colonnes", "Maj+G"], ["Repère choisi : le déplacer, le retirer", "Flèches (Maj : par 10), ⌫"]];
   dlg.innerHTML = `<h3>Raccourcis</h3><table class="touches">${L.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table><div class="pied"><button data-x>Fermer</button></div>`;

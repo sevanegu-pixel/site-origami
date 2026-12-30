@@ -16,6 +16,7 @@ const riche = t => esc(t == null ? "" : t).replace(/\r?\n/g, "<br>");
 const slug = n => String(n == null ? "" : n).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
 const absent = msg => `<div class="mepw mepw-vide">${esc(msg)}</div>`;      // ne se voit que dans l'éditeur
 const bornes = (v, a, b, d) => Math.max(a, Math.min(b, v == null || isNaN(v) ? d : v));
+const aPartTab = (v, a, b) => v == null || v === "" || isNaN(v) ? null : bornes(+v, a, b);      // un réglage de tablette : laissé vide, celui de l'ordinateur y vaut (null)
 const ALIGNE = { g: "flex-start", c: "center", d: "flex-end", e: "space-between" };
 
 function propre(html) {               // un texte écrit dans la page, sans ce qui pourrait y exécuter du code
@@ -31,11 +32,11 @@ function tailles(src) {               // les largeurs d'une photo du site (500, 
   const t = [500, 900, 1800].filter(w => site.photos.includes(`${m[2]}-${w}${m[3]}`));
   return t.length > 1 ? { base: (m[1] || "") + m[2], ext: m[3], t } : null;
 }
-function img(src, alt, largeurs, plus) {      // largeurs : [largeur affichée sur ordinateur, sur téléphone], pour que le navigateur prenne le bon fichier
+function img(src, alt, largeurs, plus) {      // largeurs : [largeur affichée sur ordinateur, sur téléphone, sur tablette], pour que le navigateur prenne le bon fichier
   const s = tailles(src), a = ` alt="${esc(alt || "")}" loading="lazy"${plus || ""}`;
   if (!s) return `<img src="${esc(adresse(src))}"${a}>`;
-  const l = largeurs || [600, 300], f = w => `${esc(s.base)}-${w}${s.ext}`;
-  return `<img src="${f(s.t.includes(900) ? 900 : s.t[0])}" srcset="${s.t.map(w => `${f(w)} ${w}w`).join(", ")}" sizes="(max-width:760px) ${Math.max(1, Math.round(l[1]))}px, ${Math.max(1, Math.round(l[0]))}px" data-grand="${f(s.t[s.t.length - 1])}"${a}>`;
+  const l = (largeurs || [600, 300]).map(x => Math.max(1, Math.round(x))), f = w => `${esc(s.base)}-${w}${s.ext}`;
+  return `<img src="${f(s.t.includes(900) ? 900 : s.t[0])}" srcset="${s.t.map(w => `${f(w)} ${w}w`).join(", ")}" sizes="(max-width:760px) ${l[1]}px, ${l[2] && l[2] !== l[0] ? `(max-width:${TAB.a}px) ${l[2]}px, ` : ""}${l[0]}px" data-grand="${f(s.t[s.t.length - 1])}"${a}>`;
 }
 /* Le cadrage d'une image dans son cadre (recadrer.js) : x, y : son point de cadrage en %, z : son zoom (1 : elle remplit son cadre),
    f : "contain" quand elle s'y voit entière (z compte alors depuis cette taille), r : largeur ÷ hauteur du cadre, là où il se choisit.
@@ -87,8 +88,8 @@ const ELEMENTS = {
       const items = (d.items || []).filter(x => x && x.src);
       if (!items.length) return absent("Galerie vide : ajouter des images dans le volet de droite");
       const mode = /^(mosaique|diapo|bande)$/.test(d.mode) ? d.mode : "grille", defile = mode === "diapo" || mode === "bande", fondu = mode === "diapo" && d.effet === "fondu";
-      const vis = mode === "bande" ? bornes(d.vis, 1, 12, 3) : 1, vism = mode === "bande" ? bornes(d.vism, 1, 6, 1) : 1, cols = bornes(d.cols, 1, 12, 3), colsm = bornes(d.colsm, 1, 6, 2);
-      const wd = (it && it.d && it.d.w) || 640, wm = (it && it.m && it.m.w) || 300, larg = defile ? [wd / vis, wm / vism] : [wd / cols, wm / colsm], leg = d.legendes || "";
+      const vis = mode === "bande" ? bornes(d.vis, 1, 12, 3) : 1, vism = mode === "bande" ? bornes(d.vism, 1, 6, 1) : 1, cols = bornes(d.cols, 1, 12, 3), colsm = bornes(d.colsm, 1, 6, 2), vist = mode === "bande" ? aPartTab(d.vist, 1, 12) : null, colst = aPartTab(d.colst, 1, 12);
+      const wd = (it && it.d && it.d.w) || 640, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd, larg = defile ? [wd / vis, wm / vism, wt / (vist || vis)] : [wd / cols, wm / colsm, wt / (colst || cols)], leg = d.legendes || "";
       const cases = items.map(x => {
         const taille = mode === "mosaique" && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
         const dans = img(x.src, x.alt || x.legende, grossie(larg, x.cad), attr("data-leg", x.legende) + attr("data-autre", x.full ? adresse(x.full) : "") + attr("data-cag", texteCag(x.cag)) + st(Object.assign(styleCad(x.cad), taille ? { height: "100%" } : {}))) + (x.legende && (leg === "dessus" || leg === "survol") ? `<span class="mepw-leg">${esc(x.legende)}</span>` : "");
@@ -100,7 +101,7 @@ const ELEMENTS = {
       const vigs = vig ? `<div class="mepw-vigs">${items.map((x, i) => `<button type="button" data-mepw-nav aria-label="Image ${i + 1}">${img(x.src, "", grossie([vigt * vigk, vigt * vigk], x.cav || x.cad), st(styleCad(x.cav || (x.cad ? { x: x.cad.x, y: x.cad.y, z: x.cad.f === "contain" ? 1 : x.cad.z } : null))))}</button>`).join("")}</div>` : "";
       return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}`
         + (defile ? `${attr("data-effet", fondu ? "fondu" : "")}${attr("data-auto", d.auto !== false && plusieurs ? bornes(d.duree, 1, 60, 4) : "")}${d.boucle === false ? ' data-boucle="0"' : ""}${d.pause === false ? ' data-pause="0"' : ""} tabindex="0"` : "")
-        + st({ "--mw-c": cols, "--mw-cm": colsm, "--mw-v": vis, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null,
+        + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-v": vis, "--mw-vtb": vist, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null,
           "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null })
         + `><div class="mepw-piste">${cases}</div>`
         + (defile && plusieurs && d.fleches !== false ? `<button type="button" class="mepw-fl mepw-prec" data-mepw-nav aria-label="Image précédente">${f[0]}</button><button type="button" class="mepw-fl mepw-suiv" data-mepw-nav aria-label="Image suivante">${f[1]}</button>` : "")
@@ -147,11 +148,11 @@ const ELEMENTS = {
   formulaire: {
     nom: "Formulaire", ic: "✉", texte: true, css: ["formulaire"], auto: () => true,
     html(d) {
-      const noms = {}, cols = bornes(d.cols, 1, 3, 1);
+      const noms = {}, cols = bornes(d.cols, 1, 3, 1), colst = aPartTab(d.colst, 1, 3), colsm = aPartTab(d.colsm, 1, 3);
       const champ = (c, i) => {
         let n = String(c.l || c.ph || "Champ " + (i + 1)).replace(/[\[\]"<>]/g, "").trim() || "Champ " + (i + 1);
         if (noms[n]) n += " " + (i + 1); noms[n] = 1;
-        const t = c.type || "texte", oblig = c.req ? " required" : "", etoile = c.req ? ' <b aria-hidden="true">*</b>' : "", l = c.l ? `<span>${esc(c.l)}${etoile}</span>` : "", dit = c.l ? "" : attr("aria-label", c.ph || n), large = cols > 1 && c.large ? ' data-l="2"' : "";
+        const t = c.type || "texte", oblig = c.req ? " required" : "", etoile = c.req ? ' <b aria-hidden="true">*</b>' : "", l = c.l ? `<span>${esc(c.l)}${etoile}</span>` : "", dit = c.l ? "" : attr("aria-label", c.ph || n), large = Math.max(cols, colst, colsm) > 1 && c.large ? ' data-l="2"' : "";
         const opts = String(c.opts || "").split("\n").map(s => s.trim()).filter(Boolean);
         if (t === "titre") return `<p class="mepw-ch mepw-form-t" data-l="2">${esc(c.l || "")}</p>`;
         if (t === "zone") return `<label class="mepw-ch"${large}>${l}<textarea name="${esc(n)}" rows="${bornes(c.rows, 2, 20, 5)}"${attr("placeholder", c.ph)}${dit}${oblig}></textarea></label>`;
@@ -163,7 +164,7 @@ const ELEMENTS = {
       };
       const service = d.envoi === "service" && /^https:\/\//i.test(String(d.service || "").trim());
       return `<form class="mepw mepw-form" method="post" data-envoi="${service ? "service" : "mail"}"${service ? attr("action", String(d.service).trim()) : attr("data-m", b64(String(d.mail || "").trim()))}${attr("data-objet", d.objet)}${attr("data-merci", d.merci)}${attr("data-erreur", d.erreur)}${d.bal === "e" ? " data-plein" : ""}`
-        + st({ "--mw-cols": cols, "--mw-gap": px(d.gap), "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-ob": d.ob, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cb": d.cb, "--mw-ce": px(d.ce), "--mw-cr": px(d.cr), "--mw-cp": px(d.cp), "--mw-cx": d.cx, "--mw-bf": d.bf, "--mw-bc": d.bc, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": ALIGNE[d.bal] })
+        + st({ "--mw-cols": cols, "--mw-colst": colst, "--mw-colsm": colsm, "--mw-gap": px(d.gap), "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-ob": d.ob, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cb": d.cb, "--mw-ce": px(d.ce), "--mw-cr": px(d.cr), "--mw-cp": px(d.cp), "--mw-cx": d.cx, "--mw-bf": d.bf, "--mw-bc": d.bc, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": ALIGNE[d.bal] })
         + `><div class="mepw-champs">${(d.champs || []).filter(Boolean).map(champ).join("")}</div><input type="text" name="_miel" class="mepw-miel" tabindex="-1" autocomplete="off" aria-hidden="true">`
         + `<div class="mepw-form-pied"><button type="submit" class="mepw-bt">${esc(d.bouton || "Envoyer")}</button></div><p class="mepw-form-etat" role="status" aria-live="polite"></p></form>`;
     },
@@ -223,7 +224,7 @@ const ELEMENTS = {
       const quand = d.date ? new Date(d.date) : null, iso = quand && !isNaN(quand) ? quand.toISOString() : "", L = Object.assign({ j: "jours", h: "heures", m: "minutes", s: "secondes" }, d.libelles);
       const u = ["j", "h", "m", "s"].filter(k => !(d.u && d.u[k] === false));
       return `<div class="mepw mepw-reb" data-date="${iso}" data-fin="${/^(texte|cacher)$/.test(d.fin) ? d.fin : "zero"}"`
-        + st({ "--mw-al": ALIGNE[d.al], "--mw-gd": px(d.gap), "--mw-gm": px(d.gapm), "--mw-cd": px(d.ct), "--mw-cm": px(d.ctm), "--mw-cc": d.cc, "--mw-cg": d.cg, "--mw-cf": d.cf, "--mw-cp": px(d.cp), "--mw-cl": px(d.cl), "--mw-r": px(d.rayon), "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lm": d.lm })
+        + st({ "--mw-al": ALIGNE[d.al], "--mw-gd": px(d.gap), "--mw-gtb": px(d.gapt), "--mw-gm": px(d.gapm), "--mw-cd": px(d.ct), "--mw-ctb": px(d.ctt), "--mw-cm": px(d.ctm), "--mw-cc": d.cc, "--mw-cg": d.cg, "--mw-cf": d.cf, "--mw-cp": px(d.cp), "--mw-cl": px(d.cl), "--mw-r": px(d.rayon), "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lm": d.lm })
         + `>${u.map((k, i) => (i && d.sep ? `<i aria-hidden="true">${esc(d.sep)}</i>` : "") + `<div class="mepw-reb-u"><b data-u="${k}">${k === "j" ? "0" : "00"}</b>${d.sansLibelles ? "" : `<span>${esc(L[k])}</span>`}</div>`).join("")}<p class="mepw-reb-fin">${esc(d.finTexte || "")}</p></div>`;
     },
   },
@@ -259,12 +260,12 @@ const ELEMENTS = {
   blocs: {
     nom: "Blocs", ic: "▥", texte: true, css: ["blocs"], auto: () => true,
     html(d, a, it) {
-      const items = (d.items || []).filter(Boolean), cols = bornes(d.cols, 1, 6, 3), colsm = bornes(d.colsm, 1, 3, 1), k = d.img === "g" ? bornes(d.il, 10, 80, 40) / 100 : 1;
-      const wd = (it && it.d && it.d.w) || 900, wm = (it && it.m && it.m.w) || 300;
+      const items = (d.items || []).filter(Boolean), cols = bornes(d.cols, 1, 6, 3), colst = aPartTab(d.colst, 1, 6), colsm = bornes(d.colsm, 1, 3, 1), k = d.img === "g" ? bornes(d.il, 10, 80, 40) / 100 : 1;
+      const wd = (it && it.d && it.d.w) || 900, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd;
       return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}`
-        + st({ "--mw-c": cols, "--mw-cm": colsm, "--mw-gap": px(d.gap), "--mw-f": d.fond, "--mw-co": d.couleur, "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-al": d.al, "--mw-ratio": d.ratio, "--mw-fit": d.fit, "--mw-il": d.img === "g" ? bornes(d.il, 10, 80, 40) + "%" : null, "--mw-p": px(d.pad),
+        + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-gap": px(d.gap), "--mw-f": d.fond, "--mw-co": d.couleur, "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-al": d.al, "--mw-ratio": d.ratio, "--mw-fit": d.fit, "--mw-il": d.img === "g" ? bornes(d.il, 10, 80, 40) + "%" : null, "--mw-p": px(d.pad),
           "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal] })
-        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
+        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k, wt / (colst || cols) * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
     },
   },
   tableau: {
@@ -284,13 +285,15 @@ const hautAuto = a => !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].auto && ELEME
 /* ---------- les règles CSS des éléments (ajoutées à « out.css » pour ceux qui servent) ---------- */
 const M = "mep-a .mepw", H = "html:not(.mep-edit) mep-a";
 const CSS_ELEMENTS = {
-  base: `${M}{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;box-sizing:border-box}${M} *,${M} *::before,${M} *::after{box-sizing:border-box}`
+  // :where(mep-a) : le socle pèse moins que les règles de chaque sorte (mep-a .mepw-res…). Il revient avec chaque page qui a des éléments,
+  // après ceux de l'en-tête ou du pied de page communs : plus lourd, il leur reprenait leur display:flex et leur height:auto.
+  base: `:where(mep-a) .mepw{position:relative;display:block;width:100%;height:100%;margin:0;padding:0;box-sizing:border-box}:where(mep-a) .mepw *,:where(mep-a) .mepw *::before,:where(mep-a) .mepw *::after{box-sizing:border-box}`
     + `${M} button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;min-width:0;min-height:0;width:auto;height:auto;line-height:inherit;letter-spacing:inherit;text-transform:none;box-shadow:none;cursor:pointer;-webkit-appearance:none;appearance:none}`
     + `${M} a{color:inherit;text-decoration:none}mep-a ul.mepw,${M} ul,${M} ol{list-style:none;margin:0;padding:0}${M} li{margin:0;padding:0}${M} p{margin:0 0 .6em}${M} p:last-child{margin-bottom:0}${M} img{max-width:none}`
     + `${M} [data-e] a{text-decoration:underline}${M} [data-e] ul{list-style:disc;padding-left:1.3em;margin:.4em 0}${M} [data-e] ol{list-style:decimal;padding-left:1.5em;margin:.4em 0}`
     + `mep-a .mepw-vide{display:none}html.mep-edit mep-a .mepw-vide{display:flex;align-items:center;justify-content:center;min-height:90px;padding:14px;text-align:center;font:500 13px/1.35 system-ui,sans-serif;color:#0b0a10;background:#ffffffd9;border:2px dashed #9781ff;border-radius:6px}`
     + `@keyframes mepw-fondu{from{opacity:0}}`,
-  galerie: `mep-a .mepw-gal{--mw-cols:var(--mw-c,3);--mw-vis:var(--mw-v,1)}@media (max-width:760px){mep-a .mepw-gal{--mw-cols:var(--mw-cm,2);--mw-vis:var(--mw-vm,1)}}`
+  galerie: `mep-a .mepw-gal{--mw-cols:var(--mw-c,3);--mw-vis:var(--mw-v,1)}@media ${TAB_ICI}{mep-a .mepw-gal{--mw-cols:var(--mw-ctb,var(--mw-c,3));--mw-vis:var(--mw-vtb,var(--mw-v,1))}}@media (max-width:760px){mep-a .mepw-gal{--mw-cols:var(--mw-cm,2);--mw-vis:var(--mw-vm,1)}}`
     + `mep-a .mepw-gal .mepw-piste{display:grid;grid-template-columns:repeat(var(--mw-cols),minmax(0,1fr));gap:var(--mw-gap,8px)}mep-a .mepw-gal .mepw-im{position:relative;display:block;margin:0;padding:0;min-width:0}`
     + `mep-a .mepw-gal .mepw-cadre{position:relative;display:block;overflow:hidden;border-radius:var(--mw-rayon,0px);aspect-ratio:var(--mw-ratio,1/1)}`
     + `mep-a .mepw-gal .mepw-cadre img{display:block;width:100%;height:100%;object-fit:var(--mw-fit,cover);transition:transform .45s ease,filter .45s ease}mep-a .mepw-gal[data-clic="agrandir"] .mepw-cadre{cursor:zoom-in}`
@@ -342,6 +345,7 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-menu .mepw-burger b{display:flex;flex-direction:column;justify-content:center;gap:calc(var(--mw-bt,44px)*.14);width:calc(var(--mw-bt,44px)*.6);font-weight:inherit}mep-a .mepw-menu .mepw-burger i{display:block;height:var(--mw-be,2px);background:currentColor;border-radius:2px}`
     + `mep-a .mepw-menu[data-burger="toujours"] .mepw-burger{display:flex}mep-a .mepw-menu[data-burger="toujours"] .mepw-liens{display:none}`
     + `@media (max-width:760px){mep-a .mepw-menu[data-burger="m"] .mepw-burger{display:flex}mep-a .mepw-menu[data-burger="m"] .mepw-liens{display:none}}`
+    + `@media (max-width:${TAB.a}px){mep-a .mepw-menu[data-burger="t"] .mepw-burger{display:flex}mep-a .mepw-menu[data-burger="t"] .mepw-liens{display:none}}`
     + `mep-o.mepw-volet{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483500;display:flex;justify-content:flex-end;background:var(--mw-vo,#00000080);opacity:0;transition:opacity .25s}mep-o.mepw-volet.on{opacity:1}`
     + `mep-o.mepw-volet>div{position:relative;box-sizing:border-box;width:min(86vw,var(--mw-vl,360px));height:100%;overflow:auto;padding:76px 30px 30px;background:var(--mw-vf,#0b0a10);color:var(--mw-vc,#fff);font-size:var(--mw-vt,22px);line-height:1.25;transform:translateX(100%);transition:transform .3s}`
     + `mep-o.mepw-volet.on>div{transform:none}mep-o.mepw-volet[data-cote="gauche"]{justify-content:flex-start}mep-o.mepw-volet[data-cote="gauche"]>div{transform:translateX(-100%)}mep-o.mepw-volet[data-cote="gauche"].on>div{transform:none}`
@@ -351,7 +355,8 @@ const CSS_ELEMENTS = {
     + `mep-o.mepw-volet .x{position:absolute;top:14px;right:16px;width:46px;height:46px;padding:0;border:0;background:none;color:inherit;font:400 32px/1 system-ui,sans-serif;cursor:pointer}`,
   ancre: `mep-a .mepw-ancre{pointer-events:none}mep-a .mepw-ancre span{display:none}html.mep-edit mep-a .mepw-ancre{pointer-events:auto}`
     + `html.mep-edit mep-a .mepw-ancre span{display:inline-flex;align-items:center;height:100%;max-width:100%;padding:0 12px;overflow:hidden;white-space:nowrap;font:600 12px/1 system-ui,sans-serif;color:#0b0a10;background:#ffd84a;border-radius:20px}`,
-  formulaire: `mep-a .mepw-form .mepw-champs{display:grid;grid-template-columns:repeat(var(--mw-cols,1),minmax(0,1fr));gap:var(--mw-gap,14px)}`
+  formulaire: `mep-a .mepw-form .mepw-champs{--mw-n:var(--mw-cols,1);display:grid;grid-template-columns:repeat(var(--mw-n),minmax(0,1fr));gap:var(--mw-gap,14px)}`
+    + `@media ${TAB_ICI}{mep-a .mepw-form .mepw-champs{--mw-n:var(--mw-colst,var(--mw-cols,1))}}@media (max-width:760px){mep-a .mepw-form .mepw-champs{--mw-n:var(--mw-colsm,var(--mw-cols,1))}}`
     + `mep-a .mepw-form label,mep-a .mepw-form legend{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}mep-a .mepw-form .mepw-ch{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;padding:0;border:0}mep-a .mepw-form .mepw-ch[data-l]{grid-column:1/-1}`
     + `mep-a .mepw-form .mepw-ch>span,mep-a .mepw-form legend{padding:0;font-size:var(--mw-lt,.9em);color:var(--mw-lc,inherit)}mep-a .mepw-form legend{margin-bottom:6px}mep-a .mepw-form .mepw-ch b{font-weight:inherit;color:var(--mw-ob,#e0662b)}`
     + `mep-a .mepw-form .mepw-form-t{font-size:1.1em;font-weight:600}`
@@ -385,7 +390,7 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-ong[data-pos="g"] .mepw-ong-t button{margin:0 calc(var(--mw-le,1px)*-1) 0 0;border-radius:var(--mw-r,0px) 0 0 var(--mw-r,0px);border-bottom:0;border-right:var(--mw-ae,3px) solid transparent}mep-a .mepw-ong[data-pos="g"] .mepw-ong-t button.on{border-right-color:var(--mw-at,var(--mep-c3,#9781ff))}`
     + `mep-a .mepw-ong .mepw-ong-p{flex:1 1 auto;min-width:0;padding:var(--mw-cp,18px);background:var(--mw-cf,transparent);color:var(--mw-cc,inherit);font-size:var(--mw-ct,1em);line-height:1.5}`
     + `mep-a .mepw-ong.mepw-js .mepw-ong-c:not(.on){display:none}mep-a .mepw-ong .mepw-ong-c.on{animation:mepw-fondu .3s}`,
-  rebours: `mep-a .mepw-reb{--mw-ct:var(--mw-cd,48px);--mw-gap:var(--mw-gd,14px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:var(--mw-al,center);gap:var(--mw-gap);height:auto}@media (max-width:760px){mep-a .mepw-reb{--mw-ct:var(--mw-cm,calc(var(--mw-cd,48px)*.5));--mw-gap:var(--mw-gm,calc(var(--mw-gd,14px)*.5))}}`
+  rebours: `mep-a .mepw-reb{--mw-ct:var(--mw-cd,48px);--mw-gap:var(--mw-gd,14px);display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:var(--mw-al,center);gap:var(--mw-gap);height:auto}@media ${TAB_ICI}{mep-a .mepw-reb{--mw-ct:var(--mw-ctb,var(--mw-cd,48px));--mw-gap:var(--mw-gtb,var(--mw-gd,14px))}}@media (max-width:760px){mep-a .mepw-reb{--mw-ct:var(--mw-cm,calc(var(--mw-cd,48px)*.5));--mw-gap:var(--mw-gm,calc(var(--mw-gd,14px)*.5))}}`
     + `mep-a .mepw-reb .mepw-reb-u{display:flex;flex-direction:column;align-items:center;min-width:var(--mw-cl,1.9em);padding:var(--mw-cp,.2em);background:var(--mw-cf,transparent);border-radius:var(--mw-r,0px);font-size:var(--mw-ct);line-height:1}`
     + `mep-a .mepw-reb b{font-weight:var(--mw-cg,700);color:var(--mw-cc,inherit);font-variant-numeric:tabular-nums}mep-a .mepw-reb .mepw-reb-u span{margin-top:.6em;font-size:var(--mw-lt,max(10px,.26em));line-height:1.1;letter-spacing:.06em;text-transform:var(--mw-lm,uppercase);color:var(--mw-lc,inherit)}`
     + `mep-a .mepw-reb>i{padding-top:var(--mw-cp,.2em);font-style:normal;font-family:inherit;font-size:var(--mw-ct);line-height:1;color:var(--mw-cc,inherit);opacity:.6}mep-a .mepw-reb .mepw-reb-fin{display:none;margin:0;font-size:calc(var(--mw-ct)*.6);line-height:1.2;color:var(--mw-cc,inherit)}`
@@ -398,7 +403,7 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-def[data-sens="d"] .mepw-def-p{animation-direction:reverse}mep-a .mepw-def .mepw-def-p>span{display:flex;flex:none;align-items:center;gap:var(--mw-gap,40px);padding-right:var(--mw-gap,40px)}`
     + `mep-a .mepw-def em{font-style:inherit}mep-a .mepw-def i{font-style:normal;color:var(--mw-sc,currentColor)}${H} .mepw-def[data-pause]:hover .mepw-def-p{animation-play-state:paused}`
     + `@keyframes mepw-def{to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){mep-a .mepw-def .mepw-def-p{animation:none}}`,
-  blocs: `mep-a .mepw-blocs{--mw-cols:var(--mw-c,3);display:grid;grid-template-columns:repeat(var(--mw-cols),minmax(0,1fr));gap:var(--mw-gap,20px);height:auto}@media (max-width:760px){mep-a .mepw-blocs{--mw-cols:var(--mw-cm,1)}}`
+  blocs: `mep-a .mepw-blocs{--mw-cols:var(--mw-c,3);display:grid;grid-template-columns:repeat(var(--mw-cols),minmax(0,1fr));gap:var(--mw-gap,20px);height:auto}@media ${TAB_ICI}{mep-a .mepw-blocs{--mw-cols:var(--mw-ctb,var(--mw-c,3))}}@media (max-width:760px){mep-a .mepw-blocs{--mw-cols:var(--mw-cm,1)}}`
     + `mep-a .mepw-blocs .mepw-bloc{position:relative;display:flex;flex-direction:column;overflow:hidden;min-width:0;margin:0;padding:0;background:var(--mw-f,transparent);color:var(--mw-co,inherit);border:var(--mw-be,0px) solid var(--mw-bc,currentColor);border-radius:var(--mw-r,0px);text-align:var(--mw-al,left)}`
     + `mep-a .mepw-blocs[data-img="g"] .mepw-bloc{flex-direction:row}mep-a .mepw-blocs .mepw-bloc-i{flex:none;overflow:hidden;aspect-ratio:var(--mw-ratio,4/3)}mep-a .mepw-blocs[data-img="g"] .mepw-bloc-i{width:var(--mw-il,40%);aspect-ratio:auto}`
     + `mep-a .mepw-blocs .mepw-bloc-i img{display:block;width:100%;height:100%;object-fit:var(--mw-fit,cover);transition:transform .45s ease}${H} .mepw-blocs[data-zoom] .mepw-bloc:hover .mepw-bloc-i img{transform:scale(1.06)}`

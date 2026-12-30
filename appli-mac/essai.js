@@ -1495,6 +1495,42 @@ range();
   } finally { ATELIER_FENETRE.ferme("site"); changeMail(""); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site55) || {}).page || {}).site); }); }
   verifie(JSON.stringify(P) === P55 && pile.length === n55 && [...sales].sort().join() === sales55 && JSON.stringify(store.pages["*/*"] || null) === site55, "réglages du site : tout remis, la page est comme avant (" + [...sales].join() + ")");
 }
+// 86. « Recevoir les messages par mail » (Réglages du site › Contact) : le guide pas à pas, le code à coller chez Google, l'adresse du script vérifiée, le mail d'essai, la mise à jour, face à un faux script Google
+{
+  choisit(null); range(); const P86 = JSON.stringify(P), sales86 = [...sales].sort().join(), site86 = JSON.stringify(store.pages["*/*"] || null), fetch86 = window.fetch, postes86 = [];
+  const U86 = "https://script.google.com/macros/s/AKfycbESSAIESSAIESSAIESSAI12345/exec";
+  let rep86 = { ok: true, service: "atelier-formulaires", version: EnvoiFormulaires.VERSION, sites: [] };
+  window.fetch = function (u, o) {      // le faux script : rien ne part chez Google pendant l'essai
+    if (!/^https:\/\/script\.google\.com\//.test(String(u))) return fetch86.apply(this, arguments);
+    if (o && o.method === "POST") { postes86.push(JSON.parse(o.body)); return Promise.resolve(new Response('{"ok":true,"vers":"demandee"}')); }
+    return Promise.resolve(new Response(JSON.stringify(rep86)));
+  };
+  try {
+    await fenetreSite("contact"); const R86 = ATELIER_FENETRE.ouverte("site"), D86 = s => R86.querySelector(s), texte86 = () => R86.querySelector(".rgs-corps").textContent;
+    const clic86 = async s => { D86(s).click(); await new Promise(f => setTimeout(f, 60)); };
+    verifie(!envoiSite() && !!D86('[data-a="envoi-guide"]'), "Contact, sans envoi direct : le guide est proposé");
+    await clic86('[data-a="envoi-guide"]'); verifie(/étape 1 sur 5/.test(texte86()), "le guide s'ouvre à la première de ses cinq étapes");
+    await clic86('[data-a="envoi-apres"]'); const code86 = D86(".rgs-code textarea").value, ici86 = (fabriqueSite().adresse || reglagesSite().adresse || "").replace(/\/+$/, "");
+    verifie(/function doPost/.test(code86) && /var VERSION = \d+;/.test(code86) && (!ici86 || code86.includes(JSON.stringify(ici86))), "le code à coller chez Google porte l'adresse du site (" + ici86 + ")");
+    rep86.sites = JSON.parse(/var SITES = (\[.*\]);/.exec(code86)[1]);
+    await clic86('[data-a="envoi-apres"]'); const a86 = D86(".rgs-va a");
+    verifie(a86 && a86.target === "_blank" && /^https:\/\/script\.google\.com\//.test(a86.href), "un lien ouvre Google Apps Script dans le navigateur");
+    await clic86('[data-a="envoi-apres"]'); await clic86('[data-a="envoi-apres"]');
+    const c86 = D86('[data-c="envoi-colle"]'); c86.focus(); c86.value = U86; ["input", "change"].forEach(t => c86.dispatchEvent(new Event(t, { bubbles: true })));
+    await clic86('[data-a="envoi-verifie"]'); await attends(() => /Le script répond/.test(texte86()), "la réponse du script");
+    verifie(envoiSite() === U86 && doc.querySelector("script[data-formulaires]").getAttribute("data-envoi") === U86, "il répond : son adresse est gardée, la page ouverte s'en sert");
+    await clic86('[data-a="envoi-essai"]'); await attends(() => /Mail d'essai parti/.test(texte86()), "le mail d'essai");
+    verifie(postes86.length === 1 && postes86[0].formulaire === "essai" && postes86[0].a === mailSite(), "le mail d'essai part par le script, à l'adresse de contact du site");
+    await clic86('[data-a="envoi-ferme"]'); rep86 = { ok: true, service: "atelier-formulaires", version: 0, sites: rep86.sites };
+    await clic86('[data-a="envoi-verifie"]'); await attends(() => /version plus ancienne/.test(texte86()), "un script d'avant");
+    await clic86('.rgs-etat [data-a="envoi-maj"]'); verifie(/étape 1 sur 4/.test(texte86()), "un script d'avant : sa mise à jour est guidée");
+    await clic86('[data-a="envoi-ferme"]');
+    const f86 = D86('[data-c="envoi"]'); f86.focus(); f86.value = ""; ["input", "change"].forEach(t => f86.dispatchEvent(new Event(t, { bubbles: true })));
+    await attends(() => !!D86('[data-a="envoi-guide"]'), "le guide, de nouveau");
+    verifie(!envoiSite() && !doc.querySelector("script[data-formulaires]").hasAttribute("data-envoi"), "adresse effacée : les formulaires ouvrent de nouveau la messagerie du visiteur");
+  } finally { window.fetch = fetch86; ATELIER_FENETRE.ferme("site"); regleSite(s => { for (const c in s) delete s[c]; Object.assign(s, ((JSON.parse(site86) || {}).page || {}).site); }); poseMail(); }
+  verifie(JSON.stringify(P) === P86 && [...sales].sort().join() === sales86 && JSON.stringify(store.pages["*/*"] || null) === site86, "envoi direct : tout remis, la page est comme avant (" + [...sales].join() + ")");
+}
 // 56. L'alignement du texte dans un bouton, que sa boîte tient au milieu.
 {
   const n56 = pile.length, P56 = JSON.stringify(P), marges56 = e => { const g = doc.createRange(); g.selectNodeContents(e.firstElementChild || e); const b = g.getBoundingClientRect(), q = e.getBoundingClientRect(); return [b.left - q.left, q.right - b.right].map(Math.round); };
@@ -1556,8 +1592,9 @@ range();
   choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
   try {
     win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
-    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
-    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80); calqueAJour();      // le cadre se redessine d'habitude à l'image suivante, qui tarde parfois de plus de deux secondes sur le Mac de GitHub : ici tout de suite, comme dans les autres sections
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"); verifie(p71, "la section ajoutée a sa poignée du bas (" + sel + ")");
+    const r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
     va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
     verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
     va71("mouseup", -120, window); await dort71(200);
@@ -1858,6 +1895,52 @@ range();
   }
   verifie(JSON.stringify(P) === P81, "dessins du site : tout annulé, la page est comme avant");
 }
+// 82. les groupes : un clic les prend tous, un second entre ; agrandir par un coin, tourner, en miroir ; un seul calque ; une copie ; un groupe dans une boîte
+{
+  choisit(null); range(); const P82 = JSON.stringify(P), n82 = pile.length, opt82 = Object.assign({}, OPT), dort82 = ms => new Promise(f => setTimeout(f, ms));
+  const r82 = l => l.map(s => { const r = rectPage(trouve(s)); return [r.l, r.t, r.r, r.b].map(v => Math.round(v * 10) / 10); }), pres82 = (a, b, t) => a.every((r, i) => r.every((v, k) => Math.abs(v - b[i][k]) <= (t || 1.6)));
+  const clic82 = s => { const r = trouve(s).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = doc.elementFromPoint(x, y); souris("mousemove", x, y, e); souris("mousedown", x, y, e); souris("mouseup", x, y, e); };
+  const tire82 = (c, dx, dy, plus) => { calqueAJour(); const h = document.querySelector("#calque .gr-ens .poignee." + c), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, n, X, Y) => n.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window, metaKey: true }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx / 2, y + dy / 2); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); };
+  const cadre82 = () => { const G = Groupes.cadreDe(sels, Groupes.exact()), o = versScene(0, 0); return { l: (G.p.cx - o.x) / zoom - G.p.w / 2, t: (G.p.cy - o.y) / zoom - G.p.h / 2, w: G.p.w, h: G.p.h, a: G.p.ang * 180 / Math.PI }; }, fs82 = s => parseFloat(win.getComputedStyle(trouve(s)).fontSize), lg82 = () => [...volet.querySelectorAll(".lg.gr")];
+  try {
+    prendOutil("edit"); regleOption("txt", "coins"); ajouteSection(); const S = sel; P.el[S].d.h = 1000; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
+    const pose82 = (k, x, y, plus) => { choisit(null); NOUVEAUX[k](); const s = sel, g = geoDe(s, true); delete g.accy; Object.assign(g, { acc: "c", x, y }, plus); delete g.rot; rendu(); return s; };
+    const A = pose82("rectangle", -500, 60, { w: 200, h: 120 }), B = pose82("titre", -280, 80, { w: 260 }), C = pose82("rectangle", -500, 200, { w: 140, h: 90 }), T = [A, B, C]; accroches(T); rendu(); valide(); peint();
+    sels = T.slice(); sel = A; grouper(); const id = Groupes.exact(); choisit(null); await dort82(30); clic82(A); verifie(!!id && sels.length === 3 && Groupes.exact() === id, "groupe : un clic prend les trois objets");
+    await dort82(450); clic82(B); verifie(sels.length === 1 && sel === B, "un second clic entre dans le groupe"); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); verifie(sels.length === 3, "Échap en ressort");
+    const l = lg82(); verifie(l.length === 1 && l[0].classList.contains("on") && l[0].dataset.o === "0" && !T.some(s => lignes.includes(trouve(s))), "dans les calques : une seule ligne, repliée"); l[0].querySelector("[data-plie]").click(); verifie(T.every(s => lignes.includes(trouve(s))), "elle se déplie sur ses objets"); lg82()[0].querySelector("[data-plie]").click();
+    const a = r82(T), k = cadre82(), f = fs82(B); tire82("se", k.w * 0.4 * zoom, k.h * 0.4 * zoom); const k1 = cadre82(), F = k1.w / k.w, b = r82(T);
+    verifie(Math.abs(F - 1.4) < 0.02 && Math.abs(fs82(B) / f - F) < 0.02 && [0, 2].every(i => Math.abs(b[i][0] - (k.l + (a[i][0] - k.l) * F)) < 2 && Math.abs(b[i][3] - (k.t + (a[i][3] - k.t) * F)) < 2), "tiré par un coin : tout grandit du même pas, les écritures aussi (" + [F.toFixed(3), f, fs82(B)] + ")");
+    recule(pile, avenir); verifie(pres82(r82(T), a, 0.2), "annulé d'un coup");
+    sels = T.slice(); sel = A; peint(); ecrire("ens.rot", 30); rendu(); Groupes.pose(); valide(); peint(); const k2 = cadre82(); verifie(Math.abs(k2.a - 30) < 0.3 && Math.abs(k2.w - k.w) < 1.5 && Math.abs(k2.h - k.h) < 1.5 && T.every(s => Math.abs(repere(trouve(s)).ang * 180 / Math.PI - 30) < 0.3), "tourné de 30° dans le volet : tout tourne d'un bloc (" + [k2.a, k2.w, k.w, k2.h, k.h].map(v => v.toFixed(1)) + ")"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); Groupes.retourne("x"); const m = r82(T); verifie(m.every((r, i) => Math.abs(r[0] + a[i][2] - 2 * k.l - k.w) < 1.6 && Math.abs(r[1] - a[i][1]) < 1.6), "« Retourner » : en miroir, chacun de l'autre côté"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); const n = P.aj.length; dupliquer(); const D = sels.slice(); verifie(P.aj.length === n + 3 && Groupes.exact() && Groupes.exact() !== id && Groupes.index().g.size === 2, "dupliqué : un groupe de plus, à lui"); supprimer(); verifie(P.aj.length === n && Groupes.index().g.size === 1 && !D.some(s => P.el[s]), "supprimé d'un bloc");
+    choisit(null); NOUVEAUX.boiteFond(); const X = sel; Object.assign(geoDe(X, true), { acc: "c", x: 40, y: 60, w: 560, h: 420 }); delete geoDe(X, true).accy; rendu(); accroches([X]); rendu(); valide(); sels = T.slice(); sel = A; copier(); choisit(trouve(X)); coller(); const V = sels.slice(), v = r82(V), o = v.map((r, i) => [r[0] - v[0][0], r[1] - v[0][1]]), q = a.map(r => [r[0] - a[0][0], r[1] - a[0][1]]);
+    verifie(V.length === 3 && V.every(s => boiteDe(s) === X) && !!Groupes.exact() && pres82(o, q), "collé dans une boîte : un groupe, dans la même disposition (" + JSON.stringify([o, q]) + ")");
+    sels = T.slice(); sel = A; peint(); degrouper(); choisit(null); clic82(A); verifie(sels.length === 1 && Groupes.index().g.size === 1, "dégroupés : chacun se choisit seul");
+  } finally { Object.keys(OPT).forEach(k => regleOption(k, opt82[k])); choisit(null); while (pile.length > n82) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P82, "groupes : tout annulé, la page est comme avant");
+}
+
+// 83. sur tablette, à part : les colonnes d'une galerie et d'un texte, le bouton ☰, la taille d'un style du thème ; vides, ils suivent l'ordinateur
+{
+  choisit(null); range(); const P83 = JSON.stringify(P), n83 = pile.length, dort83 = ms => new Promise(f => setTimeout(f, ms)), vue83 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort83(350); };
+  const cols83 = s => { const c = win.getComputedStyle(trouve(s).querySelector(".mepw-piste")); return c.gridTemplateColumns.split(" ").length; }, vu83 = (s, q) => { const e = trouve(s).querySelector(q); return !!e && e.getClientRects().length > 0; }, case83 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`), dit83 = () => (document.querySelector(".tab-etat") || {}).textContent || "";
+  const partout83 = async f => { const r = []; for (const v of ["d", "t", "m"]) { await vue83(v); r.push(f()); } return r.join(" / "); };
+  try {
+    const imgs83 = [...doc.images].map(i => i.getAttribute("src")).filter(x => x && !/^data:/.test(x)).slice(0, 4); ajouteSection(); const S83 = sel; P.el[S83].d.h = 1200; rendu(); trouve(S83).scrollIntoView({ behavior: "instant" });
+    ajoute("galerie", { items: imgs83.map(src => ({ src })), mode: "grille", cols: 4, colsm: 1, gap: 8, ratio: "1/1" }, 640, 300); const G83 = sel; peint();
+    verifie(case83("a.colst").value === "" && case83("a.colst").placeholder === "4", "« Colonnes, tablette » : vide, elle montre celles de l'ordinateur"); pose("a.cols", "3"); verifie(case83("a.colst").placeholder === "3", "et les suit");
+    const avant83 = await partout83(() => cols83(G83)); choisit(trouve(G83)); peint(); pose("a.colst", "2"); const apres83 = await partout83(() => cols83(G83)); verifie(avant83 === "3 / 3 / 1" && apres83 === "3 / 2 / 1", "deux colonnes sur tablette seulement (" + avant83 + ", puis " + apres83 + ")");
+    await vue83("t"); choisit(trouve(G83)); peint(); const mot83 = dit83(); document.querySelector('[data-act="tabAuto"]').click(); await dort83(60); verifie(/sauf : colonnes/.test(mot83) && cols83(G83) === 3 && ajoutDe(G83).data.colst === undefined, "« Revenir à l'automatique » : de nouveau trois"); await vue83("d");
+    choisit(trouve(S83)); ajoute("menu", { items: ["Un", "Deux"].map(l => ({ l, href: "#" })), sens: "h", gap: 20, burger: "m" }, 300, 40); const M83 = sel, bur83 = () => (vu83(M83, ".mepw-burger") ? "☰" : "") + (vu83(M83, ".mepw-liens") ? "liens" : ""), m83 = await partout83(bur83); choisit(trouve(M83)); peint(); pose("a.burger", "t"); const t83 = await partout83(bur83);
+    verifie(m83 === "liens / liens / ☰" && t83 === "liens / ☰ / ☰", "le bouton ☰ remplace les liens sur téléphone, ou aussi sur tablette (" + m83 + ", puis " + t83 + ")"); await vue83("d");
+    choisit(trouve(S83)); ajoute("texte", { html: "Un texte assez long pour deux colonnes. ".repeat(12) }, 600, 0); const T83 = sel; peint(); pose("c.cols", "3"); pose("c.colst", "2"); pose("c.colsm", "1"); const x83 = await partout83(() => win.getComputedStyle(trouve(T83)).columnCount); verifie(x83 === "3 / 2 / 1", "un texte : trois, deux, une colonne (" + x83 + ")");
+    const th83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fst: 44, fsm: 30 }] }), ts83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fsm: 30 }] }); verifie(/@media \(min-width:761px\) and \(max-width:1100px\)\{:root\{--mep-t1-s:44px\}\}@media \(max-width:760px\)\{:root\{--mep-t1-s:30px\}\}$/.test(th83) && !/761px/.test(ts83), "thème : une taille à part sur tablette, seulement si on la donne");
+  } finally { choisit(null); await vue83("d"); while (pile.length > n83) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P83 && appareil === "d", "réglages de tablette : tout annulé, la page est comme avant");
+}
+
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
@@ -1879,6 +1962,34 @@ range();
     verifie(!trouve(S78).querySelector("mep-b") && !trouve(S78).hasAttribute("data-mepb"), "« Suit la page » : le calque s'en va");
   } finally { choisit(null); while (pile.length > n78) recule(pile, avenir); choisit(null); win.scrollTo({ top: y78, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P78 && !doc.querySelector("mep-b"), "image de fond : tout annulé, la page est comme avant");
+}
+// 97. « Fond de toutes les pages » : un fond commun, une page qui a le sien, « Suivre le fond commun », la fenêtre « Fond des pages » (portee.js)
+{
+  choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
+  const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
+  const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
+  try {
+    couleur97("#aa0000"); verifie(fond97() === "rgb(170, 0, 0)" && !porteeSait("body", "fond").commun, "le fond d'une page : une couleur, pour elle seule (" + fond97() + ")");
+    clic97('[data-v="tous"]'); verifie(porteeSait("body", "fond").commun && /toutes les pages/.test(panneau.querySelector('.portee[data-de="fond"] p').textContent), "« Vaut pour : Toutes les pages » : il devient commun");
+    if (aZones()) verifie([...doc.querySelectorAll("body *")].some(e => win.getComputedStyle(e).backgroundColor === "rgb(170, 0, 0)"), "ce que le gabarit peint de la couleur de la page suit son fond");
+    await fenetrePages();
+    {
+      const L = racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre97}"]`); L.querySelector('[data-a="plus"]').click();
+      const m = racinePages.querySelector(".pgs-menu"), a = m.getBoundingClientRect(), couvre = [...L.querySelectorAll("button:not(.pgs-nom)")].filter(b => { const r = b.getBoundingClientRect(); return r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; });
+      verifie(a.height > 60 && !couvre.length, "fenêtre « Pages » : le menu « ⋯ » d'une page ne couvre pas les boutons de sa ligne (" + couvre.map(b => b.dataset.a) + ")"); m.querySelector('[data-a="fond"]').click();
+    }
+    await attends(() => page === autre97 && doc && doc.readyState === "complete" && sel === "body" && panneau.querySelector('.portee[data-de="fond"]'), "« Fond de cette page… » ouvre l'autre page, le réglage sous la main");
+    verifie(fond97() === "rgb(170, 0, 0)", "cette autre page a ce fond (" + fond97() + ")");
+    clic97('[data-v="ici"]'); couleur97("#0000aa"); verifie(fond97() === "rgb(0, 0, 170)" && porteeSait("body", "fond").cache, "« Cette page » : elle a le sien, le commun reste");
+    fenetreFonds(); verifie(/à elle/.test(ligne97(autre97).textContent) && /suit le fond commun/.test(ligne97(page97).textContent) && /sauf une page/.test(ligne97("").textContent), "la fenêtre « Fond des pages » dit laquelle a le sien (" + ligne97("").textContent.trim().slice(0, 80) + ")"); fermeDlg();
+    await va97(page97); verifie(fond97() === "rgb(170, 0, 0)", "la première page garde le fond commun"); await va97(autre97); verifie(fond97() === "rgb(0, 0, 170)", "l'autre garde le sien");
+    clic97('[data-act="porteeSuit"]'); verifie(fond97() === "rgb(170, 0, 0)", "« Suivre le fond commun » le lui rend"); recule(pile, avenir); verifie(fond97() === "rgb(0, 0, 170)", "⌘Z lui redonne le sien"); recule(avenir, pile);
+    fenetreFonds(); ligne97("").querySelector("[data-sans]").click(); fermeDlg(); await va97(page97);
+  } finally { if (dlg.hasAttribute("open")) fermeDlg(); if (page !== page97) await va97(page97); choisit(null); peint(); }
+  verifie(fond97() === origine97 && garde97() === avant97, "fond commun retiré : tout est comme avant (" + fond97() + ")");
 }
 // 90. ce que le site cache tant qu'on ne clique pas (sous-menu, visionneuse) s'ouvre pour être réglé, et les états « page en cours » et « après défilement » se règlent (etats.js)
 {
@@ -1971,6 +2082,96 @@ range();
     }
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
+}
+// 96. Les modèles : un modèle inscrit par ajouteModeles arrive dans « Ajouter », son aperçu au survol se pose puis se défait sans rien laisser,
+// la sélection se garde dans « Mes modèles » (commun/modeles.json dans l'appli), se repose, et le gestionnaire « Modèles » s'ouvre dans sa fenêtre.
+{
+  choisit(null); range(); const P96 = JSON.stringify(P), n96 = pile.length, vrais96 = { prompt: window.prompt, confirm: window.confirm }, avant96 = MesModeles.liste().length;
+  const dort96 = n => new Promise(f => setTimeout(f, n));
+  try {
+    ajouteModeles("Boutons et liens", [{ id: "essai-mac-duo", nom: "Essai duo", fait: () => ({ sorte: "objets", w: 260, h: 60, objets: [["bouton", { html: "Duo", href: "#" }, secG(0, 0, 200, { h: 60 }), secG(0, 0, 200, { h: 60 }), { bg: "#9781ff" }, "Bouton"], ["texte", { html: "→" }, secG(220, 10, 40), secG(220, 10, 40), {}, "Flèche"]] }) }]);
+    verifie(!!voletAjouter.querySelector('[data-n="mod:essai-mac-duo"]'), "un modèle inscrit arrive dans sa famille du catalogue");
+    const s96 = doc.querySelectorAll("mep-s").length; apercuDebut("sec:bandeau"); await dort96(60);
+    verifie(doc.querySelectorAll("mep-s").length === s96 + 1 && pile.length === n96, "aperçu : la section se pose dans la page, rien dans « Annuler »");
+    apercuFin(); await dort96(60); verifie(JSON.stringify(P) === P96 && doc.querySelectorAll("mep-s").length === s96, "la souris s'en va : la page est comme avant");
+    const a96 = doc.querySelectorAll("mep-a").length; NOUVEAUX["mod:essai-mac-duo"](); verifie(doc.querySelectorAll("mep-a").length === a96 + 3 && pile.length === n96 + 1, "le modèle posé : une boîte et ses deux objets, un seul pas");
+    window.prompt = () => "Duo de l'essai"; window.confirm = () => true;
+    const m96 = await MesModeles.garde(); verifie(!!m96 && MesModeles.liste().length === avant96 + 1, "la sélection est gardée dans « Mes modèles »");
+    const D96 = window.ATELIER_DISQUE, t96 = D96 ? await D96.texte("commun/modeles.json") : localStorage.getItem("mep-mes-modeles");      // comme en ligne (ATELIER_ESSAI_WEB) : pas de disque, le navigateur les garde
+    verifie(!!t96 && t96.includes(m96.id), D96 ? "dans commun/modeles.json, pour tous les sites" : "gardé dans ce navigateur (comme en ligne)");
+    NOUVEAUX["moi:" + m96.id](); await attends(() => doc.querySelectorAll("mep-a").length === a96 + 6, "le modèle gardé se repose", 8000);
+    verifie(true, "le modèle gardé se repose");
+    await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
+    await attends(() => r96 && r96.querySelector(".mm .mm-t"), "le gestionnaire « Modèles » s'ouvre", 15000);
+    const mm96 = r96.querySelector(".mm"); verifie(mm96.ownerDocument.defaultView.getComputedStyle(mm96).display === "grid" && r96.querySelectorAll(".mm-t").length > 60, "le gestionnaire montre tous les modèles, habillé (" + r96.querySelectorAll(".mm-t").length + ")");
+    window.ATELIER_FENETRE.ferme("modeles");
+    verifie(await MesModeles.retire(m96.id) && MesModeles.liste().length === avant96, "le modèle gardé se supprime");
+  } finally {
+    window.prompt = vrais96.prompt; window.confirm = vrais96.confirm; apercuFin();
+    delete MODELES["essai-mac-duo"]; delete NOUVEAUX["mod:essai-mac-duo"]; FAMILLES_MODELES.forEach(f => { const i = f[1].indexOf("essai-mac-duo"); if (i >= 0) f[1].splice(i, 1); }); peintAjouter();
+    choisit(null); while (pile.length > n96) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P96, "modèles : tout annulé, la page est comme avant");
+}
+// 93. les composants libres et les widgets : posés, leur volet et leur licence, leurs fichiers pris dans le logiciel, au repos dans l'appli, vivants en « Naviguer », tout annulé (composants.js, widgets.js, vivant.js)
+{
+  choisit(null); const P93 = JSON.stringify(P), n93 = pile.length, calme93 = win.matchMedia("(prefers-reduced-motion: reduce)").matches, b93 = id => doc.querySelector("mep-a .mepw-cp-" + id);
+  const ph93 = [...new Set([].map.call(doc.querySelectorAll("main img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 3), grp93 = () => [...panneau.querySelectorAll("[data-g]")].map(g => g.dataset.g);
+  try {
+    verifie(ph93.length === 3, "trois photos de la page pour les composants (" + ph93.length + ")");
+    const pose93 = (id, f) => { choisit(null); f(); rendu(); peint(); const g = grp93(); verifie(g.includes("w-cp-" + id) && g.includes("w-cp-merci") && /licence/i.test(panneau.textContent), "« " + COMPOSANTS[id].nom + " » posé, avec son volet et sa licence (" + g.join(" ") + ")"); };
+    pose93("glitch", () => cpPose("glitch", { src: ph93[0], quand: "auto", duree: 2, de: 0, a: 100, secoue: 20, tranches: 6, haut: 15 }, 420, 300));
+    pose93("avantapres", () => cpPose("avantapres", { a: ph93[0], b: ph93[1], la: "Avant", lb: "Après", pos: 50, trait: "#ffffff", ep: 2 }, 640, 420));
+    pose93("panorama", () => cpPose("panorama", { src: ph93[2], tourne: 2, champ: 100 }, 720, 400));
+    pose93("annote", () => NOUVEAUX["cp:entoure"]());
+    pose93("machine", () => NOUVEAUX["cp:machine"]());
+    pose93("compteur", () => cpPose("compteur", { de: 0, a: 350, dec: 0, apres: "", legende: "représentations", duree: 1, quand: "auto" }, 260, 130));
+    pose93("confettis", () => NOUVEAUX["cp:confettis"]());
+    pose93("penche", () => cpPose("penche", { src: ph93[1], max: 12, echelle: 1.04, persp: 900, vitesse: 400, reflet: true, refletMax: 0.35 }, 360, 460));
+    pose93("livre", () => cpPose("livre", { items: ph93.map(src => ({ src })), couverture: true, ombre: 0.5, vitesse: 300, ratio: 0.71 }, 760, 540));
+    pose93("brouille", () => NOUVEAUX["cp:brouille"]());
+    pose93("qrcode", () => NOUVEAUX["cp:qrcode"]());
+    choisit(null); ajoute("widget", { service: "spotify", lien: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", auclic: true }, 480, 352, { nom: "Spotify" }); rendu(); peint();
+    verifie(["w-widget", "w-widget-clic", "w-widget-demande"].every(g => grp93().includes(g)) && /Internet/.test(panneau.textContent), "un widget Spotify : son volet dit ce qu'il demande");
+    await attends(() => win.PowerGlitch && win.pannellum && win.RoughNotation && win.Typed && win.countUp && win.confetti && win.VanillaTilt && win.St && win.baffle && win.customElements.get("img-comparison-slider"), "les fichiers des composants", 30000);
+    const fic93 = [...doc.querySelectorAll("script[data-mep-cp],link[data-mep-cp]")].map(s => s.src || s.href);
+    verifie(fic93.length >= 10 && fic93.every(s => /\/editeur\/composants\/[a-z0-9]+\//.test(s)), "leurs fichiers viennent du logiciel, sans Internet (" + fic93.length + " : " + fic93[0] + ")");
+    await attends(() => b93("panorama").querySelector(".pnlm-container") && doc.querySelectorAll("mep-a .mepw-cp-annote svg.rough-annotation").length && b93("qrcode").querySelector("svg path"), "l'image fixe des composants", 15000);
+    verifie(!b93("glitch").querySelector("[data-glitched]") && !b93("livre").querySelector(".stf__parent") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque" && !/<span/.test(b93("brouille").querySelector(".mepw-cp-t").innerHTML),
+      "dans l'appli, rien ne bouge : glitch, livre, carte, machine, texte brouillé au repos");
+    document.querySelector('#mode [data-v="nav"]').click();
+    await attends(() => b93("livre").querySelector(".stf__parent") && b93("compteur").querySelector(".mepw-cp-n").textContent === "350", "en « Naviguer », le livre et le compteur", 15000);
+    verifie(b93("livre").querySelector(".mepw-cp-pages").offsetWidth <= b93("livre").offsetWidth + 1, "en « Naviguer » : le livre s'ouvre dans son cadre (" + b93("livre").querySelector(".mepw-cp-pages").offsetWidth + " pour " + b93("livre").offsetWidth + ")");
+    const pg93 = b93("livre").__mepCpPage || 0; b93("livre").querySelector(".mepw-cp-suiv").click();
+    await attends(() => (b93("livre").__mepCpPage || 0) > pg93, "la page du livre tourne", 8000);
+    if (!calme93) await attends(() => b93("glitch").querySelector("[data-glitched]") && (b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "le glitch et la carte qui penche", 8000);
+    verifie(true, calme93 ? "le Mac demande moins de mouvement : glitch, carte et machine restent calmes" : "le glitch se joue, la carte penche");
+    b93("confettis").querySelector(".mepw-cp-bout").click(); await new Promise(f => setTimeout(f, 300));      // canvas-confetti ne lance rien chez qui demande moins de mouvement (disableForReducedMotion)
+    if (!calme93) verifie([...doc.querySelectorAll("body > canvas")].some(c => win.getComputedStyle(c).position === "fixed"), "le bouton lance les confettis");
+    doc.querySelector("mep-a .mepw-wid .mepw-wid-f").click();
+    verifie(/^https:\/\/open\.spotify\.com\/embed\/album\/4aawyAB9vmqN3uQ7FjRGTy/.test((doc.querySelector("mep-a .mepw-wid iframe") || {}).src || ""), "le widget se charge au clic");
+    document.querySelector('#mode [data-v="edit"]').click();
+    await attends(() => !b93("livre").querySelector(".stf__parent") && !b93("glitch").querySelector("[data-glitched]") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "revenu dans l'appli, tout au repos", 8000);
+    verifie(!!b93("panorama").querySelector(".pnlm-container") && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque", "revenu dans l'appli : la photo 360° reste, la machine est remise à sa première phrase");
+  } finally { if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); rendu(); peint(); }
+  verifie(JSON.stringify(P) === P93 && !doc.querySelector("mep-a .mepw-cp, mep-a .mepw-wid"), "composants et widgets : tout annulé, la page est comme avant");
+}
+// 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
+{
+  choisit(null); const P95 = JSON.stringify(P), n95 = pile.length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    ajoute("boite", {}, 300, 200, { nom: "Bordure découpée", g: { forme: "perso", tr: { p: [[0, 0], [100, 10], [80, 100], [0, 90]], l: 300, h: 200 } }, c: { bg: "#dd00ff", bd: { e: 6, c: "#ffd400" }, dep: "hidden" } }); rendu(); valide();
+    const e = trouve(sel), cs = win.getComputedStyle(e), a = win.getComputedStyle(e, "::after"), m = a.webkitMaskImage || a.maskImage || "";
+    verifie(a.content !== "none" && /svg/.test(m) && a.backgroundColor === "rgb(255, 212, 0)" && /gradient/.test(cs.borderImageSource) && cs.borderTopWidth === "6px" && cs.overflow === "visible", "la bordure d'une boîte découpée suit sa découpe (" + [a.content, m.slice(0, 40), a.backgroundColor, cs.borderImageSource.slice(0, 20), cs.overflow].join(" ; ") + ")");
+    const im95 = [...doc.querySelectorAll("main img")].find(x => x.offsetWidth > 120 && x.getClientRects().length && !x.closest("mep-a") && !mediaDeFond(x));
+    if (im95) {
+      choisit(im95); const it = itemDe(sel, true); it.c.bd = { e: 6, c: "#ffd400" }; it.d.forme = "losange"; rendu(); valide();
+      const f = win.getComputedStyle(im95).filter, id = (/#(mep-bd-[\w]+)/.exec(f) || [])[1];
+      verifie(id && !!doc.getElementById(id) && doc.getElementById(id).querySelector("feImage") && /gradient/.test(win.getComputedStyle(im95).borderImageSource), "une image du site découpée : sa bordure suit la découpe, par un filtre (" + f + ")");
+    }
+  } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

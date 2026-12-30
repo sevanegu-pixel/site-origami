@@ -250,8 +250,18 @@ function mepVit(doc) {
           .then(function () { if (bouton) bouton.disabled = false; });
         return;
       }
-      var m = "", F = doc.querySelector("script[data-formulaires]"); try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
+      var m = "", F = doc.querySelector("script[data-formulaires]"), direct = F && F.getAttribute("data-envoi"); try { m = win.atob(f.getAttribute("data-m") || ""); } catch (e) {}
       if (!m && F) m = F.getAttribute("data-mail") || "";      // un formulaire sans adresse à lui écrit à celle du site (« Réglages du site », Contact)
+      if (direct) {              // le site a son script d'envoi (« Réglages du site », Contact) : le message part tout seul et arrive par mail à m
+        var b2 = f.querySelector("[type=submit]"), champs = []; if (b2) b2.disabled = true;
+        d.forEach(function (v, k) { if (k !== "_miel" && typeof v === "string" && v.trim()) champs.push([k, v]); });
+        dit(f.getAttribute("data-attente") || "Envoi en cours…");
+        win.fetch(direct, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ formulaire: "atelier", objet: f.getAttribute("data-objet") || "Message depuis le site", a: m, page: win.location.href, champs: champs }) })
+          .then(function (rep) { return rep.json(); }).then(function (r) { if (!r || !r.ok) throw new Error("refus"); f.reset(); dit(f.getAttribute("data-merci") || "Merci, votre message est bien parti."); })
+          .catch(function () { dit(f.getAttribute("data-erreur") || "Le message n'a pas pu partir. Merci de réessayer" + (m ? ", ou d'écrire à " + m : "") + ".", true); })
+          .then(function () { if (b2) b2.disabled = false; });
+        return;
+      }
       win.location.href = "mailto:" + m + "?subject=" + encodeURIComponent(f.getAttribute("data-objet") || "Message depuis le site") + "&body=" + encodeURIComponent(lignes.join("\n"));
       dit(f.getAttribute("data-merci") || "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer.");
     });
@@ -655,7 +665,245 @@ function mepVit(doc) {
     if (vise && parId[vise[1]] && !doc.__mepFenVise) { doc.__mepFenVise = 1; ouvre(parId[vise[1]], false); }
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-film", film], ["mepw-menu", menu], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  /* ----- les composants libres (composants.js) : leurs fichiers chargés une fois dans la page, puis chacun mis en route.
+     Dans l'appli, ils viennent du logiciel (MEP_CP_BASE, posé par composants.js) ; sur le site, du dossier composants/ que la fabrication y copie.
+     Une boîte dont le mode change (Éditer / Naviguer) ou qui quitte la page est arrêtée et remise comme la page l'a écrite, puis refaite. ----- */
+  var moins = function () { return !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches); };
+  function vraie(c, dans) {             // une couleur telle que la peint la page (une couleur du thème est une variable CSS : un canevas ne la lit pas)
+    if (!c) return c;
+    var s = doc.createElement("i"); s.style.cssText = "display:none;color:" + c; (dans || doc.body).appendChild(s);
+    var v = win.getComputedStyle(s).color; s.remove(); return v || c;
+  }
+  function hexa(c, dans) {              // la même, en #rrggbb (canvas-confetti ne lit que ça)
+    var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(vraie(c, dans) || "");
+    return m ? "#" + [m[1], m[2], m[3]].map(function (n) { return ("0" + Math.round(+n).toString(16)).slice(-2); }).join("") : c;
+  }
+  function cpCharge(id, fichiers) {
+    var c = doc.__mepCpCharge || (doc.__mepCpCharge = {});
+    if (c[id]) return c[id];
+    var base = doc.__mepCp || window.MEP_CP_BASE || "../composants/";
+    return (c[id] = fichiers.reduce(function (p, f) {
+      return p.then(function () {
+        return new Promise(function (ok, non) {
+          var css = /\.css$/.test(f), e = doc.createElement(css ? "link" : "script");
+          e.setAttribute("data-mep-cp", id);
+          e.onload = function () { ok(); };
+          e.onerror = function () { e.remove(); non(new Error("Composant « " + id + " » : " + f + " ne se charge pas")); };
+          if (css) { e.rel = "stylesheet"; e.href = base + id + "/" + f; } else { e.async = false; e.src = base + id + "/" + f; }
+          doc.head.appendChild(e);
+        });
+      });
+    }, Promise.resolve()).catch(function (e) { delete c[id]; throw e; }));
+  }
+  function cpQuand(el, q, part, x, fin) {      // part() : quand l'effet se met en route ; fin() : quand la souris s'en va (au survol)
+    var sur = function (n, f) { el.addEventListener(n, f); x.fins.push(function () { el.removeEventListener(n, f); }); };
+    if (q === "auto") part();
+    else if (q === "survol") { sur("mouseenter", part); if (fin) sur("mouseleave", fin); }
+    else if (q === "clic") sur("click", part);
+    else if (!win.IntersectionObserver) part();
+    else {                               // en arrivant à l'écran (un quart de l'objet visible), une fois
+      var io = new win.IntersectionObserver(function (l) { if (l.some(function (e) { return e.isIntersecting; })) { io.disconnect(); part(); } }, { threshold: 0.25 });
+      io.observe(el); x.fins.push(function () { io.disconnect(); });
+    }
+  }
+  var CP = {
+    glitch: function (el, r, ed, x) {
+      var c = el.firstElementChild, P = win.PowerGlitch; if (!c || !P || ed || moins()) return;
+      var mode = r.quand === "survol" ? "hover" : r.quand === "clic" ? "click" : "always";
+      var g = P.glitch([c], { playMode: mode, createContainers: true, hideOverflow: !!r.coupe,
+        timing: { duration: r.duree * 1000, iterations: mode === "click" ? 1 : Infinity },
+        glitchTimeSpan: r.de < r.a && !(r.de === 0 && r.a === 100) ? { start: r.de / 100, end: r.a / 100 } : false,
+        shake: r.secoue ? { velocity: 15, amplitudeX: r.secoue / 100, amplitudeY: r.secoue / 100 } : false,
+        slice: r.tranches ? { count: r.tranches, velocity: 15, minHeight: 0.02, maxHeight: Math.max(0.02, r.haut / 100), hueRotate: r.teinte !== false, cssFilters: "" } : false,
+        pulse: r.pulse ? { scale: 1.08 } : false });
+      x.fins.push(function () { g.stopGlitch(); });
+    },
+    avantapres: function () {},          // l'élément <img-comparison-slider> vit tout seul ; dans l'appli, la souris le traverse (CSS)
+    panorama: function (el, r, ed, x) {
+      var p = el.querySelector(".mepw-cp-pano"), P = win.pannellum; if (!p || !P) return;
+      p.innerHTML = "";
+      var o = { type: "equirectangular", panorama: r.src, autoLoad: true, autoRotate: ed || moins() ? 0 : -r.tourne, autoRotateInactivityDelay: 4000,
+        yaw: r.yaw, pitch: r.pitch, hfov: r.champ, showControls: !ed && (r.commandes || r.plein), showZoomCtrl: !!r.commandes, showFullscreenCtrl: !!r.plein,
+        mouseZoom: !ed && !!r.molette, keyboardZoom: !ed, doubleClickZoom: !ed, draggable: !ed, disableKeyboardCtrl: ed, compass: !!r.boussole,
+        strings: { loadButtonLabel: "Ouvrir la<br>photo à 360°", loadingLabel: "Chargement…", bylineLabel: "par %s", noPanoramaError: "Aucune photo choisie.",
+          fileAccessError: "La photo %s ne s'ouvre pas.", malformedURLError: "L'adresse de la photo ne va pas.", iOS8WebGLError: "Cet appareil ne lit que les JPEG progressifs.",
+          genericWebGLError: "Ce navigateur ne sait pas montrer une photo à 360° (WebGL).", textureSizeError: "Cette photo est trop grande pour cet appareil : %spx de large, il en accepte %spx au plus.",
+          unknownError: "La photo à 360° n'a pas pu s'afficher." } };
+      if (r.titre) o.title = r.titre;      // pannellum montre un titre dès que la clé existe
+      var v = P.viewer(p, o);
+      x.fins.push(function () { try { v.destroy(); } catch (e) {} });
+    },
+    onde: function (el, r, ed, x) {
+      var au = el.querySelector("audio"), w = el.querySelector(".mepw-cp-w"), W = win.WaveSurfer; if (!au || !w || !W) return;
+      var b = el.querySelector(".mepw-cp-lire"), t = el.querySelector(".mepw-cp-tps"), o = { container: w, media: au, height: r.haut, waveColor: vraie(r.couleur, el), progressColor: vraie(r.lu, el),
+        cursorColor: r.curseur ? vraie(r.curseur, el) : "transparent", cursorWidth: r.curseur ? 2 : 0, normalize: !!r.plat, interact: !ed, dragToSeek: !ed };
+      if (r.barre) { o.barWidth = r.barre; o.barGap = r.ecart; o.barRadius = r.arrondi; }
+      var ws = W.create(o);
+      el.classList.add("mepw-cp-pret");
+      var mmss = function (s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); };
+      var temps = function () { if (t) t.textContent = mmss(ws.getCurrentTime()) + " / " + mmss(ws.getDuration()); };
+      ws.on("ready", temps); ws.on("timeupdate", temps);
+      ws.on("play", function () { b.textContent = "\u275A\u275A"; b.setAttribute("aria-label", "Pause"); });
+      ws.on("pause", function () { b.textContent = "\u25B6\uFE0E"; b.setAttribute("aria-label", "Lire"); });
+      ws.on("error", function () { el.classList.remove("mepw-cp-pret"); });      // un son que le navigateur ne décode pas : le lecteur habituel revient
+      if (b) b.addEventListener("click", function () { if (!edition()) ws.playPause(); });
+      x.fins.push(function () { au.pause(); ws.destroy(); });
+    },
+    lottie: function (el, r, ed, x) {
+      var b = el.querySelector(".mepw-cp-lot"), L = win.lottie; if (!b || !L) return;
+      var an = L.loadAnimation({ container: b, renderer: "svg", loop: r.boucle, autoplay: false, path: r.src, rendererSettings: { preserveAspectRatio: r.remplir ? "xMidYMid slice" : "xMidYMid meet" } });
+      x.fins.push(function () { an.destroy(); });
+      an.setSpeed(r.vitesse);
+      an.addEventListener("DOMLoaded", function () {
+        an.goToAndStop(Math.round(Math.max(0, an.totalFrames - 1) * r.arret / 100), true);
+        if (ed || moins()) return;
+        var lit = function () { an.setDirection(1); if (!r.boucle && an.currentFrame >= an.totalFrames - 1) an.goToAndPlay(0, true); else an.play(); };
+        if (r.quand === "clic") cpQuand(el, "clic", function () { if (an.isPaused) lit(); else an.pause(); }, x);
+        else cpQuand(el, r.quand, lit, x, r.quand === "survol" ? function () { if (r.retour) { an.setDirection(-1); an.play(); } else an.pause(); } : null);
+      });
+    },
+    annote: function (el, r, ed, x) {
+      var R = win.RoughNotation, mots = tous(el, ".mepw-cp-m"); if (!R || !mots.length) return;
+      var anime = !ed && !moins(), c = vraie(r.couleur, el);
+      var l = mots.map(function (m) { return R.annotate(m, { type: r.forme, color: c, strokeWidth: r.ep, padding: r.marge, iterations: r.passes, animate: anime, animationDuration: r.duree * 1000, multiline: true, brackets: ["left", "right"] }); });
+      x.fins.push(function () { l.forEach(function (a) { a.remove(); }); });
+      var montre = function () { if (r.suite && l.length > 1 && anime) R.annotationGroup(l).show(); else l.forEach(function (a) { a.show(); }); };
+      if (!anime) montre();
+      else cpQuand(el, r.quand, montre, x, r.quand === "survol" ? function () { l.forEach(function (a) { a.hide(); }); } : null);
+    },
+    machine: function (el, r, ed, x) {
+      var t = el.querySelector(".mepw-cp-tape"), T = win.Typed; if (!t || !T || ed || moins()) return;
+      cpQuand(el, r.quand, function () {
+        t.textContent = "";                // le texte écrit dans la page (la première phrase) : Typed le reprendrait comme une phrase de plus
+        var ty = new T(t, { strings: r.phrases, typeSpeed: r.frappe, backSpeed: r.efface, backDelay: r.pause * 1000, loop: r.boucle, shuffle: r.melange,
+          showCursor: !!r.curseur, cursorChar: r.curseur || "|", contentType: "null", autoInsertCss: false, smartBackspace: true });
+        x.fins.push(function () { ty.destroy(); });
+      }, x);
+    },
+    compteur: function (el, r, ed, x) {
+      var n = el.querySelector(".mepw-cp-n"), C = win.countUp && win.countUp.CountUp; if (!n || !C || ed || moins()) return;
+      var ecrit = function (v) {          // le chiffre comme composants.js l'écrit dans la page
+        var p = Math.abs(v).toFixed(r.dec).split("."), s = (v < 0 ? "\u2212" : "") + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, r.sep) + (p[1] ? r.virg + p[1] : "");
+        return (r.avant + s + r.apres).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      };
+      var c = new C(n, r.a, { startVal: r.de, duration: r.duree, decimalPlaces: r.dec, useEasing: r.doux !== false, formattingFn: ecrit });
+      if (c.error) return;
+      c.reset();
+      cpQuand(el, r.quand, function () { c.reset(); c.start(); }, x);
+      x.fins.push(function () { c.reset(); });
+    },
+    confettis: function (el, r, ed, x) {
+      var F = win.confetti; if (!F || ed) return;
+      var couleurs = (r.couleurs && r.couleurs.length ? r.couleurs : ["var(--mep-c3,#9781ff)", "var(--mep-c5,#ed11ff)", "#ffffff", "#ffd84a"]).map(function (c) { return hexa(c, el); });
+      var formes = r.formes === "mix" ? ["square", "circle"] : [r.formes], h = 0;
+      var un = function (n, o) {
+        var b = { particleCount: Math.max(1, Math.round(n)), spread: r.large, startVelocity: r.vitesse, gravity: r.gravite, scalar: r.taille, shapes: formes, colors: couleurs, disableForReducedMotion: true, zIndex: 2147483000 };
+        for (var k in o) b[k] = o[k];
+        F(b);
+      };
+      var gerbe = function (n, pluie) {
+        if (r.depuis === "bas") un(n, { origin: { x: 0.5, y: 1.05 }, angle: 90 });
+        else if (r.depuis === "haut") {
+          if (pluie) un(n, { origin: { x: Math.random(), y: -0.08 }, angle: 270, startVelocity: Math.max(2, r.vitesse / 4), drift: Math.random() - 0.5 });
+          else for (var i = 0; i < 6; i++) un(n / 6, { origin: { x: (i + 0.5) / 6, y: -0.08 }, angle: 270, startVelocity: Math.max(2, r.vitesse / 4) });
+        } else if (r.depuis === "cotes") { un(n / 2, { origin: { x: -0.04, y: 0.7 }, angle: 60 }); un(n / 2, { origin: { x: 1.04, y: 0.7 }, angle: 120 }); }
+        else { var q = el.getBoundingClientRect(); un(n, { origin: { x: (q.left + q.width / 2) / win.innerWidth, y: (q.top + q.height / 2) / win.innerHeight }, angle: 90 }); }
+      };
+      var part = function () {
+        if (!r.duree) { gerbe(r.nombre); return; }
+        win.clearInterval(h);
+        var fin = Date.now() + r.duree * 1000, n = r.nombre / (r.duree * 5);
+        h = win.setInterval(function () { if (Date.now() > fin || !el.isConnected) { win.clearInterval(h); return; } gerbe(n, true); }, 200);
+      };
+      cpQuand(el, r.quand, part, x);
+      x.fins.push(function () { win.clearInterval(h); });
+    },
+    penche: function (el, r, ed, x) {
+      var c = el.querySelector(".mepw-cp-carte"), V = win.VanillaTilt; if (!c || !V || ed || moins()) return;
+      V.init(c, { max: r.max, speed: r.vitesse, perspective: r.persp, scale: r.echelle, glare: !!r.reflet, "max-glare": r.refletMax, axis: r.axe === "x" ? "y" : r.axe === "y" ? "x" : null, reverse: !!r.inverse, gyroscope: !!r.gyro, reset: true });
+      x.fins.push(function () { if (c.vanillaTilt) c.vanillaTilt.destroy(); });
+    },
+    livre: function (el, r, ed, x) {
+      var b = el.querySelector(".mepw-cp-pages"), S = win.St; if (!b || !S || ed) return;
+      var pages = tous(b, ".mepw-cp-page"), W = el.clientWidth, H = el.clientHeight; if (!pages.length || !W || !H) return;
+      // sa taille : le livre ouvert (deux pages) tient dans le cadre ; une page seule si on le demande ou si deux pages seraient trop étroites
+      var deux = Math.min(W, H * 2 * r.ratio), une = r.une || deux < 420 || pages.length < 2, bw = Math.floor(une ? Math.min(W, H * r.ratio) : deux), bh = une ? bw / r.ratio : bw / (2 * r.ratio);
+      b.style.cssText = "width:" + bw + "px;margin:" + Math.max(0, Math.floor((H - bh) / 2)) + "px auto 0";
+      el.classList.add("mepw-cp-pret");
+      var f = new S.PageFlip(b, { width: Math.round(1000 * r.ratio), height: 1000, size: "stretch", minWidth: une ? Math.ceil(bw / 2) + 1 : 1, maxWidth: 99999, minHeight: 1, maxHeight: 99999,
+        usePortrait: une, showCover: !!r.couverture, drawShadow: r.ombre > 0, maxShadowOpacity: r.ombre || 0.01, flippingTime: moins() ? 250 : r.vitesse, showPageCorners: r.coins !== false,
+        mobileScrollSupport: true, startPage: Math.min(el.__mepCpPage || 0, pages.length - 1) });
+      f.loadFromHTML(pages);
+      b.style.width = bw + "px"; b.style.maxWidth = "none"; b.style.minWidth = "0px"; f.update();      // PageFlip lui donne toute la largeur du cadre : il reprend la sienne
+      f.on("flip", function (e) { el.__mepCpPage = e.data; });
+      var prec = el.querySelector(".mepw-cp-prec"), suiv = el.querySelector(".mepw-cp-suiv");
+      if (prec) prec.addEventListener("click", function () { if (!edition()) f.flipPrev("bottom"); });
+      if (suiv) suiv.addEventListener("click", function () { if (!edition()) f.flipNext("bottom"); });
+      var t = 0, taille = function () {      // le cadre change de taille (fenêtre, téléphone) : le livre se refait à la nouvelle mesure, à la même page
+        win.clearTimeout(t);
+        t = win.setTimeout(function () { if (el.isConnected && (Math.abs(el.clientWidth - W) > 2 || Math.abs(el.clientHeight - H) > 2)) x.refait(); }, 200);
+      };
+      var ro = win.ResizeObserver ? new win.ResizeObserver(taille) : null;
+      if (ro) ro.observe(el); else win.addEventListener("resize", taille);
+      x.fins.push(function () { if (ro) ro.disconnect(); else win.removeEventListener("resize", taille); win.clearTimeout(t); try { f.destroy(); } catch (e) {} });
+    },
+    objet3d: function (el, r, ed) {
+      var m = el.querySelector("model-viewer"); if (!m || ed) return;      // dans l'appli : l'objet immobile, sous son point de vue de départ
+      if (r.tourne && !moins()) { m.setAttribute("auto-rotate", ""); m.setAttribute("auto-rotate-delay", "0"); m.setAttribute("rotation-per-second", r.vitesse + "deg"); }
+      if (r.camera) { m.setAttribute("camera-controls", ""); m.setAttribute("touch-action", "pan-y"); if (!r.zoom) m.setAttribute("disable-zoom", ""); }
+    },
+    brouille: function (el, r, ed, x) {
+      var t = el.querySelector(".mepw-cp-t"), B = win.baffle; if (!t || !B || ed || moins()) return;
+      var w = doc.createTreeWalker(t, 4), n, l = [], m = [];      // baffle réécrit tout le texte d'un élément : chaque bout de texte reçoit le sien, les retours à la ligne restent
+      while ((n = w.nextNode())) if (n.nodeValue.trim()) l.push(n);
+      l.forEach(function (n) { var s = doc.createElement("span"); n.parentNode.insertBefore(s, n); s.appendChild(n); m.push(s); });
+      if (!m.length) return;
+      var b = B(m, { characters: r.signes, speed: r.vitesse }), h = 0;
+      var part = function () {
+        b.start().reveal(r.duree * 1000);
+        if (r.repete > 0 && !h) h = win.setInterval(function () { if (!doc.hidden) b.start().reveal(r.duree * 1000); }, (r.repete + r.duree) * 1000);
+      };
+      cpQuand(el, r.quand, part, x);
+      x.fins.push(function () { win.clearInterval(h); b.stop(); });
+    },
+    qrcode: function () {}               // dessiné dans l'appli : rien à faire dans la page
+  };
+  function composants() {
+    var vus = doc.__mepCpVus || (doc.__mepCpVus = []), ed = edition();
+    var arrete = function (x) {
+      x.mort = true; vus.splice(vus.indexOf(x), 1);
+      x.fins.forEach(function (f) { try { f(); } catch (e) {} });
+      if (x.el.isConnected) { x.el.innerHTML = x.html; x.el.className = x.cls; }
+      x.el.__mepCp = null;
+    };
+    vus.slice().forEach(function (x) { if (!x.el.isConnected || x.ed !== ed) arrete(x); });
+    tous(doc, "mep-a .mepw-cp[data-cp]").forEach(function (el) {
+      if (el.__mepCp) return;
+      var id = el.getAttribute("data-cp"), x = { el: el, ed: ed, html: el.innerHTML, cls: el.className, fins: [] }, r = {};
+      if (!CP.hasOwnProperty(id)) return;
+      el.__mepCp = x; vus.push(x);
+      x.refait = function () { if (!x.mort) { arrete(x); composants(); } };
+      try { r = JSON.parse(el.getAttribute("data-r") || "{}") || {}; } catch (e) {}
+      var f = (el.getAttribute("data-f") || "").split(" ").filter(function (n) { return /^[\w.-]+$/.test(n); });
+      cpCharge(id, f).then(function () { if (!x.mort) CP[id](el, r, ed, x); })
+        .catch(function (e) { if (win.console) win.console.warn(e); });
+    });
+  }
+
+  /* ----- un widget qui se charge au clic (widgets.js) : son cadre n'est posé qu'à ce moment-là ----- */
+  function widget(r) {
+    var b = r.querySelector(".mepw-wid-f"); if (!b) return;
+    b.addEventListener("click", function () {
+      if (edition() || !/^https:\/\//.test(b.getAttribute("data-src") || "")) return;
+      var f = doc.createElement("iframe");
+      f.src = b.getAttribute("data-src"); f.title = b.getAttribute("data-titre") || "";
+      f.setAttribute("allow", b.getAttribute("data-allow") || ""); f.setAttribute("allowfullscreen", ""); f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+      if (b.getAttribute("data-sandbox")) f.setAttribute("sandbox", b.getAttribute("data-sandbox"));
+      b.parentNode.replaceChild(f, b);
+    });
+  }
+
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});
@@ -671,6 +919,7 @@ function mepVit(doc) {
   fenetres();
   grandesDuSite();
   sansRetirees();
+  composants();
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}

@@ -266,7 +266,7 @@ function refusCopie(e) {              // pourquoi cet élément ne se copie pas 
   if (communAuSite(e)) {              // une copie dans l'en-tête ou le pied de page vaut pour toutes les pages
     const t = e.cloneNode(true); [t, ...t.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id"));
     const g = decale(e, () => e.after(t), () => t.remove());
-    if (g) return `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : une copie ici les ferait changer d'objet. Les rendre d'abord valables sur toutes les pages (rubrique « Plus »).`;
+    if (g) return `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : une copie ici les ferait changer d'objet. Les faire d'abord valoir pour toutes les pages : sur cette page-là, l'élément réglé à part, rubrique « Plus », « Vaut pour ».`;
   }
   return "";
 }
@@ -290,7 +290,8 @@ function ficheSite(s, loin) {         // un élément du site avec ce qui a ét�
   const zone = !section && entreeDe(e) && !/^(BODY|MAIN)$/.test(e.parentElement.tagName), y = P.cop.find(x => x.id === ((loin || estCopie(e)) && e.closest("[data-mep-c]") || e).getAttribute("data-mep-c"));
   return { site: true, s, version, nom: nomDe(e), section, tag: e.tagName, cls: classesDe(e)[0] || "", zone: zone ? zoneVide(e.parentElement) : "", h: N.o.outerHTML, c: (y && y.c) || "", allure: loin ? allureDe(e, N.o, zone ? N.o.parentElement : null, section) : [], refs, dedans, objets };
 }
-function poseSite(f, ref, avant, change, dans, seul) {      // repose une fiche juste après ref, un élément du site ou une section ajoutée (ou juste avant ; sans ref : dans une zone vide) ; change(racine) : ce qu'il faut encore changer à son HTML ; seul : loin de ses pareilles, elle emporte son allure (allure.js). Rend le repère de la copie. Reste à appeler rendu(), valide() et peint()
+const poseSite = (...x) => Groupes.ensemble(() => poseFiche(...x));      // les groupes qu'elle contient restent des groupes dans la copie
+function poseFiche(f, ref, avant, change, dans, seul) {      // repose une fiche juste après ref, un élément du site ou une section ajoutée (ou juste avant ; sans ref : dans une zone vide) ; change(racine) : ce qu'il faut encore changer à son HTML ; seul : loin de ses pareilles, elle emporte son allure (allure.js). Rend le repère de la copie. Reste à appeler rendu(), valide() et peint()
   const p = dans || ref.parentElement, id = "c" + nouvelId().slice(1), commune = communAuSite(ref || dans), x = { id, v: "" };
   if (change) { const r = elementDe(f.h); change(r); f = Object.assign({}, f, { h: r.outerHTML }); }
   const z = contenant(p); if (z) x.p = z;
@@ -300,8 +301,8 @@ function poseSite(f, ref, avant, change, dans, seul) {      // repose une fiche 
     p.insertBefore(n, !ref ? null : avant ? ref : ref.nextSibling); P.cop.push(x); const c = (f.c || "") + (seul ? cssAllure(f.allure, n) : ""); if (c) x.c = c;
   }, commune);
   noteOrdre(p);
-  const s = cleCopie(x), n = trouve(s), noms = {}, groupes = {};
-  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (commune) it.partout = true; if (it.grp) it.grp = groupes[it.grp] = groupes[it.grp] || "g" + nouvelId(); return it; };
+  const s = cleCopie(x), n = trouve(s), noms = {};
+  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (commune) it.partout = true; return Groupes.suis(it); };
   for (const k in f.refs) { const y = suisPlace(n, f.refs[k]); if (y) noms[k] = selecteur(y); }
   const neufs = f.dedans.map(d => { const y = suisPlace(n, d.v), k = y && selecteur(y); if (k) P.el[k] = regle(d.it); return k; }).filter(Boolean);
   const poses = poseContenu(f.objets, noms); if (commune) poses.forEach(k => { ajoutDe(k).partout = true; P.el[k].partout = true; });
@@ -370,15 +371,15 @@ function colleSite(fs) {              // colle des fiches du site. Rend les copi
 function refusRetrait(s) {            // une copie de l'en-tête ou du pied de page ne part pas si les réglages d'une autre page y changeaient d'objet
   const x = copieDe(s), n = trouve(s); if (!x || !x.partout || !n) return "";
   const p = n.parentElement, apres = n.nextSibling, g = decale(n, () => n.remove(), () => p.insertBefore(n, apres));
-  return g ? `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : retirer cette copie les ferait changer d'objet. La masquer, ou rendre d'abord ces réglages valables sur toutes les pages (rubrique « Plus »).` : "";
+  return g ? `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : retirer cette copie les ferait changer d'objet. La masquer, ou faire d'abord valoir ces réglages pour toutes les pages : sur cette page-là, l'élément réglé à part, rubrique « Plus », « Vaut pour ».` : "";
 }
 function retireCopie(s) {             // elle s'en va, avec ses réglages, les objets posés dessus et les copies faites dedans. Reste à appeler rendu(), valide() et peint()
   const x = copieDe(s), n = trouve(s); if (!x) return false;
-  if (!n) { P.cop.splice(P.cop.indexOf(x), 1); Object.keys(P.el).forEach(k => { if (k.includes(s)) delete P.el[k]; }); return true; }
+  if (!n) { P.cop.splice(P.cop.indexOf(x), 1); [P.el, P.com || {}].forEach(o => Object.keys(o).forEach(k => { if (k.includes(s)) delete o[k]; })); return true; }
   const p = n.parentElement, dans = k => { const y = k && trouve(k); return !!y && n.contains(y); };
   P.aj.filter(a => !estAjout(a.dans) && dans(a.dans)).forEach(a => { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[cleAjout(a)]; }); nettoieBoites();
   Object.keys(P.el).forEach(k => { if (!estAjout(k) && dans(k)) delete P.el[k]; else chaqueGeo(P.el[k], g => { if (dans(g.ancre)) delete g.ancre; }); });
-  Object.keys(P.ord).forEach(k => { if (dans(k)) delete P.ord[k]; });
+  Object.keys(P.ord).forEach(k => { if (dans(k)) delete P.ord[k]; }); Object.keys(P.com || {}).forEach(k => { if (dans(k)) delete P.com[k]; });
   sels = sels.filter(k => !dans(k)); if (!sels.includes(sel)) sel = sels[sels.length - 1] || null;
   gardeReperes(() => { P.cop = P.cop.filter(y => !dans(cleCopie(y))); n.remove(); }, x.partout);
   noteOrdre(p); return true;

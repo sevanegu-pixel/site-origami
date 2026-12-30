@@ -1,10 +1,10 @@
 /* Origami Atelier : le thème du site. Des couleurs et des styles de texte communs à toutes les pages d'une version.
-   Il est rangé dans la fiche du site : pages["<version>/*"].page.theme = { couleurs: [{ id, nom, v }], textes: [{ id, nom, font, fs, fsm,
+   Il est rangé dans la fiche du site : pages["<version>/*"].page.theme = { couleurs: [{ id, nom, v }], textes: [{ id, nom, font, fs, fst, fsm,
    gras, ital, maj, ls, lh, color }], css }. « css » en est la traduction, que mep.py pose telle quelle dans chaque page de la version :
    rien que des variables (--mep-c1 ; --mep-t1-f, -s, -g, -i, -m, -e, -l, -c pour la police, la taille, la graisse, l'italique, la casse,
    l'écart entre les lettres, l'interligne et la couleur d'un style).
    Un objet qui prend une couleur du thème note « var(--mep-c3,#9781ff) » (la couleur du moment en secours) ; un texte qui prend un style
-   note c.st = "t1" (voir declCommun dans moteur.js). Changer le thème ne retouche donc aucune page : les variables changent, tout suit. */
+   note c.st = "t1" (voir declCommun dans moteur.js). fst, la taille sur tablette, est facultative : sans elle, c'est celle de l'ordinateur. Changer le thème ne retouche donc aucune page : les variables changent, tout suit. */
 "use strict";
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const LIEE = /^(?:color-mix\(in srgb,)?var\(--mep-(c\d+),(#[0-9a-f]{6})\)(?: (\d+(?:\.\d+)?)%,transparent\))?$/i;
@@ -56,18 +56,19 @@ function themeCourant() {             // celui du site ; sinon celui que l'appli
   if (!themePropose || themePropose.pour !== version || (!themePropose.vu && doc)) themePropose = { pour: version, vu: !!doc, t: themeDefaut() };
   return themePropose.t;
 }
-function cssTheme(t) {                // la traduction du thème : des variables, et la taille des textes sur téléphone
+function cssTheme(t) {                // la traduction du thème : des variables, et la taille des textes sur tablette et sur téléphone (mep.py, THEME, n'accepte que cette forme)
   if (!t) return "";
-  const coul = v => HEX.test(v || "") || couleurLiee(v) ? v : "currentColor", grand = [], petit = [];
+  const coul = v => HEX.test(v || "") || couleurLiee(v) ? v : "currentColor", grand = [], moyen = [], petit = [];
   (t.couleurs || []).forEach(c => { if (/^c\d+$/.test(c.id) && HEX.test(c.v || "")) grand.push(`--mep-${c.id}:${c.v}`); });
   (t.textes || []).forEach(s => {
     if (!/^t\d+$/.test(s.id)) return;
     const p = `--mep-${s.id}-`;
     grand.push(`${p}f:${sainePolice(s.font) || "inherit"}`, `${p}s:${+s.fs || 18}px`, `${p}g:${/^[1-9]00$/.test(s.gras) ? s.gras : 400}`, `${p}i:${s.ital === "italic" ? "italic" : "normal"}`,
       `${p}m:${CASSES.some(x => x[0] === s.maj) ? s.maj : "none"}`, `${p}e:${+s.ls || 0}px`, `${p}l:${+s.lh || 1.4}`, `${p}c:${coul(s.color)}`);
+    if (+s.fst > 0) moyen.push(`${p}s:${+s.fst}px`);
     petit.push(`${p}s:${+s.fsm || +s.fs || 16}px`);
   });
-  return `:root{${grand.join(";")}}` + (petit.length ? `@media (max-width:760px){:root{${petit.join(";")}}}` : "");
+  return `:root{${grand.join(";")}}` + (moyen.length ? `@media ${TAB_ICI}{:root{${moyen.join(";")}}}` : "") + (petit.length ? `@media (max-width:760px){:root{${petit.join(";")}}}` : "");
 }
 function poseTheme() {                // le thème arrive dans la page ouverte (sur le site, c'est mep.py qui pose la même feuille)
   if (!doc) return;
@@ -187,11 +188,12 @@ function fenetreTheme(ouvert) {
     <div class="theme-couleurs">${couleurs.map(c => `<div class="tc" data-id="${c.id}"><input type="color" value="${c.v.slice(0, 7)}" title="Changer cette couleur partout où elle sert"><input type="text" value="${esc(c.nom || "")}" placeholder="Nom" title="Le nom de la couleur"><button data-sansc title="Retirer cette couleur du thème : ce qui s'en sert garde sa couleur">✕</button></div>`).join("")}</div>
     <div class="outils"><button data-plusc>＋ Couleur</button></div>
     <p class="petit">Dans le volet de droite, elles viennent en tête des pastilles de chaque couleur, cerclées de blanc.</p>
+    ${htmlFondTheme()}
     <h3>Styles de texte</h3>
-    <div class="theme-textes">${textes.map(s => `<details class="ts" data-id="${s.id}"${ouvert === s.id ? " open" : ""}><summary><span class="apercu" style="font-family:${esc(sainePolice(s.font))};font-weight:${esc(s.gras)};font-style:${esc(s.ital)};text-transform:${esc(s.maj)};letter-spacing:${+s.ls || 0}px;color:${esc(hexCouleur(s.color) || "#ffffff")}">${esc(s.nom || s.id)}</span><small>${+s.fs} px · ${+s.fsm} px sur téléphone</small></summary>
+    <div class="theme-textes">${textes.map(s => `<details class="ts" data-id="${s.id}"${ouvert === s.id ? " open" : ""}><summary><span class="apercu" style="font-family:${esc(sainePolice(s.font))};font-weight:${esc(s.gras)};font-style:${esc(s.ital)};text-transform:${esc(s.maj)};letter-spacing:${+s.ls || 0}px;color:${esc(hexCouleur(s.color) || "#ffffff")}">${esc(s.nom || s.id)}</span><small>${+s.fs} px · ${+s.fst ? +s.fst + " px sur tablette · " : ""}${+s.fsm} px sur téléphone</small></summary>
       ${ligne("Nom", `<input type="text" data-s="nom" value="${esc(s.nom || "")}">`)}
       ${ligne("Police", `<select data-s="font">${optsPolice(s)}</select><button data-polices title="Toutes les polices, chacune écrite avec ses lettres">Toutes…</button>`)}
-      ${ligne("Taille", `<input type="number" data-s="fs" data-n="1" min="6" max="300" value="${+s.fs}" title="Sur ordinateur"><span class="u">px</span><input type="number" data-s="fsm" data-n="1" min="6" max="200" value="${+s.fsm}" title="Sur téléphone"><span class="u">px tél.</span>`)}
+      ${ligne("Taille", `<input type="number" data-s="fs" data-n="1" min="6" max="300" value="${+s.fs}" title="Sur ordinateur"><span class="u">px</span><input type="number" data-s="fst" data-n="1" min="6" max="300" value="${+s.fst || ""}" placeholder="${+s.fs}" title="Sur tablette. Vide : comme sur ordinateur"><span class="u">px tab.</span><input type="number" data-s="fsm" data-n="1" min="6" max="200" value="${+s.fsm}" title="Sur téléphone"><span class="u">px tél.</span>`)}
       ${ligne("Graisse", `<select data-s="gras">${GRAISSES_TEXTE.map(x => `<option value="${x[0]}"${x[0] === String(s.gras) ? " selected" : ""}>${x[1]}</option>`).join("")}</select>`)}
       ${ligne("Italique", `<select data-s="ital"><option value="normal">Droit</option><option value="italic"${s.ital === "italic" ? " selected" : ""}>Italique</option></select>`)}
       ${ligne("Casse", `<select data-s="maj">${CASSES.map(x => `<option value="${x[0]}"${x[0] === s.maj ? " selected" : ""}>${x[1]}</option>`).join("")}</select>`)}
@@ -216,6 +218,7 @@ function fenetreTheme(ouvert) {
     n.onchange = () => { changeTheme(th => { de(th.couleurs, id).nom = n.value.trim().slice(0, 40); }); refait(); };
     $("[data-sansc]", r).onclick = () => { retire("couleurs", id); refait(); };
   });
+  brancheFondTheme(dlg);              // le fond de toutes les pages (portee.js)
   $("[data-plusc]", dlg).onclick = () => { changeTheme(th => { th.couleurs.push({ id: idNeuf(th, "c"), nom: "Couleur " + (th.couleurs.filter(x => !x.retire).length + 1), v: "#9781ff" }); }); refait(); };
   dlg.querySelectorAll(".ts").forEach(d => {
     const id = d.dataset.id;
@@ -225,7 +228,7 @@ function fenetreTheme(ouvert) {
       const pose = () => changeTheme(th => {
         const s = de(th.textes, id);
         if (k === "lien") { const c = de(th.couleurs, x.value); s.color = c ? ecritLiee(c.id, c.v.slice(0, 7)) : hexCouleur(s.color) || "#ffffff"; }
-        else if (x.dataset.n) { const n = parseFloat(x.value); if (isFinite(n)) s[k] = n; }
+        else if (x.dataset.n) { const n = parseFloat(x.value); if (isFinite(n)) s[k] = n; else if (k === "fst") delete s.fst; }
         else s[k] = k === "nom" ? x.value.trim().slice(0, 40) : x.value;
       });
       if (x.type === "color") x.oninput = pose;
