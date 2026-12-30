@@ -2011,7 +2011,7 @@ if (Teintes.la()) {
   while (pile.length + pileJ.length > n99) recule(pile, avenir); window.ATELIER_FENETRE.ferme("teintes");
   verifie(JSON.stringify(themeSite() || null) === theme99, "couleurs du site : tout annulé, le thème est comme avant"); if (!sales99.split(",").includes(version + "/*")) sales.delete(version + "/*"); choisit(null); peint();
 }
-// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, et une page sans son en-tête (navigation.js)
+// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
   choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
   try {
@@ -2026,7 +2026,13 @@ if (Teintes.la()) {
     ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
     verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
     verifie(/::selection\{[^}]*#ed1566/.test(css100()) && /scrollbar-width:thin/.test(css100()), "le texte sélectionné et la barre de défilement sont écrits pour le site");
-    choisit(doc.body); peint(); const Z100 = zonesDePage(); verifie(Z100.length > 1, "ce qui entoure la page (" + Z100.map(z => z.nom).join(", ") + ")");
+    choisit(doc.body); peint(); const M100 = menuBascule();
+    if (M100) {
+      const cache100 = x => /display: ?none/.test(x[1]), liens100 = M100.r.find(cache100)[0], rond100 = M100.r.find(x => !cache100(x))[0], montre100 = s => [...doc.querySelectorAll("header " + s)].some(e => e.getClientRects().length > 0);
+      ecrire("c.mnu.q", "toujours"); rendu(); valide(); peint(); verifie(!montre100(liens100) && montre100(rond100), "le menu du haut, toujours en ☰ : le bouton remplace les liens (" + M100.de + " px d'origine)");
+      ecrire("c.mnu.q", undefined); rendu(); valide(); peint(); verifie(!P.el.body.c.mnu && montre100(liens100) === win.matchMedia("(min-width:" + (M100.de + 1) + "px)").matches, "remis comme d'origine : les liens reviennent");
+    }
+    const Z100 = zonesDePage(); verifie(Z100.length > 1, "ce qui entoure la page (" + Z100.map(z => z.nom).join(", ") + ")");
     const s100 = Z100[0].s, case100 = () => [...panneau.querySelectorAll('[data-act="zonePage"]')].find(x => x.dataset.v === s100), avant100 = JSON.stringify(P.el[s100] || null); case100().click(); await dort100(60);
     verifie(!vu100(s100) && !P.el[s100].partout, "« " + Z100[0].nom + " » décoché : caché sur cette page seulement"); case100().click(); await dort100(60); verifie(vu100(s100) && JSON.stringify(P.el[s100] || null) === avant100, "recoché : revenu, sans rien laisser");
   } finally { const x = doc.getElementById("mep-passage"); if (x) x.remove(); choisit(null); while (pile.length > n100) recule(pile, avenir); choisit(null); peint(); }

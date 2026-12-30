@@ -1,8 +1,8 @@
-/* Origami Atelier : « Toute la page », rubrique « Navigation ». Le passage d'une page à l'autre, le défilement, la barre de défilement, les liens dans
-   les textes, le texte sélectionné : ces réglages valent d'office pour toutes les pages (PORTEE.nav, portee.js) et declNavigation (moteur.js) les
-   traduit. Puis, pour la page ouverte seulement : la montrer sans son en-tête ou sans son pied de page.
-   Dans c de body : pas { t : l'effet (PASSAGES, moteur.js), s : d'où arrive la nouvelle page, d : sa durée, c : la couleur entre les deux } ; doux ;
-   arret ; barr { l, c, f } ; lns { c, sv, u } ; selt { bg, c }. */
+/* Origami Atelier : « Toute la page », rubrique « Navigation ». Le passage d'une page à l'autre, le menu du haut en liens ou en ☰, le défilement, la
+   barre de défilement, les liens dans les textes, le texte sélectionné : ces réglages valent d'office pour toutes les pages (PORTEE.nav, portee.js) et
+   declNavigation (moteur.js) les traduit. Puis, pour la page ouverte seulement : la montrer sans son en-tête ou sans son pied de page.
+   Dans c de body : pas { t : l'effet (PASSAGES, moteur.js), s : d'où arrive la nouvelle page, d : sa durée, c : la couleur entre les deux } ;
+   mnu { q : « m », « t » ou « toujours », de et r : voir menuBascule } ; doux ; arret ; barr { l, c, f } ; lns { c, sv, u } ; selt { bg, c }. */
 "use strict";
 function vuesPassages() {             // les petits carrés qui montrent chaque passage : la même animation que sur le site, arrêtée au milieu tant que la souris n'est pas dessus
   if (document.getElementById("pas-vues")) return;
@@ -14,11 +14,13 @@ function vuesPassages() {             // les petits carrés qui montrent chaque 
 }
 function groupesNavigation(c) {       // les groupes de cette rubrique, pour le volet de droite (peint, panneau.js)
   vuesPassages();
-  const p = c.pas || {}, t = PASSAGES[p.t] ? p.t : "", b = c.barr || {}, vide_ = '<i class="pas-vue"><b></b></i>', Z = zonesDePage();
+  const p = c.pas || {}, t = PASSAGES[p.t] ? p.t : "", b = c.barr || {}, vide_ = '<i class="pas-vue"><b></b></i>', Z = zonesDePage(), M = menuBascule();
   return groupe("passage", "Passage d'une page à l'autre", `${porteeRang("body", "nav")}<p class="petit">Ce qu'on voit quand on clique sur un lien vers une autre page du site.</p>
       <div class="pas-choix">${[["", "Aucun effet", vide_]].concat(Object.keys(PASSAGES).map(k => [k, PASSAGES[k][0], `<i class="pas-vue pas-${k}"><b></b><u></u></i>`])).map(x => `<button data-act="passage" data-v="${x[0]}" class="${x[0] === t ? "on" : ""}" aria-pressed="${x[0] === t}">${x[2]}<span>${esc(x[1])}</span></button>`).join("")}</div>`
       + (t ? (PASSAGES[t][1] ? choix("La nouvelle arrive", "c.pas.s", [["", "De droite"], ["g", "De gauche"], ["b", "D'en bas"], ["h", "D'en haut"]]) : "") + (t === "couleur" ? couleur("Couleur entre les deux", "c.pas.c") : "")
         + num("Durée", "c.pas.d", { min: 100, max: 3000, pas: 50, u: "ms", ph: 600 }) + `<div class="outils">${bouton("passageVoir", "▶ Voir sur la page", ' class="long"')}</div>` : ""), true)
+    + (M ? groupe("menuhaut", "Menu du haut", `${choix("Remplacer les liens par ☰", "c.mnu.q", [["", `Comme d'origine (sous ${M.de} px)`], ["m", "Sur téléphone"], ["t", "Sur téléphone et tablette"], ["toujours", "Toujours"]])}
+      <p class="petit">Sur téléphone, c'est toujours ☰. Si tu gardes les liens sur tablette, regarde en vue Tablette s'ils ont la place.</p>`) : "")
     + groupe("defile", "Défilement", `${segs("Aller à un endroit de la page", "c.doux", [["1", "En douceur", "Un lien vers un endroit de la page y descend en douceur. Un second clic : comme avant"], ["0", "D'un coup", "Il y va d'un coup. Un second clic : comme avant"]])}
       ${num("S'arrêter avant, de", "c.arret", { min: 0, max: 300, u: "px", ph: 0, aide: "La place laissée au-dessus de l'endroit visé : utile quand l'en-tête reste en haut de l'écran et le cacherait" })}`)
     + groupe("barre", "Barre de défilement", `<div class="barre-vue" style="${styleBarre(c.barr)}" aria-hidden="true"><div></div></div>
@@ -38,6 +40,25 @@ function suitNavigation() {           // la petite barre et la petite phrase du 
   if (sel !== "body") return; const c = (P.el.body || {}).c || {};
   [[".barre-vue", styleBarre(c.barr)], [".sel-vue", styleSelection(c.selt)]].forEach(([q, v]) => { const e = panneau.querySelector(q); if (e && e.getAttribute("style") !== v) e.setAttribute("style", v); });
 }
+
+/* ---------- le menu du haut : ses liens, ou son bouton ☰ ---------- */
+let bascule = null;                   // { d : la page lue, M }
+function menuBascule() {              // là où la feuille du gabarit cache les liens de l'en-tête et montre son bouton : { de : sous quelle largeur, r : [[ce qu'elle vise, ce qu'elle en fait alors, son affichage sinon]] } ; rien si le menu est toujours le même
+  if (bascule && bascule.d === doc) return bascule.M;
+  const B = {}, grand = {}; let M = null; bascule = { d: doc, M }; if (!doc) return M;
+  const lit = L => { for (const x of L) { const m = x.media && /^\(max-width: ?(\d+)px\)$/.exec(x.media.mediaText); if (m) { if (m[1] > 600 && m[1] < 1500) (B[m[1]] = B[m[1]] || []).push(...x.cssRules); } else if (x.selectorText && x.style.display) coupeCss(x.selectorText, ",").forEach(s => { grand[s] = x.style.display; }); } };
+  [...doc.styleSheets].forEach(f => { if (!/^mep/.test((f.ownerNode || {}).id || "")) try { lit(f.cssRules); } catch (e) {} });      // une feuille venue d'ailleurs (les polices) ne se laisse pas lire
+  const tete = (s, f) => vise(doc, s).some(e => e.closest("header") && !e.closest("mep-a,mep-s") && f(e));
+  Object.keys(B).sort((a, b) => b - a).some(de => {
+    const r = {}; let liens = 0, rond = 0;
+    B[de].forEach(x => { if (x.selectorText && x.style.display) coupeCss(x.selectorText, ",").forEach(s => {
+      if (x.style.display === "none" ? tete(s, e => e.querySelectorAll("a").length > 1) && ++liens : tete(s, e => e.matches("button,details")) && ++rond) r[s] = [s, x.style.cssText, grand[s] || "revert"];
+    }); });
+    if (liens && rond) M = { de: +de, r: Object.values(r) }; return !!M;
+  });
+  return bascule.M = M;
+}
+const auMenu = e => { const M = menuBascule(); return !!M && M.r.some(([s]) => e.closest(s)); };      // les liens du menu du haut, ou son bouton
 
 /* ---------- voir un passage : la page ouverte s'en va, une autre arrive, et retour ---------- */
 let passageJoue = 0;
@@ -69,6 +90,7 @@ function zoneMontre(s, oui) {         // la montrer ou non sur la page ouverte :
 const FAITS_NAVIGATION = {
   passage: ev => { ecrire("c.pas.t", ev.currentTarget.dataset.v || undefined); if (!ev.currentTarget.dataset.v) ecrire("c.pas", undefined); rendu(); valide(); peint(); voisPassage(); },
   passageVoir: () => voisPassage(),
+  menuQuand: () => { plisG.menuhaut = true; rubVoulue = "nav"; choisit(doc.body); const g = panneau.querySelector('[data-k="c.mnu.q"]'); if (g) g.scrollIntoView({ block: "center" }); },
   zonePage: ev => zoneMontre(ev.currentTarget.dataset.v, ev.currentTarget.checked),
   zoneVa: ev => { const e = trouve(ev.currentTarget.dataset.v); if (!e) return; if (zoneCachee(ev.currentTarget.dataset.v)) { dit("Elle est cachée sur cette page : la cocher d'abord."); return; } choisit(e, false, true); amene(e); },
 };

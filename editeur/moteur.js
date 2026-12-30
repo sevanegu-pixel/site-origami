@@ -703,7 +703,7 @@ function declZones(c) {
 }
 const aFond = c => !!(c && ((c.bg && !/^#[0-9a-f]{6}00$/i.test(c.bg)) || c.bgi || (c.deg && c.deg.c1 && c.deg.c2) || listeTextures(c).length));
 /* « Toute la page », rubrique « Navigation » (navigation.js) : le passage d'une page à l'autre (c.pas), le défilement (c.doux, c.arret), la barre de
-   défilement (c.barr), les liens dans les textes (c.lns), le texte sélectionné (c.selt). Le passage est une « transition de vue » entre deux documents :
+   défilement (c.barr), le menu du haut en liens ou en ☰ (c.mnu), les liens dans les textes (c.lns), le texte sélectionné (c.selt). Le passage est une « transition de vue » entre deux documents :
    il se voit quand les deux pages l'ont, dans les navigateurs qui le savent (Chrome 126, Safari 18.2, Firefox 162) ; ailleurs, la page change simplement. */
 const PASSAGES = { fondu: ["Fondu"], couleur: ["Par une couleur"], flou: ["Dans le flou"], zoom: ["Zoom"], glisse: ["Glissé", 1], couvre: ["Par-dessus", 1], volet: ["Volet droit", 1], biais: ["Volet en biais", 1], tordu: ["Volet tordu", 1], cercle: ["Cercle"] };      // 1 : la nouvelle page arrive d'un côté, au choix
 function clesPassage(t, s) {          // les images-clés de la page qui part et de celle qui arrive. s : d'où arrive la nouvelle (rien : de droite ; g, b, h : de gauche, d'en bas, d'en haut)
@@ -721,9 +721,14 @@ function declPassage(p) {
   return "@view-transition{navigation:auto}" + (K ? `${v("image-pair")}{isolation:auto}${v("old")},${v("new")}{mix-blend-mode:normal;animation:${d}ms ${douce} both mep-vt-part}${v("new")}{animation-name:mep-vt-vient}@keyframes mep-vt-part{${K[0]}}@keyframes mep-vt-vient{${K[1]}}` : `${v("old")},${v("new")}{animation-duration:${d}ms}`)
     + (p.t === "couleur" ? `::view-transition{background:${p.c || "#000"}}` : "") + "@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}";
 }
+const MENU_JUSQUA = { m: 760, t: 1100, toujours: 1e5 };      // jusqu'à quelle largeur d'écran le bouton ☰ remplace les liens du menu du haut
+function declMenu(m) {                // m : ce qu'en a lu menuBascule (navigation.js), et q, ce qu'on a choisi. Le gabarit bascule à la largeur « de » : entre elle et la nouvelle, l'autre visage du menu
+  const n = m && MENU_JUSQUA[m.q]; if (!n || !m.r || n === +m.de) return "";
+  const plus = n > m.de; return `@media (min-width:${(plus ? +m.de : n) + 1}px)${plus && n === 1e5 ? "" : ` and (max-width:${plus ? n : m.de}px)`}{${m.r.map(([s, petit, grand]) => `${s}{${plus ? petit : "display:" + grand}}`).join("")}}`;
+}
 const LIENS_TEXTE = ':where(main,footer,mep-s) :where(p,dd,td,blockquote,figcaption) :where(a:not([class])),:where(mep-a[data-type="texte"]) :where(a)';      // sans aucun poids : un lien réglé à part garde son allure
 function declNavigation(c) {
-  const b = c.barr || {}, l = c.lns || {}, x = c.selt || {}, site_ = "html:not(.mep-edit)", etats = q => LIENS_TEXTE.replace(/:where\((a[^,]*)\)(?=,|$)/g, `:where($1)${q}`); let r = declPassage(c.pas);
+  const b = c.barr || {}, l = c.lns || {}, x = c.selt || {}, site_ = "html:not(.mep-edit)", etats = q => LIENS_TEXTE.replace(/:where\((a[^,]*)\)(?=,|$)/g, `:where($1)${q}`); let r = declPassage(c.pas) + declMenu(c.mnu);
   if (c.doux) r += `${site_}{scroll-behavior:${+c.doux ? "smooth" : "auto"}` + I + "}" + (+c.doux ? `@media (prefers-reduced-motion:reduce){${site_}{scroll-behavior:auto` + I + "}}" : "");
   if (+c.arret > 0) r += `${site_}{scroll-padding-top:${Math.round(+c.arret)}px` + I + "}";
   if (b.l === "non") r += "html{scrollbar-width:none" + I + "}html::-webkit-scrollbar{display:none" + I + "}";

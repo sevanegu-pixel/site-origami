@@ -14,7 +14,7 @@ const PORTEE = {                      // les rubriques de « Toute la page » : 
   texte: { k: /^(st|font|gras|ital|deco|maj|align|alignf|ls|ws|retrait|color|ombt|contour|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
   bordure: { k: /^(bd|rayon|rayons|rond)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },
-  nav: { k: /^(pas|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
+  nav: { k: /^(pas|mnu|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
   plus: { k: /./, nom: "Plus", son: "ses propres réglages", leur: "leurs propres réglages", commun: "les réglages communs", ce: "Ces réglages" },
 };
 const PORTEE_ELEMENT = { nom: "Réglages", son: "ses propres réglages pour cet élément", leur: "leurs propres réglages pour cet élément", commun: "les réglages communs", ce: "Ces réglages" };
