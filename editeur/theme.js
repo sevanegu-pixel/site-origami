@@ -68,6 +68,7 @@ function cssTheme(t) {                // la traduction du thème : des variables
     if (+s.fst > 0) moyen.push(`${p}s:${+s.fst}px`);
     petit.push(`${p}s:${+s.fsm || +s.fs || 16}px`);
   });
+  grand.push(...varsBoutonPage(t, coul));      // le style de bouton du site et l'allure des pages vierges (modeles-ambiances.js)
   return `:root{${grand.join(";")}}` + (moyen.length ? `@media ${TAB_ICI}{:root{${moyen.join(";")}}}` : "") + (petit.length ? `@media (max-width:760px){:root{${petit.join(";")}}}` : "");
 }
 function poseTheme() {                // le thème arrive dans la page ouverte (sur le site, c'est mep.py qui pose la même feuille)
@@ -203,6 +204,8 @@ function fenetreTheme(ouvert) {
       <div class="outils"><button data-sanss title="Retirer ce style du thème : les textes qui le portent gardent leur allure">Retirer ce style</button></div></details>`).join("")}</div>
     <div class="outils"><button data-pluss>＋ Style de texte</button></div>
     <p class="petit">Pour donner un style à un texte : le choisir dans la page, puis « Style du site » dans le volet de droite. Le volet « Ajouter » propose aussi un texte tout prêt par style.</p>
+    ${htmlBoutonTheme(couleurs, textes)}
+    <p class="petit">Des ambiances toutes prêtes (couleurs, polices et boutons assortis, en un clic) sont dans le volet « Ajouter », famille « Ambiances ». « Annuler » défait une ambiance posée.</p>
     ${partis.length ? `<h3>Retirés, mais encore utilisés</h3><p class="petit">Des objets du site s'en servent encore et gardent leur allure. Ils disparaîtront d'ici quand plus rien ne s'en servira.</p>
     <div class="fil">${partis.map(x => `<button data-remet="${x.id}" title="Remettre dans le thème">${x.v ? `<i class="pastille" style="background:${esc(x.v.slice(0, 7))}"></i>` : ""}${esc(x.nom || x.id)} · remettre</button>`).join("")}</div>` : ""}
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
@@ -240,5 +243,6 @@ function fenetreTheme(ouvert) {
     let id; changeTheme(th => { const m = th.textes.filter(x => !x.retire).pop() || themeDefaut().textes[4]; id = idNeuf(th, "t"); th.textes.push(Object.assign({}, m, { id, nom: "Style " + (th.textes.filter(x => !x.retire).length + 1) })); delete th.textes[th.textes.length - 1].retire; });
     refait(id);
   };
+  brancheBoutonTheme(dlg, () => refait());      // le style de bouton du site (modeles-ambiances.js)
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }

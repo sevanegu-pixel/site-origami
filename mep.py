@@ -63,7 +63,8 @@ def _reduit():
 BASE_CSS += _reduit()
 
 
-# La page vierge : rien que le nécessaire. Fond noir et polices de la compagnie par défaut ; tout se change dans l'éditeur.
+# La page vierge : rien que le nécessaire. Fond noir et polices de la compagnie par défaut ; tout se change dans l'éditeur. Une ambiance du thème
+# (modeles-ambiances.js) donne au fond, au texte et à la police de la page les variables --mep-pf, --mep-pt, --mep-pp.
 POLICES_COQUE = ("Amatic SC", "Barlow", "Bodoni Moda")
 COQUE = ("""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -71,7 +72,7 @@ COQUE = ("""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 POLICES_COQUE
 <style>html{-webkit-text-size-adjust:100%}*,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:#0b0a10;color:#fff;font:400 18px/1.5 Barlow,system-ui,sans-serif}
+body{margin:0;background:var(--mep-pf,#0b0a10);color:var(--mep-pt,#fff);font:400 18px/1.5 var(--mep-pp,Barlow,system-ui,sans-serif)}
 img,video{max-width:100%}a{color:inherit}#mep-page{display:block;min-height:100vh}</style>
 </head><body><main id="mep-page"></main></body></html>
 """).replace("POLICES_COQUE", "".join(f'<link rel="stylesheet" href="../polices/{n.lower().replace(" ", "-")}/police.css">' for n in POLICES_COQUE))
