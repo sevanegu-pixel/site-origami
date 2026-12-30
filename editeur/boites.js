@@ -157,7 +157,7 @@ function changeBoite(ss, B) {         // des objets entrent dans une boîte, ou 
   ss.forEach(s => metDans(s, B)); rendu();
   ss.forEach((s, i) => { if (p[i].vu) remet(s, p[i]); if (B && (!p[i].vu || partDans(rectPage(trouve(s)), B) < 0.5)) loge(s, [0.5, 0.5], true); });
   if (accroches(ss)) rendu();
-  accordeAppareils(avant);
+  accordeAppareils(avant); Groupes.quitte(ss);
   return ss.length;
 }
 function rangeParPlace(s) {           // posé quelque part dans la page (lâché depuis « Fichiers » ou « Symboles ») : dans la boîte qui est dessous, s'il y en a une
@@ -193,14 +193,15 @@ function tientDedans(s, g) {          // une boîte dont les objets ne sortent p
 const motBoites = d => !d.bo ? "" : d.bo.ici ? ` · dans « ${nomBoite(d.bo.ici)} »` : d.bo.depuis ? ` · hors de « ${nomBoite(d.bo.depuis)} »` : "";      // ce que dit l'étiquette, sous la souris
 function lacheBoites(d) {             // la souris se relève
   const o = d.bo; boiteVisee = null; if (!d.bouge || !o) return;
-  if (o.ici !== o.depuis) { accordeAppareils(o.avant); dit(o.ici ? `Dans la boîte « ${nomBoite(o.ici)} » : ${o.ss.length > 1 ? "ils la suivent" : "il la suit"} maintenant` : `Sorti${o.ss.length > 1 ? "s" : ""} de la boîte « ${nomBoite(o.depuis)} »`); return; }
+  if (o.ici !== o.depuis) { accordeAppareils(o.avant); Groupes.quitte(o.ss); dit(o.ici ? `Dans la boîte « ${nomBoite(o.ici)} » : ${o.ss.length > 1 ? "ils la suivent" : "il la suit"} maintenant` : `Sorti${o.ss.length > 1 ? "s" : ""} de la boîte « ${nomBoite(o.depuis)} »`); return; }
   if (o.avant || !OPT.boites) return;
   const s = d.items.map(i => i.s).find(x => !ajoutDe(x)), e = s && trouve(s); if (e && boiteSous(rectPage(e), () => false, null)) dit("Un objet du site reste à sa place dans la page. Pour le mettre dans une boîte : le dupliquer (⌘D), puis glisser la copie.", 7000);
 }
 
 /* ---------- l'accroche, dans une boîte ---------- */
 function accrocheBoite(s, S, e, g, force) {      // la même règle que dans une section, en plus simple : rien ne bouge dans une boîte quand l'écran change, sauf si elle s'étire
-  const f = g.accf || "", W = S.clientWidth, H = S.clientHeight, p = placeEnBoite(e); if (!W || !H || !e.offsetWidth) return false;
+  const f = g.accf || "", W = S.clientWidth, H = S.clientHeight; if (!W || !H || !e.offsetWidth) return false;
+  const q = Groupes.cadreCommun(s, S, placeEnBoite(e), placeEnBoite, x => x.l <= 1 && x.r >= W - 1), p = Object.assign({}, q, { x: (q.l + q.r) / 2, y: (q.t + q.b) / 2 });      // un groupe : la même accroche pour tous
   const plat = Math.abs(Math.sin((g.rot || 0) * Math.PI / 180)) < 0.5 && (g.sc == null || g.sc === 1), large = (geoDe(boiteDe(s)) || {}).acc === "e";
   const gauche = p.l <= 1, droite = p.r >= W - 1, milieu = Math.abs(p.x - W / 2) <= 2;
   const h = (force && force.h) || (f.includes("x") ? g.acc || "g" : gauche && droite ? (plat ? "e" : "c") : milieu ? "c" : gauche ? "g" : droite ? "d" : !large ? "g" : p.l <= 60 && p.l <= W - p.r ? "g" : W - p.r <= 60 ? "d" : "c");
@@ -221,6 +222,20 @@ function boitePour(type) {            // une boîte est choisie, ou un objet ded
 function logeNeuf(s, ici) {           // un objet qu'on vient d'ajouter dans une boîte : sa place, sur chaque appareil ; ici : là où on a cliqué (l'outil « Texte »)
   if (ici) { const e = trouve(s), M = fois(matBoites(e), matDe(e)), z = zoomDe(e), w = e.offsetWidth / 2 * z, h = e.offsetHeight / 2 * z; rattrape(s, geoDe(s, true), [ici.x + M[0] * w + M[2] * h, ici.y + M[1] * w + M[3] * h]); rendu(); }
   ["d", "m"].forEach(q => { if (!(ici && q === appareil)) surAppareil(q, () => loge(s, [0.5, 0.5], true)); });
+}
+
+function logeBloc(ss, dispo) {        // plusieurs objets collés dans une boîte : ensemble, au milieu, plus petits s'ils n'y tiennent pas. dispo : leur disposition, par appareil (editeur.js). Sur téléphone : à la suite des autres, et la boîte s'allonge
+  const B = boiteDe(ss[0]);
+  ["d", "m"].forEach(q => surAppareil(q, () => {
+    const b = trouve(B), W = b.clientWidth, H = b.clientHeight, D = dispo[q]; if (!D || !W) { ss.forEach(s => loge(s, [0.5, 0.5], true)); return; }
+    const gs = ss.map(s => geoDe(s, true)), pas = (dx, dy) => { gs.forEach(g => { g.x += Math.round(dx); g.y += Math.round(dy); }); rendu(); };
+    gs.forEach((g, i) => { ["accy", "accf", "wl"].forEach(c => delete g[c]); g.acc = "g"; g.x = Math.round(D.l[i].x); g.y = Math.round(D.l[i].y); }); rendu();
+    const u = union(ss.map(s => placeEnBoite(trouve(s)))), w = u.r - u.l, h = u.b - u.t, mg = Math.round(Math.min(16, W * 0.06)), k = Math.min(1, (W - 2 * mg) / w, q === "m" ? 1 : (H - 2 * mg) / h);
+    const bas = q === "m" ? enfantsBoite(B).map(cleAjout).filter(s => !ss.includes(s) && !DECOR_BOITE.test(ajoutDe(s).type)).map(trouve).filter(e => e && e.offsetWidth).map(e => placeEnBoite(e).b) : [], y = bas.length ? Math.round(Math.max(...bas) + 14) : q === "m" ? Math.max(mg, (H - h * k) / 2) : (H - h * k) / 2;
+    if (q === "m" && y + h * k + mg > H) { const gb = geoDe(B, true); if (gb.h != null) gb.h = Math.round(gb.h + y + h * k + mg - H); }
+    pas(W / 2 - (u.l + u.r) / 2, y + h * k / 2 - (u.t + u.b) / 2); if (k === 1) return;
+    const v = union(ss.map(s => rectPage(trouve(s)))); Groupes.applique(Groupes.prise(ss, [(v.l + v.r) / 2, (v.t + v.b) / 2], 0), k, k, OPT.txt !== "non");
+  }));
 }
 
 /* ---------- les commandes ---------- */
@@ -251,8 +266,8 @@ function encadre() {                  // « Mettre dans une boîte » : une boî
   qs.forEach(q => surAppareil(q, () => { const p = {}; ss.forEach(s => { p[s] = photo(s); }); M[q] = { p, u: union(ss.filter(s => p[s].vu).map(s => cadreDroit(trouve(s)))), z: Math.max(...niveauxDe(ss)) }; }));
   if (a0.libre) a.libre = true;
   qs.forEach(q => { it[q] = { w: 300, h: 200, acc: "c", x: -150, y: 20, z: M[q].z }; if (a.libre) it[q].ancre = ((P.el[ss[0]][q] || {}).ancre) || a.dans; });
-  P.aj.push(a); P.el[B] = it; suitPartage(B);
-  ss.forEach(s => metDans(s, B)); rendu();
+  P.aj.push(a); P.el[B] = it; suitPartage(B); const sortent = Groupes.emboite(ss, B);
+  ss.forEach(s => metDans(s, B)); rendu(); sortent();
   qs.forEach(q => surAppareil(q, () => {
     const u = M[q].u, g = geoDe(B, true), z = zoomDe(trouve(B)), L = largePage();
     if (!u) g.hide = true;              // rien de tout cela ne se voit sur cet appareil
@@ -264,14 +279,14 @@ function encadre() {                  // « Mettre dans une boîte » : une boî
   dit((ss.length > 1 ? `${ss.length} objets dans une boîte neuve` : "Dans une boîte neuve") + (tous.length > ss.length ? ". Les objets du site restent à leur place." : ". Son fond, ses bords et sa forme se règlent à droite."), 6000);
 }
 function sortBoite() {                // « Sortir de la boîte » : d'un cran, dans la boîte d'autour s'il y en a une
-  const ss = sansContenu(cibles()).filter(boiteDe), n = ss.reduce((k, s) => k + changeBoite([s], boiteDe(boiteDe(s))), 0);
-  if (!n) return; valide(); peint(); dit(n > 1 ? "Ces objets sont sortis de leur boîte" : "Sorti de sa boîte");
+  const vers = new Map(); sansContenu(cibles()).filter(boiteDe).forEach(s => { const B = boiteDe(boiteDe(s)) || null; vers.set(B, (vers.get(B) || []).concat(s)); });      // ensemble : un groupe reste un groupe
+  let n = 0; vers.forEach((ss, B) => { n += changeBoite(ss, B); }); if (!n) return; valide(); peint(); dit(n > 1 ? "Ces objets sont sortis de leur boîte" : "Sorti de sa boîte");
 }
 function defaitBoite() {              // « Défaire la boîte » : ses objets restent en place ; une boîte qu'on voyait reste, en simple forme
   const l = cibles().filter(estBoite); let pris = [];
   l.forEach(B => {
-    const ss = enfantsBoite(B).map(cleAjout), z = ss.length ? niveauxDe(ss) : [], zB = parseInt(win.getComputedStyle(trouve(B)).zIndex) || 0, bas = Math.min(...z), c = P.el[B].c || {};
-    changeBoite(ss, boiteDe(B));
+    const ss = enfantsBoite(B).map(cleAjout), groupes = P.el[B], z = ss.length ? niveauxDe(ss) : [], zB = parseInt(win.getComputedStyle(trouve(B)).zIndex) || 0, bas = Math.min(...z), c = P.el[B].c || {};
+    changeBoite(ss, boiteDe(B)); Groupes.herite(ss, groupes);
     ss.forEach((s, i) => { chaqueGeo(P.el[s], g => { g.z = zB + z[i] - bas; }); });      // devant ce qui reste de la boîte, dans le même ordre
     const a = ajoutDe(B);
     if (fondPeint(c) || (c.bd && c.bd.e) || aOmbre(c.omb) || c.bflou) { a.type = "forme"; a.data = {}; if (P.el[B].nom === "Boîte") P.el[B].nom = TYPES.forme; pris.push(B); }
@@ -297,22 +312,15 @@ function ajusteBoite() {              // « Ajuster au contenu » : la boîte pr
   rattrape(B, g, [(r.l + r.r) / 2 + M[0] * x + M[2] * y - win.scrollX, (r.t + r.b) / 2 + M[1] * x + M[3] * y - win.scrollY]); rendu();
   ss.forEach((s, i) => remet(s, p[i])); accroches([B].concat(ss)); rendu(); valide(); peint();
 }
-function pileBoite(B) {               // sur téléphone : ses objets les uns sous les autres, dans l'ordre où ils se lisent sur ordinateur, et la boîte à leur hauteur. Rend leur nombre
-  const b = trouve(B), W = b.clientWidth, mg = Math.round(Math.min(20, W * 0.07)), l = enfantsBoite(B).filter(a => !DECOR_BOITE.test(a.type)).map(a => ({ a, k: cleAjout(a), px: 0, py: 0 })).filter(x => trouve(x.k) && P.el[x.k] && !(P.el[x.k].m || {}).hide);
-  if (!l.length || !W) return 0;
-  const R = boitesOrdi(b, l), rang = R ? ordreLecture(R).map(i => l[i]) : l;
-  rang.forEach(x => {
-    const g = P.el[x.k].m = P.el[x.k].m || {}, w0 = trouve(x.k).offsetWidth, w = Math.min(w0, W - 2 * mg);
-    if (w < w0) { if (g.h != null) g.h = Math.round(g.h * w / w0); g.w = w; }
-    ["wl", "accy", "accf"].forEach(k => delete g[k]); g.acc = "c"; g.x = -Math.round(w / 2);
-  });
-  rendu(); rang.forEach(x => { if (x.a.type === "boite") pileBoite(x.k); }); rendu();
-  let y = mg; rang.forEach(x => { P.el[x.k].m.y = y; y += Math.round(trouve(x.k).offsetHeight) + 14; });
-  const gb = P.el[B].m = P.el[B].m || {}; gb.h = y - 14 + mg + b.offsetHeight - b.clientHeight; ["hp", "hl", "minh"].forEach(k => delete gb[k]);
-  rendu(); return rang.length;
+function pileBoite(B) {               // sur téléphone : ses objets les uns sous les autres, dans l'ordre où ils se lisent sur ordinateur (un groupe d'un bloc), et la boîte à leur hauteur. Rend si elle en a
+  const b = trouve(B), W = b.clientWidth, mg = Math.round(Math.min(20, W * 0.07)), l = enfantsBoite(B).filter(a => a.type !== "separateur").map(a => ({ a, k: cleAjout(a), px: 0, py: 0 })).filter(x => trouve(x.k) && P.el[x.k] && !(P.el[x.k].m || {}).hide);
+  if (!l.length || !W) return false;
+  const R = boitesOrdi(b, l, placeEnBoite), o = Groupes.empile(l.map((x, i) => ({ s: x.k, b: R[i] })), { W: W - 2 * mg, large: W, y: mg, trou: 14, mesure: placeEnBoite, boite: pileBoite }); if (!o) return false;
+  const gb = P.el[B].m = P.el[B].m || {}; gb.h = o.bas + mg + b.offsetHeight - b.clientHeight; ["hp", "hl", "minh"].forEach(k => delete gb[k]);
+  rendu(); return true;
 }
 function empileBoite() {
-  const B = sel, n = pileBoite(B); if (!n) { dit("Rien à empiler dans cette boîte (les formes et les lignes restent où elles sont)"); return; }
+  const B = sel; if (!pileBoite(B)) { dit("Rien à empiler dans cette boîte (les formes et les lignes restent où elles sont)"); return; }
   accroches([B]); rendu(); valide(); peint(); dit("Objets empilés pour le téléphone, et la boîte à leur hauteur");
 }
 
@@ -321,7 +329,7 @@ const ficheContenu = s => contenuDe(s).map(a => ({ a: copie(a), it: copie(P.el[c
 function poseContenu(l, noms) {       // repose des ajouts copiés dont les hôtes ont changé de nom (noms : ancien repère → nouveau) ; les boîtes viennent avant ce qu'elles contiennent. Rend les nouveaux repères
   return l.map(f => {
     const id = nouvelId(), a = Object.assign(copie(f.a), { id }), s = cleAjout(a), it = copie(f.it), v = k => noms[k] || k;
-    noms[cleAjout(f.a)] = s; a.dans = v(a.dans); delete a.partout; delete it.partout; delete it.grp;
+    noms[cleAjout(f.a)] = s; a.dans = v(a.dans); delete a.partout; delete it.partout; Groupes.suis(it);
     chaqueGeo(it, g => { if (g.ancre) g.ancre = v(g.ancre); });
     P.aj.push(a); P.el[s] = it; return s;
   });
