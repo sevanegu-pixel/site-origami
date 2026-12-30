@@ -1,0 +1,41 @@
+{
+ "id": "musique",
+ "ordre": 5,
+ "special": false,
+ "nom": "Onde",
+ "idee": "Nocturne et doux : un fond qui a du grain, le dernier disque en grand, des extraits à écouter, les concerts à venir.",
+ "pour": "Musicien, groupe, label",
+ "couleurs": [
+  "#0c1022",
+  "#eef1ff",
+  "#7cf2d4",
+  "#1d2550",
+  "#ffb86b"
+ ],
+ "polices": [
+  "Unbounded",
+  "Manrope"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Le nouveau disque en grand sur un fond qui ondule, un extrait à écouter, les prochaines dates."
+  },
+  {
+   "f": "musique.html",
+   "nom": "Musique",
+   "idee": "La discographie en cartes, un clip à regarder, les plateformes d'écoute."
+  },
+  {
+   "f": "concerts.html",
+   "nom": "Concerts",
+   "idee": "Les dates à venir en accordéon par mois, un compte à rebours et l'espace programmateurs."
+  },
+  {
+   "f": "contact.html",
+   "nom": "Contact",
+   "idee": "Booking, presse ou simple mot : un formulaire qui oriente, et les réseaux."
+  }
+ ]
+}

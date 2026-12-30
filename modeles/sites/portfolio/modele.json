@@ -1,0 +1,41 @@
+{
+ "id": "portfolio",
+ "ordre": 0,
+ "special": false,
+ "nom": "Galerie blanche",
+ "idee": "Un portfolio calme comme un mur blanc : de grandes images, des titres en italique, beaucoup d'air. Les œuvres passent avant tout le reste.",
+ "pour": "Artiste, photographe, illustration",
+ "couleurs": [
+  "#f4f1ea",
+  "#1a1a1a",
+  "#c4532d",
+  "#2f3e46",
+  "#e7e1d4"
+ ],
+ "polices": [
+  "Cormorant Garamond",
+  "Inter"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Une grande œuvre, une sélection en quinconce, une citation, l'atelier."
+  },
+  {
+   "f": "travaux.html",
+   "nom": "Travaux",
+   "idee": "Toutes les œuvres en grille, qui s'agrandissent au clic, puis la liste des expositions."
+  },
+  {
+   "f": "a-propos.html",
+   "nom": "À propos",
+   "idee": "Une présentation à la première personne, le parcours en trois blocs, deux mots de la presse."
+  },
+  {
+   "f": "contact.html",
+   "nom": "Contact",
+   "idee": "Un formulaire avec le motif du message, l'adresse de l'atelier et les réseaux."
+  }
+ ]
+}
