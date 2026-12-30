@@ -17,7 +17,7 @@ html{scroll-behavior:smooth;overflow-x:clip}
 body{margin:0;background:var(--night);color:var(--ink);font:300 18px/1.65 var(--body);overflow-x:clip}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(60vmax 40vmax at 15% 0%,rgba(151,129,255,.10),transparent 70%),
-             radial-gradient(60vmax 50vmax at 90% 100%,rgba(58,31,138,.28),transparent 70%),var(--night)}
+             radial-gradient(60vmax 50vmax at 90% 100%,rgba(58,31,138,.28),transparent 70%)}
 img{max-width:100%;display:block}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:6px}
@@ -54,6 +54,7 @@ body.seeing .w:not(.lit){opacity:.3}
 /* ---------- en-tête */
 .top{position:sticky;top:0;z-index:40;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px var(--gut);
   background:linear-gradient(rgba(7,6,12,.92),rgba(7,6,12,.7) 55%,rgba(7,6,12,0))}
+@supports (color:color-mix(in srgb,red,blue)){.top{background:linear-gradient(color-mix(in srgb,var(--mep-fo,#07060c) 92%,transparent),color-mix(in srgb,var(--mep-fo,#07060c) 70%,transparent) 55%,transparent)}}
 .top .logo{grid-column:2;width:clamp(122px,14vw,172px);color:#fff;text-decoration:none}
 .logo svg{display:block;width:100%;height:auto;overflow:visible}
 .logo svg path{transform-box:fill-box;transform-origin:center}
@@ -63,7 +64,7 @@ body.seeing .w:not(.lit){opacity:.3}
 
 /* ---------- menu plein écran : une onde qui s'étend depuis le bouton */
 .menu{position:fixed;inset:0;z-index:60;display:none;overflow-y:auto;color:#fff;
-  background:radial-gradient(90vmax 70vmax at 50% 45%,#1b0f4a,var(--night) 72%)}
+  background:radial-gradient(90vmax 70vmax at 50% 45%,#1b0f4a,var(--mep-fo,var(--night)) 72%)}
 .menu.open,.menu.closing{display:block}
 .menu.open{animation:onde .75s cubic-bezier(.6,.05,.3,1) both}
 .menu.closing{animation:onde .45s cubic-bezier(.6,.05,.3,1) reverse both}
@@ -88,7 +89,7 @@ body.seeing .w:not(.lit){opacity:.3}
 body.menu-on{overflow:hidden}
 
 /* ---------- ouverture : les lettres flottantes se rassemblent en ondulant */
-.loader{position:fixed;inset:0;z-index:80;background:var(--night);display:grid;place-items:center;overflow:hidden;transition:opacity .5s .05s}
+.loader{position:fixed;inset:0;z-index:80;background:var(--mep-fo,var(--night));display:grid;place-items:center;overflow:hidden;transition:opacity .5s .05s}
 .loader.done{opacity:0;pointer-events:none}
 .seen .loader{display:none}
 .loader .lg{width:min(560px,82vw);filter:url(#ouv);color:#fff}
@@ -130,7 +131,7 @@ html:not(.seen) .shake .l{--wait:1.7s}
 
 /* dates : bord tracé à la main, hachures au survol */
 .dates{list-style:none;margin:0 auto;padding:0;display:grid;gap:18px;max-width:640px}
-.d{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;padding:16px 20px;border:1px solid var(--line);border-radius:var(--hand);background:var(--night);z-index:0}
+.d{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;padding:16px 20px;border:1px solid var(--line);border-radius:var(--hand);background:var(--mep-fp,var(--night));z-index:0}
 .d:nth-child(odd){transform:rotate(-1deg)}.d:nth-child(even){transform:rotate(.9deg) translateX(8px)}
 .d::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:var(--hand);opacity:0;transition:transform .3s,opacity .3s;
   background:repeating-linear-gradient(-45deg,var(--lav) 0 1px,transparent 1px 6px)}
@@ -244,7 +245,7 @@ details.past summary{cursor:pointer;font:400 13px var(--mono);color:var(--lav);d
 .coords h2:first-child{margin-top:0}
 .contact .sel{user-select:all}
 .copy{background:transparent;color:#fff;border:1px solid var(--line);border-radius:var(--hand);font:400 12.5px var(--mono);padding:4px 10px;cursor:pointer;transform:rotate(-2deg)}
-.form{display:grid;gap:18px;border:1px solid var(--line);border-radius:var(--hand);padding:30px clamp(18px,4vw,34px);transform:rotate(-.8deg);background:var(--night);text-align:left}
+.form{display:grid;gap:18px;border:1px solid var(--line);border-radius:var(--hand);padding:30px clamp(18px,4vw,34px);transform:rotate(-.8deg);background:var(--mep-fp,var(--night));text-align:left}
 .form>*{transform:rotate(.8deg)}
 .form label{display:block;font:400 12.5px var(--mono);color:var(--soft);margin-bottom:6px}
 .form input,.form select,.form textarea{width:100%}

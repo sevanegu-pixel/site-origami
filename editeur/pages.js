@@ -113,7 +113,8 @@ function menuSorti() {                // ce que les pages fabriquées doivent sa
   return m;
 }
 function sortie(k, e) {               // ce qu'une entrée donne aux pages fabriquées : ses réglages traduits et, pour l'entrée du site, le plan des menus
-  const out = compile(e.el || {}, e.aj || [], e.ord, e.sec, e.cop);
+  const out = porteeUnique(k) ? compile(e.el || {}, e.aj || [], e.ord, e.sec, e.cop) : sortieCommune(k, e);      // l'entrée commune laisse à part ce qu'une page peut avoir à elle (portee.js)
+  if (porteeUnique(k) && (e.el || {}).body) out.propres = porteeRubs(e.el.body);      // les rubriques de « Toute la page » que cette page ne suit pas
   if (k === clePartout()) { const m = menuSorti(); if (m) out.menu = m; }
   else if (e.out && e.out.menu && k.slice(-2) === "/*") out.menu = e.out.menu;      // l'entrée du site d'une autre version que celle ouverte : son plan ne se recalcule pas d'ici
   return out;
@@ -224,7 +225,7 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   fermeMenuPages();
   if (!x || meme) return;
   const f = x.f, sous = j != null, liste = sous ? plan[i].sous : plan, rang = sous ? j : i, l = [];
-  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
+  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["fond", "Fond de cette page…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
   l.push(null);
   if (sous) l.push(["remonter", "Remonter au premier niveau"]);
   else if (i > 0 && !(x.sous && x.sous.length) && f !== "index.html") l.push(["sous", `En faire une sous-page de « ${nomEntree(plan[i - 1])} »`]);
@@ -236,8 +237,12 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   m.className = "pgs-menu"; m.dataset.i = L.dataset.i; m.dataset.j = L.dataset.j;
   m.innerHTML = l.map(o => o ? `<button data-a="${o[0]}">${esc(o[1])}</button>` : "<hr>").join("");
   R.appendChild(m);
-  const rb = b.getBoundingClientRect(), rr = R.getBoundingClientRect(), dessous = rb.bottom - rr.top + R.scrollTop + 2;
-  m.style.top = Math.max(R.scrollTop + 2, rb.bottom + m.offsetHeight > rr.bottom - 4 ? rb.top - rr.top + R.scrollTop - m.offsetHeight - 2 : dessous) + "px";
+  const rb = b.getBoundingClientRect(), rr = R.getBoundingClientRect(), h = m.offsetHeight + 4, haut = rb.top - rr.top, y = t => { m.style.top = R.scrollTop + t + "px"; };
+  if (rr.bottom - rb.bottom > h) y(rb.bottom - rr.top + 2); else if (haut > h) y(haut - h + 2);
+  else {                              // ni dessous ni dessus : à côté des boutons de sa ligne, jamais sur eux
+    m.style.right = rr.right - (L.querySelector("[data-a]:not(.pgs-nom)") || b).getBoundingClientRect().left + 6 + "px"; m.style.maxWidth = "240px";
+    y(Math.max(2, Math.min(haut, rr.height - m.offsetHeight - 6)));
+  }
 }
 function agitPage(a, i, j) {          // une action sur la ligne (i, j) du plan
   const plan = planSite(), x = entreePlan(plan, i, j); if (!x) return;
@@ -245,6 +250,7 @@ function agitPage(a, i, j) {          // une action sur la ligne (i, j) du plan
   if (a === "ouvrir") { if (f && f !== page) ouvrePage(f); }
   else if (a === "renommer") renommeLigne(racinePages.querySelector(`.pgs-liste .pgs-l[data-i="${i}"][data-j="${sous ? j : ""}"]`));
   else if (a === "regler") fenetreReglages(f);
+  else if (a === "fond") porteeRegleFond(f);
   else if (a === "copier") fenetreNouvelle(f);
   else if (a === "modifier") fenetreLien(i, j);
   else if (a === "oeil") { if (x.hors) delete x.hors; else x.hors = 1; change(); }

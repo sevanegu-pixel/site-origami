@@ -18,7 +18,7 @@ const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
 let version, page, appareil = "d", mode = "edit", zoom = 1, zoomVoulu = 0;
-let P = { el: {}, aj: [], sec: [], cop: [], ord: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; sec : sections ajoutées ; cop : copies d'éléments du site (copies.js) ; ord : ordre changé des sections
+let P = { el: {}, aj: [], sec: [], cop: [], ord: {}, com: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; sec : sections ajoutées ; cop : copies d'éléments du site (copies.js) ; ord : ordre changé des sections ; com : les réglages communs que cette page cache avec les siens (portee.js)
 let sel = null, sels = [];           // la sélection : sel = l'objet principal, sels = tous les objets choisis
 let cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
 let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0, motTenu = "";
@@ -40,9 +40,7 @@ const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("o
 const cle = () => `${version}/${page}`, clePartout = () => `${version}/*`;
 function ouvre() {
   const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {};
-  P = { el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) };
-  for (const s in b.el || {}) P.el[s] = Object.assign(copie(b.el[s]), { partout: true });
-  for (const s in a.el || {}) P.el[s] = copie(a.el[s]);
+  P = Object.assign({ el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) }, porteeOuvre(a.el || {}, b.el || {}));      // les réglages de cette page et ceux de toutes les pages (portee.js)
   (b.aj || []).forEach(x => P.aj.push(Object.assign(copie(x), { partout: true })));
   (a.aj || []).forEach(x => P.aj.push(copie(x)));
   (b.sec || []).forEach(x => P.sec.push(Object.assign(copie(x), { partout: true })));
@@ -62,11 +60,12 @@ function range() {                    // de la page ouverte vers le fichier (et 
   if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
-    const it = P.el[s];
-    if (!estAjout(s) && !estSection(s) && vide(it)) continue;
-    const c = copie(it); delete c.partout;
+    const it = P.el[s], seule = !it.partout && (P.com || {})[s];      // seule : cette page a son propre réglage là où il y en a un commun
+    if (s === "body" || (!estAjout(s) && !estSection(s) && vide(it) && !seule && !it.px)) continue;
+    const c = copie(it); delete c.partout; delete c.px; if ((seule || it.px) && vide(it)) c.px = 1;
     (it.partout ? tous : moi).el[s] = c;
   }
+  porteeRange(moi, tous);             // « Toute la page », rubrique par rubrique, et les réglages communs que cette page cache (portee.js)
   P.aj.forEach(a => { const c = copie(a); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
   (P.sec || []).forEach(x => { const c = copie(x), v = x.partout ? tous : moi; delete c.partout; (v.sec = v.sec || []).push(c); });
   (P.cop || []).forEach(x => { const c = copie(x), v = x.partout ? tous : moi; delete c.partout; (v.cop = v.cop || []).push(c); });
@@ -97,7 +96,7 @@ function amene(e, bloc) {             // amène un élément de la page sous les
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
-  marqueSeps(); mesureFonds();
+  marqueSeps(); mesureFonds(); porteeZones();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
@@ -136,13 +135,14 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
+  if (porteeRend()) rendu();          // un réglage propre à cette page retiré d'un coup : le réglage commun revient (portee.js)
   if (Dessins.menage()) rendu();      // les pièces d'un dessin du site ne restent notées que si un réglage s'en sert (dessins.js)
   noteNatures(); oublieTablettes();   // ce que l'automatique des tablettes doit savoir (tablette.js)
   const j = JSON.stringify(P);
   if (j === dernier) return;
   oublieOrigines();                   // les valeurs de départ se relisent : un réglage posé sur une zone change ce que reçoivent ses textes (origine.js)
   pile.push(dernier); if (pile.length > 80) { pile.shift(); pileJ.forEach(x => { x.n = Math.max(0, x.n - 1); }); }      // les gestes sur les repères gardent leur tour parmi ceux de la page
-  avenir = []; avenirJ = []; dernier = j; range();
+  avenir = []; avenirJ = []; dernier = j; range(); porteeAJour();
 }
 function recule(de, vers) {
   if (rec) { finRec(false); return; }      // annuler pendant un recadrage : c'est lui qu'on abandonne
@@ -227,7 +227,7 @@ function carteMenu() {
 function renommeCles(o, c) {          // dans une page ouverte (P) ou une entrée du fichier : les repères connus de la carte prennent leur nouveau nom. Rend leur nombre
   let n = 0;
   const neuf = s => (s && Object.prototype.hasOwnProperty.call(c, s) ? (n++, c[s]) : s);
-  if (o.el) { const el = {}; for (const s in o.el) el[Object.prototype.hasOwnProperty.call(c, s) && !(c[s] in o.el) ? (n++, c[s]) : s] = o.el[s]; o.el = el; }      // un réglage déjà noté sous le nouveau nom garde la place
+  ["el", "com"].forEach(z => { if (!o[z]) return; const el = {}; for (const s in o[z]) el[Object.prototype.hasOwnProperty.call(c, s) && !(c[s] in o[z]) ? (n++, c[s]) : s] = o[z][s]; o[z] = el; });      // un réglage déjà noté sous le nouveau nom garde la place
   for (const s in o.el || {}) chaqueGeo(o.el[s], g => { if (g.ancre) g.ancre = neuf(g.ancre); });
   (o.aj || []).forEach(a => { if (a.dans) a.dans = neuf(a.dans); });
   if (o.ord) { const ord = {}; for (const s in o.ord) ord[neuf(s)] = o.ord[s]; o.ord = ord; }
@@ -349,7 +349,7 @@ function itemDe(s, creer) {
   if (!P.el[s] && creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
-    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (la case « Valable sur toutes les pages » le défait)
+    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
@@ -1041,6 +1041,7 @@ function brancheCadre() {
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
+  porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
   win.addEventListener("load", () => setTimeout(anciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
   if (doc.readyState === "complete") setTimeout(anciens, 300);
@@ -1406,6 +1407,7 @@ function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire d
   const reps = new Map(), note = s => { if (s && !reps.has(s)) { const x = trouve(s); if (x) reps.set(s, x); } };      // partout : le changement vaut pour toutes les pages (une copie dans le pied de page), les réglages communs changent donc de nom aussi
   const VERS = ["svpar", "svx"], change = (o, k, f) => { if (o && o[k]) o[k] = f(o[k]); };
   Object.keys(P.el).forEach(s => { const it = P.el[s]; if (partout || !it.partout) note(s); chaqueGeo(it, g => note(g.ancre)); VERS.forEach(k => note(it[k])); });
+  if (partout) Object.keys(P.com || {}).forEach(note);
   P.aj.forEach(a => note(a.dans)); P.sec.forEach(x => { if (partout || !x.partout) note(x.dans); }); Object.keys(P.ord).forEach(note); sels.forEach(note);
   const copies = presse && presse.cle === cle() ? (presse.fiches || []).filter(f => f.a) : [];          // ce qui est copié garde aussi sa section
   const sites = presse && presse.cle === cle() ? (presse.fiches || []).filter(f => f.site) : []; sites.forEach(f => note(f.s));      // et ce qui vient du site, l'endroit d'où il vient (copies.js)
@@ -1414,6 +1416,7 @@ function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire d
   const neuf = s => reps.has(s) && reps.get(s).isConnected ? selecteur(reps.get(s)) : s, el = {}, ord = {};
   for (const s in P.el) el[neuf(s)] = P.el[s];
   P.el = el;
+  if (partout) { const com = {}; for (const s in P.com || {}) com[neuf(s)] = P.com[s]; P.com = com; }      // les réglages communs que cette page cache (portee.js)
   for (const s in P.el) { chaqueGeo(P.el[s], g => change(g, "ancre", neuf)); VERS.forEach(k => change(P.el[s], k, neuf)); }
   P.aj.forEach(a => { a.dans = neuf(a.dans); }); P.sec.forEach(x => { if (partout || !x.partout) change(x, "dans", neuf); });
   copies.forEach(f => { f.a.dans = neuf(f.a.dans); chaqueGeo(f.it, g => change(g, "ancre", neuf)); }); sites.forEach(f => change(f, "s", neuf));
@@ -1485,7 +1488,7 @@ function menuObjet(x, y, dessous) {
       L.push(...atelierOuvre.menu());
       if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
       else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });
-      else if (!a) L.push({ l: "Choisir la zone qui le contient", k: Groupes.dessus() ? "" : "Échap", f: () => choisit(e.parentElement, false, true) }, { l: "Remettre d'origine", f: () => { delete P.el[sel]; rendu(); valide(); peint(); } });
+      else if (!a) L.push({ l: "Choisir la zone qui le contient", k: Groupes.dessus() ? "" : "Échap", f: () => choisit(e.parentElement, false, true) }, { l: "Remettre d'origine", f: () => { porteeOublie(sel); rendu(); valide(); peint(); } });
     }
   } else L.push({ l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) });
   const fr = frame.getBoundingClientRect();
