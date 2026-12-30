@@ -121,7 +121,7 @@ final class Correcteur {
         guard let tous = try JSONSerialization.jsonObject(with: reponse) as? [[String: Any]],
               let premier = tous.first(where: { (($0["binary"] as? [String: Any])?["package"] as? [String: Any])?["link"] != nil }),
               let binaire = premier["binary"] as? [String: Any], let paquet = binaire["package"] as? [String: Any],
-              let lien = (paquet["link"] as? String).flatMap { URL(string: $0) } else { throw Souci("Adoptium ne propose pas de Java pour ce Mac") }
+              let lien = (paquet["link"] as? String).flatMap({ URL(string: $0) }) else { throw Souci("Adoptium ne propose pas de Java pour ce Mac") }
         let tailleJava = (paquet["size"] as? NSNumber)?.int64Value ?? 50_000_000
         verrou.lock(); if var a = avance { a["total"] = ((a["total"] as? Int64) ?? 0) - 50_000_000 + tailleJava; avance = a }; verrou.unlock()
         let archive = neuf.appendingPathComponent("java.tar.gz")
@@ -144,7 +144,7 @@ final class Correcteur {
         var poids: Int64 = 0
         for p in paquets {
             guard let nom = p["f"] as? String, !nom.isEmpty, !nom.contains("/"), !nom.hasPrefix("."),
-                  let a = (p["u"] as? String).flatMap { URL(string: $0) }, a.scheme == "https", a.host == "repo1.maven.org",
+                  let a = (p["u"] as? String).flatMap({ URL(string: $0) }), a.scheme == "https", a.host == "repo1.maven.org",
                   let s = p["s"] as? String, s.count == 64 else { throw Souci("liste du correcteur illisible") }
             try recoit(a, vers: neuf.appendingPathComponent("lib/" + nom), empreinte: s)
             poids += (p["t"] as? NSNumber)?.int64Value ?? 0
