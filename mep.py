@@ -167,9 +167,9 @@ INVISIBLE = '<meta name="robots" content="noindex, nofollow">'
 
 def formulaires(mail, envoi=""):
     """Le script des formulaires du gabarit (contact, infolettre). Le site n'a pas de serveur (GitHub Pages) : avec « envoi » (l'adresse du
-    script Google des formulaires ; son code : dossier du projet site-origami/formulaires/), le message y part et arrive par mail à « mail » (ou à l'adresse donnée au formulaire,
-    data-mep-dest) ; sans, le formulaire ouvre la messagerie du visiteur avec le message déjà écrit. Les formulaires faits dans l'éditeur lisent
-    aussi data-mail et data-envoi (vivant.js)."""
+    script Google des formulaires, que fait installer « Réglages du site », Contact ; editeur/envoi-formulaires.js), le message y part et arrive
+    par mail à « mail » (ou à l'adresse donnée au formulaire, data-mep-dest) ; sans, le formulaire ouvre la messagerie du visiteur avec le message
+    déjà écrit. Les formulaires faits dans l'éditeur lisent aussi data-mail et data-envoi (vivant.js)."""
     return """<script data-formulaires data-mail="%s"%s>
 (function(){var S=document.currentScript;
 document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute("data-netlify"))return;
@@ -183,7 +183,7 @@ document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute
  if(b)b.disabled=true;dit("Envoi en cours…");
  fetch(u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({formulaire:n,objet:o,a:a,page:location.href,champs:c})})
  .then(function(r){return r.json()}).then(function(r){if(!r.ok)throw 0;f.reset();dit(f.getAttribute("data-mep-merci")||(n==="newsletter"?"Merci, votre inscription est bien arrivée.":"Merci, votre message est bien parti."))})
- .catch(function(){dit("Le message n'a pas pu partir. Merci de réessayer, ou d'écrire à "+a+".")})
+ .catch(function(){dit("Le message n'a pas pu partir. Merci de réessayer"+(a?", ou d'écrire à "+a:" un peu plus tard")+".")})
  .then(function(){if(b)b.disabled=false});
 },true)})();
 </script>""" % (E(mail), ' data-envoi="%s"' % E(envoi) if envoi else "")
@@ -232,8 +232,8 @@ def a_la_racine(s, f, r, base="/"):
     for d in MEDIAS + ("polices",):
         s = s.replace(f"../{d}/", f"{d}/")
     if f.endswith(".html"):
-        if r.get("mail"):
-            s = s.replace("</body>", formulaires(r["mail"], r.get("envoi", "")) + "</body>", 1)
+        if r.get("mail") or r.get("envoi"):
+            s = s.replace("</body>", formulaires(r.get("mail") or "", r.get("envoi", "")) + "</body>", 1)
         if r.get("provisoire") and f != "404.html":
             s = re.sub(r'<link rel="canonical"[^>]*>\n?', "", s.replace("<head>", "<head>" + INVISIBLE, 1))
             s = s.replace(r["adresse"], r["provisoire"])
@@ -247,7 +247,7 @@ def a_la_racine(s, f, r, base="/"):
 
 # ---------- les réglages du site (fenêtre « Réglages du site » de l'éditeur) ----------
 COURRIEL = r"[^\s@\"'<>&\\]+@[^\s@\"'<>&\\]+\.[^\s@\"'<>&\\]{2,}"
-ENVOI = r"https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,}/exec"      # le script Google des formulaires (son code : dossier du projet site-origami/formulaires/)
+ENVOI = r"https://script\.google\.com/(a/macros/[A-Za-z0-9.-]+/|macros/)s/[A-Za-z0-9_-]{20,}/exec"      # le script Google des formulaires (son code et son guide : editeur/envoi-formulaires.js)
 ANCIENNE = r"/[^\s\"<>\\]+"                                      # une ancienne adresse, comme le navigateur la dit : « /spectacles/le-bal »
 ICONE = r"\.\./fichiers/[A-Za-z0-9._-]+\.png"                      # fabriquée par l'éditeur (reglages-site.js) : « u » pour l'onglet, « t » pour l'écran d'accueil d'un téléphone
 FICHIER_SITE = r"(?:%s)/[A-Za-z0-9._-]+" % "|".join(MEDIAS)
@@ -375,6 +375,8 @@ def annexes(dossier, version, pages, r):
         adresses = "".join(f"<url><loc>{E(adresse_page(f, r))}</loc></url>" for f in montrees)
         rend["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
+    if r.get("envoi"):      # le script des formulaires y lit les adresses auxquelles il peut écrire (editeur/envoi-formulaires.js)
+        rend["formulaires.json"] = adresses_formulaires(pages, r)
     return {f: x for f, x in rend.items() if x}
 
 
