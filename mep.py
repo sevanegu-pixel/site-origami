@@ -505,7 +505,7 @@ def _meta(html, attr, nom, valeur):
 
 
 _VARS = r"\{(?:--mep-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
-THEME = re.compile(r":root%s(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème
+THEME = re.compile(r":root%s(?:@media \(min-width:761px\) and \(max-width:1100px\)\{:root%s\})?(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème (cssTheme, dans theme.js)
 
 
 def regle_page(html, fiches):
