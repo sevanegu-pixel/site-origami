@@ -2195,6 +2195,25 @@ range();
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
+// 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
+// en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
+{
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
+  const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
+  const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
+  try {
+    window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
+    verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
+    ids98.forEach(id => {
+      const m = MODELES[id], a = P.aj.length, n = pile.length;
+      try { poseModele(id, m.photos ? photosPourApercu(m.photos === "plusieurs" ? 5 : 1) : undefined); } catch (e) { rates98.push(id + " : " + e.message); }
+      if (!rates98.length && !(P.aj.length > a && pile.length === n + 1)) rates98.push(id + " : " + (P.aj.length - a) + " objet(s), " + (pile.length - n) + " pas");
+      choisit(null); while (pile.length > n) recule(pile, avenir);
+    });
+    verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
+  } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

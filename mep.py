@@ -1002,6 +1002,16 @@ def ecrit_sections(html, data):
     return html[:ou + len(debut)] + corps + html[fin:]
 
 
+SOCLE = re.compile(r"/\*mepw-socle\*/.*?/\*mepw-socle-fin\*/", re.S)
+
+
+def socle_une_fois(parts):
+    """Le style des entrées de la page (le site, puis la page) : le socle des éléments tout faits (elements.js), que chaque entrée écrit,
+    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait."""
+    socle = next((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), "")
+    return socle + "".join(SOCLE.sub("", p) for p in parts)
+
+
 def pose(html, version, page, pages=None, commune=""):
     """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
     pages = charge() if pages is None else pages
@@ -1023,7 +1033,7 @@ def pose(html, version, page, pages=None, commune=""):
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
-    css = BASE_CSS + "".join(o.get("css", "") for o in outs)
+    css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = css.replace("mep-a .mepw{position:relative;display:block;", ":where(mep-a) .mepw{position:relative;display:block;")      # le socle des éléments écrit avant le 2026-12-30 : voir CSS_ELEMENTS.base (elements.js)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:

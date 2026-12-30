@@ -513,6 +513,10 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .ds-teintes button.vide{background:linear-gradient(135deg,#0000 46%,#ff5d73 47% 53%,#0000 54%)!important}
 .ds-piece{position:absolute;border:1px solid var(--lav);border-radius:2px;pointer-events:none;box-shadow:0 0 0 1px #0006}
 .ds-piece.vue{border-style:dashed;opacity:.8}
+/* les modèles de menus du catalogue (modeles-menus.js) : trois liens avec l'allure du modèle */
+#ajouter .cat button>.pmn{display:flex;flex:none;margin:auto 0;justify-content:flex-start;max-height:42px;align-items:center;max-width:76px;overflow:hidden;font:500 9px/1.2 system-ui,sans-serif;color:var(--txt);white-space:nowrap}
+#ajouter .pmn u{flex:none}#ajouter .pmn em{flex:none;margin-left:3px;font-style:normal;color:var(--lav);font-size:9px}
+#ajouter .pmn-b{display:flex;flex-direction:column;justify-content:center;gap:3px;width:22px;height:22px;padding:0 4px;box-sizing:border-box}#ajouter .pmn-b i{display:block;height:2px;background:currentColor;border-radius:1px}
 /* « Vaut pour » et la fenêtre « Fond des pages » (portee.js) */
 .portee{border-bottom:1px solid var(--trait);margin:0 0 10px;padding-bottom:6px}
 .portee .petit{margin:4px 0 6px}
