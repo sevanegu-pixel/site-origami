@@ -2022,7 +2022,8 @@ range();
     const a96 = doc.querySelectorAll("mep-a").length; NOUVEAUX["mod:essai-mac-duo"](); verifie(doc.querySelectorAll("mep-a").length === a96 + 3 && pile.length === n96 + 1, "le modèle posé : une boîte et ses deux objets, un seul pas");
     window.prompt = () => "Duo de l'essai"; window.confirm = () => true;
     const m96 = await MesModeles.garde(); verifie(!!m96 && MesModeles.liste().length === avant96 + 1, "la sélection est gardée dans « Mes modèles »");
-    const t96 = await window.ATELIER_DISQUE.texte("commun/modeles.json"); verifie(!!t96 && t96.includes(m96.id), "dans commun/modeles.json, pour tous les sites");
+    const D96 = window.ATELIER_DISQUE, t96 = D96 ? await D96.texte("commun/modeles.json") : localStorage.getItem("mep-mes-modeles");      // comme en ligne (ATELIER_ESSAI_WEB) : pas de disque, le navigateur les garde
+    verifie(!!t96 && t96.includes(m96.id), D96 ? "dans commun/modeles.json, pour tous les sites" : "gardé dans ce navigateur (comme en ligne)");
     NOUVEAUX["moi:" + m96.id](); await attends(() => doc.querySelectorAll("mep-a").length === a96 + 6, "le modèle gardé se repose", 8000);
     verifie(true, "le modèle gardé se repose");
     await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
