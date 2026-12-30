@@ -17,6 +17,8 @@ const cibleAncienne = v => { if (/^https?:/i.test(v)) return v; v = String(v).re
 const anciennesFabrique = () => Object.entries(fabriqueSite().anciennes || {}).map(([de, vers]) => ({ de, vers: cibleAncienne(vers) }));
 const anciennesSite = () => reglagesSite().anciennes || anciennesFabrique();
 const mailSite = () => reglagesSite().mail || fabriqueSite().mail || "";
+const ENVOI_SITE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/;      // le script Google qui fait arriver les formulaires par mail (mep.ENVOI)
+const envoiSite = () => reglagesSite().envoi || fabriqueSite().envoi || "";
 function regleSite(fn) {              // change les réglages du site ; rend faux si on ne peut pas y toucher
   if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour toucher aux réglages du site."); return false; }
   const s = copie(reglagesSite()), l = x => JSON.stringify(x || []);
@@ -41,7 +43,7 @@ function poseMail() {                 // le gabarit écrit son adresse à lui da
   const neuf = mailSite(); let S = doc.querySelector("script[data-formulaires]");
   const vieux = [...new Set([fabriqueSite().mail, S && S.getAttribute("data-mail"), doc.__mepMail])].filter(a => a && a !== neuf);
   if (!S && neuf) { S = doc.createElement("script"); S.type = "text/plain"; S.setAttribute("data-formulaires", ""); doc.head.appendChild(S); }      // un formulaire sans adresse à lui la lit ici (vivant.js)
-  if (S) S.setAttribute("data-mail", neuf);
+  if (S) { S.setAttribute("data-mail", neuf); if (envoiSite()) S.setAttribute("data-envoi", envoiSite()); else S.removeAttribute("data-envoi"); }
   doc.__mepMail = neuf;
   if (!neuf || !vieux.length) return;
   const re = vieux.map(motifMail), la = t => vieux.some(a => t.includes(a)), f = t => la(t) ? re.reduce((x, m) => x.replace(m, (tout, avant) => avant + neuf), t) : t;
@@ -289,7 +291,9 @@ const ReglagesSite = (() => {
       return `<h3>Contact</h3>
         ${rang("Adresse e-mail", texte("mail", s.mail, F.mail || "contact@mon-site.ch", ' inputmode="email" autocomplete="off" spellcheck="false"'))}
         ${mot("Elle reçoit les messages des formulaires du site. Quand elle change, elle remplace l'ancienne partout où elle est écrite : textes, liens, boutons, sur toutes les pages.")}
-        ${s.mail && F.mail ? `<div class="fil"><button data-a="mail-gabarit">Revenir à ${esc(F.mail)}</button></div>` : ""}`;
+        ${s.mail && F.mail ? `<div class="fil"><button data-a="mail-gabarit">Revenir à ${esc(F.mail)}</button></div>` : ""}
+        ${rang("Envoi direct", texte("envoi", s.envoi, F.envoi || "https://script.google.com/macros/s/…/exec", ' autocomplete="off" spellcheck="false"'))}
+        ${mot(envoiSite() ? "Les formulaires envoient leur message tout seuls : il arrive par mail, à l'adresse ci-dessus ou à celle donnée au formulaire, et le visiteur voit « Merci, votre message est bien parti »." : "L'adresse du script Google des formulaires. Sans elle, un formulaire ouvre la messagerie du visiteur avec le message déjà écrit, et rien ne part s'il n'en a pas.")}`;
     },
     anciennes() {
       const l = pagesSite(), F = anciennesFabrique(), noms = new Set(l.map(x => x[0]));
@@ -418,6 +422,7 @@ const ReglagesSite = (() => {
     else if (c === "accueil.titre") regleAccueil("titre", net);
     else if (c === "langue") S(c, v);
     else if (c === "adresse") return forme(c, net && (/^https?:\/\//i.test(net) ? net : "https://" + net).replace(/\/+$/, ""), ADRESSE, "Une adresse de site commence par https:// et n'a ni espace ni accent.");
+    else if (c === "envoi") { const r_ = forme(c, net, ENVOI_SITE, "Ce n'est pas l'adresse d'un script Google (https://script.google.com/macros/s/…/exec)."); if (fini) poseMail(); return r_; }
     else if (c === "verif") return forme(c, (/content\s*=\s*["']?([\w-]+)/i.exec(net) || [0, net.replace(/^google-site-verification\s*[=:]\s*/i, "")])[1], VERIF, "Ce n'est pas un code de vérification de Google.");
     else if (c === "mail") { if (!fini) return; souci.mail = !net || COURRIEL.test(net) ? "" : "Ce n'est pas une adresse e-mail."; if (!souci.mail) changeMail(net); return tantot(); }
     else if (c === "icone.l" || c === "icone.gras") { essaie(i => { i[c.slice(6)] = v; }); garde(); }

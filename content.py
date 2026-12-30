@@ -9,6 +9,8 @@ SITE = {
     "url": "https://www.compagnieorigami.com",
     "description": "Compagnie de cirque contemporain basée à Genève. Spectacles en rue et en salle, pour tous les publics, depuis 2018.",
     "email": "compagnieorigami@gmail.com",
+    # l'adresse du script Google qui fait arriver les formulaires du site par mail (son code et sa mise en place : dossier du projet site-origami/formulaires/) ; vide : ils ouvrent la messagerie du visiteur
+    "envoi": "",
     "phone": "+41 77 945 00 98",
     "phone_name": "Sévane Gurunlian",
     "address": ["Association Origami", "c/o Stéphane Leidner", "9, route de Sous-Moulin", "1225 Chêne-Bourg", "Genève, Suisse"],
