@@ -1922,6 +1922,25 @@ range();
   verifie(JSON.stringify(P) === P82, "groupes : tout annulé, la page est comme avant");
 }
 
+// 83. sur tablette, à part : les colonnes d'une galerie et d'un texte, le bouton ☰, la taille d'un style du thème ; vides, ils suivent l'ordinateur
+{
+  choisit(null); range(); const P83 = JSON.stringify(P), n83 = pile.length, dort83 = ms => new Promise(f => setTimeout(f, ms)), vue83 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort83(350); };
+  const cols83 = s => { const c = win.getComputedStyle(trouve(s).querySelector(".mepw-piste")); return c.gridTemplateColumns.split(" ").length; }, vu83 = (s, q) => { const e = trouve(s).querySelector(q); return !!e && e.getClientRects().length > 0; }, case83 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`), dit83 = () => (document.querySelector(".tab-etat") || {}).textContent || "";
+  const partout83 = async f => { const r = []; for (const v of ["d", "t", "m"]) { await vue83(v); r.push(f()); } return r.join(" / "); };
+  try {
+    const imgs83 = [...doc.images].map(i => i.getAttribute("src")).filter(x => x && !/^data:/.test(x)).slice(0, 4); ajouteSection(); const S83 = sel; P.el[S83].d.h = 1200; rendu(); trouve(S83).scrollIntoView({ behavior: "instant" });
+    ajoute("galerie", { items: imgs83.map(src => ({ src })), mode: "grille", cols: 4, colsm: 1, gap: 8, ratio: "1/1" }, 640, 300); const G83 = sel; peint();
+    verifie(case83("a.colst").value === "" && case83("a.colst").placeholder === "4", "« Colonnes, tablette » : vide, elle montre celles de l'ordinateur"); pose("a.cols", "3"); verifie(case83("a.colst").placeholder === "3", "et les suit");
+    const avant83 = await partout83(() => cols83(G83)); choisit(trouve(G83)); peint(); pose("a.colst", "2"); const apres83 = await partout83(() => cols83(G83)); verifie(avant83 === "3 / 3 / 1" && apres83 === "3 / 2 / 1", "deux colonnes sur tablette seulement (" + avant83 + ", puis " + apres83 + ")");
+    await vue83("t"); choisit(trouve(G83)); peint(); const mot83 = dit83(); document.querySelector('[data-act="tabAuto"]').click(); await dort83(60); verifie(/sauf : colonnes/.test(mot83) && cols83(G83) === 3 && ajoutDe(G83).data.colst === undefined, "« Revenir à l'automatique » : de nouveau trois"); await vue83("d");
+    choisit(trouve(S83)); ajoute("menu", { items: ["Un", "Deux"].map(l => ({ l, href: "#" })), sens: "h", gap: 20, burger: "m" }, 300, 40); const M83 = sel, bur83 = () => (vu83(M83, ".mepw-burger") ? "☰" : "") + (vu83(M83, ".mepw-liens") ? "liens" : ""), m83 = await partout83(bur83); choisit(trouve(M83)); peint(); pose("a.burger", "t"); const t83 = await partout83(bur83);
+    verifie(m83 === "liens / liens / ☰" && t83 === "liens / ☰ / ☰", "le bouton ☰ remplace les liens sur téléphone, ou aussi sur tablette (" + m83 + ", puis " + t83 + ")"); await vue83("d");
+    choisit(trouve(S83)); ajoute("texte", { html: "Un texte assez long pour deux colonnes. ".repeat(12) }, 600, 0); const T83 = sel; peint(); pose("c.cols", "3"); pose("c.colst", "2"); pose("c.colsm", "1"); const x83 = await partout83(() => win.getComputedStyle(trouve(T83)).columnCount); verifie(x83 === "3 / 2 / 1", "un texte : trois, deux, une colonne (" + x83 + ")");
+    const th83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fst: 44, fsm: 30 }] }), ts83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fsm: 30 }] }); verifie(/@media \(min-width:761px\) and \(max-width:1100px\)\{:root\{--mep-t1-s:44px\}\}@media \(max-width:760px\)\{:root\{--mep-t1-s:30px\}\}$/.test(th83) && !/761px/.test(ts83), "thème : une taille à part sur tablette, seulement si on la donne");
+  } finally { choisit(null); await vue83("d"); while (pile.length > n83) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P83 && appareil === "d", "réglages de tablette : tout annulé, la page est comme avant");
+}
+
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
