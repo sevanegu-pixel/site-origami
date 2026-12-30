@@ -137,6 +137,7 @@ const ModelesSites = (() => {
   /* pose la page choisie à la clé k (une page neuve, ou la 404 ; garde sa fiche) */
   async function pose(k, m, p) {
     const { e, polices } = await entreePour(m, p), avant = store.pages[k] || {};
+    if (e.el.body && fondCommun()) { const b = porteePrend(e.el.body, q => q !== "fond"); if (porteePleines(b).length) e.el.body = b; else delete e.el.body; }      // un fond vaut déjà pour toutes les pages de ce site : la nouvelle le suit (portee.js)
     const la = Object.assign(e, { page: avant.page });
     if (!la.page) delete la.page;
     la.out = sortie(k, la); store.pages[k] = la; marque(k);

@@ -1009,7 +1009,16 @@ def pose(html, version, page, pages=None, commune=""):
     mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
     html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
-    outs = [p["out"] for p in entrees if p.get("out")]
+    commun, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}") or {}
+    outs = []
+    for p in entrees:
+        if not p.get("out"):
+            continue
+        outs.append(p["out"])
+        if p is commun:       # ce qui vaut pour toutes les pages, sauf ce que celle-ci a à elle : « Toute la page » rubrique par rubrique, et les éléments réglés à part (portee.js)
+            miennes = (moi.get("out") or {}).get("propres") or []
+            outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
+            outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script

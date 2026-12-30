@@ -1963,6 +1963,34 @@ range();
   } finally { choisit(null); while (pile.length > n78) recule(pile, avenir); choisit(null); win.scrollTo({ top: y78, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P78 && !doc.querySelector("mep-b"), "image de fond : tout annulé, la page est comme avant");
 }
+// 97. « Fond de toutes les pages » : un fond commun, une page qui a le sien, « Suivre le fond commun », la fenêtre « Fond des pages » (portee.js)
+{
+  choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
+  const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
+  const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
+  try {
+    couleur97("#aa0000"); verifie(fond97() === "rgb(170, 0, 0)" && !porteeSait("body", "fond").commun, "le fond d'une page : une couleur, pour elle seule (" + fond97() + ")");
+    clic97('[data-v="tous"]'); verifie(porteeSait("body", "fond").commun && /toutes les pages/.test(panneau.querySelector('.portee[data-de="fond"] p').textContent), "« Vaut pour : Toutes les pages » : il devient commun");
+    if (aZones()) verifie([...doc.querySelectorAll("body *")].some(e => win.getComputedStyle(e).backgroundColor === "rgb(170, 0, 0)"), "ce que le gabarit peint de la couleur de la page suit son fond");
+    await fenetrePages();
+    {
+      const L = racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre97}"]`); L.querySelector('[data-a="plus"]').click();
+      const m = racinePages.querySelector(".pgs-menu"), a = m.getBoundingClientRect(), couvre = [...L.querySelectorAll("button:not(.pgs-nom)")].filter(b => { const r = b.getBoundingClientRect(); return r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; });
+      verifie(a.height > 60 && !couvre.length, "fenêtre « Pages » : le menu « ⋯ » d'une page ne couvre pas les boutons de sa ligne (" + couvre.map(b => b.dataset.a) + ")"); m.querySelector('[data-a="fond"]').click();
+    }
+    await attends(() => page === autre97 && doc && doc.readyState === "complete" && sel === "body" && panneau.querySelector('.portee[data-de="fond"]'), "« Fond de cette page… » ouvre l'autre page, le réglage sous la main");
+    verifie(fond97() === "rgb(170, 0, 0)", "cette autre page a ce fond (" + fond97() + ")");
+    clic97('[data-v="ici"]'); couleur97("#0000aa"); verifie(fond97() === "rgb(0, 0, 170)" && porteeSait("body", "fond").cache, "« Cette page » : elle a le sien, le commun reste");
+    fenetreFonds(); verifie(/à elle/.test(ligne97(autre97).textContent) && /suit le fond commun/.test(ligne97(page97).textContent) && /sauf une page/.test(ligne97("").textContent), "la fenêtre « Fond des pages » dit laquelle a le sien (" + ligne97("").textContent.trim().slice(0, 80) + ")"); fermeDlg();
+    await va97(page97); verifie(fond97() === "rgb(170, 0, 0)", "la première page garde le fond commun"); await va97(autre97); verifie(fond97() === "rgb(0, 0, 170)", "l'autre garde le sien");
+    clic97('[data-act="porteeSuit"]'); verifie(fond97() === "rgb(170, 0, 0)", "« Suivre le fond commun » le lui rend"); recule(pile, avenir); verifie(fond97() === "rgb(0, 0, 170)", "⌘Z lui redonne le sien"); recule(avenir, pile);
+    fenetreFonds(); ligne97("").querySelector("[data-sans]").click(); fermeDlg(); await va97(page97);
+  } finally { if (dlg.hasAttribute("open")) fermeDlg(); if (page !== page97) await va97(page97); choisit(null); peint(); }
+  verifie(fond97() === origine97 && garde97() === avant97, "fond commun retiré : tout est comme avant (" + fond97() + ")");
+}
 // 90. ce que le site cache tant qu'on ne clique pas (sous-menu, visionneuse) s'ouvre pour être réglé, et les états « page en cours » et « après défilement » se règlent (etats.js)
 {
   choisit(null); const P90 = JSON.stringify(P), n90 = pile.length, vu90 = e => !!e && e.getClientRects().length > 0 && win.getComputedStyle(e).display !== "none";
@@ -2054,6 +2082,36 @@ range();
     }
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
+}
+// 96. Les modèles : un modèle inscrit par ajouteModeles arrive dans « Ajouter », son aperçu au survol se pose puis se défait sans rien laisser,
+// la sélection se garde dans « Mes modèles » (commun/modeles.json dans l'appli), se repose, et le gestionnaire « Modèles » s'ouvre dans sa fenêtre.
+{
+  choisit(null); range(); const P96 = JSON.stringify(P), n96 = pile.length, vrais96 = { prompt: window.prompt, confirm: window.confirm }, avant96 = MesModeles.liste().length;
+  const dort96 = n => new Promise(f => setTimeout(f, n));
+  try {
+    ajouteModeles("Boutons et liens", [{ id: "essai-mac-duo", nom: "Essai duo", fait: () => ({ sorte: "objets", w: 260, h: 60, objets: [["bouton", { html: "Duo", href: "#" }, secG(0, 0, 200, { h: 60 }), secG(0, 0, 200, { h: 60 }), { bg: "#9781ff" }, "Bouton"], ["texte", { html: "→" }, secG(220, 10, 40), secG(220, 10, 40), {}, "Flèche"]] }) }]);
+    verifie(!!voletAjouter.querySelector('[data-n="mod:essai-mac-duo"]'), "un modèle inscrit arrive dans sa famille du catalogue");
+    const s96 = doc.querySelectorAll("mep-s").length; apercuDebut("sec:bandeau"); await dort96(60);
+    verifie(doc.querySelectorAll("mep-s").length === s96 + 1 && pile.length === n96, "aperçu : la section se pose dans la page, rien dans « Annuler »");
+    apercuFin(); await dort96(60); verifie(JSON.stringify(P) === P96 && doc.querySelectorAll("mep-s").length === s96, "la souris s'en va : la page est comme avant");
+    const a96 = doc.querySelectorAll("mep-a").length; NOUVEAUX["mod:essai-mac-duo"](); verifie(doc.querySelectorAll("mep-a").length === a96 + 3 && pile.length === n96 + 1, "le modèle posé : une boîte et ses deux objets, un seul pas");
+    window.prompt = () => "Duo de l'essai"; window.confirm = () => true;
+    const m96 = await MesModeles.garde(); verifie(!!m96 && MesModeles.liste().length === avant96 + 1, "la sélection est gardée dans « Mes modèles »");
+    const D96 = window.ATELIER_DISQUE, t96 = D96 ? await D96.texte("commun/modeles.json") : localStorage.getItem("mep-mes-modeles");      // comme en ligne (ATELIER_ESSAI_WEB) : pas de disque, le navigateur les garde
+    verifie(!!t96 && t96.includes(m96.id), D96 ? "dans commun/modeles.json, pour tous les sites" : "gardé dans ce navigateur (comme en ligne)");
+    NOUVEAUX["moi:" + m96.id](); await attends(() => doc.querySelectorAll("mep-a").length === a96 + 6, "le modèle gardé se repose", 8000);
+    verifie(true, "le modèle gardé se repose");
+    await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
+    await attends(() => r96 && r96.querySelector(".mm .mm-t"), "le gestionnaire « Modèles » s'ouvre", 15000);
+    const mm96 = r96.querySelector(".mm"); verifie(mm96.ownerDocument.defaultView.getComputedStyle(mm96).display === "grid" && r96.querySelectorAll(".mm-t").length > 60, "le gestionnaire montre tous les modèles, habillé (" + r96.querySelectorAll(".mm-t").length + ")");
+    window.ATELIER_FENETRE.ferme("modeles");
+    verifie(await MesModeles.retire(m96.id) && MesModeles.liste().length === avant96, "le modèle gardé se supprime");
+  } finally {
+    window.prompt = vrais96.prompt; window.confirm = vrais96.confirm; apercuFin();
+    delete MODELES["essai-mac-duo"]; delete NOUVEAUX["mod:essai-mac-duo"]; FAMILLES_MODELES.forEach(f => { const i = f[1].indexOf("essai-mac-duo"); if (i >= 0) f[1].splice(i, 1); }); peintAjouter();
+    choisit(null); while (pile.length > n96) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P96, "modèles : tout annulé, la page est comme avant");
 }
 // 93. les composants libres et les widgets : posés, leur volet et leur licence, leurs fichiers pris dans le logiciel, au repos dans l'appli, vivants en « Naviguer », tout annulé (composants.js, widgets.js, vivant.js)
 {
