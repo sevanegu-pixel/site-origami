@@ -23,7 +23,8 @@
   const nomSite = () => "Nom du site";
   const enTete = (alias, h, hm, objets, c) => () => ({ sorte: "section", h, hm, alias, partout: true, place: "haut", c, objets: objets() });
   const piedPage = (alias, h, hm, objets, c) => () => ({ sorte: "section", h, hm, alias, partout: true, place: "bas", c, objets: objets() });
-  const menuDe = d => Object.assign({ items: liensModele(), sens: "h", gap: 28, burger: "m" }, d);      // liensModele (modeles-menus.js) : les pages du site, complétées d'exemples sur un site d'une page
+  const menuDe = d => Object.assign({ items: liensModele(), sens: "h", gap: 28, burger: "m" }, d);
+  const liensPied = () => liensModele().map(x => ({ l: x.l, href: x.href }));      // dans un pied de page, les liens sans leurs sous-menus, qui s'ouvriraient hors de la page      // liensModele (modeles-menus.js) : les pages du site, complétées d'exemples sur un site d'une page
   const burgerTel = () => secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 });      // au téléphone, le menu devient un bouton ☰ à droite
   const nomTel = () => secG(18, -15, 230, { accy: "m", lh: 1.4 });
   const pastilles = (taille, plus) => Object.assign({ items: reseauxDuSite(), taille, gap: 10, fond: LAVANDE, couleur: NUIT }, plus);
@@ -73,7 +74,7 @@
           ["texte", { html: nomSite() }, secC(-520, 70, 320), secC(-165, 40, 330), styleSec("t3"), "Nom du site"],
           ["texte", { html: "Une phrase pour dire ce que vous faites, et où." }, secC(-520, 116, 300), secC(-165, 84, 330), styleSec("t5", { color: coulTexte(70) }), "Phrase"],
           ["texte", { html: "Plan du site" }, secC(-120, 70, 200, { fs: 13 }), secC(-165, 150, 330, { fs: 13 }), styleSec("t5", { maj: "uppercase", ls: 2, color: LAVANDE }), "Titre"],
-          ["menu", { items: liensModele(), sens: "v", gap: 8 }, secC(-120, 104, 200, { fs: 15, lh: 1.3 }), secC(-165, 180, 330, { fs: 15, lh: 1.3 }), {}, null],
+          ["menu", { items: liensPied(), sens: "v", gap: 8 }, secC(-120, 104, 200, { fs: 15, lh: 1.3 }), secC(-165, 180, 330, { fs: 15, lh: 1.3 }), {}, null],
           ["texte", { html: "Contact" }, secC(200, 70, 320, { fs: 13 }), secC(-165, 380, 330, { fs: 13 }), styleSec("t5", { maj: "uppercase", ls: 2, color: LAVANDE }), "Titre"],
           ["texte", { html: `<a href="mailto:${esc(mail)}">${esc(mail)}</a><br>Rue et numéro<br>Code postal, ville` }, secC(200, 104, 320, { fs: 15 }), secC(-165, 410, 330, { fs: 15 }), styleSec("t5"), "Coordonnées"],
           ["reseaux", pastilles(36), secC(200, 210, largePastilles(n, 36)), secC(-165, 500, largePastilles(n, 36)), {}, null],
@@ -93,7 +94,7 @@
       fait: () => { const n = reseauxDuSite().length, l = largePastilles(n, 34);
         return { sorte: "section", h: 260, hm: 340, alias: "Pied de page", partout: true, place: "bas", objets: [
           ["texte", { html: nomSite() }, secC(-300, 44, 600), secC(-165, 34, 330), styleSec("t3", { align: "center" }), "Nom du site"],
-          ["menu", { items: liensModele(), sens: "h", al: "c", sep: "·", gap: 32 }, secC(-450, 100, 900, { fs: 14, lh: 1.3 }), secC(-165, 84, 330, { fs: 14, lh: 1.6 }), {}, null],
+          ["menu", { items: liensPied(), sens: "h", al: "c", sep: "·", gap: 32 }, secC(-450, 100, 900, { fs: 14, lh: 1.3 }), secC(-165, 84, 330, { fs: 14, lh: 1.6 }), {}, null],
           ["reseaux", pastilles(34, { fond: "transparent", couleur: LAVANDE, be: 1.5, bc: LAVANDE }), secC(-l / 2, 150, l), secC(-l / 2, 220, l), {}, null],
           ["texte", { html: mention() }, secC(-300, 210, 600, { fs: 12 }), secC(-165, 290, 330, { fs: 12 }), styleSec("t5", { align: "center", color: coulTexte(55) }), "Mention"],
         ] }; } },
