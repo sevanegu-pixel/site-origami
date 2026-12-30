@@ -48,20 +48,29 @@ const MODELES_MENUS = {
 
 /* ---------- leur case dans le catalogue : trois liens avec l'allure du modèle ---------- */
 function miniMenu(M) {
-  const d = M.d, c = typeof M.c === "function" ? {} : M.c || {}, k = M.g && M.g.fs > 30 ? 0.3 : 0.55;
-  const hex = v => v ? String(v) : "";
-  const lien = (t, ici) => `<u style="display:inline-block;text-decoration:none;white-space:nowrap;padding:${Math.round((d.py || 0) * k * .6)}px ${Math.round((d.px || 0) * k * .6)}px;border-radius:${d.rayon ? 20 : 0}px;`
+  const d = M.d, c = typeof M.c === "function" ? {} : M.c || {}, k = M.g && M.g.fs > 30 ? 0.3 : 0.55, v = d.sens === "v";
+  const hex = x => x ? String(x) : "";
+  const mots = v ? ["Accueil", "Infos", "Contact"] : ["Accueil", "Contact"];      // en ligne, deux liens : trois ne tiennent pas dans la case
+  const marque = d.burger === "t" || d.def ? (d.def ? "⇠⇢" : "☰") : "";
+  // tailles de la mini ; en ligne, elle doit tenir dans sa case (76 px) : sa largeur est estimée, et lettres, marges et écarts réduits d'autant s'il le faut
+  let fs = v ? Math.max(7, Math.min(10, Math.round((M.g && M.g.fs || 16) * k * .7))) : Math.max(6, Math.min(8.5, (M.g && M.g.fs || 16) * k * .75));
+  let px = (d.px || 0) * k * .6, py = (d.py || 0) * k * .6, gap = v ? Math.max(1, Math.round((d.gap || 8) * .25)) : Math.max(2, Math.min(5, Math.round((d.gap || 10) * .12)));
+  const ls = c.ls ? Math.min(.8, c.ls * .25) : 0, lettres = mots.join("").length;
+  if (!v) {
+    const large = lettres * (fs * (c.maj ? .72 : .56) + ls) + mots.length * 2 * px + (mots.length - 1) * (d.sep ? 2 * gap + fs * .6 : gap) + (marque ? 3 + 9 * marque.length : 0) + (c.bg ? 4 : 0);
+    if (large > 66) { const f = 66 / large; fs = Math.max(4.5, fs * f); px *= f; gap = Math.max(1, gap * f); }
+  }
+  const lien = (t, ici) => `<u style="display:inline-block;text-decoration:none;white-space:nowrap;padding:${Math.round(py)}px ${Math.round(px)}px;border-radius:${d.rayon ? 20 : 0}px;`
     + `background:${ici ? hex(d.fa) || "transparent" : "transparent"};color:${ici ? hex(d.ca) || "inherit" : hex(d.c) || "inherit"};${ici && d.trait ? "box-shadow:inset 0 -1.5px currentColor;" : ""}${ici && d.fs && !d.fa ? `background:${hex(d.fs)};color:${hex(d.cs) || "inherit"};` : ""}">${t}</u>`;
   if (d.burger === "toujours") {
     const b = d.bf ? `background:${d.bf};color:${d.bc || "inherit"};border-radius:${d.br ? "50%" : "0"};` : "";
     return `<b class="pmn" style="gap:5px"><i class="pmn-b" style="${b}"><i></i><i></i><i></i></i>${d.bl ? `<span style="font-size:9px;letter-spacing:1px;text-transform:uppercase">${esc(d.bl)}</span>` : ""}</b>`;
   }
-  const mots = ["Accueil", "Infos", "Contact"];
   const sep = d.sep ? `<s style="text-decoration:none;opacity:.55">${esc(d.sep)}</s>` : "";
-  const st = [`font-size:${d.sens === "v" ? Math.max(7, Math.min(10, Math.round((M.g && M.g.fs || 16) * k * .7))) : Math.max(6, Math.min(8.5, (M.g && M.g.fs || 16) * k * .75))}px`, d.sens === "v" ? "flex-direction:column;align-items:flex-start" : "", `gap:${d.sens === "v" ? Math.max(1, Math.round((d.gap || 8) * .25)) : Math.max(2, Math.min(5, Math.round((d.gap || 10) * .12)))}px`,
-    c.maj ? "text-transform:uppercase" : "", c.ls ? `letter-spacing:${Math.min(.8, c.ls * .25)}px` : "", c.gras ? `font-weight:${c.gras}` : "", c.ital ? "font-style:italic" : "",
+  const st = [`font-size:${+fs.toFixed(2)}px`, v ? "flex-direction:column;align-items:flex-start" : "", `gap:${+gap.toFixed(1)}px`,
+    c.maj ? "text-transform:uppercase" : "", ls ? `letter-spacing:${ls}px` : "", c.gras ? `font-weight:${c.gras}` : "", c.ital ? "font-style:italic" : "",
     c.bg ? `background:${c.bg};padding:2px;border-radius:${c.rayon ? 12 : 0}px` : "", c.bd ? (c.bd.g === false ? "border-bottom" : "border-left") + `:${Math.max(1, c.bd.e * .6)}px solid ${c.bd.c}` : "", typeof M.c === "function" ? "font-family:Georgia,serif" : ""].filter(Boolean).join(";");
-  return `<b class="pmn" style="${st}">${mots.map((t, i) => (i && sep ? sep : "") + lien(t, i === 0)).join("")}${d.burger === "t" || d.def ? `<em>${d.def ? "⇠⇢" : "☰"}</em>` : ""}</b>`;
+  return `<b class="pmn" style="${st}">${mots.map((t, i) => (i && sep ? sep : "") + lien(t, i === 0)).join("")}${marque ? `<em>${marque}</em>` : ""}</b>`;
 }
 
 /* Un site d'une ou deux pages : le menu est complété de liens d'exemple (vers « # »), pour qu'on voie le modèle ; « Reprendre le menu du site »
