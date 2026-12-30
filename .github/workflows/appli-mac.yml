@@ -80,8 +80,11 @@ jobs:
         shell: bash
         run: |
           export ATELIER_APPUI="$RUNNER_TEMP/appui-correcteur" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier correcteur" ATELIER_ESSAI_LIMITE=600
-          ATELIER_ESSAI="$RUNNER_TEMP/essai-correcteur.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-correcteur.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-correcteur.log" 640
-          tail -n 40 "$RUNNER_TEMP/appui-correcteur/correcteur/serveur.log" 2>/dev/null || true
+          CODE=0
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-correcteur.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-correcteur.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-correcteur.log" 640 || CODE=$?
+          echo "--- journal du serveur LanguageTool (fin)"; tail -n 60 "$RUNNER_TEMP/appui-correcteur/correcteur/serveur.log" 2>/dev/null || echo "(pas de journal)"
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize 2>/dev/null | tr '\n' ' '; echo
+          exit $CODE
       # Un site en ligne qui demande de ralentir (429, 503) : la première ouverture doit patienter, puis tout copier.
       - name: Essayer la première ouverture quand le site demande de ralentir
         if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}

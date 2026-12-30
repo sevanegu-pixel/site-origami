@@ -21,7 +21,7 @@ final class Correcteur {
     private var veille: DispatchSourceTimer?
     private let seance: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 60
+        c.timeoutIntervalForRequest = 300
         c.timeoutIntervalForResource = 1800
         return URLSession(configuration: c)
     }()
@@ -31,6 +31,8 @@ final class Correcteur {
     private var lib: URL { dossier.appendingPathComponent("lib", isDirectory: true) }
     private var fiche: URL { dossier.appendingPathComponent("pret.json") }
     private var journal: URL { dossier.appendingPathComponent("serveur.log") }
+    private let debut = Date()
+    private func trace(_ t: String) { if Lieux.env["ATELIER_ESSAI"] != nil { print(String(format: "ESSAI correcteur %5.1f s : ", Date().timeIntervalSince(debut)) + t) } }
     var estInstalle: Bool { Lieux.existe(fiche) && FileManager.default.isExecutableFile(atPath: java.path) }
 
     // ---------- ce que l'éditeur demande (Pont.swift) ----------
@@ -75,7 +77,7 @@ final class Correcteur {
             do {
                 try demarre()
                 servi = Date()
-                let r = try envoie("/v2/check", corps, delai: 60)
+                let r = try envoie("/v2/check", corps, delai: 180)
                 servi = Date()
                 DispatchQueue.main.async { fini(.success(r)) }
             } catch {
@@ -125,7 +127,9 @@ final class Correcteur {
         let tailleJava = (paquet["size"] as? NSNumber)?.int64Value ?? 50_000_000
         verrou.lock(); if var a = avance { a["total"] = ((a["total"] as? Int64) ?? 0) - 50_000_000 + tailleJava; avance = a }; verrou.unlock()
         let archive = neuf.appendingPathComponent("java.tar.gz")
+        trace("Java : \(lien.lastPathComponent), \(tailleJava / 1_000_000) Mo")
         try recoit(lien, vers: archive, empreinte: paquet["checksum"] as? String)
+        trace("Java reçu")
         let ouvert = neuf.appendingPathComponent("java.ouvert", isDirectory: true)
         try Lieux.cree(ouvert)
         let tar = Process()
@@ -150,6 +154,7 @@ final class Correcteur {
             poids += (p["t"] as? NSNumber)?.int64Value ?? 0
         }
 
+        trace("LanguageTool reçu : \(paquets.count) fichiers, \(poids / 1_000_000) Mo")
         // en place, d'un coup : l'ancien correcteur (s'il y en avait un) laisse la place
         verrou.lock(); avance?["etape"] = "rangement"; verrou.unlock()
         for n in ["java", "lib"] {
@@ -237,7 +242,13 @@ final class Correcteur {
         let limite = Date().addingTimeInterval(120)
         while Date() < limite {
             if !pr.isRunning { serveur = nil; throw Souci("le correcteur s'est arrêté en démarrant (journal : \(journal.path))") }
-            if (try? envoie("/v2/languages", nil, delai: 3)) != nil { surveille(); return }
+            if (try? envoie("/v2/languages", nil, delai: 3)) != nil {
+                trace("serveur prêt sur le port \(p)")
+                let t = Date()
+                _ = try? envoie("/v2/check", "language=fr&text=Bonjour%2C+ceci+est+une+phrase.", delai: 300)      // la première relecture charge tout le français : longue sur un Mac lent
+                trace(String(format: "réveillé en %.1f s", Date().timeIntervalSince(t)))
+                surveille(); return
+            }
             Thread.sleep(forTimeInterval: 0.4)
         }
         pr.terminate(); serveur = nil

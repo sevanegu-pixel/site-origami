@@ -7,7 +7,11 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
 });
 const faits = [], bilan = { site: window.ATELIER_MAC.site.nom, version: window.ATELIER_MAC.version };
 const verifie = (ok, quoi, vu) => { if (!ok) throw new Error("raté : " + quoi + (vu === undefined ? "" : " : " + JSON.stringify(vu)) + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi); };
-const pont = (f, ...a) => window.webkit.messageHandlers.atelier.postMessage({ f, a });
+const debutEssai = Date.now();
+const pont = async (f, ...a) => {      // une demande à l'appli ; si elle échoue, l'erreur dit laquelle, quand, et après quoi
+  try { return await window.webkit.messageHandlers.atelier.postMessage({ f, a }); }
+  catch (e) { throw new Error(f + " : " + (e && e.message || e) + " (" + Math.round((Date.now() - debutEssai) / 1000) + " s, après : " + (faits[faits.length - 1] || "rien") + ")"); }
+};
 await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 150000);
 
 // 1. l'appli : rien d'installé, puis le téléchargement
