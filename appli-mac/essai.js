@@ -2173,6 +2173,40 @@ range();
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
+// 98. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
+// chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
+{
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, b98 = Object.keys(MODELES).filter(k => /^bout-/.test(k)), f98 = Object.keys(MODELES).filter(k => /^fen-/.test(k));
+  const k98 = clePartout(), e98 = JSON.stringify(store.pages[k98] || null), sales98 = [...sales];      // les polices ajoutées au site par les modèles sont rendues à la fin
+  const css98 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
+  try {
+    verifie(b98.length >= 30 && f98.length >= 15, "les modèles de boutons et de fenêtres sont inscrits (" + b98.length + " boutons, " + f98.length + " fenêtres)");
+    const c98 = b98.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .mb>i`)).filter(Boolean);
+    verifie(c98.length === b98.length && c98.every(i => i.getAttribute("style").length > 40) && document.getElementById("mb-css") && /:hover \.mb-neon>i/.test(document.getElementById("mb-css").textContent), "chaque case montre le vrai bouton réduit, et son survol");
+    const neon = c98[b98.indexOf("bout-neon")]; verifie(!!neon && /57, 255, 20/.test(getComputedStyle(neon).color), "la case « Néon » a sa couleur (" + (neon && getComputedStyle(neon).color) + ")");
+    win.scrollTo({ top: 0, behavior: "instant" });
+    const ratesB = [];
+    for (const k of b98) {
+      choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, it = P.el[s] || {};
+      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !it.c || !it.c.sv || !css98().includes(s + ":hover")) ratesB.push(k);
+    }
+    verifie(!ratesB.length, "les " + b98.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
+    verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
+    choisit(null); NOUVEAUX["mod:bout-verre"](); const v98 = win.getComputedStyle(trouve(sel)), bf98 = v98.webkitBackdropFilter || v98.backdropFilter || "";
+    verifie(/blur\(12px\)/.test(bf98), "le bouton « Verre » floute ce qui est derrière (" + bf98 + ")");
+    const ph98 = ([...doc.querySelectorAll("main img")].map(i => i.getAttribute("src")).find(x => /photos\//.test(x || ""))) || "";
+    const ratesF = [];
+    for (const k of f98) {
+      choisit(null); const n = doc.querySelectorAll("mep-f").length, attendu = MODELES[k].fait(ph98).objets.length;
+      if (MODELES[k].photos) poseModele(k, ph98); else NOUVEAUX["mod:" + k]();
+      const f = [...doc.querySelectorAll("mep-f")].pop();
+      if (doc.querySelectorAll("mep-f").length !== n + 1 || !f || f.querySelectorAll("mep-a").length !== attendu) ratesF.push(k + " (" + (f ? f.querySelectorAll("mep-a").length : 0) + "/" + attendu + ")");
+    }
+    verifie(!ratesF.length, "les " + f98.length + " fenêtres se posent avec tous leurs objets (ratés : " + ratesF.join(", ") + ")");
+  } finally { choisit(null); while (pile.length > n98) recule(pile, avenir); fenId = null; fenAJour(); choisit(null);
+    if (e98 === "null") delete store.pages[k98]; else store.pages[k98] = JSON.parse(e98); sales = new Set(sales98); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P98, "modèles de boutons et de fenêtres : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
