@@ -506,7 +506,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     const s = sel, page = P;
     return async m => {
       const memes = Math.abs(await forme(m) / (await forme(avant) || 1) - 1) < .01;      // les mêmes proportions : le cadrage choisi sur la page va encore
-      if (P !== page || !trouve(s)) return false; if (sel !== s) choisit(trouve(s));
+      if (P !== page || !trouve(s)) return false; if (sel !== s) choisit(trouve(s), false, true);
       if (!pour) changeMedia(m.src, memes, m);
       else {
         const x = pour.replace(/\.(src|img)$/, ""), grand = x !== pour && lire(x + ".full"), g = grand && M.deSrc(grand);
