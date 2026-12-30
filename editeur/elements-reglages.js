@@ -128,13 +128,14 @@ const REGLAGES = {
               + (/^(choix|radio|cases)$/.test(x.type) ? zone("Choix proposés (un par ligne)", b + ".opts", { rangs: 4 }) : "") + (x.type === "zone" ? num("Hauteur", b + ".rows", { min: 2, max: 20, u: "lignes" }) : "")
               + coche(b + ".req", "Obligatoire") + (bornes(d.cols, 1, 3, 1) > 1 ? coche(b + ".large", "Sur toute la largeur") : "")),
           plus: "Ajouter un champ" }), true)
-        + groupe("w-envoi", "Envoi", `${choix("Le message part", "a.envoi", [["", "Par la messagerie du visiteur"], ["service", "Par un service d'envoi"]], true)}
+        + groupe("w-envoi", "Envoi", `${choix("Le message part", "a.envoi", [["", envoiSite() ? "Directement, par mail" : "Par la messagerie du visiteur"], ["service", "Par un autre service d'envoi"]], true)}
           ${service ? champ("Adresse du service", "a.service", "https://…", null, true) + (d.service && !/^https:\/\//i.test(d.service.trim()) ? alerte("L'adresse doit commencer par https://") : "")
               + `<p class="petit">L'adresse que donne un service de formulaires (Formspree, Web3Forms, Basin…) ou un script Google. Le site n'a pas de serveur : c'est ce service qui reçoit le message et vous le transmet.</p>`
             : champ("Envoyer à", "a.mail", mailSite() || "nom@exemple.ch", null, true) + (String(d.mail || "").trim() ? "" : mailSite() ? `<p class="petit">Laissé vide : l'adresse de contact du site (Réglages du site).</p>` : alerte("Indiquer l'adresse qui reçoit les messages.")) + champ("Objet du mail", "a.objet", "Message depuis le site")
-              + `<p class="petit">Le visiteur voit s'ouvrir son logiciel de mail, le message déjà écrit : il lui reste à l'envoyer.</p>`}
-          ${champ("Texte du bouton", "a.bouton", "Envoyer")}${zone("Message après l'envoi", "a.merci", { rangs: 2, ph: service ? "Merci, votre message est bien parti." : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer." })}
-          ${service ? zone("Message si l'envoi échoue", "a.erreur", { rangs: 2, ph: "Le message n'a pas pu partir. Merci de réessayer ou d'écrire directement." }) : ""}
+              + (envoiSite() ? `<p class="petit">Le message part tout seul et arrive par mail à cette adresse. Une adresse qui n'est pas encore sur le site publié reçoit ses messages à l'adresse du site jusqu'à la prochaine publication.</p>`
+                : `<p class="petit">Le visiteur voit s'ouvrir son logiciel de mail, le message déjà écrit : il lui reste à l'envoyer. Pour qu'il parte tout seul : « Recevoir les messages par mail », dans Réglages du site, Contact.</p>`)}
+          ${champ("Texte du bouton", "a.bouton", "Envoyer")}${zone("Message après l'envoi", "a.merci", { rangs: 2, ph: service || envoiSite() ? "Merci, votre message est bien parti." : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer." })}
+          ${service || envoiSite() ? zone("Message si l'envoi échoue", "a.erreur", { rangs: 2, ph: "Le message n'a pas pu partir. Merci de réessayer ou d'écrire directement." }) : ""}
           <p class="petit">Le formulaire s'essaie en mode « Naviguer ».</p>`, true)
         + groupe("w-form", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 3, re: true })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
           ${sous("Intitulés")}${num("Taille", "a.lt", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.lc")}${couleur("Étoile « obligatoire »", "a.ob")}
