@@ -1,0 +1,51 @@
+/* Origami Atelier : le gestionnaire de modèles (gestion-modeles.js). Tout est sous .mm et se suffit : la fenêtre peut vivre dans un autre document. */
+.mm{--noir:#0b0a10;--fond:#15131d;--creux:#100e17;--trait:#2c2840;--lav:#9781ff;--txt:#eceaf6;--doux:#9d98b5;color-scheme:dark;color:var(--txt);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  position:relative;height:100%;min-height:0;display:grid;grid-template:"haut haut haut" auto "lieux liste fiche" minmax(0,1fr) / 190px minmax(0,1fr) 250px;background:var(--noir);overflow:hidden;outline:0}
+.mm *{box-sizing:border-box}
+.mm [hidden]{display:none!important}
+.mm button,.mm select,.mm input{font:inherit;color:inherit;margin:0}
+.mm button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:5px 11px;cursor:pointer}
+.mm button:hover:not(:disabled){border-color:var(--lav)}
+.mm button:disabled{opacity:.4;cursor:default}
+.mm button.fort{background:var(--lav);border-color:var(--lav);color:#0b0a10;font-weight:600}
+.mm button.danger:hover{border-color:#ff6b8b;color:#ff86a0}
+.mm select,.mm input[type=search]{background:var(--creux);border:1px solid var(--trait);border-radius:7px;padding:5px 8px;min-width:0}
+.mm-haut{grid-area:haut;display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--trait)}
+.mm-haut input[type=search]{flex:1;max-width:340px}
+.mm-haut [data-a="garde"]{margin-left:auto}
+.mm-lieux{grid-area:lieux;overflow:auto;padding:8px 6px;border-right:1px solid var(--trait);display:flex;flex-direction:column;gap:1px}
+.mm-lieux button{justify-content:space-between;border-color:transparent;background:none;text-align:left;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-lieux button small{color:var(--doux);font-size:11px;flex:none}
+.mm-lieux button.on{background:var(--fond);border-color:var(--trait)}
+.mm-lieux button.dossier{padding-left:20px}
+.mm-lieux button.vise{border-color:var(--lav);background:#9781ff22}
+.mm-lieux .mm-neuf{color:var(--doux);justify-content:flex-start;padding-left:20px}
+.mm-lieux hr{border:0;border-top:1px solid var(--trait);margin:6px 4px;width:auto}
+.mm-liste{grid-area:liste;overflow:auto;padding:6px 14px 20px}
+.mm-liste h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--doux);margin:14px 0 8px;font-weight:600}
+.mm-dossier{display:flex;gap:6px;align-items:center;margin:8px 0 4px}
+.mm-dossier h3{margin:0 auto 0 0;font-size:15px;text-transform:none;letter-spacing:0;color:var(--txt)}
+.mm-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.mm-t{flex-direction:column;justify-content:flex-end!important;gap:6px!important;height:104px;padding:8px 4px 6px!important;color:var(--doux);font-size:11px!important;overflow:hidden}
+.mm-t>:first-child{flex:1;min-height:0;display:grid;place-items:center;color:var(--txt);font-style:normal}
+.mm-t>span{flex:none;height:2.3em;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;overflow:hidden}
+.mm-t.on{border-color:var(--lav);color:var(--txt);background:#9781ff1a}
+.mm-t[draggable="true"]{cursor:grab}
+.mm-fiche{grid-area:fiche;overflow:auto;border-left:1px solid var(--trait);padding:14px;display:flex;flex-direction:column;gap:8px}
+.mm-fiche h4{margin:4px 0 0;font-size:15px}
+.mm-fiche .mm-de{margin:0;color:var(--doux);font-size:12px}
+.mm-fiche button{justify-content:flex-start}
+.mm-grand{height:120px;border:1px solid var(--trait);border-radius:8px;background:var(--creux);display:grid;place-items:center;overflow:hidden}
+.mm-grand>*{transform:scale(1.9)}
+.mm-range{display:flex;gap:8px;align-items:center;color:var(--doux)}
+.mm-range select{flex:1}
+.mm-rien{color:var(--doux);margin:14px 2px;line-height:1.5}
+/* les petits dessins du catalogue, comme dans « Ajouter » (editeur.css) */
+.mm .pf{display:block;width:38px;height:34px;background:var(--lav)}
+.mm .pi{display:block;width:46px;height:34px;background:linear-gradient(135deg,#3257a8,#ed11ff 60%,#ffe0d9)}
+.mm .pb{display:block;font-size:10px;padding:3px 8px;font-style:normal}
+.mm .pg{font:600 17px/1 system-ui,sans-serif;color:var(--lav);white-space:nowrap;letter-spacing:.02em}
+.mm .ps{display:block;position:relative;width:74px;height:32px;border:1.5px dashed var(--lav);border-radius:3px;overflow:hidden}
+.mm .ps b{position:absolute;background:var(--lav);border-radius:1px}
+.mm .pt{max-width:100%;line-height:1.15;white-space:nowrap;overflow:hidden}
+@media (max-width:760px){.mm{grid-template-columns:150px minmax(0,1fr) 0}.mm-fiche{display:none}}
