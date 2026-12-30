@@ -90,17 +90,18 @@ function photosPourApercu(n) {        // des photos du site (les plus grandes), 
   const l = (site && site.photos || []).filter(x => /\.(jpe?g|png|webp|avif)$/i.test(x) && !/-(500|900)\.\w+$/.test(x));
   return Array.from({ length: n }, (_, i) => l.length ? "../photos/" + l[(i * 7) % l.length] : PHOTO_GRISE);
 }
-let apercuEnCours = null, apercuMinute = 0;
+let apercuEnCours = null, apercuMinute = 0, enApercu = false;      // enApercu : le modèle se pose en ce moment pour l'aperçu
 function apercuPeut() { return !!doc && mode === "edit" && !enTexte && !jadis && !rec && !document.querySelector("#mep-menu:not([hidden])"); }
 function apercuDebut(k) {             // k : la clé d'une case du catalogue (NOUVEAUX)
-  apercuFin(); if (!apercuPeut() || !NOUVEAUX[k] || APERCU_NON.test(k) || (MODELES[k.slice(4)] || {}).apercu === false) return;
+  apercuFin(); const geste = NOUVEAUX[k] || (/^st:/.test(k) ? () => texteDuTheme(k.slice(3)) : null);      // les textes du thème (theme.js) s'ajoutent sans passer par NOUVEAUX
+  if (!apercuPeut() || !geste || APERCU_NON.test(k) || (MODELES[k.slice(4)] || {}).apercu === false) return;
   const avant = { P: JSON.stringify(P), pages: JSON.stringify(store.pages), sales: [...sales], sel, sels: sels.slice(), fenId, cote, x: win.scrollX, y: win.scrollY, pile: pile.length, dernier };
   const vrais = { valide, peint, dit, range, noteBrouillon, xpChoisit, confirm: window.confirm };
   valide = () => {}; peint = () => {}; dit = () => {}; range = () => {}; noteBrouillon = () => {}; window.confirm = () => true;
   xpChoisit = (sorte, plusieurs, suite) => { const l = sorte === "image" ? photosPourApercu(plusieurs ? 6 : 1) : [""]; suite(plusieurs ? l : l[0], plusieurs ? l.map(() => ({ f: {} })) : { f: {} }); };
   const ids = new Set(P.aj.map(a => a.id).concat(P.sec.map(x => x.id)));
-  try { NOUVEAUX[k](); } catch (e) { console.warn("aperçu de " + k, e); }
-  finally { valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
+  try { enApercu = true; geste(); } catch (e) { console.warn("aperçu de " + k, e); }
+  finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
   apercuEnCours = { k, avant };
   const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
   if (!neufs.length && avant.P === JSON.stringify(P)) { apercuEnCours = null; return; }
@@ -146,7 +147,24 @@ const MesModeles = (() => {
     try { if (DISQUE) await DISQUE.ecrit(COMMUN, t); else localStorage.setItem(ICI, t); } catch (e) { dit("Pas gardé : " + (DISQUE ? e.message : "la mémoire de ce navigateur est pleine")); return false; }
     Object.keys(NOUVEAUX).filter(k => /^moi:/.test(k)).forEach(k => delete NOUVEAUX[k]); liste.forEach(inscrit); peintAjouter(); return true;
   }
-  function inscrit(m) { NOUVEAUX["moi:" + m.id] = () => { const x = liste.find(y => y.id === m.id); if (x) poseDecrit({ sorte: "fiches", fiches: x.fiches }); }; }
+  function inscrit(m) { NOUVEAUX["moi:" + m.id] = () => { const x = liste.find(y => y.id === m.id); if (!x) return; if (!DISQUE || enApercu) return poseDecrit({ sorte: "fiches", fiches: x.fiches }); rapporte(x.fiches).then(() => { rendu(); poseDecrit({ sorte: "fiches", fiches: x.fiches }); }); }; }
+  /* Dans l'appli Mac, les fichiers qu'un modèle montre (photos, vidéos, documents) partent avec lui dans commun/modeles/medias/ : posé dans un
+     autre site, il les y recopie avant de se poser. Une photo gardée en plusieurs largeurs (x-500.webp, x-900.webp…) part avec toutes. */
+  const MEDIAS = /\.\.\/(photos|videos|fichiers)\/([^"'()\s,?#\\]+)/g, RESERVE = "commun/modeles/medias/";
+  const mediasDe = fs => { const l = new Set(); String(JSON.stringify(fs)).replace(MEDIAS, (t, d, n) => { l.add(d + "/" + decodeURIComponent(n)); }); return [...l]; };
+  const pareils = (n, l) => { const m = /^(.*)\.(\w+)$/.exec(n); return (l || []).filter(x => x === n || (m && new RegExp("^" + m[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "-\\d+\\." + m[2] + "$").test(x))); };
+  async function emporte(fs) {
+    if (!DISQUE) return;
+    for (const c of mediasDe(fs)) { const [d, n] = c.split("/"); for (const x of pareils(n, site[d])) try { const b = await DISQUE.lit(d + "/" + x); if (b) await DISQUE.ecrit(RESERVE + d + "/" + x, b); } catch (e) { console.warn("modèle : " + x, e); } }
+  }
+  async function rapporte(fs) {       // les fichiers du modèle qui manquent à ce site
+    if (!DISQUE) return;
+    for (const c of mediasDe(fs)) {
+      const [d, n] = c.split("/"); if ((site[d] || []).includes(n) || pareils(n, site[d]).length) continue;
+      let l = []; try { l = (await DISQUE.liste(RESERVE + d)).map(f => f.nom); } catch (e) {}
+      for (const x of pareils(n, l)) try { const b = await DISQUE.lit(RESERVE + d + "/" + x); if (b) { await DISQUE.ecrit(d + "/" + x, b); (site[d] = site[d] || []).push(x); } } catch (e) { console.warn("modèle : " + x, e); }
+    }
+  }
   const sorteDe = fs => fs.length === 1 && fs[0].sec ? (fs[0].sec.fen ? "fenetre" : "section") : "objets";
   async function garde() {
     const ss = typeof sansContenu === "function" ? sansContenu(sels) : sels.slice(), fs = ss.map(fiche).filter(Boolean);
@@ -154,6 +172,7 @@ const MesModeles = (() => {
     const sorte = sorteDe(fs), propose = fs.length === 1 ? (fs[0].it && (fs[0].it.alias || fs[0].it.nom)) || "Mon modèle" : fs.length + " objets";
     const nom = window.prompt("Le nom de ce modèle, dans « Mes modèles » :", propose); if (nom == null) return;
     const m = { id: nouvelId(), nom: nom.trim().slice(0, 60) || propose, quand: new Date().toISOString().slice(0, 10), sorte, fiches: JSON.parse(JSON.stringify(fs)) };
+    await emporte(m.fiches);
     if (await ecrit(l => l.unshift(m))) { if (!familleOuverte("Mes modèles")) { regleOption("familles", Object.assign({}, OPT.familles, { "Mes modèles": 1 })); peintAjouter(); } dit(`« ${m.nom} » est dans « Mes modèles »${DISQUE ? ", pour tous les sites de cet ordinateur" : ""}`); }
   }
   async function renomme(id) {
