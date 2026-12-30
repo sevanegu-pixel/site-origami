@@ -187,6 +187,7 @@ function fenetreTheme(ouvert) {
     <div class="theme-couleurs">${couleurs.map(c => `<div class="tc" data-id="${c.id}"><input type="color" value="${c.v.slice(0, 7)}" title="Changer cette couleur partout où elle sert"><input type="text" value="${esc(c.nom || "")}" placeholder="Nom" title="Le nom de la couleur"><button data-sansc title="Retirer cette couleur du thème : ce qui s'en sert garde sa couleur">✕</button></div>`).join("")}</div>
     <div class="outils"><button data-plusc>＋ Couleur</button></div>
     <p class="petit">Dans le volet de droite, elles viennent en tête des pastilles de chaque couleur, cerclées de blanc.</p>
+    ${htmlFondTheme()}
     <h3>Styles de texte</h3>
     <div class="theme-textes">${textes.map(s => `<details class="ts" data-id="${s.id}"${ouvert === s.id ? " open" : ""}><summary><span class="apercu" style="font-family:${esc(sainePolice(s.font))};font-weight:${esc(s.gras)};font-style:${esc(s.ital)};text-transform:${esc(s.maj)};letter-spacing:${+s.ls || 0}px;color:${esc(hexCouleur(s.color) || "#ffffff")}">${esc(s.nom || s.id)}</span><small>${+s.fs} px · ${+s.fsm} px sur téléphone</small></summary>
       ${ligne("Nom", `<input type="text" data-s="nom" value="${esc(s.nom || "")}">`)}
@@ -216,6 +217,7 @@ function fenetreTheme(ouvert) {
     n.onchange = () => { changeTheme(th => { de(th.couleurs, id).nom = n.value.trim().slice(0, 40); }); refait(); };
     $("[data-sansc]", r).onclick = () => { retire("couleurs", id); refait(); };
   });
+  brancheFondTheme(dlg);              // le fond de toutes les pages (portee.js)
   $("[data-plusc]", dlg).onclick = () => { changeTheme(th => { th.couleurs.push({ id: idNeuf(th, "c"), nom: "Couleur " + (th.couleurs.filter(x => !x.retire).length + 1), v: "#9781ff" }); }); refait(); };
   dlg.querySelectorAll(".ts").forEach(d => {
     const id = d.dataset.id;

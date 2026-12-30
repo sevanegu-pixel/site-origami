@@ -225,7 +225,7 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   fermeMenuPages();
   if (!x || meme) return;
   const f = x.f, sous = j != null, liste = sous ? plan[i].sous : plan, rang = sous ? j : i, l = [];
-  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
+  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["fond", "Fond de cette page…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
   l.push(null);
   if (sous) l.push(["remonter", "Remonter au premier niveau"]);
   else if (i > 0 && !(x.sous && x.sous.length) && f !== "index.html") l.push(["sous", `En faire une sous-page de « ${nomEntree(plan[i - 1])} »`]);
@@ -246,6 +246,7 @@ function agitPage(a, i, j) {          // une action sur la ligne (i, j) du plan
   if (a === "ouvrir") { if (f && f !== page) ouvrePage(f); }
   else if (a === "renommer") renommeLigne(racinePages.querySelector(`.pgs-liste .pgs-l[data-i="${i}"][data-j="${sous ? j : ""}"]`));
   else if (a === "regler") fenetreReglages(f);
+  else if (a === "fond") porteeRegleFond(f);
   else if (a === "copier") fenetreNouvelle(f);
   else if (a === "modifier") fenetreLien(i, j);
   else if (a === "oeil") { if (x.hors) delete x.hors; else x.hors = 1; change(); }

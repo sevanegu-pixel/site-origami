@@ -266,7 +266,7 @@ function refusCopie(e) {              // pourquoi cet élément ne se copie pas 
   if (communAuSite(e)) {              // une copie dans l'en-tête ou le pied de page vaut pour toutes les pages
     const t = e.cloneNode(true); [t, ...t.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id"));
     const g = decale(e, () => e.after(t), () => t.remove());
-    if (g) return `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : une copie ici les ferait changer d'objet. Les rendre d'abord valables sur toutes les pages (rubrique « Plus »).`;
+    if (g) return `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : une copie ici les ferait changer d'objet. Les faire d'abord valoir pour toutes les pages : sur cette page-là, l'élément réglé à part, rubrique « Plus », « Vaut pour ».`;
   }
   return "";
 }
@@ -370,7 +370,7 @@ function colleSite(fs) {              // colle des fiches du site. Rend les copi
 function refusRetrait(s) {            // une copie de l'en-tête ou du pied de page ne part pas si les réglages d'une autre page y changeaient d'objet
   const x = copieDe(s), n = trouve(s); if (!x || !x.partout || !n) return "";
   const p = n.parentElement, apres = n.nextSibling, g = decale(n, () => n.remove(), () => p.insertBefore(n, apres));
-  return g ? `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : retirer cette copie les ferait changer d'objet. La masquer, ou rendre d'abord ces réglages valables sur toutes les pages (rubrique « Plus »).` : "";
+  return g ? `La page « ${nomPage(g)} » a ses propres réglages dans cette zone commune : retirer cette copie les ferait changer d'objet. La masquer, ou faire d'abord valoir ces réglages pour toutes les pages : sur cette page-là, l'élément réglé à part, rubrique « Plus », « Vaut pour ».` : "";
 }
 function retireCopie(s) {             // elle s'en va, avec ses réglages, les objets posés dessus et les copies faites dedans. Reste à appeler rendu(), valide() et peint()
   const x = copieDe(s), n = trouve(s); if (!x) return false;

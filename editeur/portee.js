@@ -242,30 +242,45 @@ function fondPage(f, change) {        // le fond d'une page à elle seule : chan
   if (C.it.px) P.el.body = C.it;
 }
 const fondPropre = f => { if (f !== page) return porteeAUne(f, "body", "fond") ? ((store.pages[`${version}/${f}`] || {}).el || {}).body : null; const S = porteeSait("body", "fond"); return S.propre || S.cache ? P.el.body : null; };
+/* La ligne « Toutes les pages » : le fond commun, dans cette fenêtre et dans la fenêtre « Thème » (theme.js). Elle se retouche sur place : rien n'est remplacé sous la souris. */
+const fondVars = () => themeCourant().couleurs.filter(c => HEX.test(c.v || "")).map(c => `--mep-${c.id}:${c.v}`).join(";");      // les couleurs du thème, pour qu'un fond qui en prend une se montre ici aussi
+const fondCarre = (n, aide) => `<label class="fpg-vue" title="${esc(aide)}"><input type="color" data-${n}></label>`;
+const fondLigne = boutons => `<div class="fpg commun">${fondCarre("commun", "Choisir la couleur de toutes les pages")}<div><b>Toutes les pages</b><small></small></div>${boutons}</div>`;
+const fondHex = c => (c && !c.bgi && !plein(c.deg) && hexCouleur(c.bg)) || "";
+function fondMontre(r, c, mot) { const vue = $(".fpg-vue", r); vue.style.cssText = fondVue(c); vue.classList.toggle("rien", !c); $("input", vue).value = fondHex(c) || "#000000"; $("small", r).textContent = mot; }
+function fondLigneSuit(r) {
+  const C = fondCommun(), n = pagesVersion().filter(fondPropre).length;
+  fondMontre(r, C, C ? fondDit(C) + (n ? `, sauf ${n > 1 ? `${n} pages` : "une page"}` : "") : "aucun fond commun : chaque page garde celui du gabarit"); return C;
+}
+function fondPoseCommun(v, fini) { porteeRegleCommun(c => fondColore(c, v)); rendu(); if (fini) { valide(); peint(); } }
+const htmlFondTheme = () => `<h3>Fond des pages</h3><div class="fonds-pages" style="${fondVars()}">${fondLigne(`<button data-fonds title="Le fond de toutes les pages, et celui des pages qui ont le leur">Page par page…</button>`)}</div>`;
+function brancheFondTheme(F) {
+  const r = $(".fpg.commun", F), i = $("[data-commun]", r);
+  i.oninput = () => { fondPoseCommun(i.value); fondLigneSuit(r); }; i.onchange = () => { fondPoseCommun(i.value, true); fondLigneSuit(r); };
+  $("[data-fonds]", r).onclick = fenetreFonds; fondLigneSuit(r);
+}
 function fenetreFonds() {
   finTexte(); if (doc) range();
-  const v = versionOuverte(), t = themeCourant(), carre = (n, aide) => `<label class="fpg-vue" title="${esc(aide)}"><input type="color" data-${n}></label>`;
+  const v = versionOuverte();
   dlg.innerHTML = `<h3>Fond des pages · ${esc(v.titre || version)}</h3>
     <p class="petit">Ce qu'on voit derrière tout le contenu. Un fond choisi pour toutes les pages vaut partout, sauf sur les pages qui ont le leur.</p>
-    <div class="fonds-pages" style="${t.couleurs.filter(c => HEX.test(c.v || "")).map(c => `--mep-${c.id}:${c.v}`).join(";")}">
-      <div class="fpg commun">${carre("commun", "Choisir la couleur de toutes les pages")}<div><b>Toutes les pages</b><small></small></div><button data-sans title="Plus de fond commun : ces pages reprennent celui du gabarit">Retirer</button><button data-regle title="Dégradé, image, textures : dans le volet de droite">Régler…</button></div>
+    <div class="fonds-pages" style="${fondVars()}">
+      ${fondLigne(`<button data-sans title="Plus de fond commun : ces pages reprennent celui du gabarit">Retirer</button><button data-regle title="Dégradé, image, textures : dans le volet de droite">Régler…</button>`)}
       <div class="pastilles">${couleursTheme().map(c => `<i class="liee" data-c="${esc(ecritLiee(c.id, c.v.slice(0, 7)))}" style="background:${esc(c.v)}" title="Thème : ${esc(c.nom || c.id)} (suit le thème du site)"></i>`).join("")}${COULEURS.map(c => `<i data-c="${c}" style="background:${c}" title="${c}"></i>`).join("")}</div>
       ${aZones() ? `<div class="rang seul"><label><input type="checkbox" data-zones> ${MOT_ZONES}</label></div>` : ""}
       <h3>Page par page</h3>
-      <div class="fpg-liste">${pagesVersion().map(f => `<div class="fpg" data-f="${esc(f)}">${carre("page", "Donner une couleur à cette page")}<div><b>${esc(nomPage(f))}</b><small></small></div><button data-suit title="Oublier le fond de cette page : elle suit de nouveau les autres">↺ Suivre les autres</button><button data-regle title="Ouvrir cette page, et régler son fond dans le volet de droite">Régler…</button></div>`).join("")}</div>
+      <div class="fpg-liste">${pagesVersion().map(f => `<div class="fpg" data-f="${esc(f)}">${fondCarre("page", "Donner une couleur à cette page")}<div><b>${esc(nomPage(f))}</b><small></small></div><button data-suit title="Oublier le fond de cette page : elle suit de nouveau les autres">↺ Suivre les autres</button><button data-regle title="Ouvrir cette page, et régler son fond dans le volet de droite">Régler…</button></div>`).join("")}</div>
     </div>
     <p class="petit">⌘Z annule ce qui est changé pour toutes les pages ou pour la page ouverte. Le fond d'une autre page se reprend ici même, avec « Suivre les autres ».</p>
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
-  const R = $(".fonds-pages", dlg), haut = $(".fpg.commun", R), hexDe = c => (c && !c.bgi && !plein(c.deg) && hexCouleur(c.bg)) || "";
-  const montre = (r, c, mot) => { const vue = $(".fpg-vue", r); vue.style.cssText = fondVue(c); vue.classList.toggle("rien", !c); $("input", vue).value = hexDe(c) || "#000000"; $("small", r).textContent = mot; };
-  const suit = () => {                // les lignes se retouchent sur place : rien n'est remplacé sous la souris
-    const C = fondCommun(), pages = [...R.querySelectorAll("[data-f]")], n = pages.filter(r => fondPropre(r.dataset.f)).length;
-    montre(haut, C, C ? fondDit(C) + (n ? `, sauf ${n > 1 ? `${n} pages` : "une page"}` : "") : "aucun fond commun : chaque page garde celui du gabarit"); $("[data-sans]", haut).hidden = !C;
-    pages.forEach(r => { const x = fondPropre(r.dataset.f), c = x && porteeFondDe(x); montre(r, x ? c : C, x ? (c ? "à elle : " + fondDit(c) : "à elle : celui du gabarit") : C ? "suit le fond commun" : "celui du gabarit"); r.classList.toggle("propre", !!x); $("[data-suit]", r).hidden = !x; });
+  const R = $(".fonds-pages", dlg), haut = $(".fpg.commun", R);
+  const suit = () => {
+    const C = fondLigneSuit(haut); $("[data-sans]", haut).hidden = !C;
+    R.querySelectorAll("[data-f]").forEach(r => { const x = fondPropre(r.dataset.f), c = x && porteeFondDe(x); fondMontre(r, x ? c : C, x ? (c ? "à elle : " + fondDit(c) : "à elle : celui du gabarit") : C ? "suit le fond commun" : "celui du gabarit"); r.classList.toggle("propre", !!x); $("[data-suit]", r).hidden = !x; });
     const z = $("[data-zones]", R); if (z) { z.checked = !!(C && C.zon); z.disabled = !C; z.closest(".rang").hidden = !C; }
-    const l = C && couleurLiee(C.bg); R.querySelectorAll(".pastilles i").forEach(i => i.classList.toggle("on", !!C && !!hexDe(C) && (l ? (couleurLiee(i.dataset.c) || {}).id === l.id : i.dataset.c === C.bg)));
+    const l = C && couleurLiee(C.bg); R.querySelectorAll(".pastilles i").forEach(i => i.classList.toggle("on", !!fondHex(C) && (l ? (couleurLiee(i.dataset.c) || {}).id === l.id : i.dataset.c === C.bg)));
   };
-  const commun = (v, fini) => { porteeRegleCommun(c => fondColore(c, v)); rendu(); if (fini) { valide(); peint(); } suit(); };
+  const commun = (v, fini) => { fondPoseCommun(v, fini); suit(); };
   $("[data-commun]", haut).oninput = ev => commun(ev.target.value); $("[data-commun]", haut).onchange = ev => commun(ev.target.value, true);
   R.querySelectorAll(".pastilles i").forEach(i => i.onclick = () => { if (i.classList.contains("liee")) fixeTheme(); commun(i.dataset.c, true); });
   $("[data-sans]", haut).onclick = () => commun("", true);

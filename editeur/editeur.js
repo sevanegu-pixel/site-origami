@@ -348,7 +348,7 @@ function itemDe(s, creer) {
   if (!P.el[s] && creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
-    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (la case « Valable sur toutes les pages » le défait)
+    if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
