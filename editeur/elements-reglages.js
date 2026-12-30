@@ -106,7 +106,7 @@ const REGLAGES = {
           ${d.burger ? `${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ("Mot à côté", "a.bl", "aucun (Menu)")}
             ${sous("Volet qui s'ouvre")}${choix("Arrive", "a.volet", [["", "Par la droite"], ["gauche", "Par la gauche"], ["plein", "Sur tout l'écran"]])}${num("Largeur", "a.vl", { min: 200, max: 700, u: "px" })}
             ${couleur("Fond", "a.vf")}${couleur("Couleur des liens", "a.vc")}${couleur("Page en cours", "a.va")}${num("Taille des liens", "a.vt", { min: 12, max: 60, u: "px" })}${num("Écart", "a.vg", { min: 0, max: 60, u: "px" })}${couleur("Voile sur la page", "a.vo")}
-            <p class="petit">Le volet s'ouvre en mode « Naviguer »${d.burger === "m" ? ", vue téléphone" : d.burger === "t" ? ", vue tablette ou téléphone" : ""}.</p>` : ""}`);
+            <p class="petit">Le volet s'ouvre en mode « Naviguer »${d.burger === "m" ? ", vue téléphone" : d.burger === "t" ? ", vue téléphone ou tablette" : ""}.</p>` : ""}`);
     },
   },
   ancre: {
