@@ -31,13 +31,13 @@ final class Correcteur {
     private var lib: URL { dossier.appendingPathComponent("lib", isDirectory: true) }
     private var fiche: URL { dossier.appendingPathComponent("pret.json") }
     private var journal: URL { dossier.appendingPathComponent("serveur.log") }
-    var installe: Bool { Lieux.existe(fiche) && FileManager.default.isExecutableFile(atPath: java.path) }
+    var estInstalle: Bool { Lieux.existe(fiche) && FileManager.default.isExecutableFile(atPath: java.path) }
 
     // ---------- ce que l'éditeur demande (Pont.swift) ----------
 
     /// Où en est le correcteur : installé ou non, ce qu'il pèse, s'il tourne, et l'installation en cours.
     func etat() -> [String: Any] {
-        var r: [String: Any] = ["installe": installe, "marche": serveur?.isRunning ?? false, "dossier": dossier.path]
+        var r: [String: Any] = ["installe": estInstalle, "marche": serveur?.isRunning ?? false, "dossier": dossier.path]
         if let d = try? Data(contentsOf: fiche), let f = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
             r["version"] = f["version"] ?? ""; r["taille"] = f["taille"] ?? 0; r["java"] = f["java"] ?? ""
         }
@@ -121,7 +121,7 @@ final class Correcteur {
         guard let tous = try JSONSerialization.jsonObject(with: reponse) as? [[String: Any]],
               let premier = tous.first(where: { (($0["binary"] as? [String: Any])?["package"] as? [String: Any])?["link"] != nil }),
               let binaire = premier["binary"] as? [String: Any], let paquet = binaire["package"] as? [String: Any],
-              let lien = (paquet["link"] as? String).flatMap(URL.init(string:)) else { throw Souci("Adoptium ne propose pas de Java pour ce Mac") }
+              let lien = (paquet["link"] as? String).flatMap { URL(string: $0) } else { throw Souci("Adoptium ne propose pas de Java pour ce Mac") }
         let tailleJava = (paquet["size"] as? NSNumber)?.int64Value ?? 50_000_000
         verrou.lock(); if var a = avance { a["total"] = ((a["total"] as? Int64) ?? 0) - 50_000_000 + tailleJava; avance = a }; verrou.unlock()
         let archive = neuf.appendingPathComponent("java.tar.gz")
@@ -144,7 +144,7 @@ final class Correcteur {
         var poids: Int64 = 0
         for p in paquets {
             guard let nom = p["f"] as? String, !nom.isEmpty, !nom.contains("/"), !nom.hasPrefix("."),
-                  let a = (p["u"] as? String).flatMap(URL.init(string:)), a.scheme == "https", a.host == "repo1.maven.org",
+                  let a = (p["u"] as? String).flatMap { URL(string: $0) }, a.scheme == "https", a.host == "repo1.maven.org",
                   let s = p["s"] as? String, s.count == 64 else { throw Souci("liste du correcteur illisible") }
             try recoit(a, vers: neuf.appendingPathComponent("lib/" + nom), empreinte: s)
             poids += (p["t"] as? NSNumber)?.int64Value ?? 0
@@ -161,7 +161,7 @@ final class Correcteur {
         let f: [String: Any] = ["version": version, "java": premier["release_name"] as? String ?? "Java \(javaVoulu)",
                                 "taille": poids + tailleJava * 2, "installe": ISO8601DateFormatter().string(from: Date())]
         try JSONSerialization.data(withJSONObject: f, options: [.prettyPrinted]).write(to: fiche, options: .atomic)
-        guard installe else { throw Souci("le correcteur ne s'est pas installé en entier") }
+        guard estInstalle else { throw Souci("le correcteur ne s'est pas installé en entier") }
     }
 
     private func lit(_ u: URL) throws -> Data {
@@ -216,7 +216,7 @@ final class Correcteur {
 
     private func demarre() throws {
         if let s = serveur, s.isRunning { return }
-        guard installe else { throw Souci("le correcteur n'est pas encore téléchargé dans cet ordinateur") }
+        guard estInstalle else { throw Souci("le correcteur n'est pas encore téléchargé dans cet ordinateur") }
         arreteAncien()
         let p = try portLibre()
         let reglages = dossier.appendingPathComponent("reglages.properties")
