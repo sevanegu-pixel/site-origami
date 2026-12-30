@@ -1,0 +1,41 @@
+{
+ "id": "restaurant",
+ "ordre": 1,
+ "special": false,
+ "nom": "Table du marché",
+ "idee": "Chaleureux et appétissant : des bandes vertes penchées, une carte en onglets, les horaires bien visibles et la réservation à un clic.",
+ "pour": "Restaurant, café, épicerie",
+ "couleurs": [
+  "#fbf5ea",
+  "#2a2118",
+  "#e3a72f",
+  "#1f3b2d",
+  "#d9442b"
+ ],
+ "polices": [
+  "Fraunces",
+  "Work Sans"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Un grand bandeau penché, les trois plats du moment, les horaires et une citation de client."
+  },
+  {
+   "f": "carte.html",
+   "nom": "La carte",
+   "idee": "La carte en onglets (entrées, plats, desserts, boissons) et une bande de formules."
+  },
+  {
+   "f": "lieu.html",
+   "nom": "Le lieu",
+   "idee": "L'histoire du lieu, une galerie en diaporama, les producteurs en accordéon."
+  },
+  {
+   "f": "reserver.html",
+   "nom": "Réserver",
+   "idee": "Un formulaire de réservation (date, heure, couverts), le téléphone et la carte d'accès."
+  }
+ ]
+}

@@ -1014,6 +1014,7 @@ def pose(html, version, page, pages=None, commune=""):
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + "".join(o.get("css", "") for o in outs)
+    css = css.replace("mep-a .mepw{position:relative;display:block;", ":where(mep-a) .mepw{position:relative;display:block;")      # le socle des éléments écrit avant le 2026-12-30 : voir CSS_ELEMENTS.base (elements.js)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:
         data["textes"].update(o.get("textes", {}))
@@ -1198,6 +1199,25 @@ def modele_neuf(out, nettoie):
              "versions": [dict(vierge, titre="Site", creees=[], pages=[p for p in vierge["pages"] if p not in vierge["creees"]])]}
     json.dump(neuve, open(os.path.join(neuf, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"rangement": {"dossiers": {}, "fiches": {}}, "medias": {}, "pages": {}}, open(os.path.join(neuf, "medias.json"), "w", encoding="utf-8"))
+
+
+def modeles_sites(out, source="modeles/sites"):
+    """Les modèles de sites (modeles/sites/<id>/, faits par outils/modeles/fabrique.js) dans le logiciel : editeur/modeles/sites/,
+    avec index.json, la liste que montrent « Nouveau site… » et « Nouvelle page »."""
+    import shutil
+    dest = os.path.join(out, "editeur", "modeles", "sites")
+    if not os.path.isdir(source): return
+    shutil.rmtree(dest, ignore_errors=True)
+    liste = []
+    for d in sorted(os.listdir(source)):
+        m = os.path.join(source, d, "modele.json")
+        if not os.path.isfile(m): continue
+        shutil.copytree(os.path.join(source, d), os.path.join(dest, d), ignore=shutil.ignore_patterns(".*"))
+        fiche = json.load(open(m, encoding="utf-8"))
+        fiche["photos"] = sorted(os.listdir(os.path.join(source, d, "photos"))) if os.path.isdir(os.path.join(source, d, "photos")) else []
+        liste.append(fiche)
+    liste.sort(key=lambda f: (bool(f.get("special")), f.get("ordre", 99)))
+    json.dump(liste, open(os.path.join(dest, "index.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
 
 def coque_neuve(html, titre):

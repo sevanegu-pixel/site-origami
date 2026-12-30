@@ -1,0 +1,41 @@
+{
+ "id": "studio",
+ "ordre": 3,
+ "special": false,
+ "nom": "Studio Ligne",
+ "idee": "Net et sûr de lui : une grille claire, des chiffres clés, des services en cartes, des projets qui grandissent au survol.",
+ "pour": "Agence, indépendant, petite entreprise",
+ "couleurs": [
+  "#ffffff",
+  "#111116",
+  "#1c2bd6",
+  "#eef0f6",
+  "#ff6b4a"
+ ],
+ "polices": [
+  "Syne",
+  "DM Sans"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Une promesse en grand, des chiffres clés, trois services, un projet mis en avant."
+  },
+  {
+   "f": "services.html",
+   "nom": "Services",
+   "idee": "Les services en détail, la méthode en quatre étapes, les tarifs indicatifs."
+  },
+  {
+   "f": "projets.html",
+   "nom": "Projets",
+   "idee": "Les projets en mosaïque de cartes qui grandissent au survol, puis des avis de clients."
+  },
+  {
+   "f": "contact.html",
+   "nom": "Contact",
+   "idee": "Un formulaire de devis (type de projet, budget, délai) et les coordonnées."
+  }
+ ]
+}
