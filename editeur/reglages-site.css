@@ -76,3 +76,25 @@
   .rgs-corps{padding:12px 14px 24px}
   .rgs .rang+.petit,.rgs-onglets,.rgs-onglets+.petit{margin-left:0}
 }
+/* recevoir les messages des formulaires par mail : le guide qui fait installer le script Google (envoi-formulaires.js) */
+.rgs-guide{margin:10px 0 0;padding:12px 14px 14px;border:1px solid var(--trait);border-radius:10px;background:#120f1b}
+.rgs-guide-t{margin:0 0 8px;color:var(--doux);font-size:11.5px}
+.rgs-etapes{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;padding:0;list-style:none}
+.rgs-etapes button{padding:4px 9px;font-size:11.5px;border-color:transparent;background:#1b1826;color:var(--doux)}
+.rgs-etapes button.on{border-color:var(--lav);color:var(--txt)}
+.rgs-etapes button.fait{color:var(--txt)}.rgs-etapes button.fait::after{content:" ✓";color:var(--lav)}
+.rgs-etape{line-height:1.5}
+.rgs-etape>p{margin:0 0 8px}
+.rgs-etape ol,.rgs-etape ul{margin:6px 0 0;padding-left:20px}.rgs-etape li{margin:0 0 6px}
+.rgs-etape b{color:var(--txt);font-weight:600}
+.rgs-etape .rang{margin-top:4px}
+.rgs-va{margin:0 0 10px}.rgs-va a{display:inline-block;padding:6px 12px;border:1px solid var(--lav);border-radius:6px;color:var(--txt);text-decoration:none;font-weight:600}
+.rgs-va a:hover{background:#1d1930}
+.rgs-code{margin:10px 0 0}.rgs-code summary{cursor:pointer;color:var(--doux);font-size:12px}
+.rgs-code textarea{width:100%;margin:6px 0 0;font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre;resize:vertical}
+.rgs-copie{align-self:center;color:#9ff0b4;font-size:12px}.rgs-copie::before{content:"✓ "}
+.rgs-etat{margin:10px 0 0;padding:8px 10px;border-radius:7px;background:#1b1826;line-height:1.45;color:var(--doux)}
+.rgs-etat.ok{color:#9ff0b4}.rgs-etat.ok::before{content:"✓ "}
+.rgs-etat.mal{color:#ffb3a1}
+.rgs-etat button.lien{color:inherit}
+.rgs-pas{justify-content:flex-end;margin-top:14px}
