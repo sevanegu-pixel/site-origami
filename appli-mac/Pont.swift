@@ -173,7 +173,7 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
             }
 
         // ---- les sites ----
-        case "site.nouveau": appli.nouveauSite(nil); replyHandler(true, nil)
+        case "site.nouveau": appli.creeSite(modele: texte(0)); replyHandler(true, nil)      // le modèle choisi dans l'éditeur ("" : page vierge)
         case "site.ouvrir": appli.ouvrirSite(nil); replyHandler(true, nil)
         case "site.sous": appli.enregistreSous(texte(0)) { r in replyHandler(r, nil) }      // le contenu à y mettre : les réglages tels qu'ils sont à l'écran
         case "site.renomme":
@@ -225,6 +225,21 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
             if appli.enEssai { replyHandler(racine.path, nil); return }
             if texte(1).isEmpty { NSWorkspace.shared.activateFileViewerSelecting([racine]) } else { NSWorkspace.shared.open(racine.appendingPathComponent(texte(1))) }
             replyHandler(racine.path, nil)
+
+        // ---- le correcteur d'orthographe sans connexion (Correcteur.swift) ----
+        case "correcteur.etat": replyHandler(Correcteur.seul.etat(), nil)
+        case "correcteur.installe": Correcteur.seul.installe(a.first as? [String: Any] ?? [:]); replyHandler(true, nil)
+        case "correcteur.verifie":
+            Correcteur.seul.verifie(texte(0)) { r in
+                switch r { case .success(let t): replyHandler(t, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
+            }
+        case "correcteur.retire":
+            Correcteur.seul.retire { r in
+                switch r { case .success: replyHandler(true, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
+            }
+        case "correcteur.montre":
+            if !appli.enEssai { NSWorkspace.shared.activateFileViewerSelecting([Lieux.existe(Correcteur.seul.dossier) ? Correcteur.seul.dossier : Lieux.appui]) }
+            replyHandler(true, nil)
 
         // ---- l'appli ----
         case "appli.etat": appli.etat = a.first as? [String: Any] ?? [:]; replyHandler(true, nil)

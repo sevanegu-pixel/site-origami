@@ -148,12 +148,12 @@ function tirePoint(ev, i) {           // glisser un point : il s'aligne sur ses 
     const pts = B.pts.map(p => p.slice()); pts[i] = V.depuis(X, Y);
     recadreLigne(s, B, pts); rendu(); champs();
     const q = sourisScene(e), g = geoDe(s); bulle = { x: q.x, y: q.y, t: `${Math.round(g.w)} × ${Math.round(g.h)}` };
-  }, () => { if (bouge && accroche(s)) rendu(); });
+  }, () => { if (bouge && accroches([s])) rendu(); });
 }
 function deplacePoignee(ev) {         // la poignée ✥ : déplacer un objet trop petit ou trop fin pour bien s'attraper
   if (ev.button) return;
   const dans = e => { const f = frame.getBoundingClientRect(); return { clientX: (e.clientX - f.left) / zoom, clientY: (e.clientY - f.top) / zoom, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey }; }, o = dans(ev), t = trouve(sel);
-  depart = { x: o.clientX, y: o.clientY, sx: win.scrollX, sy: win.scrollY, t, cible: t, deja: true, bouge: false };
+  depart = { x: o.clientX, y: o.clientY, sx: win.scrollX, sy: win.scrollY, t, cible: t, deja: true, poignee: true, bouge: false };
   geste(ev, (dx, dy, e) => { if (depart) glisse(dans(e)); }, lache);
 }
 

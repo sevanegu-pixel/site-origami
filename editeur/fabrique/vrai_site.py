@@ -15,7 +15,8 @@ def nettoie(s, version):
 
 
 def refait(dossier, version, pages, r, ici=False):
-    """Change sur place les pages brutes et les feuilles de style d'une version en celles du vrai site ; rend les polices dont elles se servent.
+    """Change sur place les pages brutes et les feuilles de style d'une version en celles du vrai site ; rend les polices et les composants libres
+    dont elles se servent (les uns et les autres viennent du logiciel : c'est l'éditeur qui les copie, voir fabrique.js).
     pages : celles de mise-en-page.json. r : ce que ce site a de particulier (site.json, « fabrique » ; voir mep.reglages_site).
     ici : pour les voir dans le navigateur. Leurs liens vers le site en ligne mènent alors à cette copie, et elles disent d'où elles viennent.
     Sinon (exportation), s'y ajoutent les fichiers qu'attend un hébergeur (mep.annexes)."""
@@ -39,23 +40,24 @@ def refait(dossier, version, pages, r, ici=False):
     mep.pose_dossier(dossier, version, pages)
     mep.retire_pages(dossier, version, pages)
     r = mep.renvois(dossier, r)
-    polices = set()
+    polices, composants = set(), set()
     with open(os.path.join(ICI, "ici.js"), encoding="utf-8") as e:
         copie = "<script>" + e.read().replace("[/* domaines */]", json.dumps(r.get("domaines") or [])) + "</script>"
 
     def finit(s, f):
         s = mep.a_la_racine(s, f, r).replace("../editeur/polices/", "polices/")      # les polices des gabarits viennent du logiciel (mep.polices_ici)
         polices.update(re.findall(r'href="polices/([a-z0-9/-]+\.css)"', s))
+        composants.update(mep.composants_de(s))
         return s.replace("<head>", "<head>" + copie, 1) if ici and f.endswith(".html") else s
     change(finit)
     for f, texte in ({} if ici else mep.annexes(dossier, version, pages, r)).items():
         with open(os.path.join(dossier, f), "w", encoding="utf-8") as e:
             e.write(texte)
-    return sorted(polices)
+    return sorted(polices), sorted(composants)
 
 
 def repond(demande):
-    """Ce que l'éditeur demande, et ce qu'il reçoit : du JSON { version, pages, reglages, ici, fichiers: { nom: texte } } → { fichiers, polices }."""
+    """Ce que l'éditeur demande, et ce qu'il reçoit : du JSON { version, pages, reglages, ici, fichiers: { nom: texte } } → { fichiers, polices, composants }."""
     d = json.loads(demande)
     dossier = os.path.join(ICI, "site")
     shutil.rmtree(dossier, ignore_errors=True)
@@ -64,9 +66,9 @@ def repond(demande):
         if re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.(html|css)", nom):
             with open(os.path.join(dossier, nom), "w", encoding="utf-8") as e:
                 e.write(texte)
-    polices = refait(dossier, d["version"], d["pages"], d.get("reglages") or {}, bool(d.get("ici")))
+    polices, composants = refait(dossier, d["version"], d["pages"], d.get("reglages") or {}, bool(d.get("ici")))
     rend = {}
     for f in sorted(os.listdir(dossier)):
         with open(os.path.join(dossier, f), encoding="utf-8") as e:
             rend[f] = e.read()
-    return json.dumps({"fichiers": rend, "polices": polices}, ensure_ascii=False)
+    return json.dumps({"fichiers": rend, "polices": polices, "composants": composants}, ensure_ascii=False)

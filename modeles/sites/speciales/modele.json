@@ -1,0 +1,42 @@
+{
+ "id": "speciales",
+ "ordre": 6,
+ "special": true,
+ "nom": "Pages spéciales",
+ "idee": "Des pages qu'on oublie souvent : en construction, merci après un formulaire, mentions légales à remplir, page introuvable.",
+ "pour": "Tous les sites",
+ "couleurs": [
+  "#f4f1ea",
+  "#1a1a1a",
+  "#c4532d",
+  "#2f3e46",
+  "#e7e1d4"
+ ],
+ "polices": [
+  "Cormorant Garamond",
+  "Inter"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "En construction",
+   "idee": "Le site arrive bientôt : un mot, un compte à rebours, une adresse pour être prévenu."
+  },
+  {
+   "f": "merci.html",
+   "nom": "Merci",
+   "idee": "La page où arrive un visiteur après un formulaire : merci, la suite, et un retour à l'accueil."
+  },
+  {
+   "f": "mentions-legales.html",
+   "nom": "Mentions légales",
+   "idee": "Un canevas à remplir : éditeur, hébergeur, données personnelles. Les crochets sont à compléter."
+  },
+  {
+   "f": "introuvable.html",
+   "nom": "Page introuvable",
+   "idee": "Pour la page d'erreur du site : un grand 404 qui se balance, une phrase, des liens utiles.",
+   "erreur": true
+  }
+ ]
+}

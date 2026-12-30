@@ -132,11 +132,13 @@ def build_apercu(out):
         copy_medias(out)
         mep.polices_ici(dossiers)
         mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])
+        mep.copie_composants(out, [os.path.join(out, v) for v, _ in VERSIONS])
         mep.copie_editeur(out, VERSIONS, PUBLIC, FABRIQUE)
         shutil.copytree(brutes, os.path.join(out, "editeur", "brut"))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(f'<!doctype html><html lang="fr"><head><meta charset="utf-8">{NOINDEX}<title>Aperçu · Compagnie Origami</title><meta http-equiv="refresh" content="0; url={PUBLIC}/"></head><body><a href="{PUBLIC}/">Aperçu</a></body></html>')
     mep.modele_neuf(out, lambda s: s.replace(formulaires, ""))
+    mep.modeles_sites(out)
     mep.inventaire(out, SITE["name"])      # en dernier : la liste de tout ce qui précède
 
 
@@ -162,6 +164,7 @@ def build_public(out, base="/"):
             f.write("User-agent: *\nAllow: /\n")  # Google doit pouvoir lire le « noindex » des pages
     copy_medias(out)
     mep.copie_polices(out, [out])
+    mep.copie_composants(out, [out])
 
 
 if __name__ == "__main__":

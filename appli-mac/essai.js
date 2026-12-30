@@ -1592,8 +1592,9 @@ range();
   choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
   try {
     win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
-    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
-    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80); calqueAJour();      // le cadre se redessine d'habitude à l'image suivante, qui tarde parfois de plus de deux secondes sur le Mac de GitHub : ici tout de suite, comme dans les autres sections
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"); verifie(p71, "la section ajoutée a sa poignée du bas (" + sel + ")");
+    const r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
     va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
     verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
     va71("mouseup", -120, window); await dort71(200);
@@ -1894,6 +1895,52 @@ range();
   }
   verifie(JSON.stringify(P) === P81, "dessins du site : tout annulé, la page est comme avant");
 }
+// 82. les groupes : un clic les prend tous, un second entre ; agrandir par un coin, tourner, en miroir ; un seul calque ; une copie ; un groupe dans une boîte
+{
+  choisit(null); range(); const P82 = JSON.stringify(P), n82 = pile.length, opt82 = Object.assign({}, OPT), dort82 = ms => new Promise(f => setTimeout(f, ms));
+  const r82 = l => l.map(s => { const r = rectPage(trouve(s)); return [r.l, r.t, r.r, r.b].map(v => Math.round(v * 10) / 10); }), pres82 = (a, b, t) => a.every((r, i) => r.every((v, k) => Math.abs(v - b[i][k]) <= (t || 1.6)));
+  const clic82 = s => { const r = trouve(s).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = doc.elementFromPoint(x, y); souris("mousemove", x, y, e); souris("mousedown", x, y, e); souris("mouseup", x, y, e); };
+  const tire82 = (c, dx, dy, plus) => { calqueAJour(); const h = document.querySelector("#calque .gr-ens .poignee." + c), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, n, X, Y) => n.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window, metaKey: true }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx / 2, y + dy / 2); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); };
+  const cadre82 = () => { const G = Groupes.cadreDe(sels, Groupes.exact()), o = versScene(0, 0); return { l: (G.p.cx - o.x) / zoom - G.p.w / 2, t: (G.p.cy - o.y) / zoom - G.p.h / 2, w: G.p.w, h: G.p.h, a: G.p.ang * 180 / Math.PI }; }, fs82 = s => parseFloat(win.getComputedStyle(trouve(s)).fontSize), lg82 = () => [...volet.querySelectorAll(".lg.gr")];
+  try {
+    prendOutil("edit"); regleOption("txt", "coins"); ajouteSection(); const S = sel; P.el[S].d.h = 1000; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
+    const pose82 = (k, x, y, plus) => { choisit(null); NOUVEAUX[k](); const s = sel, g = geoDe(s, true); delete g.accy; Object.assign(g, { acc: "c", x, y }, plus); delete g.rot; rendu(); return s; };
+    const A = pose82("rectangle", -500, 60, { w: 200, h: 120 }), B = pose82("titre", -280, 80, { w: 260 }), C = pose82("rectangle", -500, 200, { w: 140, h: 90 }), T = [A, B, C]; accroches(T); rendu(); valide(); peint();
+    sels = T.slice(); sel = A; grouper(); const id = Groupes.exact(); choisit(null); await dort82(30); clic82(A); verifie(!!id && sels.length === 3 && Groupes.exact() === id, "groupe : un clic prend les trois objets");
+    await dort82(450); clic82(B); verifie(sels.length === 1 && sel === B, "un second clic entre dans le groupe"); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); verifie(sels.length === 3, "Échap en ressort");
+    const l = lg82(); verifie(l.length === 1 && l[0].classList.contains("on") && l[0].dataset.o === "0" && !T.some(s => lignes.includes(trouve(s))), "dans les calques : une seule ligne, repliée"); l[0].querySelector("[data-plie]").click(); verifie(T.every(s => lignes.includes(trouve(s))), "elle se déplie sur ses objets"); lg82()[0].querySelector("[data-plie]").click();
+    const a = r82(T), k = cadre82(), f = fs82(B); tire82("se", k.w * 0.4 * zoom, k.h * 0.4 * zoom); const k1 = cadre82(), F = k1.w / k.w, b = r82(T);
+    verifie(Math.abs(F - 1.4) < 0.02 && Math.abs(fs82(B) / f - F) < 0.02 && [0, 2].every(i => Math.abs(b[i][0] - (k.l + (a[i][0] - k.l) * F)) < 2 && Math.abs(b[i][3] - (k.t + (a[i][3] - k.t) * F)) < 2), "tiré par un coin : tout grandit du même pas, les écritures aussi (" + [F.toFixed(3), f, fs82(B)] + ")");
+    recule(pile, avenir); verifie(pres82(r82(T), a, 0.2), "annulé d'un coup");
+    sels = T.slice(); sel = A; peint(); ecrire("ens.rot", 30); rendu(); Groupes.pose(); valide(); peint(); const k2 = cadre82(); verifie(Math.abs(k2.a - 30) < 0.3 && Math.abs(k2.w - k.w) < 1.5 && Math.abs(k2.h - k.h) < 1.5 && T.every(s => Math.abs(repere(trouve(s)).ang * 180 / Math.PI - 30) < 0.3), "tourné de 30° dans le volet : tout tourne d'un bloc (" + [k2.a, k2.w, k.w, k2.h, k.h].map(v => v.toFixed(1)) + ")"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); Groupes.retourne("x"); const m = r82(T); verifie(m.every((r, i) => Math.abs(r[0] + a[i][2] - 2 * k.l - k.w) < 1.6 && Math.abs(r[1] - a[i][1]) < 1.6), "« Retourner » : en miroir, chacun de l'autre côté"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); const n = P.aj.length; dupliquer(); const D = sels.slice(); verifie(P.aj.length === n + 3 && Groupes.exact() && Groupes.exact() !== id && Groupes.index().g.size === 2, "dupliqué : un groupe de plus, à lui"); supprimer(); verifie(P.aj.length === n && Groupes.index().g.size === 1 && !D.some(s => P.el[s]), "supprimé d'un bloc");
+    choisit(null); NOUVEAUX.boiteFond(); const X = sel; Object.assign(geoDe(X, true), { acc: "c", x: 40, y: 60, w: 560, h: 420 }); delete geoDe(X, true).accy; rendu(); accroches([X]); rendu(); valide(); sels = T.slice(); sel = A; copier(); choisit(trouve(X)); coller(); const V = sels.slice(), v = r82(V), o = v.map((r, i) => [r[0] - v[0][0], r[1] - v[0][1]]), q = a.map(r => [r[0] - a[0][0], r[1] - a[0][1]]);
+    verifie(V.length === 3 && V.every(s => boiteDe(s) === X) && !!Groupes.exact() && pres82(o, q), "collé dans une boîte : un groupe, dans la même disposition (" + JSON.stringify([o, q]) + ")");
+    sels = T.slice(); sel = A; peint(); degrouper(); choisit(null); clic82(A); verifie(sels.length === 1 && Groupes.index().g.size === 1, "dégroupés : chacun se choisit seul");
+  } finally { Object.keys(OPT).forEach(k => regleOption(k, opt82[k])); choisit(null); while (pile.length > n82) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P82, "groupes : tout annulé, la page est comme avant");
+}
+
+// 83. sur tablette, à part : les colonnes d'une galerie et d'un texte, le bouton ☰, la taille d'un style du thème ; vides, ils suivent l'ordinateur
+{
+  choisit(null); range(); const P83 = JSON.stringify(P), n83 = pile.length, dort83 = ms => new Promise(f => setTimeout(f, ms)), vue83 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort83(350); };
+  const cols83 = s => { const c = win.getComputedStyle(trouve(s).querySelector(".mepw-piste")); return c.gridTemplateColumns.split(" ").length; }, vu83 = (s, q) => { const e = trouve(s).querySelector(q); return !!e && e.getClientRects().length > 0; }, case83 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`), dit83 = () => (document.querySelector(".tab-etat") || {}).textContent || "";
+  const partout83 = async f => { const r = []; for (const v of ["d", "t", "m"]) { await vue83(v); r.push(f()); } return r.join(" / "); };
+  try {
+    const imgs83 = [...doc.images].map(i => i.getAttribute("src")).filter(x => x && !/^data:/.test(x)).slice(0, 4); ajouteSection(); const S83 = sel; P.el[S83].d.h = 1200; rendu(); trouve(S83).scrollIntoView({ behavior: "instant" });
+    ajoute("galerie", { items: imgs83.map(src => ({ src })), mode: "grille", cols: 4, colsm: 1, gap: 8, ratio: "1/1" }, 640, 300); const G83 = sel; peint();
+    verifie(case83("a.colst").value === "" && case83("a.colst").placeholder === "4", "« Colonnes, tablette » : vide, elle montre celles de l'ordinateur"); pose("a.cols", "3"); verifie(case83("a.colst").placeholder === "3", "et les suit");
+    const avant83 = await partout83(() => cols83(G83)); choisit(trouve(G83)); peint(); pose("a.colst", "2"); const apres83 = await partout83(() => cols83(G83)); verifie(avant83 === "3 / 3 / 1" && apres83 === "3 / 2 / 1", "deux colonnes sur tablette seulement (" + avant83 + ", puis " + apres83 + ")");
+    await vue83("t"); choisit(trouve(G83)); peint(); const mot83 = dit83(); document.querySelector('[data-act="tabAuto"]').click(); await dort83(60); verifie(/sauf : colonnes/.test(mot83) && cols83(G83) === 3 && ajoutDe(G83).data.colst === undefined, "« Revenir à l'automatique » : de nouveau trois"); await vue83("d");
+    choisit(trouve(S83)); ajoute("menu", { items: ["Un", "Deux"].map(l => ({ l, href: "#" })), sens: "h", gap: 20, burger: "m" }, 300, 40); const M83 = sel, bur83 = () => (vu83(M83, ".mepw-burger") ? "☰" : "") + (vu83(M83, ".mepw-liens") ? "liens" : ""), m83 = await partout83(bur83); choisit(trouve(M83)); peint(); pose("a.burger", "t"); const t83 = await partout83(bur83);
+    verifie(m83 === "liens / liens / ☰" && t83 === "liens / ☰ / ☰", "le bouton ☰ remplace les liens sur téléphone, ou aussi sur tablette (" + m83 + ", puis " + t83 + ")"); await vue83("d");
+    choisit(trouve(S83)); ajoute("texte", { html: "Un texte assez long pour deux colonnes. ".repeat(12) }, 600, 0); const T83 = sel; peint(); pose("c.cols", "3"); pose("c.colst", "2"); pose("c.colsm", "1"); const x83 = await partout83(() => win.getComputedStyle(trouve(T83)).columnCount); verifie(x83 === "3 / 2 / 1", "un texte : trois, deux, une colonne (" + x83 + ")");
+    const th83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fst: 44, fsm: 30 }] }), ts83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fsm: 30 }] }); verifie(/@media \(min-width:761px\) and \(max-width:1100px\)\{:root\{--mep-t1-s:44px\}\}@media \(max-width:760px\)\{:root\{--mep-t1-s:30px\}\}$/.test(th83) && !/761px/.test(ts83), "thème : une taille à part sur tablette, seulement si on la donne");
+  } finally { choisit(null); await vue83("d"); while (pile.length > n83) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P83 && appareil === "d", "réglages de tablette : tout annulé, la page est comme avant");
+}
+
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
@@ -2008,27 +2055,70 @@ range();
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
 }
-// 93. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+// 93. les composants libres et les widgets : posés, leur volet et leur licence, leurs fichiers pris dans le logiciel, au repos dans l'appli, vivants en « Naviguer », tout annulé (composants.js, widgets.js, vivant.js)
 {
-  choisit(null); const P93 = JSON.stringify(P), n93 = pile.length, photo93 = choisirPhoto, conf93 = window.confirm;
+  choisit(null); const P93 = JSON.stringify(P), n93 = pile.length, calme93 = win.matchMedia("(prefers-reduced-motion: reduce)").matches, b93 = id => doc.querySelector("mep-a .mepw-cp-" + id);
+  const ph93 = [...new Set([].map.call(doc.querySelectorAll("main img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 3), grp93 = () => [...panneau.querySelectorAll("[data-g]")].map(g => g.dataset.g);
   try {
-    const photos93 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
-    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos93, photos93.map(() => null)) : suite(photos93[0], null);
+    verifie(ph93.length === 3, "trois photos de la page pour les composants (" + ph93.length + ")");
+    const pose93 = (id, f) => { choisit(null); f(); rendu(); peint(); const g = grp93(); verifie(g.includes("w-cp-" + id) && g.includes("w-cp-merci") && /licence/i.test(panneau.textContent), "« " + COMPOSANTS[id].nom + " » posé, avec son volet et sa licence (" + g.join(" ") + ")"); };
+    pose93("glitch", () => cpPose("glitch", { src: ph93[0], quand: "auto", duree: 2, de: 0, a: 100, secoue: 20, tranches: 6, haut: 15 }, 420, 300));
+    pose93("avantapres", () => cpPose("avantapres", { a: ph93[0], b: ph93[1], la: "Avant", lb: "Après", pos: 50, trait: "#ffffff", ep: 2 }, 640, 420));
+    pose93("panorama", () => cpPose("panorama", { src: ph93[2], tourne: 2, champ: 100 }, 720, 400));
+    pose93("annote", () => NOUVEAUX["cp:entoure"]());
+    pose93("machine", () => NOUVEAUX["cp:machine"]());
+    pose93("compteur", () => cpPose("compteur", { de: 0, a: 350, dec: 0, apres: "", legende: "représentations", duree: 1, quand: "auto" }, 260, 130));
+    pose93("confettis", () => NOUVEAUX["cp:confettis"]());
+    pose93("penche", () => cpPose("penche", { src: ph93[1], max: 12, echelle: 1.04, persp: 900, vitesse: 400, reflet: true, refletMax: 0.35 }, 360, 460));
+    pose93("livre", () => cpPose("livre", { items: ph93.map(src => ({ src })), couverture: true, ombre: 0.5, vitesse: 300, ratio: 0.71 }, 760, 540));
+    pose93("brouille", () => NOUVEAUX["cp:brouille"]());
+    pose93("qrcode", () => NOUVEAUX["cp:qrcode"]());
+    choisit(null); ajoute("widget", { service: "spotify", lien: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", auclic: true }, 480, 352, { nom: "Spotify" }); rendu(); peint();
+    verifie(["w-widget", "w-widget-clic", "w-widget-demande"].every(g => grp93().includes(g)) && /Internet/.test(panneau.textContent), "un widget Spotify : son volet dit ce qu'il demande");
+    await attends(() => win.PowerGlitch && win.pannellum && win.RoughNotation && win.Typed && win.countUp && win.confetti && win.VanillaTilt && win.St && win.baffle && win.customElements.get("img-comparison-slider"), "les fichiers des composants", 30000);
+    const fic93 = [...doc.querySelectorAll("script[data-mep-cp],link[data-mep-cp]")].map(s => s.src || s.href);
+    verifie(fic93.length >= 10 && fic93.every(s => /\/editeur\/composants\/[a-z0-9]+\//.test(s)), "leurs fichiers viennent du logiciel, sans Internet (" + fic93.length + " : " + fic93[0] + ")");
+    await attends(() => b93("panorama").querySelector(".pnlm-container") && doc.querySelectorAll("mep-a .mepw-cp-annote svg.rough-annotation").length && b93("qrcode").querySelector("svg path"), "l'image fixe des composants", 15000);
+    verifie(!b93("glitch").querySelector("[data-glitched]") && !b93("livre").querySelector(".stf__parent") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque" && !/<span/.test(b93("brouille").querySelector(".mepw-cp-t").innerHTML),
+      "dans l'appli, rien ne bouge : glitch, livre, carte, machine, texte brouillé au repos");
+    document.querySelector('#mode [data-v="nav"]').click();
+    await attends(() => b93("livre").querySelector(".stf__parent") && b93("compteur").querySelector(".mepw-cp-n").textContent === "350", "en « Naviguer », le livre et le compteur", 15000);
+    verifie(b93("livre").querySelector(".mepw-cp-pages").offsetWidth <= b93("livre").offsetWidth + 1, "en « Naviguer » : le livre s'ouvre dans son cadre (" + b93("livre").querySelector(".mepw-cp-pages").offsetWidth + " pour " + b93("livre").offsetWidth + ")");
+    const pg93 = b93("livre").__mepCpPage || 0; b93("livre").querySelector(".mepw-cp-suiv").click();
+    await attends(() => (b93("livre").__mepCpPage || 0) > pg93, "la page du livre tourne", 8000);
+    if (!calme93) await attends(() => b93("glitch").querySelector("[data-glitched]") && (b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "le glitch et la carte qui penche", 8000);
+    verifie(true, calme93 ? "le Mac demande moins de mouvement : glitch, carte et machine restent calmes" : "le glitch se joue, la carte penche");
+    b93("confettis").querySelector(".mepw-cp-bout").click(); await new Promise(f => setTimeout(f, 300));      // canvas-confetti ne lance rien chez qui demande moins de mouvement (disableForReducedMotion)
+    if (!calme93) verifie([...doc.querySelectorAll("body > canvas")].some(c => win.getComputedStyle(c).position === "fixed"), "le bouton lance les confettis");
+    doc.querySelector("mep-a .mepw-wid .mepw-wid-f").click();
+    verifie(/^https:\/\/open\.spotify\.com\/embed\/album\/4aawyAB9vmqN3uQ7FjRGTy/.test((doc.querySelector("mep-a .mepw-wid iframe") || {}).src || ""), "le widget se charge au clic");
+    document.querySelector('#mode [data-v="edit"]').click();
+    await attends(() => !b93("livre").querySelector(".stf__parent") && !b93("glitch").querySelector("[data-glitched]") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "revenu dans l'appli, tout au repos", 8000);
+    verifie(!!b93("panorama").querySelector(".pnlm-container") && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque", "revenu dans l'appli : la photo 360° reste, la machine est remise à sa première phrase");
+  } finally { if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); rendu(); peint(); }
+  verifie(JSON.stringify(P) === P93 && !doc.querySelector("mep-a .mepw-cp, mep-a .mepw-wid"), "composants et widgets : tout annulé, la page est comme avant");
+}
+// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+{
+  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
+  try {
+    const photos99 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos99, photos99.map(() => null)) : suite(photos99[0], null);
     window.confirm = () => true;      // « cette page a déjà un en-tête commun : en ajouter un deuxième ? »
-    const ids93 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos93.length || !MODELES[id].photos));
-    verifie(ids93.length >= (photos93.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids93.length + ")");
-    const fautes93 = [];
-    for (const id of ids93) {
+    const ids99 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos99.length || !MODELES[id].photos));
+    verifie(ids99.length >= (photos99.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids99.length + ")");
+    const fautes99 = [];
+    for (const id of ids99) {
       const s0 = P.sec.length, a0 = P.aj.length, n = pile.length; NOUVEAUX["mod:" + id]();
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
-      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes93.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
+      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
       choisit(null); while (pile.length > n) recule(pile, avenir);
-      if (P.sec.length !== s0 || P.aj.length !== a0) fautes93.push(id + " : pas annulé");
+      if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
-    verifie(!fautes93.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes93.join(" | ") + ")");
-  } finally { choisirPhoto = photo93; window.confirm = conf93; choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); peint(); }
-  verifie(JSON.stringify(P) === P93, "modèles de sections : tout annulé, la page est comme avant");
+    verifie(!fautes99.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes99.join(" | ") + ")");
+  } finally { choisirPhoto = photo99; window.confirm = conf99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P99, "modèles de sections : tout annulé, la page est comme avant");
 }
 // 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
 {

@@ -509,12 +509,12 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
   if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${loupe ? " " + transfoZoom(it.c) : ""}` + I;
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
-  else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
+  else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I + (it.mi && g.w < it.mi[0] ? "min-width:0" + I : "");
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
   if (hl > 0) r += `height:auto!important;aspect-ratio:${hl} / ${g.h}!important;max-height:${g.hp === "t" ? "none" : g.h + "px"}` + I;
   else if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
-  if (g.minh != null) r += `min-height:${g.minh}px` + I;
+  if (g.minh != null) r += `min-height:${g.minh}px` + I; else if (it.mi && g.h != null && g.h < it.mi[1]) r += "min-height:0" + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
   r += declFixe(g);
   if (g.fs != null) r += `font-size:${g.fs}px` + I;
@@ -795,7 +795,8 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.ws != null) r += `word-spacing:${c.ws}px` + I;
   if (c.retrait != null) r += `text-indent:${c.retrait}px` + I;
   if (c.blanc) r += `white-space:${c.blanc}` + I;
-  if (c.cols) r += `column-count:${c.cols}` + I + (c.colg != null ? `column-gap:${c.colg}px` + I : "");
+  if (c.cols) r += `column-count:${c.cols}` + I;
+  if (c.colg != null && (c.cols || c.colst || c.colsm)) r += `column-gap:${c.colg}px` + I;
   if (c.ombt && (c.ombt.x || c.ombt.y || c.ombt.f)) r += `text-shadow:${ombre(c.ombt, true)}` + I;
   else if (sansRien(c.ombt, "xyf")) r += "text-shadow:none" + I;
   if (c.contour && c.contour.e) r += `-webkit-text-stroke:${c.contour.e}px ${c.contour.c || "currentColor"}!important;paint-order:stroke fill` + I;
@@ -1271,6 +1272,7 @@ function compile(el, aj, ord, sec, cop) {
     }      // les décors du gabarit (origine.js)
     if (img && estAjout(s) && sortes[s] !== "boite") commun += `${s} img,${s} .mepw-film>video{${img}}`;
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
+    [["tab", c.colst], ["petit", c.colsm]].forEach(([q, n]) => { if (+n > 0) sur[q] += `${s}{column-count:${+n}${I}}`; });      // un texte en colonnes peut en avoir moins sur tablette ou sur téléphone
     if (sv) {
       const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
       if (+sv.retard > 0) commun += `${hors}{transition-delay:${Math.round(+sv.retard)}ms!important}`;      // le retard : la souris arrive, le passage attend ; elle repart, l'objet revient tout de suite
