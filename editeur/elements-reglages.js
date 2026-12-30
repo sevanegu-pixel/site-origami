@@ -101,11 +101,12 @@ const REGLAGES = {
           ${sous("Trait animé")}${coche("a.trait", "Souligner au survol et sur la page en cours", false, true)}${d.trait ? num("Épaisseur", "a.te", { min: 1, max: 12, u: "px" }) + couleur("Couleur", "a.tc") : ""}
           ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${d.sens === "v" ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
           <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; la page en cours se voit en mode « Naviguer ».</p>`, true)
-        + groupe("w-burger", "Bouton ☰ et volet de téléphone", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["toujours", "Toujours"]], true)}
+        + groupe("w-burger", "Bouton ☰ et volet de téléphone", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["t", "Sur tablette et téléphone"], ["toujours", "Toujours"]], true)}
+          ${!d.burger && d.sens !== "v" ? coche("a.def", "Au téléphone, garder les liens sur une ligne qui défile du doigt") : ""}
           ${d.burger ? `${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ("Mot à côté", "a.bl", "aucun (Menu)")}
             ${sous("Volet qui s'ouvre")}${choix("Arrive", "a.volet", [["", "Par la droite"], ["gauche", "Par la gauche"], ["plein", "Sur tout l'écran"]])}${num("Largeur", "a.vl", { min: 200, max: 700, u: "px" })}
             ${couleur("Fond", "a.vf")}${couleur("Couleur des liens", "a.vc")}${couleur("Page en cours", "a.va")}${num("Taille des liens", "a.vt", { min: 12, max: 60, u: "px" })}${num("Écart", "a.vg", { min: 0, max: 60, u: "px" })}${couleur("Voile sur la page", "a.vo")}
-            <p class="petit">Le volet s'ouvre en mode « Naviguer »${d.burger === "m" ? ", vue téléphone" : ""}.</p>` : ""}`);
+            <p class="petit">Le volet s'ouvre en mode « Naviguer »${d.burger === "m" ? ", vue téléphone" : d.burger === "t" ? ", vue tablette ou téléphone" : ""}.</p>` : ""}`);
     },
   },
   ancre: {
