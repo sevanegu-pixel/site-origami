@@ -1479,6 +1479,7 @@ function menuObjet(x, y, dessous) {
     if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });
     if (Groupes.dessus()) { L.push({ l: "Choisir son groupe", k: "Échap", f: Groupes.remonte }); if (!groupe) L.push({ l: "Sortir du groupe", k: "⇧⌘G", f: Groupes.sortDuGroupe }); }
     L.push(...menuBoites());            // boites.js
+    L.push(...menuModeles());           // garder comme modèle (modeles.js)
     L.push({ l: sels.every(verrou) ? "Déverrouiller" : "Verrouiller", k: "⌘L", f: verrouille });
     if (n === 1 && e !== doc.body) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });

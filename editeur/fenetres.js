@@ -168,18 +168,19 @@ const FENS_FAITES = {
 };
 function fenFaite(nom) {              // pose une fenêtre toute faite et l'ouvre dans la page
   const F = FENS_FAITES[nom]; if (!F || !doc) return;
-  const lance = choix => {
-    finTexte(); fixeTheme();           // comme une section toute faite : elle prend les styles et les couleurs du thème du site, qui existe dès lors
-    const f = F.fait(choix), d = Object.assign({ w: f.w, h: f.h }, f.d), m = Object.assign({ w: f.wm, h: f.hm }, f.m), c = accentsTheme(copie(f.c));
-    if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
-    c.fen = copie(f.fen);
-    const s = creeFen({ d, m, c, alias: f.alias });
-    f.objets.forEach(o => poseDans(s, o[0], o[1], o[2], o[3], o[4], o[5]));
-    sel = s; sels = [s]; cote = "haut"; rendu(); valide(); peint();
-    const ouv = ((P.el[s].c.fen || {}).ouv) || "";
-    dit(`Fenêtre « ${nomFen(fenDe(s))} » ajoutée. ${ouv ? "Elle s'ouvrira toute seule (réglage « Ouverture », à droite)." : "Elle s'ouvre par un lien : groupe « Lien » d'un bouton, « Ouvre la fenêtre »."}`);
-  };
+  const lance = choix => { finTexte(); fixeTheme(); poseFenFaite(F.fait(choix)); };      // comme une section toute faite : elle prend les styles et les couleurs du thème du site, qui existe dès lors
   if (F.photos) choisirPhoto(x => lance(x), F.photos === "plusieurs"); else lance();
+}
+function poseFenFaite(f) {            // f : ce que rend fait() d'une fenêtre toute faite, ou d'un modèle de fenêtre (modeles.js)
+  fixeTheme();
+  const d = Object.assign({ w: f.w, h: f.h }, f.d), m = Object.assign({ w: f.wm, h: f.hm }, f.m), c = accentsTheme(copie(f.c));
+  if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
+  c.fen = copie(f.fen);
+  const s = creeFen({ d, m, c, alias: f.alias });
+  f.objets.forEach(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
+  sel = s; sels = [s]; cote = "haut"; rendu(); valide(); peint();
+  const ouv = ((P.el[s].c.fen || {}).ouv) || "";
+  dit(`Fenêtre « ${nomFen(fenDe(s))} » ajoutée. ${ouv ? "Elle s'ouvrira toute seule (réglage « Ouverture », à droite)." : "Elle s'ouvre par un lien : groupe « Lien » d'un bouton, « Ouvre la fenêtre »."}`);
 }
 NOUVEAUX.fen = () => ajouteFen();
 Object.keys(FENS_FAITES).forEach(k => { NOUVEAUX["fen:" + k] = () => fenFaite(k); });

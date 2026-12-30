@@ -101,20 +101,21 @@ function poseDans(s, type, data, d, m, c, nom) {      // un objet tout prêt dan
 }
 function sectionFaite(nom) {           // pose une section toute faite après celle qu'on a sous les yeux (tout en haut ou tout en bas pour un en-tête ou un pied de page)
   const F = SECTIONS_FAITES[nom]; if (!F || !doc) return;
-  const lance = choix => {
-    fixeTheme();                       // le thème du site existe dès la première section toute faite : elle en prend les styles et les couleurs
-    const f = F.fait(choix), partage = f.partout ? { partout: true, place: f.place } : null;
-    if (partage && P.sec.some(x => x.partout && x.place === f.place && (P.el[cleSection(x)] || {}).alias === f.alias) && !confirm(`Cette page a déjà une section « ${f.alias} » commune à toutes les pages. En ajouter une deuxième ?`)) return;
-    const d = { h: f.h }, m = { h: f.hm };
-    if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
-    const s = creeSection({ d, m, c: accentsTheme(copie(f.c)), alias: f.alias }, null, partage);
-    if (!trouve(s)) { dit("La section n'a pas pu être posée sur cette page"); return; }
-    if (partage) P.el[s].partout = true;
-    f.objets.forEach(o => poseDans(s, o[0], o[1], o[2], o[3], o[4], o[5]));
-    sel = s; sels = [s]; rendu(); valide(); peint(); montre(trouve(s));
-    dit(`Section « ${f.alias} » ajoutée${partage ? ", commune à toutes les pages" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
-  };
+  const lance = choix => { fixeTheme(); poseSectionFaite(F.fait(choix)); };      // le thème du site existe dès la première section toute faite : elle en prend les styles et les couleurs
   if (F.photos) choisirPhoto(x => lance(x), F.photos === "plusieurs"); else lance();
+}
+function poseSectionFaite(f) {        // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js)
+  fixeTheme();
+  const partage = f.partout ? { partout: true, place: f.place } : null;
+  if (partage && P.sec.some(x => x.partout && x.place === f.place && (P.el[cleSection(x)] || {}).alias === f.alias) && !confirm(`Cette page a déjà une section « ${f.alias} » commune à toutes les pages. En ajouter une deuxième ?`)) return;
+  const d = { h: f.h }, m = { h: f.hm };
+  if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
+  const s = creeSection({ d, m, c: accentsTheme(copie(f.c)), alias: f.alias }, null, partage);
+  if (!trouve(s)) { dit("La section n'a pas pu être posée sur cette page"); return; }
+  if (partage) P.el[s].partout = true;
+  f.objets.forEach(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
+  sel = s; sels = [s]; rendu(); valide(); peint(); montre(trouve(s));
+  dit(`Section « ${f.alias} » ajoutée${partage ? ", commune à toutes les pages" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
 }
 Object.keys(SECTIONS_FAITES).forEach(k => { NOUVEAUX["sec:" + k] = () => sectionFaite(k); });
 /* Les petits dessins du catalogue : des traits et des blocs, rien d'autre. */
