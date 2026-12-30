@@ -68,6 +68,7 @@ function porteeOuvre(A, B) {          // à l'ouverture d'une page (ouvre, edite
   const C = A.body || B.body ? porteeOuvreCorps(A.body, B.body) : null; if (C && C.com) com.body = C.com;
   if (C && !A.body) el.body = C.it;
   for (const s in A) el[s] = s === "body" ? C.it : copie(A[s]);
+  const c = (el.body || {}).c; zonesSans = aFondPage(c) && c.zon == null;
   return { el, com };
 }
 function porteeRange(moi, tous) {     // au moment d'écrire (range, editeur.js) : « Toute la page » partagée entre ses deux entrées, et ce que la page cache du commun
