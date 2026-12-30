@@ -1929,7 +1929,14 @@ range();
     couleur97("#aa0000"); verifie(fond97() === "rgb(170, 0, 0)" && !porteeSait("body", "fond").commun, "le fond d'une page : une couleur, pour elle seule (" + fond97() + ")");
     clic97('[data-v="tous"]'); verifie(porteeSait("body", "fond").commun && /toutes les pages/.test(panneau.querySelector('.portee[data-de="fond"] p').textContent), "« Vaut pour : Toutes les pages » : il devient commun");
     if (aZones()) verifie([...doc.querySelectorAll("body *")].some(e => win.getComputedStyle(e).backgroundColor === "rgb(170, 0, 0)"), "ce que le gabarit peint de la couleur de la page suit son fond");
-    await va97(autre97); verifie(fond97() === "rgb(170, 0, 0)", "une autre page a ce fond (" + fond97() + ")");
+    await fenetrePages();
+    {
+      const L = racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre97}"]`); L.querySelector('[data-a="plus"]').click();
+      const m = racinePages.querySelector(".pgs-menu"), a = m.getBoundingClientRect(), couvre = [...L.querySelectorAll("button:not(.pgs-nom)")].filter(b => { const r = b.getBoundingClientRect(); return r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; });
+      verifie(a.height > 60 && !couvre.length, "fenêtre « Pages » : le menu « ⋯ » d'une page ne couvre pas les boutons de sa ligne (" + couvre.map(b => b.dataset.a) + ")"); m.querySelector('[data-a="fond"]').click();
+    }
+    await attends(() => page === autre97 && doc && doc.readyState === "complete" && sel === "body" && panneau.querySelector('.portee[data-de="fond"]'), "« Fond de cette page… » ouvre l'autre page, le réglage sous la main");
+    verifie(fond97() === "rgb(170, 0, 0)", "cette autre page a ce fond (" + fond97() + ")");
     clic97('[data-v="ici"]'); couleur97("#0000aa"); verifie(fond97() === "rgb(0, 0, 170)" && porteeSait("body", "fond").cache, "« Cette page » : elle a le sien, le commun reste");
     fenetreFonds(); verifie(/à elle/.test(ligne97(autre97).textContent) && /suit le fond commun/.test(ligne97(page97).textContent) && /sauf une page/.test(ligne97("").textContent), "la fenêtre « Fond des pages » dit laquelle a le sien (" + ligne97("").textContent.trim().slice(0, 80) + ")"); fermeDlg();
     await va97(page97); verifie(fond97() === "rgb(170, 0, 0)", "la première page garde le fond commun"); await va97(autre97); verifie(fond97() === "rgb(0, 0, 170)", "l'autre garde le sien");
