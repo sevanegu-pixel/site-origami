@@ -87,6 +87,8 @@
 .fe-image{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .fe-image>div{position:absolute;inset:0;overflow:hidden}
 .fe-image>div>*{display:block;width:100%;height:100%;max-width:none}
+.fe-image>.fe-dessin{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.fe-image>.fe-dessin [data-i]:not(.on){opacity:.3!important}
 .fe-image .pale{opacity:.24}
 .fe-image .a-calquer{width:100%;height:100%;object-fit:contain;display:block}
 .fe-non{position:absolute;inset:0;margin:0!important;display:grid;place-items:center;padding:20px;text-align:center;color:var(--doux)}
@@ -109,6 +111,8 @@
 .fe-m{display:grid;gap:4px;margin-bottom:8px;max-height:190px;overflow:auto}
 .sy .fe-m button{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:9px;padding:3px 8px;text-align:left}
 .fe-m svg{fill:var(--lav)}
+.fe-m svg.fe-trait{fill:none;stroke:var(--lav);stroke-width:1.6}
+.fe-fiche .ds-ou{margin:0 0 8px}
 .fe-m i{font-style:normal;font-size:11px;color:var(--doux)}
 .fe-t{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:8px}
 .sy .fe-t button{padding:5px;height:34px;display:grid;place-items:center;border-color:transparent;background:#1a1725;color:var(--lav)}

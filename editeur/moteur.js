@@ -88,6 +88,71 @@ function tiretsLigne(d) {             // { suite : pour stroke-dasharray, bout :
   }
   return r;
 }
+/* Les dessins du site (un <svg> du gabarit : œil, étoiles, logo, flèches…), réglés par dessins.js. Leurs réglages (c.des) :
+     q     leurs pièces, telles que la page les dessine : [[chemin depuis le svg, remplissage, trait, épaisseur du trait, couleur (un arrêt de dégradé), échelle, opacité, opacité du remplissage]…],
+           notées avec le premier réglage : la feuille de style s'écrit sans voir la page ; u : unités du dessin dans un pixel d'écran
+     coul  { x041354 : neuve } une couleur du dessin, remplacée partout où elle sert
+     p     { rang : { f, s, e, o, hide } } une pièce à part : remplissage, trait, épaisseur (en pixels), opacité, masquée (« oui », « non »)
+     tr    épaisseur des traits, en % de l'origine ; te, tc, tou : un contour donné aux pièces qui n'en ont pas (pixels, couleur, « d » : dehors)
+     st, tl, tv, bt, jt : la sorte de trait, la longueur et l'écart de ses tirets, ses bouts, ses angles ; fo : l'opacité des surfaces ;
+     cr    « creux » : seulement les contours (« plein » : les surfaces aussi, au survol d'un dessin creux)
+     pc    { rang : la pièce redessinée à la main } ; plus : [les pièces ajoutées] ; t : { rang : ses points, quand le tracé ne dit pas tout }
+     html, vb, nom, credit : un autre dessin à la place de celui de la page. fixe : c'est le même, arrêté (le site le faisait bouger, on l'a redessiné) ;
+           base : ses pièces, sans celles qu'on y a ajoutées
+   c.sv.des, au survol (c.svx.des, et les états) : seulement ce qui change. */
+const posesDessin = D => D.html != null ? Object.assign({ h: D.html }, D.vb ? { vb: D.vb } : {}) : Object.assign({}, D.pc ? { p: Object.keys(D.pc).filter(i => (D.q || [])[i]).map(i => [D.q[i][0], D.pc[i]]) } : {}, D.plus ? { a: D.plus } : {});      // ce que la page a à poser (mepDessin, applique.js)
+const cleTeinte = v => "x" + String(v || "").replace(/^#/, "").toLowerCase();
+const fusionDessin = (a, b) => { const m = Object.assign({}, a, b, { p: {} }); m.coul = Object.assign({}, (a || {}).coul, (b || {}).coul); [a, b].forEach(x => { const p = (x || {}).p || {}; for (const i in p) m.p[i] = Object.assign({}, m.p[i], p[i]); }); return m; };
+function alluresDessin(D, M) {         // pour chaque pièce de D.q, ce que les réglages M y changent : { propriété : valeur } (cache : elle ne se voit pas)
+  const U = D.u > 0 ? D.u : 1, C = M.coul || {}, net = v => +(+v).toFixed(3);
+  return D.q.map(([, f, s, w, a, z], i) => {
+    const r = {}, p = (M.p || {})[i] || {}, u = U / (z > 0 ? z : 1);
+    if (a) { const n = C[cleTeinte(a)]; if (n) r["stop-color"] = n === "none" ? "transparent" : n; return r; }
+    if (p.hide === "oui") r.cache = true;
+    const F = p.f || (f && C[cleTeinte(f)]) || "", creux = M.cr === "creux" && !!(f || p.f);
+    let S = "", l = null, ajoute = false;
+    if (creux) r.fill = "none"; else if (F) r.fill = F;
+    if (s) { S = p.s || C[cleTeinte(s)] || ""; l = p.e != null ? p.e * u : M.tr != null && M.tr !== 100 ? w * M.tr / 100 : null; }
+    else if (p.s || p.e != null || M.te > 0 || creux) {      // un contour que le dessin n'avait pas
+      l = (p.e != null ? +p.e : M.te > 0 ? +M.te : 1.5) * u; ajoute = l > 0; S = p.s || M.tc || (creux ? F || (/^#/.test(f) ? f : "") : "") || "currentColor";
+      if (ajoute && M.tou === "d" && !creux) { l *= 2; r["paint-order"] = "stroke"; }      // dehors : la surface recouvre la moitié du dedans
+      if (!ajoute) l = null;
+    }
+    if (S && (s || ajoute)) r.stroke = S;
+    if (l != null) r["stroke-width"] = net(l);
+    if (s || ajoute) {
+      const e = l != null ? l : w, t = M.st && e > 0 ? tiretsLigne({ ep: e / u, trait: M.st, tl: M.tl, te: M.tv, bouts: M.bt === "butt" ? "butt" : M.bt === "square" ? "square" : "rond" }) : null;
+      if (t && t.suite) r["stroke-dasharray"] = t.suite.split(" ").map(v => net(v * u)).join(" ");
+      if (t && t.bout) r["stroke-linecap"] = t.bout; else if (M.bt || t) r["stroke-linecap"] = M.bt || "round";
+      if (M.jt || ajoute) r["stroke-linejoin"] = M.jt || "round";
+    }
+    if (M.fo != null && !creux && (f || p.f)) r["fill-opacity"] = net(M.fo);
+    if (p.o != null) r.opacity = net(p.o);
+    return r;
+  });
+}
+const CONTOUR_DESSIN = ["stroke", "stroke-linejoin", "stroke-linecap", "stroke-dasharray", "paint-order"];
+const nuDessin = (q, k) => k === "fill" ? q[1] || "none" : k === "stroke" ? q[2] || "none" : k === "stroke-width" ? (q[2] ? q[3] : 0) : k === "stop-color" ? q[4] : k === "opacity" ? q[6] || 1 : k === "fill-opacity" ? q[7] || 1 : { "stroke-dasharray": "none", "stroke-linecap": "butt", "stroke-linejoin": "miter", "paint-order": "normal" }[k];      // ce que la page dessinait
+/* La feuille d'un dessin. ou : le sélecteur de son svg ; etats : ses autres allures [{ ou, v : ce qui y change, u : la durée et l'allure du
+   passage, r : son retard, a : le passage s'écrit dans l'état (au survol d'un autre objet) }]. Une pièce qui paraît ou s'en va se fond
+   (opacité) ; un contour qui vient au survol pousse depuis rien. */
+function cssDessin(ou, D, etats) {
+  if (!D || !Array.isArray(D.q)) return "";
+  const N = alluresDessin(D, D), E = (etats || []).filter(e => e.v && plein(e.v)).map(e => ({ e, L: alluresDessin(D, fusionDessin(D, e.v)) })), tous = [N].concat(E.map(x => x.L)), passe = {};
+  D.q.forEach((q, i) => {
+    const caches = tous.filter(L => L[i].cache).length;
+    tous.forEach(L => { if (!L[i].cache) return; if (caches === tous.length) L[i] = { display: "none" }; else { L[i].opacity = 0; delete L[i].cache; } });
+    if (!q[2] && !N[i].stroke && !N[i].display) { const x = E.find(x => x.L[i].stroke); if (x) { CONTOUR_DESSIN.forEach(k => { if (x.L[i][k] != null) N[i][k] = x.L[i][k]; }); N[i]["stroke-width"] = 0; } }
+  });
+  const passages = (u, r) => "transition:" + ["fill", "stroke", "stroke-width", "stroke-dasharray", "fill-opacity", "opacity", "stop-color"].map(k => `${k} ${u}${r ? ` ${r}ms` : ""}`).join(",") + I;
+  const regles = (ou, L, plus) => { const G = new Map(); L.forEach((r, i) => { let d = ""; for (const k in r) d += `${k}:${r[k]}` + I; if (plus) d += plus(i, d); if (d) G.set(d, (G.get(d) || []).concat(ou + D.q[i][0])); }); return [...G].map(([d, l]) => `${l.join(",")}{${d}}`).join(""); };
+  const suite = E.map(({ e, L }) => regles(e.ou, L.map((r, i) => {
+    const x = {}, n = N[i]; for (const k in r) if (r[k] !== n[k]) x[k] = r[k];
+    for (const k in n) if (!(k in r) && (D.q[i][2] || !CONTOUR_DESSIN.includes(k))) x[k] = nuDessin(D.q[i], k);
+    return x;
+  }), (i, d) => { if (!d || !e.u) return ""; passe[i] = passe[i] || e.u; return e.a ? passages(e.u, e.r) : e.r ? `transition-delay:${e.r}ms` + I : ""; }));
+  return regles(ou, N, i => passe[i] ? passages(passe[i]) : "") + suite.join("");
+}
 /* Les formes de découpe toutes faites (en plus des bords tordus). */
 const etoile = (n, creux) => { const p = []; for (let i = 0; i < 2 * n; i++) { const a = Math.PI * i / n - Math.PI / 2, r = i % 2 ? creux : 50; p.push(`${+(50 + r * Math.cos(a)).toFixed(1)}% ${+(50 + r * Math.sin(a)).toFixed(1)}%`); } return `polygon(${p.join(",")})`; };
 const FORMES = {
@@ -1157,8 +1222,15 @@ function compile(el, aj, ord, sec) {
       const v = declSurvol(c[q], c); if (v) commun += `${ETAT_CSS[q](s)}{${v}}`;
       L.forEach(x => { const vq = declSurvolGeo(x.g, c[q]); if (vq) sur[x.ou] += `${ETAT_CSS[q](s + x.sel)}{${vq}}`; });
     }
+    if (c.des && c.des.q) {            // un dessin du site : ses couleurs, ses contours, ses pièces (dessins.js)
+      const vx = it.svx && it.svx !== s && c.svx, ts = vx ? ((el[it.svx] || {}).c || {}).sv || {} : {}, lu = (k, d) => vx[k] != null ? vx[k] : ts[k] != null ? ts[k] : d, ms = v => Math.max(0, Math.round(+v || 0));
+      commun += cssDessin(s, c.des, [sv && { ou: hors, v: sv.des, u: `${sv.duree == null ? 200 : sv.duree}ms ${sv.courbe || "ease"}`, r: ms(sv.retard) },
+        vx && { ou: `html:not(.mep-edit) body:has(${it.svx}:hover) ${s}`, v: vx.des, u: `${lu("duree", 200)}ms ${lu("courbe", "") || "ease"}`, r: ms(lu("retard", 0)), a: true }]
+        .concat(Object.keys(ETAT_CSS).map(q => c[q] && { ou: ETAT_CSS[q](s), v: c[q].des })).filter(Boolean));
+    }
     if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet
     if (estAjout(s)) continue;
+    if (c.des && (c.des.html != null || c.des.pc || c.des.plus)) (out.dessins = out.dessins || {})[s] = posesDessin(c.des);      // un autre dessin à la place de celui de la page, ou des pièces redessinées (mepDessin, applique.js)
     if (c.html != null) out.textes[s] = c.html;
     if (c.src) attr(s, "src", c.src);
     if (c.href != null) attr(s, "href", c.href);
