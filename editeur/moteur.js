@@ -828,10 +828,13 @@ function declFiltre(c) {
   if (!r.length) return c.fil && Object.keys(c.fil).some(k => c.fil[k] != null) ? "-webkit-filter:none!important;filter:none" + I : "";      // des filtres tous remis à zéro : ceux du gabarit s'en vont
   return `-webkit-filter:${r.join(" ")}!important;filter:${r.join(" ")}` + I;
 }
+const DECL_BOUTON_SITE = [["background-color", "bg", "var(--mep-c3,#9781ff)"], ["color", "co", "#0b0a10"], ["border-radius", "r", "0px"], ["border", "bd", "0 solid transparent"], ["box-shadow", "o", "none"],
+  ["font-family", "f", "inherit"], ["font-weight", "g", "600"], ["text-transform", "m", "none"], ["letter-spacing", "e", "0px"]].map(x => `${x[0]}:var(--mep-b-${x[1]},${x[2]})` + I).join("");
 const declStyle = id => [["font-family", "f"], ["font-size", "s"], ["font-weight", "g"], ["font-style", "i"], ["text-transform", "m"], ["letter-spacing", "e"], ["line-height", "l"], ["color", "c"]].map(x => `${x[0]}:var(--mep-${id}-${x[1]})` + I).join("");
 function declCommun(c) {              // l'allure, la même sur tous les appareils
   if (!c) return "";
   let r = "";
+  if (c.sb) r += DECL_BOUTON_SITE;       // le style de bouton du site (thème, modeles-ambiances.js) : des variables ; un réglage fait à la main, écrit plus loin, passe devant
   if (/^t\d+$/.test(c.st || "")) r += declStyle(c.st);      // un style de texte du thème du site (theme.js) : des variables que chaque page reçoit ; un réglage fait à la main, écrit plus loin, passe devant
   if (c.color) r += `color:${c.color}` + I;
   r += declFond(c);
@@ -1310,7 +1313,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (sortes[s] === "forme" && (sv || declenche.has(s))) a += "pointer-events:auto;";      // une forme est un décor qui laisse passer la souris, sauf quand son survol change quelque chose
     if (cliquees[s] && (sv || declenche.has(s))) a += "pointer-events:auto" + I;      // dans une boîte qui est un lien, un objet laisse passer la souris, sauf s'il répond au survol
     const boite = sortes[s] === "bouton" ? ">a" : c.alignf && !estAjout(s) ? " " : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
-    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
+    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) || c.sb : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;

@@ -152,6 +152,7 @@ function recule(de, vers) {
   finTexte();
   const tenus = sels.map(trouve), tenu = trouve(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
   vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || []; P.cop = P.cop || []; oublieOrigines();
+  reculeTheme(vers[vers.length - 1]);      // une ambiance posée ou défaite : le thème du site suit (modeles-ambiances.js)
   if (fenId && !P.sec.some(x => x.fen && x.id === fenId)) fenId = null;      // la fenêtre surgissante ouverte n'existe plus
   rendu();
   const nom = e => e && e.isConnected ? selecteur(e) : null;
