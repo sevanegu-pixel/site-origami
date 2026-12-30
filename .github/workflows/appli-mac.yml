@@ -69,6 +69,18 @@ jobs:
         shell: bash
         run: |
           ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai.log"
+      - name: Diagnostic découpe (temporaire)
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          ATELIER_ESSAI="$RUNNER_TEMP/diag.png" ATELIER_ESSAI_JS="$PWD/appli-mac/diag-decoupe.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/diag.log" 200 || true
+          grep -E "réussi|échoué" "$RUNNER_TEMP/diag.log" | cut -c1-3000 | sed 's/^/::notice title=diag::/' || true
+      - name: Photo du diagnostic
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag
+          path: ${{ runner.temp }}/diag.*
       - name: Essayer l'éditeur, comme en ligne
         if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
         shell: bash
