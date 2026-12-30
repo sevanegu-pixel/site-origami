@@ -1,0 +1,13 @@
+/* Origami Atelier : les petits dessins des modèles de boutons (modeles-boutons.js), dans le catalogue « Ajouter » et dans le gestionnaire
+   « Modèles ». Chaque bouton est dessiné à sa vraie taille puis réduit ; son allure est écrite sur lui (attribut style), son survol par
+   modeles-boutons.js. Feuille liée par index.html : la fenêtre « Modèles » de l'appli Mac la reprend. Les polices des modèles viennent
+   du logiciel (polices/), donc là sans connexion. */
+@import url("polices/playfair-display/police.css");
+@import url("polices/caveat/police.css");
+@import url("polices/press-start-2p/police.css");
+@import url("polices/space-mono/police.css");
+@import url("polices/bebas-neue/police.css");
+@import url("polices/anton/police.css");
+@import url("polices/fraunces/police.css");
+.mb{display:block;position:relative;width:70px;height:34px;pointer-events:none}
+.mb>i{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;font:500 16px/1.2 system-ui,-apple-system,sans-serif;font-style:normal;white-space:nowrap;color:#fff;transform-origin:0 0}

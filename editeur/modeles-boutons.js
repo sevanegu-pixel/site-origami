@@ -84,26 +84,19 @@ const MODELES_BOUTONS = {
 
 /* ---------- dans le catalogue ---------- */
 const mbId = k => "bout-" + k.replace(/[A-Z]/g, x => "-" + x.toLowerCase());      // « piluleContour » → « bout-pilule-contour »
-/* Le dessin d'une case : le bouton à sa vraie taille, réduit (zoom) pour tenir dans la case. Sa police vient du logiciel (polices/…/police.css). */
-const MB_MINI_L = 66, MB_MINI_H = 30;
+/* Le dessin d'une case : le bouton à sa vraie taille, réduit (scale) pour tenir dans la case. Son allure est écrite sur lui, sans « !important »
+   pour que la règle de survol passe devant ; la place et les polices sont dans modeles-boutons.css (liée par index.html, que la fenêtre
+   « Modèles » de l'appli Mac reprend). Le survol, lui, est une feuille posée ici : dans le catalogue, et dans le gestionnaire (.mm). */
+const MB_MINI_L = 70, MB_MINI_H = 34;
 const MINIS_BOUTONS = {};
-let mbFeuille = null;
-function mbPolices() {                // les polices des modèles, dans le document de l'appli : pour que les cases montrent la vraie
-  if (mbFeuille) return; mbFeuille = 1;
-  const l = new Set(); Object.values(MODELES_BOUTONS).forEach(M => { const f = /^"([^"]+)"$/.exec(M.c.font || ""); if (f) l.add(f[1]); });
-  l.forEach(n => { const e = document.createElement("link"); e.rel = "stylesheet"; e.href = `polices/${dossierPolice(n)}/police.css`; document.head.appendChild(e); });
-}
-function mbStyles() {                 // l'allure de chaque case, normale et survolée, écrite comme dans la page
-  let css = "#ajouter .mb{display:block;position:relative;width:" + MB_MINI_L + "px;height:" + MB_MINI_H + "px}"
-    + "#ajouter .mb>i{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;font:500 16px/1.2 system-ui,sans-serif;font-style:normal;white-space:nowrap;color:#fff;transform-origin:0 0}"
-    + "";
+function mbStyles() {
+  let css = "";
   Object.keys(MODELES_BOUTONS).forEach(k => {
     const M = MODELES_BOUTONS[k], g = M.g || {}, c = M.c, z = Math.min(MB_MINI_L / (M.w + 14), MB_MINI_H / (M.h + 10), 0.6);
     const sv = c.sv || {}, t = (dx, dy, rot, sc) => `translate(-50%,-50%) translate(${dx || 0}px,${dy || 0}px) rotate(${rot || 0}deg) scale(${sc == null ? 1 : sc})`;
     const base = `width:${M.w}px;height:${M.h}px;${g.fs ? `font-size:${g.fs}px;` : ""}transform:scale(${z.toFixed(3)}) ${t(0, 0, g.rot)};${g.bords ? `clip-path:${mbBords(g.bords)};` : ""}`;
-    css += `#ajouter .mb-${k}>i{${base}${declCommun(c)}}`;
-    if (plein(sv)) css += `#ajouter button:hover .mb-${k}>i{${declSurvol(sv, c)}transform:scale(${z.toFixed(3)}) ${t(sv.dx, sv.dy, (g.rot || 0) + (sv.rot || 0), sv.sc)}!important}`;
-    MINIS_BOUTONS[k] = `<span class="mb mb-${k}"><i>${esc(M.t)}</i></span>`;
+    if (plein(sv)) css += `:is(button,.mm):hover .mb-${k}>i{${declSurvol(sv, c)}transform:scale(${z.toFixed(3)}) ${t(sv.dx, sv.dy, (g.rot || 0) + (sv.rot || 0), sv.sc)}!important}`;
+    MINIS_BOUTONS[k] = `<span class="mb mb-${k}"><i style="${esc(base + declCommun(c).replace(/!important/g, ""))}">${esc(M.t)}</i></span>`;
   });
   const e = document.createElement("style"); e.id = "mb-css"; e.textContent = css; document.head.appendChild(e);
 }
@@ -118,7 +111,7 @@ function mbPolicesDe(cs) {            // les polices du logiciel que portent ces
   const ns = [...l].filter(n => !policesSite().some(p => p.n === n) && !(doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n)));
   if (ns.length) policeSite(x => ns.forEach(n => x.push({ n })));
 }
-mbStyles(); mbPolices();
+mbStyles();
 ajouteModeles("Boutons et liens", Object.keys(MODELES_BOUTONS).map(k => {
   const M = MODELES_BOUTONS[k];
   return { id: mbId(k), nom: M.nom, mots: "bouton " + M.mots, mini: MINIS_BOUTONS[k],
