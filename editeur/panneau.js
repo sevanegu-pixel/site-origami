@@ -565,7 +565,7 @@ function branchePanneau() {
     const vieux = perdus[+b.dataset.rattache], it = P.el[vieux], e = trouve(sel);
     if (!it || !e) return;
     delete P.el[vieux]; delete P.el[sel]; rendu();          // l'objet retrouve d'abord son état d'origine, pour le mesurer
-    drapeaux(it, e); P.el[sel] = it; rendu(); valide(); peint();
+    drapeaux(it, e); delete it.rg; noteRangee(it, e); P.el[sel] = it; rendu(); valide(); peint();
   });
   const fait = {
     corps: () => choisit(doc.body), teintes: () => Teintes.ouvre(), teinte: ev => Teintes.ouvre(ev.currentTarget.dataset.v), raccourcis, dupliquer, suppr: supprimer, verrou: verrouille, grouper, degrouper,

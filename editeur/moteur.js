@@ -495,7 +495,7 @@ const separeFond = c => { const f = {}, r = {}; for (const k in c || {}) (FOND_S
 const I = "!important;";
 function echelles(g) { const s = g.sc == null ? 1 : g.sc; return [s * (g.mh ? -1 : 1), s * (g.mv ? -1 : 1)]; }
 const etire = g => g.acc === "e" && g.w != null && g.wl != null && !FIXES[g.fixe];      // un ajout étiré d'un bord à l'autre de sa section : g.w vaut pour une section large de g.wl
-function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : place, taille, marges, découpe
+function declGeo(g, it, loupe, q) {          // ce qui dépend de l'appareil (q) : place, taille, marges, découpe
   if (!g) return "";
   if (g.hide) return "display:none!important;";
   let r = "";
@@ -513,6 +513,11 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
   if (hl > 0) r += `height:auto!important;aspect-ratio:${hl} / ${g.h}!important;max-height:${g.hp === "t" ? "none" : g.h + "px"}` + I;
   else if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
+  if (g.w != null || g.h != null) {
+    if (it.cb) r += "box-sizing:border-box" + I;
+    const rg = it.rg && (it.rg[q] || (q === "t" && it.rg.d));      // dans une rangée ou une colonne du gabarit : sa taille ne se partage plus avec les autres (noteRangee, editeur.js)
+    if (rg && (rg === "c" ? g.h : g.w) != null) r += "flex:0 0 auto" + I;
+  }
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
   if (g.minh != null) r += `min-height:${g.minh}px` + I; else if (it.mi && g.h != null && g.h < it.mi[1]) r += "min-height:0" + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
@@ -1279,7 +1284,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
-      x.r = declGeo(x.g, it, loupe); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
+      x.r = declGeo(x.g, it, loupe, x.q); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
     const zone = estAjout(s) && sv && L.some(x => zoneSurvol(x.g, sv));      // il quitte sa place au survol : une zone invisible y reste (zoneSurvol)
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) {
       if (zone && !zoomImage(c)) commun += `${s}>*{border-radius:inherit!important;overflow:hidden!important;isolation:isolate!important}`;      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone

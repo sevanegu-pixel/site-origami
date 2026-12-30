@@ -318,9 +318,10 @@ function etiquette(el) {              // un nom lisible, gardé avec les réglag
 }
 function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pour que les réglages prennent
   const cs = e ? win.getComputedStyle(e) : null;
-  delete it.ib; delete it.zp; delete it.rz; delete it.mi;
+  delete it.ib; delete it.zp; delete it.rz; delete it.mi; delete it.cb;
   if (cs && cs.display === "inline") it.ib = 1;
   if (cs && cs.position === "static") it.zp = 1;
+  if (cs && cs.boxSizing === "content-box" && !/^MEP-/.test(e.tagName)) it.cb = 1;      // le gabarit compte sa taille sans ses marges intérieures ni sa bordure : le volet et les poignées, eux, montrent la taille entière
   if (cs && !/^MEP-/.test(e.tagName)) { const m = [cs.minWidth, cs.minHeight].map(v => /px$/.test(v) ? Math.round(parseFloat(v)) : 0); if (m[0] || m[1]) it.mi = m; }      // la plus petite taille que le gabarit lui laisse (un bouton) : une largeur ou une hauteur réglée plus petite passe outre
   if (cs && /^(IMG|VIDEO)$/.test(e.tagName)) { const c = it.c || {}, r = parseFloat(cs.borderTopLeftRadius); if (r > 0 && !/%/.test(cs.borderTopLeftRadius) && !c.rond && !c.rayons && c.rayon == null) it.rz = r; }      // les coins que le gabarit donne à une image : à refaire quand elle est grossie dans son cadre
   if (e) { it.nom = etiquette(e); noteCalques(it, e); }
@@ -345,6 +346,13 @@ function noteCalques(it, e) {
   const f = win.getComputedStyle(e).filter, c = it.c || {};
   if (!/mep-/.test(f) && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) && !(c.omb && c.omb.forme)) { if (f && f !== "none") it.gf = f; else delete it.gf; }
 }
+/* Dans une rangée ou une colonne du gabarit (« flex »), c'est elle qui partage la place : une largeur (une hauteur dans une colonne) réglée n'y ferait rien,
+   ou s'arrêterait en route. it.rg le retient par appareil ({ d: "r", m: "c" }) : declGeo (moteur.js) l'en dégage dès que cette taille est réglée. */
+function noteRangee(it, e) {
+  if (!e || /^MEP-/.test(e.tagName)) return;
+  let p = e.parentElement, cs; while (p && (cs = win.getComputedStyle(p)).display === "contents") p = p.parentElement;
+  if (p && /flex$/.test(cs.display)) (it.rg = it.rg || {})[appareil] = /^column/.test(cs.flexDirection) ? "c" : "r";
+}
 const communAuSite = e => !!e && !!doc && e !== doc.body && e !== doc.documentElement && doc.body.contains(e) && !!doc.querySelector("main") && !e.closest("main,mep-a,mep-s,mep-f,mep-c,mep-o");      // un élément du gabarit hors du contenu de la page : il est le même sur toutes les pages
 function itemDe(s, creer) {
   if (!s) return null;
@@ -356,6 +364,7 @@ function itemDe(s, creer) {
   }
   const it = P.el[s];
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
+  if (creer && it && !estAjout(s) && !Pareils.est(s)) noteRangee(it, trouve(s));
   if (creer && it && s === "body") porteeDoffice(it);      // ce qui vaut d'office pour toutes les pages (portee.js)
   if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) noteCalques(it, e); }      // noté avant que les bordures suivent la découpe
   if (creer && it && !it.nat && !Pareils.est(s) && !placeAuto(s, it)) { const n = natureDe(trouve(s), it); if (n) it.nat = n; }      // sa place naturelle sur ordinateur, avant qu'on le déplace : elle sert sur tablette (tablette.js)

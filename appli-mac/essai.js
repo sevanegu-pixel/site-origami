@@ -2029,6 +2029,19 @@ if (Teintes.la()) {
     verifie(px103([T103.e]) === avait103 && JSON.stringify(P) === avant103, "tout annulé : la page est comme avant (" + px103([T103.e]) + ")");
   }
 }
+// 104. dans une rangée ou une colonne du gabarit (« flex »), une largeur ou une hauteur réglée prend, même si la rangée partageait la place autrement (noteRangee, editeur.js)
+{
+  choisit(null); range(); const n104 = pile.length, avant104 = JSON.stringify(P);
+  const sens104 = e => { const c = win.getComputedStyle(e.parentElement); return !/flex$/.test(c.display) || win.getComputedStyle(e).position === "absolute" ? "" : /^column/.test(c.flexDirection) ? "h" : "w"; };
+  const tenu104 = (e, k, d) => { const s = selecteur(e); if (!s || P.el[s] || e.closest("mep-a,mep-s,mep-f,svg")) return false; const n = k === "w" ? "offsetWidth" : "offsetHeight", v = e[n], st = e.getAttribute("style"); if (v < 60) return false; e.style.setProperty(k === "w" ? "width" : "height", v + d + "px", "important"); const r = Math.abs(e[n] - v) < 1; st == null ? e.removeAttribute("style") : e.setAttribute("style", st); return r; };      // la rangée y décide : la règle toute simple n'y fait rien
+  let E104 = null, d104 = 0; for (const e of doc.querySelectorAll("body *")) { if (!/^(DIV|UL|LI|SPAN|A|P|BUTTON|NAV|H2)$/.test(e.tagName) || !e.getClientRects().length || !sens104(e)) continue; d104 = [-24, 40].find(d => tenu104(e, sens104(e), d)); if (d104) { E104 = e; break; } }
+  verifie(!!E104, "un élément du site dont le gabarit décide la taille");
+  if (E104) {
+    const k = sens104(E104), n = k === "w" ? "offsetWidth" : "offsetHeight", v = E104[n]; choisit(E104); ecrire("g." + k, v + d104); rendu(); valide(); peint();
+    verifie(Math.abs(trouve(sel)[n] - (v + d104)) <= 1, "il prend la " + (k === "w" ? "largeur" : "hauteur") + " réglée (" + E104.tagName.toLowerCase() + ", " + v + " → " + trouve(sel)[n] + ")");
+    while (pile.length > n104) recule(pile, avenir); range(); choisit(null); peint(); verifie(E104[n] === v && JSON.stringify(P) === avant104, "annulé : sa taille d'avant (" + E104[n] + ")");
+  }
+}
 // 102. une ambiance (modeles-ambiances.js) emmène le fond de toutes les pages quand c'est une couleur choisie à la main ; « Annuler » remet le fond et le thème, même après une deuxième
 {
   const theme102 = () => JSON.stringify(themeSite() || null), fond102 = () => win.getComputedStyle(doc.body).backgroundColor, id102 = ["amb-kraft", "amb-mer"];
