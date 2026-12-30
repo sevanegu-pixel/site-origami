@@ -2042,8 +2042,8 @@ range();
     await attends(() => (b93("livre").__mepCpPage || 0) > pg93, "la page du livre tourne", 8000);
     if (!calme93) await attends(() => b93("glitch").querySelector("[data-glitched]") && (b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "le glitch et la carte qui penche", 8000);
     verifie(true, calme93 ? "le Mac demande moins de mouvement : glitch, carte et machine restent calmes" : "le glitch se joue, la carte penche");
-    b93("confettis").querySelector(".mepw-cp-bout").click(); await new Promise(f => setTimeout(f, 300));
-    verifie([...doc.querySelectorAll("body > canvas")].some(c => win.getComputedStyle(c).position === "fixed"), "le bouton lance les confettis");
+    b93("confettis").querySelector(".mepw-cp-bout").click(); await new Promise(f => setTimeout(f, 300));      // canvas-confetti ne lance rien chez qui demande moins de mouvement (disableForReducedMotion)
+    if (!calme93) verifie([...doc.querySelectorAll("body > canvas")].some(c => win.getComputedStyle(c).position === "fixed"), "le bouton lance les confettis");
     doc.querySelector("mep-a .mepw-wid .mepw-wid-f").click();
     verifie(/^https:\/\/open\.spotify\.com\/embed\/album\/4aawyAB9vmqN3uQ7FjRGTy/.test((doc.querySelector("mep-a .mepw-wid iframe") || {}).src || ""), "le widget se charge au clic");
     document.querySelector('#mode [data-v="edit"]').click();
