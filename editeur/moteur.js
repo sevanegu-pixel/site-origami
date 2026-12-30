@@ -321,15 +321,18 @@ function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écri
 }
 const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
 /* Une bordure sur un objet découpé (c.bd) suit sa découpe. La bordure de CSS reste là pour la place qu'elle prend, mais ne se peint plus (border-image
-   transparente) ; un calque posé par-dessus l'objet (::after, ou ::before quand ::after sert déjà) peint le contour de la découpe : un aplat de la couleur
-   de la bordure (--mep-bc, qui change aussi au survol), masqué par un dessin SVG du contour. Le trait y est deux fois plus épais que la bordure et centré
-   sur le bord : la découpe en garde la moitié intérieure, comme une bordure de CSS reste dans le cadre. Il garde son épaisseur quand l'objet change de
-   taille (non-scaling-stroke). Une image, une vidéo du site n'ont pas de calque à elles, et un élément du site qui coupe ce qui dépasse couperait le sien (it.pa,
-   noté par drapeaux, editeur.js) : leur bordure reste droite. */
+   transparente, écrite assez fort pour tenir au survol, dont le raccourci « border: » la remettrait). Le contour de la découpe se peint de deux façons :
+   - un calque posé par-dessus l'objet (::after, ou ::before quand ::after sert déjà) : un aplat de la couleur de la bordure (--mep-bc, qui change
+     aussi au survol), masqué par un dessin SVG du contour. C'est le cas des objets ajoutés et des éléments du site qui peuvent le porter ;
+   - un filtre SVG (feImage) qui pose le dessin du contour sur l'objet : pour une image ou une vidéo du site, qui n'ont pas de calque à elles, et pour
+     un élément du site dont les calques sont pris ou qui couperait le sien (it.pa, noté par calquesLibres, editeur.js). Un filtre passe avant la découpe :
+     elle le coupe donc comme le reste. Sa couleur est écrite dans le dessin : au survol, un second filtre prend la couleur du survol.
+   Dans les deux cas le trait est deux fois plus épais que la bordure et centré sur le bord : la découpe en garde la moitié intérieure, comme une bordure
+   de CSS reste dans le cadre. Il garde son épaisseur quand l'objet change de taille (non-scaling-stroke, dessin sans taille à lui). */
 const SANS_CALQUE = /^(IMG|VIDEO|AUDIO|IFRAME|CANVAS|INPUT|TEXTAREA|SELECT|OBJECT|EMBED|PICTURE|BR|HR|svg)$/i;
-function cheminDecoupe(g, W, H) {      // la découpe d'un objet (placé selon g, W × H pixels) en chemin SVG, de 0 à 100 dans les deux sens ; rien si elle ne se lit pas
+function cheminDecoupe(g, W, H, Z) {   // la découpe d'un objet (placé selon g, W × H pixels) en chemin SVG, de 0 à 100 dans les deux sens ; rien si elle ne se lit pas. Z : [zoom, [x, y]] d'une image du site grossie (formeZoom)
   if (!g || g.forme === "sans") return "";
-  const f = v => +v.toFixed(2), suite = l => "M" + l.map(q => `${f(q[0])} ${f(q[1])}`).join("L") + "Z";
+  const f = v => +v.toFixed(2), z = Z ? Z[0] : 1, va = (v, i) => Z ? Z[1][i] + (v - Z[1][i]) / z : v, suite = l => "M" + l.map(q => `${f(va(q[0], 0))} ${f(va(q[1], 1))}`).join("L") + "Z";
   if (g.forme === "perso" && g.tr && (g.tr.p || []).length > 2) { const l = contoursForme(tailleTrace(g.tr, g)); if (l.length) return l.map(suite).join(""); }
   const cp = coupeDe(g); if (!cp || cp === "none") return "";
   const val = (t, L) => { let m; t = t.trim();
@@ -338,21 +341,44 @@ function cheminDecoupe(g, W, H) {      // la découpe d'un objet (placé selon g
     if ((m = /^calc\(100% - (-?[\d.]+)px\)$/.exec(t))) return 100 - +m[1] / L * 100;
     return null; };
   let m = /^ellipse\(\s*(\S+)\s+(\S+)\s+at\s+(\S+)\s+(\S+)\s*\)$/.exec(cp);
-  if (m) { const [rx, ry, cx, cy] = [val(m[1], W), val(m[2], H), val(m[3], W), val(m[4], H)]; if ([rx, ry, cx, cy].some(v => v == null)) return ""; return `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`; }
+  if (m) { let [rx, ry, cx, cy] = [val(m[1], W), val(m[2], H), val(m[3], W), val(m[4], H)]; if ([rx, ry, cx, cy].some(v => v == null)) return ""; cx = va(cx, 0); cy = va(cy, 1); rx /= z; ry /= z; return `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`; }
   m = /^polygon\((.*)\)$/.exec(cp); if (!m || /^\s*evenodd/.test(m[1])) return "";      // plusieurs morceaux reliés par des ponts : seules les formes dessinées (plus haut) les donnent à part
   const P = coupeHaut(m[1], /,/).map(q => { const x = coupeHaut(q, /\s/); return x.length === 2 ? [val(x[0], W), val(x[1], H)] : [null]; });
   return P.length > 2 && P.every(q => q[0] != null && q[1] != null) ? suite(P) : "";
 }
-function bordSuitDecoupe(s, x, it, c, libres, dedans) {      // pour une place x de l'objet s : ce que sa bordure devient ; libres : 1 si ::after est libre, 2 si ::before l'est ; dedans : la découpe et la bordure ont passé à son contenu (ombreDecoupee)
-  const b = c.bd, g = x.g || {}; if (!b || !(b.e > 0) || b.s === "none" || b.s === "hidden" || !(libres & 3) || (!estAjout(s) && c.dep && c.dep !== "visible")) return "";
-  const W = g.w > 0 ? g.w : (it.d || {}).w > 0 ? it.d.w : 300, H = g.h > 0 ? g.h : (it.d || {}).h > 0 ? it.d.h : 300, d = cheminDecoupe(g, W, H); if (!d) return "";
-  const e = +b.e, q = libres & 1 ? "::after" : "::before", cote = k => dedans || b[k] === false ? "0" : `-${e}px`;
+const enDonnee = svg => `data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E").replace(/'/g, "%27").replace(/"/g, "%22")}`;
+function traitDecoupe(b, d, e, couleur) {      // le dessin du contour d : un trait d'épaisseur 2e (la moitié se voit), plein, en tirets ou en points
   const tirets = b.s === "dashed" ? ` stroke-dasharray='${n3(e * 3)} ${n3(e * 2)}'` : b.s === "dotted" ? ` stroke-dasharray='0 ${n3(e * 3)}' stroke-linecap='round'` : "";
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='${d}' fill='none' stroke='#000' stroke-width='${n3(e * 2)}' stroke-linejoin='round'${tirets} vector-effect='non-scaling-stroke'/></svg>`;
-  const url = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`, cp = coupeDe(g);
-  const sel = `${s}${x.sel}`, rien = "border-image:linear-gradient(#0000,#0000) 1" + I;
+  return `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='${d}' fill='none' stroke='${couleur}' stroke-width='${n3(e * 2)}' stroke-linejoin='round'${tirets} vector-effect='non-scaling-stroke'/></svg>`;
+}
+function filtreTrait(svg) {            // → { id, svg } : le filtre qui pose ce dessin sur l'objet, à sa taille
+  const u = enDonnee(svg), corps = `<filter id='ID' x='0' y='0' width='1' height='1' primitiveUnits='objectBoundingBox' color-interpolation-filters='sRGB'><feImage href='${u}' xlink:href='${u}' x='0' y='0' width='1' height='1' preserveAspectRatio='none' result='k'/><feMerge><feMergeNode in='SourceGraphic'/><feMergeNode in='k'/></feMerge></filter>`, id = "mep-bd-" + hashTexte(corps);
+  return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
+}
+/* Pour une place x de l'objet s : ce que sa bordure devient. libres : 1 si ::after est libre, 2 si ::before l'est ; dedans : la découpe et la bordure ont passé
+   à son contenu (ombreDecoupee) ; o : { loupe : une image du site grossie dans son cadre, sv : son survol, filtres : où poser les filtres SVG }. */
+function bordSuitDecoupe(s, x, it, c, libres, dedans, o) {
+  const b = c.bd, g = x.g || {}; if (!b || !(b.e > 0) || b.s === "none" || b.s === "hidden") return "";
+  const coupe = !estAjout(s) && c.dep && c.dep !== "visible", calque = libres & 3 && !coupe && !o.loupe, filtre = !estAjout(s) && (it.pa & 8) && !calque;      // un élément du site qui coupe ce qui dépasse couperait son calque
+  if (!calque && !filtre) return "";
+  const T = it.tb || [], W = g.w > 0 ? g.w : (it.d || {}).w > 0 ? it.d.w : T[0] > 0 ? T[0] : 300, H = g.h > 0 ? g.h : (it.d || {}).h > 0 ? it.d.h : T[1] > 0 ? T[1] : 300;
+  const z = o.loupe ? zoomImage(c) : 0, d = cheminDecoupe(g, W, H, z ? [z, pointCadre(c)] : null); if (!d) return "";
+  const e = +b.e / (z || 1), sel = `${s}${x.sel}`, rien = `html:not(#_):not(#_) ${sel}${dedans ? ">*" : ""}{border-image:linear-gradient(#0000,#0000) 1${I}}`;
+  if (filtre) {
+    const pose = col => { const F = filtreTrait(traitDecoupe(b, d, e, col)); o.filtres[F.id] = F.svg; return `url(#${F.id})`; };
+    const ses = listeFiltres(c), gab = !ses.length && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) ? it.gf || "" : "", reste = ses.length ? ses.join(" ") : gab;      // ses filtres à lui, sinon ceux du gabarit (it.gf), que le nôtre ne doit pas chasser
+    const col = b.c || c.color || "#000", vf = (l, u) => `-webkit-filter:${u}${l ? " " + l : ""}${I}filter:${u}${l ? " " + l : ""}${I}`;
+    let r = rien + `${sel}{${vf(reste, pose(col))}}`;
+    const sv = o.sv; if (sv) {      // au survol : la couleur du survol, et les filtres du survol s'il en a
+      const cs = sv.bdc || (sv.bd && sv.bd.c) || col, ds = /(?:^|;)filter:([^;!]*)/.exec(declSurvol(sv, c));
+      if (cs !== col || ds) r += `html:not(.mep-edit) ${sel}:hover{${vf(ds ? ds[1].trim().replace(/^none$/, "") : reste, pose(cs))}}`;
+    }
+    return r;
+  }
+  const q = libres & 1 ? "::after" : "::before", cote = k => dedans || b[k] === false ? "0" : `-${e}px`;
+  const url = `url("${enDonnee(traitDecoupe(b, d, e, "#000"))}")`, cp = coupeDe(g);
   const ici = (it.pa & 4 ? "position:relative" + I : "") + (estAjout(s) && !dedans ? "overflow:visible" + I : "");      // « coupé au bord » couperait le calque au ras de la bordure : la découpe, elle, coupe déjà tout ce qui dépasse
-  return `html:not(#_):not(#_) ${sel}${dedans ? ">*" : ""}{${rien}}${ici ? `html:not(#_):not(#_) ${sel}{${ici}}` : ""}`
+  return rien + (ici ? `html:not(#_):not(#_) ${sel}{${ici}}` : "")
     + `:is(${sel})${q}{content:""${I}display:block${I}position:absolute${I}inset:${cote("h")} ${cote("d")} ${cote("b")} ${cote("g")}${I}width:auto${I}height:auto${I}margin:0${I}padding:0${I}border:0${I}`
     + `z-index:2147483000${I}pointer-events:none${I}transform:none${I}opacity:1${I}filter:none${I}background:var(--mep-bc,currentColor)${I}`
     + `-webkit-mask:${url} 0 0/100% 100% no-repeat${I}mask:${url} 0 0/100% 100% no-repeat${I}${cp && cp !== "none" ? `-webkit-clip-path:${cp}${I}clip-path:${cp}${I}` : ""}}`;
@@ -1195,9 +1221,9 @@ function compile(el, aj, ord, sec, cop) {
     }
     L.forEach(x => {
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
-      if (!loupe && !seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
+      if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
         const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
-        sur[x.ou] += bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0));
+        sur[x.ou] += bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0), { loupe, sv, filtres });
       }
       if (hotes[s] && !(x.g || {}).hide) x.r += declAccroche(x.g);
       if (fens[s]) x.r += declFenGeo(x.g, x.q, margeFen(it));
