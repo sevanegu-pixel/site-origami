@@ -509,12 +509,12 @@ function declGeo(g, it, loupe) {             // ce qui dépend de l'appareil : p
   const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
   if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${loupe ? " " + transfoZoom(it.c) : ""}` + I;
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
-  else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I;
+  else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I + (it.mi && g.w < it.mi[0] ? "min-width:0" + I : "");
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
   if (hl > 0) r += `height:auto!important;aspect-ratio:${hl} / ${g.h}!important;max-height:${g.hp === "t" ? "none" : g.h + "px"}` + I;
   else if (g.h != null) r += `height:${g.h}px!important;max-height:none` + I;
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
-  if (g.minh != null) r += `min-height:${g.minh}px` + I;
+  if (g.minh != null) r += `min-height:${g.minh}px` + I; else if (it.mi && g.h != null && g.h < it.mi[1]) r += "min-height:0" + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
   r += declFixe(g);
   if (g.fs != null) r += `font-size:${g.fs}px` + I;
