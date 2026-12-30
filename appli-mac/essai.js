@@ -2022,7 +2022,8 @@ range();
     const a96 = doc.querySelectorAll("mep-a").length; NOUVEAUX["mod:essai-mac-duo"](); verifie(doc.querySelectorAll("mep-a").length === a96 + 3 && pile.length === n96 + 1, "le modèle posé : une boîte et ses deux objets, un seul pas");
     window.prompt = () => "Duo de l'essai"; window.confirm = () => true;
     const m96 = await MesModeles.garde(); verifie(!!m96 && MesModeles.liste().length === avant96 + 1, "la sélection est gardée dans « Mes modèles »");
-    const t96 = await window.ATELIER_DISQUE.texte("commun/modeles.json"); verifie(!!t96 && t96.includes(m96.id), "dans commun/modeles.json, pour tous les sites");
+    const D96 = window.ATELIER_DISQUE, t96 = D96 ? await D96.texte("commun/modeles.json") : localStorage.getItem("mep-mes-modeles");      // comme en ligne (ATELIER_ESSAI_WEB) : pas de disque, le navigateur les garde
+    verifie(!!t96 && t96.includes(m96.id), D96 ? "dans commun/modeles.json, pour tous les sites" : "gardé dans ce navigateur (comme en ligne)");
     NOUVEAUX["moi:" + m96.id](); await attends(() => doc.querySelectorAll("mep-a").length === a96 + 6, "le modèle gardé se repose", 8000);
     verifie(true, "le modèle gardé se repose");
     await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
@@ -2036,6 +2037,23 @@ range();
     choisit(null); while (pile.length > n96) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
   }
   verifie(JSON.stringify(P) === P96, "modèles : tout annulé, la page est comme avant");
+}
+// 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
+{
+  choisit(null); const P95 = JSON.stringify(P), n95 = pile.length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    ajoute("boite", {}, 300, 200, { nom: "Bordure découpée", g: { forme: "perso", tr: { p: [[0, 0], [100, 10], [80, 100], [0, 90]], l: 300, h: 200 } }, c: { bg: "#dd00ff", bd: { e: 6, c: "#ffd400" }, dep: "hidden" } }); rendu(); valide();
+    const e = trouve(sel), cs = win.getComputedStyle(e), a = win.getComputedStyle(e, "::after"), m = a.webkitMaskImage || a.maskImage || "";
+    verifie(a.content !== "none" && /svg/.test(m) && a.backgroundColor === "rgb(255, 212, 0)" && /gradient/.test(cs.borderImageSource) && cs.borderTopWidth === "6px" && cs.overflow === "visible", "la bordure d'une boîte découpée suit sa découpe (" + [a.content, m.slice(0, 40), a.backgroundColor, cs.borderImageSource.slice(0, 20), cs.overflow].join(" ; ") + ")");
+    const im95 = [...doc.querySelectorAll("main img")].find(x => x.offsetWidth > 120 && x.getClientRects().length && !x.closest("mep-a") && !mediaDeFond(x));
+    if (im95) {
+      choisit(im95); const it = itemDe(sel, true); it.c.bd = { e: 6, c: "#ffd400" }; it.d.forme = "losange"; rendu(); valide();
+      const f = win.getComputedStyle(im95).filter, id = (/#(mep-bd-[\w]+)/.exec(f) || [])[1];
+      verifie(id && !!doc.getElementById(id) && doc.getElementById(id).querySelector("feImage") && /gradient/.test(win.getComputedStyle(im95).borderImageSource), "une image du site découpée : sa bordure suit la découpe, par un filtre (" + f + ")");
+    }
+  } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
 // 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
 // en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
