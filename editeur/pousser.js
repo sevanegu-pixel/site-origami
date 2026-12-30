@@ -3,6 +3,7 @@
      sur un objet                 la coupure passe juste au-dessus de lui : il part avec ce qui est dessous
      près du bas d'une section    la section s'étire, sans que son contenu bouge
      la poignée du bas d'un objet choisi l'agrandit, et pousse ce qui est dessous
+     un groupe                    part ou reste d'un bloc, comme un seul objet (sauf quand on y est entré)
    Un objet que la coupure traverse (une image qui commence plus haut) part en entier avec ce qui est dessous ; ⌥, ou son verrou, le laisse en place.
    Ce qui va partir est entouré avant qu'on tire. Ce qui est au-dessus de la coupure ne bouge pas. En remontant, on s'arrête avant de recouvrir quelque chose (⌘ passe outre ; Maj : par dizaines).
    Chaque objet garde son réglage ordinaire : une marge du haut quand la page le pose à la suite d'un autre (il poussera donc aussi sur les autres
@@ -31,7 +32,7 @@ function ouPousser(e) {               // rend { S, y, bord, el }, ou { non: pour
   if (!F && e.clientY - r.top <= pres * 0.75) { const A = sectionAuDessus(S); if (A) return { S: A, y: r.top + win.scrollY, bord: true }; }
   const choisi = sels.length === 1 && trouve(sel), sien = choisi && choisi !== S && choisi !== doc.body && S.contains(choisi) && choisi.contains(vise) && !mediaDeFond(choisi) && !estSep(choisi);      // un objet ou une zone déjà choisis : c'est eux qu'on pousse
   const el = sien ? choisi : t && t !== S && t !== doc.body && estFeuille(t) && !mediaDeFond(t) && !estSep(t) && !estFond(t) ? t : null;
-  return { S, el, y: el ? rectPage(el).t : e.clientY + win.scrollY };
+  const g = el && Groupes.bloc(el); return { S, el, y: g ? union(Groupes.membres(g).map(s => rectPage(trouve(s)))).t : el ? rectPage(el).t : e.clientY + win.scrollY };
 }
 
 /* ---------- ce qui est de part et d'autre ---------- */
@@ -58,12 +59,18 @@ function partage(S, y, grandit, laisse) {     // les objets qui partent (sous la
     if (bruit(x) || estSep(x) || estFond(x) || mediaDeFond(x)) return;
     const cs = win.getComputedStyle(x); if (cs.display === "none" || cs.position === "fixed" || decorPlein(x, S, cs)) return;
     const r = rectPage(x); if (r.r - r.l < 1 || r.b - r.t < 1) { if (x.children.length && x.tagName !== "MEP-A") entre(x); return; }
-    range_(x, r, x.tagName === "MEP-A" || x.ownerSVGElement || estFeuille(x) ? null : () => { const n = dessous.length, m = coupes.length; entre(x); if (!boiteVisible(x)) return; if (dessous.length > n) boites.push(x); else if (coupes.length > m) tenues.push([x, coupes.slice(m)]); });
+    range_(x, r, x.tagName === "MEP-A" || x.ownerSVGElement || estFeuille(x) ? null : () => { const n = dessous.length, m = coupes.length, k = restent.length; entre(x); if (!boiteVisible(x)) return; if (dessous.length > n) boites.push(x); else tenues.push([x, coupes.slice(m).concat(restent.slice(k))]); });
   });
   entre(S);
   P.aj.forEach(a => { if (!a.libre || a.type === "separateur") return; const s = cleAjout(a), x = trouve(s); if (!x || S.contains(x) || zoneAccroche(s) !== S || FIXES[geoDe(s).fixe]) return; const r = rectPage(x); if (r.r - r.l > 0) range_(x, r); });
+  const siens = new Map(), avec = x => siens.get(x) || [x], passe = (l, de, vers) => l.forEach(x => { const i = de.indexOf(x); if (i >= 0) vers.push(...de.splice(i, 1)); });      // siens : ce qui bouge d'un bloc avec un objet, son groupe
+  const parGroupe = new Map(); [...dessous, ...coupes, ...restent].forEach(x => { const id = Groupes.bloc(x); if (id && !(grandit && Groupes.bloc(grandit) === id)) parGroupe.set(id, (parGroupe.get(id) || []).concat(x)); });
+  parGroupe.forEach(l => {            // un groupe que la coupure traverse
+    l.forEach(x => siens.set(x, l)); if (!l.some(x => restent.includes(x)) || l.every(x => restent.includes(x))) return;
+    if (grandit || laisse || l.some(x => verrou(selecteur(x)))) { passe(l, dessous, restent); passe(l, coupes, restent); } else { passe(l, dessous, coupes); passe(l, restent, coupes); }
+  });
   const traverses = coupes.slice(), entoure = (x, z) => { const a = rectPage(x), b = rectPage(z); return x !== z && a.l <= b.l + 2 && a.r >= b.r - 2 && a.t <= b.t + 2 && a.b >= b.b - 2; };
-  for (let i; (i = traverses.findIndex(x => restent.some(z => entoure(x, z)))) >= 0;) restent.push(...traverses.splice(i, 1));      // un cadre, un fond posé derrière quelque chose qui reste : il reste aussi
+  for (let x; (x = traverses.find(x => restent.some(z => entoure(x, z))));) { const l = avec(x).slice(); passe(l, traverses, restent); passe(l, dessous, restent); }      // un cadre, un fond posé derrière quelque chose qui reste : il reste aussi, avec son groupe
   if (traverses.length) {
     dessous.push(...traverses); dessous.sort((a, b) => a.compareDocumentPosition(b) & 4 ? -1 : 1);
     tenues.forEach(([b, l]) => { if (l.some(x => traverses.includes(x))) boites.push(b); }); boites.sort((a, b) => a.contains(b) ? 1 : b.contains(a) ? -1 : 0);
@@ -207,9 +214,9 @@ const signeLigneP = () => outil !== "pousser" ? 0 : poussee ? [poussee.L.y, pous
 /* ---------- le clavier ---------- */
 function pousseClavier(e) {
   if (e.key === "Escape" && pousseRenonce()) return true;
-  const v = { ArrowUp: -1, ArrowDown: 1 }[e.key], el = v && sels.length === 1 && trouve(sel); if (!el || el === doc.body || estSep(el) || FIXES[geo().fixe]) return false;
+  const v = { ArrowUp: -1, ArrowDown: 1 }[e.key], g = v && Groupes.exact(), el = v && (g || sels.length === 1) && trouve(sel); if (!el || el === doc.body || estSep(el) || FIXES[geo().fixe]) return false;
   const S = el.tagName === "MEP-A" ? zoneAccroche(sel) : bandeDe(el) || sectionDe(el); if (!S || S === doc.body || tientEcran(S)) return false;
-  const bord = S === el || bandeDe(el) === S, K = preparePousse(S, bord ? rectPage(S).b : rectPage(el).t, { bord }), dy = Math.max(-K.libre, v * ((e.shiftKey ? OPT.pas10 : OPT.pas) || 1));
+  const bord = !g && (S === el || bandeDe(el) === S), K = preparePousse(S, bord ? rectPage(S).b : g ? union(sels.map(s => rectPage(trouve(s)))).t : rectPage(el).t, { bord }), dy = Math.max(-K.libre, v * ((e.shiftKey ? OPT.pas10 : OPT.pas) || 1));
   if (dy) { K.va(dy); K.fin(); } else dit("Rien à reprendre au-dessus : l'objet touche déjà ce qui le précède");
   return true;
 }

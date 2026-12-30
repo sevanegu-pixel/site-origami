@@ -1592,8 +1592,9 @@ range();
   choisit(null); const P71 = JSON.stringify(P), n71 = pile.length, dort71 = ms => new Promise(f => setTimeout(f, ms)), html71 = doc.documentElement;
   try {
     win.scrollTo({ top: 1e6, behavior: "instant" }); await dort71(80); NOUVEAUX.section(); await dort71(80);
-    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80);
-    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"), r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
+    const S71 = trouve(sel), haut71 = () => Math.round(S71.getBoundingClientRect().top + win.scrollY), h71 = html71.scrollHeight, t71 = haut71(); win.scrollTo({ top: 1e6, behavior: "instant" }); peint(); await dort71(80); calqueAJour();      // le cadre se redessine d'habitude à l'image suivante, qui tarde parfois de plus de deux secondes sur le Mac de GitHub : ici tout de suite, comme dans les autres sections
+    const y71 = win.scrollY, p71 = document.querySelector("#calque .poignee.s"); verifie(p71, "la section ajoutée a sa poignée du bas (" + sel + ")");
+    const r71 = p71.getBoundingClientRect(), va71 = (type, dy, c) => c.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: r71.left + 4, clientY: r71.top + 3 + dy, button: 0, view: window }));
     va71("mousedown", 0, p71); for (let i = 1; i <= 8; i++) { va71("mousemove", -15 * i, window); await dort71(16); }
     verifie(S71.offsetHeight < 500 && Math.abs(win.scrollY - y71) < 1 && haut71() === t71, "section raccourcie sous la souris : la page ne défile pas (" + [S71.offsetHeight, y71, win.scrollY] + ")");
     va71("mouseup", -120, window); await dort71(200);
@@ -1894,6 +1895,52 @@ range();
   }
   verifie(JSON.stringify(P) === P81, "dessins du site : tout annulé, la page est comme avant");
 }
+// 82. les groupes : un clic les prend tous, un second entre ; agrandir par un coin, tourner, en miroir ; un seul calque ; une copie ; un groupe dans une boîte
+{
+  choisit(null); range(); const P82 = JSON.stringify(P), n82 = pile.length, opt82 = Object.assign({}, OPT), dort82 = ms => new Promise(f => setTimeout(f, ms));
+  const r82 = l => l.map(s => { const r = rectPage(trouve(s)); return [r.l, r.t, r.r, r.b].map(v => Math.round(v * 10) / 10); }), pres82 = (a, b, t) => a.every((r, i) => r.every((v, k) => Math.abs(v - b[i][k]) <= (t || 1.6)));
+  const clic82 = s => { const r = trouve(s).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = doc.elementFromPoint(x, y); souris("mousemove", x, y, e); souris("mousedown", x, y, e); souris("mouseup", x, y, e); };
+  const tire82 = (c, dx, dy, plus) => { calqueAJour(); const h = document.querySelector("#calque .gr-ens .poignee." + c), r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, n, X, Y) => n.dispatchEvent(new MouseEvent(t, Object.assign({ bubbles: true, cancelable: true, clientX: X, clientY: Y, button: 0, view: window, metaKey: true }, plus || {}))); ev("mousedown", h, x, y); ev("mousemove", window, x + dx / 2, y + dy / 2); ev("mousemove", window, x + dx, y + dy); ev("mouseup", window, x + dx, y + dy); };
+  const cadre82 = () => { const G = Groupes.cadreDe(sels, Groupes.exact()), o = versScene(0, 0); return { l: (G.p.cx - o.x) / zoom - G.p.w / 2, t: (G.p.cy - o.y) / zoom - G.p.h / 2, w: G.p.w, h: G.p.h, a: G.p.ang * 180 / Math.PI }; }, fs82 = s => parseFloat(win.getComputedStyle(trouve(s)).fontSize), lg82 = () => [...volet.querySelectorAll(".lg.gr")];
+  try {
+    prendOutil("edit"); regleOption("txt", "coins"); ajouteSection(); const S = sel; P.el[S].d.h = 1000; rendu(); trouve(S).scrollIntoView({ behavior: "instant" });
+    const pose82 = (k, x, y, plus) => { choisit(null); NOUVEAUX[k](); const s = sel, g = geoDe(s, true); delete g.accy; Object.assign(g, { acc: "c", x, y }, plus); delete g.rot; rendu(); return s; };
+    const A = pose82("rectangle", -500, 60, { w: 200, h: 120 }), B = pose82("titre", -280, 80, { w: 260 }), C = pose82("rectangle", -500, 200, { w: 140, h: 90 }), T = [A, B, C]; accroches(T); rendu(); valide(); peint();
+    sels = T.slice(); sel = A; grouper(); const id = Groupes.exact(); choisit(null); await dort82(30); clic82(A); verifie(!!id && sels.length === 3 && Groupes.exact() === id, "groupe : un clic prend les trois objets");
+    await dort82(450); clic82(B); verifie(sels.length === 1 && sel === B, "un second clic entre dans le groupe"); document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); verifie(sels.length === 3, "Échap en ressort");
+    const l = lg82(); verifie(l.length === 1 && l[0].classList.contains("on") && l[0].dataset.o === "0" && !T.some(s => lignes.includes(trouve(s))), "dans les calques : une seule ligne, repliée"); l[0].querySelector("[data-plie]").click(); verifie(T.every(s => lignes.includes(trouve(s))), "elle se déplie sur ses objets"); lg82()[0].querySelector("[data-plie]").click();
+    const a = r82(T), k = cadre82(), f = fs82(B); tire82("se", k.w * 0.4 * zoom, k.h * 0.4 * zoom); const k1 = cadre82(), F = k1.w / k.w, b = r82(T);
+    verifie(Math.abs(F - 1.4) < 0.02 && Math.abs(fs82(B) / f - F) < 0.02 && [0, 2].every(i => Math.abs(b[i][0] - (k.l + (a[i][0] - k.l) * F)) < 2 && Math.abs(b[i][3] - (k.t + (a[i][3] - k.t) * F)) < 2), "tiré par un coin : tout grandit du même pas, les écritures aussi (" + [F.toFixed(3), f, fs82(B)] + ")");
+    recule(pile, avenir); verifie(pres82(r82(T), a, 0.2), "annulé d'un coup");
+    sels = T.slice(); sel = A; peint(); ecrire("ens.rot", 30); rendu(); Groupes.pose(); valide(); peint(); const k2 = cadre82(); verifie(Math.abs(k2.a - 30) < 0.3 && Math.abs(k2.w - k.w) < 1.5 && Math.abs(k2.h - k.h) < 1.5 && T.every(s => Math.abs(repere(trouve(s)).ang * 180 / Math.PI - 30) < 0.3), "tourné de 30° dans le volet : tout tourne d'un bloc (" + [k2.a, k2.w, k.w, k2.h, k.h].map(v => v.toFixed(1)) + ")"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); Groupes.retourne("x"); const m = r82(T); verifie(m.every((r, i) => Math.abs(r[0] + a[i][2] - 2 * k.l - k.w) < 1.6 && Math.abs(r[1] - a[i][1]) < 1.6), "« Retourner » : en miroir, chacun de l'autre côté"); recule(pile, avenir);
+    sels = T.slice(); sel = A; peint(); const n = P.aj.length; dupliquer(); const D = sels.slice(); verifie(P.aj.length === n + 3 && Groupes.exact() && Groupes.exact() !== id && Groupes.index().g.size === 2, "dupliqué : un groupe de plus, à lui"); supprimer(); verifie(P.aj.length === n && Groupes.index().g.size === 1 && !D.some(s => P.el[s]), "supprimé d'un bloc");
+    choisit(null); NOUVEAUX.boiteFond(); const X = sel; Object.assign(geoDe(X, true), { acc: "c", x: 40, y: 60, w: 560, h: 420 }); delete geoDe(X, true).accy; rendu(); accroches([X]); rendu(); valide(); sels = T.slice(); sel = A; copier(); choisit(trouve(X)); coller(); const V = sels.slice(), v = r82(V), o = v.map((r, i) => [r[0] - v[0][0], r[1] - v[0][1]]), q = a.map(r => [r[0] - a[0][0], r[1] - a[0][1]]);
+    verifie(V.length === 3 && V.every(s => boiteDe(s) === X) && !!Groupes.exact() && pres82(o, q), "collé dans une boîte : un groupe, dans la même disposition (" + JSON.stringify([o, q]) + ")");
+    sels = T.slice(); sel = A; peint(); degrouper(); choisit(null); clic82(A); verifie(sels.length === 1 && Groupes.index().g.size === 1, "dégroupés : chacun se choisit seul");
+  } finally { Object.keys(OPT).forEach(k => regleOption(k, opt82[k])); choisit(null); while (pile.length > n82) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P82, "groupes : tout annulé, la page est comme avant");
+}
+
+// 83. sur tablette, à part : les colonnes d'une galerie et d'un texte, le bouton ☰, la taille d'un style du thème ; vides, ils suivent l'ordinateur
+{
+  choisit(null); range(); const P83 = JSON.stringify(P), n83 = pile.length, dort83 = ms => new Promise(f => setTimeout(f, ms)), vue83 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort83(350); };
+  const cols83 = s => { const c = win.getComputedStyle(trouve(s).querySelector(".mepw-piste")); return c.gridTemplateColumns.split(" ").length; }, vu83 = (s, q) => { const e = trouve(s).querySelector(q); return !!e && e.getClientRects().length > 0; }, case83 = k => panneau.querySelector(`input[type=number][data-k="${k}"]`), dit83 = () => (document.querySelector(".tab-etat") || {}).textContent || "";
+  const partout83 = async f => { const r = []; for (const v of ["d", "t", "m"]) { await vue83(v); r.push(f()); } return r.join(" / "); };
+  try {
+    const imgs83 = [...doc.images].map(i => i.getAttribute("src")).filter(x => x && !/^data:/.test(x)).slice(0, 4); ajouteSection(); const S83 = sel; P.el[S83].d.h = 1200; rendu(); trouve(S83).scrollIntoView({ behavior: "instant" });
+    ajoute("galerie", { items: imgs83.map(src => ({ src })), mode: "grille", cols: 4, colsm: 1, gap: 8, ratio: "1/1" }, 640, 300); const G83 = sel; peint();
+    verifie(case83("a.colst").value === "" && case83("a.colst").placeholder === "4", "« Colonnes, tablette » : vide, elle montre celles de l'ordinateur"); pose("a.cols", "3"); verifie(case83("a.colst").placeholder === "3", "et les suit");
+    const avant83 = await partout83(() => cols83(G83)); choisit(trouve(G83)); peint(); pose("a.colst", "2"); const apres83 = await partout83(() => cols83(G83)); verifie(avant83 === "3 / 3 / 1" && apres83 === "3 / 2 / 1", "deux colonnes sur tablette seulement (" + avant83 + ", puis " + apres83 + ")");
+    await vue83("t"); choisit(trouve(G83)); peint(); const mot83 = dit83(); document.querySelector('[data-act="tabAuto"]').click(); await dort83(60); verifie(/sauf : colonnes/.test(mot83) && cols83(G83) === 3 && ajoutDe(G83).data.colst === undefined, "« Revenir à l'automatique » : de nouveau trois"); await vue83("d");
+    choisit(trouve(S83)); ajoute("menu", { items: ["Un", "Deux"].map(l => ({ l, href: "#" })), sens: "h", gap: 20, burger: "m" }, 300, 40); const M83 = sel, bur83 = () => (vu83(M83, ".mepw-burger") ? "☰" : "") + (vu83(M83, ".mepw-liens") ? "liens" : ""), m83 = await partout83(bur83); choisit(trouve(M83)); peint(); pose("a.burger", "t"); const t83 = await partout83(bur83);
+    verifie(m83 === "liens / liens / ☰" && t83 === "liens / ☰ / ☰", "le bouton ☰ remplace les liens sur téléphone, ou aussi sur tablette (" + m83 + ", puis " + t83 + ")"); await vue83("d");
+    choisit(trouve(S83)); ajoute("texte", { html: "Un texte assez long pour deux colonnes. ".repeat(12) }, 600, 0); const T83 = sel; peint(); pose("c.cols", "3"); pose("c.colst", "2"); pose("c.colsm", "1"); const x83 = await partout83(() => win.getComputedStyle(trouve(T83)).columnCount); verifie(x83 === "3 / 2 / 1", "un texte : trois, deux, une colonne (" + x83 + ")");
+    const th83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fst: 44, fsm: 30 }] }), ts83 = cssTheme({ couleurs: [], textes: [{ id: "t1", fs: 60, fsm: 30 }] }); verifie(/@media \(min-width:761px\) and \(max-width:1100px\)\{:root\{--mep-t1-s:44px\}\}@media \(max-width:760px\)\{:root\{--mep-t1-s:30px\}\}$/.test(th83) && !/761px/.test(ts83), "thème : une taille à part sur tablette, seulement si on la donne");
+  } finally { choisit(null); await vue83("d"); while (pile.length > n83) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P83 && appareil === "d", "réglages de tablette : tout annulé, la page est comme avant");
+}
+
 // 78. l'image de fond d'une section : zoom, et « Reste en place » (un calque tenu à l'écran, même dans un objet déplacé ou à côté d'un dégradé)
 {
   choisit(null); const P78 = JSON.stringify(P), n78 = pile.length, y78 = win.scrollY, dort78 = ms => new Promise(f => setTimeout(f, ms));
@@ -2007,6 +2054,23 @@ range();
     }
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
+}
+// 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
+{
+  choisit(null); const P95 = JSON.stringify(P), n95 = pile.length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    ajoute("boite", {}, 300, 200, { nom: "Bordure découpée", g: { forme: "perso", tr: { p: [[0, 0], [100, 10], [80, 100], [0, 90]], l: 300, h: 200 } }, c: { bg: "#dd00ff", bd: { e: 6, c: "#ffd400" }, dep: "hidden" } }); rendu(); valide();
+    const e = trouve(sel), cs = win.getComputedStyle(e), a = win.getComputedStyle(e, "::after"), m = a.webkitMaskImage || a.maskImage || "";
+    verifie(a.content !== "none" && /svg/.test(m) && a.backgroundColor === "rgb(255, 212, 0)" && /gradient/.test(cs.borderImageSource) && cs.borderTopWidth === "6px" && cs.overflow === "visible", "la bordure d'une boîte découpée suit sa découpe (" + [a.content, m.slice(0, 40), a.backgroundColor, cs.borderImageSource.slice(0, 20), cs.overflow].join(" ; ") + ")");
+    const im95 = [...doc.querySelectorAll("main img")].find(x => x.offsetWidth > 120 && x.getClientRects().length && !x.closest("mep-a") && !mediaDeFond(x));
+    if (im95) {
+      choisit(im95); const it = itemDe(sel, true); it.c.bd = { e: 6, c: "#ffd400" }; it.d.forme = "losange"; rendu(); valide();
+      const f = win.getComputedStyle(im95).filter, id = (/#(mep-bd-[\w]+)/.exec(f) || [])[1];
+      verifie(id && !!doc.getElementById(id) && doc.getElementById(id).querySelector("feImage") && /gradient/.test(win.getComputedStyle(im95).borderImageSource), "une image du site découpée : sa bordure suit la découpe, par un filtre (" + f + ")");
+    }
+  } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
