@@ -722,13 +722,15 @@ function mepVit(doc) {
     panorama: function (el, r, ed, x) {
       var p = el.querySelector(".mepw-cp-pano"), P = win.pannellum; if (!p || !P) return;
       p.innerHTML = "";
-      var v = P.viewer(p, { type: "equirectangular", panorama: r.src, autoLoad: true, autoRotate: ed || moins() ? 0 : -r.tourne, autoRotateInactivityDelay: 4000,
+      var o = { type: "equirectangular", panorama: r.src, autoLoad: true, autoRotate: ed || moins() ? 0 : -r.tourne, autoRotateInactivityDelay: 4000,
         yaw: r.yaw, pitch: r.pitch, hfov: r.champ, showControls: !ed && (r.commandes || r.plein), showZoomCtrl: !!r.commandes, showFullscreenCtrl: !!r.plein,
-        mouseZoom: !ed && !!r.molette, keyboardZoom: !ed, doubleClickZoom: !ed, draggable: !ed, disableKeyboardCtrl: ed, compass: !!r.boussole, title: r.titre || undefined,
+        mouseZoom: !ed && !!r.molette, keyboardZoom: !ed, doubleClickZoom: !ed, draggable: !ed, disableKeyboardCtrl: ed, compass: !!r.boussole,
         strings: { loadButtonLabel: "Ouvrir la<br>photo à 360°", loadingLabel: "Chargement…", bylineLabel: "par %s", noPanoramaError: "Aucune photo choisie.",
           fileAccessError: "La photo %s ne s'ouvre pas.", malformedURLError: "L'adresse de la photo ne va pas.", iOS8WebGLError: "Cet appareil ne lit que les JPEG progressifs.",
           genericWebGLError: "Ce navigateur ne sait pas montrer une photo à 360° (WebGL).", textureSizeError: "Cette photo est trop grande pour cet appareil : %spx de large, il en accepte %spx au plus.",
-          unknownError: "La photo à 360° n'a pas pu s'afficher." } });
+          unknownError: "La photo à 360° n'a pas pu s'afficher." } };
+      if (r.titre) o.title = r.titre;      // pannellum montre un titre dès que la clé existe
+      var v = P.viewer(p, o);
       x.fins.push(function () { try { v.destroy(); } catch (e) {} });
     },
     onde: function (el, r, ed, x) {
@@ -832,16 +834,18 @@ function mepVit(doc) {
         usePortrait: une, showCover: !!r.couverture, drawShadow: r.ombre > 0, maxShadowOpacity: r.ombre || 0.01, flippingTime: moins() ? 250 : r.vitesse, showPageCorners: r.coins !== false,
         mobileScrollSupport: true, startPage: Math.min(el.__mepCpPage || 0, pages.length - 1) });
       f.loadFromHTML(pages);
+      b.style.width = bw + "px"; b.style.maxWidth = "none"; b.style.minWidth = "0px"; f.update();      // PageFlip lui donne toute la largeur du cadre : il reprend la sienne
       f.on("flip", function (e) { el.__mepCpPage = e.data; });
       var prec = el.querySelector(".mepw-cp-prec"), suiv = el.querySelector(".mepw-cp-suiv");
       if (prec) prec.addEventListener("click", function () { if (!edition()) f.flipPrev("bottom"); });
       if (suiv) suiv.addEventListener("click", function () { if (!edition()) f.flipNext("bottom"); });
-      var t = 0, taille = function () {      // la fenêtre change de taille : le livre se refait à la nouvelle mesure, à la même page
+      var t = 0, taille = function () {      // le cadre change de taille (fenêtre, téléphone) : le livre se refait à la nouvelle mesure, à la même page
         win.clearTimeout(t);
-        t = win.setTimeout(function () { if (el.isConnected && (Math.abs(el.clientWidth - W) > 2 || Math.abs(el.clientHeight - H) > 2)) x.refait(); }, 250);
+        t = win.setTimeout(function () { if (el.isConnected && (Math.abs(el.clientWidth - W) > 2 || Math.abs(el.clientHeight - H) > 2)) x.refait(); }, 200);
       };
-      win.addEventListener("resize", taille);
-      x.fins.push(function () { win.removeEventListener("resize", taille); win.clearTimeout(t); try { f.destroy(); } catch (e) {} });
+      var ro = win.ResizeObserver ? new win.ResizeObserver(taille) : null;
+      if (ro) ro.observe(el); else win.addEventListener("resize", taille);
+      x.fins.push(function () { if (ro) ro.disconnect(); else win.removeEventListener("resize", taille); win.clearTimeout(t); try { f.destroy(); } catch (e) {} });
     },
     objet3d: function (el, r, ed) {
       var m = el.querySelector("model-viewer"); if (!m || ed) return;      // dans l'appli : l'objet immobile, sous son point de vue de départ

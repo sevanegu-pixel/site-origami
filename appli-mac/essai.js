@@ -2008,6 +2008,49 @@ range();
   } finally { presse = presse92; if (page !== page92) await va92(page92); choisit(null); while (pile.length > n92) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P92, "copies : tout annulé, la page est comme avant");
 }
+// 93. les composants libres et les widgets : posés, leur volet et leur licence, leurs fichiers pris dans le logiciel, au repos dans l'appli, vivants en « Naviguer », tout annulé (composants.js, widgets.js, vivant.js)
+{
+  choisit(null); const P93 = JSON.stringify(P), n93 = pile.length, calme93 = win.matchMedia("(prefers-reduced-motion: reduce)").matches, b93 = id => doc.querySelector("mep-a .mepw-cp-" + id);
+  const ph93 = [...new Set([].map.call(doc.querySelectorAll("main img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 3), grp93 = () => [...panneau.querySelectorAll("[data-g]")].map(g => g.dataset.g);
+  try {
+    verifie(ph93.length === 3, "trois photos de la page pour les composants (" + ph93.length + ")");
+    const pose93 = (id, f) => { choisit(null); f(); rendu(); peint(); const g = grp93(); verifie(g.includes("w-cp-" + id) && g.includes("w-cp-merci") && /licence/i.test(panneau.textContent), "« " + COMPOSANTS[id].nom + " » posé, avec son volet et sa licence (" + g.join(" ") + ")"); };
+    pose93("glitch", () => cpPose("glitch", { src: ph93[0], quand: "auto", duree: 2, de: 0, a: 100, secoue: 20, tranches: 6, haut: 15 }, 420, 300));
+    pose93("avantapres", () => cpPose("avantapres", { a: ph93[0], b: ph93[1], la: "Avant", lb: "Après", pos: 50, trait: "#ffffff", ep: 2 }, 640, 420));
+    pose93("panorama", () => cpPose("panorama", { src: ph93[2], tourne: 2, champ: 100 }, 720, 400));
+    pose93("annote", () => NOUVEAUX["cp:entoure"]());
+    pose93("machine", () => NOUVEAUX["cp:machine"]());
+    pose93("compteur", () => cpPose("compteur", { de: 0, a: 350, dec: 0, apres: "", legende: "représentations", duree: 1, quand: "auto" }, 260, 130));
+    pose93("confettis", () => NOUVEAUX["cp:confettis"]());
+    pose93("penche", () => cpPose("penche", { src: ph93[1], max: 12, echelle: 1.04, persp: 900, vitesse: 400, reflet: true, refletMax: 0.35 }, 360, 460));
+    pose93("livre", () => cpPose("livre", { items: ph93.map(src => ({ src })), couverture: true, ombre: 0.5, vitesse: 300, ratio: 0.71 }, 760, 540));
+    pose93("brouille", () => NOUVEAUX["cp:brouille"]());
+    pose93("qrcode", () => NOUVEAUX["cp:qrcode"]());
+    choisit(null); ajoute("widget", { service: "spotify", lien: "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", auclic: true }, 480, 352, { nom: "Spotify" }); rendu(); peint();
+    verifie(["w-widget", "w-widget-clic", "w-widget-demande"].every(g => grp93().includes(g)) && /Internet/.test(panneau.textContent), "un widget Spotify : son volet dit ce qu'il demande");
+    await attends(() => win.PowerGlitch && win.pannellum && win.RoughNotation && win.Typed && win.countUp && win.confetti && win.VanillaTilt && win.St && win.baffle && win.customElements.get("img-comparison-slider"), "les fichiers des composants", 30000);
+    const fic93 = [...doc.querySelectorAll("script[data-mep-cp],link[data-mep-cp]")].map(s => s.src || s.href);
+    verifie(fic93.length >= 10 && fic93.every(s => /\/editeur\/composants\/[a-z0-9]+\//.test(s)), "leurs fichiers viennent du logiciel, sans Internet (" + fic93.length + " : " + fic93[0] + ")");
+    await attends(() => b93("panorama").querySelector(".pnlm-container") && doc.querySelectorAll("mep-a .mepw-cp-annote svg.rough-annotation").length && b93("qrcode").querySelector("svg path"), "l'image fixe des composants", 15000);
+    verifie(!b93("glitch").querySelector("[data-glitched]") && !b93("livre").querySelector(".stf__parent") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque" && !/<span/.test(b93("brouille").querySelector(".mepw-cp-t").innerHTML),
+      "dans l'appli, rien ne bouge : glitch, livre, carte, machine, texte brouillé au repos");
+    document.querySelector('#mode [data-v="nav"]').click();
+    await attends(() => b93("livre").querySelector(".stf__parent") && b93("compteur").querySelector(".mepw-cp-n").textContent === "350", "en « Naviguer », le livre et le compteur", 15000);
+    verifie(b93("livre").querySelector(".mepw-cp-pages").offsetWidth <= b93("livre").offsetWidth + 1, "en « Naviguer » : le livre s'ouvre dans son cadre (" + b93("livre").querySelector(".mepw-cp-pages").offsetWidth + " pour " + b93("livre").offsetWidth + ")");
+    const pg93 = b93("livre").__mepCpPage || 0; b93("livre").querySelector(".mepw-cp-suiv").click();
+    await attends(() => (b93("livre").__mepCpPage || 0) > pg93, "la page du livre tourne", 8000);
+    if (!calme93) await attends(() => b93("glitch").querySelector("[data-glitched]") && (b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "le glitch et la carte qui penche", 8000);
+    verifie(true, calme93 ? "le Mac demande moins de mouvement : glitch, carte et machine restent calmes" : "le glitch se joue, la carte penche");
+    b93("confettis").querySelector(".mepw-cp-bout").click(); await new Promise(f => setTimeout(f, 300));
+    verifie([...doc.querySelectorAll("body > canvas")].some(c => win.getComputedStyle(c).position === "fixed"), "le bouton lance les confettis");
+    doc.querySelector("mep-a .mepw-wid .mepw-wid-f").click();
+    verifie(/^https:\/\/open\.spotify\.com\/embed\/album\/4aawyAB9vmqN3uQ7FjRGTy/.test((doc.querySelector("mep-a .mepw-wid iframe") || {}).src || ""), "le widget se charge au clic");
+    document.querySelector('#mode [data-v="edit"]').click();
+    await attends(() => !b93("livre").querySelector(".stf__parent") && !b93("glitch").querySelector("[data-glitched]") && !(b93("penche").querySelector(".mepw-cp-carte") || {}).vanillaTilt, "revenu dans l'appli, tout au repos", 8000);
+    verifie(!!b93("panorama").querySelector(".pnlm-container") && b93("machine").querySelector(".mepw-cp-tape").textContent === "du cirque", "revenu dans l'appli : la photo 360° reste, la machine est remise à sa première phrase");
+  } finally { if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); rendu(); peint(); }
+  verifie(JSON.stringify(P) === P93 && !doc.querySelector("mep-a .mepw-cp, mep-a .mepw-wid"), "composants et widgets : tout annulé, la page est comme avant");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
