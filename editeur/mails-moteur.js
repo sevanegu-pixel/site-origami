@@ -152,6 +152,7 @@ const MailsMoteur = (() => {
         return "";
       }
       if (b === "p") while (ouvertes.length && !ouvertes.some(x => /^(li|blockquote)$/.test(x.b)) && ouvertes.some(x => x.b === "p")) { const x = ouvertes.pop(); if (!x.sans) ferme(x.b); }      // un paragraphe dans un paragraphe : deux paragraphes
+      if (/^(ul|ol|blockquote)$/.test(b)) while (ouvertes.some(x => x.b === "p")) { const x = ouvertes.pop(); if (!x.sans) ferme(x.b); }      // une liste dans un paragraphe : il se ferme d'abord
       if (b === "li" && !ouvertes.some(x => /^(ul|ol)$/.test(x.b))) { ouvertes.push({ nom, b: "p" }); r += fait("p", a, false, ouvertes.length - 1, nom); return ""; }
       const t = fait(b, a, false, ouvertes.length, nom);
       ouvertes.push({ nom, b, sans: !t }); r += t;
@@ -162,6 +163,15 @@ const MailsMoteur = (() => {
     return r;
   }
   const styleTexte = s => Object.keys(s).map(k => `${k}:${s[k]}`).join(";");
+  function enParagraphes(t) {         // entre des paragraphes, des mots restés seuls deviennent un paragraphe aussi
+    if (!/<(?:p|ul|ol|blockquote)>/.test(t)) return t;
+    let r = "", seul = "", prof = 0; const pose = () => { if (seul.replace(/<br>|\s/g, "")) r += `<p>${seul.trim()}</p>`; seul = ""; };
+    (t.match(/<[^>]*>|[^<]+/g) || []).forEach(x => {
+      const b = /^<(\/?)(?:p|ul|ol|blockquote)>$/.exec(x);
+      if (!b) { if (prof) r += x; else seul += x; } else if (b[1]) { prof--; r += x; } else { if (!prof) pose(); prof++; r += x; }
+    });
+    pose(); return r;
+  }
   function lave(html) {               // ce qu'on garde d'un texte tapé ou collé : ses paragraphes, ses listes, ses liens, son gras… et rien d'autre
     let t = parcourt(String(html || "").replace(/\r?\n/g, " "), (b, a, fin, prof, nom) => {
       if (fin) return `</${b}>`;
@@ -172,7 +182,7 @@ const MailsMoteur = (() => {
       return `<${b}>`;
     });
     t = t.replace(/\u200b/g, "").replace(/<(strong|em|u|s|span|a|sub|sup)\b[^>]*><\/\1>/g, "").replace(/<p>\s*<br>\s*<\/p>/g, "<p></p>").replace(/<br>\s*(<\/(?:p|li)>)/g, "$1").replace(/\s+(<\/(?:p|li)>)/g, "$1").replace(/(<(?:p|li)>)\s+/g, "$1");
-    t = t.replace(/^(?:\s|<p><\/p>)+|(?:\s|<p><\/p>)+$/g, "");
+    t = enParagraphes(t.replace(/<p><\/p>(?=<(?:ul|ol|blockquote)>)/g, "")).replace(/^(?:\s|<p><\/p>)+|(?:\s|<p><\/p>)+$/g, "");
     return /^<p>[\s\S]*<\/p>$/.test(t) && t.indexOf("</p>") === t.length - 4 && !/<(ul|ol|blockquote)/.test(t) ? t.slice(3, -4) : t;      // un seul paragraphe : sans sa balise
   }
   const enLigne = html => lave(html).replace(/<\/(?:p|li|blockquote)>\s*<(?:p|li|blockquote)>/g, "<br>").replace(/<\/?(?:p|li|ul|ol|blockquote)>/g, "");      // pour un titre : tout sur la même suite de mots
@@ -198,7 +208,7 @@ const MailsMoteur = (() => {
   };
   function allureDe(a, o) {
     const r = Object.assign({}, ALLURE, a), c = (k, d) => coul(r[k], o, d);
-    const x = { fond: c("fond", "#ffffff"), carte: r.carte === "" ? "" : c("carte", "#ffffff"), accent: c("accent", "#6b4fe0") };
+    const x = { fond: c("fond", "#ffffff"), carte: !r.carte || r.carte === "-" ? "" : c("carte", "#ffffff"), accent: c("accent", "#6b4fe0") };
     x.dessous = x.carte || x.fond; x.txt = c("txt", lisible("#1d1a27", x.dessous)); x.titre = c("titre", x.txt); x.doux = c("doux", melange(x.txt, x.dessous, 0.38)); x.lien = c("lien", lisible(x.accent, x.dessous));
     x.bbg = c("bbg", x.accent); x.bc_ = c("bc_", ""); x.bc = c("bc", x.txt); x.omc = c("omc", x.accent);
     return Object.assign(r, x, { polt: r.polt || r.pol });
@@ -229,17 +239,18 @@ const MailsMoteur = (() => {
       if (b === "ul" || b === "ol") return `<${b} style="margin:${prof ? "4px 0 0" : marge()};padding:0 0 0 24px">`;
       if (b === "li") return `<li style="margin:0 0 ${Math.round(par * 0.4)}px;padding:0">`;
       if (b === "blockquote") return `<blockquote style="margin:${marge()};padding:0 0 0 14px;border-left:3px solid ${c.a.accent}">`;
-      if (b === "a") { const u = adresse(attr(a, "href").replace(/&amp;/g, "&"), c.o); return u ? `<a href="${E(u)}" target="_blank"${classe("da")} style="color:${lien};text-decoration:${c.a.lsans ? "none" : "underline"}">` : ""; }
+      if (b === "a") { const brut = attr(a, "href").replace(/&amp;/g, "&"), u = c.o.edition ? brut : adresse(brut, c.o), nu = s && s.nu; return u ? `<a href="${E(u)}" target="_blank"${classe(!nu && "da")} style="color:${nu ? s.nu : lien};text-decoration:${nu || c.a.lsans ? "none" : "underline"}">` : ""; }
       if (b === "span") {
-        const x = styleDe(a, "span"); ["color", "background-color"].forEach(k => { if (x[k]) x[k] = coul(x[k], c.o) || x[k]; });
+        const x = styleDe(a, "span"); if (!c.o.edition) ["color", "background-color"].forEach(k => { if (x[k]) x[k] = coul(x[k], c.o) || x[k]; });      // dans le créateur, le texte garde ses couleurs liées au thème : il y est relu
         if (x["font-family"]) { const n = famille(x["font-family"]); if (n && !SURES.test(n)) c.R.polices.set(n, x["font-family"]); x["font-family"] = pile(x["font-family"], c.o); }
         return Object.keys(x).length ? `<span style="${styleTexte(x)}">` : "";
       }
       return b === "strong" ? '<strong style="font-weight:700">' : `<${b}>`;
     });
   }
-  function ombre(h, coul_, d, large, dessous) {      // une ombre franche, décalée : une bande de couleur à droite et en bas (les messageries jettent box-shadow)
+  function ombre(h, coul_, d, large, dessous, ra) {      // une ombre franche, décalée : une bande de couleur à droite et en bas (les messageries jettent box-shadow)
     if (!d || !coul_) return h;
+    if (ra > 3) return `<table ${TAB}${large ? ' width="100%"' : ""} style="border-collapse:separate;border-right:${d}px solid ${coul_};border-bottom:${d}px solid ${coul_};border-radius:${ra + d}px${large ? ";width:100%" : ""}"><tr><td style="padding:0">${h}</td></tr></table>`;      // des coins ronds : l'ombre les suit
     const coin = (w, ht) => `<div style="width:${w};height:${ht}px;background-color:${dessous};${NUL}">&nbsp;</div>`;
     return `<table ${TAB}${large ? ' width="100%"' : ""} style="border-collapse:collapse${large ? ";width:100%" : ""}"><tr><td valign="top" style="padding:0">${h}</td><td width="${d}" valign="top" bgcolor="${coul_}" style="width:${d}px;background-color:${coul_};${NUL}">${coin("100%", d)}</td></tr>`
       + `<tr><td bgcolor="${coul_}" height="${d}" style="height:${d}px;background-color:${coul_};padding:0;${NUL}">${coin(d + "px", d)}</td><td width="${d}" height="${d}" bgcolor="${coul_}" style="width:${d}px;height:${d}px;background-color:${coul_};${NUL}">&nbsp;</td></tr></table>`;
@@ -248,8 +259,8 @@ const MailsMoteur = (() => {
   function img(im, larg, c, o) {      // une image à sa largeur dans le mail (larg, en pixels), jamais plus large que l'écran
     o = o || {}; const i = image(im, larg, c), lien = adresse(im && im.u, c.o), h = i.w && i.h ? Math.round(larg * i.h / i.w) : 0;
     if (!i.u && !c.o.edition) return "";
-    const t = i.u ? `<img src="${E(i.u)}" width="${Math.round(larg)}"${h ? ` height="${h}"` : ""} alt="${E(im.alt || "")}"${classe(o.cl, c.empile && c.R.cl("max-width:100%"))} style="display:block;width:100%;max-width:${Math.round(larg)}px;height:auto;border:0;outline:none;text-decoration:none;${nb(o.ra, 0) ? `border-radius:${o.ra}px;` : ""}${ecriture(c, { fs: 14, c: c.doux })}">`
-      : `<div class="ml-vide" style="height:${Math.round(larg * 0.5)}px;border:2px dashed ${c.doux};color:${c.doux};font:14px/${Math.round(larg * 0.5)}px Arial,sans-serif;text-align:center">Choisir une image</div>`;
+    const t = i.u ? `<img${c.o.edition && o.k ? ` data-im="${o.k}"` : ""} src="${E(i.u)}" width="${Math.round(larg)}"${h ? ` height="${h}"` : ""} alt="${E(im.alt || "")}"${classe(o.cl, c.empile && c.R.cl("max-width:100%"))} style="display:block;width:100%;max-width:${Math.round(larg)}px;height:auto;border:0;outline:none;text-decoration:none;${nb(o.ra, 0) ? `border-radius:${o.ra}px;` : ""}${ecriture(c, { fs: 14, c: c.doux })}">`
+      : `<div class="ml-vide" data-im="${o.k || ""}" style="height:${Math.round(larg * 0.5)}px;border:2px dashed ${c.doux};color:${c.doux};font:14px/${Math.round(larg * 0.5)}px Arial,sans-serif;text-align:center">Choisir une image</div>`;
     return lien && i.u ? `<a href="${E(lien)}" target="_blank" style="text-decoration:none;color:${c.doux}">${t}</a>` : t;
   }
   function bouton(x, b, c, chemin) {  // x : { t, u, s, bg, c, bc } ; b : ce que le bloc règle pour tous ses boutons
@@ -260,9 +271,8 @@ const MailsMoteur = (() => {
     const txt = ecriture(c, { f: b.f || a.polb || a.pol, fs, lh: 1.25, g: nb(b.g, a.bg_ || 700), maj: b.maj != null ? b.maj : a.bmaj, ls: b.ls != null ? b.ls : a.bls, c: encre });
     const h = `<table ${TAB}${large ? ' width="100%"' : ""} style="border-collapse:separate${large ? ";width:100%" : ""}"><tr><td align="center"${plein ? ` bgcolor="${bg}"` : ""} style="border-radius:${ra}px;${plein ? `background-color:${bg};` : ""}${bo ? `border:${bo}px solid ${bc};` : ""}mso-padding-alt:${py}px ${px}px">`
       + `<a href="${E(u)}" target="_blank"${edite(c, chemin + ".t")} style="display:${large ? "block" : "inline-block"};padding:${py}px ${px}px;border-radius:${ra}px;${txt};text-decoration:${s === "lien" ? "underline" : "none"};mso-padding-alt:0">${E(x.t)}</a></td></tr></table>`;
-    const om = s === "lien" ? 0 : nb(b.om, a.bom || 0); return ombre(h, coul(b.omc, c.o, a.bomc ? coul(a.bomc, c.o) : melange(bg, fonds === "#000000" ? "#ffffff" : "#000000", 0.45)), om, large, c.fond);
+    const om = s === "lien" ? 0 : nb(b.om, a.bom || 0); return ombre(h, coul(b.omc, c.o, a.bomc ? coul(a.bomc, c.o) : melange(bg, fonds === "#000000" ? "#ffffff" : "#000000", 0.45)), om, large, c.fond, ra);
   }
-  const fleche = (b, c) => b.fl ? " " + b.fl : "";
 
   /* ---------- les blocs ---------- */
   /* nom, fam : pour le catalogue ; p : l'espace au-dessus et au-dessous, d'origine ; neuf() : un bloc tout neuf ; rend(b, c) → { h, t } : le dedans de sa
@@ -292,8 +302,8 @@ const MailsMoteur = (() => {
       } },
     texte: { nom: "Texte", fam: "Texte", p: [8, 8], neuf: () => ({ h: "<p>Un paragraphe. Cliquer pour écrire.</p>" }),
       rend(b, c) {
-        const fs = nb(b.fs, c.a.fs), lh = nb(b.lh, c.a.lh);
-        return { h: `<div${classe("dt", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 2)} style="${ecriture(c, { f: b.f, fs, lh, g: b.g, it: b.it, maj: b.maj, ls: b.ls, c: coul(b.c, c.o) || (b.doux ? c.doux : c.txt) })}">${riche(b.h, c, { par: b.par })}</div>`, t: enTexte(b.h, c.o) };
+        const fs = nb(b.fs, c.a.fs), lh = nb(b.lh, c.a.lh), encre = coul(b.c, c.o) || (b.doux ? c.doux : c.txt);      // lnu : des liens comme le reste du texte (le nom du site, en tête)
+        return { h: `<div${classe("dt", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 2)} style="${ecriture(c, { f: b.f, fs, lh, g: b.g, it: b.it, maj: b.maj, ls: b.ls, c: encre })}">${riche(b.h, c, { par: b.par, nu: b.lnu && encre })}</div>`, t: enTexte(b.h, c.o) };
       } },
     liste: { nom: "Liste", fam: "Texte", p: [8, 8], neuf: () => ({ m: "•", l: [{ h: "Premier point" }, { h: "Deuxième point" }, { h: "Troisième point" }] }),
       rend(b, c) {
@@ -320,7 +330,7 @@ const MailsMoteur = (() => {
       } },
     image: { nom: "Image", fam: "Images", p: [10, 10], neuf: () => ({ im: { src: "", alt: "" } }), rend: (b, c) => {
       const w = Math.round(c.larg * borne(nb(b.w, 100), 5, 100) / 100), ra = nb(b.ra, 0), al = b.al || c.al || "center", leg = b.lg || c.o.edition && b.lg != null ? `<div${edite(c, "lg")} style="padding-top:8px;${ecriture(c, { fs: Math.round(c.a.fs * 0.84), lh: 1.4, c: c.doux })}">${E(b.lg || "")}</div>` : "";
-      const cl = w < c.larg && nb(b.wm, 0) ? c.R.cl(`max-width:${b.wm === 100 ? "100%" : b.wm + "%"};width:${b.wm}%`) : "", corps = img(b.im, w, c, { ra });
+      const cl = w < c.larg && nb(b.wm, 0) ? c.R.cl(`max-width:${b.wm === 100 ? "100%" : b.wm + "%"};width:${b.wm}%`) : "", corps = img(b.im, w, c, { ra, k: "im" });
       return { h: (w < c.larg ? `<table ${TAB} width="${w}" align="${al}"${classe(cl)} style="width:${w}px;max-width:100%;margin:${al === "center" ? "0 auto" : al === "right" ? "0 0 0 auto" : "0"}"><tr><td>${corps}</td></tr></table>${leg && '<div style="clear:both;' + NUL + '">&nbsp;</div>'}` : corps) + leg, t: joint([b.im && b.im.alt && `[${ditV(b.im.alt)}]`, b.im && b.im.u && adresse(b.im.u, c.o), ditV(b.lg || "")]) };
     } },
     galerie: { nom: "Galerie", fam: "Images", p: [10, 10], neuf: () => ({ n: 2, e: 10, l: [{ src: "", alt: "" }, { src: "", alt: "" }] }),
@@ -328,7 +338,7 @@ const MailsMoteur = (() => {
         const n = borne(nb(b.n, 2), 1, 5), e = nb(b.e, 10), w = Math.floor((c.larg - e * (n - 1)) / n), L = casesDe(b, c, "l"), R = [];
         for (let i = 0; i < L.length; i += n) R.push(L.slice(i, i + n));
         const k = b.emp ? c.R.cl(`display:block;width:100%;max-width:100%;padding:0 0 ${e}px`) : "";
-        return { h: R.map((r, y) => `<table ${TAB} width="100%" style="table-layout:fixed"><tr>${r.concat(Array(n - r.length).fill(null)).map((x, i) => `<td valign="top" width="${Math.round(w / c.larg * 1000) / 10}%"${classe(k)} style="padding:${y && !b.emp ? e : 0}px 0 0">${x ? img(x, w, c, { ra: nb(b.ra, 0) }) : "&nbsp;"}</td>${i < n - 1 ? `<td width="${e}"${classe(k && c.R.cl("display:none"))} style="width:${e}px;${NUL}">&nbsp;</td>` : ""}`).join("")}</tr></table>`).join(""), t: L.map(x => x.alt && `[${ditV(x.alt)}]`).filter(Boolean).join("\n") };
+        return { h: R.map((r, y) => `<table ${TAB} width="100%" style="table-layout:fixed"><tr>${r.concat(Array(n - r.length).fill(null)).map((x, i) => `<td valign="top" width="${Math.round(w / c.larg * 1000) / 10}%"${classe(k)} style="padding:${y && !b.emp ? e : 0}px 0 0">${x ? img(x, w, c, { ra: nb(b.ra, 0), k: "l." + (y * n + i) }) : "&nbsp;"}</td>${i < n - 1 ? `<td width="${e}"${classe(k && c.R.cl("display:none"))} style="width:${e}px;${NUL}">&nbsp;</td>` : ""}`).join("")}</tr></table>`).join(""), t: L.map(x => x.alt && `[${ditV(x.alt)}]`).filter(Boolean).join("\n") };
       } },
     bouton: { nom: "Bouton", fam: "Agir", p: [14, 14], neuf: () => ({ l: [{ t: "Voir le site", u: "{{lien_site}}" }] }),
       rend(b, c) {
@@ -385,9 +395,9 @@ const MailsMoteur = (() => {
         const lignes = L.map((x, i) => si(x.v, `<tr><td valign="top" style="padding:3px 16px 3px 0;white-space:nowrap;${ecriture(c, { fs: Math.round(a.fs * 0.88), c: s === "minimal" ? c.doux : doux })}"${edite(c, `l.${i}.k`)}>${E(x.k)}</td><td valign="top" width="100%" style="padding:3px 0;${ecriture(c, { fs: Math.round(a.fs * 0.94), g: 700, c: s === "minimal" ? c.txt : encre })}"${edite(c, `l.${i}.v`)}>${E(x.v)}</td></tr>`)).join("");
         const souche = L.map((x, i) => si(x.v, `<tr><td style="padding:${i ? 9 : 0}px 0 0"><div${edite(c, `l.${i}.k`)} style="${ecriture(c, { fs: 11, lh: 1.45, maj: 1, ls: 0.8, c: doux })}">${E(x.k)}</div><div${edite(c, `l.${i}.v`)} style="${ecriture(c, { g: 700, lh: 1.3, c: encre })}">${E(x.v)}</div></td></tr>`)).join("");
         const note = b.no || (ed && b.no != null) ? `<div${edite(c, "no")} style="padding-top:10px;${ecriture(c, { fs: 13, lh: 1.45, c: s === "minimal" ? c.doux : doux })}">${E(b.no || "")}</div>` : "";
-        const photo = b.im && b.im.src ? img(b.im, c.larg, Object.assign({}, C), {}) : "";
+        const photo = b.im && b.im.src ? img(b.im, c.larg, Object.assign({}, C), { k: "im" }) : "";
         const coupe = `<table ${TAB} width="100%"><tr><td width="11" style="width:11px;${NUL}"><div style="width:11px;height:22px;background-color:${c.fond};border-radius:0 11px 11px 0;${NUL}">&nbsp;</div></td><td valign="middle" style="${NUL}"><div style="border-top:2px dashed ${filet};${NUL}">&nbsp;</div></td><td width="11" style="width:11px;${NUL}"><div style="width:11px;height:22px;background-color:${c.fond};border-radius:11px 0 0 11px;${NUL}">&nbsp;</div></td></tr></table>`;
-        const carte = (dedans, plus) => ombre(`<table ${TAB} width="100%" bgcolor="${pa}" style="border-collapse:separate;width:100%;background-color:${pa};border-radius:${ra}px;${plus || ""}">${dedans}</table>`, coul(b.omc, c.o, ac), nb(b.om, 0), true, c.fond);
+        const carte = (dedans, plus) => ombre(`<table ${TAB} width="100%" bgcolor="${pa}" style="border-collapse:separate;width:100%;background-color:${pa};border-radius:${ra}px;${plus || ""}">${dedans}</table>`, coul(b.omc, c.o, ac), nb(b.om, 0), true, c.fond, ra);
         let h;
         if (s === "minimal") h = `<table ${TAB} width="100%" style="border-collapse:separate;border-top:2px solid ${c.txt};border-bottom:2px solid ${c.txt}"><tr><td style="padding:14px 0">${tag(lisible(ac, c.fond))}${grand(21, c.titre)}${dit("qd", ecriture(c, { g: 700, c: c.txt }))}${dit("ou", ecriture(c, { c: c.doux }))}<table ${TAB} width="100%" style="margin:8px 0 0">${lignes}</table>${note}</td></tr></table>`;
         else if (s === "affiche") { const e = lisible("#ffffff", ac, 3); h = carte(`${photo ? `<tr><td style="padding:0">${photo}</td></tr>` : ""}<tr><td bgcolor="${ac}" style="background-color:${ac};padding:18px 22px;border-radius:${photo ? 0 : ra}px ${photo ? 0 : ra}px 0 0">${tag(e)}${grand(28, e)}${quand(e)}</td></tr><tr><td style="padding:16px 22px 18px">${cases(encre)}${note}</td></tr>`); }
@@ -479,9 +489,9 @@ const MailsMoteur = (() => {
       const im = K.im && K.im.src ? image(K.im, c.larg - p[1] - p[3], x) : null, kxm = nb(K.pxm, Math.min(kx, 20));
       const dedans = `<td${kxm !== kx ? classe(c.R.cl(`padding-left:${kxm}px;padding-right:${kxm}px`)) : ""} align="${al}" style="padding:${ky}px ${kx}px">${h}</td>`;
       const fonds = im && im.u ? ` background="${E(im.u)}"` : "", st = `border-collapse:separate;width:100%;${fondK ? `background-color:${fondK};` : ""}${im && im.u ? `background-image:url('${im.u.replace(/'/g, "%27")}');background-size:cover;background-position:center;` : ""}${kb ? `border:${kb}px ${/^(dashed|dotted|double)$/.test(K.bs) ? K.bs : "solid"} ${coul(K.bc, c.o) || x.txt};` : ""}${nb(K.ra, 0) ? `border-radius:${K.ra}px;` : ""}`;
-      h = ombre(`<table ${TAB} width="100%"${fondK ? ` bgcolor="${fondK}"` : ""}${fonds} style="${st}"><tr>${dedans}</tr></table>`, coul(K.omc, c.o) || c.a.accent, kom, true, bg || c.fond);
+      h = ombre(`<table ${TAB} width="100%"${fondK ? ` bgcolor="${fondK}"` : ""}${fonds} style="${st}"><tr>${dedans}</tr></table>`, coul(K.omc, c.o) || c.a.accent, kom, true, bg || c.fond, nb(K.ra, 0));
     }
-    const memes = p.every((v, i) => v === pm[i]), cl = [!memes && c.R.cl(`padding:${pm.map(v => v + "px").join(" ")}`), b.alm && b.alm !== al && c.R.cl(`text-align:${b.alm}`), b.sansm && c.R.cl("display:none"), b.sansd && "sd", b.bg && "db"];
+    const memes = p.every((v, i) => v === pm[i]), cl = [!memes && c.R.cl(`padding:${pm.map(v => v + "px").join(" ")}`), b.alm && b.alm !== al && c.R.cl(`text-align:${b.alm}`), b.sansm && !c.o.edition && c.R.cl("display:none"), b.sansd && "sd", b.bg && "db"];
     const td = `<tr${c.o.edition ? "" : b.sansd ? ' class="sd"' : ""}><td${classe(...cl)} align="${al}"${bg ? ` bgcolor="${bg}"` : ""}${c.o.edition ? ` data-b="${b.id}"` : ""} style="padding:${p.map(v => v + "px").join(" ")};${bg ? `background-color:${bg};` : ""}text-align:${al}${b.sansd && !c.o.edition ? ";display:none;mso-hide:all" : ""}">${h}</td></tr>`;
     return { h: c.o.edition ? td : sousSi(b, td, true), t: c.o.edition ? r.t : sousSi(b, r.t) };
   }
@@ -494,7 +504,7 @@ const MailsMoteur = (() => {
     const a = allureDe(m.a, o), R = registre(), larg = borne(nb(a.larg, 600), 320, 900), bo = nb(a.bo, 0), om = nb(a.om, 0);
     const carte = { a, o, R, larg: larg - 2 * bo - om, mx: nb(a.mx, 34), mxm: nb(a.mxm, 20), fond: a.dessous, txt: a.txt, titre: a.titre, doux: a.doux, lien: a.lien, al: a.al || "left" };
     const morceaux = []; (m.b || []).forEach(b => { const d = morceaux[morceaux.length - 1]; if (b.pleine) morceaux.push({ pleine: b }); else if (d && d.l) d.l.push(b); else morceaux.push({ l: [b] }); });
-    const textes = [], cadreCarte = h => fantome(larg, `<table ${TAB} width="100%"${a.carte ? ` bgcolor="${a.carte}"` : ""}${classe("dc")} style="border-collapse:separate;width:100%;max-width:${larg}px;margin:0 auto;${a.carte ? `background-color:${a.carte};` : ""}${bo ? `border:${bo}px solid ${a.bc};` : ""}${nb(a.ra, 0) ? `border-radius:${a.ra}px;overflow:hidden;` : ""}">${h}</table>`);
+    const fr = !o.edition && /^fr/i.test(a.langue || o.langue || "fr"), textes = [], cadreCarte = h => fantome(larg, `<table ${TAB} width="100%"${a.carte ? ` bgcolor="${a.carte}"` : ""}${classe("dc")} style="border-collapse:separate;width:100%;max-width:${larg}px;margin:0 auto;${a.carte ? `background-color:${a.carte};` : ""}${bo ? `border:${bo}px solid ${a.bc};` : ""}${nb(a.ra, 0) ? `border-radius:${a.ra}px;overflow:hidden;` : ""}">${h}</table>`);
     const vide = h => h ? `<tr><td style="height:${h}px;${NUL}" height="${h}">&nbsp;</td></tr>` : "";
     const H = morceaux.map((x, i) => {
       if (x.pleine) {                 // une bande sur toute la largeur de la fenêtre
@@ -506,7 +516,7 @@ const MailsMoteur = (() => {
       const r = suite(x.l, carte); textes.push(r.t); if (!r.h) return "";
       const nue = !a.carte && !bo, colle = b => nue || b && (b.bord || b.bg || b.t === "decoupe");      // une image bord à bord, une bande de couleur : collée au haut ou au bas de la carte
       const c = cadreCarte((colle(x.l[0]) ? "" : vide(nb(a.hautc, 16))) + r.h + (colle(x.l[x.l.length - 1]) ? "" : vide(nb(a.basc, 22))));
-      return `<tr><td align="center"${classe(R.cl(`padding-left:${nb(a.cotem, 0)}px;padding-right:${nb(a.cotem, 0)}px`))} style="padding:0 ${nue ? 0 : 12}px">${om ? fantome(larg, `<table ${TAB} width="100%" style="width:100%;max-width:${larg}px;margin:0 auto"><tr><td>${ombre(c, a.omc, om, true, a.fond)}</td></tr></table>`) : c}</td></tr>`;
+      return `<tr><td align="center"${classe(R.cl(`padding-left:${nb(a.cotem, 0)}px;padding-right:${nb(a.cotem, 0)}px`))} style="padding:0 ${nue ? 0 : 12}px">${om ? fantome(larg, `<table ${TAB} width="100%" style="width:100%;max-width:${larg}px;margin:0 auto"><tr><td>${ombre(c, a.omc, om, true, a.fond, nb(a.ra, 0))}</td></tr></table>`) : c}</td></tr>`;
     }).join("");
     const polices = [...R.polices.keys()].map(n => o.police ? o.police(n) : o.base ? { lien: String(o.base).replace(/\/*$/, "/") + "polices/" + n.toLowerCase().replace(/\s+/g, "-") + "/police.css" } : null).filter(Boolean);
     const S = { f: coul(a.sf, o, "#121018"), c: coul(a.sc, o, "#1d1a27"), t: coul(a.st, o, "#f1eef8"), a: coul(a.sa, o, "#b7a8ff") };
@@ -518,9 +528,12 @@ const MailsMoteur = (() => {
     const html = `<!DOCTYPE html><html lang="${E(a.langue || o.langue || "fr")}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no"><meta name="color-scheme" content="${garde ? garde + " only" : "light dark"}"><meta name="supported-color-schemes" content="${garde || "light dark"}"><title>${E(m.objet || "")}</title>`
       + si_(`<xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><style>table{border-collapse:collapse}td{mso-line-height-rule:exactly}</style>`) + (css ? `<!--[if !mso]><!--><style>${css}</style><!--<![endif]-->` : "") + style
       + `</head><body${classe("corps", "df")} style="margin:0;padding:0;width:100%;background-color:${a.fond}">${avant ? `<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${a.fond};mso-hide:all">${E(avant)}${o.edition ? "" : COUPURE}</div>` : ""}`
-      + `<table ${TAB} width="100%" bgcolor="${a.fond}"${classe("df")} style="width:100%;margin:0;padding:0;background-color:${a.fond}">${vide(nb(a.haut, 28))}${H || (o.edition ? `<tr><td align="center">${cadreCarte(VIDE)}</td></tr>` : "")}${vide(nb(a.bas, 28))}</table></body></html>`;
+      + `<table ${TAB} width="100%" bgcolor="${a.fond}"${classe("df")} style="width:100%;margin:0;padding:0;background-color:${a.fond}">${vide(nb(a.haut, 28))}${(fr ? soigne(H) : H) || (o.edition ? `<tr><td align="center">${cadreCarte(VIDE)}</td></tr>` : "")}${vide(nb(a.bas, 28))}</table></body></html>`;
     return { objet: String(m.objet || ""), html, texte: textes.filter(Boolean).join("\n\n").replace(/\u00a0/g, " "), poids: octets(html) };
   }
+  /* la typographie française : un « ? » ou un « h » ne part pas tout seul à la ligne suivante (les textes, pas les balises) */
+  const typo = t => t.replace(/ ([:;!?»%€])/g, "&nbsp;$1").replace(/« /g, "«&nbsp;").replace(/(\d) (h|min|CHF|EUR|km|ans|heures?|minutes?)(?![a-zà-ÿ])/gi, "$1&nbsp;$2").replace(/(\d&nbsp;h) (\d\d)(?!\d)/g, "$1&nbsp;$2");
+  const soigne = h => h.replace(/>([^<>]+)(?=<)/g, (x, t) => ">" + typo(t));
   const octets = s => typeof TextEncoder === "undefined" ? unescape(encodeURIComponent(s)).length : new TextEncoder().encode(s).length;
   const COUPE = 102 * 1024;           // au-delà, Gmail coupe le mail et cache la suite sous un lien
 

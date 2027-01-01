@@ -13,15 +13,17 @@ const MailsModeles = (() => {
   const V_PERSONNE = [["prenom", "Prénom", "Camille"], ["nom", "Nom", "Dupont"]];
   const V_SITE = [["site", "Nom du site", ""], ["lien_site", "Adresse du site", ""]];
   const VARIABLES = {
-    resa: V_PERSONNE.concat([["titre", "Titre", "Le Bal des absents"], ["date", "Date entière", "samedi 12 décembre 2026"], ["heure", "Heure", "20 h"], ["lieu", "Lieu", "Théâtre du Loup, Genève"], ["adresse", "Adresse", "Chemin de la Gravière 10, 1227 Genève"], ["places", "Nombre de places", "2"], ["tarif", "Tarif", "Plein tarif, 25 CHF"], ["total", "Total", "50 CHF"], ["numero", "Numéro", "R-7F3K2"],
-      ["options", "Options choisies", "Repas végétarien"], ["message", "Son message", "On vient avec une poussette."], ["jour_semaine", "Jour de la semaine", "samedi"], ["jour", "Jour (chiffre)", "12"], ["mois", "Mois", "décembre"], ["annee", "Année", "2026"], ["duree", "Durée", "1 h 10"], ["age", "Âge conseillé", "dès 8 ans"], ["infos", "Infos pratiques", "Entrée par la cour. Bar sur place."], ["avant", "Dans combien de temps", "demain", "« demain », « dans 3 jours »"],
-      ["rang", "Rang sur la liste d'attente", "3"], ["delai", "Temps pour confirmer", "24 heures"], ["lien_confirmer", "Lien pour confirmer", "https://exemple.ch/confirmer"], ["lien_annuler", "Lien pour annuler", "https://exemple.ch/annuler"], ["lien_agenda", "Lien « Ajouter à mon agenda »", "https://exemple.ch/agenda"], ["image", "Image du spectacle", ""]], V_SITE),
+    resa: V_PERSONNE.concat([["titre", "Titre", "Le Bal des absents"], ["date", "Date entière", "samedi 12 décembre 2026"], ["heure", "Heure", "20\u00a0h"], ["lieu", "Lieu", "Théâtre du Loup, Genève"], ["adresse", "Adresse", "Chemin de la Gravière 10, 1227 Genève"], ["places", "Nombre de places", "2"], ["tarif", "Tarif", "Plein tarif, 25\u00a0CHF"], ["total", "Total", "50\u00a0CHF"], ["numero", "Numéro", "R-7F3K2"],
+      ["options", "Options choisies", "Repas végétarien"], ["message", "Son message", "On vient avec une poussette."], ["mot", "Le mot de l'équipe", "La salle a pris l'eau cette nuit. On cherche une autre date, et on vous tient au courant.", "ce qu'on ajoute en annulant ou en changeant une date"], ["jour_semaine", "Jour de la semaine", "samedi"], ["jour", "Jour (chiffre)", "12"], ["mois", "Mois", "décembre"], ["annee", "Année", "2026"], ["duree", "Durée", "1\u00a0h\u00a010"], ["age", "Âge conseillé", "dès 8 ans"], ["infos", "Infos pratiques", "Entrée par la cour. Bar sur place."], ["avant", "Dans combien de temps", "demain", "« demain », « dans 3 jours »"],
+      ["rang", "Rang sur la liste d'attente", "3"], ["delai", "Temps pour confirmer", "24\u00a0heures"], ["lien_confirmer", "Lien pour confirmer", "https://exemple.ch/confirmer"], ["lien_annuler", "Lien pour annuler", "https://exemple.ch/annuler"], ["lien_agenda", "Lien « Ajouter à mon agenda »", "https://exemple.ch/agenda"], ["image", "Image du spectacle", ""]], V_SITE),
     form: V_PERSONNE.concat([["formulaire", "Nom du formulaire", "Contact"], ["reponses", "Toutes les réponses", "", "une ligne par champ rempli"]], V_SITE),
     libre: V_PERSONNE.concat([["structure", "Structure", "Théâtre du Loup"], ["ville", "Ville", "Genève"], ["spectacle", "Spectacle", "Le Bal des absents"], ["date", "Date", "samedi 12 décembre 2026"]], V_SITE),
   };
   const LISTE_EXEMPLE = [{ champ: "Nom", valeur: "Camille Dupont" }, { champ: "E-mail", valeur: "camille@exemple.ch" }, { champ: "Message", valeur: "Bonjour,\nà quelle heure ouvrent les portes ?" }];
   const POURS = { resa: "Réservations", form: "Formulaires", libre: "À envoyer soi-même" };
-  const variables = pour => VARIABLES[pour] || VARIABLES.libre;
+  const ENPLUS = {};                  // celles que celui qui ouvre la fenêtre ajoute : les champs d'un formulaire, par exemple
+  const variables = pour => (VARIABLES[pour] || VARIABLES.libre).concat(ENPLUS[pour] || []);
+  const plusDeVariables = (pour, l) => { const connues = (VARIABLES[pour] || VARIABLES.libre).map(v => v[0]); ENPLUS[pour] = (l || []).map(v => Array.isArray(v) ? v : typeof v === "string" ? [v, v, ""] : [v.cle || v.nom, v.nom || v.cle, v.exemple || ""]).filter(v => v[0] && !connues.includes(v[0])); };
   let identite = { nom: "", adresse: "", mail: "", desc: "" };      // ce que le site dit de lui-même (reglages-site.js), lu à la première ouverture
   const lisIdentite = async () => { try { identite = Object.assign(identite, await ReglagesSite.identite()); } catch (e) { console.warn(e); } return identite; };
   function exemple(pour) {            // de quoi remplir un aperçu
@@ -38,14 +40,14 @@ const MailsModeles = (() => {
     ["sobre", "Tout simple", "Comme un mail tapé à la main", { fond: "#ffffff", carte: "", txt: "#202124", accent: "#1a56c4", pol: "Arial,sans-serif", fs: 15, lh: 1.6, mx: 24, haut: 8, bas: 20, kt: 0.72, bra: 4 }],
     ["lettre", "Lettre", "Une colonne étroite, une écriture de livre", { fond: "#fbfaf7", carte: "", txt: "#26231f", accent: "#7a3b2e", pol: '"Lora",Georgia,serif', fs: 18, lh: 1.7, par: 18, larg: 540, mx: 20, kt: 0.9, gt: 600, bst: "lien" }],
     ["papier", "Papier", "Une feuille blanche posée sur du lin", { fond: "#ece8df", carte: "#fffefb", txt: "#2a2622", accent: "#9c4a2f", pol: '"Work Sans",Arial,sans-serif', polt: '"DM Serif Display",Georgia,serif', gt: 400, kt: 1.08, haut: 34, bas: 34, ra: 3 }],
-    ["carnet", "Carnet", "Écrit à la main, encre rouge", { fond: "#efe5cf", carte: "#fbf5e6", txt: "#2d2a26", accent: "#c8432b", pol: '"Karla",Arial,sans-serif', polt: '"Amatic SC",cursive', kt: 1.5, gt: 700, lst: 1, bo: 2, bc: "#2d2a26", om: 7, omc: "#c8432b", bra: 0, bo_: 1 }],
+    ["carnet", "Carnet", "Écrit à la main, encre rouge", { cotem: 10, fond: "#efe5cf", carte: "#fbf5e6", txt: "#2d2a26", accent: "#c8432b", pol: '"Karla",Arial,sans-serif', polt: '"Amatic SC",cursive', kt: 1.5, gt: 700, lst: 1, bo: 2, bc: "#2d2a26", om: 7, omc: "#c8432b", bra: 0 }],
     ["affiche", "Affiche", "Jaune, noir, des lettres énormes", { fond: "#111111", carte: "#ffd60a", txt: "#111111", accent: "#111111", bc_: "#ffd60a", pol: '"Archivo",Arial,sans-serif', polt: '"Anton",Impact,sans-serif', kt: 1.55, gt: 400, majt: 1, lst: 0.5, bra: 0, bmaj: 1, bls: 1, bom: 5, bomc: "#ffffff", mx: 36 }],
-    ["neon", "Néon", "Une nuit rose", { fond: "#05040a", carte: "#0f0c1a", txt: "#f6eefc", titre: "#ff3fb4", accent: "#ff3fb4", pol: '"Space Grotesk",Arial,sans-serif', polt: '"Syne",Arial,sans-serif', gt: 800, kt: 1.1, bo: 2, bc: "#ff3fb4", bra: 30, bst: "contour", ra: 6 }],
-    ["nuit", "Nuit", "Sombre et calme", { fond: "#0c0d12", carte: "#171922", txt: "#eceef5", accent: "#8ab4ff", pol: '"Inter",Arial,sans-serif', gt: 600, ra: 14, bra: 10 }],
-    ["piste", "Piste", "Rouge et or, comme sous un chapiteau", { fond: "#7c1420", carte: "#fff8ec", txt: "#2b1512", titre: "#7c1420", accent: "#b3202a", pol: '"Nunito",Arial,sans-serif', polt: '"Abril Fatface",Georgia,serif', gt: 400, kt: 1.12, bo: 4, bc: "#d9a441", bra: 30, haut: 30, bas: 30 }],
-    ["fanzine", "Fanzine", "Machine à écrire et photocopie", { fond: "#d9d9d9", carte: "#ffffff", txt: "#111111", accent: "#111111", pol: '"Courier Prime","Courier New",monospace', polt: '"Archivo Black","Arial Black",sans-serif', gt: 400, kt: 1.1, fs: 15, bo: 3, bc: "#111111", bra: 0, bst: "contour", bbo: 3 }],
+    ["neon", "Néon", "Une nuit rose", { cotem: 8, fond: "#05040a", carte: "#0f0c1a", txt: "#f6eefc", titre: "#ff3fb4", accent: "#ff3fb4", pol: '"Space Grotesk",Arial,sans-serif', polt: '"Syne",Arial,sans-serif', gt: 800, kt: 1.1, bo: 2, bc: "#ff3fb4", bra: 30, bst: "contour", ra: 6 }],
+    ["nuit", "Nuit", "Sombre et calme", { cotem: 8, fond: "#0c0d12", carte: "#171922", txt: "#eceef5", accent: "#8ab4ff", pol: '"Inter",Arial,sans-serif', gt: 600, ra: 14, bra: 10 }],
+    ["piste", "Piste", "Rouge et or, comme sous un chapiteau", { cotem: 8, fond: "#7c1420", carte: "#fff8ec", txt: "#2b1512", titre: "#7c1420", accent: "#b3202a", pol: '"Nunito",Arial,sans-serif', polt: '"Abril Fatface",Georgia,serif', gt: 400, kt: 1.12, bo: 4, bc: "#d9a441", bra: 30, haut: 30, bas: 30 }],
+    ["fanzine", "Fanzine", "Machine à écrire et photocopie", { cotem: 10, fond: "#d9d9d9", carte: "#ffffff", txt: "#111111", accent: "#111111", pol: '"Courier Prime","Courier New",monospace', polt: '"Archivo Black","Arial Black",sans-serif', gt: 400, kt: 1.1, fs: 15, bo: 3, bc: "#111111", bra: 0, bst: "contour", bbo: 3 }],
     ["revue", "Revue", "Beaucoup de blanc, de grands titres", { fond: "#ffffff", carte: "", txt: "#151515", accent: "#151515", pol: '"Inter",Arial,sans-serif', polt: '"Playfair Display",Georgia,serif', kt: 1.4, gt: 500, fs: 16, lh: 1.65, mx: 24, bra: 0, haut: 20 }],
-    ["pastel", "Pastel", "Doux, arrondi", { fond: "#f5e9ef", carte: "#ffffff", txt: "#3a2b35", accent: "#b04a7a", pol: '"Nunito",Arial,sans-serif', gt: 800, ra: 22, bra: 26, haut: 32, bas: 32 }],
+    ["pastel", "Pastel", "Doux, arrondi", { cotem: 10, fond: "#f5e9ef", carte: "#ffffff", txt: "#3a2b35", accent: "#b04a7a", pol: '"Nunito",Arial,sans-serif', gt: 800, ra: 22, bra: 26, haut: 32, bas: 32 }],
     ["foret", "Forêt", "Vert et crème", { fond: "#dfe7dc", carte: "#fbfcf7", txt: "#1f2b22", accent: "#2f6b45", pol: '"Work Sans",Arial,sans-serif', polt: '"Fraunces",Georgia,serif', gt: 600, kt: 1.06, ra: 8, bra: 6 }],
     ["mer", "Grand large", "Bleu profond, accents orange", { fond: "#0f2a43", carte: "#ffffff", txt: "#12263a", titre: "#0f2a43", accent: "#d9541e", pol: '"Work Sans",Arial,sans-serif', polt: '"Oswald",Arial,sans-serif', gt: 600, majt: 1, lst: 0.5, bra: 3, haut: 32, bas: 32 }],
   ].map(([id, nom, dit, a]) => ({ id, nom, dit, a }));
@@ -66,7 +68,7 @@ const MailsModeles = (() => {
   const B = (t, p) => Object.assign({ id: M.idBloc(), t }, M.BLOCS[t].neuf(), p), copieP = h => "<p>" + [].concat(h).join("</p><p>") + "</p>";
   const titre = (h, n, p) => B("titre", Object.assign({ h, n: n || 1 }, p)), texte = (h, p) => B("texte", Object.assign({ h: copieP(h) }, p)), bouton = (t, u, p) => B("bouton", Object.assign({ l: [{ t, u }] }, p)), photo = p => B("image", Object.assign({ im: { src: "", alt: "" } }, p));
   const cols = (c, p) => B("colonnes", Object.assign({ c: c.map(x => Array.isArray(x) ? { b: x } : x) }, p)), si = (v, b) => Object.assign(b, { si: { v } });
-  const enseigne = (S, p) => B("texte", Object.assign({ h: `<p><a href="index.html">${esc(S.nom || "Le nom du site")}</a></p>`, fs: 14, g: 700, maj: 1, ls: 2, pb: 2 }, p));
+  const enseigne = (S, p) => B("texte", Object.assign({ h: `<p><a href="index.html">${esc(S.nom || "Le nom du site")}</a></p>`, fs: 14, g: 700, maj: 1, ls: 2, pb: 2, lnu: 1, c: "accent" }, p));
   const pied = (S, p) => [B("ligne", { pt: 26 }), B("texte", Object.assign({ h: copieP(`${esc(S.nom || "Le nom du site")}<br><a href="index.html">${esc((S.adresse || "www.mon-site.ch").replace(/^https?:\/\//, ""))}</a>${S.mail ? ` · <a href="mailto:${esc(S.mail)}">${esc(S.mail)}</a>` : ""}`), fs: 13, doux: 1, al: "center", par: 6 }, p))];
   const sortirListe = t => B("texte", { h: copieP(t("Vous recevez ce mail parce que vous êtes inscrit·e à notre infolettre. Pour ne plus la recevoir, répondez « stop ».", "Tu reçois ce mail parce que tu es inscrit·e à notre infolettre. Pour ne plus la recevoir, réponds « stop ».")), fs: 12, doux: 1, al: "center", pt: 0 });
   const DEPARTS = [
@@ -104,13 +106,13 @@ const MailsModeles = (() => {
       ].concat(pied(S)) }) },
     { id: "resa-annule", pour: "resa", nom: "Spectacle annulé", dit: "La représentation n'aura pas lieu",
       fait: (S, t) => ({ objet: "Annulé : {{titre}}, {{date}}", avant: "La représentation n'aura pas lieu.", b: [
-        enseigne(S), B("avis", { h: copieP("<strong>La représentation du {{date}} est annulée.</strong>"), g: "alerte", s: "plein" }), texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Nous sommes désolés : <strong>{{titre}}</strong>, prévu le {{date}} à {{heure}} ({{lieu}}), n'aura pas lieu. Votre réservation est annulée, vous n'avez rien à faire.", "On est désolés : <strong>{{titre}}</strong>, prévu le {{date}} à {{heure}} ({{lieu}}), n'aura pas lieu. Ta réservation est annulée, tu n'as rien à faire."), "{{message}}"]),
+        enseigne(S), B("avis", { h: copieP("<strong>La représentation du {{date}} est annulée.</strong>"), g: "alerte", s: "plein" }), texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Nous sommes désolés : <strong>{{titre}}</strong>, prévu le {{date}} à {{heure}} ({{lieu}}), n'aura pas lieu. Votre réservation est annulée, vous n'avez rien à faire.", "On est désolés : <strong>{{titre}}</strong>, prévu le {{date}} à {{heure}} ({{lieu}}), n'aura pas lieu. Ta réservation est annulée, tu n'as rien à faire.")]), si("mot", texte("{{mot}}")),
         bouton("Voir les autres dates", "{{lien_site}}"), texte(t("Une question ? Répondez simplement à ce mail.", "Une question ? Réponds simplement à ce mail."), { doux: 1 }),
       ].concat(pied(S)) }) },
     { id: "resa-change", pour: "resa", nom: "Changement de date ou de lieu", dit: "Ce qui a changé, et de quoi annuler",
       fait: (S, t) => ({ objet: "Du changement : {{titre}}", avant: "{{date}}, {{heure}}, {{lieu}}", b: [
         enseigne(S), titre("Du changement pour {{titre}}"), texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("La représentation pour laquelle vous avez réservé a changé. Voici les bonnes informations :", "La représentation pour laquelle tu as réservé a changé. Voici les bonnes informations :")]),
-        B("date", { s: "feuillet", iso: "", tt: "{{titre}}", ou: "{{lieu}}" }), B("infos", { l: [{ k: "Heure", v: "{{heure}}" }, { k: "Adresse", v: "{{adresse}}" }, { k: "Places", v: "{{places}}" }, { k: "Numéro", v: "{{numero}}" }] }), si("message", texte("{{message}}")),
+        B("date", { s: "feuillet", iso: "", tt: "{{titre}}", ou: "{{lieu}}" }), B("infos", { l: [{ k: "Heure", v: "{{heure}}" }, { k: "Adresse", v: "{{adresse}}" }, { k: "Places", v: "{{places}}" }, { k: "Numéro", v: "{{numero}}" }] }), si("mot", texte("{{mot}}")),
         texte(t("Votre réservation reste valable. Si cela ne vous convient plus, <a href=\"{{lien_annuler}}\">annulez-la</a> en un clic.", "Ta réservation reste valable. Si ça ne te va plus, <a href=\"{{lien_annuler}}\">annule-la</a> en un clic.")), si("lien_agenda", bouton("Mettre à jour mon agenda", "{{lien_agenda}}", { s: "contour" })),
       ].concat(pied(S)) }) },
     { id: "resa-merci", pour: "resa", nom: "Merci d'être venu", dit: "Le lendemain : un mot, des photos, la suite",
@@ -161,13 +163,13 @@ const MailsModeles = (() => {
         texte(t("Deux places sont à votre nom jusqu'au 5 mars.", "Deux places sont à ton nom jusqu'au 5 mars."), { doux: 1 }),
       ].concat(pied(S)) }) },
     { id: "presentation", pour: "libre", nom: "Présenter un spectacle à un lieu", dit: "Un premier mail de diffusion, court",
-      fait: (S, t) => ({ objet: "{{spectacle|Titre du spectacle}}, pour {{structure|votre saison}}", avant: "Un spectacle pour la rue et la salle, 50 minutes.", a: "sobre", b: [
-        texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je vous écris de la part de " + esc(S.nom || "notre compagnie") + ". Nous créons <strong>{{spectacle|Titre du spectacle}}</strong>, et nous pensons que ce spectacle trouverait sa place à {{structure|votre programmation}}.", "Je t'écris de la part de " + esc(S.nom || "notre compagnie") + ". On crée <strong>{{spectacle|Titre du spectacle}}</strong>, et on pense que ce spectacle trouverait sa place à {{structure|ta programmation}}.")]),
+      fait: (S, t) => ({ objet: "{{spectacle|Titre du spectacle}} : une proposition pour {{structure|votre saison}}", avant: "Un spectacle pour la rue et la salle, 50 minutes.", a: "sobre", b: [
+        texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je vous écris de la part de " + esc(S.nom || "notre compagnie") + ". Nous créons <strong>{{spectacle|Titre du spectacle}}</strong>, un spectacle qui aurait toute sa place dans votre programmation.", "Je t'écris de la part de " + esc(S.nom || "notre compagnie") + ". On crée <strong>{{spectacle|Titre du spectacle}}</strong>, un spectacle qui aurait toute sa place dans ta programmation.")]),
         photo({ w: 100 }), B("liste", { m: "→", l: [{ h: "En une phrase : ce qu'on y voit." }, { h: "La durée, le public, l'espace qu'il faut." }, { h: "Les prochaines dates où le voir." }] }), bouton("Voir la vidéo", "index.html", { l: [{ t: "Voir la vidéo", u: "index.html" }, { t: "Le dossier", u: "index.html", s: "contour" }] }),
         texte([t("Auriez-vous dix minutes cette semaine pour en parler ?", "Tu aurais dix minutes cette semaine pour en parler ?"), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}<br><a href="index.html">${esc((S.adresse || "").replace(/^https?:\/\//, ""))}</a>`), fs: 14, par: 4 }),
       ] }) },
     { id: "relance", pour: "libre", nom: "Relance", dit: "Quelques lignes, une semaine après",
-      fait: (S, t) => ({ objet: "Re : {{spectacle|Titre du spectacle}}", avant: "", a: "sobre", b: [texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je me permets de revenir vers vous au sujet de <strong>{{spectacle|Titre du spectacle}}</strong>. Avez-vous eu le temps de regarder la vidéo ?", "Je reviens vers toi au sujet de <strong>{{spectacle|Titre du spectacle}}</strong>. Tu as eu le temps de regarder la vidéo ?"), t("Si ce n'est pas le bon moment, dites-le-moi simplement, je vous recontacterai plus tard.", "Si ce n'est pas le bon moment, dis-le-moi simplement, je te recontacterai plus tard."), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}`), fs: 14, par: 4 })] }) },
+      fait: (S, t) => ({ objet: t("{{spectacle|Titre du spectacle}} : avez-vous pu regarder ?", "{{spectacle|Titre du spectacle}} : tu as pu regarder ?"), avant: "Deux lignes, pour prendre des nouvelles.", a: "sobre", b: [texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je me permets de revenir vers vous au sujet de <strong>{{spectacle|Titre du spectacle}}</strong>. Avez-vous eu le temps de regarder la vidéo ?", "Je reviens vers toi au sujet de <strong>{{spectacle|Titre du spectacle}}</strong>. Tu as eu le temps de regarder la vidéo ?"), t("Si ce n'est pas le bon moment, dites-le-moi simplement, je vous recontacterai plus tard.", "Si ce n'est pas le bon moment, dis-le-moi simplement, je te recontacterai plus tard."), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}`), fs: 14, par: 4 })] }) },
     { id: "presse", pour: "libre", nom: "Communiqué de presse", dit: "L'essentiel, les photos, un contact",
       fait: (S, t) => ({ objet: "Communiqué : Le titre du spectacle, du 12 au 20 mars", avant: "Première à Genève le 12 mars.", a: "revue", b: [
         texte("COMMUNIQUÉ DE PRESSE · le 1er mars 2027", { fs: 12, ls: 1.5, doux: 1 }), titre("Le titre du spectacle", 1), titre("Une phrase qui résume : quoi, où, quand.", 3, { g: 400, pt: 2 }), B("ligne"), photo(), texte(["<strong>Genève, le 12 mars.</strong> Le premier paragraphe dit tout : qui, quoi, où, quand, pourquoi.", "Le deuxième donne du relief : d'où vient le spectacle, ce qu'il a d'unique.", "Le troisième présente la compagnie."]),
@@ -191,10 +193,10 @@ const MailsModeles = (() => {
     { id: "merci", pour: "libre", nom: "Remerciements", dit: "Après une tournée, un festival, une collecte",
       fait: (S, t) => ({ objet: "Merci", avant: "On n'y serait pas arrivés sans toi.".replace("sans toi", t("sans vous", "sans toi")), b: [
         enseigne(S, { al: "center" }), titre("Merci.", 1, { al: "center", fs: 60 }), texte(t("Douze dates, trois pays, et vous à chaque fois. Voici quelques images, pour le souvenir.", "Douze dates, trois pays, et toi à chaque fois. Voici quelques images, pour le souvenir."), { al: "center" }), B("galerie", { n: 2, l: [{ src: "", alt: "" }, { src: "", alt: "" }, { src: "", alt: "" }, { src: "", alt: "" }] }),
-        cols([[B("numero", { k: "Représentations", v: "12", s: "nu" })], [B("numero", { k: "Spectateurs", v: "1800", s: "nu" })], [B("numero", { k: "Kilomètres", v: "4200", s: "nu" })]], { e: 12 }),
+        cols([[B("numero", { k: "Représentations", v: "12", s: "nu" })], [B("numero", { k: "Personnes venues", v: "1800", s: "nu" })], [B("numero", { k: "Kilomètres", v: "4200", s: "nu" })]], { e: 12 }),
       ].concat(pied(S)) }) },
     { id: "voeux", pour: "libre", nom: "Vœux", dit: "Une image, une phrase",
-      fait: (S, t) => ({ objet: "Belle année", avant: "De la part de toute l'équipe.", b: [photo({ bord: 1 }), B("decoupe", { f: "penche", h: 44 }), titre("Belle année.", 1, { al: "center", fs: 54, pt: 22 }), texte(t("De la lumière, des rencontres, et des spectacles. À très vite, sur scène ou ailleurs.", "De la lumière, des rencontres, et des spectacles. À très vite, sur scène ou ailleurs."), { al: "center", fs: 18 })].concat(pied(S)) }) },
+      fait: (S, t) => ({ objet: "Belle année", avant: "De la part de toute l'équipe.", b: [photo({ bord: 1, im: { src: "", alt: "", t: { r: "3:2", c: [0, 0, 0, 16] } } }), titre("Belle année.", 1, { al: "center", fs: 54, pt: 16 }), texte(t("De la lumière, des rencontres, et des spectacles. À très vite, sur scène ou ailleurs.", "De la lumière, des rencontres, et des spectacles. À très vite, sur scène ou ailleurs."), { al: "center", fs: 18 })].concat(pied(S)) }) },
     { id: "video", pour: "libre", nom: "Nouvelle vidéo", dit: "Une image avec un bouton de lecture",
       fait: (S, t) => ({ objet: "La bande-annonce est là", avant: "Une minute trente.", b: [enseigne(S), titre("La bande-annonce est là"), texte("Une minute trente pour se faire une idée."), photo({ im: { src: "", alt: "Voir la vidéo", u: "index.html", t: { r: "16:9", play: 1 } } }), bouton("Regarder", "index.html"), B("agenda", { s: "lignes", l: [{ iso: "2027-03-12T20:00", t: "Titre du spectacle", ou: "Le lieu, la ville", u: "index.html" }] })].concat(pied(S)) }) },
     { id: "vide", pour: "libre", nom: "Page blanche", dit: "Partir de rien", fait: () => ({ objet: "", avant: "", b: [] }) },
@@ -203,7 +205,7 @@ const MailsModeles = (() => {
   /* ---------- des morceaux tout faits, pour le volet « Ajouter » du créateur ---------- */
   const MORCEAUX = [
     ["entete-nom", "En-tête : le nom", S => [enseigne(S)]],
-    ["entete-bande", "En-tête : une bande", S => [B("texte", { h: `<p><a href="index.html">${esc(S.nom || "Le nom du site")}</a></p>`, g: 700, maj: 1, ls: 2, al: "center", bg: "accent", pt: 20, pb: 20 })]],
+    ["entete-bande", "En-tête : une bande", S => [B("texte", { h: `<p><a href="index.html">${esc(S.nom || "Le nom du site")}</a></p>`, g: 700, maj: 1, ls: 2, al: "center", bg: "accent", pt: 20, pb: 20, lnu: 1 })]],
     ["entete-logo", "En-tête : le logo", () => [photo({ im: { src: ((reglagesSite().icone || {}).t) || "", alt: "Logo" }, w: 16, al: "center", pt: 18 })]],
     ["ouverture", "Grande image et titre", () => [photo({ bord: 1 }), titre("Le titre", 1, { al: "center", fs: 44 }), texte("Une phrase qui donne envie.", { al: "center", fs: 18 })]],
     ["spectacle", "Un spectacle", () => [cols([[photo({ im: { src: "", alt: "", t: { r: "4:5" } } })], [titre("Titre du spectacle", 2), texte("Deux phrases."), B("date", { s: "ligne", iso: "2027-03-12T20:00", tt: "", ou: "Le lieu, la ville" }), bouton("Réserver", "index.html")]])]],
@@ -225,9 +227,30 @@ const MailsModeles = (() => {
     if (o.photos) poseImages(m);
     return m;
   }
+  /* Les photos du site qui font un beau mail : les vraies photos d'abord (un dessin au trait a peu de couleurs), couchées plutôt que debout. Lues une fois, en petit. */
+  let belles = null, lecture = null;
+  const RACINE = n => n.replace(/-(500|900|1800)\.(webp|jpe?g|png)$/i, "").replace(/\.\w+$/, "");
+  function choisitPhotos() {
+    return lecture || (lecture = (async () => {
+      const F = new Map(); ((site && site.photos) || []).filter(n => /\.(jpe?g|png|webp|avif)$/i.test(n)).forEach(n => { const k = RACINE(n); F.set(k, (F.get(k) || []).concat(n)); });
+      const l = [...F.values()], pas = Math.max(1, l.length / 48), c = document.createElement("canvas"); c.width = c.height = 20; const x = c.getContext("2d", { willReadFrequently: true });
+      const V = await Promise.all(Array.from({ length: Math.min(48, l.length) }, (_, i) => l[Math.floor(i * pas)]).map(v => new Promise(ok => {
+        const i = new Image(), petite = v.find(n => /-500\./.test(n)) || v[0], fin = r => { clearTimeout(t); ok(r); }, t = setTimeout(() => ok(null), 4000); i.onerror = () => fin(null);
+        i.onload = () => { x.clearRect(0, 0, 20, 20); x.drawImage(i, 0, 0, 20, 20); const d = x.getImageData(0, 0, 20, 20).data, S = new Set(); let trous = 0, clair = 0; for (let k = 0; k < d.length; k += 4) { if (d[k + 3] < 250) trous++; if (d[k] > 235 && d[k + 1] > 235 && d[k + 2] > 235) clair++; S.add((d[k] >> 4) * 256 + (d[k + 1] >> 4) * 16 + (d[k + 2] >> 4)); } fin(trous > 20 || S.size < 40 || clair > 200 ? null : { src: "../photos/" + v[0], q: i.naturalWidth / i.naturalHeight, n: S.size }); };
+        i.src = MailsImages.ici("../photos/" + petite);
+      })));
+      belles = V.filter(Boolean); if (!belles.length) belles = null;
+    })().catch(e => console.warn(e)));
+  }
+  function photosPour(voulues) {      // une photo par place, la plus proche des proportions demandées, sans prendre deux fois la même
+    if (!belles) return photosPourApercu(voulues.length);
+    let libres = belles.slice();
+    return voulues.map(q => { if (!libres.length) libres = belles.slice(); const x = libres.reduce((a, b) => Math.abs(Math.log(b.q / q)) + (1 - Math.min(1, b.n / 150)) * 0.5 < Math.abs(Math.log(a.q / q)) + (1 - Math.min(1, a.n / 150)) * 0.5 - 0.02 ? b : a); libres.splice(libres.indexOf(x), 1); return x.src; });
+  }
   function poseImages(m, gardees) {   // une image vide prend une photo du site, à changer ou à garder (im.auto) : on voit tout de suite un vrai mail
-    const vides = []; M.chaque(m.b, b => { if (b.t === "image" && b.im && !b.im.src) vides.push(b.im); if (b.t === "galerie") b.l.forEach(x => { if (!x.src) vides.push(x); }); if (b.cadre && b.cadre.im && !b.cadre.im.src) vides.push(b.cadre.im); });
-    if (vides.length) { const l = photosPourApercu(vides.length); vides.forEach((im, i) => { im.src = l[i]; if (!gardees) im.auto = 1; }); }
+    const vides = [], note = (im, r) => { if (!im || im.src) return; if (r && !(im.t || {}).r) im.t = Object.assign({ r }, im.t); vides.push(im); };
+    M.chaque(m.b, (b, l, i, parent) => { if (b.t === "image") note(b.im, parent && parent.t === "colonnes" ? "4:3" : "3:2"); if (b.t === "galerie") b.l.forEach(x => note(x, "1:1")); if (b.cadre) note(b.cadre.im, "3:2"); });
+    if (vides.length) { const l = photosPour(vides.map(im => MailsImages.rapport(im.t) || 1.5)); vides.forEach((im, i) => { im.src = l[i]; if (!gardees) im.auto = 1; }); }
     return m;
   }
 
@@ -335,7 +358,7 @@ const MailsModeles = (() => {
   /* ---------- retrouver un modèle, où qu'il soit ---------- */
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
-  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, poseImages, compile, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, poseImages, choisitPhotos, compile, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
     duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
 })();
 
