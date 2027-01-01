@@ -2388,10 +2388,10 @@ if (Teintes.la()) {
     await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
     const im140 = xpMedias.medias().find(m => m.k.includes("146138bea4f6")) || xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]); xpOuvre.instance().montre(im140.k); await attends(() => document.querySelector('.xp .xp-fiche [data-f="photo"]'), "le bouton « Retoucher »"); document.querySelector('.xp .xp-fiche [data-f="photo"]').click();
     await attends(() => A140(), "le Studio photo"); const S140 = atelierOuvre.seance(); await attends(() => S140.ouvert && S140.photos && S140.photos[0] && S140.photos[0].img || A140(".at-dial"), "l'image dans le Studio, ou sa raison de ne pas s'ouvrir");
-    bilan.studio = S140.ouvert && S140.photos ? "ouvert" : "sans carte graphique";
-    if (bilan.studio !== "ouvert") {
-      const t140 = A140(".at-dial").textContent; verifie(/ne démarre pas/.test(t140) && /carte graphique/.test(t140) && A140('.at-dial [data-r="craft"]'), "sur ce Mac sans carte graphique, le Studio photo dit pourquoi il ne démarre pas, et propose PhotoCraft (« " + t140.slice(0, 80) + "… »)"); A140('.at-dial [data-r=""]').click();
-    } else {
+    const perdu140 = S => S && S.E && S.E.m && S.E.m.g.isContextLost(), adieu140 = async mot => { await attends(() => A140(".at-dial"), "la raison de s'arrêter", 15000); const t = A140(".at-dial").textContent; verifie(/ne démarre pas|s'est arrêté/.test(t) && /carte graphique/.test(t), mot + " (« " + t.slice(0, 80) + "… »)"); A140('.at-dial [data-r=""]').click(); await attends(() => !A140(), "le Studio refermé"); };      // la carte graphique d'un Mac de GitHub peut s'en aller à tout moment
+    bilan.studio = S140.ouvert && S140.photos && !A140(".at-dial") ? "ouvert" : "sans carte graphique";
+    if (bilan.studio !== "ouvert") await adieu140("sur ce Mac sans carte graphique, le Studio photo dit pourquoi il s'arrête");
+    else try {
       const r140 = () => S140.E.r(), pt140 = (u, v) => { S140.V.force(); return S140.V.couleur(u, v).map(Math.round); }, gris140 = c => Math.max(...c) - Math.min(...c), b140 = A140().getBoundingClientRect(), x140 = S140.photos[0], milieu140 = pt140(.5, .5);
       verifie(b140.width === innerWidth && b140.height === innerHeight && !A140("iframe") && A140(".st-rail") && x140.l > 300, "« Retoucher » ouvre le Studio photo par-dessus « Fichiers », sans autre programme (" + x140.l + " × " + x140.h + ")");
       const neutre140 = await createImageBitmap(await (await fetch(im140.url)).blob()), k140 = document.createElement("canvas"); k140.width = x140.l; k140.height = x140.h; const g140 = k140.getContext("2d", { willReadFrequently: true }); g140.drawImage(neutre140, 0, 0, x140.l, x140.h); const o140 = [[.5, .5], [.2, .3], [.8, .7]].map(([u, v]) => [pt140(u, v), [...g140.getImageData(Math.floor(u * x140.l), Math.floor(v * x140.h), 1, 1).data].slice(0, 3)]);
@@ -2407,11 +2407,11 @@ if (Teintes.la()) {
       const rates140 = []; Object.keys(StudioEffets.EFFETS).forEach(k => { S140.E.change(r => { r.fx = [StudioEffets.neuf(k)]; }, "essai"); try { S140.V.force(); } catch (e) { rates140.push(k + " " + e.message); } const e = S140.E.m.g.getError(); if (e) rates140.push(k + " gl " + e); S140.annule(); }); verifie(!rates140.length, "les " + Object.keys(StudioEffets.EFFETS).length + " effets se dessinent (" + rates140.slice(0, 3).join(" ; ") + ")");
       verifie(S140.change(), "la retouche se sait pas enregistrée"); S140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r=""]').click(); verifie(A140(), "« Rester » : le Studio reste ouvert");
       let pas140 = 0; while (x140.i && pas140++ < 60) S140.annule(); verifie(!Object.keys(r140()).length && !S140.change() && pt140(.5, .5).every((c, i) => Math.abs(c - milieu140[i]) < 2), "tout annulé, pas à pas : l'image d'origine (" + pas140 + " pas)"); await S140.demandeFerme();
-    }
+    } catch (e) { if (!perdu140(S140)) throw e; bilan.studio = "carte graphique perdue en route"; await adieu140("la carte graphique s'en va : le Studio le dit"); }
     await attends(() => !A140(), "le Studio refermé"); verifie(!atelierOuvre.seance() && document.querySelector('.xp .xp-fiche [data-f="photo"]'), "il se referme sur « Fichiers »");
     // depuis la page : « Retoucher… » dans le volet ; fermé sans enregistrer, l'image de la page ne bouge pas
     xpOuvre.ferme(); ajoute("image", { src: im140.src }, 320, 220, { libre: true }); panneau.querySelector('[data-act="atelier"]').click(); await attends(() => A140(), "le Studio, depuis la page"); const T140 = atelierOuvre.seance(); await attends(() => T140.ouvert && T140.photos && T140.photos[0] && T140.photos[0].img || A140(".at-dial"), "l'image de la page dans le Studio");
-    if (T140.ouvert && T140.photos) { T140.E.change(r => { r.expo = 1; }, "Exposition"); T140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r="jette"]').click(); } else A140('.at-dial [data-r=""]').click();
+    if (A140(".at-dial") || perdu140(T140)) await adieu140("sans carte graphique, depuis la page : le Studio le dit"); else { T140.E.change(r => { r.expo = 1; }, "Exposition"); T140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r="jette"], .at-dial [data-r=""]').click(); }
     await attends(() => !A140(), "le Studio refermé"); verifie(ajout().data.src === im140.src, "fermé sans enregistrer : l'image de la page ne bouge pas");
   } finally {
     const s140 = atelierOuvre.seance(); if (s140) { if (s140.oublie) s140.oublie(); s140.ferme(); }

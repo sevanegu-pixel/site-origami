@@ -145,7 +145,7 @@ const StudioPhoto = (() => {
       S.attente(""); S.clavier();
     }
     S.q(".at-ordi").onclick = surOrdinateur; S.surOrdinateur = surOrdinateur;
-    S.abrite = async () => "« Retoucher » la retrouve telle quelle"; S.oublie = () => { S.jette = true; photos.forEach(x => poseB(x.cle, null)); }; S.montre = montre;
+    S.oublie = () => { S.jette = true; photos.forEach(x => poseB(x.cle, null)); }; S.montre = montre;
     S.reprise = () => [photos.map(x => x.s)];
 
     /* ---------- le clavier ---------- */

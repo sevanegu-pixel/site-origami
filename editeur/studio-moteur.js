@@ -218,13 +218,14 @@ const StudioMoteur = (() => {
 
   function ouvre() {
     const toile = document.createElement("canvas"), g = toile.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
-    if (!g) throw new Error("cet ordinateur n'arrive pas à dessiner avec sa carte graphique. Fermer d'autres applis, puis réessayer");
+    const sans = () => new Error("cet ordinateur n'arrive pas à dessiner avec sa carte graphique. Fermer d'autres applis, puis réessayer"); if (!g || g.isContextLost()) throw sans();
     const fin = g.getExtension("EXT_color_buffer_float") || g.getExtension("EXT_color_buffer_half_float"), aniso = g.getExtension("EXT_texture_filter_anisotropic"), MAX = Math.min(g.getParameter(g.MAX_TEXTURE_SIZE), 16384);
     const m = { toile, g, max: MAX, perdu: false }, progs = new Map(), libres = new Map(), rendues = new Set(); let vao = g.createVertexArray();
-    toile.addEventListener("webglcontextlost", ev => { ev.preventDefault(); m.perdu = true; if (m.surPerte) m.surPerte(); });
+    const perdue = () => { if (m.perdu) return; m.perdu = true; if (m.surPerte) m.surPerte(); };      // la carte graphique ne répond plus : plus rien ne se dessine, et le studio le dit
+    toile.addEventListener("webglcontextlost", ev => { ev.preventDefault(); perdue(); });
     g.bindVertexArray(vao); g.disable(g.BLEND); g.disable(g.DEPTH_TEST);
 
-    function compile(sorte, texte) { const s = g.createShader(sorte); g.shaderSource(s, texte); g.compileShader(s); return s; }
+    function compile(sorte, texte) { const s = g.createShader(sorte); if (!s) throw sans(); g.shaderSource(s, texte); g.compileShader(s); return s; }
     function prog(nom, texte) {       // compilé au premier emploi ; garde la place de chaque réglage
       let p = progs.get(nom); if (p) return p;
       const o = g.createProgram(), v = compile(g.VERTEX_SHADER, SOMMET), f = compile(g.FRAGMENT_SHADER, TETE + (texte || PROGS[nom])); g.attachShader(o, v); g.attachShader(o, f); g.linkProgram(o);
@@ -268,6 +269,7 @@ const StudioMoteur = (() => {
       return vers;
     }
     m.passe = passe; m.cible = cible; m.rends = rends;
+    { const u = new Uint8Array(4); passe("copie", null, { T: rien }); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, u); g.getError(); if (g.isContextLost()) throw sans(); }      // un premier dessin, relu : une carte graphique absente ou en panne se voit ici, pas au milieu d'une retouche
     function enchaine(nom, t, u, texte, l, h) { const r = cible(l || t.l, h || t.h); passe(nom, r, Object.assign({ T: t }, u), texte); return r; }
     m.enchaine = enchaine;
     function reduit(t, l, h) {        // à peu près l × h, par moitiés successives : rien ne scintille
@@ -321,6 +323,9 @@ const StudioMoteur = (() => {
     /* o : { l, h } la taille voulue (sinon celle du cadre, en points d'origine) ; cadre: un autre cadre que celui de la recette (l'outil « Recadrer ») ;
        nu: 1, la géométrie seule (« avant ») ; simple: 1, sans ce qui dépend des bords (effets, marge) ; t: le temps, pour ce qui bouge (vidéo). Rend la toile. */
     m.rendre = (img, r, o) => {
+      if (m.perdu || g.isContextLost()) { perdue(); return toile; } try { return rendre(img, r, o); } catch (e) { if (!g.isContextLost()) throw e; perdue(); return toile; }
+    };
+    function rendre(img, r, o) {
       o = o || {}; const c = StudioGeo.complet(o.cadre || r.cadre), [l0, h0] = StudioGeo.taille(img.l, img.h, c), k0 = Math.min(1, MAX / Math.max(l0, h0)), L = Math.max(1, Math.round(o.l || l0 * k0)), H = Math.max(1, Math.round(o.h || L * h0 / l0)), ech = L / l0;
       const { M, lent, asp } = StudioGeo.carte(img.l, img.h, c), droit = !(c.a % 90) && !c.pv && !c.ph && !c.lent, meme = Math.abs(ech - 1) < 1e-3 && droit, t0 = Date.now();
       let faits = 1, t = cible(L, H); passe("geo", t, { T: img, M, lent, asp, n: meme ? 0 : ech < .85 ? 2 : 1, vide: !!c.vide || !!o.cadre });
@@ -346,7 +351,7 @@ const StudioMoteur = (() => {
         if (b.omb) { const q = Math.min(L, H) / 100; u.omb = b.omb / 100; u.ombf = Math.max(.5, (b.ombf == null ? 40 : b.ombf) / 100 * 14 * q); u.ombd = [0, (b.ombd == null ? 30 : b.ombd) / 100 * 8 * q]; }
       }
       passe("fin", null, u); rends(f); rends(t); m.duree = Date.now() - t0; return toile;
-    };
+    }
     const couvre = (t, e, r) => { const a = t.l / t.h, sx = a > r ? r / a : 1, sy = a > r ? 1 : a / r, z = 1.12; passe("couvre", e, { T: t, k: [sx / z, sy / z] }, `uniform vec2 k; void main(){ sort = vec4(nu(texture(T, (uv - .5) * k + .5)) * .82, 1.); }`); };      // l'image, agrandie pour remplir la marge, un peu plus sombre
     m.dims = (l, h, b) => {           // la taille finie, marge et format compris ; x, y : où est l'image dedans
       if (!b) return { l, h, x: 0, y: 0 }; const q = Math.min(l, h) / 100, mg = (b.marge || 0) * q; let L = l + 2 * mg, H = h + 2 * mg + (b.bas || 0) * q; const r = +b.format || 0;
