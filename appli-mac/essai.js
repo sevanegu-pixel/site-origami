@@ -2378,6 +2378,7 @@ if (Teintes.la()) {
     });
     verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
   } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
 // 250. Les menus qui savent tout faire (elements-menu.js, modeles-menus-plus.js) : leurs genres et leurs vraies images dans « Ajouter », l'effet au survol, les sous-menus à côté
