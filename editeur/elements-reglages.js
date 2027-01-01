@@ -119,15 +119,15 @@ const REGLAGES = {
   },
   formulaire: {
     neuf: () => ({ l: "Nouveau champ", type: "texte" }),
-    volet(d) {
-      const champs_ = d.champs || (d.champs = []), service = d.envoi === "service";
-      return groupe("w-champs", `Champs (${champs_.length})`, liste("champs", champs_, {
+    volet(d, a) {                      // fait dans le créateur de formulaires (formulaires-studio.js), ses champs et son allure s'y règlent ; un formulaire simple garde les réglages d'ici
+      const champs_ = d.champs || (d.champs = []), service = d.envoi === "service", fx = Formu.est(d);
+      return groupe("w-creer", "Créateur de formulaires", FormStudio.volet(d, a), true) + (fx ? "" : groupe("w-champs", `Champs (${champs_.length})`, liste("champs", champs_, {
           nom: x => (x.l || x.ph || "(sans intitulé)") + " · " + (CHAMPS[x.type || "texte"] || "").toLowerCase(),
           corps: (b, x) => choix("Sorte", b + ".type", Object.keys(CHAMPS).map(k => [k, CHAMPS[k]]), true) + champ(x.type === "titre" ? "Texte" : "Intitulé", b + ".l", "Nom", null, true)
             + (x.type === "titre" ? "" : (/^(coche|radio|cases)$/.test(x.type) ? "" : champ(x.type === "choix" ? "Premier choix (vide)" : "Exemple dans le champ", b + ".ph", "facultatif"))
               + (/^(choix|radio|cases)$/.test(x.type) ? zone("Choix proposés (un par ligne)", b + ".opts", { rangs: 4 }) : "") + (x.type === "zone" ? num("Hauteur", b + ".rows", { min: 2, max: 20, u: "lignes" }) : "")
               + coche(b + ".req", "Obligatoire") + (Math.max(bornes(d.cols, 1, 3, 1), d.colst || 1, d.colsm || 1) > 1 ? coche(b + ".large", "Sur toute la largeur") : "")),
-          plus: "Ajouter un champ" }), true)
+          plus: "Ajouter un champ" }), true))
         + groupe("w-envoi", "Envoi", `${choix("Le message part", "a.envoi", [["", envoiSite() ? "Directement, par mail" : "Par la messagerie du visiteur"], ["service", "Par un autre service d'envoi"]], true)}
           ${service ? champ("Adresse du service", "a.service", "https://…", null, true) + (d.service && !/^https:\/\//i.test(d.service.trim()) ? alerte("L'adresse doit commencer par https://") : "")
               + `<p class="petit">L'adresse que donne un service de formulaires (Formspree, Web3Forms, Basin…) ou un script Google. Le site n'a pas de serveur : c'est ce service qui reçoit le message et vous le transmet.</p>`
@@ -137,11 +137,11 @@ const REGLAGES = {
           ${champ("Texte du bouton", "a.bouton", "Envoyer")}${zone("Message après l'envoi", "a.merci", { rangs: 2, ph: service || envoiSite() ? "Merci, votre message est bien parti." : "Votre logiciel de mail s'ouvre avec le message : il ne reste qu'à l'envoyer." })}
           ${service || envoiSite() ? zone("Message si l'envoi échoue", "a.erreur", { rangs: 2, ph: "Le message n'a pas pu partir. Merci de réessayer ou d'écrire directement." }) : ""}
           <p class="petit">Le formulaire s'essaie en mode « Naviguer ».</p>`, true)
-        + groupe("w-form", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 3, ph: 1, re: true })}${numTab("Colonnes", "a.colst", ["a.cols", 1], { min: 1, max: 3, re: true })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1, re: true, aide: "Vide : une colonne" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
+        + (fx ? "" : groupe("w-form", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 3, ph: 1, re: true })}${numTab("Colonnes", "a.colst", ["a.cols", 1], { min: 1, max: 3, re: true })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1, re: true, aide: "Vide : une colonne" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
           ${sous("Intitulés")}${num("Taille", "a.lt", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.lc")}${couleur("Étoile « obligatoire »", "a.ob")}
           ${sous("Champs")}${couleur("Fond", "a.cf")}${couleur("Texte", "a.cc")}${couleur("Bordure", "a.cb")}${num("Épaisseur", "a.ce", { min: 0, max: 8, u: "px" })}${num("Coins arrondis", "a.cr", { min: 0, max: 40, u: "px" })}${num("Marge intérieure", "a.cp", { min: 2, max: 30, u: "px" })}${couleur("Bordure du champ en cours", "a.cx")}
           ${sous("Bouton")}${couleur("Fond", "a.bf")}${couleur("Texte", "a.bc")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${num("Marge intérieure", "a.bp", { min: 4, max: 40, u: "px" })}${num("Taille du texte", "a.bt", { min: 9, max: 40, u: "px" })}
-          ${segs("Place", "a.bal", TROIS.concat([["e", "⇹", "Toute la largeur"]]))}`);
+          ${segs("Place", "a.bal", TROIS.concat([["e", "⇹", "Toute la largeur"]]))}`));
     },
   },
   plan: {
@@ -429,14 +429,14 @@ Object.assign(NOUVEAUX, {
 SYMBOLES.forEach(s => { NOUVEAUX["symbole:" + s] = () => ajoute("texte", { html: s + "\uFE0E" }, 80, 80, { nom: "Symbole " + s, g: { fs: 64, lh: 1.2 }, c: { color: "#9781ff", align: "center" } }); });
 const pg = t => `<b class="pg">${t}</b>`;
 const MINIS_ELEMENTS = { galerie: pg("▦"), galerieMosaique: pg("▚"), galerieDiapo: pg("‹▭›"), galerieBande: pg("▭▭▭"), imageZoom: pg("⤢"), film: pg("▶"), filmYoutube: pg("▶"), filmVimeo: pg("▶"), son: pg("♪"),
-  menu: pg("― ― ―"), menuVertical: pg("☷"), menuBurger: pg("☰"), ancre: pg("⚓"), retourHaut: pg("↑"), formulaire: pg("✉\uFE0E"), newsletter: pg("@"), plan: pg("⌖"), rebours: pg("12:34"), reseaux: pg("◎◎◎"), partage: pg("↗"),
+  menu: pg("― ― ―"), menuVertical: pg("☷"), menuBurger: pg("☰"), ancre: pg("⚓"), retourHaut: pg("↑"), formulaire: pg("✉\uFE0E"), formStudio: pg("✎"), newsletter: pg("@"), plan: pg("⌖"), rebours: pg("12:34"), reseaux: pg("◎◎◎"), partage: pg("↗"),
   defilant: pg("⇠ abc"), accordeon: pg("≡ +"), onglets: pg("⊓⊓"), blocs: pg("▥"), tableau: pg("▦"), code: pg("⟨/⟩"), codeSite: pg("▭↗"), pdf: pg("PDF"), telecharger: pg("⤓"), citation: pg("❝"), listePuces: pg("• —"), listeNumeros: pg("1. —") };
 const CATALOGUE_ELEMENTS = [
   ["Galeries et images", [["galerie", "Grille"], ["galerieMosaique", "Mosaïque"], ["galerieDiapo", "Diaporama"], ["galerieBande", "Bande"], ["imageZoom", "Image à agrandir"]]],
   ["Vidéo et son", [["film", "Vidéo du site"], ["filmYoutube", "YouTube"], ["filmVimeo", "Vimeo"], ["son", "Son"]]],
   ["Menus et repères", [["menu", "Menu"], ["menuVertical", "En colonne"], ["menuBurger", "Menu ☰"], ["ancre", "Ancre"], ["retourHaut", "Retour en haut"]]],
   ["Contenus", [["accordeon", "Accordéon"], ["onglets", "Onglets"], ["blocs", "Blocs"], ["tableau", "Tableau"], ["citation", "Citation"], ["listePuces", "Liste à puces"], ["listeNumeros", "Liste numérotée"]]],
-  ["Contact et partage", [["formulaire", "Formulaire"], ["newsletter", "Newsletter"], ["plan", "Carte"], ["reseaux", "Réseaux"], ["partage", "Partage"]]],
+  ["Contact et partage", [["formStudio", "Créer un formulaire…"], ["formulaire", "Formulaire"], ["newsletter", "Newsletter"], ["plan", "Carte"], ["reseaux", "Réseaux"], ["partage", "Partage"]]],
   ["Animé", [["rebours", "Compte à rebours"], ["defilant", "Bandeau défilant"]]],
   ["Documents et code", [["pdf", "PDF dans la page"], ["telecharger", "Téléchargement"], ["code", "Code HTML"], ["codeSite", "Page intégrée"]]],
   ["Symboles", SYMBOLES.map(s => ["symbole:" + s, s])],

@@ -36,7 +36,7 @@ function mepFormulaire(f, doc, etat) {
   var rempli = function (v) { return Array.isArray(v) ? v.some(function (x) { return String(x).trim(); }) : !!String(v).trim(); };
   var nombre = function (v) { v = parseFloat(String(v).replace(/['\u2019\s]/g, "").replace(",", ".")); return isNaN(v) ? 0 : v; };
   var jolie = function (v) { var m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/.exec(v); return m ? m[3] + "." + m[2] + "." + m[1] + (m[4] ? " à " + m[4] : "") : v; };      // 2027-03-05 → 05.03.2027
-  function argent(n, dec) { dec = dec == null ? 2 : dec; var p = Math.abs(n).toFixed(dec).split("."); return (n < 0 ? "-" : "") + p[0].replace(/\B(?=(\d{3})+$)/g, "'") + (p[1] ? "." + p[1] : ""); }
+  function argent(n, dec) { dec = dec == null ? (Math.abs(n - Math.round(n)) < 0.005 ? 0 : 2) : dec; var p = Math.abs(n).toFixed(dec).split("."); return (n < 0 ? "-" : "") + p[0].replace(/\B(?=(\d{3})+$)/g, "'") + (p[1] ? "." + p[1] : ""); }
   function texte(id) {                 // la réponse, telle qu'on la lit dans le mail
     var c = C[id], v = val(id), t = c.t;
     if (!rempli(v)) return "";

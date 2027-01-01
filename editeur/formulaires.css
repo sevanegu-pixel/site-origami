@@ -1,8 +1,8 @@
 /* Origami Atelier : la fenêtre « Créateur de formulaires » (formulaires-studio.js). Elle prend l'habit de la fenêtre « Symboles » (symboles.css, .sy) ; ici, ce qui lui est propre. */
 .sy.fs{grid-template:"haut haut haut" auto "gauche scene fiche" minmax(0,1fr) "pied pied pied" auto / 216px minmax(0,1fr) 336px;outline:0}
-.sy.fs :is(select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])){font:inherit;font-size:12.5px;color:var(--txt);background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:5px 7px;min-width:0;outline:0;-webkit-appearance:none;appearance:none;user-select:text;-webkit-user-select:text}
+.sy.fs :is(select,textarea,input:not(:where([type=checkbox],[type=radio],[type=range],[type=color]))){font:inherit;font-size:12.5px;color:var(--txt);background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:5px 7px;min-width:0;outline:0;-webkit-appearance:none;appearance:none;user-select:text;-webkit-user-select:text}
 .sy.fs :is(select,textarea,input):focus{border-color:var(--lav)!important}
-.sy.fs select{padding-right:20px;background:var(--fond) linear-gradient(45deg,transparent 50%,var(--doux) 50%) calc(100% - 11px) 50%/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--doux) 50%) calc(100% - 6px) 50%/5px 5px no-repeat var(--fond);text-overflow:ellipsis}
+.sy.fs select{padding-right:20px;background:linear-gradient(45deg,transparent 50%,var(--doux) 50%) calc(100% - 11px) 50%/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--doux) 50%) calc(100% - 6px) 50%/5px 5px no-repeat var(--fond);text-overflow:ellipsis}
 .sy.fs textarea{display:block;width:100%;resize:vertical;line-height:1.4}
 .sy.fs input[type=number]{width:54px;flex:none;-moz-appearance:textfield}
 .sy.fs input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
@@ -45,6 +45,8 @@
 .fs-l.apres::after{bottom:-1px}
 .sy.fs .fs-l button{display:none;flex:none;width:22px;height:22px;padding:3px;border-color:transparent;background:none}
 .sy.fs .fs-l:hover button{display:block}
+.fs-l button svg{width:100%;height:100%}
+.sy.fs :is(.fs-liste,.fs-scene):is(:focus,:focus-visible){outline:0}
 .fs-l:hover>i{display:none}
 .fs-reserve h5{margin:12px 4px 6px;font-size:11px;font-weight:600;color:var(--doux)}
 .fs-reserve h5:first-child{margin-top:4px}
@@ -72,6 +74,8 @@
 .sy.fs .fs-outils button:hover{background:#34295f}
 .sy.fs .fs-outils button.on{color:#ff9d6c;background:none;border-color:transparent}
 .fs-outils svg{width:100%;height:100%}
+.fs-outils.dans{padding:1px;box-shadow:none}
+.sy.fs .fs-outils.dans button{height:21px;padding:3px 5px}
 .sy.fs .fs-plus{position:absolute;width:24px;height:24px;margin:-2px 0 0 -12px;padding:0;border-radius:50%;background:var(--lav);border-color:var(--lav);color:#0b0a10;font-size:17px;line-height:1;z-index:2}
 .sy.fs .fs-ecrit{position:absolute;z-index:6;margin:0;padding:2px 5px;min-width:90px;background:#0b0a10!important;color:#fff!important;border:1.5px solid var(--lav)!important;border-radius:5px;line-height:1.3;resize:none;overflow:hidden;box-shadow:0 6px 20px #000a}
 .fs-suit{position:fixed;z-index:2147483001;padding:5px 10px;border-radius:8px;background:#34295f;border:1px solid var(--lav,#9781ff);color:#fff;font:12.5px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;pointer-events:none;white-space:nowrap}
@@ -112,7 +116,8 @@
 .sy.fs .fs-g>button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 2px;border:0;border-radius:0;background:none;text-align:left;font-weight:600}
 .sy.fs .fs-g>button::before{content:"";flex:none;width:6px;height:6px;margin:0 3px 0 2px;border:solid var(--doux);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
 .sy.fs .fs-g.ouvert>button::before{transform:rotate(45deg) translate(-1px,-1px)}
-.fs-g>button small{margin-left:auto;font-weight:400;color:var(--doux);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs-g>button>span{flex:none}
+.fs-g>button small{flex:0 10 auto;min-width:0;margin-left:auto;font-weight:400;color:var(--doux);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fs-g>div{padding:2px 0 12px}
 .fs-s{margin:12px 0 7px;font-size:12px;font-weight:600}
 .fs-s:first-child{margin-top:0}
@@ -200,4 +205,7 @@
 
 /* dans le volet de droite de l'appli */
 .fs-ouvre{display:grid;gap:7px;margin-bottom:8px}
+.fs-rang{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.fs-rang button{flex:0 1 auto;max-width:100%;padding:4px 8px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-rang button[data-onglet]{flex:1}
 #ajouter .cat [data-n="formStudio"]{grid-column:1/-1;border-color:var(--lav)}

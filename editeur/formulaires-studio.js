@@ -13,7 +13,7 @@ const FormStudio = (() => {
   const gouts = Object.assign({ fond: "page", zoom: "", etat: "x", ouverts: ["a-ch", "b-ou", "b-ap"] }, lu(GARDE, {})); if (!Array.isArray(gouts.ouverts)) gouts.ouverts = [];
   const noteGouts = () => garde(GARDE, gouts), VUES = { d: 1280, t: 820, m: 390 }, FAUX = "fxe", S_ = `mep-a[data-id="${FAUX}"]`;
   const VOIR = [["", "Au repos"], ["h", "Souris dessus"], ["x", "En cours"], ["p", "Rempli"], ["e", "À corriger"], ["v", "Juste"], ["coche", "Réponses cochées"], ["envoye", "Après l'envoi"], ["rate", "Envoi raté"], ["clos", "Fermé"]];
-  const D_ = { ecran_d: "M3 5h18v12H3zM9 21h6M12 17v4", ecran_t: "M6 3h12v18H6zM11 18h2", ecran_m: "M8 3h8v18H8zM11.500 18h1", haut: "M12 19V5M6 11l6-6 6 6", bas: "M12 5v14M6 13l6 6 6-6", copie: "M9 9h11v11H9zM5 15H4V4h11v1", ote: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5", oblig: "M12 5v14M5.900 8.500l12.200 7M18.100 8.500l-12.200 7", si: "M6 4v6c0 4 12 4 12 10M6 10v10M18 4v2M15 17l3 3 3-3", bouton: "M4 8h16v8H4zM8 12h8", fin: "M4 12.500l5 5 11-11" };
+  const D_ = { ecran_d: "M3 5h18v12H3zM9 21h6M12 17v4", ecran_t: "M6 3h12v18H6zM11 18h2", ecran_m: "M8 3h8v18H8zM11.5 18h1", haut: "M12 19V5M6 11l6-6 6 6", bas: "M12 5v14M6 13l6 6 6-6", copie: "M9 9h11v11H9zM5 15H4V4h11v1", ote: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5", oblig: "M12 5v14M5.9 8.5l12.2 7M18.1 8.5l-12.2 7", si: "M6 4v6c0 4 12 4 12 10M6 10v10M18 4v2M15 17l3 3 3-3", bouton: "M4 8h16v8H4zM8 12h8", fin: "M4 12.5l5 5 11-11" };
   const dessin_ = k => RG.svg(24, D_[k]);
   let ici = null;
 
@@ -23,7 +23,11 @@ const FormStudio = (() => {
     if (jadis) { dit("Vous regardez une version d'avant : « Revenir à maintenant » d'abord"); return null; }
     finTexte(); const R = await window.ATELIER_FENETRE("formstudio", "Créateur de formulaires", 1240, 800); if (!R) return null;
     if (!ici || ici.R !== R) ici = fenetre(R);
-    ici.vise(o); return ici;
+    if (o.sous && o.id) o = Object.assign({ champ: sous(o.sous) }, o); ici.vise(o); return ici;
+  }
+  function sous(e) {                   // le champ de la page qu'on vient de double-cliquer
+    const c = e.closest && e.closest(".mepw-ch"), f = e.closest && e.closest(".mepw-form"); if (!c) return e.closest && e.closest(".mepw-form-pied,.mepw-bt") ? "@bouton" : "";
+    return c.dataset.c || "c" + ([...f.querySelectorAll(".mepw-ch")].indexOf(c) + 1);
   }
   const lesFormulaires = () => (P && P.aj || []).filter(a => a.type === "formulaire");
   const nomForm = a => { const it = P.el[cleAjout(a)] || {}; return (a.data && a.data.nom) || it.alias || "Formulaire"; };
@@ -55,7 +59,7 @@ const FormStudio = (() => {
     const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length, avenir.length].join("|"); };
     const laPage = () => { clearTimeout(minuteur); if (sale) { sale = false; rendu(); } };
     const bouge = () => { sale = true; if (!tour) tour = Fn.requestAnimationFrame(() => { tour = 0; if (!fini) { apercu(); peintListe(); } }); clearTimeout(minuteur); minuteur = setTimeout(laPage, 200); };      // pendant le geste : l'aperçu suit tout de suite, la page un peu après
-    function commit(fiche) { if (!lui()) return; sale = true; laPage(); valide(); sig = signe(); peint(); apercu(); peintListe(); peintHaut(); if (fiche !== false) peintFiche(); }
+    function commit(fiche) { if (!lui()) return; sale = true; laPage(); valide(); sig = signe(); peint(); apercu(); peintListe(); peintHaut(); if (fiche !== false) peintFiche(); laMain(); }
     const change = fn => { const d = mut(); fn(d); commit(); };
     const parle = (t, dur) => { motP.textContent = motP.title = t; motP.classList.add("vif"); clearTimeout(parle.t); parle.t = setTimeout(() => { if (!fini) aide(); }, dur || 5000); };
     const aide = () => { motP.classList.remove("vif"); motP.textContent = motP.title = !lui() ? "" : essai ? "Remplir, envoyer : rien ne part pour de vrai." : ch && ch[0] !== "@" ? "Double-clic sur un texte : l'écrire ici. Glisser : déplacer, côte à côte si on le lâche au bord d'un autre. ⌘D dupliquer, ⌫ supprimer, ⌥↑ ⌥↓ déplacer." : "Cliquer un champ pour le régler, double-cliquer un texte pour l'écrire."; };
@@ -98,7 +102,7 @@ const FormStudio = (() => {
       if (/^(gauche|droite)$/.test(ou.sens) && c.type !== "etape" && v.type !== "etape") { if (!meme && plein) partage(reste); insere(d, c, ou); }
       else if (/^(gauche|droite)$/.test(ou.sens)) { if (plein) partage(reste); insere(d, c, { id: v.id, sens: ou.sens === "gauche" ? "avant" : "apres" }); }
       else { if (plein) partage(reste); if (r.length > 1 && !ou.liste) poseLarge(c, 12); if (ou.liste) { const k = l.indexOf(v) + (ou.sens === "apres" ? 1 : 0), a = l[k - 1], b = l[k], ra = a && b && rangeeDe(l, a); l.splice(k, 0, c); if (ra && ra.includes(b)) partage(ra.concat(c)); else if (r.length > 1) poseLarge(c, 12); } else insere(d, c, ou); }
-      commit(false); choisit(id);
+      commit(false); choisit(id, { doux: !!ou.souris });
     }
     function pousse(id, sens) { const l = champs(), i = l.findIndex(c => c.id === id), v = l[i + sens]; if (!v) return; const r = rangeeDe(l, l[i]); if (r.includes(v)) deplace(id, { id: v.id, sens: sens < 0 ? "gauche" : "droite" }); else deplace(id, { id: v.id, sens: sens < 0 ? "avant" : "apres" }); }
     /* les réponses proposées d'un champ : une ligne chacune ; leur prix, leur image et leur aide sont rangés sous leur texte (ox), et d'autres champs les citent */
@@ -131,10 +135,10 @@ const FormStudio = (() => {
       const a = lui(), it = P.el[cleAjout(a)] || {}, n = trouve(cleAjout(a)); if (e === appareil && n && n.offsetWidth) return n.offsetWidth;
       const g = (e === "t" ? it.t || it.d : it[e]) || {}, w = +g.w; return bornes(w || (e === "m" ? 340 : 520), 160, { d: 1180, t: 760, m: 380 }[e]);
     }
-    function contexte() {              // ce que le formulaire reçoit de l'endroit où il est : l'écriture, la couleur, le fond
-      const n = trouve(cleAjout(lui())), h = (n && n.parentElement) || doc.body, cs = win.getComputedStyle(h), fs = parseFloat(cs.fontSize) || 16, lh = parseFloat(cs.lineHeight), r = { font: `font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};font-style:${cs.fontStyle};line-height:${lh ? +(lh / fs).toFixed(3) : "normal"};letter-spacing:${cs.letterSpacing};text-transform:${cs.textTransform};text-align:${cs.textAlign}`, coul: cs.color, fond: "", image: "" };
+    function contexte(h, vrai) {       // ce que le formulaire reçoit de l'endroit où il est : l'écriture, la couleur, le fond ; vrai : celui de la page, même si l'aperçu en montre un autre
+      const n = lui() && trouve(cleAjout(lui())); h = h || (n && n.parentElement) || doc.body; const cs = win.getComputedStyle(h), fs = parseFloat(cs.fontSize) || 16, lh = parseFloat(cs.lineHeight), r = { font: `font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};font-style:${cs.fontStyle};line-height:${lh ? +(lh / fs).toFixed(3) : "normal"};letter-spacing:${cs.letterSpacing};text-transform:${cs.textTransform};text-align:${cs.textAlign}`, coul: cs.color, fond: "", image: "" };
       for (let e = h; e && e.nodeType === 1 && !r.fond; e = e.parentElement) { const s = win.getComputedStyle(e); if (!r.image && /url\(|gradient/.test(s.backgroundImage)) r.image = s.backgroundImage; if (hexRgb(s.backgroundColor) && !/,\s*0?\.\d+\)$/.test(s.backgroundColor)) r.fond = s.backgroundColor; }
-      if (!r.fond) r.fond = "#ffffff"; if (gouts.fond !== "page") { r.fond = gouts.fond === "clair" ? "#ffffff" : "#0b0a10"; r.coul = gouts.fond === "clair" ? "#0b0a10" : "#ffffff"; r.image = ""; } return r;
+      if (!r.fond) r.fond = "#ffffff"; if (!vrai && gouts.fond !== "page") { r.fond = gouts.fond === "clair" ? "#ffffff" : "#0b0a10"; r.coul = gouts.fond === "clair" ? "#0b0a10" : "#ffffff"; r.image = ""; } return r;
     }
     const remplace = t => Object.keys(imports).length ? t.replace(/\.\.\/(?:photos|videos|fichiers)\/([^"')\s,?#]+)/g, (tout, n) => imports[n] || tout) : t;      // une image tout juste importée n'est pas encore à son adresse
     function apercu() {
@@ -185,7 +189,9 @@ const FormStudio = (() => {
       toile.insertAdjacentHTML("beforeend", `<div class="fs-cadre" style="left:${x}px;top:${y}px;width:${l}px;height:${h}px">${c && c.type !== "etape" ? `<i class="fs-bord" title="Tirer : sa largeur"></i>` : ""}</div>`);
       if (!c) return; const but = (k, t, plus) => `<button type="button" data-outil="${k}" title="${t}" aria-label="${t}"${plus || ""}>${dessin_(k)}</button>`, L_ = champs(), i = L_.indexOf(c);
       toile.insertAdjacentHTML("beforeend", `<div class="fs-outils">${but("haut", "Plus haut (⌥↑)", i ? "" : " disabled")}${but("bas", "Plus bas (⌥↓)", i < L_.length - 1 ? "" : " disabled")}${MUETS.test(c.type) || /^(total|cache)$/.test(c.type) ? "" : but("oblig", c.req ? "Obligatoire : le rendre facultatif" : "Le rendre obligatoire", c.req ? ' class="on"' : "")}${but("copie", "Dupliquer (⌘D)")}${but("ote", "Supprimer (⌫)")}</div><button type="button" class="fs-plus" data-outil="plus" title="Ajouter un champ ici" aria-label="Ajouter un champ dessous">＋</button>`);
-      const O = toile.querySelector(".fs-outils"), T = toile.clientWidth; O.style.left = Math.max(2, Math.min(T - O.offsetWidth - 2, x + l - O.offsetWidth)) + "px"; O.style.top = (y > O.offsetHeight + 6 ? y - O.offsetHeight - 4 : Math.min(toile.clientHeight - O.offsetHeight - 2, y + h + 4)) + "px";
+      const O = toile.querySelector(".fs-outils"), T = toile.clientWidth, lab = e.querySelector(":scope>.mepw-lab:not(.mepw-nv)"); let dans = false; O.style.left = Math.max(2, Math.min(T - O.offsetWidth - 2, x + l - O.offsetWidth)) + "px";
+      if (lab && !/mepw-lp-(flot|bord|g)/.test(e.className)) { const g = pd.createRange(); g.selectNodeContents(lab); const q_ = g.getBoundingClientRect(); dans = q_.right * ech + 12 < x + l - O.offsetWidth && q_.height * ech < 40; }      // au bout de la ligne de l'intitulé quand il y a la place : la barre ne cache alors aucun voisin
+      O.classList.toggle("dans", dans); O.style.top = (dans ? y + 1 : y > O.offsetHeight ? Math.max(1, y - O.offsetHeight - 4) : Math.min(toile.clientHeight - O.offsetHeight - 2, y + h + 4)) + "px";
       const p = toile.querySelector(".fs-plus"); p.style.left = x + l / 2 + "px"; p.style.top = Math.min(toile.clientHeight - 25, y + h - 9) + "px";
     }
     function montre(e) { const b = boite(e), y = toile.offsetTop + b.y; if (y < scene.scrollTop + 20 || y + b.h > scene.scrollTop + scene.clientHeight - 20) scene.scrollTo({ top: Math.max(0, y - Math.max(30, (scene.clientHeight - b.h) / 2)), behavior: "smooth" }); }
@@ -229,16 +235,20 @@ const FormStudio = (() => {
       q("#fs-pages").innerHTML = pagesVersion().filter(f => f !== ERREUR).map(f => `<option value="${esc(f)}">${esc(nomPage(f))}</option>`).join("");
     }
     function cleCase(e) { const s = ["p", "o", "si", "tr", "rt", "borne", "fait", "segs", "coul"].filter(k => e.dataset[k] != null).map(k => `[data-${k}="${e.dataset[k].replace(/"/g, '\\"')}"]`).join(""); if (!s) return null; const t = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? `[type="${e.type}"]` : "") + s; try { const l = [...F.querySelectorAll(t)]; return { s: t, n: l.indexOf(e) }; } catch (x) { return null; } }
-    function peintTout() { aide(); peintHaut(); peintListe(); apercu(); peintFiche(); W.classList.toggle("essai", essai); }
+    function peintTout() { aide(); peintHaut(); peintListe(); apercu(); peintFiche(); W.classList.toggle("essai", essai); laMain(); }
 
     /* ---------- choisir ---------- */
     function choisit(id, o) {          // o : { garde } : le volet de gauche ne bouge pas, { doux } : sans défiler
       o = o || {}; finChamp(); finEcrit(true); const avant = ch; ch = id && (id[0] === "@" || leChamp(id)) ? id : ""; if (ch !== "@fin" && voirE === "envoye") voirE = ""; if (ch === "@fin") { voirE = "envoye"; if (onglet === "champ") onglet = "comp"; ouverts.add("b-ap"); } else if (ch && avant !== ch && onglet === "comp") onglet = "champ";
       if (onglet === "allure" && ch && ch !== avant) { const c = leChamp(ch), t = c && c.type, g = ch === "@bouton" ? "a-bo" : !t ? "" : /^(radio|cases|coche|images)$/.test(t) ? "a-ca" : { inter: "a-in", curseur: "a-cu", note: "a-no", etape: "a-ep", titre: "a-ti", par: "a-ti", trait: "a-ti", total: "a-ti", echelle: "a-pu" }[t] || "a-ch"; if (g && !ouverts.has(g)) { [...ouverts].filter(x => /^a-/.test(x)).forEach(x => ouverts.delete(x)); ouverts.add(g); } }      // l'allure s'ouvre à ce qu'on vient de choisir
       if (id !== avant) { survole = ""; }
-      peintHaut(); peintListe(); apercu(); peintFiche(id !== avant); aide(); const li = L.querySelector(".fs-l.on"); if (li && !L.hidden) { const r = li.getBoundingClientRect(), t = L.getBoundingClientRect(); if (r.top < t.top) L.scrollTop -= t.top - r.top + 6; else if (r.bottom > t.bottom) L.scrollTop += r.bottom - t.bottom + 6; }
+      peintHaut(); peintListe(); apercu(); peintFiche(id !== avant); aide(); laMain(); const li = L.querySelector(".fs-l.on"); if (li && !L.hidden) { const r = li.getBoundingClientRect(), t = L.getBoundingClientRect(); if (r.top < t.top) L.scrollTop -= t.top - r.top + 6; else if (r.bottom > t.bottom) L.scrollTop += r.bottom - t.bottom + 6; }
       const e = !o.doux && ou(ch); if (e) montre(e);
     }
+    /* la main reste à la fenêtre : un bouton repeint emporte la sienne avec lui, et « Supprimer » irait alors à l'appli, qui retirerait tout le formulaire de la page */
+    let dedans = true; const cadreF = R.closest(".flot") || R, noteMain = ev => { dedans = cadreF.contains(ev.target) || !!(ev.target.closest && ev.target.closest(".flot-ecran,.fs-suit")); };
+    const laMain = () => { if (fini || !dedans) return; const a = Dd.activeElement; if (!a || a === Dd.body || a === Dd.documentElement) scene.focus({ preventScroll: true }); };
+    Dd.addEventListener("pointerdown", noteMain, true); W.addEventListener("click", () => setTimeout(laMain, 0)); W.addEventListener("keydown", () => setTimeout(laMain, 0), true);
     const finChamp = () => { const a = Dd.activeElement; if (a && (F.contains(a) || haut.contains(a)) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur(); };      // ce qu'on était en train d'écrire s'enregistre avant de passer à autre chose
     const vaOnglet = (o, g) => { finChamp(); onglet = o; if (g) ouverts.add(g); peintFiche(!g); if (g) { const s = F.querySelector(`[data-g="${g}"]`); if (s) F.scrollTop += s.getBoundingClientRect().top - F.getBoundingClientRect().top - 8; } };
 
@@ -266,10 +276,11 @@ const FormStudio = (() => {
     toile.addEventListener("click", ev => { const b = ev.target.closest("[data-outil]"); if (!b) return; const k = b.dataset.outil; if (k === "plus") { plusApres = ch; gauche = "reserve"; peintListe(); parle("Choisir ce qui vient dessous."); } else outil(k); });
     const outil = k => { if (!leChamp(ch)) return; if (k === "haut") pousse(ch, -1); if (k === "bas") pousse(ch, 1); if (k === "copie") double(ch); if (k === "ote") retire(ch); if (k === "oblig") change(d => { const c = d.champs.find(x => x.id === ch); if (c.req) delete c.req; else c.req = true; }); };
 
-    /* un geste : l'écran transparent suit la souris partout, même au-dessus de l'aperçu (un cadre à part garderait ses mouvements) */
+    /* un geste : l'écran transparent suit la souris partout, même au-dessus de l'aperçu (un cadre à part garderait ses mouvements). Il ne se
+       pose qu'au premier mouvement : posé dès l'appui, c'est lui qui recevrait le double-clic */
     function suit_(ev, surBouge, surFin, curseur) {
-      const e = Dd.createElement("div"); e.className = "flot-ecran"; e.style.cursor = curseur || ""; Dd.body.appendChild(e); geste = true;
-      const b = x => surBouge(x), f = x => { Fn.removeEventListener("pointermove", b, true); ["pointerup", "pointercancel"].forEach(n => Fn.removeEventListener(n, f, true)); Fn.removeEventListener("blur", f); Fn.removeEventListener("keydown", k, true); e.remove(); geste = null; surFin(x && x.type === "pointerup", x); }, k = x => { if (x.key === "Escape") { x.stopPropagation(); x.preventDefault(); f(null); } };
+      const e = Dd.createElement("div"); e.className = "flot-ecran"; e.style.cursor = curseur || ""; geste = true;
+      const b = x => { if (!e.isConnected && Math.hypot(x.clientX - ev.clientX, x.clientY - ev.clientY) > 2) Dd.body.appendChild(e); surBouge(x); }, f = x => { Fn.removeEventListener("pointermove", b, true); ["pointerup", "pointercancel"].forEach(n => Fn.removeEventListener(n, f, true)); Fn.removeEventListener("blur", f); Fn.removeEventListener("keydown", k, true); e.remove(); geste = null; surFin(x && x.type === "pointerup", x); }, k = x => { if (x.key === "Escape") { x.stopPropagation(); x.preventDefault(); f(null); } };
       Fn.addEventListener("pointermove", b, true); ["pointerup", "pointercancel"].forEach(n => Fn.addEventListener(n, f, true)); Fn.addEventListener("blur", f); Fn.addEventListener("keydown", k, true);
     }
     function depot(X, Y, quoi) {       // où tomberait ce qu'on tient : { id, sens, liste }
@@ -296,7 +307,7 @@ const FormStudio = (() => {
       }, bon => {
         Fn.cancelAnimationFrame(tourne); const fait = !!mot; if (mot) mot.remove(); mot = null; peintDepot(null, quoi); L.querySelectorAll(".tenu").forEach(x => x.classList.remove("tenu"));
         if (!fait) { if (bon && clic) clic(); return; } if (!bon || !c) { peintCadres(); return; }
-        if (quoi.id) { if (c.id && c.id !== quoi.id) deplace(quoi.id, c); else peintCadres(); } else if (quoi.bloc) ajouteBloc(quoi.bloc, c.id ? c : null); else ajouteChamp(quoi.type, c.id ? c : null);
+        if (quoi.id) { if (c.id && c.id !== quoi.id) deplace(quoi.id, Object.assign({ souris: 1 }, c)); else peintCadres(); } else if (quoi.bloc) ajouteBloc(quoi.bloc, c.id ? c : null); else ajouteChamp(quoi.type, c.id ? c : null);
       }, "grabbing");
     }
     function elargit(ev) {             // son bord droit : sa part des douze colonnes ; son voisin de rangée prend le reste
@@ -443,14 +454,22 @@ const FormStudio = (() => {
     const allureDe = d => { const e = d.fx ? d : Formu.prepare(copie(d)), r = { s: copie(e.s || {}) }; LOOK.forEach(k => { if (e[k] != null) r[k] = copie([e[k]])[0]; }); return r; };
     function reprend(a) { if (!a) return; polices_(a); change(d => { LOOK.forEach(k => { delete d[k]; if (a[k] != null) d[k] = a[k]; }); d.s = copie(a.s || {}); accentsTheme(d); }); }
     const polices_ = a => { const s = a.s || {}; [s.ff, s.lf, s.tf, (s.b || {}).fo].filter(Boolean).forEach(f => { try { mbPolicesDe([{ font: f }]); } catch (e) {} }); };      // les polices d'un style tout fait entrent dans le site
-    const ambiance = () => { const K = contexte(), h = hexRgb(K.fond) || hexCouleur(K.fond) || "#ffffff", c = hexCouleur(themeCourant().couleurs.find(x => x.id === "c3") && themeCourant().couleurs.find(x => x.id === "c3").v) || "#9781ff"; return { fond: K.fond, sombre: Formu.clarte(h) < 0.5, coul: K.coul, accent: `var(--mep-c3,${c})`, acc: c }; };
+    function ambiance(ou_) {           // de quoi accorder un modèle ou un style à l'endroit de la page où il se pose
+      const K = contexte(ou_, true), h = (/^#/.test(K.fond) ? K.fond : hexRgb(K.fond)) || "#ffffff", a = themeCourant().couleurs.find(x => x.id === "c3"), c = hexCouleur(a && a.v) || "#9781ff"; return { fond: K.fond, hex: h.slice(0, 7), sombre: Formu.clarte(h) < 0.5, coul: K.coul, acc: c };
+    }
+    const ambianceNeuve = () => { let s = null; try { s = section(420); } catch (e) {} return ambiance(s || doc.body); };
     const miens = () => lu(MIENS, []).filter(x => x && x.a).map(x => ({ id: "m-" + x.nom, nom: x.nom, mien: 1, fait: () => copie(x.a) }));
     const petitForm = a => Object.assign({ champs: [{ id: "c1", type: "texte", l: "Nom", ph: "Camille" }, { id: "c2", type: "coche", l: "D'accord", val: "1" }], bouton: "Envoyer", fx: 1, b: {} }, a);
-    function vitrineStyles(h) { const K = ambiance(), l = miens().concat(FormuModeles.STYLES); FormuModeles.vitrine(h, l.map(x => ({ x, nom: x.nom, d: petitForm(x.fait(K)) })), Object.assign({ larg: 250, cases: 3, ligne: 1 }, K), t => reprend(t.x.fait(K))); }
+    let rang = null;                   // la petite vitrine du volet : faite une fois, reposée à chaque fois que le volet se repeint
+    function vitrineStyles(h) {
+      const K = ambiance(), l = miens().concat(FormuModeles.STYLES), cle = JSON.stringify([K, lu(MIENS, [])]);
+      if (!rang || rang.cle !== cle) { const e = Dd.createElement("div"); h.appendChild(e); rang = { cle, e, x: 0 }; rang.v = FormuModeles.vitrine(e, l.map(x => ({ x, nom: x.nom, d: petitForm(x.fait(K)) })), Object.assign({ larg: 250, ligne: 1 }, K), t => reprend(t.x.fait(K))).shadowRoot.querySelector(".v"); rang.v.addEventListener("scroll", () => { if (rang.v.isConnected) rang.x = rang.v.scrollLeft; }); }
+      else { const x = rang.x; h.appendChild(rang.e); rang.v.scrollLeft = x; }
+    }
     function tiroir(genre) {
       const vieux = W.querySelector(".fs-tiroir"); if (vieux) vieux.remove(); finChamp(); finEcrit(); const a = lui(), neuf = genre === "neuf", styles = genre === "styles", T = Dd.createElement("div"); T.className = "fs-tiroir"; T.dataset.genre = genre;
       T.innerHTML = `<header><div><h4>${styles ? "Styles tout faits" : neuf ? "Nouveau formulaire" : "Modèles de formulaires"}</h4><p>${styles ? "L'allure change, les champs et leurs réglages restent." : neuf ? "Partir d'un modèle ou d'une page blanche : tout se change ensuite." : "Les champs et le comportement du modèle remplacent ceux du formulaire ; ⌘Z les remet."}</p></div>${styles || neuf || !a ? "" : `<label><input type="checkbox" checked data-garde-allure> Garder l'allure du mien</label>`}<button type="button" data-ferme title="Fermer" aria-label="Fermer">✕</button></header><div></div>`;
-      W.appendChild(T); const K = a ? ambiance() : { fond: "#0b0a10", sombre: true, coul: "#ffffff", accent: "var(--mep-c3,#9781ff)", acc: "#9781ff" }, z = T.lastElementChild, ferme = () => { T.remove(); scene.focus({ preventScroll: true }); };
+      W.appendChild(T); const K = a && !neuf ? ambiance() : ambianceNeuve(), z = T.lastElementChild, ferme = () => { T.remove(); scene.focus({ preventScroll: true }); };
       T.querySelector("[data-ferme]").onclick = ferme; T.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") ferme(); });
       if (styles) { const mont = () => { const l = miens().concat(FormuModeles.STYLES); FormuModeles.vitrine(z, l.map(x => ({ x, nom: x.nom, mien: x.mien, d: petitForm(x.fait(K)) })), Object.assign({ larg: 300, min: 220 }, K), t => { ferme(); reprend(t.x.fait(K)); }, t => { garde(MIENS, lu(MIENS, []).filter(y => y.nom !== t.nom)); mont(); }); }; mont(); return; }
       const al = () => { const c = T.querySelector("[data-garde-allure]"); return a && !neuf && c && c.checked ? allureDe(a.data) : null; }, mont = () => { const g = al(); FormuModeles.vitrine(z, FormuModeles.DEPARTS.map(x => { const d = x.fait(K); return { x, nom: x.nom, dit: x.dit, d: Object.assign({ fx: 1 }, d, g || {}, g ? { s: g.s } : {}) }; }), Object.assign({ larg: 460, min: 250, haut: 300 }, K), t => { ferme(); if (neuf || !lui()) nouveau(t.x, K); else pose(t.x, K, al); }); };
@@ -514,11 +533,19 @@ const FormStudio = (() => {
     const etroit = () => W.classList.toggle("etroit", W.clientWidth < 820);
     const Ro = new Fn.ResizeObserver(() => { if (!fini) { etroit(); mesure(); } }); Ro.observe(scene); Ro.observe(W);
     q('[data-gout="fond"]').value = gouts.fond; q('[data-gout="zoom"]').value = gouts.zoom;
-    R.addEventListener("atelier-ferme", () => { if (fini) return; if (ecrit) ecrit.fin(); laPage(); fini = true; clearTimeout(minuteur); clearTimeout(parle.t); Ro.disconnect(); if (oeil) oeil.disconnect(); Fn.removeEventListener("pointerup", lache, true); Fn.removeEventListener("pointercancel", lache, true); if (ici && ici.R === R) ici = null; });
-    return { R, W, vise, suit, choisit, fais, ajouteChamp, ajouteBloc, retire, deplace, pousse, double, ecris: (p, v, tel) => { ficheDe = ch && ch[0] !== "@" ? ch : ""; ecris(p, v, tel); commit(); }, lis: p => { ficheDe = ch && ch[0] !== "@" ? ch : ""; return lis(p); }, onglet: vaOnglet, tiroir, reprend, pose: (id, g) => pose(FormuModeles.DEPARTS.find(x => x.id === id), ambiance(), g ? () => allureDe(lui().data) : null), nouveau: id => nouveau(FormuModeles.DEPARTS.find(x => x.id === id), { fond: "#0b0a10", sombre: true, coul: "#fff", accent: "var(--mep-c3,#9781ff)", acc: "#9781ff" }),
+    R.addEventListener("atelier-ferme", () => { if (fini) return; if (ecrit) ecrit.fin(); laPage(); fini = true; clearTimeout(minuteur); clearTimeout(parle.t); Ro.disconnect(); if (oeil) oeil.disconnect(); Fn.removeEventListener("pointerup", lache, true); Fn.removeEventListener("pointercancel", lache, true); Dd.removeEventListener("pointerdown", noteMain, true); if (ici && ici.R === R) ici = null; });
+    return { R, W, vise, suit, choisit, fais, ajouteChamp, ajouteBloc, retire, deplace, pousse, double, ecris: (p, v, tel) => { ficheDe = ch && ch[0] !== "@" ? ch : ""; ecris(p, v, tel); commit(); }, lis: p => { ficheDe = ch && ch[0] !== "@" ? ch : ""; return lis(p); }, onglet: vaOnglet, tiroir, reprend, pose: (id, g) => pose(FormuModeles.DEPARTS.find(x => x.id === id), ambiance(), g ? () => allureDe(lui().data) : null), nouveau: id => nouveau(FormuModeles.DEPARTS.find(x => x.id === id), ambianceNeuve()), styles: () => FormuModeles.STYLES.map(x => x.id), style: id => reprend(FormuModeles.style(id, ambiance())),
       vue: o => { if (o.ecran) ecran = o.ecran; if (o.voir != null) voirE = o.voir; if (o.gauche) gauche = o.gauche; peintTout(); }, etat: () => ({ id: idF, ch, onglet, ecran, voirE, essai, ech, form, pd, d: D(), pas: memo.pas }) };
   }
 
+  /* dans le volet de droite de l'appli : de quoi ouvrir la fenêtre, et y aller droit sur un champ */
+  function volet(d) {
+    const fx = Formu.est(d), L = (d.champs || []).filter(Boolean);
+    return `<div class="fs-ouvre"><button data-act="formOuvre" class="fort">✎ Ouvrir le créateur…</button></div>` + (fx ? `<div class="fs-rang">${[["allure", "Allure"], ["comp", "Comportement"]].map(x => `<button data-act="formOuvre" data-onglet="${x[0]}">${x[1]}</button>`).join("")}</div><div class="fs-rang">${L.map(c => `<button data-act="formOuvre" data-champ="${esc(c.id)}" title="${esc((SORTES[c.type] || SORTES.texte)[0])}">${esc(RG.nomChamp(c))}</button>`).join("")}</div>`
+      : `<p class="petit">Y dessiner les champs, les cases et le bouton, et choisir comment le formulaire se comporte : étapes, conditions, calcul d'un total, message après l'envoi…</p>`);
+  }
+  FAITS_ELEMENTS.formOuvre = ev => { const b = ev.currentTarget && ev.currentTarget.dataset ? ev.currentTarget : ev.target.closest("[data-act]"), k = b.dataset, a = ajout(); ouvre({ id: a && a.id, onglet: k.onglet || (k.champ ? "champ" : undefined), champ: k.champ }); };
+
   const ouverte = () => ici, suit = () => { if (ici) ici.suit(); };
-  return { ouvre, suit, ouverte, LOOK, nomForm };
+  return { ouvre, suit, ouverte, volet, LOOK, nomForm };
 })();

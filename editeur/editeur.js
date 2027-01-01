@@ -874,7 +874,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
-      if (!z || !el.contains(z)) { if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
+      if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
     }
   }
