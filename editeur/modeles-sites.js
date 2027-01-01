@@ -59,7 +59,8 @@ const ModelesSites = (() => {
     $("[data-ok]", dlg).onclick = () => {
       cache(); fermeDlg();
       try { if (choix && !appliSaitModeles()) localStorage.setItem(ATTENTE, JSON.stringify({ id: choix, t: Date.now() })); else localStorage.removeItem(ATTENTE); } catch (e) {}
-      if (window.atelierDemande) window.atelierDemande("site.nouveau", choix).catch(e => dit("Le site n'a pas pu être créé : " + e.message, 8000));
+      const m = l.find(x => x.id === choix);      // l'appli propose un nom à changer : celui du modèle
+      if (window.atelierDemande) window.atelierDemande("site.nouveau", choix, m ? m.nom : "").catch(e => dit("Le site n'a pas pu être créé : " + e.message, 8000));
     };
     ouvreDlg();
   }
