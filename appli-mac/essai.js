@@ -2326,6 +2326,46 @@ if (Teintes.la()) {
   } finally { if (enTexte) finTexte(); passeSurvol(false); choisit(null); while (pile.length > n300) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P300, "lettres et lignes : tout annulé, la page est comme avant");
 }
+// 301. Les ombres et les bordures d'un objet (plus-allure.js, plus-volet.js) : les vignettes, la lumière, d'autres ombres, le dégradé de la bordure, les
+// cadres décorés, le second contour, le reflet, et ce qui change au survol.
+{
+  choisit(null); const P301 = JSON.stringify(P), n301 = pile.length, dort301 = ms => new Promise(f => setTimeout(f, ms)), vu301 = (s, q) => win.getComputedStyle(trouve(s), q);
+  const ombres301 = s => { const t = vu301(s).boxShadow; return t === "none" ? [] : t.split(/,(?![^(]*\))/).map(x => x.trim()); }, volet301 = async r => { rubVoulue = r; peint(); await dort301(50); };
+  const clic301 = (act, v) => { const b = panneau.querySelector(`[data-act="${act}"]${v != null ? `[data-v="${v}"]` : ""}`); b.click(); }, mis301 = (act, v) => !!panneau.querySelector(`.on[data-act="${act}"][data-v="${v}"]`);
+  const coche301 = k => panneau.querySelector(`input[type=checkbox][data-k="${k}"]`).click(), teinte301 = (k, v) => { const i = panneau.querySelector(`input[type=color][data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const objet301 = (type, data, c, x) => { choisit(null); ajoute(type, data, 200, 130, { c }); const q = geo(true); delete q.rot; Object.assign(q, { x, y: 40 }); rendu(); valide(); return sel; };
+  const chacune301 = async (s, r, l, f) => { const n = pile.length, avant = JSON.stringify(P); for (const k of l) f(k); while (pile.length > n) recule(pile, avenir); verifie(JSON.stringify(P) === avant, l.length + " essais annulés un à un"); if (sel !== s) choisit(trouve(s)); await volet301(r); };      // « Annuler » ne garde que 80 gestes
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    const F = objet301("forme", {}, { bg: "#281467" }, 20); await volet301("effets");
+    const no = Object.keys(Allure.OMBRES).filter(k => k !== "non"), rates = [];
+    await chacune301(F, "effets", no, k => { clic301("ombreFaite", k); const l = ombres301(F); if (l.length !== Allure.OMBRES[k][1].length || !mis301("ombreFaite", k)) rates.push(k + " : " + l.join(" | ")); });
+    verifie(no.length > 20 && !rates.length, "chaque ombre toute faite se pose et sa vignette se marque (" + (rates.slice(0, 2).join(" ; ") || no.length + " ombres") + ")");
+    clic301("ombreFaite", "relief"); clic301("ombreLumiere", 2); const lu = P.el[F].c; verifie(lu.omb.x > 0 && lu.omb.y < 0 && lu.ombs[0].x < 0 && lu.ombs[0].y > 0, "la lumière passe en haut à droite : le côté clair du relief la suit, le sombre s'en va en bas à gauche (" + JSON.stringify([lu.omb.x, lu.omb.y, lu.ombs[0].x, lu.ombs[0].y]) + ")");
+    clic301("ombreFaite", "double"); coche301("c.omb.forme"); await dort301(50); verifie(vu301(F).boxShadow === "none" && (vu301(F).filter.match(/drop-shadow/g) || []).length === 2, "deux ombres qui suivent la découpe (" + vu301(F).filter + ")"); coche301("c.omb.forme");
+    clic301("ombreAjoute"); verifie(ombres301(F).length === 3 && panneau.querySelectorAll('[data-act="ombreRetire"]').length === 3, "une ombre de plus");
+    passeSurvol(true); await volet301("effets"); clic301("ombreFaite", "non"); await dort301(700); const css301 = compile(P.el, P.aj, P.ord, P.sec, P.cop).css, i301 = css301.indexOf(`html:not(.mep-edit) ${F}:hover{`), r301 = i301 < 0 ? "" : css301.slice(i301, css301.indexOf("}", i301));
+    verifie(/box-shadow:/.test(r301) && !/[1-9]px/.test((/box-shadow:([^!]*)/.exec(r301) || ["", ""])[1]) && ombres301(F).every(x => /0px 0px 0px 0px/.test(x)), "plus d'ombre sous la souris (" + r301.slice(-160) + ")"); passeSurvol(false); await dort301(700); verifie(ombres301(F).some(x => /[1-9]/.test(x.replace(/rgba?\([^)]*\)/, ""))), "les trois reviennent d'ordinaire");
+    await volet301("effets"); { const d = panneau.querySelector('[data-repli="reflet"]'); d.open = true; } pose("c.refl.f", 60); await dort301(40); verifie(/^below/.test(vu301(F).webkitBoxReflect), "un reflet sous l'objet (" + String(vu301(F).webkitBoxReflect).slice(0, 60) + ")"); pose("c.refl.f", "");
+    // les bordures
+    clic301("ombreFaite", "non"); await volet301("bordure"); const nb = Object.keys(Allure.BORDS).filter(k => k !== "non"), ratesB = [];
+    await chacune301(F, "bordure", nb, k => { clic301("bordFait", k); const s = vu301(F), L = ["Top", "Right", "Bottom", "Left"].map(c => parseFloat(s["border" + c + "Width"])); if (!L.some(v => v > 0) || !mis301("bordFait", k)) ratesB.push(k + " : " + L.join(" ")); });
+    verifie(nb.length > 18 && !ratesB.length, "chaque bordure toute faite se pose et sa vignette se marque (" + (ratesB.slice(0, 2).join(" ; ") || nb.length + " bordures") + ")");
+    clic301("bordFait", "degrade"); pose("c.rayon", 24); await dort301(50); const a301 = vu301(F, "::after"); bilan.anneau = [a301.backgroundImage.slice(0, 50), a301.paddingTop, a301.webkitMaskComposite || a301.maskComposite, a301.borderTopLeftRadius].join(" / ");
+    verifie(/gradient/.test(a301.backgroundImage) && a301.paddingTop === "5px" && a301.borderTopLeftRadius === "24px" && /xor|exclude|source-out/.test((a301.webkitMaskComposite || "") + (a301.maskComposite || "")), "une bordure en dégradé, aux coins ronds : un calque en fait le tour (" + bilan.anneau + ")");
+    pose("c.bd.tour", 4); await dort301(40); verifie(/animation:mep-bt 4s/.test(compile(P.el, P.aj, P.ord, P.sec, P.cop).css), "et il peut tourner"); pose("c.bd.tour", "");
+    passeSurvol(true); await volet301("bordure"); teinte301("c.bd.c", "#00ff00"); await dort301(700); const s301 = vu301(F, "::after"); verifie(s301.backgroundImage === "none" && s301.backgroundColor === "rgb(0, 255, 0)", "une couleur au survol prend la place du dégradé (" + s301.backgroundImage.slice(0, 40) + " " + s301.backgroundColor + ")"); passeSurvol(false);
+    const B = objet301("boite", {}, { bg: "#281467", rayon: 30 }, 240); await volet301("bordure"); clic301("bordFait", "degrade"); let b301 = vu301(B); verifie(b301.overflowX === "visible" && /^inset\(0(px|%)? round 30px\)$/.test(b301.clipPath || b301.webkitClipPath), "une boîte aux coins ronds coupe encore ce qui dépasse, par une découpe (" + [b301.overflowX, b301.clipPath || b301.webkitClipPath].join(", ") + ")");
+    await volet301("effets"); clic301("ombreFaite", "portee"); b301 = vu301(B); verifie(b301.overflowX === "hidden" && /svg/.test(b301.borderImageSource), "avec une ombre, le tour est un dessin (" + b301.borderImageSource.slice(0, 30) + ")");
+    const img = [...doc.querySelectorAll("img")].map(i => i.getAttribute("src")).find(s => /\.(webp|jpe?g|png)/.test(s)), I3 = objet301("image", { src: img }, { rayon: 20, bd: { e: 5, c: "#ffffff" } }, 460); await volet301("bordure");
+    verifie(vu301(I3).overflowX === "hidden" || win.getComputedStyle(trouve(I3).firstElementChild).borderTopLeftRadius === "15px", "une image aux coins ronds garde ses coins dans sa bordure");
+    const cadres = Object.keys(CADRES), ratesC = []; clic301("bordFait", "non"); { const d = panneau.querySelector('[data-repli="cadre"]'); d.open = true; }
+    await chacune301(I3, "bordure", cadres, k => { clic301("cadreChoisi", k); const q = vu301(I3, "::after"); if (!/svg/.test(q.webkitMaskBoxImageSource || q.webkitMaskBoxImage || "") || q.content === "none") ratesC.push(k + " : " + q.content + " " + String(q.webkitMaskBoxImageSource || q.webkitMaskBoxImage).slice(0, 30)); });
+    verifie(cadres.length === 24 && !ratesC.length, "les 24 cadres décorés se dessinent autour d'une image (" + (ratesC.slice(0, 2).join(" ; ") || "tous") + ")");
+    { const d = panneau.querySelector('[data-repli="filet"]'); d.open = true; } pose("c.filet.e", 3); await dort301(40); const f301 = vu301(I3); verifie(f301.outlineWidth === "3px" && f301.outlineStyle === "solid", "un second contour (" + [f301.outlineWidth, f301.outlineStyle, f301.outlineOffset].join(" ") + ")");
+  } finally { passeSurvol(false); choisit(null); while (pile.length > n301) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P301, "ombres et bordures : tout annulé, la page est comme avant");
+}
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
