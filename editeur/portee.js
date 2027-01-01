@@ -11,7 +11,7 @@
 "use strict";
 const PORTEE = {                      // les rubriques de « Toute la page » : leurs réglages, et les mots pour les dire (son : une page ; leur : plusieurs)
   fond: { k: /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon)$/, nom: "Fond", son: "son propre fond", leur: "leur propre fond", commun: "le fond commun", ce: "Ce fond" },
-  texte: { k: /^(st|font|gras|ital|deco|maj|align|alignf|ls|ws|retrait|color|ombt|contour|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
+  texte: { k: /^(st|font|gras|ital|deco|dt|maj|align|alignf|ls|ws|retrait|color|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
   bordure: { k: /^(bd|rayon|rayons|rond)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },
   nav: { k: /^(pas|mnu|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
