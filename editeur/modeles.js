@@ -15,7 +15,8 @@
        mots     de quoi le trouver en cherchant (facultatif)
        mini     le petit dessin de sa case, en HTML (facultatif). S'il a une vraie vignette (une image du modèle posé, faite par
                 node outils/modeles/vignettes.js, rangée dans vignettes/ et annoncée dans modeles-vignettes.js), c'est elle qu'on voit
-       vig      de quoi faire cette vignette autrement (voir outils/modeles/vignettes.js)
+       vig      de quoi faire cette vignette autrement : { temps: 150 } la prend 150 ms après le début de son effet… (voir outils/modeles/vignettes.js)
+       ex       le numéro de sa première image d'exemple (images-exemple.js), pour un modèle à photos ; sinon il en découle de son id
        demo     (élément, objet) => ce qui montre, dans l'aperçu, ce qui ne se voit qu'au survol ou au clic (facultatif ; les menus le font seuls)
        photos   "une" ou "plusieurs" : on choisit d'abord des images, que fait(photos) reçoit (facultatif)
        apercu   false : pas d'aperçu au passage de la souris (facultatif ; à mettre seulement si fait() ouvre une fenêtre de l'appli)
@@ -43,7 +44,7 @@
    La souris s'arrête un instant sur une case : le modèle se pose pour de vrai dans la page, là où il arriverait (une section sous celle qu'on
    regarde, une fenêtre ouverte, un objet au milieu de l'écran), encadré de pointillés. La souris s'en va : tout revient comme avant, sans
    rien dans « Annuler » ni dans ce qu'il reste à enregistrer. Un clic l'ajoute. Ce vaut pour toutes les cases du catalogue, celles d'avant
-   aussi : pendant l'aperçu, les fenêtres de choix d'images répondent seules (des photos du site, sinon des images grises).
+   aussi : pendant l'aperçu, les fenêtres de choix d'images répondent seules (des photos du site, sinon les images d'exemple d'images-exemple.js).
 
    ---------- Mes modèles ----------
    La sélection se garde comme modèle (clic droit, ou « Garder la sélection » dans la famille « Mes modèles ») : ses fiches, comme « Copier ».

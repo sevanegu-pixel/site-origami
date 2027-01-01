@@ -2,10 +2,7 @@
    l'essai d'un effet ou du volet ☰ sans quitter l'édition, et le choix d'un petit symbole, qui sert aussi ailleurs (champSymbole). */
 "use strict";
 
-/* ---------- des morceaux de volet : un repli, une liste rangée par familles, un symbole ---------- */
-const plisMenu = {};                  // un repli ouvert à la main le reste quand le volet se repeint
-const repli = (id, titre, corps, ouvert) => corps ? `<details class="pli" data-pli="${id}"${(id in plisMenu ? plisMenu[id] : ouvert) ? " open" : ""}><summary>${titre}</summary><div>${corps}</div></details>` : "";
-panneau.addEventListener("toggle", ev => { const d = ev.target; if (d.dataset && d.dataset.pli && d.isConnected) plisMenu[d.dataset.pli] = d.open; }, true);
+/* ---------- des morceaux de volet : une liste rangée par familles, un symbole (les blocs repliés sont ceux de plus-texte.js : repli) ---------- */
 const CLAVIER_SIGNES = ["✦", "✺", "☻", "♥", "♪", "☾", "☀", "✂", "✎", "➜", "◆", "●"];
 /* k : le chemin du réglage (a.items.2.ic) ; v : sa valeur, un nom de PICTOS, un signe tapé, ou un dessin { vb, corps } venu de « Symboles » */
 let grilleSymbole = "";               // le réglage dont la grille de symboles est dépliée
@@ -34,14 +31,14 @@ function grilleEffets(k, v) {
   const mot = (t, ic) => `<li><a>${ic ? picto(ic, "mepw-ic") : ""}${t ? `<span class="mepw-x"><span class="mepw-t"><span data-t="${t}">${t}</span></span></span>` : ""}</a></li>`;
   const dessin = e => e === "dock" ? mot("", "maison") + mot("", "agenda") + mot("", "mail") : e === "symbole" ? mot("Menu", "etoile") : MN_EFFETS[e][1] === "Les autres liens" ? mot("un") + mot("deux") + mot("trois") : mot("Menu");
   const f = famillesEffets();
-  return `<div class="mn-effets"><button class="rien${v ? "" : " on"}" data-act="menuEffet" data-pour="${k}" data-v=""><small>Aucun</small></button>${Object.keys(f).map(n => `<h5>${esc(n)}</h5>${f[n].map(x => `<button data-act="menuEffet" data-pour="${k}" data-v="${x[0]}"${v === x[0] ? ' class="on"' : ""}><mep-a><div class="mepw-menu" data-ef="${x[0]}"><ul class="mepw-liens">${dessin(x[0])}</ul></div></mep-a><small>${esc(x[1])}</small></button>`).join("")}`).join("")}</div>`;
+  return `<div class="mn-effets"><button class="rien${v ? "" : " la"}" data-act="menuEffet" data-pour="${k}" data-v=""><small>Aucun</small></button>${Object.keys(f).map(n => `<h5>${esc(n)}</h5>${f[n].map(x => `<button data-act="menuEffet" data-pour="${k}" data-v="${x[0]}"${v === x[0] ? ' class="on"' : ""}><mep-a><div class="mepw-menu" data-ef="${x[0]}"><ul class="mepw-liens">${dessin(x[0])}</ul></div></mep-a><small>${esc(x[1])}</small></button>`).join("")}`).join("")}</div>`;
 }
 ["mouseover", "mouseout", "focusin", "focusout"].forEach(n => panneau.addEventListener(n, ev => {
   const b = ev.target.closest && ev.target.closest(".mn-effets button"); if (!b) return;
   const l = b.querySelectorAll("a"), a = l[l.length > 1 ? 1 : 0]; if (!a) return;
   if (/over|in/.test(n)) a.classList.add("mepw-sur"); else if (!b.contains(ev.relatedTarget)) a.classList.remove("mepw-sur");
 }));
-const grilleDecoupes = (k, v) => rang("Découpe", `<div class="mn-decoupes">${[["", "Aucune"]].concat(Object.keys(MN_DECOUPES).map(x => [x, MN_DECOUPES[x][0]])).map(x => `<button data-act="menuEffet" data-pour="${k}" data-v="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"${(v || "") === x[0] ? ' class="on"' : ""}><i${x[0] === "ticket" ? ' class="tk"' : x[0] ? ` style="clip-path:${MN_DECOUPES[x[0]][1]}"` : ""}></i></button>`).join("")}</div>`);
+const grilleDecoupes = (k, v) => rang("Découpe", `<div class="mn-decoupes">${[["", "Aucune"]].concat(Object.keys(MN_DECOUPES).map(x => [x, MN_DECOUPES[x][0]])).map(x => `<button data-act="menuEffet" data-pour="${k}" data-v="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"${(v || "") === x[0] ? ` class="${x[0] ? "on" : "la"}"` : ""}><i${x[0] === "ticket" ? ' class="tk"' : x[0] ? ` style="clip-path:${MN_DECOUPES[x[0]][1]}"` : ""}></i></button>`).join("")}</div>`);
 const TRAITS_BURGER = { "": "M3 6h18M3 12h18M3 18h18", deux: "M3 8.5h18M3 15.5h18", court: "M3 6h18M3 12h18M11 18h10", bancal: "M3 7.5l18-2M4 12l15 1.4M5 19l16-1.6", points: "M5 12h.01M12 12h.01M19 12h.01", grille: "M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01", plus: "M3 12h18M12 3v18" };
 const grilleBurgers = v => rang("Dessin", `<div class="mn-burgers">${MN_BURGERS.map(x => `<button data-act="menuEffet" data-pour="a.bs" data-v="${x[0]}" title="${esc(x[1])}" aria-label="${esc(x[1])}"${(v || "") === x[0] ? ' class="on"' : ""}>${x[0] === "mot" ? "<b>Mot</b>" : `<svg viewBox="0 0 24 24"><path d="${TRAITS_BURGER[x[0]]}"${/^(points|grille)$/.test(x[0]) ? ' stroke-width="4"' : ""}/></svg>`}</button>`).join("")}</div>`);
 
@@ -104,8 +101,8 @@ REGLAGES.menu = {
     return groupe("w-liens", `Liens (${items.length})`, (coupe ? alerte("Ce menu est rangé dans sa section : un sous-menu qui en dépasse serait coupé. Pour l'éviter, cocher « Peut dépasser de sa section » dans le groupe « Affichage ».") : "") + liste("items", items, {
         nom: x => x.l || x.href, vignette: x => x.img,
         corps: (b, x, i) => champ("Texte", b + ".l", "Accueil", null, true) + champ("Adresse", b + ".href", "page.html, #ancre ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet")
-          + repli("lien", "Symbole, phrase, image, bouton", plusDeLien(b, x) + coche(b + ".bt", "Le montrer en bouton", false, true) + coche(b + ".dr", v ? "Le pousser tout en bas, avec ceux qui suivent" : "Le pousser au bout du menu, avec ceux qui suivent", false, true), !!(x.ic || x.p || x.img || x.bt || x.dr))
-          + repli("souslien", `Sous-menu (${(x.sous || []).length})`, liste(`items.${i}.sous`, x.sous || [], { nom: y => (y.tt ? "▪ " : "") + (y.l || y.href), vignette: y => y.img,
+          + repli("mn-lien", "Symbole, phrase, image, bouton", plusDeLien(b, x) + coche(b + ".bt", "Le montrer en bouton", false, true) + coche(b + ".dr", v ? "Le pousser tout en bas, avec ceux qui suivent" : "Le pousser au bout du menu, avec ceux qui suivent", false, true), !!(x.ic || x.p || x.img || x.bt || x.dr))
+          + repli("mn-souslien", `Sous-menu (${(x.sous || []).length})`, liste(`items.${i}.sous`, x.sous || [], { nom: y => (y.tt ? "▪ " : "") + (y.l || y.href), vignette: y => y.img,
             corps: (c, y) => champ("Texte", c + ".l", "", null, true) + coche(c + ".tt", "C'est le titre d'une colonne", false, true) + (y.tt ? "" : champ("Adresse", c + ".href", "page.html", "mep-pages") + coche(c + ".cible", "Ouvrir dans un nouvel onglet") + plusDeLien(c, y, true)), plus: "Ajouter un sous-lien" }), true),
         plus: "Ajouter un lien", autres: bouton("menuPages", "Reprendre le menu du site", ' title="Remplace ces liens par ceux du menu de la page"') }), true)
       + groupe("w-menu", "Présentation", `${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]], true)}
@@ -129,11 +126,12 @@ REGLAGES.menu = {
         ${couleur(colle ? "Couleur du mot" : "Couleur", "a.cs")}${couleur("Fond", "a.fs")}
         ${sous("Page en cours")}${couleur("Couleur", "a.ca")}${couleur("Fond", "a.fa")}${choix("Graisse", "a.ga", [["", "Inchangée"], ["400", "Normale"], ["600", "Demi-grasse"], ["700", "Grasse"]])}
         ${E ? "" : sous("Trait animé") + coche("a.trait", "Souligner au survol et sur la page en cours", false, true) + (d.trait ? num("Épaisseur", "a.te", { min: 1, max: 12, u: "px" }) + couleur("Couleur", "a.tc") : "")}
-        ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${v ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
+        ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${v && !image_ && d.icp !== "seul" && !d.tv ? segs("Ils se montrent", "a.sv", [["", "Dessous"], ["1", "À côté, au passage"]], true) : ""}${v && !sousACote(d) ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
         ${repli("mn-sous", "Grands panneaux, flèche, ouverture", `${v ? "" : choix("Forme", "a.sd", MN_SOUS, true)}${d.sd && !v ? num("Largeur", "a.sl", { min: 200, max: 1400, u: "px", ph: 560 }) + num("Colonnes", "a.sn", { min: 1, max: 6, ph: 3 }) + num("Marge intérieure", "a.sp", { min: 0, max: 60, u: "px", ph: 18 }) + num("Écart", "a.sg", { min: 0, max: 60, u: "px", ph: 8 }) + `<p class="petit">Pour des colonnes titrées, cocher « C'est le titre d'une colonne » sur un sous-lien : ceux qui suivent se rangent dessous.</p>` : ""}
           ${num("Taille du texte", "a.stt", { min: 9, max: 40, u: "px" })}${v ? "" : choix("Ouverture", "a.sq", MN_OUVRE)}${num("Bordure", "a.sbe", { min: 0, max: 8, u: "px", re: true })}${d.sbe ? couleur("Couleur de la bordure", "a.sbc") : ""}${segs("Signe du lien", "a.fl", [["", "Aucun"], ["chevron", "⌄"], ["plus", "+"], ["triangle", "▾"]])}`, !!(d.sd || d.sq || d.sbe || d.fl || d.stt))}
         <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; la page en cours se voit en mode « Naviguer ».</p>`, true)
       + groupe("w-burger", "Bouton ☰ et son volet", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["t", "Sur tablette et téléphone"], ["toujours", "Toujours"]], true)}
+        ${v && !image_ && d.burger !== "m" && d.burger !== "t" && d.burger !== "toujours" ? coche("a.th", "Au téléphone, mettre les liens en ligne (une barre)", false, true) : ""}
         ${!d.burger && !v && !image_ ? coche("a.def", "Au téléphone, garder les liens sur une ligne qui défile du doigt") : ""}
         ${d.burger ? `${grilleBurgers(d.bs)}${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${d.bs === "mot" ? "" : num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ(d.bs === "mot" ? "Mot" : "Mot à côté", "a.bl", d.bs === "mot" ? "Menu" : "aucun (Menu)", null, true)}${d.bl && d.bs !== "mot" ? coche("a.blg", "Le mot avant le dessin") : ""}
           ${sous("Volet qui s'ouvre")}<div class="outils"><button data-act="menuVolet"${VoletVu.ouvert() ? ' class="on"' : ""} title="L'ouvre dans la page pendant qu'on le règle">${VoletVu.ouvert() ? "✕ Refermer le volet" : "▶ Voir le volet"}</button></div>

@@ -198,7 +198,7 @@ function mepVit(doc) {
     if (edition()) {                    // dans l'appli, le sous-menu du lien déplié dans le volet de droite reste visible
       var li = liens && etat.menu != null && liens.children[etat.menu];
       if (li && li.classList.contains("mepw-parent")) li.classList.add("mepw-ouvert");
-    } else if (parents.length && r.getAttribute("data-sens") !== "v") {
+    } else if (parents.length && (r.getAttribute("data-sens") !== "v" || r.hasAttribute("data-sv"))) {
       // Sans souris, rien ne « survole » : le premier appui sur un lien qui a un sous-menu l'ouvre, le deuxième suit le lien.
       parents.forEach(function (li) {
         li.firstElementChild.addEventListener("click", function (ev) {
@@ -217,6 +217,10 @@ function mepVit(doc) {
       parents.forEach(function (li) { ["mouseenter", "focusin", "click"].forEach(function (n) { li.addEventListener(n, function () { place(li); win.setTimeout(function () { place(li); }, 0); }); }); });
       r.__mwPlace = function () { parents.forEach(function (li) { if (li.classList.contains("mepw-ouvert")) place(li); }); }; r.__mwPlace();
     }
+    if (r.hasAttribute("data-sv")) parents.forEach(function (li) {      // un sous-menu ouvert à côté de sa colonne ne descend pas sous l'écran
+      var p = li.querySelector(".mepw-sous"), monte = function () { p.style.marginTop = ""; var q = p.getBoundingClientRect(), H = win.innerHeight; if (q.height && q.bottom > H - 8) p.style.marginTop = -Math.max(0, Math.min(q.bottom - H + 8, q.top - 8)) + "px"; };
+      if (p) ["mouseenter", "focusin", "click"].forEach(function (n) { li.addEventListener(n, function () { win.setTimeout(monte, 0); }); });
+    });
     if (!b || !liens) return;
     r.__mwVolet = function (essai) {      // ouvre le volet ; essai : depuis l'appli, pour le montrer pendant qu'on édite. Rend de quoi le refermer
       if ((edition() && !essai) || doc.querySelector("mep-o.mepw-volet")) return null;
@@ -283,8 +287,9 @@ function mepVit(doc) {
     if (cote === "bandes") { var bd = doc.createElement("b"); bd.className = "mepw-bd"; bd.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i>"; o.insertBefore(bd, d); }
     if (cote === "cercle") { o.style.setProperty("--mx", Math.round(q.left + q.width / 2) + "px"); o.style.setProperty("--my", Math.round(q.top + q.height / 2) + "px"); }
     if (cote === "coin") {                // la petite carte s'ouvre à côté du bouton, du côté où il y a la place
-      var droite = q.left + q.width / 2 > W / 2, bas = q.top + q.height / 2 > H / 2;
-      d.style[droite ? "right" : "left"] = Math.max(12, Math.round(droite ? W - q.right : q.left)) + "px"; d.style[bas ? "bottom" : "top"] = Math.max(12, Math.round(bas ? H - q.top + 10 : q.bottom + 10)) + "px";
+      var droite = q.left + q.width / 2 > W / 2, bas = q.top + q.height / 2 > H / 2, large = Math.min(W - 24, parseFloat(r.style.getPropertyValue("--mw-vl")) || 300);
+      d.style[droite ? "right" : "left"] = Math.max(12, Math.min(W - 12 - large, Math.round(droite ? W - q.right : q.left))) + "px"; d.style[bas ? "bottom" : "top"] = Math.max(12, Math.round(bas ? H - q.top + 10 : q.bottom + 10)) + "px";
+      d.style.maxHeight = Math.max(200, Math.round(bas ? q.top - 22 : H - q.bottom - 22)) + "px";
       d.style.transformOrigin = (droite ? "100%" : "0") + " " + (bas ? "100%" : "0");
     }
   }
