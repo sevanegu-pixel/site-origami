@@ -308,7 +308,8 @@ const Agd = (() => {
       if (x.a) { if (jourEntier) { const f = plus(x.a[0], -1); if (f > d) d2 = f; } else { h2 = x.a[1]; if (x.a[0] > d && !(x.a[0] === plus(d, 1) && h2 <= "06:00")) d2 = x.a[0]; } }
       else if (x.du && h) { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(x.du); if (m) h2 = deMinutes(minutes(h) + (+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0)); }
       if (h2 === h) h2 = "";
-      const [lieu, ...suite] = (x.lieu || "").split(/\s*[,\n]\s*/), adr = suite.join(", "), base = { h, h2, t: x.t || "Sans titre", lieu: lieu || "", adr, ville: villeDe(adr), txt: x.txt || "", u: /^https?:/i.test(x.u || "") ? x.u : "", cat: x.cat || "", etat: x.annule ? "annule" : "" };
+      const [lieu, ...suite] = (x.lieu || "").split(/\s*[,\n]\s*/).filter(Boolean), seul = suite.length && suite.length < 3 && !/\d/.test(suite.join("")) && (suite.length < 2 || /^(suisse|france|belgique|italie|allemagne|espagne|luxembourg|switzerland|schweiz)$/i.test(suite[1])), adr = seul ? "" : suite.join(", "),      // « Théâtricul, Chêne-Bourg » : une salle et sa ville, sans adresse
+        base = { h, h2, t: x.t || "Sans titre", lieu: lieu || "", adr, ville: seul ? suite[0] : villeDe(adr), txt: x.txt || "", u: /^https?:/i.test(x.u || "") ? x.u : "", cat: x.cat || "", etat: x.annule ? "annule" : "" };
       const ev = lis().evs.find(y => mots(y.t) === mots(base.t)), lx = base.lieu && lis().lieux.find(y => mots(y.nom) === mots(base.lieu)); base.ev = ev ? ev.id : ""; base.l = lx ? lx.id : "";
       const jourz = x.regle && !x.deja ? suitRegle(d, x.regle).filter(y => !x.sauf.includes(y) && !autres.some(z => z !== x && z.t === x.t && z.deja[0] === y)) : [d];
       jourz.forEach(y => faits.push(Object.assign({ d: y }, d2 ? { d2: plus(y, ecart(d, d2)) } : {}, base)));

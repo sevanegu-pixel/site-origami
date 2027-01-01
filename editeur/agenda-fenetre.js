@@ -586,7 +586,7 @@ const AgdFenetre = (() => {
   }
   /* « Annuler » et « Rétablir » des menus du Mac : dans cette fenêtre, ils défont l'agenda ; ailleurs, la page. */
   if (window.atelier) { const page_ = window.atelier, ici = () => R && R.ownerDocument !== document && R.ownerDocument.hasFocus(); window.atelier = Object.assign({}, page_, { annuler: () => ici() ? GESTES.annule() : page_.annuler(), retablir: () => ici() ? GESTES.refait() : page_.retablir() }); }
-  if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "fichiers", titre: "Agenda", nom: "agenda", touche: "g", avec: "alt" }, () => ouvre());
+  if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "fichiers", titre: "Agenda", nom: "agenda", touche: "a", avec: "alt" }, () => ouvre());
   const rail = document.getElementById("rail-agenda"); if (rail) rail.onclick = () => ouvre();
   return { ouvre, repeint, racine: () => R };
 })();
