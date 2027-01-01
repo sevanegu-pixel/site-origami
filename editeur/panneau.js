@@ -59,6 +59,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     if (chemin === "g.w") rebase(s);
     if (chemin === "g.h" && estSection(s) && v !== undefined) delete o.hv;      // une hauteur en pixels reprend la main sur la part de l'écran
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
+    if (/^c\.an\.l\.[ebsd]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (v === undefined || !/^(par|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre effet de lettres (anime-textes.js) : de même
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
     if (chemin === "c.align") { const e = trouve(s), b = e && win.getComputedStyle(e); if (v !== undefined && e && texteEnBoite(b, e)) o.alignf = o.alignf || (parseFloat(b.paddingLeft) < 6 ? 2 : 1); else delete o.alignf; }      // un bouton du site : c'est sa boîte qui place le texte ; 2 : il n'a pas de marge à lui
@@ -213,7 +214,7 @@ const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], [
   ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens, page sans en-tête ni pied"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
-  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", marges: "plus", affichage: "plus", avance: "plus",
+  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
   passage: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", zonespage: "nav" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
@@ -429,6 +430,7 @@ function peint() {
     ${groupeRetouches(c)}`, G === "image" || G === "video");
   h += groupeDecors(O);                // les décors que le gabarit ajoute à cet objet (origine.js)
   const anim = !corps && !(S && S.fen) ? groupe("anim", "Animation", groupeAnim(it, O)) : "";      // une fenêtre surgissante a sa propre apparition (groupe « Apparition »)
+  if (lettres && lettresVa(e, a, G)) h += groupe("lettres", "Lettre par lettre", groupeLettres(it, e));      // ses lettres bougent une à une (anime-textes.js)
   if (un && !a && !corps) h += groupeScripts(e);      // l'animation que le script du gabarit lui donne : la couper (elements-site.js)
   if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord
   if (!corps && !(un && estRevele(sel))) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
@@ -605,7 +607,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB);
   brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
