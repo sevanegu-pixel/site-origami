@@ -57,7 +57,7 @@
 
 /* au milieu : l'aperçu */
 .fs-scene{grid-area:scene;position:relative;min-width:0;overflow:auto;background:#131019;background-image:radial-gradient(#ffffff0d 1px,transparent 1px);background-size:18px 18px}
-.fs-toile{position:relative;margin:26px auto 60px;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px #ffffff1f,0 16px 46px #0007}
+.fs-toile{position:relative;margin:26px auto 60px;overflow:hidden;overflow:clip;border-radius:6px;box-shadow:0 0 0 1px #ffffff1f,0 16px 46px #0007}
 .fs-toile.tel{border-radius:26px;box-shadow:0 0 0 7px #221f31,0 0 0 8px #ffffff26,0 16px 46px #0007}
 .fs-toile iframe{position:absolute;left:0;top:0;display:block;max-width:none;border:0;transform-origin:0 0;pointer-events:none}
 .fs.essai .fs-toile iframe{pointer-events:auto}

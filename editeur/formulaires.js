@@ -87,7 +87,7 @@ const Formu = (() => {
   const idNeuf = L => { const pris = new Set((L || []).map(c => c && c.id)); let i = 1; while (pris.has("c" + i)) i++; return "c" + i; };
   const ident = (c, i) => String(c.id || "r" + i).replace(/[^\w-]/g, "");
   function prepare(d) {               // un formulaire d'avant entre dans le créateur : mêmes champs, mêmes couleurs, et de quoi les régler plus loin
-    if (d.fx) { (d.champs || []).forEach(c => { if (c && !c.id) c.id = idNeuf(d.champs); }); d.s = d.s || {}; d.b = d.b || {}; return d; }
+    if (d.fx) { (d.champs || []).forEach(c => { if (c && !c.id) c.id = idNeuf(d.champs); }); d.s = d.s || {}; d.b = d.b || {}; if (d.b.fete === 1 || d.b.fete === true) d.b.fete = "papier"; return d; }
     d.fx = 1; d.champs = (d.champs || []).filter(Boolean); d.s = d.s || {}; d.b = d.b || {};
     const cols = bornes(d.cols, 1, 3, 1), colst = aPartTab(d.colst, 1, 3), colsm = aPartTab(d.colsm, 1, 3);
     d.champs.forEach(c => {
@@ -196,6 +196,9 @@ const Formu = (() => {
     const B = X.b = {}, ap = b.ap || "", pose = (k, v) => { if (v != null && v !== "" && v !== false) B[k] = v === true ? 1 : v; };
     if (ap === "page" && b.apu) { B.ap = "page"; B.url = adresse(b.apu); } else if (ap === "fen" && b.apf) { B.ap = "fen"; B.fen = String(b.apf); } else if (ap === "place") B.ap = "place";
     ["qd", "blo", "ent", "un", "bro", "pre", "gh", "deja", "avant", "apres", "de", "au"].forEach(k => pose(k, b[k]));
+    if (b.ar && L.some(c => c.type === "email")) { B.ar = 1; if (b.rep && connus.has(b.rep)) B.rep = b.rep; }
+    if (b.rem) B.fi = 1;
+    if (d.nom) X.n = String(d.nom).slice(0, 80);
     if (b.vide === false) B.vide = 0; if (b.cur === false) B.cur = 0; if (b.rob) B.del = 3;
     if (b.fete && b.fete !== "papier" && b.fete !== 1 && b.fete !== true) B.fs = String(b.fete);
     if (b.fete) B.fete = [(s.ex || {}).cb || d.cx, d.bf, "#ffd23f", "#ff5a5f", "#2ec4b6"].map(v => hexCouleur(v)).filter(Boolean).slice(0, 5).join(",") || "#9781ff,#ed11ff,#ffd23f";

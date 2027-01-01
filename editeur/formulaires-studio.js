@@ -42,7 +42,7 @@ const FormStudio = (() => {
       <footer class="sy-pied fs-pied"><span class="mot" role="status"></span><label>Fond <select data-gout="fond"><option value="page">de la page</option><option value="clair">clair</option><option value="sombre">sombre</option></select></label><label>Taille <select data-gout="zoom"><option value="">ajustée</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option></select></label></footer><datalist id="fs-pages"></datalist></div>`;
     const W = R.firstElementChild, q = s => W.querySelector(s), haut = q(".fs-haut"), L = q(".fs-liste"), reserve = q(".fs-reserve"), scene = q(".fs-scene"), toile = q(".fs-toile"), I = q("iframe"), calque = q(".fs-calque"), ongs = q(".fs-ong"), F = q(".fs-corps"), motP = q(".fs-pied .mot");
     let idF = "", ch = "", onglet = "champ", ecran = "d", voirE = "", gauche = "liste", essai = false, rate = false, ficheDe = "";
-    let pd = null, pw = null, docVu = null, feuilles = "", ech = 1, memo = { pas: 0 }, oeil = null, htmlVu = "", form = null, ecrit = null, geste = null, appuye = false, aPeindre = false, sig = "", sale = false, minuteur = 0, tour = 0, survole = "", copieD = null, ouverts = new Set(gouts.ouverts), plusApres = "";
+    let pd = null, pw = null, docVu = null, feuilles = "", ech = 1, memo = { pas: 0 }, oeil = null, htmlVu = "", form = null, ecrit = null, geste = null, appuye = false, passe = false, aPeindre = false, sig = "", sale = false, minuteur = 0, tour = 0, survole = "", copieD = null, ouverts = new Set(gouts.ouverts), plusApres = "", scriptVu = "", vieuxScript = false;
 
     /* ---------- le formulaire ---------- */
     const lui = () => (P && P.aj || []).find(a => a.id === idF && a.type === "formulaire") || null;
@@ -204,7 +204,7 @@ const FormStudio = (() => {
     function peintHaut() {
       const a = lui(), d = D() || {}, foc = Dd.activeElement === haut.querySelector(".fs-nom");
       if (foc && haut.querySelector(".fs-nom") && !essai) { const b = haut.querySelectorAll("[data-fait=annule],[data-fait=retablis]"); if (b[0]) { b[0].disabled = !pile.length; b[1].disabled = !avenir.length; } return; }
-      haut.innerHTML = a ? `<input type="text" class="fs-nom" data-p="d.nom" value="${esc(d.nom || (P.el[cleAjout(a)] || {}).alias || "")}" placeholder="Nom du formulaire" aria-label="Nom du formulaire" title="Son nom : pour vous, dans les calques et les mails"${essai ? " hidden" : ""}>
+      haut.innerHTML = a ? `<input type="text" class="fs-nom" data-p="d.nom" value="${esc(d.nom || (P.el[cleAjout(a)] || {}).alias || "")}" placeholder="Nom du formulaire" aria-label="Nom du formulaire" title="Son nom, dans les calques et dans les mails reçus : le visiteur ne le voit pas"${essai ? " hidden" : ""}>
         ${essai ? `<b>Essai</b><span class="sy-petit">Remplir, envoyer : rien ne part pour de vrai.</span>` : `<span class="sy-segs"><button type="button" data-fait="annule" title="Annuler (⌘Z)"${pile.length ? "" : " disabled"}>↶</button><button type="button" data-fait="retablis" title="Rétablir (⇧⌘Z)"${avenir.length ? "" : " disabled"}>↷</button></span>`}
         <span class="sy-segs" data-ecran role="group" aria-label="Écran">${[["d", "Ordinateur"], ["t", "Tablette"], ["m", "Téléphone"]].map(x => `<button type="button" data-v="${x[0]}" title="${x[1]}" aria-label="${x[1]}"${ecran === x[0] ? ' class="on"' : ""}>${dessin_("ecran_" + x[0])}</button>`).join("")}</span>
         ${essai ? `<label><input type="checkbox" data-rate${rate ? " checked" : ""}> L'envoi rate</label><span class="fs-d"><button type="button" data-fait="rejoue">↺ Recommencer</button><button type="button" class="fort" data-fait="essai">■ Finir l'essai</button></span>`
@@ -221,20 +221,20 @@ const FormStudio = (() => {
     function contexteReglages() {
       const a = lui(), n = nbPas();
       return { d: D() || {}, c: leChamp(ficheDe), ch, lis, ecran, ouverts, etat: gouts.etat, champs: champs(), reponses, adresse: u => adresseVue(u), enPas: a ? enPas() : false, nbPas: n + (((D() || {}).b || {}).et || {}).recap * 1 || n, page: page,
-        contexte: { direct: !!envoiSite(), mail: mailDuSite(), fens: fensPage().map(x => [x.id, nomFen(x)]), autres: lesFormulaires().filter(x => x.id !== idF).map(x => [x.id, nomForm(x)]), copie: !!lu(COPIE, null) } };
+        contexte: { direct: !!envoiSite(), vieux: vieuxScript, mail: mailDuSite(), fens: fensPage().map(x => [x.id, nomFen(x)]), autres: lesFormulaires().filter(x => x.id !== idF).map(x => [x.id, nomForm(x)]), copie: !!lu(COPIE, null) } };
     }
     const adresseVue = u => { const n = /([^/?#]+)(?:[?#].*)?$/.exec(u || ""), i = n && imports[n[1]]; if (i) return i; try { return new URL(u, doc.baseURI).href; } catch (e) { return u; } };
     function peintFiche(haut_) {
-      if (appuye) { aPeindre = haut_ ? "haut" : aPeindre || true; return; }      // un clic en cours : repeindre maintenant lui retirerait son bouton
+      if (appuye || passe) { aPeindre = haut_ ? "haut" : aPeindre || true; return; }      // un clic en cours, ou la main qui passe d'une case à l'autre (tabulation) : repeindre maintenant leur retirerait ce qu'ils visent
       aPeindre = false; ongs.querySelectorAll("button").forEach(b => { const o = b.dataset.v === onglet; b.classList.toggle("on", o); b.setAttribute("aria-selected", o); }); ficheDe = ch && ch[0] !== "@" ? ch : "";
       if (!lui()) { F.innerHTML = `<p>${lesFormulaires().length ? "Choisir un formulaire." : "Un formulaire reçoit les messages, les inscriptions, les réservations. Le créer ici, puis le placer dans la page."}</p>`; return; }
       const act = Dd.activeElement, foc = act && F.contains(act) ? { k: cleCase(act), d: act.selectionStart, f: act.selectionEnd } : null, y = F.scrollTop;
       F.innerHTML = RG.peint(contexteReglages(), onglet); if (haut_) F.scrollTop = 0; else F.scrollTop = y;
       if (foc && foc.k) { const e = F.querySelectorAll(foc.k.s)[foc.k.n]; if (e) { e.focus({ preventScroll: true }); try { if (foc.d != null && e.setSelectionRange && /^(text|textarea|)$/.test(e.type)) e.setSelectionRange(foc.d, foc.f); } catch (x) {} } }
-      const st = F.querySelector("[data-styles]"); if (st) vitrineStyles(st);
+      const st = F.querySelector("[data-styles]"); if (st) vitrineStyles(st); verifieScript();
       q("#fs-pages").innerHTML = pagesVersion().filter(f => f !== ERREUR).map(f => `<option value="${esc(f)}">${esc(nomPage(f))}</option>`).join("");
     }
-    function cleCase(e) { const s = ["p", "o", "si", "tr", "rt", "borne", "fait", "segs", "coul"].filter(k => e.dataset[k] != null).map(k => `[data-${k}="${e.dataset[k].replace(/"/g, '\\"')}"]`).join(""); if (!s) return null; const t = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? `[type="${e.type}"]` : "") + s; try { const l = [...F.querySelectorAll(t)]; return { s: t, n: l.indexOf(e) }; } catch (x) { return null; } }
+    function cleCase(e) { const s = ["p", "o", "si", "tr", "rt", "borne", "borneJ", "sorte", "reprend", "fait", "segs", "segs1", "raz1", "etat", "va", "mot", "police", "ouvre", "coul", "v"].filter(k => e.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${e.dataset[k].replace(/["\\]/g, "\\$&")}"]`).join(""); if (!s) return null; const t = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? `[type="${e.type}"]` : "") + s; try { const l = [...F.querySelectorAll(t)]; return { s: t, n: l.indexOf(e) }; } catch (x) { return null; } }
     function peintTout() { aide(); peintHaut(); peintListe(); apercu(); peintFiche(); W.classList.toggle("essai", essai); laMain(); }
 
     /* ---------- choisir ---------- */
@@ -247,9 +247,9 @@ const FormStudio = (() => {
     }
     /* la main reste à la fenêtre : un bouton repeint emporte la sienne avec lui, et « Supprimer » irait alors à l'appli, qui retirerait tout le formulaire de la page */
     let dedans = true; const cadreF = R.closest(".flot") || R, noteMain = ev => { dedans = cadreF.contains(ev.target) || !!(ev.target.closest && ev.target.closest(".flot-ecran,.fs-suit")); };
-    const laMain = () => { if (fini || !dedans) return; const a = Dd.activeElement; if (!a || a === Dd.body || a === Dd.documentElement) scene.focus({ preventScroll: true }); };
-    Dd.addEventListener("pointerdown", noteMain, true); W.addEventListener("click", () => setTimeout(laMain, 0)); W.addEventListener("keydown", () => setTimeout(laMain, 0), true);
-    const finChamp = () => { const a = Dd.activeElement; if (a && (F.contains(a) || haut.contains(a)) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur(); };      // ce qu'on était en train d'écrire s'enregistre avant de passer à autre chose
+    const laMain = () => setTimeout(() => { if (fini || !dedans) return; const a = Dd.activeElement; if (!a || a === Dd.body || a === Dd.documentElement) scene.focus({ preventScroll: true }); }, 0);
+    Dd.addEventListener("pointerdown", noteMain, true); W.addEventListener("click", laMain); W.addEventListener("keydown", laMain, true);
+    let finit = false; const finChamp = () => { const a = Dd.activeElement; if (a && (F.contains(a) || haut.contains(a)) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { finit = true; a.blur(); finit = false; } };      // ce qu'on était en train d'écrire s'enregistre avant de passer à autre chose
     const vaOnglet = (o, g) => { finChamp(); onglet = o; if (g) ouverts.add(g); peintFiche(!g); if (g) { const s = F.querySelector(`[data-g="${g}"]`); if (s) F.scrollTop += s.getBoundingClientRect().top - F.getBoundingClientRect().top - 8; } };
 
     /* ---------- la souris sur l'aperçu ---------- */
@@ -272,6 +272,7 @@ const FormStudio = (() => {
       if (id !== ch) choisit(id, { doux: true }); if (id && id[0] !== "@" && (leChamp(id) || {}).type !== "etape") tire(ev, { id });
     });
     calque.addEventListener("dblclick", ev => { const [id, e] = zone(ev); if (e && id[0] !== "#") ecritIci(e, id); });
+    toile.addEventListener("scroll", () => { toile.scrollLeft = toile.scrollTop = 0; });      // un champ qui prend la main ferait glisser l'aperçu sous son cadre
     toile.addEventListener("pointerdown", ev => { const b = ev.target.closest(".fs-bord"); if (b && !ev.button) { ev.preventDefault(); elargit(ev); } });
     toile.addEventListener("click", ev => { const b = ev.target.closest("[data-outil]"); if (!b) return; const k = b.dataset.outil; if (k === "plus") { plusApres = ch; gauche = "reserve"; peintListe(); parle("Choisir ce qui vient dessous."); } else outil(k); });
     const outil = k => { if (!leChamp(ch)) return; if (k === "haut") pousse(ch, -1); if (k === "bas") pousse(ch, 1); if (k === "copie") double(ch); if (k === "ote") retire(ch); if (k === "oblig") change(d => { const c = d.champs.find(x => x.id === ch); if (c.req) delete c.req; else c.req = true; }); };
@@ -363,10 +364,11 @@ const FormStudio = (() => {
       else if (k.tr === "p") { const n = +i.closest("[data-i]").dataset.i, v = valeurDe(i); surChamp(c => { if (v == null) delete c.tr[n].p; else c.tr[n].p = v; }); bouge(); }
       else if (k.bornej != null || k.borneJ != null) { const v = valeurDe(i); if (v != null) { ecris("c." + k.borneJ, (v < 0 ? "-" : "+") + Math.abs(v)); bouge(); } }
     }
-    const surChamp = fn => { const c = mut().champs.find(x => x.id === ficheDe); if (c) fn(c); }, uneReponse = (i, fn) => surChamp(c => { const l = reponses(c), n = +(i.dataset.i || (i.closest("[data-i]") || { dataset: {} }).dataset.i); fn(c, l, n); });
+    const surChamp = fn => { const c = mut().champs.find(x => x.id === ficheDe); if (c) fn(c); }, uneReponse = (i, fn) => surChamp(c => { const l = reponses(c), e = i.dataset.i == null && i.closest ? i.closest("[data-i]") : i; fn(c, l, e ? +e.dataset.i : NaN); });
     function poseOx(c, t, k, v) { const o = c.ox = c.ox || {}, x = o[t] = o[t] || {}; if (v == null || v === "") delete x[k]; else x[k] = v; if (!Object.keys(x).length) delete o[t]; if (!Object.keys(o).length) delete c.ox; }
     function range_(ev) {              // une case est lâchée : le réglage entre dans « Annuler »
       const i = ev.target, k = i.dataset; if (!lui()) return;
+      if (!reste(i) && !finit) { passe = true; setTimeout(() => { passe = false; if (aPeindre && !appuye && !fini) peintFiche(aPeindre === "haut"); }, 0); }
       if (k.p) {
         if (i.type === "checkbox") { const v = JSON.parse(i.checked ? k.oui : k.non); ecris(k.p, v === "" ? null : v, v === false); }
         else { let v = valeurDe(i); if (v === undefined) return; if (i.type === "number" && v != null) { if (i.min !== "" && v < +i.min) v = +i.min; if (i.max !== "" && v > +i.max) v = +i.max; if (+i.value !== v) i.value = v; } ecris(k.p, v, i.hasAttribute("data-garde")); jumeau(i, v); }
@@ -416,7 +418,7 @@ const FormStudio = (() => {
       if (k.fait) fais(k.fait, b);
     });
     F.addEventListener("dblclick", ev => { const s = ev.target.closest("[data-raz]"); if (s && lui()) { ecris(s.dataset.raz, null); commit(); } });
-    F.addEventListener("keydown", ev => { const i = ev.target; if (ev.key === "Enter" && i.dataset.o === "t") { ev.preventDefault(); const n = +i.closest("[data-i]").dataset.i; i.blur(); uneReponse({ dataset: { i: n } }, (c, l) => { l.splice(n + 1, 0, libre(l)); poseReponses(c, l); }); commit(); const e = F.querySelector(`.fs-o[data-i="${n + 1}"] [data-o="t"]`); if (e) { e.focus(); e.select(); } } else if (ev.key === "Enter" && i.tagName === "INPUT") i.blur(); });
+    F.addEventListener("keydown", ev => { const i = ev.target; if (ev.key === "Enter" && i.dataset.o === "t") { ev.preventDefault(); const n = +i.closest("[data-i]").dataset.i; finChamp(); uneReponse({ dataset: { i: n } }, (c, l) => { l.splice(n + 1, 0, libre(l)); poseReponses(c, l); }); commit(); const e = F.querySelector(`.fs-o[data-i="${n + 1}"] [data-o="t"]`); if (e) { e.focus(); e.select(); } } else if (ev.key === "Enter" && i.tagName === "INPUT" && !reste(i)) { ev.preventDefault(); const k = cleCase(i); finChamp(); const e = k && F.querySelectorAll(k.s)[k.n]; if (e) e.focus({ preventScroll: true }); } });      // « Entrée » : c'est noté, et la main reste là
     const libre = l => { let t = "Nouvelle réponse", n = 2; while (l.includes(t)) t = "Nouvelle réponse " + n++; return t; };
     F.addEventListener("paste", ev => { const i = ev.target, t = i.dataset.o === "t" && (ev.clipboardData || { getData: () => "" }).getData("text"); if (!t || !/\n/.test(t.trim())) return; ev.preventDefault(); uneReponse(i, (c, l, n) => { l.splice(n, 1, ...lignes(t)); poseReponses(c, [...new Set(l)]); }); commit(); });      // une liste collée dans une réponse : une réponse par ligne
     F.addEventListener("pointerdown", ev => {      // glisser une réponse à une autre place
@@ -447,7 +449,7 @@ const FormStudio = (() => {
       E.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") E.remove(); if (ev.key === "Enter" && !ev.target.type.match(/button/)) { ev.preventDefault(); ev.target.blur(); } });
     }
     W.addEventListener("pointerdown", ev => { appuye = true; const E = W.querySelector(".fs-pal"); if (E && !E.contains(ev.target) && !ev.target.closest("[data-coul]")) { const a = Dd.activeElement; if (a && E.contains(a)) a.blur(); E.remove(); } }, true);
-    const lache = () => setTimeout(() => { appuye = false; if (aPeindre && !fini) peintFiche(aPeindre === "haut"); }, 0);
+    const lache = () => setTimeout(() => { appuye = false; if (aPeindre && !fini) peintFiche(aPeindre === "haut"); }, 0); W.addEventListener("click", () => { appuye = false; }, true);      // le clic arrive : ce qu'il fait peut repeindre
     Fn.addEventListener("pointerup", lache, true); Fn.addEventListener("pointercancel", lache, true);
 
     /* ---------- les styles et les modèles ---------- */
@@ -471,7 +473,7 @@ const FormStudio = (() => {
       T.innerHTML = `<header><div><h4>${styles ? "Styles tout faits" : neuf ? "Nouveau formulaire" : "Modèles de formulaires"}</h4><p>${styles ? "L'allure change, les champs et leurs réglages restent." : neuf ? "Partir d'un modèle ou d'une page blanche : tout se change ensuite." : "Les champs et le comportement du modèle remplacent ceux du formulaire ; ⌘Z les remet."}</p></div>${styles || neuf || !a ? "" : `<label><input type="checkbox" checked data-garde-allure> Garder l'allure du mien</label>`}<button type="button" data-ferme title="Fermer" aria-label="Fermer">✕</button></header><div></div>`;
       W.appendChild(T); const K = a && !neuf ? ambiance() : ambianceNeuve(), z = T.lastElementChild, ferme = () => { T.remove(); scene.focus({ preventScroll: true }); };
       T.querySelector("[data-ferme]").onclick = ferme; T.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") ferme(); });
-      if (styles) { const mont = () => { const l = miens().concat(FormuModeles.STYLES); FormuModeles.vitrine(z, l.map(x => ({ x, nom: x.nom, mien: x.mien, d: petitForm(x.fait(K)) })), Object.assign({ larg: 300, min: 220 }, K), t => { ferme(); reprend(t.x.fait(K)); }, t => { garde(MIENS, lu(MIENS, []).filter(y => y.nom !== t.nom)); mont(); }); }; mont(); return; }
+      if (styles) { const mont = () => { const l = miens().concat(FormuModeles.STYLES); FormuModeles.vitrine(z, l.map(x => ({ x, nom: x.nom, mien: x.mien, d: petitForm(x.fait(K)) })), Object.assign({ larg: 300, min: 220 }, K), t => { ferme(); reprend(t.x.fait(K)); }, t => { garde(MIENS, lu(MIENS, []).filter(y => y.nom !== t.nom)); mont(); }); }; mont(); T.querySelector("[data-ferme]").focus({ preventScroll: true }); return; }
       const al = () => { const c = T.querySelector("[data-garde-allure]"); return a && !neuf && c && c.checked ? allureDe(a.data) : null; }, mont = () => { const g = al(); FormuModeles.vitrine(z, FormuModeles.DEPARTS.map(x => { const d = x.fait(K); return { x, nom: x.nom, dit: x.dit, d: Object.assign({ fx: 1 }, d, g || {}, g ? { s: g.s } : {}) }; }), Object.assign({ larg: 460, min: 250, haut: 300 }, K), t => { ferme(); if (neuf || !lui()) nouveau(t.x, K); else pose(t.x, K, al); }); };
       const c = T.querySelector("[data-garde-allure]"); if (c) c.onchange = mont; mont(); T.querySelector("button").focus({ preventScroll: true });
     }
@@ -479,16 +481,34 @@ const FormStudio = (() => {
     function nouveau(m, K) {
       const d = Object.assign({ fx: 1, s: {}, b: {} }, m.fait(K)); polices_(d); ajoute("formulaire", d, m.w || 480, m.h || 420, { nom: m.nom }); const a = (P.aj || []).find(x => cleAjout(x) === sel); if (!a) return; idF = a.id; ch = ""; memo.pas = 0; voirE = ""; onglet = "champ"; sig = signe(); peintTout(); parle("Ajouté à la page. Il se place et s'élargit dans la page, comme un autre objet.", 7000);
     }
-    function mailRecu(l) {             // en essayant : le mail qui serait arrivé
-      const v = form.__mxEnvoi || {}, d = D(), vieux = scene.querySelector(".fs-mail"); if (vieux) vieux.remove(); const service = d.envoi === "service", autre = Formu.ENVOIS[d.envoi], qui = service ? "le service d'envoi" : v.a || mailSite() || "(adresse à régler)", nom = (l.find(x => /^(nom|pr[ée]nom)\b/i.test(x[0])) || [])[1];
-      scene.insertAdjacentHTML("beforeend", `<div class="fs-mail"><h4>${esc((v.objet || "Message depuis le site") + (nom && !/\{/.test(d.objet || "") ? " : " + nom : ""))}</h4><p>${autre ? esc(autre.nom) : (envoiSite() || service ? "Arriverait à " : "Le logiciel de mail du visiteur s'ouvrirait avec ce message, pour ") + esc(qui)}${(v.fichiers || []).length ? " · " + v.fichiers.length + " fichier" + (v.fichiers.length > 1 ? "s" : "") + (envoiSite() || service ? " en pièce jointe" : " à joindre soi-même") : ""}</p><dl>${l.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>`);
+    const sansMail = () => scene.querySelectorAll(".fs-mail").forEach(m => m.remove());
+    function mailRecu(l) {             // en essayant : le mail qui serait arrivé, et la réponse au visiteur
+      sansMail(); const v = form.__mxEnvoi || {}, d = D(), service = d.envoi === "service", autre = Formu.ENVOIS[d.envoi], qui = service ? "le service d'envoi" : v.a || mailSite() || "(adresse à régler)", pr = (l.find(x => /^(votre |ton )?pr[ée]noms?(?![a-zà-ÿ])/i.test(x[0])) || [])[1], no = (l.find(x => /^(votre |ton )?(noms?|name)(?![a-zà-ÿ])/i.test(x[0])) || [])[1], nom = pr && no && !no.toLowerCase().includes(pr.toLowerCase()) ? pr + " " + no : no || pr || v.visiteur;
+      const vis = (d.b || {}).ar && !service && !autre && v.visiteur ? reponseVue(d, l, v) : "";
+      scene.insertAdjacentHTML("beforeend", `<div class="fs-mail"><h4>${esc((v.objet || "Message depuis le site") + (nom && !/\{/.test(d.objet || "") ? " : " + nom : ""))}</h4><p>${autre ? esc(autre.nom) : (envoiSite() || service ? "Arriverait à " : "Le logiciel de mail du visiteur s'ouvrirait avec ce message, pour ") + esc(qui)}${(v.fichiers || []).length ? " · " + v.fichiers.length + " fichier" + (v.fichiers.length > 1 ? "s" : "") + (envoiSite() || service ? " en pièce jointe" : " à joindre soi-même") : ""}</p><dl>${l.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl></div>${vis}`);
+    }
+    function reponseVue(d, l, v) {     // la réponse au visiteur, comme la fait le script (repond_, dans envoi-formulaires.js)
+      const b = d.b, cle = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(), C = (JSON.parse(form.dataset.fx || "{}") || {}).c || {}, sur = x => { x = String(x || "").replace(/\s+/g, " ").trim(); return /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{0,39}$/u.test(x) && !/\.\S/.test(x) && x.split(" ").length <= 4 ? x : ""; };
+      const cherche = r => (l.find(x => r.test(x[0])) || [])[1], pr = cherche(/^(votre |ton )?pr[ée]noms?(?![a-zà-ÿ])/i), no = cherche(/^(votre |ton )?(noms?|name)(?![a-zà-ÿ])/i), vals = { prenom: sur(pr || no), nom: sur(no || pr), mail: v.visiteur, "e-mail": v.visiteur, formulaire: d.nom || "", site: location.hostname };
+      const sures = Object.keys(v.bruts || {}).map(id => { const c = C[id] || {}; return [c.n, /^(choix|radio|cases|images)$/.test(c.t) ? [].concat(v.bruts[id]).join(", ") : (l.find(x => x[0] === c.n) || [])[1]]; }).filter(x => x[0] && x[1]); sures.forEach(r => { const k = cle(r[0]); if (!vals[k]) vals[k] = r[1]; });
+      const pose = t => String(t || "").replace(/([ \u00a0]*)\{([^{}\n]{1,80})\}/g, (m, av, k) => { const x = vals[cle(k)]; return x ? av + x : ""; }).trim(), modele = b.arm && typeof mailsChoisit === "function";
+      return `<div class="fs-mail"><h4>${modele ? "Ton modèle de mail" : esc(pose(b.aro) || "Votre message est bien arrivé")}</h4><p>${envoiSite() ? "Répondrait à " : "Répondrait, une fois la réception par mail réglée, à "}${esc(v.visiteur)}</p>${modele ? "" : `<div style="white-space:pre-line">${esc(pose(b.art) || "Merci, votre message est bien arrivé.")}</div>${b.arr && sures.length ? `<dl style="margin-top:12px">${sures.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl>` : ""}`}</div>`;
+    }
+
+    async function modeleMail(k) {     // un modèle de mail (module des mails, s'il est là) : arm, la réponse au visiteur ; rem, le mail reçu
+      if (typeof mailsChoisit !== "function") return; const de = idF, l = champs().filter(c => !MUETS.test(c.type) && !/^(robot|cache)$/.test(c.type) && (k === "rem" || /^(choix|radio|cases|images|note|echelle|nombre|compteur|curseur|total|date|dateheure|heure|periode)$/.test(c.type))).map(c => nuM(c.nomm || c.l || c.ph || "")).filter(Boolean);
+      const id = await mailsChoisit({ pour: "form", id: (D().b || {})[k] || "", variables: ["prenom", "nom", "formulaire", "site"].concat(k === "rem" ? ["mail", "page"] : [], l, ["reponses"]) }); if (id == null || fini || idF !== de || !lui()) return; ecris("b." + k, id || null); commit();
+    }
+    function verifieScript() {         // un script Google d'avant ne connaît ni les fichiers joints ni la réponse au visiteur : on le demande une fois, quand le formulaire en a besoin
+      const u = envoiSite(), d = lui() && D(); if (!u || !d || u === scriptVu || navigator.onLine === false || !((d.b || {}).ar || (d.champs || []).some(c => c.type === "fichier"))) return; scriptVu = u;
+      EnvoiFormulaires.verifie(u, []).then(r => { const v = r.etat === "ancien"; if (!fini && v !== vieuxScript) { vieuxScript = v; peintFiche(); } }).catch(() => {});
     }
 
     /* ---------- les gestes des boutons ---------- */
     const FAITS = {
       annule: () => { finChamp(); finEcrit(); recule(pile, avenir); }, retablis: () => recule(avenir, pile),
-      essai: () => { finChamp(); finEcrit(); essai = !essai; rate = false; voirE = ""; htmlVu = ""; memo = { pas: 0 }; const m = scene.querySelector(".fs-mail"); if (m) m.remove(); peintTout(); if (essai && form) { const i = form.querySelector(".mepw-i,.mepw-xi"); if (i) { I.focus(); i.focus({ preventScroll: true }); } } else scene.focus({ preventScroll: true }); },
-      rejoue: () => { htmlVu = ""; memo = { pas: 0 }; const m = scene.querySelector(".fs-mail"); if (m) m.remove(); apercu(); },
+      essai: () => { finChamp(); finEcrit(); essai = !essai; rate = false; voirE = ""; htmlVu = ""; memo = { pas: 0 }; sansMail(); peintTout(); if (essai && form) { const i = form.querySelector(".mepw-i,.mepw-xi"); if (i) { I.focus(); i.focus({ preventScroll: true }); } } else scene.focus({ preventScroll: true }); },
+      rejoue: () => { htmlVu = ""; memo = { pas: 0 }; sansMail(); apercu(); },
       modeles: () => tiroir("modeles"), neuf: () => tiroir("neuf"), styles: () => tiroir("styles"), reserve: () => { gauche = "reserve"; peintListe(); },
       copie: () => double(ficheDe), ote: () => retire(ficheDe),
       tirage: () => change(d => { d.s.fs = (d.s.fs || 1) + 1; }), tirageB: () => change(d => { d.s.b = d.s.b || {}; d.s.b.gr = (d.s.b.gr || (d.s.fs || 1) + 9) + 1; }),
@@ -498,7 +518,8 @@ const FormStudio = (() => {
       repColle: () => { const c = leChamp(ficheDe), de = ficheDe, E = Dd.createElement("div"); E.className = "fs-pal"; E.style.cssText = "width:290px;right:20px;top:120px"; E.innerHTML = `<p>Une réponse par ligne</p><textarea rows="9">${esc(reponses(c).join("\n"))}</textarea><div class="lg" style="margin-top:8px"><button type="button" class="fort">Remplacer la liste</button><button type="button">Annuler</button></div>`; W.appendChild(E); const t = E.querySelector("textarea"); t.focus(); t.select(); E.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") E.remove(); }); E.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; if (b.className) { const x = mut().champs.find(y => y.id === de); if (x) { poseReponses(x, [...new Set(lignes(t.value))]); commit(); } } E.remove(); }); },
       siPlus: () => { surChamp(c => { const q = leChamp((c.si.r[c.si.r.length - 1] || [])[0]); c.si.r.push(regleNeuve(q || champs().find(x => x.id !== c.id && !MUETS.test(x.type)))); }); commit(); },
       trPlus: () => { surChamp(c => { const l = champs().filter(x => x.id !== c.id && /^(nombre|compteur|curseur|coche|inter|radio|choix|cases|images)$/.test(x.type)), pris = new Set((c.tr || []).map(x => x.c)), q = l.find(x => !pris.has(x.id)) || l[0]; (c.tr = c.tr || []).push(q ? { c: q.id } : {}); }); commit(); },
-      luiRien: () => { ecris("c.a", null); commit(); }, reception: () => fenetreSite("contact"),
+      luiRien: () => { ecris("c.a", null); commit(); }, reception: () => { scriptVu = ""; fenetreSite("contact"); }, mailPlus: () => ajouteChamp("email"),
+      mailAr: () => modeleMail("arm"), mailArOte: () => { ecris("b.arm", null); commit(); }, mailRecu: () => modeleMail("rem"), mailRecuOte: () => { ecris("b.rem", null); commit(); },
       etapePlus: () => ajouteChamp("etape", (l => l.length ? { id: l[l.length - 1].id, sens: "apres" } : null)(champs())), robotPlus: () => ajouteChamp("robot", (l => l.length ? { id: l[l.length - 1].id, sens: "apres" } : null)(champs())),
       fete: () => { if (!form) return; const s = (D().b || {}).fete; htmlVu = ""; const avant = essai; essai = true; apercu(); const f = form; essai = avant; if (f.__mxFete) f.__mxFete(s); setTimeout(() => { if (!fini && !essai) { htmlVu = ""; apercu(); } }, 2600); },
       allureGarde: () => { const E = Dd.createElement("div"), l = lu(MIENS, []); E.className = "fs-pal"; E.style.cssText = "right:20px;top:90px"; E.innerHTML = `<p>Le nom de ce style</p><div class="lg"><input maxlength="30" value="Mon style${l.length ? " " + (l.length + 1) : ""}"><button type="button" class="fort">Garder</button></div><p>Il se retrouve dans « Styles tout faits », dans tous vos sites sur cet ordinateur.</p>`; W.appendChild(E); const i = E.querySelector("input"); i.focus(); i.select(); const ok = () => { const nom = i.value.trim() || "Mon style"; garde(MIENS, l.filter(x => x.nom !== nom).concat({ nom, a: allureDe(lui().data) })); E.remove(); peintFiche(); parle(`« ${nom} » est gardé.`); }; E.querySelector("button").onclick = ok; E.addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Enter") ok(); if (ev.key === "Escape") E.remove(); }); },

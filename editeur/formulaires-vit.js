@@ -301,8 +301,14 @@ function mepFormulaire(f, doc, etat) {
     return a || clair(f.getAttribute("data-m"));
   }
   function lit(x) { return new win.Promise(function (ok, non) { var r = new win.FileReader(); r.onload = function () { ok({ nom: x.name, type: x.type || "application/octet-stream", data: String(r.result).split(",")[1] || "" }); }; r.onerror = non; r.readAsDataURL(x); }); }
-  function confettis() {
-    if (!B.fete || (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  function mailVisiteur() {            // l'adresse de la personne qui répond : celle du champ choisi, sinon du premier champ « Adresse e-mail » rempli
+    var a = B.rep ? texte(B.rep) : ""; ordre.forEach(function (id) { if (!a && (C[id] || {}).t === "email") a = texte(id); }); return a;
+  }
+  function bruts() {                   // ses choix, ses dates et ses nombres, tels quels : le script ne les reprend dans un mail au visiteur qu'après les avoir comparés à ce que propose le formulaire publié
+    var o = {}; ordre.forEach(function (id) { var v; if (/^(choix|radio|cases|images|note|echelle|nombre|compteur|curseur|total|date|dateheure|heure|periode|coche|inter)$/.test((C[id] || {}).t)) { v = val(id); if (rempli(v)) o[id] = v; } }); return o;
+  }
+  function confettis(voir) {           // voir : le bouton « Voir » du créateur
+    if (!B.fete || (!voir && win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
     var c = doc.createElement("canvas"), r = f.getBoundingClientRect(), g, l = [], co = String(B.fete).split(","), deb = 0, sorte = B.fs || "", n = sorte === "ballon" ? 26 : sorte === "ruban" ? 50 : 90, dure = sorte === "ballon" ? 3600 : 2400;
     c.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483600"; c.width = win.innerWidth; c.height = win.innerHeight; doc.body.appendChild(c); g = c.getContext("2d");
     var trace = { etoile: function (p) { for (var i = 0; i < 10; i++) { var a = i * Math.PI / 5 - 1.57, q = p.w * (i % 2 ? 0.45 : 1); g[i ? "lineTo" : "moveTo"](Math.cos(a) * q, Math.sin(a) * q); } },
@@ -346,7 +352,7 @@ function mepFormulaire(f, doc, etat) {
     var occupe = function (oui) { f.__part = oui; if (bt) { bt.disabled = oui; bt.classList.toggle("mepw-part", oui); } };
     var rate = function () { occupe(false); dit(f.getAttribute("data-erreur") || "Le message n'a pas pu partir. Merci de réessayer" + (m && mode !== "service" ? ", ou d'écrire à " + m : "") + ".", true); };
     dit(f.getAttribute("data-attente") || "Envoi en cours…"); occupe(true);
-    if (win.__mepEssai) { f.__mxEnvoi = { objet: objet, a: m, fichiers: fics.map(function (x) { return x.name; }) }; win.setTimeout(function () { if (win.__mepEssai.rate) return rate(); occupe(false); fini("Merci, votre message est bien parti."); }, 900); return; }
+    if (win.__mepEssai) { f.__mxEnvoi = { objet: objet, a: m, fichiers: fics.map(function (x) { return x.name; }), visiteur: mailVisiteur(), bruts: bruts() }; win.setTimeout(function () { if (win.__mepEssai.rate) return rate(); occupe(false); fini("Merci, votre message est bien parti."); }, 900); return; }
     if (ailleurs && ailleurs.envoie) {
       win.Promise.resolve().then(function () { return ailleurs.envoie(f, outils(objet, l)); }).then(function (r) { occupe(false); fini("Merci, c'est bien enregistré.", r && r.texte); })["catch"](function (e) { if (e && e.dit) { occupe(false); dit(e.dit, true); } else rate(); });
       return;
@@ -360,7 +366,7 @@ function mepFormulaire(f, doc, etat) {
     if (direct) {
       var poids = fics.reduce(function (s, x) { return s + x.size; }, 0); if (poids > 18 * 1048576) { occupe(false); dit(mot("poids", 18), true); return; }
       win.Promise.all(fics.map(lit)).then(function (L) {
-        return win.fetch(direct, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ formulaire: "atelier", objet: objet, entier: /\{/.test(f.getAttribute("data-objet") || "") ? 1 : 0, a: m, page: win.location.href, champs: l, fichiers: L, accuse: B.ar ? X.id : "", repondre: B.rep ? texte(B.rep) : "" }) });
+        return win.fetch(direct, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ formulaire: "atelier", form: B.ar || B.fi ? X.id : undefined, nom: X.n || "", objet: objet, entier: /\{/.test(f.getAttribute("data-objet") || "") ? 1 : 0, a: m, page: win.location.href, champs: l, fichiers: L, repondre: mailVisiteur(), bruts: B.ar ? bruts() : undefined }) });
       }).then(function (r) { return r.json(); }).then(function (r) { if (!r || !r.ok) throw new Error("refus"); occupe(false); fini("Merci, votre message est bien parti."); })["catch"](rate);
       return;
     }
@@ -395,6 +401,7 @@ function mepFormulaire(f, doc, etat) {
   if (ailleurs && ailleurs.pret) { try { ailleurs.pret(f, outils()); } catch (e) {} }
   pret = true;
   f.__mxVoir = function (k) { if (pas.length) va(k, true); };      // le créateur montre l'étape du champ choisi
+  f.__mxFete = function () { confettis(1); };
   f.__mxFaute = function () { ordre.forEach(function (id) { if (champ[id].hasAttribute("data-oblig") || (C[id] || {}).t === "email") faute(id, (C[id] || {}).err || juge(id) || mot("req")); }); };
   if (!edition() && !win.__mepEssai) win.addEventListener("pageshow", function () { conditions(); etats(); });      // le navigateur a remis les réponses d'avant (retour en arrière)
 }

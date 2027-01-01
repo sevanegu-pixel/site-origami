@@ -278,7 +278,7 @@ const ReglagesSite = (() => {
       lent: ["mal", "Google met trop de temps à répondre : réessayer dans un moment."],
       muet: ["mal", "Google ne répond pas comme prévu. Dans « Déployer » › « Gérer les déploiements », vérifier que « Qui a accès » est sur « Tout le monde » (pas le choix qui demande un compte Google), et que l'adresse collée est bien l'« URL de l'application Web » (elle finit par /exec)."],
       autre: ["mal", "Cette adresse répond, mais ce n'est pas le script des formulaires : vérifier que le code copié depuis l'appli est bien celui du projet."],
-      ancien: ["mal", `Le script répond, mais c'est une version plus ancienne : ${maj}.`],
+      ancien: ["mal", `Le script répond, mais c'est une version plus ancienne, qui ne sait pas envoyer les fichiers joints ni répondre au visiteur : ${maj}.`],
       sites: ["mal", `Le script répond, mais il ne connaît pas encore ${ou} : en attendant, les messages arrivent tous dans la boîte du compte Google. Pour qu'il la connaisse, ${maj}.`],
     }[v.etat] || ["mal", "Réponse inattendue du script."];
     return `<p class="rgs-etat ${t[0]}">${t[1]}</p>`;
