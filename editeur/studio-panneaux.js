@@ -76,15 +76,15 @@ function StudioPanneaux(E, rail, volet, outils) {
   const sect = (id, nom, cles, corps, o) => `<section class="st-sect${mem.ouverts[id] ? " ouvert" : ""}${cles.some(touche) ? " mis" : ""}" data-sect="${id}" data-cles="${cles.join(" ")}"><h4><button data-plie>${nom}${ic("bas")}</button><button class="pic" data-remet="${cles.join(" ")}" data-nom="${esc(nom)}" title="Remettre comme au départ">${ic("remet")}</button></h4><div class="st-corps">${typeof corps === "function" ? (mem.ouverts[id] ? corps() : "") : corps}</div></section>`;
 
   /* ---------- les vignettes : l'image elle-même, avec chaque filtre ou chaque effet ---------- */
-  let file = [], roule = 0; const TAILLE_V = 168;
+  let file = [], roule = 0; const TAILLE_V = 168, bientot = f => { let fait = false; const g = () => { if (!fait) { fait = true; f(); } }; F.requestAnimationFrame(g); setTimeout(g, 90); return 1; };      // à la prochaine image de l'écran, ou sans l'attendre quand elle tarde
   const tuile = (id, nom, o) => `<button class="st-tuile${o && o.on ? " on" : ""}" ${o && o.attr || ""} data-${o && o.sorte || "filtre"}="${id}"${o && o.titre ? ` title="${esc(o.titre)}"` : ""}><canvas width="2" height="2"></canvas><span>${esc(nom)}</span></button>`;
   function vignettes(de) {            // de(tuile) : la recette de cette tuile
-    file = [...volet.querySelectorAll(".st-tuile")].map(t => [t, de(t)]).filter(x => x[1]); if (!roule && file.length) roule = F.requestAnimationFrame(suitV);
+    file = [...volet.querySelectorAll(".st-tuile")].map(t => [t, de(t)]).filter(x => x[1]); if (!roule && file.length) roule = bientot(suitV);
   }
   function suitV() {                  // quelques-unes par image de l'écran : le volet répond tout de suite
-    roule = 0; const i = E.img(); if (!i || m.perdu) { file = []; return; } if (E.occupe && E.occupe()) { roule = F.requestAnimationFrame(suitV); return; } const t0 = performance.now();
+    roule = 0; const i = E.img(); if (!i || m.perdu) { file = []; return; } if (E.occupe && E.occupe()) { roule = bientot(suitV); return; } const t0 = performance.now();
     while (file.length && performance.now() - t0 < 9) { const [t, r] = file.shift(), c = t.querySelector("canvas"); if (!c || !t.isConnected) continue; vignette(c, r); }
-    if (file.length) roule = F.requestAnimationFrame(suitV);
+    if (file.length) roule = bientot(suitV);
   }
   function vignette(c, r, t) {
     const i = E.img(), k = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(i.l, i.h, k), L = l > h ? Math.round(TAILLE_V * l / h * .8) : TAILLE_V; try { const s = m.rendre(i, r, { l: Math.min(L, 360), t: t || 0 }); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); } catch (e) { console.warn("vignette", e); }
