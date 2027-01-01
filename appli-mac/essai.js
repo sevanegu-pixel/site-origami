@@ -2288,6 +2288,44 @@ if (Teintes.la()) {
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
+// 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
+// le texte de côté et un passage mis en forme pendant qu'on écrit.
+{
+  choisit(null); const P300 = JSON.stringify(P), n300 = pile.length, dort300 = ms => new Promise(f => setTimeout(f, ms));
+  const vu300 = (e, q) => win.getComputedStyle(e, q), bloc300 = id => { const d = panneau.querySelector(`[data-repli="${id}"]`); if (d && !d.open) d.open = true; return d; };
+  const volet300 = async () => { rubVoulue = "texte"; peint(); await dort300(60); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    NOUVEAUX.titre(); const T = sel; ajout().data.html = "Origami gyp"; rendu(); valide(); await volet300();
+    const noms = Object.keys(LETTRES), rates = [], dessins = new Set();
+    verifie(panneau.querySelectorAll(".lt-choix button").length === noms.length + 2, "les effets de lettres ont chacun leur vignette (" + noms.length + ")");
+    for (const k of noms) {
+      panneau.querySelector(`.lt-choix [data-v="${k}"]`).click(); const s = vu300(trouve(T)), d = [s.textShadow, s.webkitTextStrokeWidth, s.webkitTextFillColor, s.webkitTextDecorationLine || s.textDecorationLine, s.textDecorationThickness].join(" ");
+      if (((P.el[T].c || {}).lt || {}).t !== k || /^none 0px rgb\([^)]*\) none/.test(d) || !panneau.querySelector(`.lt-choix .on[data-v="${k}"]`)) rates.push(k + " : " + d); dessins.add(d);
+    }
+    verifie(!rates.length && dessins.size === noms.length, "chaque effet de lettres se dessine, et aucun ne ressemble à un autre (" + (rates.slice(0, 3).join(" ; ") || dessins.size + " dessins") + ")");
+    if (P.el[T].c.lt.t !== "flou") panneau.querySelector('.lt-choix [data-v="flou"]').click(); passeSurvol(true); await volet300(); panneau.querySelector('.lt-choix [data-v="non"]').click();
+    const css300 = compile(P.el, P.aj, P.ord, P.sec, P.cop).css, i300 = css300.indexOf(`html:not(.mep-edit) ${T}:hover{`);
+    verifie(i300 >= 0 && /text-shadow:none/.test(css300.slice(i300, css300.indexOf("}", i300))) && P.el[T].c.lt.t === "flou", "flou d'ordinaire, net sous la souris"); passeSurvol(false);
+    choisit(null); NOUVEAUX.texte(); const L = sel; geoDe(L, true).w = 300;
+    ajout().data.html = "Le chapiteau se lève, page après page, et la fanfare répète encore sous les lampions de la grande place du village."; rendu(); valide(); await volet300();
+    const corps = () => trouve(L).firstElementChild, h300 = trouve(L).offsetHeight; bloc300("lettrine"); pose("c.lett.n", 3); await dort300(60);
+    const r300 = doc.createRange(), n = doc.createTreeWalker(corps(), 4).nextNode(); r300.setStart(n, 1); r300.setEnd(n, 2);
+    const x300 = r300.getBoundingClientRect().left - corps().getBoundingClientRect().left, il = vu300(corps(), "::first-letter"); bilan.lettrine = (il.webkitInitialLetter || il.initialLetter || "?") + ", la suite commence à " + Math.round(x300) + " px";
+    verifie(x300 > 20, "la lettrine prend trois lignes, le texte la contourne (" + bilan.lettrine + ")"); pose("c.lett.n", ""); await dort300(60);
+    bloc300("lignes"); pose("c.lmax", 2); await dort300(60); const h2 = trouve(L).offsetHeight; verifie(h2 < h300 * 0.75, "deux lignes montrées, pas plus (" + h300 + " puis " + h2 + " px)"); pose("c.lmax", "");
+    const sens = {}; for (const k of Object.keys(SENS_TEXTE)) { pose("c.sensx", k); await dort300(80); const e = trouve(L), q = doc.createRange(); q.selectNodeContents(corps()); sens[k] = [vu300(e).writingMode, e.offsetWidth, e.offsetHeight, Math.round(q.getBoundingClientRect().width)]; bloc300("lignes"); }
+    const gtk300 = /Linux/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);      // le moteur de Safari pour Linux (essais d'avant l'envoi) serre les lettres droites les unes sur les autres
+    bilan.sens = Object.keys(sens).map(k => k + " " + sens[k].join("/")).join(", ");
+    verifie(sens.bas[0] === "vertical-rl" && sens.bas[2] === 300 && /^(sideways-lr|vertical-lr)$/.test(sens.haut[0]) && (sens.droit[1] > sens.bas[1] || gtk300), "un texte de côté : sa largeur devient sa hauteur, et lettre sous lettre il prend plus de colonnes (" + bilan.sens + ")");
+    pose("c.sensx", ""); await dort300(80); verifie(vu300(trouve(L)).writingMode === "horizontal-tb" && trouve(L).offsetWidth === 300, "de nouveau à l'horizontale, à sa largeur");
+    texte(trouve(L)); await dort300(150); const m = doc.createTreeWalker(enTexte, 4).nextNode(), s300 = win.getSelection(), q300 = doc.createRange(); q300.setStart(m, 3); q300.setEnd(m, 12); enTexte.focus(); s300.removeAllRanges(); s300.addRange(q300); doc.dispatchEvent(new win.Event("selectionchange"));
+    const t300 = panneau.querySelector('[data-pa="taille"]'); t300.dispatchEvent(new Event("mousedown")); t300.value = 150; t300.dispatchEvent(new Event("change"));
+    const mot = [...enTexte.querySelectorAll("[style]")].find(x => /chapiteau/.test(x.textContent)), k300 = mot ? parseFloat(vu300(mot).fontSize) / parseFloat(vu300(enTexte).fontSize) : 0;
+    verifie(Math.abs(k300 - 1.5) < 0.02, "un passage à une fois et demie la taille du texte (" + k300.toFixed(2) + ", " + enTexte.innerHTML.slice(0, 90) + ")"); finTexte(); await dort300(100);
+  } finally { if (enTexte) finTexte(); passeSurvol(false); choisit(null); while (pile.length > n300) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P300, "lettres et lignes : tout annulé, la page est comme avant");
+}
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
