@@ -188,7 +188,7 @@ const MiniLettres = (() => {           // les petits textes des cases : ils joue
   const st = document.createElement("style"); st.id = "css-anime-textes";
   st.textContent = ".lt-mini{display:flex;align-items:center;justify-content:center;width:82px;height:38px;overflow:hidden}.lt-mini>b{font:700 19px/1.1 'Bodoni Moda',Georgia,serif;color:var(--txt,#fff);width:68px;text-align:center}";
   document.head.appendChild(st);
-  if (typeof Polices !== "undefined") Polices.charge().then(() => Polices.dans(document, "Bodoni Moda")).catch(() => {});
+  if (typeof Polices !== "undefined") voletAjouter.addEventListener("pointerover", () => Polices.charge().then(() => Polices.dans(document, "Bodoni Moda")).catch(() => {}), { once: true });      // la police des cases, quand la souris entre dans « Ajouter »
   const mod = (id, nom, mot, l, c, mots) => ({ id, nom, mots: "texte anime lettre animation " + (mots || ""), mini: l ? MiniLettres.html(id, mot, l) : `<span class="lt-mini"><b style="opacity:.4">Abc</b></span>`, fait: () => modeleLettres(nom, mot, l, c) });
   ajouteModeles("Textes animés", RECETTES_LETTRES.map(x => mod("lt-" + x[0], x[1], x[2], x[3], x[4], x[5])).concat([mod("lt-aucun", "Sans effet de lettres", "", null, null, "retirer enlever")]));
   const MOTS = { e: ["Arrive", "Bonsoir", "Salut", "Entrée", "Magie", "Voilà"], b: ["Encore", "Toujours", "Danse", "Cirque", "Ronde"], s: ["Touche", "Viens", "Souris", "Coucou"], d: ["Descends", "Suite", "Plus bas"] };
