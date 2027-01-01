@@ -846,7 +846,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.font) r += `font-family:${c.font}` + I;
   if (c.gras) r += `font-weight:${c.gras}` + I;
   if (c.ital) r += `font-style:${c.ital}` + I;
-  if (c.deco) r += `text-decoration:${c.deco}` + I;
+  r += declTrait(c);                     // le trait, son dessin, un surligneur (plus-lettres.js)
   if (c.maj) r += `text-transform:${c.maj}` + I;
   if (c.align) r += `text-align:${c.align}` + I;
   if (c.ls != null) r += `letter-spacing:${c.ls}px` + I;
@@ -855,10 +855,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.blanc) r += `white-space:${c.blanc}` + I;
   if (c.cols) r += `column-count:${c.cols}` + I;
   if (c.colg != null && (c.cols || c.colst || c.colsm)) r += `column-gap:${c.colg}px` + I;
-  if (c.ombt && (c.ombt.x || c.ombt.y || c.ombt.f)) r += `text-shadow:${ombre(c.ombt, true)}` + I;
-  else if (sansRien(c.ombt, "xyf")) r += "text-shadow:none" + I;
-  if (c.contour && c.contour.e) r += `-webkit-text-stroke:${c.contour.e}px ${c.contour.c || "currentColor"}!important;paint-order:stroke fill` + I;
-  else if (c.contour && c.contour.e === 0) r += "-webkit-text-stroke:0" + I;
+  r += declLettres(c) + declEcriture(c);      // l'ombre, le contour et l'effet des lettres ; petites capitales, césure, sens d'écriture… (plus-lettres.js)
   if (c.op != null && (c.op !== 1 || c.opf)) r += `opacity:${c.op}` + I;      // opf : une opacité de 1 qui doit quand même s'écrire (l'élément en a une plus faible d'origine)
   if (c.bordv === "h" || c.bordv === "b") r += (c.bordv === "h" ? "top:0!important;bottom:auto" : "top:auto!important;bottom:0") + I;      // une pièce d'un séparateur du site passée sur l'autre bord de sa section (son retournement : g.mh, g.mv)
   if (c.rond) r += "border-radius:50%" + I;
@@ -891,7 +888,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    plus dx, dy, rot, sc (declSurvolGeo), duree, courbe et retard (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt)$/;
 /* L'écriture de l'état dans la page : un sélecteur où « s » est celui de l'objet. Dans l'éditeur, l'état ne se voit que pendant
    qu'on le règle (la classe sur <html>). */
 const ETAT_CSS = {
@@ -933,12 +930,14 @@ function declSurvol(v, c) {
   if (v.bdc && !(n.bd && n.bd.c)) n.bd = Object.assign({}, n.bd, { c: v.bdc });
   if (v.lum != null && !(n.fil && n.fil.lum != null)) n.fil = Object.assign({}, n.fil, { lum: v.lum });
   for (const k in n) {
-    if (SV_GROUPES.test(k) && c[k] && typeof c[k] === "object" && typeof n[k] === "object") { m[k] = Object.assign({}, c[k], n[k]); if (k === "omb" && n.omb.forme == null) delete m.omb.forme; }      // l'ombre au survol reste une ombre de boîte, sauf choix contraire
+    if (k === "lt" && n.lt.t && n.lt.t !== (c.lt || {}).t) m.lt = n.lt;      // un autre effet de lettres : il ne prend rien de celui de tous les jours
+    else if (SV_GROUPES.test(k) && c[k] && typeof c[k] === "object" && typeof n[k] === "object") { m[k] = Object.assign({}, c[k], n[k]); if (k === "omb" && n.omb.forme == null) delete m.omb.forme; }      // l'ombre au survol reste une ombre de boîte, sauf choix contraire
     else if (k === "rayons" && Array.isArray(n[k])) m[k] = [0, 1, 2, 3].map(i => n[k][i] != null ? n[k][i] : c.rayons && c.rayons[i] != null ? c.rayons[i] : c.rayon != null ? c.rayon : null);
     else m[k] = n[k];
   }
   const passe = passageFond(c);      // une couleur au survol sur un dégradé ou une image : elle s'y fond peu à peu (passageFond)
   if (passe) { delete m.bg; r0 = passe === "deg" ? arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I : `${varFond("v")}:${v.bg}` + I; }
+  lettresSurvol(m, c);              // l'ombre, le contour et l'effet des lettres vont ensemble (plus-lettres.js)
   if (n.op != null) m.opf = 1;      // une opacité de 1 au survol s'écrit aussi : l'objet peut être plus pâle d'ordinaire
   const fil = m.fil; delete m.fil;
   let r = r0 + declCommun(m);
@@ -1333,6 +1332,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
+    commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
