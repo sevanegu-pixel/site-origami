@@ -293,7 +293,7 @@ const synchro = (() => {
   });
   window.atelierNouveau = async v => {      // l'appli a fait venir du nouveau : l'éditeur lui-même, ou les pages fabriquées
     if (v.pages) { const n = await lisJson("editeur/site.json", null); if (n && n.versions) { ["versions", "css", "public"].forEach(k => { site[k] = n[k]; }); if (!site.versions.some(x => x.nom === version)) version = site.public; if (!jadis) listes(); } }
-    if (v.logiciel && window.ATELIER_MAC && v.commit !== nouveau) { nouveau = v.commit; dit("Une nouvelle version de l'appli est prête : ⌘R pour la prendre", 12000); annonceNouveau(); }
+    if (v.logiciel && window.ATELIER_MAC && v.commit !== nouveau) { nouveau = v.commit; dit("Une nouvelle version est prête : ⌘R pour la prendre", 12000); annonceNouveau(); }
     passe();
   };
   let nouveau = "", cachee = "";

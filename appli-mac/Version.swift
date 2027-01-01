@@ -1,6 +1,6 @@
 // Origami Atelier : une nouvelle version de l'appli elle-même. L'éditeur se met à jour tout seul (Copie.swift), l'appli non : son dossier est remplacé
 // sur le disque. Si elle est ouverte à ce moment-là, elle reste l'ancienne jusqu'à ce qu'on la quitte, et macOS n'en dit rien. Elle regarde donc
-// elle-même si on l'a remplacée ; l'éditeur l'annonce (atelierNouvelleAppli, dans mac.js), et « Rouvrir l'appli » la quitte puis la rouvre.
+// elle-même si on l'a remplacée ; l'éditeur l'annonce (atelierNouvelleAppli, dans synchro.js), et « Rouvrir l'appli » la quitte puis la rouvre.
 
 import Cocoa
 
