@@ -24,7 +24,8 @@ function regleSite(fn) {              // change les réglages du site ; rend fau
   fn(s);
   if (s.anciennes && l(s.anciennes) === l(anciennesFabrique())) delete s.anciennes;      // une liste vide reste notée si le gabarit en avait : on les a toutes retirées
   for (const c in s) if (c !== "anciennes" && !plein(s[c])) delete s[c];
-  if (Object.keys(s).length) store.pages[CLE_SITE] = { page: { site: s } }; else delete store.pages[CLE_SITE];
+  const e = store.pages[CLE_SITE] || {}, p = Object.assign({}, e.page, { site: s }); if (!Object.keys(s).length) delete p.site;
+  if (Object.keys(p).length) store.pages[CLE_SITE] = Object.assign({}, e, { page: p }); else delete store.pages[CLE_SITE];      // à côté de « site » : les mails du site (mails-modeles.js)
   marque(CLE_SITE);
   return true;
 }
@@ -642,11 +643,13 @@ const ReglagesSite = (() => {
     if (R === r) repeint();
   }
   const titreSansLeSien = async (f, v) => { await lisGabarit(f, v); return titreEnLigne(f, v, true); };      // pour la fiche d'une page (pages.js)
-  return { fenetre, repeint, iconeAJour, titreSansLeSien };
+  const identite = async () => { await lisGabarit("index.html"); return { nom: nomMontre() || nomIci(), desc: descMontree(), image: imageMontree(), adresse: adresseMontree(), mail: mailSite() }; };      // pour les mails (mails-modeles.js)
+  return { fenetre, repeint, iconeAJour, titreSansLeSien, identite, pages: pagesSite, sites: sitesConnus };
 })();
 function fenetreSite(rubrique) { return ReglagesSite.fenetre(rubrique); }
 const peintSite = () => ReglagesSite.repeint();
 async function avantSortie() {        // ce qui doit être dans les fichiers du site avant qu'il s'enregistre, se montre dans le navigateur ou s'exporte
   await ReglagesSite.iconeAJour().catch(e => { console.warn(e); dit("L'icône du site n'a pas pu être faite : " + e.message, 9000); });
   await Polices.rapatrie();
+  await MailsModeles.avantSortie().catch(e => { console.warn(e); dit("Les mails du site n'ont pas pu être préparés : " + e.message, 9000); });
 }
