@@ -296,14 +296,31 @@ const synchro = (() => {
     if (v.logiciel && window.ATELIER_MAC && v.commit !== nouveau) { nouveau = v.commit; dit("Une nouvelle version de l'appli est prête : ⌘R pour la prendre", 12000); annonceNouveau(); }
     passe();
   };
-  let nouveau = "";
+  let nouveau = "", cachee = "";
   /* L'annonce reste là jusqu'à ⌘R (qui recharge l'éditeur, donc l'efface) : un mot de 12 secondes passait inaperçu, et l'on restait sur
      l'ancienne version sans le savoir (Sévane, 26.12, la flèche d'effet introuvable). */
-  function annonceNouveau() {
-    if (document.getElementById("nouvelle-version")) return;
-    const b = document.createElement("div"); b.id = "nouvelle-version"; b.setAttribute("role", "status");
-    b.innerHTML = `<b>Nouvelle version prête</b><span>⌘R pour la prendre</span><button type="button" title="Cacher cette annonce" aria-label="Cacher cette annonce">×</button>`;
-    b.querySelector("button").onclick = () => b.remove(); document.body.appendChild(b);
+  const annonceNouveau = () => annonce("", "<b>Nouvelle version prête</b><span>⌘R pour la prendre</span>");
+  /* L'appli elle-même ne change pas avec ⌘R : remplacée sur le disque pendant qu'elle est ouverte, elle reste l'ancienne jusqu'à ce qu'on la quitte
+     (le 1.1.2027, « Nouveau site… » sans ses modèles pendant des heures). Elle s'en aperçoit et le redit toutes les demi-minutes (Version.swift). */
+  window.atelierNouvelleAppli = v => {
+    if (v === cachee) return;
+    const b = annonce(v, `<b>Nouvelle version de l'appli (${esc(v)})</b><button type="button" class="va" title="L'appli se ferme et se rouvre toute seule, sur le même site. Ce qui n'est pas enregistré est gardé.">Rouvrir l'appli</button>`, () => { cachee = v; });
+    if (!b) return;
+    const va = b.querySelector(".va"), dit_ = va.textContent;
+    va.onclick = () => {
+      va.disabled = true; va.textContent = "Elle se rouvre…";
+      atelierDemande("appli.rouvre").catch(() => { va.disabled = false; va.textContent = dit_; dit("L'appli n'a pas pu se rouvrir toute seule : la quitter avec ⌘Q, puis la rouvrir", 12000); });
+    };
+  };
+  function annonce(appli, html, cache) {      // une seule à la fois : celle de l'appli (sa version) passe devant, car l'appli rouverte prend aussi l'éditeur neuf
+    const la = document.getElementById("nouvelle-version");
+    if (la && (!appli || la.dataset.appli === appli)) return null;
+    if (la) la.remove();
+    const b = document.createElement("div"); b.id = "nouvelle-version"; b.dataset.appli = appli; b.setAttribute("role", "status");
+    b.innerHTML = html + `<button type="button" class="x" title="Cacher cette annonce" aria-label="Cacher cette annonce">×</button>`;
+    b.querySelector(".x").onclick = () => { b.remove(); if (cache) cache(); };
+    document.body.appendChild(b);
+    return b;
   }
 
   return { prepare, enregistre, passe, listeFichiers, poids, rangement, pose, histoire: listeHistoire, version, mot, compte, reunit, reunitRangement,
