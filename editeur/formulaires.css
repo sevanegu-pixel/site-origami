@@ -1,0 +1,203 @@
+/* Origami Atelier : la fenêtre « Créateur de formulaires » (formulaires-studio.js). Elle prend l'habit de la fenêtre « Symboles » (symboles.css, .sy) ; ici, ce qui lui est propre. */
+.sy.fs{grid-template:"haut haut haut" auto "gauche scene fiche" minmax(0,1fr) "pied pied pied" auto / 216px minmax(0,1fr) 336px;outline:0}
+.sy.fs :is(select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])){font:inherit;font-size:12.5px;color:var(--txt);background:var(--fond);border:1px solid var(--trait);border-radius:7px;padding:5px 7px;min-width:0;outline:0;-webkit-appearance:none;appearance:none;user-select:text;-webkit-user-select:text}
+.sy.fs :is(select,textarea,input):focus{border-color:var(--lav)!important}
+.sy.fs select{padding-right:20px;background:var(--fond) linear-gradient(45deg,transparent 50%,var(--doux) 50%) calc(100% - 11px) 50%/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--doux) 50%) calc(100% - 6px) 50%/5px 5px no-repeat var(--fond);text-overflow:ellipsis}
+.sy.fs textarea{display:block;width:100%;resize:vertical;line-height:1.4}
+.sy.fs input[type=number]{width:54px;flex:none;-moz-appearance:textfield}
+.sy.fs input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.sy.fs input[type=range]{flex:1 1 60px;min-width:40px;height:18px;margin:0;accent-color:var(--lav)}
+.sy.fs input[type=range].vide{opacity:.45}
+.sy.fs :is(input[type=checkbox],input[type=radio]){accent-color:var(--lav);flex:none;margin:0}
+.sy.fs button.on{background:#34295f;border-color:var(--lav)}
+.sy.fs button:disabled{opacity:.4;cursor:default;border-color:var(--trait)}
+.fs svg{display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fs svg .p{fill:currentColor;stroke:none}
+.fs [hidden]{display:none!important}
+
+/* en haut : le nom, annuler, les écrans, l'état à voir, essayer */
+.fs-haut{grid-area:haut;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 10px;background:#0f0d16;border-bottom:1px solid var(--trait)}
+.sy.fs .fs-haut .fs-nom{flex:1 1 130px;max-width:260px;font-size:14px;font-weight:600;border-color:transparent;background:none}
+.sy.fs .fs-haut .fs-nom:hover{border-color:var(--trait)}
+.sy.fs .fs-haut button{padding:5px 10px}
+.fs-haut label{display:flex;align-items:center;gap:6px;color:var(--doux);font-size:12px}
+.fs-haut .fs-d{margin-left:auto;display:flex;gap:6px}
+.sy.fs .fs-haut .sy-segs svg{width:17px;height:17px}
+
+/* à gauche : les champs, la réserve */
+.fs-gauche{grid-area:gauche;display:flex;flex-direction:column;min-height:0;background:#0f0d16;border-right:1px solid var(--trait)}
+.fs-gauche .sy-segs{margin:8px 8px 4px}
+.fs-gauche .sy-segs button{flex:1;padding:5px 4px;font-size:12px}
+.fs-liste,.fs-reserve{flex:1;min-height:0;overflow:auto;margin:0;padding:4px 6px 30px;list-style:none}
+.fs-l{position:relative;display:flex;align-items:center;gap:8px;min-height:30px;padding:3px 7px;border-radius:7px;font-size:12.5px;cursor:default}
+.fs-l:hover{background:#1b1826}
+.fs-l.on{background:#34295f}
+.fs-l>svg{flex:none;width:17px;height:17px;color:var(--lav)}
+.fs-l>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-l>i{flex:none;font-style:normal;font-size:11px;color:var(--doux)}
+.fs-l>i.ob{color:#ff9d6c;font-size:14px;line-height:1}
+.fs-l.etape{margin-top:9px;font-weight:600;border-top:1px solid var(--trait);border-radius:0 0 7px 7px}
+.fs-l.etape:first-child{margin-top:0;border-top:0}
+.fs-l.bout{margin-top:9px;color:var(--doux)}
+.fs-l.tenu{opacity:.35}
+.fs-l.avant::before,.fs-l.apres::after{content:"";position:absolute;left:4px;right:4px;height:2px;background:#ff4fd8;border-radius:2px}
+.fs-l.avant::before{top:-1px}
+.fs-l.apres::after{bottom:-1px}
+.sy.fs .fs-l button{display:none;flex:none;width:22px;height:22px;padding:3px;border-color:transparent;background:none}
+.sy.fs .fs-l:hover button{display:block}
+.fs-l:hover>i{display:none}
+.fs-reserve h5{margin:12px 4px 6px;font-size:11px;font-weight:600;color:var(--doux)}
+.fs-reserve h5:first-child{margin-top:4px}
+.fs-reserve div{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sy.fs .fs-p{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:6px 3px;background:#1a1725;border-color:transparent;font-size:11px;line-height:1.2;text-align:center;touch-action:none}
+.sy.fs .fs-p:hover{border-color:var(--lav);background:#211c31}
+.fs-p svg{width:20px;height:20px;color:var(--lav)}
+
+/* au milieu : l'aperçu */
+.fs-scene{grid-area:scene;position:relative;min-width:0;overflow:auto;background:#131019;background-image:radial-gradient(#ffffff0d 1px,transparent 1px);background-size:18px 18px}
+.fs-toile{position:relative;margin:26px auto 60px;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px #ffffff1f,0 16px 46px #0007}
+.fs-toile.tel{border-radius:26px;box-shadow:0 0 0 7px #221f31,0 0 0 8px #ffffff26,0 16px 46px #0007}
+.fs-toile iframe{position:absolute;left:0;top:0;display:block;max-width:none;border:0;transform-origin:0 0;pointer-events:none}
+.fs.essai .fs-toile iframe{pointer-events:auto}
+.fs-calque{position:absolute;inset:0;touch-action:none;cursor:default}
+.fs.essai .fs-calque{display:none}
+.fs-cadre{position:absolute;border:1.5px solid var(--lav);border-radius:5px;pointer-events:none}
+.fs-cadre.vise{border:1px dashed #c9bcff}
+.fs-cadre.cache{border-style:dashed}
+.fs-etq{position:absolute;left:-1.5px;bottom:100%;margin-bottom:3px;padding:1px 6px;border-radius:5px;background:#34295f;color:#fff;font-size:11px;line-height:1.5;white-space:nowrap;pointer-events:none}
+.fs-trait{position:absolute;background:#ff4fd8;border-radius:3px;pointer-events:none;box-shadow:0 0 0 2px #ff4fd833}
+.fs-cadre .fs-bord{position:absolute;right:-5px;top:50%;width:9px;height:26px;margin-top:-13px;border-radius:5px;background:#fff;border:1.5px solid var(--lav);cursor:ew-resize;pointer-events:auto;touch-action:none}
+.fs-outils{position:absolute;display:flex;gap:1px;padding:2px;border-radius:8px;background:#1d1930;border:1px solid var(--trait);box-shadow:0 4px 14px #0008;z-index:2}
+.sy.fs .fs-outils button{width:26px;height:24px;padding:4px 5px;border-color:transparent;background:none;border-radius:6px}
+.sy.fs .fs-outils button:hover{background:#34295f}
+.sy.fs .fs-outils button.on{color:#ff9d6c;background:none;border-color:transparent}
+.fs-outils svg{width:100%;height:100%}
+.sy.fs .fs-plus{position:absolute;width:24px;height:24px;margin:-2px 0 0 -12px;padding:0;border-radius:50%;background:var(--lav);border-color:var(--lav);color:#0b0a10;font-size:17px;line-height:1;z-index:2}
+.sy.fs .fs-ecrit{position:absolute;z-index:6;margin:0;padding:2px 5px;min-width:90px;background:#0b0a10!important;color:#fff!important;border:1.5px solid var(--lav)!important;border-radius:5px;line-height:1.3;resize:none;overflow:hidden;box-shadow:0 6px 20px #000a}
+.fs-suit{position:fixed;z-index:2147483001;padding:5px 10px;border-radius:8px;background:#34295f;border:1px solid var(--lav,#9781ff);color:#fff;font:12.5px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;pointer-events:none;white-space:nowrap}
+.fs-non{display:grid;place-items:center;align-content:center;gap:12px;height:100%;padding:30px;text-align:center;color:var(--doux)}
+.fs-mail{max-width:520px;margin:0 auto 30px;padding:14px 16px;border-radius:10px;background:#f6f4fb;color:#1a1725;font-size:13px;user-select:text;-webkit-user-select:text}
+.fs-mail h4{margin:0 0 2px!important;color:#1a1725}
+.fs-mail p{margin:0 0 8px;color:#5c5675;font-size:12px}
+.fs-mail dl{display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:4px 14px;margin:0}
+.fs-mail dt{color:#6a6484}
+.fs-mail dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+
+/* à droite : champ, allure, comportement */
+.fs-fiche{grid-area:fiche;display:flex;flex-direction:column;min-width:0;min-height:0;background:#0f0d16;border-left:1px solid var(--trait)}
+.fs-ong{display:flex;border-bottom:1px solid var(--trait)}
+.sy.fs .fs-ong button{flex:1;padding:9px 4px 8px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--doux)}
+.sy.fs .fs-ong button.on{color:var(--txt);border-bottom-color:var(--lav);background:none;font-weight:600}
+.fs-corps{flex:1;min-height:0;overflow:hidden auto;padding:12px 12px 60px}
+.fs-corps p{color:var(--doux);font-size:12px;line-height:1.4}
+.fs-tete{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.fs-tete>svg{flex:none;width:22px;height:22px;color:var(--lav)}
+.fs-tete select{flex:1;font-weight:600}
+.fs-tete b{flex:1}
+.fs-r{display:grid;grid-template-columns:102px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:7px;font-size:12px}
+.fs-r>span{color:var(--doux);line-height:1.25}
+.fs-r>div{display:flex;align-items:center;gap:6px;min-width:0}
+.fs-r>div>:is(select,input:not([type])),.fs-r>div>input:is([type=text],[type=email],[type=date],[type=datetime-local],[type=url]){flex:1;width:100%}
+.fs-r small{flex:none;color:var(--doux);font-size:11px}
+.fs-h{display:block;margin-bottom:9px;font-size:12px;color:var(--doux)}
+.fs-h>span{display:block;margin-bottom:3px}
+.fs-h input:not([type=checkbox]){width:100%}
+.fs-c{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;font-size:12.5px;line-height:1.35;cursor:pointer}
+.fs-c input{margin-top:2px!important}
+.fs-c small{display:block;color:var(--doux);font-size:11.5px}
+.fs-corps .sy-segs{flex:1;flex-wrap:nowrap;min-width:0}
+.sy.fs .fs-corps .sy-segs button{flex:1 1 auto;min-width:0;padding:4px 5px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.fs-corps .sy-segs svg{width:16px;height:16px;margin:auto}
+.fs-g{border-top:1px solid var(--trait)}
+.sy.fs .fs-g>button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 2px;border:0;border-radius:0;background:none;text-align:left;font-weight:600}
+.sy.fs .fs-g>button::before{content:"";flex:none;width:6px;height:6px;margin:0 3px 0 2px;border:solid var(--doux);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
+.sy.fs .fs-g.ouvert>button::before{transform:rotate(45deg) translate(-1px,-1px)}
+.fs-g>button small{margin-left:auto;font-weight:400;color:var(--doux);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs-g>div{padding:2px 0 12px}
+.fs-s{margin:12px 0 7px;font-size:12px;font-weight:600}
+.fs-s:first-child{margin-top:0}
+.fs-acts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.sy.fs .fs-acts button{padding:4px 9px;font-size:12px}
+.sy.fs .fs-lien{padding:0;border:0;background:none;color:var(--lav);text-decoration:underline;text-underline-offset:2px}
+.fs-mal{color:#ffb199!important}
+
+/* une couleur */
+.sy.fs .fs-coul{display:flex;align-items:center;gap:7px;width:100%;padding:3px 7px 3px 4px;font-size:12px;color:var(--doux);text-align:left}
+.fs-coul i{flex:none;width:30px;height:20px;border-radius:5px;border:1px solid #ffffff38;background:repeating-conic-gradient(#555 0 25%,#999 0 50%) 0 0/10px 10px;overflow:hidden}
+.fs-coul i b{display:block;width:100%;height:100%}
+.fs-coul.sans i{background:linear-gradient(to top right,transparent 46%,#ff6b6b 46% 54%,transparent 54%) var(--fond)}
+.fs-pal{position:absolute;z-index:20;width:232px;padding:10px;border-radius:11px;background:#1d1930;border:1px solid #4a4370;box-shadow:0 12px 40px #000b}
+.fs-pal p{margin:0 0 5px!important;font-size:11px;color:var(--doux)}
+.fs-pal>div{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.sy.fs .fs-pal .pt{width:25px;height:25px;padding:0;border-radius:6px;border:1px solid #ffffff40}
+.sy.fs .fs-pal .pt.on{outline:2px solid #fff;outline-offset:1px}
+.fs-pal .lg{flex-wrap:nowrap;align-items:center}
+.sy.fs .fs-pal input[type=color]{flex:none;width:34px;height:27px;padding:0;border:1px solid var(--trait);border-radius:6px;background:none}
+.sy.fs .fs-pal .lg input:not([type]){flex:1;width:70px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+
+/* des cases à choisir : formes, signes, icônes */
+.fs-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px;margin-bottom:9px}
+.sy.fs .fs-grille button{display:grid;grid-template-rows:30px auto;gap:5px;min-width:0;padding:8px 6px 5px;border-color:transparent;background:#1a1725;font-size:10.5px;line-height:1.2;color:var(--doux);text-align:center}
+.sy.fs .fs-grille button:hover{border-color:var(--lav)}
+.sy.fs .fs-grille button.on{background:#34295f;border-color:var(--lav);color:var(--txt)}
+.fs-grille button>span{overflow:hidden;text-overflow:ellipsis}
+.fs-grille .fs-f{--xf:#9781ff3d;--xb:#d8ceff;--xe:1.5px;--xr:4px;--xpy:3px;position:relative;isolation:isolate;display:block;align-self:center;width:88%;height:23px;margin:auto;box-sizing:border-box;background-color:var(--xf);border:var(--xe) solid var(--xb);border-radius:var(--xr)}
+.fs-grille .fs-f.petit{width:22px;height:22px}
+.fs-grille .mepw-fo{position:absolute;inset:0;z-index:-1;display:block}
+.fs-grille .auto{align-self:center;font-size:11px;color:var(--lav)}
+.fs-signes{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:4px;margin-bottom:9px}
+.sy.fs .fs-signes button{display:grid;place-items:center;height:32px;padding:5px;border-color:transparent;background:#1a1725}
+.sy.fs .fs-signes button:hover{border-color:var(--lav)}
+.sy.fs .fs-signes button.on{background:#34295f;border-color:var(--lav)}
+.fs-signes svg{width:20px;height:20px}
+.fs-larg{display:flex;flex:1;gap:3px}
+.sy.fs .fs-larg button{flex:1;padding:4px 2px;font-size:11.5px}
+
+/* les réponses proposées, les conditions, le calcul */
+.fs-o{display:flex;align-items:center;gap:5px;margin-bottom:5px}
+.fs-o .poi{flex:none;width:12px;color:var(--doux);cursor:grab;touch-action:none;font-size:11px;line-height:1;text-align:center}
+.sy.fs .fs-o input[type=text]{flex:1;width:30px}
+.sy.fs .fs-o button{flex:none;width:26px;height:27px;padding:4px;border-color:transparent;background:none;color:var(--doux)}
+.sy.fs .fs-o button:hover{color:var(--txt);border-color:var(--trait)}
+.fs-o button svg{width:100%;height:100%}
+.sy.fs .fs-o .vign{width:34px;padding:0;overflow:hidden;background:#1a1725 center/cover no-repeat;border-color:var(--trait)}
+.fs-o.avant{box-shadow:0 -2px 0 #ff4fd8}
+.fs-o.apres{box-shadow:0 2px 0 #ff4fd8}
+.sy.fs .fs-oa{margin:-1px 0 6px 20px;width:calc(100% - 50px)!important}
+.fs-cr{display:grid;grid-template-columns:minmax(0,1fr) 26px;gap:5px;margin-bottom:8px;padding:7px;border-radius:8px;background:#1a1725}
+.fs-cr>:is(select,input){width:100%}
+.fs-cr .duo{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:5px}
+.sy.fs .fs-cr button{width:26px;height:27px;padding:5px;border-color:transparent;background:none}
+.fs-phrase{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:8px;font-size:12px;color:var(--doux)}
+.fs-mots{display:flex;flex-wrap:wrap;gap:4px;margin:-4px 0 9px}
+.sy.fs .fs-mots button{padding:2px 7px;border-radius:99px;font-size:11px;color:var(--doux)}
+.sy.fs .fs-mots button:hover{color:var(--txt)}
+.fs-vers{display:grid;gap:5px;margin-bottom:9px}
+.sy.fs .fs-vers button{display:grid;grid-template-columns:26px 1fr;gap:9px;align-items:center;padding:8px 9px;text-align:left;font-size:12.5px;line-height:1.3}
+.fs-vers svg{width:22px;height:22px;color:var(--lav)}
+.fs-vers small{display:block;color:var(--doux);font-size:11.5px}
+
+/* les modèles de départ et les styles */
+.fs-styles{margin:0 -12px 10px;border-bottom:1px solid var(--trait);background:#0b0a10}
+.fs-tiroir{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;background:#0b0a10}
+.fs-tiroir>header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--trait)}
+.fs-tiroir>header h4{margin:0;font-size:15px}
+.fs-tiroir>header p{margin:0;color:var(--doux);font-size:12px}
+.fs-tiroir>header button{margin-left:auto}
+.fs-tiroir>header label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--doux)}
+.fs-tiroir>div{flex:1;min-height:0;overflow:auto}
+
+.fs-pied{display:flex;align-items:center;gap:14px;min-height:31px}
+.fs-pied .mot{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-pied .vif{color:var(--txt)}
+.fs-pied label{display:flex;align-items:center;gap:6px}
+.sy.fs .fs-pied select{padding:2px 20px 2px 6px;font-size:12px}
+.sy.fs .fs-pied button{text-decoration:none}
+
+/* fenêtre étroite */
+.sy.fs.etroit{grid-template:"haut haut" auto "gauche fiche" minmax(0,.8fr) "scene scene" minmax(0,1fr) "pied pied" auto / 190px minmax(0,1fr)}
+.sy.fs.etroit .fs-scene{border-top:1px solid var(--trait)}
+
+/* dans le volet de droite de l'appli */
+.fs-ouvre{display:grid;gap:7px;margin-bottom:8px}
+#ajouter .cat [data-n="formStudio"]{grid-column:1/-1;border-color:var(--lav)}

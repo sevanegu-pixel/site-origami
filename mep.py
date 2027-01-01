@@ -1097,6 +1097,9 @@ def pose(html, version, page, pages=None, commune=""):
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
+        if any('class="mepw mepw-form mepw-fx"' in a.get("html", "") for a in data["ajouts"]):
+            # Un formulaire du créateur de formulaires : ses conditions, ses étapes, ses vérifications. vivant.js l'appelle.
+            js = open(os.path.join(HERE, "editeur", "formulaires-vit.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))
