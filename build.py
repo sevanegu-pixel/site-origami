@@ -33,9 +33,9 @@ VERSIONS = [
     ("vierge", "Site vierge · à composer dans l'appli"),
 ]
 PUBLIC = "wix"  # la version qui sert de vrai site
-# Le vrai site est caché de Google tant qu'il n'est pas sur compagnieorigami.com (l'adresse à référencer).
-# Passer à True puis publier dès que compagnieorigami.com est branché.
-REFERENCE = False
+# False : le vrai site est caché de Google (pas de plan du site, « noindex » sur chaque page).
+# Passé à True le 1er janvier 2027, quand compagnieorigami.com a été branché.
+REFERENCE = True
 ADRESSE_PROVISOIRE = "https://cie-origami.com"  # sert aux images de partage tant que REFERENCE = False
 
 HERE = os.path.dirname(os.path.abspath(__file__))
