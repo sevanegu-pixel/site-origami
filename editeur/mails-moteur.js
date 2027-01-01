@@ -229,7 +229,7 @@ const MailsMoteur = (() => {
     return `font-family:${pile(f, c.o)};font-size:${fs}px;line-height:${Math.round(fs * nb(s.lh, c.a.lh))}px;font-weight:${nb(s.g, 400)};${s.it ? "font-style:italic;" : ""}${s.maj ? "text-transform:uppercase;" : ""}${nb(s.ls, 0) ? `letter-spacing:${nb(s.ls, 0)}px;` : ""}color:${s.c}`;
   };
   const tailleTel = (c, fs, lh, voulue) => { const t = nb(voulue, fs > 26 ? Math.round(22 + (fs - 22) * 0.55) : fs); return t === fs ? "" : c.R.cl(`font-size:${t}px;line-height:${Math.round(t * lh)}px`); };
-  const edite = (c, chemin, riche) => c.o.edition ? ` data-e="${chemin}"${riche ? ' data-r="1"' : ""}` : "";      // dans le créateur : ce qu'on peut écrire directement dans le mail
+  const edite = (c, chemin, riche) => c.o.edition ? ` data-e="${chemin}"${riche ? ` data-r="${riche}"` : ""}` : "";      // dans le créateur : ce qu'on peut écrire directement dans le mail
   function riche(html, c, s) {        // un texte mis en forme, prêt pour une messagerie
     const par = nb(s && s.par, c.a.par), lien = (s && s.lien) || c.lien; let premier = true;
     return parcourt(html, (b, a, fin, prof, nom) => {
@@ -311,7 +311,7 @@ const MailsMoteur = (() => {
         const signe = i => chiffre ? i + 1 + (rond ? "" : ".") : b.m || "•";
         const rang = (x, i) => `<tr><td valign="top" width="${Math.round(tm * (rond ? 1 : 0.9))}" style="padding:0 12px ${i < L.length - 1 ? e : 0}px 0">${rond
           ? `<div style="width:${tm}px;height:${tm}px;border-radius:${tm}px;background-color:${mc};text-align:center;${ecriture(c, { fs: Math.round(tm * 0.5), lh: 2, g: 700, c: lisible(c.fond, mc, 2.6) })}">${E(signe(i))}</div>`
-          : `<div style="${ecriture(c, { fs: tm, lh: fs * lh / tm, g: 700, c: mc })}">${E(signe(i))}</div>`}</td><td valign="top"${classe("dt")} style="padding:${rond ? Math.max(0, Math.round((tm - fs * lh) / 2)) : 0}px 0 ${i < L.length - 1 ? e : 0}px;${ecriture(c, { f: b.f, fs, lh, c: coul(b.c, c.o) || c.txt })}"><div${edite(c, `l.${i}.h`, 2)}>${riche(x.h, c)}</div></td></tr>`;
+          : `<div style="${ecriture(c, { fs: tm, lh: fs * lh / tm, g: 700, c: mc })}">${E(signe(i))}</div>`}</td><td valign="top"${classe("dt")} style="padding:${rond ? Math.max(0, Math.round((tm - fs * lh) / 2)) : 0}px 0 ${i < L.length - 1 ? e : 0}px;${ecriture(c, { f: b.f, fs, lh, c: coul(b.c, c.o) || c.txt })}"><div${edite(c, `l.${i}.h`, 1)}>${riche(x.h, c)}</div></td></tr>`;
         return { h: `<table ${TAB} width="100%">${L.map(rang).join("")}</table>`, t: L.map((x, i) => (chiffre ? i + 1 + ". " : "- ") + enTexte(x.h, c.o).replace(/\n/g, "\n  ")).join("\n") };
       } },
     citation: { nom: "Citation", fam: "Texte", p: [14, 14], neuf: () => ({ h: "Une phrase qui donne envie de venir.", qui: "Le nom du journal", s: "trait" }),

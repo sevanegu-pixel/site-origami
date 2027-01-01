@@ -69,7 +69,7 @@ const Mails = (() => {
     ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); peint(); return ecran;
   }
   function peint() {
-    if (!R || !ecran || ecran.nom !== "biblio") return; const w = W(), D = MM.dossiers(), n = MM.miens(), q = s => w.querySelector(s);
+    if (!R || !ecran || ecran.nom !== "biblio" || !W().classList.contains("ml-bi")) return; const w = W(), D = MM.dossiers(), n = MM.miens(), q = s => w.querySelector(s);
     if (lieu.startsWith("dos:") && !D.includes(lieu.slice(4))) lieu = "miens";
     q('[data-a="ton"]').textContent = gouts.tu ? "Tutoyer" : "Vouvoyer";
     const b = (v, t, c, x) => `<button type="button" data-lieu="${esc(v)}" class="${lieu === v && !mots ? "on" : ""}${x ? " " + x : ""}"><span>${t}</span><small>${c == null ? "" : c}</small></button>`;

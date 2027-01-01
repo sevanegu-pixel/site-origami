@@ -247,10 +247,14 @@ const MailsModeles = (() => {
     let libres = belles.slice();
     return voulues.map(q => { if (!libres.length) libres = belles.slice(); const x = libres.reduce((a, b) => Math.abs(Math.log(b.q / q)) + (1 - Math.min(1, b.n / 150)) * 0.5 < Math.abs(Math.log(a.q / q)) + (1 - Math.min(1, a.n / 150)) * 0.5 - 0.02 ? b : a); libres.splice(libres.indexOf(x), 1); return x.src; });
   }
+  function altDe(src) {               // ce que montre une image, si le site le dit déjà : sa fiche dans les fichiers, ou la page ouverte
+    let f = null; try { f = xpMedias.deSrc(src); } catch (e) {} if (f && f.f && f.f.alt) return f.f.alt;
+    const n = u => RACINE(decodeURIComponent(String(u || "").split(/[?#]/)[0].split("/").pop())), i = doc && [...doc.images].find(x => x.alt && n(x.getAttribute("src")) === n(src)); return i ? i.alt : "";
+  }
   function poseImages(m, gardees) {   // une image vide prend une photo du site, à changer ou à garder (im.auto) : on voit tout de suite un vrai mail
     const vides = [], note = (im, r) => { if (!im || im.src) return; if (r && !(im.t || {}).r) im.t = Object.assign({ r }, im.t); vides.push(im); };
     M.chaque(m.b, (b, l, i, parent) => { if (b.t === "image") note(b.im, parent && parent.t === "colonnes" ? "4:3" : "3:2"); if (b.t === "galerie") b.l.forEach(x => note(x, "1:1")); if (b.cadre) note(b.cadre.im, "3:2"); });
-    if (vides.length) { const l = photosPour(vides.map(im => MailsImages.rapport(im.t) || 1.5)); vides.forEach((im, i) => { im.src = l[i]; if (!gardees) im.auto = 1; }); }
+    if (vides.length) { const l = photosPour(vides.map(im => MailsImages.rapport(im.t) || 1.5)); vides.forEach((im, i) => { im.src = l[i]; if (!gardees) im.auto = 1; if (!im.alt) im.alt = altDe(l[i] || ""); }); }
     return m;
   }
 
@@ -358,7 +362,7 @@ const MailsModeles = (() => {
   /* ---------- retrouver un modèle, où qu'il soit ---------- */
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
-  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, poseImages, choisitPhotos, compile, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
     duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
 })();
 

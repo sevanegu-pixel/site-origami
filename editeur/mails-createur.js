@@ -33,9 +33,10 @@ const MailsCreateur = (() => {
 .ml-vide{cursor:pointer}.ml-pale{opacity:.34}
 html.ml-nuit body{filter:invert(.92) hue-rotate(180deg)}html.ml-nuit img,html.ml-nuit .ml-var{filter:invert(1) hue-rotate(180deg)}
 html.ml-fini [data-e]{cursor:default}
+[data-r="2"]>p,[data-r="2"]>ul,[data-r="2"]>ol,[data-r="2"]>blockquote{margin:var(--ml-par) 0 0!important;padding-top:0;padding-bottom:0}[data-r="2"]>:first-child{margin-top:0!important}[data-r="2"] ul,[data-r="2"] ol{padding:0 0 0 24px!important}[data-r="2"] li{margin:0 0 calc(var(--ml-par)*.4)!important}
 #ml-k{position:absolute;left:0;top:0;width:0;height:0;z-index:2147483000;font:12px/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
 #ml-k div,#ml-k span,#ml-k button,#ml-k b{box-sizing:border-box}
-#ml-k>div{position:absolute;pointer-events:none}#ml-k>[hidden]{display:none}
+#ml-k>div{position:absolute;pointer-events:none}#ml-k>[hidden]{display:none!important}
 #ml-k .s{border:1.5px solid rgba(151,129,255,.75);border-radius:2px}#ml-k .s b{position:absolute;right:-1.500px;top:-17px;padding:3px 6px 2px;background:rgba(151,129,255,.92);color:#0b0a10;font-size:10.500px;font-weight:600;border-radius:3px 3px 0 0;white-space:nowrap}
 #ml-k .c{border:2px solid #9781ff;border-radius:2px}#ml-k .c.ecrit{border-style:dashed;border-width:1.500px}
 #ml-k .b{display:flex;align-items:center;gap:1px;height:28px;padding:2px;background:#15131d;border:1px solid #3a3553;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto;white-space:nowrap}
@@ -70,8 +71,8 @@ html.ml-fini [data-e]{cursor:default}
     });
     return r;
   }
-  function litChamp(el, r) {          // ce qui est écrit, tel que le modèle le garde
-    const c = el.cloneNode(true); allege(el, c); c.querySelectorAll(".ml-var").forEach(v => v.replaceWith(c.ownerDocument.createTextNode(v.dataset.v)));
+  function litChamp(el, r, brut) {    // ce qui est écrit, tel que le modèle le garde
+    const c = el.cloneNode(true); if (!brut) allege(el, c); c.querySelectorAll(".ml-var").forEach(v => v.replaceWith(c.ownerDocument.createTextNode(v.dataset.v)));
     return r === 2 ? M.lave(c.innerHTML) : r === 1 ? M.enLigne(c.innerHTML) : c.textContent.replace(/\u200b/g, "").replace(/[\s\u00a0]+/g, " ").replace(/^ /, "");
   }
   function allege(el, c) {            // en collant deux paragraphes, le navigateur recopie des styles que le texte avait déjà : on les enlève
@@ -124,7 +125,7 @@ html.ml-fini [data-e]{cursor:default}
     const garde = () => { etat("…"); clearTimeout(minute); minute = setTimeout(tient, 450); };
     async function tient() {
       clearTimeout(minute); if (sig === gardee) { etat(gardee ? "Gardé" : ""); return true; }
-      const s = sig, x = M.copieDe(m); let ok = false; try { ok = o.ou === "site" ? MM.gardeSite(x) : await MM.garde(x); } catch (e) { console.warn(e); }
+      if (o.ou === "rien") { gardee = sig; etat(""); return true; } const s = sig, x = M.copieDe(m); let ok = false; try { ok = o.ou === "site" ? MM.gardeSite(x) : await MM.garde(x); } catch (e) { console.warn(e); }
       if (ok === false) { etat("Pas gardé"); return false; }
       gardee = s; if (!fini && sig === s) etat("Gardé"); return true;
     }
@@ -141,7 +142,7 @@ html.ml-fini [data-e]{cursor:default}
       });
     }
     function prepare(N) {
-      puces(N.body); N.querySelectorAll("[data-e]").forEach(e => { e.dataset.ph = PLACES[e.dataset.e.split(".").pop()] || "Écrire ici…"; if (!e.textContent && !e.querySelector("br")) e.textContent = ""; });
+      puces(N.body); N.querySelectorAll("[data-e]").forEach(e => { e.dataset.ph = PLACES[e.dataset.e.split(".").pop()] || "Écrire ici…"; if (!e.textContent && !e.querySelector("br")) e.textContent = ""; if (e.dataset.r === "2") { const t = e.closest("[data-b]"), b = t && bloc(t.dataset.b), p = b && b.par != null && b.par !== "" ? +b.par : +a_().par; e.style.setProperty("--ml-par", (p || 0) + "px"); } });
       N.querySelectorAll('img[src*="{{"]').forEach(i => { const u = exempleDe(i.getAttribute("src"), m.pour); i.setAttribute("src", u || "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300"><path fill="#9781ff" opacity=".25" d="M0 0h600v300H0z"/></svg>')); });
     }
     function rend() {
@@ -204,9 +205,9 @@ html.ml-fini [data-e]{cursor:default}
     function bords(el) {              // une puce au bord d'une ligne : de quoi poser le curseur à côté
       el.querySelectorAll(".ml-var").forEach(v => { const d = v.ownerDocument; if (!v.previousSibling || (v.previousSibling.nodeType === 1 && v.previousSibling.tagName !== "SPAN")) v.before(d.createTextNode("\u200b")); if (!v.nextSibling || (v.nextSibling.nodeType === 1 && v.nextSibling.tagName === "BR")) v.after(d.createTextNode("\u200b")); });
     }
-    function ecris() {
+    function ecris(seul) {            // seul : un geste à part, que « Annuler » défait sans toucher à ce qui a été tapé
       if (!txt) return; const v = litChamp(txt.el, txt.r), x = txt.id ? bloc(txt.id) : m; if (!x || v === String(MR.lis(x, txt.ch) == null ? "" : MR.lis(x, txt.ch))) return;
-      const c = txt.ch.split("."), f = c.pop(), t = txt; edite(() => { const y = c.reduce((z, k) => z[k], x); if (v || /^(h|t|tt|k|v|objet|avant)$/.test(f)) y[f] = v; else delete y[f]; }, "t:" + (t.id || "") + t.ch, { texte: 1 });
+      const c = txt.ch.split("."), f = c.pop(), t = txt; edite(() => { const y = c.reduce((z, k) => z[k], x); if (v || /^(h|t|tt|k|v|objet|avant)$/.test(f)) y[f] = v; else delete y[f]; }, seul ? "" : "t:" + (t.id || "") + t.ch, { texte: 1 });
     }
     function lache() { if (!txt) return; const e = txt.el; txt = null; e.removeAttribute("contenteditable"); e.removeAttribute("spellcheck"); }
     function sors() {                 // quitte le texte, et le remet au propre
@@ -220,7 +221,22 @@ html.ml-fini [data-e]{cursor:default}
       Fs().focus(); txt.el.focus({ preventScroll: true }); try { r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]); s.removeAllRanges(); s.addRange(r); } catch (e) {} noteLieu();
     }
     const plage = () => txt && txt.lieu[0] !== txt.lieu[1];
-    function commande(c, v) { if (!txt) return; place(txt.lieu); txt.el.ownerDocument.execCommand(c, false, v == null ? null : v); noteLieu(); ecris(); outils(); }
+    function commande(c, v) { if (!txt) return; place(txt.lieu); txt.el.ownerDocument.execCommand(c, false, v == null ? null : v); noteLieu(); ecris(1); outils(); }
+    const vaut = (e, t) => e && e.nodeType === 1 && e.tagName === t;
+    function faitListe(genre) {       // les lignes touchées par le choix deviennent une liste, ou cessent d'en être une (les navigateurs le font chacun à leur façon, et perdent le curseur)
+      if (!txt || txt.r !== 2) return; place(txt.lieu); const s = choixTexte(); if (!s) return; const r = s.getRangeAt(0), l = txt.lieu.slice(), el = txt.el, d = el.ownerDocument;
+      const L = [...el.querySelectorAll("p,li,blockquote")].filter(e => !e.querySelector("p,li,blockquote") && r.intersectsNode(e)); if (!L.length) return; const defait = L.every(e => vaut(e.parentNode, genre));
+      L.forEach(e => {
+        const u = e.parentNode, enListe = /^(UL|OL)$/.test(u.tagName), n = d.createElement(defait ? "p" : "li"); while (e.firstChild) n.appendChild(e.firstChild); let w = n; if (!defait) { w = d.createElement(genre); w.appendChild(n); }
+        if (!enListe) return void e.replaceWith(w); const suite = u.cloneNode(false); while (e.nextSibling) suite.appendChild(e.nextSibling); e.remove(); u.after(w); if (suite.firstChild) w.after(suite); if (!u.firstElementChild) u.remove();
+      });
+      el.querySelectorAll("ul,ol").forEach(u => { while (u.isConnected && u.nextSibling && u.nextSibling.nodeType === 1 && u.nextSibling.tagName === u.tagName) { const v = u.nextSibling; while (v.firstChild) u.appendChild(v.firstChild); v.remove(); } });
+      place(l); ecris(1); outils();
+    }
+    function listeEnTapant(ev) {      // « - » ou « 1. » puis une espace, au début d'un paragraphe : une liste commence
+      if (ev.data !== " " && ev.data !== "\u00a0") return false; const s = choixTexte(), n = s && s.isCollapsed && s.anchorNode, p = n && n.nodeType === 3 && n.parentNode; if (!vaut(p, "P") || p.firstChild !== n) return false;
+      const t = n.nodeValue.slice(0, s.anchorOffset), k = /^([-*•]|1[.)])[ \u00a0]$/.exec(t); if (!k) return false; n.nodeValue = n.nodeValue.slice(t.length); if (!p.textContent && !p.querySelector("br")) p.appendChild(p.ownerDocument.createElement("br")); txt.lieu = [txt.lieu[0] - t.length, txt.lieu[1] - t.length]; faitListe(k[1][0] === "1" ? "OL" : "UL"); return true;
+    }
     const MARQUES = { color: ["foreColor", "#010203", "font[color]"], "font-size": ["fontSize", "7", 'font[size="7"]'], "font-family": ["fontName", "ml-marque", 'font[face="ml-marque"]'], "background-color": ["backColor", "#010203", 'span[style*="rgb(1, 2, 3)"],font[style*="rgb(1, 2, 3)"]'] };
     function style(prop, val) {       // sur les mots choisis : le navigateur les entoure d'une marque, qui devient le vrai style
       if (!plage()) return; const l = txt.lieu.slice(), d = txt.el.ownerDocument, [c, v, s] = MARQUES[prop]; place(l);
@@ -229,12 +245,19 @@ html.ml-fini [data-e]{cursor:default}
         const n = d.createElement("span"); if (e.tagName === "FONT") { if (e.getAttribute("color") && prop !== "color") n.style.color = e.getAttribute("color"); if (e.getAttribute("face") && prop !== "font-family") n.style.fontFamily = e.getAttribute("face"); } else n.style.cssText = e.style.cssText;
         if (val) n.style.setProperty(prop, val); else n.style.removeProperty(prop); e.querySelectorAll("span").forEach(x => x.style.removeProperty(prop)); while (e.firstChild) n.appendChild(e.firstChild); if (n.getAttribute("style")) e.replaceWith(n); else e.replaceWith(...n.childNodes);
       });
-      place(l); ecris(); outils();
+      place(l); ecris(1); outils();
     }
     function insere(noeud) {          // à la place de ce qui est choisi, ou au curseur
       place(txt.lieu); const s = Fs().getSelection(), r = s.getRangeAt(0), d = txt.el.ownerDocument; r.deleteContents(); r.insertNode(noeud); bords(txt.el); if (noeud.nextSibling && noeud.nextSibling.nodeType === 3 && noeud.nextSibling.nodeValue === "\u200b") r.setStart(noeud.nextSibling, 1); else r.setStartAfter(noeud); r.collapse(true); s.removeAllRanges(); s.addRange(r); noteLieu(); ecris();
     }
     const insereVariable = v => { if (!txt) return; insere(puce(txt.el.ownerDocument, v)); };
+    function coupeLigne() {           // dans une liste, Entrée coupe la ligne en deux : la suite devient la ligne d'après
+      const s = choixTexte(), b = bloc(sel), i = +txt.ch.split(".")[1], el = txt.el; if (!s) return; s.deleteFromDocument(); const r = s.getRangeAt(0), fin = D.createRange(), z = D.createElement("div"); fin.setStart(r.endContainer, r.endOffset); fin.setEnd(el, el.childNodes.length); z.appendChild(fin.extractContents());
+      const avant = litChamp(el, 1), apres = litChamp(z, 1, true); lache(); edite(() => { b.l[i].h = avant; b.l.splice(i + 1, 0, { h: apres }); }); const e = champDe(sel, `l.${i + 1}.h`); if (e) { entre(e); place([0, 0]); }
+    }
+    function colleLigne() {           // et Effacer, au début d'une ligne, la recolle à celle d'avant
+      const b = bloc(sel), i = +txt.ch.split(".")[1]; if (!i) return; const e0 = champDe(sel, `l.${i - 1}.h`), n = e0 ? compte(e0, () => {}) : 0, suite = litChamp(txt.el, 1); lache(); edite(() => { b.l[i - 1].h = (b.l[i - 1].h || "") + suite; b.l.splice(i, 1); }); const e = champDe(sel, `l.${i - 1}.h`); if (e) { entre(e); place([n, n]); }
+    }
     /* les puces s'effacent d'un coup, même quand le curseur est derrière le signe invisible qui les borde */
     function effacePuce(ev, avant) {
       const s = choixTexte(); if (!s || !s.isCollapsed) return false; let n = s.anchorNode, i = s.anchorOffset;
@@ -284,12 +307,12 @@ html.ml-fini [data-e]{cursor:default}
     }
     const GESTES_T = {
       gras: () => { const b = bloc(sel); if (txt && txt.r) return commande("bold"); edite(() => { if (etatTexte().gras) b.g = 400; else b.g = 700; }); }, ital: () => { const b = bloc(sel); if (txt && txt.r) return commande("italic"); edite(() => { if (b.t === "citation") { if (etatTexte().ital) b.it = 0; else delete b.it; } else if (b.it) delete b.it; else b.it = 1; }); },
-      soul: () => commande("underline"), barre: () => commande("strikeThrough"), puces: () => commande("insertUnorderedList"), nombres: () => commande("insertOrderedList"),
+      soul: () => commande("underline"), barre: () => commande("strikeThrough"), puces: () => faitListe("UL"), nombres: () => faitListe("OL"),
       net: () => { if (!txt) return; const b = bloc(sel); if (!plage()) { edite(() => { ["f", "fs", "fsm", "g", "lh", "ls", "maj", "it", "c", "doux"].forEach(k => delete b[k]); b.h = M.lave(String(b.h || "").replace(/<\/?(span|strong|em|u|s|sub|sup)\b[^>]*>/g, "")); }); const e = txt && champDe(txt.id, txt.ch); if (e) { lache(); rend(); entre(champDe(sel, "h") || e); place([0, 0]); } return; } commande("removeFormat"); },
       police: () => { const t = txt && txt.r && plage() ? { l: txt.lieu.slice(), id: txt.id, ch: txt.ch } : null, id = sel; fenetrePolices({ cible: { nom: t ? "les mots choisis" : `« ${nomDe(bloc(sel))} »`, hors: true, get actuelle() { return etatTexte().pol; }, get texte() { return (bloc(id) && extrait(bloc(id), m.pour)) || ""; }, met: f => { f = M.famille(f); if (fini || !bloc(id)) return; if (sel !== id) choisit(id); if (t) { const e = champDe(t.id, t.ch); if (!e) return; entre(e); txt.lieu = t.l; style("font-family", `'${f}'`); } else applique("font-family", f); } } }); },
       "fs-": () => taille(-1), "fs+": () => taille(1),
       coul: e => palette(e, "color", "Couleur du texte"), surl: e => palette(e, "background-color", "Surligner"),
-      lien: e => { const x = etatTexte(); if (!txt) return; if (x.lien && !plage()) { const d = txt.el.ownerDocument, r = d.createRange(); r.selectNodeContents(x.lien); const s = Fs().getSelection(); s.removeAllRanges(); s.addRange(r); noteLieu(); } const l = txt.lieu.slice(), t = txt; lienBulle(e, x.lien ? x.lien.getAttribute("href") : "", v => { if (txt !== t) return; txt.lieu = l; if (!v) return commande("unlink"); if (l[0] === l[1]) { const a = txt.el.ownerDocument.createElement("a"); a.setAttribute("href", v); a.textContent = v.replace(/^mailto:|^https?:\/\//, ""); return insere(a); } place(l); txt.el.ownerDocument.execCommand("createLink", false, "https://ml.marque/"); txt.el.querySelectorAll('a[href="https://ml.marque/"]').forEach(a => { a.setAttribute("href", v); a.style.color = a_().lien; }); noteLieu(); ecris(); outils(); }, !!x.lien); },
+      lien: e => { const x = etatTexte(); if (!txt) return; if (x.lien && !plage()) { const d = txt.el.ownerDocument, r = d.createRange(); r.selectNodeContents(x.lien); const s = Fs().getSelection(); s.removeAllRanges(); s.addRange(r); noteLieu(); } const l = txt.lieu.slice(), t = txt; lienBulle(e, x.lien ? x.lien.getAttribute("href") : "", v => { if (txt !== t) return; txt.lieu = l; if (!v) return commande("unlink"); if (l[0] === l[1]) { const a = txt.el.ownerDocument.createElement("a"); a.setAttribute("href", v); a.textContent = v.replace(/^mailto:|^https?:\/\//, ""); return insere(a); } place(l); txt.el.ownerDocument.execCommand("createLink", false, "https://ml.marque/"); txt.el.querySelectorAll('a[href="https://ml.marque/"]').forEach(a => { a.setAttribute("href", v); a.style.color = a_().lien; }); noteLieu(); ecris(1); outils(); }, !!x.lien); },
       var: e => menuVariables(e, v => insereVariable(v)),
     };
     const taille = d => { const x = etatTexte(), v = borne(Math.round((x.fs || 16) + d * ((x.fs || 16) >= 40 ? 2 : 1)), 8, 140); applique("font-size", v + "px"); };
@@ -359,7 +382,7 @@ html.ml-fini [data-e]{cursor:default}
     /* ---------- les images ---------- */
     function choisitImage(id, ch) {
       const x = id ? bloc(id) : m.a; if (!x) return;
-      choisirPhoto((src, media) => { const y = id ? bloc(id) : m.a; if (!y || fini) return; edite(() => { const im = Object.assign({ alt: "" }, MR.lis(y, ch)); im.src = src; im.alt = (media && media.alt) || ""; delete im.auto; delete im.fait; if (im.t) ["x", "y", "z"].forEach(k => delete im.t[k]); MR.pose(y, ch, im); }); });
+      choisirPhoto((src, media) => { const y = id ? bloc(id) : m.a; if (!y || fini) return; edite(() => { const im = Object.assign({ alt: "" }, MR.lis(y, ch)); im.src = src; im.alt = (media && media.f && media.f.alt) || MM.altDe(src); delete im.auto; delete im.fait; if (im.t) ["x", "y", "z"].forEach(k => delete im.t[k]); MR.pose(y, ch, im); }); });
     }
     async function importeFichiers(fs) {      // des images venues de l'ordinateur rejoignent les fichiers du site ; rend leurs adresses
       fs = [...fs].filter(f => /^image\//.test(f.type)); if (!fs.length) { dit("Ce fichier n'est pas une image."); return []; }
@@ -400,20 +423,20 @@ html.ml-fini [data-e]{cursor:default}
       choisit(blocs[0].id); if (g.blocs) { amene(blocs[0].id); if (blocs.length === 1 && blocs[0].t === "image" && !blocs[0].im.src) choisitImage(blocs[0].id, "im"); }
     }
     function glisse(ev, g) {          // g : { ids | blocs(), types, nom, picto, clic(ev) } ; un appui sans bouger reste un clic
-      const d = ev.target.ownerDocument, x0 = ev.clientX, y0 = ev.clientY, [X0, Y0] = versFenetre(ev, d); let fant = null, c = null, ecran = null, minuteD = 0, dernier = [X0, Y0];
+      const d = ev.target.ownerDocument, [X0, Y0] = versFenetre(ev, d), tous = [Dd, D], ecoute = (n, f, oui) => tous.forEach(x => x[oui ? "addEventListener" : "removeEventListener"](n, f, true)); let fant = null, c = null, ecran = null, minuteD = 0, dernier = [X0, Y0];
       const suis = () => { const [X, Y] = dernier, w = W.getBoundingClientRect(); fant.style.left = X - w.left + 12 + "px"; fant.style.top = Y - w.top + 8 + "px"; c = (g.plan && visePlan(X, Y, g)) || vise(X, Y, g); montreCible(c); montrePlan(c); };
       const defile = () => { const s = scn.getBoundingClientRect(), [X, Y] = dernier; if (X < s.left || X > s.right) return; const v = Y < s.top + 46 ? Y - s.top - 46 : Y > s.bottom - 46 ? Y - s.bottom + 46 : 0; if (v) { scn.scrollTop += borne(v, -40, 40) * 0.5; suis(); } };
       const part = () => { EC.apercuFin(); EC.ferme(W); sors(); glissade = g; fant = Dd.createElement("div"); fant.className = "ml-fant"; fant.innerHTML = `${g.picto || ""}<span>${esc(g.nom)}</span>`; W.appendChild(fant); if (d === Dd) { ecran = Dd.createElement("div"); ecran.className = "ml-ecran"; W.appendChild(ecran); } (g.ids || []).forEach(id => { const e = rangee(id); if (e) e.style.opacity = ".35"; }); calque(); minuteD = setInterval(defile, 30); };
-      const bouge_ = e => { if (!glissade) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; part(); } e.preventDefault(); dernier = versFenetre(e, d); suis(); };
+      const bouge_ = e => { const l = versFenetre(e, e.currentTarget); if (!e.buttons && e.pointerType === "mouse") return fin({ type: "renonce" }); if (!glissade) { if (Math.hypot(l[0] - X0, l[1] - Y0) < 5) return; part(); } e.preventDefault(); dernier = l; suis(); };
       const fin = e => {
-        d.removeEventListener("pointermove", bouge_, true); d.removeEventListener("pointerup", fin, true); d.removeEventListener("pointercancel", fin, true); d.removeEventListener("keydown", renonce, true); clearInterval(minuteD);
+        ecoute("pointermove", bouge_); ecoute("pointerup", fin); ecoute("pointercancel", fin); ecoute("keydown", renonce); clearInterval(minuteD);
         if (!glissade) { if (e.type === "pointerup" && g.clic) g.clic(e); return; }
         glissade = null; fant.remove(); if (ecran) ecran.remove(); (g.ids || []).forEach(id => { const x = rangee(id); if (x) x.style.opacity = ""; }); montreCible(null); montrePlan(null);
         const mange = x => { x.preventDefault(); x.stopPropagation(); }; d.addEventListener("click", mange, { capture: true, once: true }); setTimeout(() => d.removeEventListener("click", mange, true), 0);
         if (c && e.type === "pointerup") depose(c, g); calque();
       };
       const renonce = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fin({ type: "renonce" }); } };
-      d.addEventListener("pointermove", bouge_, true); d.addEventListener("pointerup", fin, true); d.addEventListener("pointercancel", fin, true); d.addEventListener("keydown", renonce, true);
+      ecoute("pointermove", bouge_, 1); ecoute("pointerup", fin, 1); ecoute("pointercancel", fin, 1); ecoute("keydown", renonce, 1);
     }
     const tireBloc = (ev, id, clic) => { const b = bloc(id); if (b) glisse(ev, { ids: [id], types: [b.t], nom: nomDe(b), picto: EC.picto(b.t), clic }); };
 
@@ -460,6 +483,8 @@ html.ml-fini [data-e]{cursor:default}
       if (txt && txt.el.contains(c)) {
         if (k === "Escape") return fait(() => { const t = txt; sors(); if (t.dans === "mail") Fw.focus(); else W.focus({ preventScroll: true }); });
         if (k === "Tab") return fait(() => { const L = champsDuMail(), i = L.indexOf(txt.el) + (ev.shiftKey ? -1 : 1); if (!L[i]) return; const e = L[i], id = e.ownerDocument === D ? e.closest("[data-b]").dataset.b : null, ch = e.dataset.e; sors(); const n = id ? champDe(id, ch) : e; if (n) { entre(n); place([0, 1e6]); if (id) amene(id); } });
+        const enListe = bloc(sel) && bloc(sel).t === "liste" && /^l\.\d+\.h$/.test(txt.ch); if (enListe && k === "Enter" && !ev.shiftKey && !cmd) return fait(coupeLigne);
+        if (enListe && k === "Backspace" && !cmd && txt.lieu[1] === 0 && !/^l\.0\./.test(txt.ch)) return fait(colleLigne);
         if (k === "Enter" && txt.r < 2) return fait(() => { if (txt.r === 1 && !cmd) commande("insertLineBreak"); else { const t = txt; sors(); if (t.dans === "mail") Fw.focus(); } });
         if (cmd && /^k$/i.test(k) && txt.r) return fait(() => GESTES_T.lien(B.querySelector('[data-t="lien"]'))); if (cmd && /^d$/i.test(k)) return fait(() => double(sel));
         if (cmd && /^[bi]$/i.test(k) && txt.r) return fait(() => commande(/b/i.test(k) ? "bold" : "italic")); if (cmd && /^u$/i.test(k) && txt.r) return fait(() => commande("underline")); if (cmd && /^[biu]$/i.test(k)) return fait(() => {});
@@ -483,12 +508,13 @@ html.ml-fini [data-e]{cursor:default}
       D.addEventListener("drop", async ev => { if (!deFichier(ev) || voit) return; ev.preventDefault(); ev.stopPropagation(); net(); const c = cibleF(ev), l = await importeFichiers(ev.dataTransfer.files); recoitImages(l, c); });
     }
     function recoitImages(l, c) {
-      if (!l.length || !c || fini) return; if (c.remplace) { const [id, ch] = c.remplace; return void edite(() => { const im = Object.assign({ alt: "" }, MR.lis(bloc(id), ch), { src: l[0] }); delete im.auto; delete im.fait; MR.pose(bloc(id), ch, im); }); }
+      if (!l.length || !c || fini) return; if (c.remplace) { const [id, ch] = c.remplace; return void edite(() => { const im = Object.assign({ alt: "" }, MR.lis(bloc(id), ch), { src: l[0], alt: "" }); delete im.auto; delete im.fait; MR.pose(bloc(id), ch, im); }); }
       depose(c, { types: ["image"], blocs: () => l.length > 2 ? [M.neuf("galerie", { l: l.map(src => ({ src, alt: "" })) })] : l.map(src => M.neuf("image", { im: { src, alt: "" } })) });
     }
+    const suitChoix = ev => { const d = ev.currentTarget; if (fini) return; if (txt && txt.el.ownerDocument === d && choixTexte()) { noteLieu(); outils(); } };
     function brancheTexte(d) {        // ce qui est pareil pour l'objet et pour le mail
-      d.addEventListener("selectionchange", () => { if (fini) return; if (txt && txt.el.ownerDocument === d && choixTexte()) { noteLieu(); outils(); } });
-      d.addEventListener("input", ev => { if (txt && txt.el === ev.target) { noteLieu(); ecris(); } });
+      (d.ownerDocument || d).addEventListener("selectionchange", suitChoix);
+      d.addEventListener("input", ev => { if (!txt || txt.el !== ev.target) return; noteLieu(); if (txt.r !== 2 || !listeEnTapant(ev)) ecris(); });
       d.addEventListener("beforeinput", ev => { if (!txt || txt.el !== ev.target) return; if (/^history/.test(ev.inputType)) { ev.preventDefault(); annule(ev.inputType === "historyRedo"); } else if (!txt.r && /^format|insert(Paragraph|LineBreak|OrderedList|UnorderedList)/.test(ev.inputType)) ev.preventDefault(); });
       d.addEventListener("paste", ev => { if (txt && txt.el.contains(ev.target)) { ev.stopPropagation(); return colle(ev); } if (dansCase(ev.target) || voit) return; const c = ev.clipboardData, fs = [...c.files].filter(f => /^image\//.test(f.type)), t = c.getData("text/plain"); ev.preventDefault();
         if (presse && (!t || t === presse.texte)) return collePresse(); if (fs.length) { const la = sel && M.trouve(m, sel), p = la ? { l: la.l, i: la.i + 1 } : milieu(); return void importeFichiers(fs).then(l => recoitImages(l, p)); } const h = c.getData("text/html"); if (h || t) ajoute([M.neuf("texte", { h: (h ? M.lave(h.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, "")) : esc(t).replace(/\r?\n/g, "<br>")).replace(/<\/?span\b[^>]*>/g, "") })], null, { sansTexte: 1 }); });
@@ -583,7 +609,7 @@ html.ml-fini [data-e]{cursor:default}
       if (d.plus != null) { const r = definition(d.plus); if (!r) return; const L = MR.lis(y, d.plus) || []; MR.ouverts.add(d.plus + L.length); return void edite(() => MR.pose(y, d.plus, L.concat([r.neuf()]))); }
       if (d.ote != null) { ev.preventDefault(); const c = d.ote.split("."), i = +c.pop(), L = MR.lis(y, c.join(".")); return void edite(() => { L.splice(i, 1); }); }
       if (d.monte != null || d.descend != null) { ev.preventDefault(); const c = (d.monte || d.descend).split("."), i = +c.pop(), j = i + (d.monte != null ? -1 : 1), k = c.join("."), L = MR.lis(y, k); if (j < 0 || j >= L.length) return; const a = MR.ouverts.has(k + i), b = MR.ouverts.has(k + j); [[i, b], [j, a]].forEach(([n, v]) => v ? MR.ouverts.add(k + n) : MR.ouverts.delete(k + n)); return void edite(() => { const t = L[i]; L[i] = L[j]; L[j] = t; }); }
-      if (d.plusImages != null) return void choisirPhoto((srcs, ms) => { if (fini) return; const k = d.plusImages, L = (MR.lis(y, k) || []).filter(x => x.src); edite(() => MR.pose(y, k, L.concat(srcs.map((src, i) => ({ src, alt: (ms[i] && ms[i].alt) || "" }))))); }, true);
+      if (d.plusImages != null) return void choisirPhoto((srcs, ms) => { if (fini) return; const k = d.plusImages, L = (MR.lis(y, k) || []).filter(x => x.src); edite(() => MR.pose(y, k, L.concat(srcs.map((src, i) => ({ src, alt: (ms[i] && ms[i].f && ms[i].f.alt) || MM.altDe(src) }))))); }, true);
       if (d.ncol != null) return void edite(() => { const n = +d.ncol, C = y.c; while (C.length < n) C.push({ b: [] }); while (C.length > n) { const x = C.pop(); C[C.length - 1].b.push(...x.b); } });
       if (d.larges != null) return void edite(() => d.larges.split(",").forEach((v, i) => { if (+v === 1 && d.larges.split(",").every(w => +w === 1)) delete y.c[i].w; else y.c[i].w = +v; }));
       if (d.agenda != null) return void prendsDates(y); if (d.allure != null) return changeAllure(d.allure);
@@ -608,10 +634,11 @@ html.ml-fini [data-e]{cursor:default}
 
     /* ---------- en haut ---------- */
     let verifie = [], minuteV = 0;
-    const verifs = () => { clearTimeout(minuteV); minuteV = setTimeout(() => { if (fini) return; verifie = MM.controle(m); const n = verifie.length, mal = verifie.filter(x => x.g === "mal").length, b = q('[data-a="verifs"]'); b.textContent = n ? `${n} à voir` : "✓ Tout va bien"; b.classList.toggle("mal", mal > 0); b.title = n ? "Ce qui peut gêner, avant d'envoyer" : "Rien à signaler"; }, 250); };
+    const verifs = () => { clearTimeout(minuteV); minuteV = setTimeout(() => { if (fini) return; verifie = MM.controle(m); const n = new Set(verifie.map(x => x.m)).size, mal = verifie.filter(x => x.g === "mal").length, b = q('[data-a="verifs"]'); b.textContent = n ? `${n} à voir` : "✓ Tout va bien"; b.classList.toggle("mal", mal > 0); b.title = n ? "Ce qui peut gêner, avant d'envoyer" : "Rien à signaler"; }, 250); };
     function montreVerifs(ancre) {
-      verifie = MM.controle(m); const l = verifie.slice().sort((a, b) => (a.g === "mal" ? 0 : 1) - (b.g === "mal" ? 0 : 1)), b = EC.bulle(W, ancre, { cls: "ml-vl", droite: 1, html: l.length ? l.map((x, i) => `<button type="button" data-i="${i}" class="${x.g}"${x.b ? "" : " disabled"}>${esc(x.m)}</button>`).join("") : `<p>Rien à signaler : l'objet, les liens, les images et le poids du mail vont bien.</p>` });
-      b.e.addEventListener("click", ev => { const x = ev.target.closest("[data-i]"); if (!x) return; b.ferme(); const v = l[+x.dataset.i]; if (v.b) { sors(); choisit(v.b); amene(v.b); } });
+      verifie = MM.controle(m); const G_ = new Map(); verifie.forEach(x => { const g = G_.get(x.m) || { g: x.g, m: x.m, l: [], i: 0 }; if (x.b) g.l.push(x.b); G_.set(x.m, g); });      // le même avis pour trois images : une ligne, et un clic de plus mène à la suivante
+      const l = [...G_.values()].sort((a, b) => (a.g === "mal" ? 0 : 1) - (b.g === "mal" ? 0 : 1)), b = EC.bulle(W, ancre, { cls: "ml-vl", droite: 1, html: l.length ? l.map((x, i) => `<button type="button" data-i="${i}" class="${x.g}"${x.l.length ? "" : " disabled"}>${esc(x.m)}${x.l.length > 1 ? ` <small>${x.l.length} fois</small>` : ""}</button>`).join("") : `<p>Rien à signaler : l'objet, les liens, les images et le poids du mail vont bien.</p>` });
+      b.e.addEventListener("click", ev => { const x = ev.target.closest("[data-i]"); if (!x) return; const v = l[+x.dataset.i], id = v.l[v.i++ % v.l.length]; if (v.l.length < 2) b.ferme(); if (id && bloc(id)) { sors(); choisit(id); amene(id); } });
     }
     function montreRempli(v) { sors(); voit = v; q('[data-a="voir"]').classList.toggle("on", !!v); W.classList.toggle("fini", !!v); rend(); outils(); }
     const vues_ = () => { W.querySelectorAll("[data-vue]").forEach(b => b.classList.toggle("on", b.dataset.vue === vue)); q('[data-a="soir"]').classList.toggle("on", soir); };
@@ -643,7 +670,7 @@ html.ml-fini [data-e]{cursor:default}
     nomI.value = m.nom || ""; peintTete(); gauche(); volet(); gestes(); vues_(); verifs(); etat("");
     const moi = ici = {
       R, W, modele: () => m, choisi: () => sel, annule, tient, actif: () => !fini && (Dd !== document ? Dd.hasFocus() : W.contains(Dd.activeElement)), dansTexte: () => txt,
-      async ferme() { if (fini) return; if (txt) { try { ecris(); } catch (e) {} } const p = tient(); fini = true; clearTimeout(minuteV); oeilS.disconnect(); if (typeof pretes === "function") pretes(); Dd.removeEventListener("pointerdown", appuieVolet, true); Dd.removeEventListener("pointerup", leveVolet, true); window.removeEventListener("mes-mails", surMorceaux); EC.apercuFin(); EC.ferme(W); if (ici === moi) ici = null; return p; },
+      async ferme() { if (fini) return; if (txt) { try { ecris(); } catch (e) {} } const p = tient(); fini = true; clearTimeout(minuteV); oeilS.disconnect(); if (typeof pretes === "function") pretes(); Dd.removeEventListener("pointerdown", appuieVolet, true); Dd.removeEventListener("pointerup", leveVolet, true); Dd.removeEventListener("selectionchange", suitChoix); window.removeEventListener("mes-mails", surMorceaux); EC.apercuFin(); EC.ferme(W); if (ici === moi) ici = null; return p; },
     };
     window.addEventListener("mes-mails", surMorceaux);
     return moi;
