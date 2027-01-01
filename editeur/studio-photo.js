@@ -165,7 +165,8 @@ const StudioPhoto = (() => {
     const perdue = ev => { if (ev.target !== D.body && ev.target !== D.documentElement || D.body.classList.contains("at-choix")) return; ev.stopImmediatePropagation(); (ev.type === "keydown" ? touche : relache)(ev); };      // le bouton qu'on vient de cliquer a disparu avec son volet, et la page a repris le clavier : il reste à nous
     F.addEventListener("keydown", perdue, true); F.addEventListener("keyup", perdue, true); S.adieux.push(() => { F.removeEventListener("keydown", perdue, true); F.removeEventListener("keyup", perdue, true); });
     V.surTient = oui => { q(".st-hote").classList.toggle("original", oui); };
-    S.adieux.push(() => { noteTout(); S.R.removeEventListener("pointerdown", dehors, true); V.ferme(); P.ferme(); photos.forEach(y => { if (y.img) m.oublie(y.img); }); m.ferme(); });
+    S.abrite = noteTout; F.addEventListener("pagehide", noteTout);      // l'appli se ferme, se recharge : ce qui n'est pas enregistré est déjà à l'abri
+    S.adieux.push(() => { noteTout(); F.removeEventListener("pagehide", noteTout); S.R.removeEventListener("pointerdown", dehors, true); V.ferme(); P.ferme(); photos.forEach(y => { if (y.img) m.oublie(y.img); }); m.ferme(); });
     barre();
   }
   return { monte, brouillon: k => lisB()[k] || null };

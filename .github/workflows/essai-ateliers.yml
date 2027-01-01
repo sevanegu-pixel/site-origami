@@ -22,13 +22,15 @@ jobs:
           sw_vers; sysctl -n machdep.cpu.brand_string
           sh appli-mac/fabrique.sh "$RUNNER_TEMP/build" > "$RUNNER_TEMP/fabrique.log" 2>&1 || { tail -40 "$RUNNER_TEMP/fabrique.log"; exit 1; }
           python3 build.py apercu "$RUNNER_TEMP/site/apercu" > /dev/null
+          { echo "APPLI=$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier"
+            echo "ATELIER_SOURCE=file://$RUNNER_TEMP/site/apercu/"
+            echo "ATELIER_APPUI=$RUNNER_TEMP/appui"
+            echo "ATELIER_SITES=$RUNNER_TEMP/Origami Atelier"; } >> "$GITHUB_ENV"
       - name: Essayer le Studio
         shell: bash
         run: |
           set -o pipefail
-          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
-          ATELIER_ESSAI="$RUNNER_TEMP/studio.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai-studio.js" \
-            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/studio.log"
+          ATELIER_ESSAI="$RUNNER_TEMP/studio.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai-studio.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/studio.log" 300
       - name: Le Studio, vu sur ce Mac (dans le journal, en base64)
         if: always()
         shell: bash
@@ -39,9 +41,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ATELIER_DOSSIER="$RUNNER_TEMP/site" ATELIER_ADRESSE="atelier://site/apercu/editeur/" \
-          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai.js" \
-            "$RUNNER_TEMP/build/Origami Atelier.app/Contents/MacOS/Origami Atelier" 2>&1 | tee "$RUNNER_TEMP/essai.log"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai.log" 300
       - name: Résultat, en annotations
         if: always()
         shell: bash

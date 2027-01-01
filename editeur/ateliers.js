@@ -498,7 +498,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   atelierOuvre.depart = async () => {
     const S = seance; if (!DISQUE || !S || S.fini || !S.ouvert || S.occupe || !S.change()) return;
     let mot = ""; if (S.genre === "montage") { if (await S.gardeMontage()) mot = "Le montage ouvert en quittant est gardé : « Monter », puis « Montages… »"; }
-    else if (S.ici) mot = "La retouche ouverte en quittant n'est pas perdue : « Retoucher » la retrouve telle quelle";      // ses réglages sont dans la mémoire de l'appli
+    else if (S.ici) { S.abrite(); mot = "La retouche ouverte en quittant n'est pas perdue : « Retoucher » la retrouve telle quelle"; }      // ses réglages sont dans la mémoire de l'appli
     else mot = "La retouche ouverte en quittant est gardée dans le dossier du site : " + await S.abrite();
     if (mot) localStorage.setItem(QUITTE, mot);
   };
