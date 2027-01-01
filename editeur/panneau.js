@@ -61,7 +61,9 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     for (let i = 1; i < p.length - 1; i++) { pile.push([o, p[i]]); o = o[p[i]] = o[p[i]] || (p[i] === "rayons" ? [null, null, null, null] : {}); }
     if (/^c\.an\.l\.[ebsd]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (v === undefined || !/^(par|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre effet de lettres (anime-textes.js) : de même
     if (/^c\.an\.[eb]\.t$/.test(chemin)) Object.keys(o).forEach(x => { if (!/^(dur|del|fois|seuil|survol)$/.test(x)) delete o[x]; });      // un autre modèle d'animation : ses réglages repartent de ceux du modèle
+    const avant = o[k];
     if (v === undefined) { if (Array.isArray(o)) o[k] = null; else delete o[k]; } else o[k] = v;
+    if (p[0] === "c") Ecriture.ecrit(s, chemin, o, v, avant);      // un autre effet de lettres, un texte qui passe de côté (plus-texte.js)
     if (chemin === "c.align") { const e = trouve(s), b = e && win.getComputedStyle(e); if (v !== undefined && e && texteEnBoite(b, e)) o.alignf = o.alignf || (parseFloat(b.paddingLeft) < 6 ? 2 : 1); else delete o.alignf; }      // un bouton du site : c'est sa boîte qui place le texte ; 2 : il n'a pas de marge à lui
     if (/\.ga\.force$/.test(chemin)) {      // la force de l'animation du gabarit : ses images d'origine sont gardées avec elle, pour la refaire plus ou moins forte
       const O = origineDe(s) || {}, ga = p.length === 4 ? (O[p[1]] || {}).ga : O.ga;
@@ -384,7 +386,7 @@ function peint() {
   if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
       <button data-riche="insertUnorderedList" title="Liste à puces">•</button><button data-riche="insertOrderedList" title="Liste numérotée">1.</button><button data-riche="superscript" title="Exposant">x²</button><button data-riche="subscript" title="Indice">x₂</button>
-      <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>
+      <button data-riche="removeFormat" title="Retirer la mise en forme du passage">∅</button><input type="color" data-riche-couleur title="Couleur du passage choisi"><button data-riche-lien title="Faire un lien du passage choisi">🔗</button></div>${Ecriture.passage()}
       <div class="riche-lien" hidden><input type="text" placeholder="Adresse du lien (vide : retirer le lien)" list="mep-pages"><button>OK</button></div>
       <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres && !Pareils.la() ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici.</p>` : "")
     + `${rang("Style du site", `<select data-style-site title="Un style de texte du thème du site (bouton « Thème… ») : le changer là-bas change tous les textes qui le portent">${[["", "Aucun"]].concat(stylesTheme().map(x => [x.id, x.nom || x.id]), styleDe(sel) && !stylesTheme().some(x => x.id === styleDe(sel)) ? [[styleDe(sel), "(style retiré du thème)"]] : []).map(o => `<option value="${esc(o[0])}"${o[0] === styleDe(sel) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`)}
@@ -392,15 +394,17 @@ function peint() {
     ${num("Taille", "g.fs", { min: 6, max: 220, u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}
     ${choix("Graisse", "c.gras", [["", "D'origine"], ["100", "Ultra-fin"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["500", "Moyen"], ["600", "Demi-gras"], ["700", "Gras"], ["800", "Très gras"], ["900", "Noir"]])}
     ${segs("Style", "c.ital", [["italic", "<i>Italique</i>"], ["normal", "Droit"]])}
-    ${segs("Trait", "c.deco", [["underline", "<u>S</u>", "Souligné"], ["line-through", "<s>B</s>", "Barré"], ["overline", "‾", "Trait au-dessus"], ["none", "∅", "Aucun trait"]])}
+    ${segs("Trait", "c.deco", [["underline", "<u>S</u>", "Souligné"], ["line-through", "<s>B</s>", "Barré"], ["overline", "‾", "Trait au-dessus"], ["none", "∅", "Aucun trait"]], true)}${Ecriture.trait(c, O)}
     ${segs("Casse", "c.maj", [["uppercase", "AB", "Tout en majuscules"], ["lowercase", "ab", "Tout en minuscules"], ["capitalize", "Ab", "Initiales en majuscules"], ["none", "∅", "Telle qu'écrite"]])}
     ${alignASoi(a) ?? segs("Alignement", "c.align", [["left", "⇤", "À gauche"], ["center", "↔", "Centré"], ["right", "⇥", "À droite"], ["justify", "≡", "Justifié"]])}
     ${num("Interligne", "g.lh", { min: 0.7, max: 3, pas: 0.05 })}${num("Entre les lettres", "c.ls", { min: -5, max: 40, pas: 0.1, u: "px" })}${num("Entre les mots", "c.ws", { min: -5, max: 60, pas: 0.5, u: "px" })}
     ${num("Retrait 1re ligne", "c.retrait", { u: "px" })}${couleur("Couleur", "c.color")}${un && !a && !c.color ? Teintes.bouton(hexRgb(cs.color)) : ""}
+    ${repli("lettres", "Effet des lettres", Ecriture.effets(c), true)}
     ${sous("Ombre du texte")}${num("Décalage →", "c.ombt.x", { min: -40, max: 40, u: "px" })}${num("Décalage ↓", "c.ombt.y", { min: -40, max: 40, u: "px" })}${num("Flou", "c.ombt.f", { min: 0, max: 60, u: "px" })}${couleur("Couleur", "c.ombt.c")}
     ${retour("ombt", "Ombre des lettres")}${sous("Contour des lettres")}${num("Épaisseur", "c.contour.e", { min: 0, max: 12, pas: 0.5, u: "px" })}${couleur("Couleur", "c.contour.c")}${retour("contour", "Contour")}
     ${sous("Mise en colonnes")}${num("Colonnes", "c.cols", { min: 1, max: 6 })}${numTab("Colonnes", "c.colst", ["c.cols", 1], { min: 1, max: 6 })}${num("Colonnes, téléphone", "c.colsm", { min: 1, max: 6, suit: ["c.cols", 1], aide: "Vide : comme sur ordinateur" })}${num("Entre colonnes", "c.colg", { u: "px" })}
-    ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}`, lettres);
+    ${choix("Retour à la ligne", "c.blanc", [["", "D'origine"], ["normal", "Automatique"], ["nowrap", "Tout sur une ligne"], ["pre-line", "Garder mes retours"]])}
+    ${Ecriture.suite({ e, a, G, c, cs, contient, corps })}`, lettres);
   const sepa = (a && a.type === "separateur") || G === "sepsite";      // un séparateur : son fond remplit sa forme
   const propre = svRegle() ? (it.c || {})[svCle()] || {} : c, degMontre = !!(propre.deg && propre.deg.c1);      // un dégradé remplace la couleur : sa case ne se montre pas (au survol, une couleur peut encore venir à la place du dégradé de tous les jours)
   h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg") + (un && !a && !corps && !c.bg ? Teintes.bouton(hexRgb(cs.backgroundColor)) : "")}
@@ -500,7 +504,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
     else i.value = v == null ? "" : i.dataset.html ? brut(v) : v;      // un texte mis en forme se montre ici sans ses balises
   });
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
-  champsAccroche(); jeuCadrage(); pointsSurvol();
+  champsAccroche(); jeuCadrage(); pointsSurvol(); pointsReplis();
   const S = secDe(sel);
   panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
   if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = !!(P.el[sel] || {}).partout; });
@@ -607,14 +611,15 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c[g]; }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB);
-  brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS);
+  brancheReplis(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
   // mise en forme d'un passage du texte en cours d'écriture
   const garde = () => { const s = win.getSelection(); plage = s.rangeCount && enTexte && enTexte.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : plage; };
   const reprend = () => { if (!enTexte) return false; enTexte.focus(); if (plage) { const s = win.getSelection(); s.removeAllRanges(); s.addRange(plage); } return true; };
   q("[data-riche]").forEach(b => { b.onmousedown = ev => ev.preventDefault(); b.onclick = () => { if (reprendSiBesoin()) doc.execCommand(b.dataset.riche, false, null); }; });
+  Ecriture.branche(garde, reprend);      // la police, la taille, le surligneur du passage (plus-texte.js)
   function reprendSiBesoin() { if (!enTexte) return false; if (doc.activeElement !== enTexte) return reprend(); return true; }
   const teinte = panneau.querySelector("[data-riche-couleur]"), lien = panneau.querySelector("[data-riche-lien]"), boite = panneau.querySelector(".riche-lien");
   if (teinte) { teinte.onmousedown = garde; teinte.onchange = () => { if (reprend()) { doc.execCommand("styleWithCSS", false, true); doc.execCommand("foreColor", false, teinte.value); } }; }

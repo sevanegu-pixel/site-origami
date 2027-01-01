@@ -1040,6 +1040,7 @@ function brancheCadre() {
     + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
+    + "html.mep-edit mep-a>[contenteditable]{-webkit-line-clamp:none!important;line-clamp:none!important;overflow:visible!important}"      // pendant qu'on écrit, toutes les lignes, même celles que « Lignes montrées » cache
     + "html.mep-edit mep-s{outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une section ajoutée se voit même vide
     + "html.mep-edit [data-mep-vu]:not(#_):not(#_){visibility:visible!important;opacity:.55!important}"      // un objet qui n'apparaît qu'au survol d'un autre, choisi en mode Normal : on le voit, en pâle (survol.js)
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
@@ -1317,7 +1318,8 @@ function collerStyle() {
     const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
     ["html", "src", "href", "alt", "bulle", "cible"].forEach(k => delete c[k]);
     Dessins.style(c, it.c, s);        // un dessin du site : ses couleurs et ses traits passent à un autre dessin, pas ses pièces (dessins.js)
-    Object.assign(it.c, c);
+    const sens = it.c.sensx; Object.assign(it.c, c);
+    if (it.c.sensx !== sens) Ecriture.ecrit(s, "c.sensx", it.c, it.c.sensx, sens);      // un texte qui passe de côté : son cadre tourne avec lui (plus-texte.js)
     const ici = geoDe(s, true); ["fs", "lh", "rot", "pad", "forme", "tr", "bords"].forEach(k => { if (g[k] != null) ici[k] = copie({ v: g[k] }).v; });
   });
   rendu(); valide(); peint();

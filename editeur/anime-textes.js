@@ -26,17 +26,17 @@ const LETTRES_B = {
 };
 const LETTRES_S = { fuit: ["Fuit la souris", {}], attire: ["Attirée par la souris", {}], loupe: ["Loupe", {}], etire: ["S'étire", {}], penche: ["S'écarte comme l'herbe", {}], souleve: ["Se soulève", {}], allume: ["S'allume", {}], tremble: ["Prend peur", {}], brouille: ["Se brouille", {}], saute: ["Saute", {}], pirouette: ["Pirouette", {}], volte: ["Se retourne", {}], disperse: ["S'éparpille", {}], ondule: ["Ondule", {}] };
 const LETTRES_D = { bourre: ["Titube", {}], penche: ["Penche avec la vitesse", {}], etire: ["S'étire avec la vitesse", {}], ondule: ["Ondule", {}], ecarte: ["S'écarte", {}], roule: ["Roule", {}], allume: ["S'allume en avançant", {}], leve: ["Se lève", {}], assemble: ["S'assemble", {}], disperse: ["S'éparpille en partant", {}] };
-const LETTRES = { e: LETTRES_E, b: LETTRES_B, s: LETTRES_S, d: LETTRES_D };
+const EFFETS_TX = { e: LETTRES_E, b: LETTRES_B, s: LETTRES_S, d: LETTRES_D };
 const GROUPES_LETTRES = {              // l'ordre et les titres des listes du volet
   e: [["Douces", "fondu monte descend flou vague resserre glisse loin pres grossit"], ["Écriture", "ecrit plume tampon dechiffre rouleaux neon bloc"], ["Pliage", "deplie accordeon eventail volte"], ["Cirque", "tombe lancees pirouette pendule domino tourbillon rassemble tourne"], ["Ressort", "ressort pousse gelee zigzag"]],
   b: [["À la main", "tremble frisson bancal bourre encre"], ["Ondes", "vague tangue fil flotte respire etire accordeon"], ["Cirque", "sautille balle jongle manege pendule domino volte"], ["Lumière et couleur", "couleurs reflet neon efface glitch"]],
 };
 const PARTS_LETTRES = { e: "À l'arrivée, quand le texte paraît à l'écran", b: "Sans fin", s: "Sous la souris", d: "Quand la page défile" };
 const ROSE_LT = "var(--mep-c5,#ed11ff)", ACCENT_LT = "var(--mep-c3,#9781ff)";
-const aPartLettres = (l, q) => !!(l && l[q] && LETTRES[q][l[q].t]);
+const aPartLettres = (l, q) => !!(l && l[q] && EFFETS_TX[q][l[q].t]);
 const aLettres = an => !!(an && an.l && ["e", "b", "s", "d"].some(q => aPartLettres(an.l, q)));
 function valLettres(q, x) {            // les valeurs d'un effet, celles de départ comprises
-  const M = LETTRES[q][x.t][1], dit = Object.fromEntries(Object.entries(x).filter(y => y[1] != null && y[1] !== "")), par = dit.par || (dit.par === undefined && M.par) || "";
+  const M = EFFETS_TX[q][x.t][1], dit = Object.fromEntries(Object.entries(x).filter(y => y[1] != null && y[1] !== "")), par = dit.par || (dit.par === undefined && M.par) || "";
   const base = q === "e" ? { dur: 0.8, ecart: par === "g" ? 180 : par === "m" ? 110 : 45, ease: "doux" } : q === "b" ? { dur: 2.4 } : {}, v = Object.assign(base, M, M[par], dit);
   v.par = par === "l" ? "" : par; delete v.m; if (typeof v.g === "object") delete v.g;
   return v;
@@ -63,13 +63,13 @@ const cssLettres = s => `@media screen{html.mep-let ${s}:not(.mepl-pret){-webkit
 /* ---------- le volet de droite ---------- */
 const lettresVa = (e, a, G) => /^(texte|bouton|lien)$/.test(G) && !!e && !!e.textContent.trim();      // sur quoi un texte animé a un sens
 function choixLettres(q) {
-  const t = k => `<option value="${k}">${esc(LETTRES[q][k][0])}</option>`, g = GROUPES_LETTRES[q];
-  return rang("Effet", `<select data-k="c.an.l.${q}.t" data-re="1"><option value="">Aucun</option>${g ? g.map(x => `<optgroup label="${esc(x[0])}">${x[1].split(" ").map(t).join("")}</optgroup>`).join("") : Object.keys(LETTRES[q]).map(t).join("")}</select>`);
+  const t = k => `<option value="${k}">${esc(EFFETS_TX[q][k][0])}</option>`, g = GROUPES_LETTRES[q];
+  return rang("Effet", `<select data-k="c.an.l.${q}.t" data-re="1"><option value="">Aucun</option>${g ? g.map(x => `<optgroup label="${esc(x[0])}">${x[1].split(" ").map(t).join("")}</optgroup>`).join("") : Object.keys(EFFETS_TX[q]).map(t).join("")}</select>`);
 }
 function groupeLettres(it, e) {
   const l = ((it.c || {}).an || {}).l || {}, la = q => aPartLettres(l, q) ? valLettres(q, l[q]) : null, E = la("e"), B = la("b"), S = la("s"), D = la("d"), k = (q, x) => `c.an.l.${q}.${x}`, mots = { "": "une lettre", m: "un mot", g: "une ligne" };
   const courbes = Object.keys(COURBES).map(x => [x, COURBES[x][0]]), pareille = !Pareils.la() && e && !aLettres((it.c || {}).an) && Object.keys(P.el).some(s => { try { return Pareils.est(s) && aLettres(((P.el[s] || {}).c || {}).an) && e.matches(s); } catch (x) { return false; } });
-  const par = (q, v) => choix("Bouge par", k(q, "par"), LETTRES[q][v.t][1].par === "g" ? [["", "Ligne"], ["m", "Mot"], ["l", "Lettre"]] : [["", "Lettre"], ["m", "Mot"], ["g", "Ligne"]], true);
+  const par = (q, v) => choix("Bouge par", k(q, "par"), EFFETS_TX[q][v.t][1].par === "g" ? [["", "Ligne"], ["m", "Mot"], ["l", "Lettre"]] : [["", "Lettre"], ["m", "Mot"], ["g", "Ligne"]], true);
   const force = q => num("Force", k(q, "k"), { min: 0, max: 300, pas: 5, u: "%", ph: 100 }), sac = q => num("Image par image", k(q, "sac"), { min: 0, max: 24, pas: 1, u: "/s", ph: 0, aide: "0 : fluide. 4 à 12 images par seconde : saccadé, comme un dessin animé fait à la main" });
   const oui = E || B || S || D;
   let h = `<p class="petit">Les lettres bougent une à une. Rien ne bouge pendant qu'on écrit ou qu'on règle : chaque changement se joue une fois ici, et le mode « Naviguer » montre tout comme sur le site.</p>`;
@@ -192,7 +192,7 @@ const MiniLettres = (() => {           // les petits textes des cases : ils joue
   const mod = (id, nom, mot, l, c, mots) => ({ id, nom, mots: "texte anime lettre animation " + (mots || ""), mini: l ? MiniLettres.html(id, mot, l) : `<span class="lt-mini"><b style="opacity:.4">Abc</b></span>`, fait: () => modeleLettres(nom, mot, l, c) });
   ajouteModeles("Textes animés", RECETTES_LETTRES.map(x => mod("lt-" + x[0], x[1], x[2], x[3], x[4], x[5])).concat([mod("lt-aucun", "Sans effet de lettres", "", null, null, "retirer enlever")]));
   const MOTS = { e: ["Arrive", "Bonsoir", "Salut", "Entrée", "Magie", "Voilà"], b: ["Encore", "Toujours", "Danse", "Cirque", "Ronde"], s: ["Touche", "Viens", "Souris", "Coucou"], d: ["Descends", "Suite", "Plus bas"] };
-  const un = (q, plus) => Object.keys(LETTRES[q]).map((t, i) => mod(`lt-${q}-${t}`, LETTRES[q][t][0], MOTS[q][i % MOTS[q].length], { [q]: { t } }, null, plus));
+  const un = (q, plus) => Object.keys(EFFETS_TX[q]).map((t, i) => mod(`lt-${q}-${t}`, EFFETS_TX[q][t][0], MOTS[q][i % MOTS[q].length], { [q]: { t } }, null, plus));
   const ordre = q => { const o = GROUPES_LETTRES[q].map(x => x[1]).join(" ").split(" "); return (a, b) => o.indexOf(a.id.split("-")[2]) - o.indexOf(b.id.split("-")[2]); };
   ajouteModeles("Textes : à l'arrivée", un("e", "arrivee apparition entree").sort(ordre("e")));
   ajouteModeles("Textes : sans fin", un("b", "boucle sans fin").sort(ordre("b")));
