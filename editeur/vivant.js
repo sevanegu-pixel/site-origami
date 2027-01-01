@@ -209,25 +209,123 @@ function mepVit(doc) {
       var dehors = function (ev) { if (!r.isConnected) { doc.removeEventListener("click", dehors, true); return; } if (!r.contains(ev.target)) replie(); };
       doc.addEventListener("click", dehors, true);
     }
+    var place = function (li) {           // un grand panneau de sous-liens s'ouvre sous son lien, sans sortir de l'écran
+      var p = li.querySelector(".mepw-sous"), N = r.getBoundingClientRect(), l = li.getBoundingClientRect(), k = r.offsetWidth ? N.width / r.offsetWidth : 1, W = doc.documentElement.clientWidth, w = p && p.getBoundingClientRect().width;
+      if (w) r.style.setProperty("--mw-sx", Math.round((borne(l.left + l.width / 2 - w / 2, 8, Math.max(8, W - w - 8)) - N.left) / (k || 1)) + "px");
+    };
+    if (r.hasAttribute("data-sd") && r.getAttribute("data-sens") !== "v") {
+      parents.forEach(function (li) { ["mouseenter", "focusin", "click"].forEach(function (n) { li.addEventListener(n, function () { place(li); win.setTimeout(function () { place(li); }, 0); }); }); });
+      r.__mwPlace = function () { parents.forEach(function (li) { if (li.classList.contains("mepw-ouvert")) place(li); }); }; r.__mwPlace();
+    }
     if (!b || !liens) return;
-    b.addEventListener("click", function () {
-      if (edition() || doc.querySelector("mep-o.mepw-volet")) return;
-      var o = doc.createElement("mep-o"), avant = doc.documentElement.style.overflow, cs = win.getComputedStyle(r);
+    r.__mwVolet = function (essai) {      // ouvre le volet ; essai : depuis l'appli, pour le montrer pendant qu'on édite. Rend de quoi le refermer
+      if ((edition() && !essai) || doc.querySelector("mep-o.mepw-volet")) return null;
+      var o = doc.createElement("mep-o"), avant = doc.documentElement.style.overflow, cs = win.getComputedStyle(r), riche = r.hasAttribute("data-r"), cote = r.getAttribute("data-volet") || "droite";
       o.className = "mepw-volet"; o.style.cssText = r.style.cssText; o.style.fontFamily = cs.fontFamily;
-      o.setAttribute("data-cote", r.getAttribute("data-volet") || "droite"); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Menu");
+      o.setAttribute("data-cote", cote); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Menu");
       o.innerHTML = '<div><button type="button" class="x" aria-label="Fermer le menu">×</button><ul>' + liens.innerHTML + "</ul></div>";
+      if (riche) voletRiche(r, o, b, cote, cs);
       var touche = function (ev) { if (ev.key === "Escape") ferme(); };
       var ferme = function () {
-        o.classList.remove("on"); doc.removeEventListener("keydown", touche, true); doc.documentElement.style.overflow = avant; b.setAttribute("aria-expanded", "false");
-        win.setTimeout(function () { o.remove(); }, 320);
+        o.classList.remove("on"); doc.removeEventListener("keydown", touche, true); if (cote !== "coin") doc.documentElement.style.overflow = avant; b.setAttribute("aria-expanded", "false");
+        win.setTimeout(function () { o.remove(); }, riche ? 720 : 320);
       };
-      o.addEventListener("click", function (ev) { if (ev.target === o || ev.target.closest(".x") || ev.target.closest("a")) ferme(); });
+      o.addEventListener("click", function (ev) { if (ev.target.closest(".mepw-pli")) return; if (ev.target === o || ev.target.closest(".x") || ev.target.closest("a")) ferme(); });
       doc.addEventListener("keydown", touche, true);
-      doc.documentElement.style.overflow = "hidden"; b.setAttribute("aria-expanded", "true");
+      if (cote !== "coin") doc.documentElement.style.overflow = "hidden";
+      b.setAttribute("aria-expanded", "true");
       doc.body.appendChild(o);
       o.getBoundingClientRect(); o.classList.add("on");          // le volet glisse en place
-      o.querySelector(".x").focus();
+      if (!essai) o.querySelector(cote === "coin" ? "a" : ".x").focus();
+      return ferme;
+    };
+    b.addEventListener("click", function () { r.__mwVolet(); });
+  }
+  /* Le volet d'un menu qui se sert des réglages d'elements-menu.js : son titre, son texte du bas, ses images, son arrivée. */
+  function voletRiche(r, o, b, cote, cs) {
+    var d = o.firstElementChild, ul = d.querySelector("ul"), q = b.getBoundingClientRect(), W = doc.documentElement.clientWidth, H = win.innerHeight;
+    var lis = function () { return [].slice.call(ul.children); };
+    o.setAttribute("data-r", ""); ["num", "vd", "vj", "vv", "vq", "vh", "vs"].forEach(function (k) { if (r.hasAttribute("data-" + k)) o.setAttribute("data-" + k, r.getAttribute("data-" + k)); });
+    ["letterSpacing", "textTransform", "fontWeight", "fontStyle"].forEach(function (k) { o.style[k] = cs[k]; });
+    var mot = function (classe, texte) {      // du texte simple ; une adresse mail, un téléphone ou une adresse de site y deviennent des liens
+      var p = doc.createElement("p"); p.className = classe;
+      texte.split("\n").forEach(function (l, i) {
+        if (i) p.appendChild(doc.createElement("br"));
+        l.split(/(https?:\/\/[^\s]+|[\w.+-]+@[\w-]+\.[\w.-]+|\+?\d[\d ().\/-]{8,}\d)/).forEach(function (m, j) {
+          if (!m) return; if (j % 2 === 0) { p.appendChild(doc.createTextNode(m)); return; }
+          var a = doc.createElement("a"); a.textContent = m.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); a.href = /^http/.test(m) ? m : m.indexOf("@") > 0 ? "mailto:" + m : "tel:" + m.replace(/[^\d+]/g, ""); p.appendChild(a);
+        });
+      });
+      return p;
+    };
+    if (r.style.getPropertyValue("--mw-vec")) o.style.setProperty("--mw-ec", r.style.getPropertyValue("--mw-vec")); else o.style.removeProperty("--mw-ec");      // la couleur de l'effet du volet, à part de celle du menu
+    if (r.getAttribute("data-vtl")) d.insertBefore(mot("mepw-vtl", r.getAttribute("data-vtl")), ul);
+    if (r.getAttribute("data-vp")) d.appendChild(mot("mepw-vp", r.getAttribute("data-vp")));
+    if (r.getAttribute("data-vbi")) { var f = doc.createElement("img"); f.className = "mepw-vbi"; f.alt = ""; f.src = r.getAttribute("data-vbi"); d.insertBefore(f, d.firstChild); }
+    tous(ul, "img").forEach(function (im) { im.removeAttribute("loading"); });
+    if (r.getAttribute("data-vd") === "images") {
+      var z = doc.createElement("div"), ims = []; z.className = "mepw-vim"; z.setAttribute("aria-hidden", "true");
+      var montre = function (i) { if (!ims[i]) return; ims.forEach(function (x, k) { if (x) x.classList.toggle("on", k === i); }); };
+      lis().forEach(function (li, i) {
+        var a = li.querySelector("a"), im = a && a.querySelector(".mepw-im"); if (!im) return;
+        ims[i] = im.cloneNode(); ims[i].className = ""; z.appendChild(ims[i]);
+        ["mouseenter", "focusin"].forEach(function (n) { li.addEventListener(n, function () { montre(i); }); });
+      });
+      if (z.childElementCount) { d.appendChild(z); win.setTimeout(function () { montre(ims.findIndex(Boolean)); }, 60); } else o.removeAttribute("data-vd");
+    }
+    if (r.hasAttribute("data-vs")) lis().forEach(function (li) {      // les sous-menus repliés : un « + » les ouvre
+      var s = li.querySelector("ul"), a = li.querySelector("a"); if (!s || !a) return;
+      var p = doc.createElement("button"); p.type = "button"; p.className = "mepw-pli"; p.setAttribute("aria-label", "Ouvrir le sous-menu"); p.setAttribute("aria-expanded", "false");
+      p.addEventListener("click", function () { p.setAttribute("aria-expanded", li.classList.toggle("deplie")); });
+      a.insertAdjacentElement("afterend", p);
+      if ((a.getAttribute("href") || "#") === "#") a.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); p.click(); });
     });
+    if (cote === "bandes") { var bd = doc.createElement("b"); bd.className = "mepw-bd"; bd.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i>"; o.insertBefore(bd, d); }
+    if (cote === "cercle") { o.style.setProperty("--mx", Math.round(q.left + q.width / 2) + "px"); o.style.setProperty("--my", Math.round(q.top + q.height / 2) + "px"); }
+    if (cote === "coin") {                // la petite carte s'ouvre à côté du bouton, du côté où il y a la place
+      var droite = q.left + q.width / 2 > W / 2, bas = q.top + q.height / 2 > H / 2;
+      d.style[droite ? "right" : "left"] = Math.max(12, Math.round(droite ? W - q.right : q.left)) + "px"; d.style[bas ? "bottom" : "top"] = Math.max(12, Math.round(bas ? H - q.top + 10 : q.bottom + 10)) + "px";
+      d.style.transformOrigin = (droite ? "100%" : "0") + " " + (bas ? "100%" : "0");
+    }
+  }
+
+  /* ----- repères : des points (ou des traits, des numéros, des titres) pour aller d'une partie de la page à l'autre, ou la barre de lecture ----- */
+  function reperes(r) {
+    var sorte = r.getAttribute("data-sorte") || "points", barre = r.querySelector(".mepw-rep-b"), ul = r.querySelector("ul"), parties = [], minute = 0;
+    var trouve = function () {
+      var P = doc.getElementById("mep-page") || doc.querySelector("main") || doc.body, H = win.innerHeight;
+      return [].filter.call(P.querySelectorAll("mep-s,section"), function (s) {
+        if (s.closest("header,footer,nav,mep-f,mep-o,mep-a") || (s.parentElement && s.parentElement.closest("mep-s,section"))) return false;
+        var b = s.getBoundingClientRect(); return b.width > 0 && b.height > H * 0.28;
+      });
+    };
+    var dits = (r.getAttribute("data-noms") || "").split("\n").map(function (x) { return x.trim(); });
+    var titre = function (s, i) {          // le nom choisi, sinon le plus gros texte de la partie
+      if (dits[i]) return dits[i];
+      var g = null, t = 0; tous(s, "h1,h2,h3,mep-a[data-type=texte]").forEach(function (e) { var x = (e.textContent || "").replace(/\s+/g, " ").trim(), f = parseFloat(win.getComputedStyle(e.querySelector("*") || e).fontSize) || 0; if (x && x.length < 90 && f > t) { t = f; g = x; } });
+      return g ? (g.length > 34 ? g.slice(0, 32).replace(/\s+\S*$/, "") + "…" : g) : "Partie " + (i + 1);
+    };
+    var ou = function () {
+      if (!r.isConnected) { win.removeEventListener("scroll", suit); win.removeEventListener("resize", refait); return; }
+      if (barre) { var h = doc.documentElement.scrollHeight - win.innerHeight; barre.style.transform = "scaleX(" + (h > 0 ? borne(win.scrollY / h, 0, 1) : 0) + ")"; return; }
+      var m = win.innerHeight * 0.45, k = 0; parties.forEach(function (s, i) { if (s.getBoundingClientRect().top <= m) k = i; });
+      tous(ul, "a").forEach(function (a, i) { a.classList.toggle("on", i === k); if (i === k) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    };
+    var suit = function () { if (!minute) minute = win.requestAnimationFrame(function () { minute = 0; ou(); }); };
+    var refait = function () {
+      if (barre) { ou(); return; }
+      var noms = new Map(), l = trouve().filter(function (s, i) { if (dits[i] === "-") return false; noms.set(s, titre(s, i)); return true; });      // un tiret : cette partie n'a pas de repère
+      if (l.length === parties.length && l.every(function (s, i) { return s === parties[i]; })) { ou(); return; }
+      parties = l; ul.textContent = "";
+      l.forEach(function (s, i) {
+        var li = doc.createElement("li"), a = doc.createElement("a"), b = doc.createElement("b"), n = doc.createElement("span"), t = noms.get(s);
+        a.href = "#"; a.setAttribute("aria-label", t); b.textContent = sorte === "numeros" ? (i < 9 ? "0" : "") + (i + 1) : ""; n.textContent = t; a.appendChild(b); a.appendChild(n); li.appendChild(a); ul.appendChild(li);
+        a.addEventListener("click", function (ev) { ev.preventDefault(); if (!edition()) s.scrollIntoView({ behavior: win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
+      });
+      ou();
+    };
+    refait(); win.addEventListener("scroll", suit, { passive: true }); win.addEventListener("resize", refait); win.addEventListener("load", refait);
+    r.__mwRefait = refait;
   }
 
   /* ----- formulaire : le message part par la messagerie du visiteur, ou par un service d'envoi ----- */
@@ -903,7 +1001,7 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});

@@ -1,0 +1,42 @@
+/* Le volet de droite des menus (menu-reglages.js) : les replis, le choix d'un petit symbole, la grille des effets, des découpes, des dessins du ☰. */
+.pli{margin:6px 0;border:1px solid var(--trait);border-radius:7px}
+.pli>summary{position:relative;padding:6px 8px 6px 22px;cursor:pointer;list-style:none;font-size:12.5px;color:var(--txt)}
+.pli>summary::-webkit-details-marker{display:none}
+.pli>summary::before{content:"▸";position:absolute;left:8px;color:var(--doux)}
+.pli[open]>summary::before{content:"▾"}
+.pli>summary:hover{color:#fff;background:#ffffff0a}
+.pli[open]>summary{border-bottom:1px solid var(--trait)}
+.pli>div{padding:6px 8px}
+.rang .sy-vu{min-width:38px;min-height:30px;display:inline-flex;align-items:center;justify-content:center}
+.rang .sy-vu .pi{width:20px;height:20px}
+.sg{font-weight:400;font-size:17px;line-height:1}
+.sy-grille{max-height:236px;overflow:auto;margin:2px 0 8px;padding:2px 6px 6px;border:1px solid var(--trait);border-radius:7px;background:var(--fond)}
+.sy-grille h5,.mn-effets h5{margin:8px 2px 4px;font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--doux)}
+.sy-grille>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.sy-grille button{display:grid;place-items:center;min-width:0;height:32px;padding:0;border-color:transparent;background:none}
+.sy-grille button:hover{border-color:var(--lav)}
+.sy-grille button.on{border-color:var(--lav);background:#34295f}
+.sy-grille .pi{width:19px;height:19px}
+.mn-effets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;--mw-ec:#b6a6ff;--mw-cs:#0b0a10}
+.mn-effets h5{grid-column:1/-1;margin-bottom:0}
+.mn-effets button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:3px;min-width:0;height:62px;padding:6px 2px 4px;overflow:hidden;background:var(--fond)}
+.mn-effets button.rien{grid-column:1/-1;height:auto;padding:5px}
+.mn-effets button.on{border-color:var(--lav);background:#34295f}
+.mn-effets small{font-size:10px;line-height:1.1;color:var(--doux);white-space:normal;text-align:center}
+.mn-effets button.on small{color:#fff}
+.mn-effets mep-a{display:grid;place-items:center;flex:1;width:100%}
+.mn-effets .mepw-liens{display:flex;gap:8px;margin:0;padding:0;list-style:none}
+.mn-effets .mepw-liens a{position:relative;display:inline-flex;align-items:center;gap:.3em;padding:1px 3px;font:600 14px/1.25 system-ui,sans-serif;color:#fff;white-space:nowrap}
+.mn-effets .mepw-t{display:inline-block}
+.mn-effets .mepw-ic{width:17px;height:17px}
+.mn-effets [data-ef="efface"] a,.mn-effets [data-ef="floute"] a{font-size:12px}
+.mn-decoupes,.mn-burgers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
+.mn-decoupes button,.mn-burgers button{min-width:0;padding:6px 5px;background:var(--fond)}
+.mn-decoupes button.on,.mn-burgers button.on{border-color:var(--lav);background:#34295f}
+.mn-decoupes i{display:block;height:14px;background:var(--lav);font-size:13px}
+.mn-decoupes i.tk{-webkit-mask:radial-gradient(circle 4px at 0 50%,#0000 96%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 4px at 100% 50%,#0000 96%,#000) 100% 0/51% 100% no-repeat;mask:radial-gradient(circle 4px at 0 50%,#0000 96%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 4px at 100% 50%,#0000 96%,#000) 100% 0/51% 100% no-repeat}
+.mn-burgers button{display:grid;place-items:center;height:32px}
+.mn-burgers svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mn-burgers b{font-size:11px;font-weight:600}
+.outils button.on{background:var(--lav);color:#0b0a10}
+body.volet-vu #calque{opacity:0;pointer-events:none}

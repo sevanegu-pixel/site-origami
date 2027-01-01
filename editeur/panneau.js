@@ -288,7 +288,7 @@ function peint() {
   etat(); signature = "";
   queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
-  peintCalques(); sousMenus();
+  peintCalques(); sousMenus(); VoletVu.suit();
   if (!doc) { panneau.innerHTML = ""; return; }
   if (jadis) { peintJadis(); return; }      // un enregistrement d'avant : le volet dit lequel, ce qui diffère d'aujourd'hui, et propose de le reprendre (historique.js)
   const e = sel && trouve(sel), a = ajout(), ou = NOMS_APPAREIL[appareil], n = sels.length;

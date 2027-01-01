@@ -279,12 +279,25 @@ function versZone(ss, zone) {         // des ajouts changent de section : ils s'
 /* Chaque famille (Texte, Images, Formes…) se déplie d'un clic sur son titre ; celles qu'on a ouvertes le restent (OPT.familles). */
 const familleOuverte = t => !!(OPT.familles || {})[t];
 voletAjouter.addEventListener("click", ev => {
+  const g = ev.target.closest ? ev.target.closest("h3[data-gr]") : null;      // un groupe, dans une famille : le premier est ouvert tant qu'on n'y a pas touché
+  if (g) { const plie = g.classList.toggle("plie"); regleOption("familles", Object.assign({}, OPT.familles, { [g.dataset.gr]: plie ? 0 : 1 })); return; }
   const t = ev.target.closest ? ev.target.closest("h2") : null, s = t && t.parentElement;
   if (!s || !s.dataset.fam) return;
   const o = Object.assign({}, OPT.familles);
   if (s.classList.toggle("plie")) delete o[s.dataset.fam]; else o[s.dataset.fam] = 1;
   regleOption("familles", o);
 });
+/* Les cases d'une famille : d'abord celles sans groupe, puis chaque groupe sous son titre, qui se déplie (rangeCases et ajouteModeles, modeles.js). */
+function casesParGroupe(t, xs, dessin) {
+  const nu = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), groupes = new Map([["", []]]);
+  xs.forEach(x => { const g = GROUPES_CASES[x[0]] || ""; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(x); });
+  const noms = [...groupes.keys()].filter(Boolean);
+  const cat = (l, g) => {
+    const cases = l.map(([k, n, mots]) => { const d = dessin(k); return { v: /^<i class="pv/.test(d), h: `<button data-n="${k}"${/^<i class="pv bande/.test(d) ? ' class="bande"' : ""} data-mots="${esc(nu([t, g, n, k, mots || ""].join(" ")))}" title="Ajouter : ${esc(n)}">${d}${t === "Symboles" ? "" : `<span>${esc(n)}</span>`}</button>` }; });
+    return `<div class="cat${t === "Symboles" ? " serre" : ""}${cases.filter(c => c.v).length * 2 > cases.length ? " vraies" : ""}"${g ? ` data-g="${esc(g)}"` : ""}>${cases.map(c => c.h).join("")}</div>`;
+  };
+  return (groupes.get("").length || !noms.length ? cat(groupes.get(""), "") : "") + noms.map((g, i) => { const c = t + " › " + g, o = (OPT.familles || {})[c]; return `<h3 data-gr="${esc(c)}"${(o == null ? i === 0 : o) ? "" : ' class="plie"'} title="Déplier ou replier"><span>${esc(g)}</span><small>${groupes.get(g).length}</small></h3>${cat(groupes.get(g), g)}`; }).join("");
+}
 function peintAjouter() {
   const mini = { titre: '<b style="font:700 19px Georgia,serif">Titre</b>', soustitre: '<b style="font:600 14px Georgia,serif">Sous-titre</b>', texte: '<span style="font-size:10.5px;line-height:1.25;text-align:left">Un paragraphe de texte courant.</span>',
     bouton: '<i class="pb" style="background:#9781ff;color:#0b0a10;rotate:-3deg">Bouton</i>', boutonContour: '<i class="pb" style="border:1.5px solid #fff">Bouton</i>', boutonRond: '<i class="pb" style="background:#fff;color:#0b0a10;border-radius:20px">Bouton</i>', boutonTexte: '<i class="pb" style="color:#9781ff;text-decoration:underline">Lien →</i>',
@@ -310,9 +323,9 @@ function peintAjouter() {
   const tout = [familleMesModeles()].concat(groupes.slice(0, 6), CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(6)).map(([t, xs]) => [t, xs.slice()]), symb = CATALOGUE_ELEMENTS.slice(-1);      // « Mes modèles » en tête, les éléments tout faits entre les images et les lignes, les symboles à la fin
   FAMILLES_MODELES.forEach(([t, ids]) => { const f = tout.find(x => x[0] === t) || (tout.push([t, []]), tout[tout.length - 1]); f[1].push(...ids.map(caseModele)); });      // les modèles (modeles.js) : dans leur famille, ou dans une famille à eux
   tout.push(...symb);
-  const dessin = k => mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^(mod|moi):/.test(k) ? dessinModele(k) : /^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
+  const dessin = k => vignette(k) || mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^(mod|moi):/.test(k) ? dessinModele(k) : /^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
   voletAjouter.innerHTML = `<input type="search" id="cherche" placeholder="Chercher un élément…" aria-label="Chercher un élément à ajouter"><div class="entrees"><button data-xp="tous" title="Les images, vidéos, sons et documents du site, et ceux de cet ordinateur">Mes fichiers…</button><button data-xp="banques" title="Chercher des images, des vidéos et des sons libres de droits, dans toutes les banques à la fois">Images libres…</button><button data-symboles title="Chercher un symbole vectoriel parmi 48 000 rangés dans l'appli, ou dans les banques en ligne">Symboles…</button><button data-formes title="Chercher une forme parmi ${Object.keys(FormesBanque.CLES).length}, la régler, ou retrouver les tiennes">Formes…</button></div><div class="entrees ailleurs" hidden><button data-ailleurs="formes"></button><button data-ailleurs="symboles"></button></div>`
-    + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section data-fam="${esc(t)}"${familleOuverte(t) ? "" : ' class="plie"'}><h2 title="Déplier ou replier cette famille">${t}</h2><div class="cat${t === "Symboles" ? " serre" : ""}">${xs.map(([k, l, mots]) => `<button data-n="${k}" data-mots="${esc((t + " " + l + " " + k + " " + (mots || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())}" title="Ajouter : ${esc(l)}">${dessin(k)}${t === "Symboles" ? "" : `<span>${esc(l)}</span>`}</button>`).join("")}</div></section>`).join("")
+    + tout.map(([t, xs]) => (t === "Texte" ? "<section data-textes-theme hidden></section>" : "") + `<section data-fam="${esc(t)}"${familleOuverte(t) ? "" : ' class="plie"'}><h2 title="Déplier ou replier cette famille">${t}</h2>${casesParGroupe(t, xs, dessin)}</section>`).join("")
     + `<p class="petit">Un clic sur un titre déplie sa famille. L'objet arrive au milieu de l'écran, dans la section visible. Il se déplace, se tourne et se règle ensuite dans le volet de droite. Une section arrive sous celle qu'on regarde ; un en-tête ou un pied de page, en haut ou en bas de toutes les pages. Un séparateur se colle au bas de la section visible (au haut, si le bas en a déjà un). Une boîte tient ce qu'on y glisse : tout bouge avec elle ; tant qu'elle est choisie, ce qu'on ajoute y arrive. Une fenêtre surgissante s'ouvre par-dessus la page : tant qu'elle est ouverte, ce qu'on ajoute y arrive.</p>`;
   voletAjouter.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (!doc) return; if (mode !== "edit") { dit("Repasser sur « Éditer » pour ajouter un objet"); return; } NOUVEAUX[b.dataset.n](); });
   voletAjouter.querySelector("[data-symboles]").onclick = () => symbolesOuvre();      // la fenêtre des symboles vectoriels (symboles.js)
@@ -321,7 +334,7 @@ function peintAjouter() {
   $("#cherche").oninput = ev => {      // ne garde que les éléments dont le nom contient ce qu'on tape
     const q = ev.target.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     voletAjouter.classList.toggle("cherche", !!q);      // pendant qu'on cherche, tout ce qui correspond se voit, famille repliée ou non
-    voletAjouter.querySelectorAll("section").forEach(s => { let vu = 0; s.querySelectorAll("[data-n]").forEach(b => { const oui = !q || b.dataset.mots.includes(q); b.hidden = !oui; if (oui) vu++; }); s.hidden = !vu; });
+    voletAjouter.querySelectorAll("section").forEach(s => { let vu = 0; s.querySelectorAll("[data-n]").forEach(b => { const oui = !q || b.dataset.mots.includes(q); b.hidden = !oui; if (oui) vu++; }); s.hidden = !vu; s.querySelectorAll("h3[data-gr]").forEach(h => { h.hidden = h.nextElementSibling.hidden = !!q && !h.nextElementSibling.querySelector("[data-n]:not([hidden])"); }); });
     const l = voletAjouter.querySelector(".ailleurs"), mot = ev.target.value.trim(), n = q ? FormesBanque.cherche(q).length : 0, [f, y] = l.children;      // ce qu'on cherche est peut-être dans la banque de formes, ou parmi les symboles
     l.hidden = !q; f.hidden = !n; f.textContent = `${n} forme${n > 1 ? "s" : ""} « ${mot} »…`; y.textContent = `Symboles « ${mot} »…`; [f, y].forEach(b => { b.title = b.textContent; });
     f.onclick = () => Formes.ouvre({ pour: "page", q: mot }); y.onclick = () => symbolesOuvre().then(i => i && i.cherche(mot));
