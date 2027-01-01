@@ -147,7 +147,7 @@ const Allure = (() => {
   /* x : { corps, tour } : toute la page ; un calque peut en faire le tour (ni la page, ni une ligne, ni un séparateur). → { haut, bas } */
   function bordure(x) {
     const { c, n } = vue(), b = c.bd || {}, deg = bdDeg(b), vu = empreinte(c.bd, c.filet), aussi = x.tour, h = derriere(sel);
-    const ks = Object.keys(BORDS).filter(k => aussi || !(BORDS[k][1] || {}).deg), choisie = aBordure(c.bd) ? ks.find(k => k !== "non" && empreinte(BORDS[k][1], BORDS[k][2]) === empreinteSans(c, BORDS[k])) : "";
+    const ks = Object.keys(BORDS).filter(k => aussi || !(BORDS[k][1] || {}).deg), choisie = aBordure(c.bd) ? ks.find(k => k !== "non" && pareille(k, c)) : "";
     return {
       haut: repli("bords-faits", "Bordures toutes faites", tuiles("bordFait", ks.map(k => { const [nom, B, F] = BORDS[k], m = accentsTheme({ b: copie(B), f: F && copie(F) }); return [k, nom, `<b${h ? ` style="background:${h}"` : ""}><i style="${esc(apercuBord(B && m.b, F && m.f))}"></i></b>`]; }), choisie), true),
       bas: repli("bord-cotes", "Côté par côté", [["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(unCote).join("") + `<p class="petit">Épaisseur, trait et couleur de chaque côté. Vide : comme les autres.</p>`)
@@ -162,6 +162,7 @@ const Allure = (() => {
     return empreinte(Object.assign(b, ["ch", "cd", "cb", "cg"].reduce((o, k) => { o[k] = memeTeinte(b[k], B[k]) ? B[k] : b[k]; return o; }, {})), c.filet);
   }
   const memeTeinte = (a, b) => !!a && !!b && a === accentsTheme({ v: b }).v;
+  const pareille = (k, c) => { const M = BORDS[k], vu = empreinteSans(c, M); return empreinte(M[1], M[2]) === vu || !!M[1].deg && empreinte(accentsTheme(copie(M[1])), M[2]) === vu; };      // un dégradé posé sur un site qui a son thème en porte les couleurs
 
   /* ---------- les cadres décorés ---------- */
   const vuesCadres = {};
