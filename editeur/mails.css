@@ -307,6 +307,7 @@
 .ml-quand{display:flex;align-items:center;gap:9px}.ml-quand input{padding:8px 10px!important;font-size:14px!important}
 .ml-ecf{display:flex;flex-direction:column}.ml-ecf .ml-ec>header [data-e="ferme"]{display:none}.ml-ec:not(.plein){overflow:clip}.ml-ec:not(.plein)>footer{position:sticky;bottom:0;z-index:3;background:#15131d}
 .mince .ml-ec>footer button>span:not(.ml-lot){display:none}
+.mini .ml-haut{flex-wrap:wrap}.mini .ml-haut>.ml-cherche{order:9;flex:1 1 100%;max-width:none}.mini .ml-haut .ml-onglets{margin-right:auto}.mini .ml-tri{flex-wrap:wrap}.mini .ml-tri>b{flex:1 1 100%}.mini .ml-tri>b+span{display:none}.mini .ml-ecb{flex-wrap:wrap}.mini .ml-ec>footer{gap:5px;padding-left:10px;padding-right:10px}.mini .ml-ge{gap:0}
 
 /* ---------- relier une boîte (mails-relie.js) ---------- */
 .ml-re{display:grid;grid-template:"haut haut" auto "pas corps" minmax(0,1fr) / 220px minmax(0,1fr)}
