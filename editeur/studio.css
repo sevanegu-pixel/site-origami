@@ -450,6 +450,8 @@ svg.st-zone{overflow:hidden}
 .at-dial .st-q>span{display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center;gap:10px}
 .at-dial .st-q input[type=range]{width:100%;accent-color:var(--lav)}
 .at-dial label[hidden]{display:none!important}
+.at-dial .st-bornes>span{display:flex;align-items:center;gap:8px;color:var(--doux)}
+.at-dial .st-bornes input[type=text]{width:74px;text-align:right}
 
 @media (max-width:1180px){.st{--st-volet:272px}.at .st-formes button{font-size:10px}}
 @media (max-width:900px){.st{grid-template-columns:58px 236px minmax(0,1fr)}.at .st-rail button span{font-size:9.5px}.st .st-rang{grid-template-columns:70px minmax(0,1fr) 42px}.st-champ>span:first-child{width:70px}.st-formes{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -7,9 +7,9 @@
      P = { f: le film { r: sa forme (largeur / hauteur ; 0 : celle du premier morceau), ips, fe, fs: fondus du début et de la fin, fc: leur couleur, boucle: secondes fondues de la fin vers le début },
            c: [les morceaux : { id, s: la source, g: "video", "image" ou "fige", a, b (dans la source, en secondes), d (durée d'une image), v: vitesse, vc, vk, va : la vitesse qui change (studio-vitesse.js), inv: à l'envers, r: recette (studio-moteur.js), mv: le cadre qui bouge, p: passage vers le suivant, … }], t: [textes et images par-dessus], s: [sons] }
    StudioFilm.film(m, source) → F, qui dessine : m, le moteur (studio-moteur.js) ; source(id) → S.
-     await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur ; F.prevois(plan, t) ouvre d'avance le morceau d'après
+     await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur (F.rgba(surface) : les points, pour un gif) ; F.prevois(plan, t) ouvre d'avance le morceau d'après
      Un morceau détouré (voir studio-vif.js) : F.vise() = le morceau qu'on est en train de détourer ; F.detoureTout(plan, ips) cherche d'avance la forme du sujet sur toutes les images du film, F.VF.etat() dit où il en est
-   StudioFilm.voix(plan, source) → tout ce qui s'entend, pour StudioSon ; StudioFilm.son(plan, source, { debit, arret }) → la piste de son du fichier ; StudioFilm.sors(F, plan, o) → le mp4
+   StudioFilm.voix(plan, source) → tout ce qui s'entend, pour StudioSon ; StudioFilm.son(plan, source, { debit, arret }) → la piste de son du fichier ; StudioFilm.sors(F, plan, o) → le mp4 ; StudioFilm.gif(F, plan, o) → l'image animée (gif.js)
    StudioFilm.bouge(morceau, u, cadre, image) → le cadre, u secondes après le début du morceau, quand il avance, recule ou suit quelqu'un (c.mv ; pour « Suivre quelqu'un », voir studio-suivi.js)
    Le sommaire des fichiers est lu par mp4Ouvre (mp4.js) ; ce que l'ordinateur ne sait pas décoder image par image passe par une balise <video>, plus lente. */
 "use strict";
@@ -255,15 +255,18 @@ const StudioFilm = (() => {
       if (tx) { const n = StudioTextes.pose(m, c, s, L, H, der ? Object.assign({}, o, { der: 0 }) : o); if (n !== c) { m.rends(c); c = n; } } return c;
     }
     function voile(s) { const f = s.pl.P.f || {}, d = s.pl.duree; return { fondu: Math.max(f.fe ? 1 - borne(s.t / f.fe, 0, 1) : 0, f.fs ? 1 - borne((d - s.t) / f.fs, 0, 1) : 0), co: teinte(f.fc) }; }
-    function aDetourer(pl, ips, T) {  // les images qu'il faudra détourer, telles que le film les montrera ; d'abord celles qui suivent l'instant T
-      const R = [], voit = (x, S) => { const l = new Set(), av = new Set(); for (let i = Math.ceil(x.de * ips - 1e-6); i / ips < x.a - 1e-6 && i / ips < pl.tout; i++) { const t = i / ips + 1e-4; if (veutPour(pl, x, t)) (t < T - .2 ? av : l).add(S.rangDe(instant(x, t, S))); } if (l.size || av.size) R.push({ c: x.c, S, rangs: [...new Set([...l, ...av])], loin: l.size ? x.de : 1e6 + x.de }); };
+    function aDetourer(pl, ips, T, de, a) {  // les images qu'il faudra détourer, telles que le film les montrera ; d'abord celles qui suivent l'instant T ; de, a : seulement ce passage
+      const R = [], voit = (x, S) => { const l = new Set(), av = new Set(); for (let i = Math.ceil(x.de * ips - 1e-6); i / ips < x.a - 1e-6 && i / ips < pl.tout; i++) { const t = i / ips + 1e-4; if ((de == null || t > de - .3 && t < a + .3) && veutPour(pl, x, t)) (t < T - .2 ? av : l).add(S.rangDe(instant(x, t, S))); } if (l.size || av.size) R.push({ c: x.c, S, rangs: [...new Set([...l, ...av])], loin: l.size ? x.de : 1e6 + x.de }); };
       for (const x of pl.l.concat((pl.P.t || []).filter(c => c.g === "video" && !c.off).map(c => ({ c, de: c.de, a: c.de + c.d, d: c.d })))) { const S = x.c.g === "video" && aSujet(x.c) ? source(x.c.s) : null; if (S && S.sorte === "video") voit(x, S); } return R.sort((a, b) => a.loin - b.loin);
     }
     const veutPour = (pl, x, t) => surSujet(x.c.r) || F.vise() === x.c.id || x.i != null && derriere(pl, t);
     const F = {
       VF, vise: () => null, prepare, compose, rends: c => m.rends(c), vifs: pl => pl.l.some(x => x.c.g === "video" && aSujet(x.c) && (surSujet(x.c.r) || (pl.P.t || []).some(i => i.der && !i.off))) || (pl.P.t || []).some(c => c.g === "video" && !c.off && aSujet(c) && surSujet(c.r)),
-      detoureTout: (pl, ips, T) => VF.prevois(aDetourer(pl, ips, T || 0)),
+      detoureTout: (pl, ips, T, de, a) => VF.prevois(aDetourer(pl, ips, T || 0, de, a)),
       montre(s, c, o) { const t = m.toile; if (t.width !== c.l || t.height !== c.h) { t.width = c.l; t.height = c.h; } m.passe("filmfin", null, Object.assign({ T: c, trame: 1 }, o && o.nu ? null : voile(s)), FINI); return t; },
+      rgba(s, c, o) {                 // les points tels qu'on les voit, du haut vers le bas, pour une image animée
+        const L = c.l, H = c.h; if (!F.points || F.points.l !== L || F.points.h !== H) { if (F.points) m.oublie(F.points); F.points = m.surface(L, H); } m.passe("filmfin", F.points, Object.assign({ T: c, trame: 0 }, voile(s)), FINI); return m.lisDe(F.points, o || new Uint8Array(L * H * 4));
+      },
       yuv(s, c) {                     // de la carte graphique à l'encodeur : clarté et couleurs, BT.709, plage « télé »
         const L = c.l, H = c.h, W = Math.ceil(L / 8) * 8, K = H * 3 / 2, f = m.cible(L, H); m.passe("filmfin", f, Object.assign({ T: c, trame: 1 }, voile(s)), FINI); if (!F.sortie || F.sortie.l !== W / 4 || F.sortie.h !== K) { if (F.sortie) m.oublie(F.sortie); F.sortie = m.surface(W / 4, K); octets = new Uint8Array(W * K); }
         m.passe("filmyuv", F.sortie, { T: f, dim: [L, H], large: W }, YUV); m.rends(f); m.lisDe(F.sortie, octets); if (W === L) return octets;
@@ -274,7 +277,7 @@ const StudioFilm = (() => {
         const r = S.rangDe(instant(n, n.de, S)), T = source(x.c.s); if (T === S && !x.c.inv && !x.ts && r - S.rangDe(instant(x, x.a, S)) < 3 && r >= S.rangDe(instant(x, x.a, S))) return; const f = fil(n.c, S, r, ici.map(y => y.c.id)); f.flux.image(r, { avance: 3 }).catch(() => {});
       },
       oublie(id) { const f = fils.get(id); if (f) jette(id, f); }, oublieSource(S) { for (const [id, f] of fils) if (f.S === S) jette(id, f); VF.oublie(S); const i = fixes.get(S); if (i) { m.oublie(i.i); fixes.delete(S); } },
-      arrete() { tour++; }, ferme() { tour++; VF.ferme(); for (const [id, f] of fils) jette(id, f); fixes.forEach(x => m.oublie(x.i)); fixes.clear(); if (F.sortie) m.oublie(F.sortie); F.sortie = null; }, etat: () => [...fils].map(([id, f]) => [id, f.r, f.flux.etat()]),
+      arrete() { tour++; }, ferme() { tour++; VF.ferme(); for (const [id, f] of fils) jette(id, f); fixes.forEach(x => m.oublie(x.i)); fixes.clear(); if (F.sortie) m.oublie(F.sortie); F.sortie = null; if (F.points) m.oublie(F.points); F.points = null; }, etat: () => [...fils].map(([id, f]) => [id, f.r, f.flux.etat()]),
     };
     return F;
   }
@@ -290,5 +293,14 @@ const StudioFilm = (() => {
       const v = await enc.fin(), a = o.son ? await o.son : null; return o.arret && o.arret() ? null : mp4Ecris([v, a]);
     } catch (e) { enc.arrete(); throw e; }
   }
-  return { DROIT, lecteur, source, flux, ferme, plan, morceaux, instant, dureeDe, MOUVEMENTS, courbe, instantMv, bouge, voix, reglages, ouvreSons, son, film, sors };
+  async function gif(F, pl, o) {      // o : { l, h, ips, couleurs (255 au plus), trame, leger, boucle, de, a: le passage, avance(part, poids), arret() } → le fichier ; un film court tient en mémoire et ne se lit qu'une fois
+    const de = o.de || 0, a = o.a == null ? pl.duree : Math.min(pl.duree, o.a), n = Math.max(1, Math.round((a - de) * o.ips)), tout = n * o.l * o.h * 4 <= (o.memoire || 24e7), gardees = tout ? [] : null, pris = tout ? n : Math.min(n, 40), pal = gifPalette(o.couleurs);
+    let pas = Math.max(1, Math.round(pris * o.l * o.h / 4e6)) | 1, fait = 0; while (pas > 1 && o.l % pas === 0) pas += 2; const dis = poids => { if (o.avance) o.avance(++fait / (pris + n), poids); }, stop = () => o.arret && o.arret();
+    const image = async (i, oct) => { const t = Math.min(de + i / o.ips + 1e-4, pl.duree - 1e-4); let s = null; for (let k = 0; k < 4 && !s; k++) s = await F.prepare(pl, t, { avance: 6 }); if (!s) throw new Error("une image du film ne vient pas"); F.prevois(pl, t, .5); const c = F.compose(s, o.l, o.h, {}), r = F.rgba(s, c, oct); F.rends(c); return r; };
+    for (let j = 0; j < pris; j++) { if (stop()) return null; const r = await image(tout ? j : Math.round(j * (n - 1) / Math.max(1, pris - 1))); pal.voit(r, pas); if (gardees) gardees.push(r); dis(0); }      // d'abord les couleurs de tout le film : une seule palette, rien ne clignote
+    const enc = gifEncodeur({ largeur: o.l, hauteur: o.h, ips: o.ips, palette: pal.fin(), trame: o.trame, leger: o.leger, boucle: o.boucle }), oct = tout ? null : new Uint8Array(o.l * o.h * 4);
+    for (let i = 0; i < n; i++) { if (stop()) return null; enc.image(gardees ? gardees[i] : await image(i, oct)); if (gardees) { gardees[i] = null; if (i % 3 === 2) await attends(0); } dis(enc.poids); }
+    return stop() ? null : enc.fin();
+  }
+  return { DROIT, lecteur, source, flux, ferme, plan, morceaux, instant, dureeDe, MOUVEMENTS, courbe, instantMv, bouge, voix, reglages, ouvreSons, son, film, sors, gif };
 })();
