@@ -218,6 +218,8 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .fil{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px;align-items:center;color:var(--doux)}
 .fil button{padding:2px 7px;font-size:11.5px}
 .fil button.on{background:var(--lav);color:#0b0a10}
+.fil.parties button{padding:5px 10px;font-size:12px;border-radius:20px;background:#ffffff14;color:var(--texte,#eee)}.fil.parties button:hover{background:#ffffff26}.fil.parties button.on{background:var(--lav);color:#0b0a10}
+.mst{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0}.mst button{display:block;min-width:0;padding:0;overflow:hidden;text-align:left;border-radius:9px}.mst-v{display:block;height:84px;border-radius:8px 8px 0 0;pointer-events:none;overflow:hidden}.mst small{display:block;padding:5px 8px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mst button:hover{outline:2px solid var(--lav)}
 .effet-fond{margin:2px 0 10px;padding-left:9px;border-left:2px solid var(--lav)}
 .outils{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
 .outils.cinq{grid-template-columns:repeat(5,1fr)}

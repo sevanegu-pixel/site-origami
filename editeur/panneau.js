@@ -217,7 +217,7 @@ const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], [
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", seclarge: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
   bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
-  passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place", parties: "dessin", partie: "place" };
+  passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place", parties: "dessin", partie: "place", "w-styles": "dessin", "w-ong": "dessin", "w-ongt": "dessin", "w-ongc": "dessin", "w-ongp": "dessin" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
 let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
@@ -362,6 +362,7 @@ function peint() {
   if (a && a.type === "separateur") h += groupeSepAjout(a);      // les séparateurs : voir separateurs.js
   else if (G === "sepsite") h += groupeSepSite(e, ou);
   if (un && !a && !Parties.la()) h += groupeCadreSite(e) + groupeFormulaire(e);      // une vidéo intégrée, un formulaire du site (elements-site.js)
+  if (un && a) h += Styles.volet(a);   // ses styles tout faits (mod-styles.js)
   h += voletElement(a);                // les réglages propres à un élément tout fait (galerie, menu, formulaire…)
   if (un && a) h += Parties.volet(a);  // ses parties, une à une (mod-parties.js)
   if (G === "dessin") h += Dessins.volet();      // un dessin du site : ses couleurs, ses traits, ses pièces (dessins.js)
@@ -480,7 +481,7 @@ function peint() {
   h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : / data-g="w-dessin"/.test(h) ? ["✎", "Dessin"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : nomContenu(un && !a ? e : null, h)));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
-  marqueSurvol(); branchePanneau(); Parties.branche(); OngletsPlus.branche(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
+  marqueSurvol(); branchePanneau(); Parties.branche(); OngletsPlus.branche(); Styles.branche(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const COURBES_SURVOL = [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]];

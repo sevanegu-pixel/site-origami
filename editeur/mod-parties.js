@@ -20,11 +20,18 @@ const Parties = (() => {
   const ON = ".on.on.on.on", OUV = "[open][open][open][open]", ICI = ".mepw-ici.mepw-ici.mepw-ici.mepw-ici";
   const O = ">.mepw>.mepw-ong-t>button", D = ">.mepw>details", BL = ">.mepw>.mepw-bloc", BC = BL + ">.mepw-bloc-c>", G = ">.mepw>", TB = ">.mepw>table>", ME = ">.mepw>.mepw-liens>li";
   const des = d => /^(diapo|bande)$/.test(d.mode);      // une galerie qui défile
+  const avec = k => d => (d.items || []).some(x => x && x[k]);      // au moins une entrée en a
   const MODULES = {
     onglets: { un: "cet onglet", l: [
       { k: "tous", f: "o", n: "Tous les onglets", q: O },
       { k: "on", f: "o", n: "L'onglet choisi", q: O + ON, etat: 1 },
       { k: "barre", f: "b", n: "La barre", q: ">.mepw>.mepw-ong-t" },
+      { k: "gl", f: "g", n: "Ce qui glisse", q: ">.mepw>.mepw-ong-t>i", si: d => !!OngletsPlus.ind(d) },
+      { k: "sym", f: "y", n: "Les symboles", q: O + ">.mepw-ic", si: avec("ic") },
+      { k: "symon", f: "y", n: "Le symbole de l'onglet choisi", q: O + ON + ">.mepw-ic", etat: 1, si: avec("ic") },
+      { k: "num", f: "n", n: "Les numéros", q: O + ">.mepw-x>.mepw-n", si: d => !!d.num },
+      { k: "numon", f: "n", n: "Le numéro de l'onglet choisi", q: O + ON + ">.mepw-x>.mepw-n", etat: 1, si: d => !!d.num },
+      { k: "phr", f: "h", n: "Les petites phrases", q: O + ">.mepw-x>.mepw-p", si: avec("p") },
       { k: "pan", f: "p", n: "Le panneau", q: ">.mepw>.mepw-ong-p" },
       { k: "un", f: "o", n: "Onglet", q: i => `${O}:nth-of-type(${i})`, par: 1 },
       { k: "unon", f: "o", n: "Onglet, une fois choisi", q: i => `${O}:nth-of-type(${i})${ON}`, par: 1, etat: 1 },

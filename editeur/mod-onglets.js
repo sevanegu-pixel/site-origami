@@ -5,6 +5,7 @@
      icp  où va le symbole d'un onglet (x.ic) : g, h, d, seul     ict, ig  sa taille, son écart          num  des numéros (MN_NUMEROS)    x.p  une petite phrase
      tr   le passage d'un panneau à l'autre (ONG_PASSAGES)        td   sa durée (ms)
      haut fixe : une hauteur choisie (hp, hpm au téléphone), le reste défile
+     rt   les quatre coins arrondis (sinon ceux du côté libre)
      nw   tous sur une ligne, qui défile au doigt                 tel  au téléphone : defile, pile (l'un sous l'autre), accordeon
      x.dep l'onglet ouvert à l'arrivée     auto  secondes avant de passer au suivant     surv  s'ouvre au passage de la souris     liens  chaque onglet a son adresse (#son-titre)
    Le script (vivant.js, onglets) pose la place de ce qui glisse (--mw-ix, -iy, -iw, -ih) et le sens du passage (--mw-sens). */
@@ -38,7 +39,7 @@ const OngletsPlus = (() => {
 
   const attrs = (d, k) => (d.haut === "max" ? ' data-haut="max"' : d.haut === "fixe" ? ' data-haut="fixe"' : d.pousse ? ` data-pousse="${k}"` : "")
     + attr("data-ind", ind(d)) + (garni(d) ? attr("data-icp", dans(["h", "d", "seul"], d.icp) || "g") : "") + attr("data-tr", ONG_PASSAGES.hasOwnProperty(d.tr) ? d.tr : "") + attr("data-alv", dans(["m", "b", "r"], d.alv))
-    + (d.nw ? " data-nw" : "") + attr("data-tel", tel(d)) + (d.auto > 0 ? attr("data-auto", bornes(d.auto, 1, 120, 6)) : "") + (d.surv ? " data-surv" : "");
+    + (d.nw ? " data-nw" : "") + (d.rt ? " data-rt" : "") + attr("data-tel", tel(d)) + (d.auto > 0 ? attr("data-auto", bornes(d.auto, 1, 120, 6)) : "") + (d.surv ? " data-surv" : "");
   const vars = d => ({ "--mw-hp": d.haut === "fixe" ? px(d.hp) : null, "--mw-hpm": d.haut === "fixe" ? px(d.hpm) : null, "--mw-id": ind(d) && d.idu != null ? d.idu + "ms" : null, "--mw-ie": ind(d) && d.ie ? d.ie : null, "--mw-td": d.tr && d.td ? d.td + "ms" : null, "--mw-it": garni(d) ? px(d.ict) : null, "--mw-ig": garni(d) ? px(d.ig) : null });
   const rang = (d, i) => tel(d) === "accordeon" ? ` style="--mw-i:${i}"` : "";
   function titre(x, i, d) {           // ce qu'il y a dans un onglet
@@ -52,7 +53,7 @@ const OngletsPlus = (() => {
   const R = "mep-a .mepw-ong", T = ">.mepw-ong-t", B = T + ">button", K = ">.mepw-ong-p", C = K + ">.mepw-ong-c", TEL = "@media (max-width:760px)", CALME = "@media (prefers-reduced-motion:reduce)";
   const q = (a, l) => l.map(([x, r]) => `${R}${a}${x}{${r}}`).join("");
   const LE = "var(--mw-le,1px) solid var(--mw-lc,#80808066)", AE = "var(--mw-ae,3px)", AT = "var(--mw-at,var(--mep-c3,#9781ff))", r_ = "var(--mw-r,0px)";
-  const defile = a => q(a, [[T, "flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain"], [T + "::-webkit-scrollbar", "display:none"], [B, "flex:none;white-space:nowrap"]]);
+  const defile = a => q(a, [[T, "flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain"], [T + "::-webkit-scrollbar", "display:none"], [B, "flex:none;white-space:nowrap"]]) + q("[data-egal]" + a, [[B, "flex:1 0 auto"]]);
   const SELON = [
     [d => pos(d) === "d", q('[data-pos="d"]', [["", "flex-direction:row-reverse"], [T, `flex:0 0 var(--mw-ll,180px);flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;border-bottom:0;border-left:${LE}`],
       [B, `margin:0 0 0 calc(var(--mw-le,1px)*-1);border-radius:0 ${r_} ${r_} 0;border-bottom:0;border-left:${AE} solid transparent`], [B + ".on", `border-left-color:${AT}`]])
@@ -74,6 +75,7 @@ const OngletsPlus = (() => {
     [d => d.tr === "cote", `${R}[data-tr="cote"]${K}{overflow:hidden}`],
     [d => d.haut === "fixe", q('[data-haut="fixe"]', [[K, "box-sizing:border-box;height:var(--mw-hp,320px);flex:none;overflow:auto"]]) + q('[data-haut="fixe"]:is([data-pos="g"],[data-pos="d"])', [[K, "flex:1 1 auto"]]) + `${TEL}{${q('[data-haut="fixe"]', [[K, "height:var(--mw-hpm,var(--mw-hp,320px))"]])}}`],
     [d => d.nw, defile("[data-nw]")],
+    [d => d.rt, `${R}[data-rt][data-pos]${B}{border-radius:${r_}}`],
     [d => tel(d) === "defile", `${TEL}{${defile('[data-tel="defile"]')}}`],
     [d => tel(d) === "pile", `${TEL}{${q('[data-tel="pile"]', [[T, "flex-direction:column;flex-wrap:nowrap;align-items:stretch"], [B, "flex:none"]])}}`],
     [d => tel(d) === "accordeon", `${TEL}{${q('[data-tel="accordeon"]', [["", "flex-direction:column;gap:var(--mw-gap,4px)"], [T + "," + R + '[data-tel="accordeon"]' + K, "display:contents"], [T + ">i", "display:none"], [B, `order:calc(var(--mw-i)*2);flex:none;text-align:left;margin:0;border-bottom:${LE}`],
@@ -81,6 +83,10 @@ const OngletsPlus = (() => {
   ];
   SELON.forEach(x => CSS_SELON.push(["onglets", x[0], x[1]]));
   Object.keys(ONG_PASSAGES).forEach(k => { if (ONG_PASSAGES[k][1]) CSS_SELON.push(["onglets", d => d.tr === k, `${R}[data-tr="${k}"]${C}.on{animation:mepw-ong-${k} var(--mw-td,.45s) cubic-bezier(.2,.8,.25,1) backwards}@keyframes mepw-ong-${k}{${ONG_PASSAGES[k][1]}}${CALME}{${R}[data-tr="${k}"]${C}.on{animation:none}}`]); });
+
+  function pose(r) {                  // place ce qui glisse, sans le script du site (vignettes des styles)
+    const t = r && r.querySelector(".mepw-ong-t"), b = t && t.querySelector("button.on"), i = t && t.querySelector(".mepw-ong-i"); if (b && i) [["x", b.offsetLeft], ["y", b.offsetTop], ["w", b.offsetWidth], ["h", b.offsetHeight]].forEach(x => i.style.setProperty("--mw-i" + x[0], x[1] + "px"));
+  }
 
   /* ---------- le volet de droite ---------- */
   function entree(b, x) { return champSymbole("Symbole", b + ".ic", x.ic) + champ("Petite phrase", b + ".p", "sous le titre", null, true); }
@@ -90,7 +96,7 @@ const OngletsPlus = (() => {
       ${cote ? num("Largeur des onglets", "a.ll", { min: 60, max: 500, u: "px" }) + segs("Rangés", "a.alv", [["", "En haut"], ["m", "Au milieu"], ["b", "En bas"], ["r", "Répartis"]], true) : segs("Alignement", "a.al", TROIS) + coche("a.egal", "Onglets de même largeur, sur toute la ligne") + coche("a.nw", "Toujours sur une ligne, qui défile s'il le faut", false, true)}
       ${choix("Hauteur", "a.haut", [["", "Celle de l'onglet montré"], ["max", "La même pour tous, celle du plus haut"], ["fixe", "Choisie : ce qui dépasse défile"]], true)}${d.haut === "fixe" ? num("Hauteur", "a.hp", { min: 60, max: 1200, u: "px", ph: 320 }) + num("Hauteur, téléphone", "a.hpm", { min: 60, max: 1200, u: "px", suit: ["a.hp", 320], aide: "Vide : comme sur ordinateur" }) : d.haut === "max" ? "" : coche("a.pousse", "Un onglet plus haut pousse ce qui est dessous")}
       ${choix("Au téléphone", "a.tel", [["", "Ils passent à la ligne"], ["defile", "Une ligne qui défile au doigt"], ["pile", "L'un sous l'autre"], ["accordeon", "En accordéon"]], true)}
-      ${num("Écart", "a.gap", { min: -40, max: 80, u: "px" })}${num("Marge ↔", "a.px", { min: 0, max: 80, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}`)
+      ${num("Écart", "a.gap", { min: -40, max: 80, u: "px" })}${num("Marge ↔", "a.px", { min: 0, max: 80, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}${d.rayon ? coche("a.rt", "Arrondir les quatre coins", false, true) : ""}`)
     + groupe("w-ongt", "Dans chaque onglet", `${choix("Numéros", "a.num", MN_NUMEROS, true)}${items.some(x => x.ic) ? segs("Symbole", "a.icp", [["", "⇤", "Devant le titre"], ["h", "⤒", "Au-dessus du titre"], ["d", "⇥", "Après le titre"], ["seul", "Seul", "Sans le titre, qui paraît en passant la souris"]], true) + num("Taille du symbole", "a.ict", { min: 8, max: 160, u: "px" }) + num("Écart du symbole", "a.ig", { min: 0, max: 60, u: "px" }) : ""}
       <div class="outils">${bouton("ongSymboles", items.some(x => x.ic) ? "Retirer les symboles" : "Un symbole dans chacun")}</div><p class="petit">Le symbole et la petite phrase de chaque onglet se choisissent dans la liste, plus haut.</p>
       ${sous("Texte")}${num("Taille", "a.tt", { min: 9, max: 80, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}`)
@@ -109,5 +115,5 @@ const OngletsPlus = (() => {
     ongVoir: () => { const M = sel, n = Zones.entrees(ajoutDe(M)).length, r = Zones.coque(M), k = Math.max(0, Zones.ouverte(M)); if (!r || !r.__mwVa || n < 2) return; doc.documentElement.classList.add("mep-passe"); r.__mwVa((k + 1) % n); setTimeout(() => { if (r.isConnected) r.__mwVa(k); setTimeout(() => doc.documentElement.classList.remove("mep-passe"), 900); }, 1100); },
   };
   function branche() { const c = panneau.querySelector("[data-ong-dep]"); if (c) c.addEventListener("change", () => { Zones.entrees(ajout()).forEach((x, i) => { if (i === +c.value && i) x.dep = true; else delete x.dep; }); rendu(); valide(); peint(); }); }
-  return { attrs, vars, rang, titre, adresse: adresse_, bulle, fin, pos, arrivee, garni, ind, entree, presentation, branche, FAITS };
+  return { attrs, vars, rang, titre, adresse: adresse_, bulle, fin, pos, arrivee, garni, ind, entree, presentation, branche, pose, FAITS };
 })();
