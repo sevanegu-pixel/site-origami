@@ -12,6 +12,7 @@
 "use strict";
 const policesSite = () => ((store.pages[clePartout()] || {}).page || {}).polices || [];
 const dossierPolice = n => String(n).toLowerCase().replace(/\s+/g, "-");      // le même que dans mep.py
+const policeDuGabarit = n => !!doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n) && ![...doc.querySelectorAll("[data-mep-police]")].some(x => (x.getAttribute("href") || "").endsWith(`/polices/${dossierPolice(n)}/police.css`));      // la page l'a d'elle-même : pas par une balise de l'éditeur, qui peut rester après un aperçu ou « Annuler » quand le site n'a plus cette police
 const nomPolice = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);      // sans accents : un nom de police passe partout tel quel (thème, mep.py)
 const facesPolice = (p, adr) => p.f.map(x => `@font-face{font-family:"${nomPolice(p.n)}";font-style:${x.i ? "italic" : "normal"};font-weight:${/^\d{1,4}( \d{1,4})?$/.test(x.w) ? x.w : "400"};font-display:swap;src:url("${adr(x.u)}")}`).join("");
 function policeSite(fn) {             // ajoute ou retire une police du site
@@ -173,14 +174,14 @@ const Polices = (() => {
   }
 
   /* ---------- donner une police ---------- */
-  const sert = n => { const m = `\\"${n}\\"`; return [P.el, P.aj].concat(Object.keys(store.pages).filter(k => k.startsWith(version + "/") && k !== `${version}/${page}`).map(k => [store.pages[k].el, store.pages[k].aj])).some(x => JSON.stringify(x || null).includes(m)) || JSON.stringify([(themeSite() || {}).textes, Teintes.polices()]).includes(m); };
+  const sert = n => { const m = `\\"${n}\\"`; return [P.el, P.aj].concat(Object.keys(store.pages).filter(k => k.startsWith(version + "/") && k !== `${version}/${page}`).map(k => [store.pages[k].el, store.pages[k].aj])).some(x => JSON.stringify(x || null).includes(m)) || JSON.stringify([(themeSite() || {}).textes, Teintes.polices(), (Agd.lis().resa || {}).al]).includes(m); };
   const cible = () => {               // à quoi va la police qu'on clique ; pour : ce pour quoi on a ouvert la fenêtre, un style du thème (son id) ou un réglage à part ({ nom, actuelle, met, hors })
     if (pour && pour.met) return pour;
     if (pour) { const s = themeCourant().textes.find(x => x.id === pour); if (s) return { nom: `le style « ${s.nom || s.id} » du thème`, actuelle: s.font, met: f => changeTheme(th => { th.textes.find(x => x.id === pour).font = f; }) }; pour = null; }
     if (doc && !jadis && mode === "edit" && sel && panneau.querySelector('[data-k="c.font"]')) return { nom: sels.length > 1 ? `les ${sels.length} objets choisis` : `« ${(P.el[sel] || {}).alias || nomDe(trouve(sel))} »`, actuelle: lire("c.font"), met: f => { ecrire("c.font", f); rendu(); valide(); } };
     return null;
   };
-  const dansPage = n => !!doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n);
+  const dansPage = policeDuGabarit;
   function entree(n) { const m = miennes().find(x => x.n === n); return m ? { n, f: m.f } : { n }; }
   function donne(n) {
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour changer une police."); return; }

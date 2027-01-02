@@ -318,6 +318,8 @@ def a_la_racine(s, f, r, base="/"):
     """Une page (ou une feuille de style) comme le vrai site la sert : tout y est à la racine, « ../photos/ » devient « photos/ ».
     r, ce que ce site a de particulier : mail (celui de ses formulaires), adresse (celle écrite dans ses pages), provisoire (celle à mettre à la place
     tant que le site se cache de Google ; vide ensuite), anciennes (adresses d'avant → page, renvoyées par la page 404)."""
+    if f.endswith(".html"):
+        s = reservations(s, f, r)
     for d in MEDIAS + ("polices", "composants"):
         s = s.replace(f"../{d}/", f"{d}/")
     if f.endswith(".html"):
@@ -460,16 +462,106 @@ def fichier_agenda(pages, r):
     return "\r\n".join(pli(x) for x in L + ["END:VCALENDAR"]) + "\r\n"
 
 
+# ---------- réserver sur le site (fenêtre « Réservations » de l'éditeur) ----------
+RESA_COMMUNS = ("att", "tel", "msg", "max", "f", "qs", "inf", "pay")      # ce qui vaut pour toutes les dates (agenda.resa), sauf celles qui ont leur propre réglage
+
+
+def _monnaie(t):
+    return "EUR" if re.search(r"€|\beur\b|euros?", str(t or ""), re.I) else "GBP" if re.search(r"£|\bgbp\b", str(t or ""), re.I) else "CHF"
+
+
+def dates_resa(pages, r=None):
+    """Les dates qu'on réserve sur le site, dans l'ordre du temps, avec tout ce que doivent en savoir la fenêtre des visiteurs (editeur/resa-vit.js) et
+    le script Google (editeur/resa-script.js) : le jumeau de ResaLiens.donnees() (editeur/resa-liens.js). Un réglage se prend sur la date, sinon sur son
+    événement, sinon dans ceux du site."""
+    a, rend = agenda(pages), []
+    com, lieux = a.get("resa") if isinstance(a.get("resa"), dict) else {}, {x.get("id"): x for x in a.get("lieux") or [] if isinstance(x, dict)}
+    brut = {str(x.get("id")): (e, x) for e in a.get("evs") or [] if isinstance(e, dict) for x in e.get("dates") or [] if isinstance(x, dict)}
+
+    def n(v, sinon=0):
+        try:
+            v = float(str(v).replace(",", "."))
+            return int(v) if v == int(v) else v
+        except (TypeError, ValueError, OverflowError):
+            return sinon
+    for o in dates_agenda(pages):
+        if o["resa"] != "site":
+            continue
+        e, x = brut[o["id"]]
+        s1, s2 = e.get("resa") or {}, x.get("resa") or {}
+        q = s2 if s2.get("m") and s2.get("m") != s1.get("m") else dict(s1, **s2)
+        c = lambda k: q[k] if q.get(k) not in (None, "", []) else com.get(k)
+        cap = q["cap"] if q.get("cap") not in (None, "") else (lieux.get(x.get("l") or e.get("l")) or {}).get("cap")
+        d = {"i": o["id"], "ev": str(e.get("id") or ""), "t": str(o["t"]) or "Sans titre", "d": o["d"], "d2": o["d2"], "h": o["h"], "h2": o["h2"], "l": o["lieu"], "a": o["adr"], "v": o["ville"], "e": o["etat"],
+             "cap": n(cap) if cap not in (None, "") else "", "g": n(q.get("g")) or "", "tf": [[str(t[0] or "Entrée"), n(t[1])] for t in q.get("tf") or [] if isinstance(t, list) and len(t) > 1 and (t[0] or t[1])], "op": [str(t) for t in q.get("op") or [] if str(t).strip()],
+             "qs": [{k: v for k, v in (("l", str(t["l"]).strip()), ("t", t.get("t") or ""), ("o", [str(y).strip() for y in t.get("o") or [] if str(y).strip()]), ("ob", 1 if t.get("ob") else 0)) if v} for t in c("qs") or [] if isinstance(t, dict) and str(t.get("l") or "").strip()],
+             "ch": q.get("ch") or ("" if _monnaie(o["prix"]) == "CHF" else _monnaie(o["prix"])), "p": o["prix"], "img": o["img"], "alt": o["alt"], "du": _duree(o["duree"]), "ag": o["age"],
+             "att": 0 if c("att") == "non" else 1, "tel": {"non": 0, "oui": 2}.get(c("tel"), 1), "msg": 1 if c("msg") == "oui" else 0, "max": n(c("max")) or 10, "f": n(c("f"), 60) if c("f") not in (None, "") else 60,
+             "o": str(q.get("o") or ""), "inf": str(c("inf") or ""), "pay": str(c("pay") or "") if re.match(r"https?://\S+$", str(c("pay") or "")) else "", "u": _page_de(o, r) if r else "", "tz": a.get("tz") or "Europe/Zurich", "site": 1}
+        rend.append({k: v for k, v in d.items() if v not in ("", [], None) and not (v == 0 and k in ("att", "tel", "msg"))})
+    return rend
+
+
+def _duree(v):
+    if not isinstance(v, (int, float)) or v <= 0:
+        return ""
+    v = int(v)
+    return f"{v} min" if v < 60 else f"{v // 60}h" + (f"{v % 60:02d}" if v % 60 else "")
+
+
+def fichier_resa(pages, r):
+    """resa.json, à la racine du site : les dates à réserver, pour le script Google, qui y trouve celles que l'appli ne lui a pas encore données. Pas un nom ici."""
+    hier = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+    l = [x for x in dates_resa(pages, r) if (x.get("d2") or x["d"]) >= hier]
+    return json.dumps({"l": l}, ensure_ascii=False, separators=(",", ":")) if l else ""
+
+
+def reservations(s, f, r):
+    """Pose la fenêtre où l'on réserve (editeur/resa-vit.js) sur les pages qui ont de quoi l'ouvrir (« data-resa », ou un lien « #resa… »), et sur
+    l'accueil, où mènent les mails pour changer ou annuler sa réservation. Elle a ses données avec elle : ce que les dates d'un même événement ont de
+    commun n'est écrit qu'une fois, et de ses mots ne restent que le français et la langue de la page."""
+    pages = r.get("agenda")
+    if not pages or f == "404.html" or 'id="mep-resa"' in s:
+        return s
+    ids, libre = set(re.findall(r"""data-resa=\\?["']([\w-]+)""", s)) | set(re.findall(r"#resa-([\w-]+)", s)), re.search(r"""#resa\\?["']""", s)
+    if not ids and not libre and f != "index.html":
+        return s
+    hier = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+    tout = [x for x in dates_resa(pages, r) if (x.get("d2") or x["d"]) >= hier]
+    if not tout:
+        return s
+    evs = {x["ev"] for x in tout if x["i"] in ids or x["ev"] in ids}
+    l, memes = [dict(x) for x in tout if libre or x["ev"] in evs], {}
+    for ev in dict.fromkeys(x["ev"] for x in l):
+        siennes = [x for x in l if x["ev"] == ev]
+        for x in siennes:
+            for k in ("cap", "g", "site", "u"):
+                x.pop(k, None)
+        memes[ev] = {k: v for k, v in siennes[0].items() if k not in ("i", "ev", "d", "h") and all(k in y and y[k] == v for y in siennes)}
+        for x in siennes:
+            for k in memes[ev]:
+                del x[k]
+    a = agenda(pages)
+    com = a.get("resa") if isinstance(a.get("resa"), dict) else {}
+    lg = str(com.get("lg") or (re.search(r'<html[^>]*\blang="([a-z]{2})', s) or [0, "fr"])[1])
+    d = {"u": r.get("envoi") or "", "mail": r.get("mail") or "", "nom": (r.get("site") or {}).get("nom") or r.get("nom") or "", "tz": a.get("tz") or "Europe/Zurich", "c": {k: com[k] for k in ("lg", "al", "m") if com.get(k)}, "e": memes, "l": l}
+    js = open(os.path.join(HERE, "editeur", "resa-vit.js"), encoding="utf-8").read()
+    js = re.sub(r"^    (en|de|it|es): \{ reserver:.*?\},?\n(?=    \w\w: \{ reserver:|  \};)", lambda m: m.group(0) if m.group(1) == lg else "", js, flags=re.S | re.M)
+    blob = json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return s.replace("</body>", f'<script id="mep-resa" type="application/json">{blob}</script><script>{js}</script></body>', 1)
+
+
 def donnees_agenda(s, f, r):
     """Les dates à venir qu'une page montre, dites à Google (schema.org/Event), pour qu'il les présente dans ses résultats. Une page les montre si un
     agenda relié y est posé (« data-agd » sur chaque date), ou si c'est une page de spectacle ou d'agenda que le gabarit écrit d'après l'agenda."""
     pages = r.get("agenda")
-    if not pages or not r.get("adresse") or (r.get("site") or {}).get("cache") or "application/ld+json" in s:
+    if not pages or not r.get("adresse") or (r.get("site") or {}).get("cache") or '"@type":"Event"' in s:
         return s
     a, ids, auj, rend = agenda(pages), set(re.findall(r"""data-agd=\\?["']([\w-]+)""", s)), datetime.date.today().isoformat(), []
     tz, nom = a.get("tz") or "Europe/Zurich", (r.get("site") or {}).get("nom") or r.get("nom") or ""
+    gab = dates_gabarit(pages) or {}
     for o in dates_agenda(pages):
-        la = o["id"] in ids or (isinstance(a.get("gab"), dict) and o["slug"] and f in (o["slug"] + ".html", "agenda.html"))
+        la = o["id"] in ids or (o["slug"] and f in (o["slug"] + ".html", "agenda.html") and any(x[0] == o["d"] and _html.escape(str(x[1])) in s for x in gab.get(o["slug"]) or []))      # la page l'écrit-elle vraiment ? le gabarit peut garder ses dates à venir pour lui
         if not la or (o["d2"] or o["d"]) < auj or not (o["lieu"] or o["ville"]) or len(rend) > 99:      # sans lieu, Google n'en veut pas
             continue
         fin = _fin(o)
@@ -637,6 +729,7 @@ def annexes(dossier, version, pages, r):
     if not r.get("provisoire"):
         rend.update(mails_du_site(pages, r.get("adresse")))
     rend["agenda.ics"] = fichier_agenda(pages, r)
+    rend["resa.json"] = fichier_resa(pages, r)
     return {f: x for f, x in rend.items() if x}
 
 
@@ -1441,7 +1534,7 @@ def pose(html, version, page, pages=None, commune=""):
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
     if any('class="mepw mepw-agd"' in a.get("html", "") for a in data["ajouts"]):
         js = open(os.path.join(HERE, "editeur", "agenda-vit.js"), encoding="utf-8").read() + js      # un agenda : ses dates passées, ses filtres, son calendrier (vivant.js l'appelle)
-    if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
+    if data["anim"] or "@keyframes mepb" in css or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
@@ -1549,14 +1642,14 @@ def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-or
     # Chaque fichier de l'éditeur porte son empreinte dans son adresse : après une mise à jour,
     # l'appli ne mélange jamais une nouvelle page avec d'anciens scripts gardés en mémoire.
     import hashlib, re
-    page = os.path.join(dest, "index.html")
-    html = open(page, encoding="utf-8").read()
     def empreinte(m):
         f = os.path.join(dest, m.group(2))
         if not os.path.isfile(f):
             return m.group(0)
         return f'{m.group(1)}="{m.group(2)}?v={hashlib.sha1(open(f, "rb").read()).hexdigest()[:10]}"'
-    open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
+    for page in (os.path.join(dest, "index.html"), os.path.join(dest, "billetterie.html")):
+        html = open(page, encoding="utf-8").read()
+        open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
     json.dump(site, open(os.path.join(dest, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"pages": charge()}, open(os.path.join(dest, "mise-en-page.json"), "w", encoding="utf-8"), ensure_ascii=False)
     import mediatheque      # les fichiers du site : leur nom lisible, les pages qui s'en servent, leur rangement (pour l'explorateur)
