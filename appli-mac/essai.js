@@ -2055,17 +2055,13 @@ if (Teintes.la()) {
     porteeRegleCommun(c => { c.bg = "#00aa00"; }); rendu(); verifie(fond102() === "rgb(0, 170, 0)", "un réglage se voit tout de suite, même pendant qu'une police arrive (" + fond102() + ")"); valide(); recule(pile, avenir); l.remove(); range(); verifie(fond102() === origine102, "et s'annule (" + fond102() + ")"); }
   if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
 }
-// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
+// 100. « Toute la page », rubrique « Navigation » : la fenêtre des passages (essayée en 201), les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
   choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
   try {
     choisit(doc.body); peint(); panneau.querySelector('.rubriques [data-rub="nav"]').click(); await dort100(60);
-    verifie(panneau.querySelectorAll('[data-act="passage"]').length === Object.keys(PASSAGES).length + 1 && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre, réglés d'office pour toutes les pages");
-    panneau.querySelector('[data-act="passage"][data-v="tordu"]').click(); await dort100(30);
-    verifie(P.el.body.c.pas.t === "tordu" && P.el.body.tp.nav === 1 && /@view-transition\{navigation:auto\}/.test(css100()), "« Volet tordu » choisi : noté, et écrit pour le site");
-    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, changer de page ne le joue pas");
-    if (doc.startViewTransition) { await attends(() => !doc.getElementById("mep-passage") && !doc.getAnimations({ subtree: true }).some(x => /^mep-vt/.test(x.animationName || "")), "le passage montré sur la page est fini", 20000); verifie(true, "il s'est montré sur la page, qui est revenue"); }
-    peint(); pose("c.pas.d", "900"); verifie(/animation:900ms/.test(css100()), "sa durée");
+    verifie(!!panneau.querySelector('[data-g="passage"] [data-act="passageFenetre"]') && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre ont leur fenêtre, et les autres réglages valent d'office pour toutes les pages");
+    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, le navigateur ne joue pas de passage de lui-même");
     ecrire("c.lns.c", "#ffd400"); ecrire("c.lns.u", "non"); ecrire("c.barr.l", "fine"); ecrire("c.barr.c", "#ed1566"); ecrire("c.selt.bg", "#ed1566"); rendu(); valide(); peint();
     ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
     verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
@@ -2325,6 +2321,60 @@ if (Teintes.la()) {
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
+// 200. Les textes animés, lettre par lettre (anime-texte.js, anime-textes.js) : les familles du catalogue, chaque effet joué un instant sans qu'aucune de ses
+// animations soit refusée, le texte rendu à la balise près, ses lignes coupées aux mêmes endroits pendant qu'il bouge, « Naviguer », et « Annuler ».
+{
+  choisit(null); const P200 = JSON.stringify(P), n200 = pile.length, e200 = erreursJs.length, dort200 = ms => new Promise(f => setTimeout(f, ms));
+  const A200 = win.Element.prototype.animate; let refus200 = [];
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    const fam200 = Object.fromEntries(["Textes animés", "Textes : à l'arrivée", "Textes : sans fin", "Textes : souris et défilement"].map(n => [n, (FAMILLES_MODELES.find(x => x[0] === n) || [0, []])[1].filter(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .lt-mini`)).length]));
+    verifie(fam200["Textes animés"] >= 30 && fam200["Textes : à l'arrivée"] === Object.keys(EFFETS_TX.e).length && fam200["Textes : sans fin"] === Object.keys(EFFETS_TX.b).length, "les textes animés sont au catalogue, chacun avec sa case (" + Object.values(fam200).join(", ") + ")");
+    poseModele("lt-ivre"); const T = sel, a200 = ajout(); await dort200(200); MepTextes.rends(doc);      // posé, il joue une fois de lui-même
+    verifie(a200 && a200.type === "texte" && P.el[T].c.an.l.e.t === "tombe" && P.el[T].c.an.l.d.t === "bourre", "un texte animé arrive dans la page (" + (a200 && a200.data.html) + ")");
+    const c200 = compile(P.el, P.aj, P.ord, P.sec, P.cop), x200 = (c200.anim || []).find(x => x.s === T);
+    verifie(x200 && x200.l.e.t === "tombe" && x200.l.d.t === "bourre" && c200.css.includes("html.mep-let " + T), "ce que le site en recevra est dans la page (" + JSON.stringify(x200 && x200.l).slice(0, 90) + ")");
+    win.Element.prototype.animate = function () { try { return A200.apply(this, arguments); } catch (e) { refus200.push(e.message); throw e; } };
+    const rates200 = []; let joues200 = 0;
+    for (const q of ["e", "b", "s", "d"]) for (const t of Object.keys(EFFETS_TX[q])) {
+      const e = trouve(T).firstElementChild || trouve(T), avant = trouve(T).innerHTML, n = refus200.length, R = MepTextes.essai(e, lettresCompile({ [q]: { t } })), k = doc.querySelectorAll("mep-tx").length; await dort200(12); R.arrete(); joues200++;
+      if (!k || refus200.length > n || trouve(T).innerHTML !== avant) rates200.push(q + " " + t + " : " + (refus200[n] || (k ? "le texte n'est pas revenu tel quel" : "pas découpé")));
+    }
+    verifie(!rates200.length, "chaque effet se joue et rend le texte tel quel (" + (rates200.slice(0, 3).join(" ; ") || joues200 + " effets") + ")");
+    const lus200 = [...doc.querySelectorAll("main h1,main h2,main h3,main p,main li,main a,mep-a")].filter(e => e.textContent.trim().length > 12 && !e.querySelector("p,li,h1,h2,h3,div,img,video,svg") && e.offsetHeight).slice(0, 60), bouge200 = [];
+    for (const e of lus200) {
+      const r = () => { const b = e.getBoundingClientRect(); return [b.width, b.height]; }, a = r(), R = MepTextes.essai(e, lettresCompile({ e: { t: "fondu" } })), b = r(); R.arrete(); const c = r();
+      if (Math.abs(a[0] - b[0]) > 1 || Math.abs(a[1] - b[1]) > 1 || Math.abs(a[1] - c[1]) > 0.1) bouge200.push(e.textContent.trim().slice(0, 24) + " : " + a.map(Math.round).join("×") + " puis " + b.map(Math.round).join("×"));
+    }
+    verifie(lus200.length > 5 && !bouge200.length, "pendant qu'ils bougent, les textes gardent leurs lignes et leur taille (" + (bouge200.slice(0, 3).join(" ; ") || lus200.length + " textes") + ")");
+    choisit(trouve(T), false, true); rubVoulue = "anim"; peint(); await dort200(60);
+    verifie(panneau.querySelectorAll('[data-g="lettres"] select[data-k$=".t"]').length === 4, "le groupe « Lettre par lettre » a ses quatre listes");
+    passeMode("navigue"); trouve(T).scrollIntoView({ block: "center", behavior: "instant" }); await attends(() => win.matchMedia("(prefers-reduced-motion: reduce)").matches || trouve(T).querySelector("mep-tx"), "le texte animé en « Naviguer »", 15000);      // il attend que le logo d'ouverture s'en aille
+    const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
+    verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
+    passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+  } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
+}
+// 201. Les passages d'une page à l'autre (passage.js, passages.js) : leur fenêtre, tout le site et page par page, chacun joué un instant sur ses deux vignettes, « Voir en grand », et un réglage d'avant repris
+{
+  choisit(null); range(); const C201 = clePartout(), dort201 = ms => new Promise(f => setTimeout(f, ms)), f201 = pagesVersion().find(f => f !== page && f !== ERREUR), K201 = version + "/" + f201, avant201 = JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]), q201 = s => Passages.racine.querySelector(s), fiche201 = k => ((store.pages[k] || {}).page || {}).passage;
+  const remet201 = () => { const [c, k] = JSON.parse(avant201); [[C201, c], [K201, k]].forEach(([x, v]) => { if (v) store.pages[x] = v; else delete store.pages[x]; marque(x); }); };
+  await Passages.fenetre(); await attends(() => Passages.racine && !Passages.racine.querySelector(".psg-grille>button:not(:has(.psg-mini))"), "les vignettes des passages", 20000);
+  verifie(Passages.racine.querySelectorAll(".psg-grille>button").length === Object.keys(PASSAGES).length + 2 && Object.keys(PASSAGES).every(t => MepPassage.effets[t]) && Object.keys(MepPassage.effets).every(t => PASSAGES[t]), "la fenêtre « Passages » montre chaque passage (" + Object.keys(PASSAGES).length + ")");
+  verifie(Passages.racine.querySelectorAll(".psg-pages [data-f]").length === pagesVersion().length + 1, "tout le site, puis page par page");
+  q201('[data-t="tordu"]').click(); verifie((fiche201(C201) || {}).t === "tordu" && sales.has(C201), "« Volet tordu » choisi pour tout le site, à enregistrer"); verifie(!!Passages.joue, "il se joue dans l'aperçu de la fenêtre");
+  const d201 = q201('input[type=number][data-v="d"]'); d201.value = "300"; d201.dispatchEvent(new Event("change", { bubbles: true })); verifie(fiche201(C201).d === 300, "sa durée");
+  q201('.psg-pages [data-f="' + f201 + '"]').click(); q201('[data-pour="sien"]').click(); q201('[data-t="cercle"]').click(); verifie((fiche201(K201) || {}).t === "cercle" && fiche201(C201).t === "tordu" && Passages.de(page).t === "tordu" && Passages.de(f201).t === "cercle", "une page a le sien, les autres suivent le site");
+  const mal201 = [], h201 = document.createElement("div"); h201.style.cssText = "position:fixed;left:0;top:0;width:200px;height:125px;overflow:hidden;z-index:-1"; h201.innerHTML = '<div style="position:absolute;inset:0;background:#fff"></div><div style="position:absolute;inset:0;background:#9781ff"></div><canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>'; document.body.appendChild(h201);
+  for (const t of Object.keys(PASSAGES)) for (const s of ["", "h"]) { try { const j = MepPassage.joue({ a: h201.children[0], n: h201.children[1], c: h201.children[2], w: 200, h: 125 }, { t, s }, { fixe: 0, nom: "Page", police: "serif", x: 30, y: 60 }), A = h201.children[0], N = h201.children[1]; for (const k of [0.02, 0.3, 0.5, 0.7, 0.98]) { j.image(k); const cs = [A, N].map(e => e.getAttribute("style")).join(); if (/NaN|undefined|Infinity/.test(cs)) mal201.push(t + " " + k); } j.image(1); if (N.style.visibility === "hidden") mal201.push(t + " n'arrive pas"); j.arrete(); if (A.style.transform || N.style.clipPath || N.style.opacity) mal201.push(t + " laisse quelque chose"); } catch (e) { mal201.push(t + " : " + e.message); } }
+  h201.remove(); verifie(!mal201.length, "chaque passage va de la première à la dernière image et ne laisse rien" + (mal201.length ? " (" + mal201.slice(0, 5).join(", ") + ")" : ""));
+  ATELIER_FENETRE.ferme("passages"); await dort201(60); verifie(!Passages.racine, "la fenêtre se ferme");
+  const grand201 = Passages.montre(f201, { p: { t: "couvre", d: 200 } }); verifie(document.body.classList.contains("psg-joue") && await grand201 === true && !document.body.classList.contains("psg-joue") && !document.querySelector(".psg-arrive") && !frame.style.transform, "« Voir en grand » : l'autre page arrive à la place de celle-ci, puis tout revient");
+  remet201(); const e201 = store.pages[C201] = store.pages[C201] || { el: {}, aj: [] }, b201 = e201.el.body = e201.el.body || {}; b201.c = Object.assign(b201.c || {}, { pas: { t: "couleur", c: "#ff0066", d: 700 } });
+  verifie(Passages.duSite().t === "couleur", "un passage réglé avant cette fenêtre est encore là"); Passages.change("*", Object.assign({}, Passages.duSite(), { d: 900 })); verifie(!((store.pages[C201].el || {}).body || { c: {} }).c.pas && fiche201(C201).cs[0] === "#ff0066" && fiche201(C201).d === 900, "au premier changement, il passe dans la fiche du site, avec sa couleur");
+  remet201(); peint(); verifie(JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]) === avant201, "passages : tout remis comme avant");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {
@@ -2533,6 +2583,20 @@ if (Teintes.la()) {
     if (e250 === "null") delete store.pages[k250]; else store.pages[k250] = JSON.parse(e250); sales = new Set(sales250); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
+}
+// 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
+// moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
+{
+  win.scrollTo({ top: 0, behavior: "instant" }); const z320 = doc.querySelector("main section");
+  choisit(z320); calqueAJour();
+  const ecart320 = () => { const f = frame.getBoundingClientRect(), r = z320.getBoundingClientRect(), q = document.querySelector("#calque .boite:not(.survol)").getBoundingClientRect(); return Math.round(q.top - (f.top + r.top * zoom)); };
+  const e0 = ecart320(), tourne320 = (cible, dy) => { const w = new win.WheelEvent("wheel", { deltaY: dy, bubbles: true, cancelable: true, view: win }); cible.dispatchEvent(w); return w.defaultPrevented; };
+  const pris320 = tourne320(z320, 300), y320 = win.scrollY, e1 = ecart320();
+  verifie(pris320 && y320 > 250 && Math.abs(e1 - e0) <= 1, "la molette fait défiler la page, et le cadre de sélection bouge avec elle au même moment (" + [pris320, y320, e0, e1] + ")");
+  const b320 = doc.createElement("div"); b320.style.cssText = "position:fixed;left:0;top:0;width:200px;height:120px;overflow:auto;z-index:9"; b320.innerHTML = '<div style="height:600px"></div>'; doc.body.appendChild(b320);
+  const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
+  verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
+  choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
 }
 // 400. Les mails (mails*.js) : la bibliothèque montre les vrais mails, le créateur écrit dans le mail lui-même, met un bloc, change d'allure et défait tout ;
 // un modèle du site s'enregistre prêt à remplir, et un mail s'envoie à plusieurs personnes par celui qui ouvre la fenêtre.
