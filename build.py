@@ -127,11 +127,11 @@ def copy_medias(out):
 
 
 def ecrit_agenda(out, r):
-    """agenda.ics : les dates de l'agenda de l'éditeur, pour qui s'y abonne."""
-    texte = mep.fichier_agenda(mep.charge(), r)
-    if texte:
-        with open(os.path.join(out, "agenda.ics"), "w", encoding="utf-8", newline="") as f:
-            f.write(texte)
+    """agenda.ics : les dates de l'agenda de l'éditeur, pour qui s'y abonne ; resa.json : celles qui se réservent sur le site, pour le script Google."""
+    for nom, texte in (("agenda.ics", mep.fichier_agenda(mep.charge(), r)), ("resa.json", mep.fichier_resa(mep.charge(), r))):
+        if texte:
+            with open(os.path.join(out, nom), "w", encoding="utf-8", newline="") as f:
+                f.write(texte)
 
 
 def build_apercu(out):
@@ -156,6 +156,7 @@ def build_apercu(out):
             for d in (os.path.join(out, name), os.path.join(brutes, name)):
                 edit(d, fix)
                 dossiers.append(d)
+            edit(os.path.join(out, name), lambda s, f: mep.reservations(s, f, rs) if f.endswith(".html") and not f.startswith("_") else s)
         copy_medias(out)
         mep.polices_ici(dossiers)
         mep.copie_polices(out, [os.path.join(out, v) for v, _ in VERSIONS])

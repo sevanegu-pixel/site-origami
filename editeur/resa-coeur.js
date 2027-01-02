@@ -12,7 +12,7 @@
 const Resa = (() => {
   const ATTENTE_MAIL = 8000, GESTES_GARDES = 80, FRAPPE = 3500, LETTRES = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   const ETATS = { ok: "Confirmée", attente: "En attente", propose: "Proposée", annule: "Annulée" };
-  const SOURCES = { site: "par le site", appli: "notée ici", tel: "par téléphone", porte: "à la billetterie" };
+  const SOURCES = { site: "par le site", apercu: "essayée sur l'aperçu", appli: "notée ici", tel: "par téléphone", porte: "à la billetterie" };
   let O = {}, base = new Map(), file = [], E = neufEtat(), vue = null, envol = null, encore = false, minuteur = 0, rates = 0;
   const pile = [], avenir = [], ecoutes = new Set();
   function neufEtat() { return { v: "", vus: {}, t: 0, x: [], g: null, sd: "", sg: "", sm: {}, quota: null, feuille: "", script: 0, souci: "" }; }
@@ -67,7 +67,7 @@ const Resa = (() => {
     attente(id).forEach(r => { if (r.q <= libres) { l.push(r); libres -= r.q; } });
     return l;
   }
-  const neuve = r => r.src === "site" && r.s !== "annule" && r.t > (E.vus[r.d] || E.vus[""] || "");      // arrivée par le site depuis la dernière fois qu'on a regardé cette date
+  const neuve = r => (r.src === "site" || r.src === "apercu") && r.s !== "annule" && r.t > (E.vus[r.d] || E.vus[""] || "");      // arrivée par le site depuis la dernière fois qu'on a regardé cette date
   const neuves = () => toutes().filter(r => neuve(r) && date(r.d)).length;
   function vus(id) { if (!deDate(id).some(neuve)) return; E.vus[id] = maintenant(); garde(); avise("vus"); }
 

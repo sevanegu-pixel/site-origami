@@ -7,9 +7,10 @@
      lieux: [{ id, nom, adr, ville, pays, plan, note, cap (la jauge) }],      le carnet : une adresse corrigée l'est pour toutes ses dates
      evs: [{ id, ag, t, st, cat, cie, txt, long, distrib, duree (en minutes), age, prix, img, alt, href, slug, l (lieu d'office), cache, resa,
              dates: [{ id, d, h, h2, d2, l, cadre, note, prix, etat, cache, lab, plc, resa }] }],
-     gab: { slug: [[jour, libellé, lieu]] } } }               les dates des pages que le gabarit écrit, quand l'agenda les tient (mep.py)
+     gab: { slug: [[jour, libellé, lieu]] },               les dates des pages que le gabarit écrit, quand l'agenda les tient (mep.py)
+     resa: { … } } }                                          ce que les dates qu'on réserve sur le site ont en commun (resa-site.js)
    d, d2 : « 2027-03-12 » ; h, h2 : « 20:00 » ; etat : "" complet, attente, dernieres, gratuit, bientot, annule, reporte ; cache : brouillon, pas sur le
-   site ; lab, plc : un libellé ou un lieu repris tel quel du gabarit, tant qu'on n'y touche pas ; resa : { m: "lien" | "mail" | "tel" | "site" | "non", u }.
+   site ; lab, plc : un libellé ou un lieu repris tel quel du gabarit, tant qu'on n'y touche pas ; resa : { m: "lien" | "mail" | "tel" | "site" | "non", u, et pour les réservations : cap, g, tf, op… (resa-liens.js) }.
    Ce que les autres fichiers appellent : agendaDates(), agendaListe(), agendaBouton(x), ouvreAgenda(id) ; et Agd pour le reste. */
 "use strict";
 const CLE_AGD = "*/agenda";
@@ -39,7 +40,7 @@ const Agd = (() => {
   let fond = "", quandFond = 0, minuteur = 0;
   const avise = quoi => ecoutes.forEach(f => f(quoi));
   function pose(a) {                  // écrit l'agenda entier (rien : il disparaît)
-    if (a && (a.evs.length || a.lieux.length || a.ags.length > 1 || a.gab)) store.pages[CLE_AGD] = { page: { nom: "Agenda", agenda: a } }; else delete store.pages[CLE_AGD];
+    if (a && (a.evs.length || a.lieux.length || a.ags.length > 1 || a.gab || (a.resa && Object.keys(a.resa).length))) store.pages[CLE_AGD] = { page: { nom: "Agenda", agenda: a } }; else delete store.pages[CLE_AGD];
     mien = JSON.stringify(garde()); marque(CLE_AGD); prevois(); avise();
   }
   function change(fn, cle_) {         // fn(a) change une copie de l'agenda ; rendre false n'écrit rien. cle_ : la case où l'on tape
@@ -61,7 +62,7 @@ const Agd = (() => {
   }
   const annule = () => recule(pile, avenir), refait = () => recule(avenir, pile);
   function oublie() { pile.length = avenir.length = 0; fond = ""; }
-  function relit() { oublie(); luDe = undefined; prevois(); avise(); }      // il a changé sans passer par change() : ce qui en était gardé se refait, les pages qui le montrent aussi
+  function relit() { oublie(); luDe = undefined; prevois(); avise("relit"); }      // il a changé sans passer par change() : ce qui en était gardé se refait, les pages qui le montrent aussi
 
   const CHAMPS_DATE = ["id", "d", "h", "h2", "d2", "l", "cadre", "note", "prix", "etat", "cache", "lab", "plc", "resa"];
   const trie = (x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : (x.h || "") < (y.h || "") ? -1 : (x.h || "") > (y.h || "") ? 1 : 0;
@@ -73,6 +74,7 @@ const Agd = (() => {
       if (e.resa) sans(e.resa); const d = e.dates; delete e.dates; sans(e); e.dates = d;
     });
     a.lieux.forEach(sans); a.ags.forEach(sans);
+    if (a.resa) { ["al", "m"].forEach(k => { if (a.resa[k]) sans(a.resa[k]); }); sans(a.resa); if (!Object.keys(a.resa).length) delete a.resa; }
     if (a.gab) a.gab = gabarit(a);
   }
   const neufId = (p, a) => { const t = JSON.stringify(a || lis()); let i; do i = p + Math.random().toString(36).slice(2, 8); while (i.length < 5 || t.includes(`"${i}"`)); return i; };

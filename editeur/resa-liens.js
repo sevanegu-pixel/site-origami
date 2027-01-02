@@ -17,14 +17,31 @@ const ResaLiens = (() => {
     if (m) return [["Plein tarif", m[1]], ["Tarif réduit", m[2]]].concat(m[3] ? [["Enfant", m[3]]] : []).map(x => [x[0], +x[1].replace(",", ".")]);
     m = /^\D{0,12}?(\d+(?:[.,]\d{1,2})?)\s*(?:\.-|chf|fr\.?|€|eur|euros?|francs?)\s*$/i.exec(t.trim()); return m ? [["Entrée", +m[1].replace(",", ".")]] : [];
   }
+  /* ce qui vaut pour toutes les dates du site (agenda.resa), sauf celles qui ont leur propre réglage ; la même règle est dans mep.dates_resa */
+  const plein_ = v => v != null && v !== "" && !(Array.isArray(v) && !v.length), nb = (v, sinon) => { const n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : sinon || 0; };
+  const commun = (a, r) => k => plein_(r[k]) ? r[k] : (a.resa || {})[k];
+  function adresse(h) {               // l'adresse entière d'une page du site, comme mep.adresse_page
+    if (/^https?:\/\//.test(h || "")) return h; const r = A.racine(); return r && /^[a-z0-9][a-z0-9-]*\.html$/.test(h || "") ? r + "/" + (h === "index.html" ? "" : typeof fabriqueSite === "function" && fabriqueSite().court ? h.slice(0, -5) : h) : "";
+  }
+  const duSite = (c, r, x) => {       // ce qu'une date a de plus quand elle se réserve sur le site
+    const tel = { non: "", oui: 2 }[c("tel")], qs = (c("qs") || []).filter(q => q && String(q.l || "").trim()).map(q => fixe({ l: String(q.l).trim(), t: q.t || "", o: (q.o || []).map(z => String(z).trim()).filter(Boolean), ob: q.ob ? 1 : "" })).map(q => { if (q.o && !q.o.length) delete q.o; return q; });
+    return { site: 1, alt: x.alt, du: A.duree(+x.duree || 0), ag: x.age, att: c("att") === "non" ? "" : 1, tel: tel === undefined ? 1 : tel, msg: c("msg") === "oui" ? 1 : "", max: nb(c("max")) || 10, f: plein_(c("f")) ? nb(c("f"), 60) : 60, o: r.o || "", inf: c("inf") || "", pay: /^https?:\/\/\S+$/.test(c("pay") || "") ? c("pay") : "", u: adresse(x.href), qs: qs.length ? qs : "" };
+  };
   let luDe = null, luQuoi = [], memo = {};
   function deAgenda() {
     const a = A.lis(); if (a === luDe) return luQuoi; luDe = a;
     return luQuoi = A.tout().map(x => {
-      const { e, x: y } = A.trouveDate(x.id), r = A.resaDe(e, y), l = A.lieuDe(y.l || e.l) || {};
-      return fixe({ i: x.id, ev: e.id, t: x.t || "Sans titre", d: x.d, d2: x.d2, h: x.h, h2: x.h2, l: x.lieu, a: x.adr, v: x.ville, e: x.etat, cap: r.cap != null && r.cap !== "" ? +r.cap : l.cap ? +l.cap : "", g: +r.g || "", tf: (r.tf || []).length ? r.tf : "", op: (r.op || []).length ? r.op : "", ch: r.ch || (monnaie(x.prix) === "CHF" ? "" : monnaie(x.prix)), p: x.prix, img: x.img, site: r.m === "site" ? 1 : "", tz: a.tz, br: x.cache ? 1 : "" });
+      const { e, x: y } = A.trouveDate(x.id), r = A.resaDe(e, y), l = A.lieuDe(y.l || e.l) || {}, c = commun(a, r), o = { i: x.id, ev: e.id, t: x.t || "Sans titre", d: x.d, d2: x.d2, h: x.h, h2: x.h2, l: x.lieu, a: x.adr, v: x.ville, e: x.etat, cap: r.cap != null && r.cap !== "" ? +r.cap : l.cap ? +l.cap : "", g: +r.g || "", tf: (r.tf || []).length ? r.tf : "", op: (r.op || []).length ? r.op : "", ch: r.ch || (monnaie(x.prix) === "CHF" ? "" : monnaie(x.prix)), p: x.prix, img: x.img, tz: a.tz, br: x.cache ? 1 : "" };
+      return fixe(r.m === "site" ? Object.assign(o, duSite(c, r, x)) : o);
     });
   }
+  function essai(id) {                // une date comme si elle se réservait déjà sur le site, pour l'aperçu des réglages
+    const a = A.lis(), x = deAgenda().find(y => y.i === id), y = x && A.trouveDate(id), p = y && A.tout().find(z => z.id === id), r = y && A.resaDe(y.e, y.x), c = y && commun(a, r.m && r.m !== "site" ? {} : r);
+    return fixe(x ? Object.assign({}, x, duSite(c, r, p), { br: "" }) : Object.assign({ i: "essai", ev: "essai", t: "Titre du spectacle", d: A.plus(A.auj(), 12), h: "20:00", l: "Le théâtre", v: "Genève", tf: [["Plein tarif", 25], ["Tarif réduit", 15]] }, duSite(k => (a.resa || {})[k], {}, {})));
+  }
+  const donnees = () => {             // les dates telles que les reçoivent le site et le script : celles qu'on réserve sur le site, finies d'écrire
+    const hier = A.plus(A.auj(), -2); return deAgenda().filter(x => x.site && !x.br && finDe(x) >= hier).map(x => { const o = Object.assign({}, x), tf = (x.tf || []).filter(t => t[0] || t[1]).map(t => [String(t[0] || "Entrée"), nb(t[1])]), op = (x.op || []).filter(t => String(t).trim()); delete o.br; if (tf.length) o.tf = tf; else delete o.tf; if (op.length) o.op = op; else delete o.op; o.tz = o.tz || "Europe/Zurich"; return o; });
+  };
   let tri = { a: null, r: null, l: [] };
   function dates() {                  // celles de l'agenda, et celles qu'on y a supprimées mais où des gens avaient réservé
     const l = deAgenda(), j = Resa.jalon(); if (tri.a === l && tri.r === j) return tri.l;
@@ -112,7 +129,7 @@ ${ids.map(id => {
     const x = Resa.date(l[0].d) || {}, t = l.length === 1 ? mots(quoi, l[0]) : { objet: [x.t, quand(x)].filter(Boolean).join(", "), texte: "" };
     messagerie(`mailto:${l.length === 1 ? m[0] : ""}?${l.length > 1 ? "bcc=" + m.map(encodeURIComponent).join(",") + "&" : ""}subject=${encodeURIComponent(t.objet)}${t.texte ? "&body=" + encodeURIComponent(t.texte.replace(/\n/g, "\r\n")) : ""}`); return m.length;
   }
-  return { dates, prete, regle, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
+  return { dates, donnees, essai, lis_, met_, prete, regle, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
 })();
 
 /* pour les autres fichiers : les réservations de quelqu'un (le module « Mails » les montre à côté de son adresse), et la fenêtre sur l'une d'elles */

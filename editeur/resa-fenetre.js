@@ -8,7 +8,7 @@ const ResaFenetre = (() => {
   const A = Agd, L = ResaLiens, e_ = ResaCadre.e, s_ = n => n > 1 ? "s" : "", CLE_VUE = "mep-resa-vue";
   const V = (() => { let o = null; try { o = JSON.parse(localStorage.getItem(CLE_VUE) || "{}"); } catch (e) {} return Object.assign({ tri: "nom", portee: "ev" }, o && typeof o === "object" ? o : {}); })();
   const noteVue = () => { try { localStorage.setItem(CLE_VUE, JSON.stringify(V)); } catch (e) {} };
-  let R = null, K = null, jour = "", choix = [], ancre = "", q = "", vite = "", passees = false, autres = false, annulees = false, colle = null, fraiches = new Set(), prevenir = null, vu = null, horloge = 0;
+  let R = null, K = null, jour = "", choix = [], ancre = "", q = "", vite = "", passees = false, autres = false, annulees = false, colle = null, fraiches = new Set(), prevenir = null, vu = null, horloge = 0, vue = "gens";      // vue : « gens », les réservations ; « site », ce que voient les visiteurs (resa-site.js)
   const r$ = s => R && R.querySelector(s);
   const ic = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
   const IC = { loupe: ic("M7 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM10.300 10.300l3.200 3.200"), mail: ic("M2 3.500h12v9H2zM2 4.500l6 4.500 6-4.500"), tel: ic("M4.500 2l2 3.500-1.500 1.500c.8 1.700 2.300 3.200 4 4l1.500-1.500 3.500 2c-.3 1.700-1.300 2.500-2.500 2.500C6 14 2 10 2 4.500 2 3.300 2.800 2.300 4.500 2z"), note: ic("M3 2.500h10v8l-3 3H3zM10 13.500v-3h3M5.500 5.500h5M5.500 8h3"), coche: ic("M3 8.500l3.500 3.500L13 4.500"), ote: ic("M4 4l8 8M12 4l-8 8"), agenda: ic("M2.500 3.500h11v10h-11zM2.500 6.500h11M5.500 2v3M10.500 2v3") };
@@ -34,9 +34,10 @@ const ResaFenetre = (() => {
 
   /* ---------- au milieu : la date, la ligne d'ajout, les gens ---------- */
   function hautHtml() {
-    return `<label class="rs-cherche" title="Chercher quelqu'un dans toutes les dates (⌘F) : un nom, une adresse, un numéro">${IC.loupe}<input type="text" data-champ="q" value="${e_(q)}" placeholder="Chercher quelqu'un" aria-label="Chercher quelqu'un"><button data-a="videQ" title="Effacer la recherche" aria-label="Effacer la recherche">✕</button></label>
-      <span class="rs-pousse"></span><button data-a="annule" title="Annuler (⌘Z)"${Resa.peutAnnuler() ? "" : " disabled"}>↶</button><button data-a="refait" title="Rétablir (⇧⌘Z)"${Resa.peutRefaire() ? "" : " disabled"}>↷</button>
-      <button data-a="ecrire" title="Écrire aux personnes de cette date, ou à celles qu'on a choisies"${date() ? "" : " disabled"}>Écrire…</button><button data-a="imprime" title="La liste de l'entrée, prête à imprimer (⌘P)"${date() ? "" : " disabled"}>Imprimer</button><button data-a="menu" title="Coller une liste, exporter…" aria-label="Autres commandes">⋯</button>`;
+    const vues = `<div class="segs rs-vues">${[["gens", "Les gens"], ["site", "Sur le site"]].map(y => `<button data-a="vue" data-v="${y[0]}"${vue === y[0] ? ' class="on"' : ""} aria-pressed="${vue === y[0]}">${y[1]}</button>`).join("")}</div>`, retour = `<button data-a="annule" title="Annuler (⌘Z)"${Resa.peutAnnuler() ? "" : " disabled"}>↶</button><button data-a="refait" title="Rétablir (⇧⌘Z)"${Resa.peutRefaire() ? "" : " disabled"}>↷</button>`;
+    if (vue === "site") return vues + `<span class="rs-pousse"></span>${retour}`;
+    return `${vues}<label class="rs-cherche" title="Chercher quelqu'un dans toutes les dates (⌘F) : un nom, une adresse, un numéro">${IC.loupe}<input type="text" data-champ="q" value="${e_(q)}" placeholder="Chercher quelqu'un" aria-label="Chercher quelqu'un"><button data-a="videQ" title="Effacer la recherche" aria-label="Effacer la recherche">✕</button></label>
+      <span class="rs-pousse"></span>${retour}<button data-a="ecrire" title="Écrire aux personnes de cette date, ou à celles qu'on a choisies"${date() ? "" : " disabled"}>Écrire…</button><button data-a="imprime" title="La liste de l'entrée, prête à imprimer (⌘P)"${date() ? "" : " disabled"}>Imprimer</button><button data-a="menu" title="Coller une liste, exporter…" aria-label="Autres commandes">⋯</button>`;
   }
   const chiffre = (n, t, k, d) => `<span class="rs-c${k ? " " + k : ""}"${d ? ` title="${e_(d)}"` : ""}><b>${n}</b> ${t}</span>`;
   function teteHtml() {
@@ -142,14 +143,14 @@ const ResaFenetre = (() => {
 
   function piedHtml() {
     const l = Resa.dates().filter(x => !L.passee(x)), p = l.reduce((n, x) => n + Resa.compte(x.i).q, 0), e = Resa.etat();
-    return (K.motHtml() || `<span>${p ? `${Resa.places(p)} réservée${s_(p)} pour les dates à venir` : "Aucune réservation pour les dates à venir"}</span>`) + `<span class="rs-pousse"></span>${typeof resaLienHtml === "function" ? resaLienHtml(e) : `<span class="rs-doux" title="Les noms et les adresses ne vont jamais sur le site ni dans son dépôt">Gardées dans cet ordinateur</span>`}`;
+    return (K.motHtml() || (vue === "site" ? `<span>Ces réglages vont sur le site quand on l'enregistre (⌘S) et qu'on le publie</span>` : "") || `<span>${p ? `${Resa.places(p)} réservée${s_(p)} pour les dates à venir` : "Aucune réservation pour les dates à venir"}</span>`) + `<span class="rs-pousse"></span>${typeof resaLienHtml === "function" ? resaLienHtml(e) : `<span class="rs-doux" title="Les noms et les adresses ne vont jamais sur le site ni dans son dépôt">Gardées dans cet ordinateur</span>`}`;
   }
 
   /* ---------- peindre ---------- */
   function peint(quoi) {
     if (!R) return; if (!date()) { const l = premiere(); jour = l ? l.i : ""; } const x = date(); choix = choix.filter(i => Resa.une(i));
     if (jour && !q) { const n = Resa.deDate(jour).filter(Resa.neuve); if (n.length) { n.forEach(r => fraiches.add(r.id)); Resa.vus(jour); } }
-    const P = K.pose; P(r$(".rs-haut"), hautHtml()); P(r$(".rs-dates"), datesHtml()); P(r$(".rs-tete"), teteHtml()); P(r$(".rs-corps"), corpsHtml());
+    const P = K.pose; r$(".rs-tout").classList.toggle("site", vue === "site"); P(r$(".rs-haut"), hautHtml()); if (vue === "site") { ResaSite.peint(); P(r$(".rs-pied"), piedHtml()); vu = A.lis(); return; } P(r$(".rs-dates"), datesHtml()); P(r$(".rs-tete"), teteHtml()); P(r$(".rs-corps"), corpsHtml());
     if (quoi !== "frappe") { const z = r$(".rs-fiche"), k = choix.length > 1 ? "p" : choix[0] || "r" + jour; if (z.__k !== k) { z.__k = k; z.scrollTop = 0; } P(z, ficheHtml()); }
     peintLu(); P(r$(".rs-pied"), piedHtml()); const t = r$(".rs-tout"); t.classList.toggle("avec", choix.length > 0); t.classList.toggle("cherche", !!q || !!colle); t.classList.toggle("sans", !x); vu = A.lis();
   }
@@ -166,6 +167,7 @@ const ResaFenetre = (() => {
   function choisit(ids, o) { choix = ids; if (ids.length) ancre = ids[ids.length - 1]; repeint(); if (ids.length && !(o || {}).sansVoir) { const e = r$(`.rs-corps [data-id="${ids[ids.length - 1]}"]`); if (e) e.scrollIntoView({ block: "nearest" }); } }
   function vaDate(id) { if (id !== jour) fraiches.clear(); jour = id; q = ""; choix = []; colle = null; const z = r$(".rs-corps"); if (z) z.scrollTop = 0; const x = date(); if (x && L.passee(x)) passees = true; else if (x && !suivie(x)) autres = true; repeint(); }
   function change(t, ids, fn, cle) { return Resa.fait(t, y => ids.forEach(i => fn(y, Resa.une(i), i)), cle); }
+  function vaVue(v) { if (v === vue) return; vue = v; repeint(); K.foyer(); }
   function metEtats(ids, e) {
     const l = gensDe(ids).filter(r => r.s !== e); if (!l.length) return; const avant = l[0].s, c = Resa.compte(l[0].d);
     change(`${qui(l)} : ${Resa.ETATS[e].toLowerCase()}`, l.map(r => r.id), (y, r, i) => y.pose(i, { s: e })); const a = Resa.compte(l[0].d), trop = e === "ok" && a.libres !== null && a.libres < 0;
@@ -204,6 +206,7 @@ const ResaFenetre = (() => {
   const courants = k => { const y = A.trouveDate(jour); return copie((y && A.resaDe(y.e, y.x)[k]) || []); };
   const vieilles = () => Resa.toutes().filter(r => { const x = Resa.date(r.d); return x && x.d && L.passee(x); });
   const GESTES = {
+    vue: b => vaVue(b.dataset.v), vueSite: () => vaVue("site"),
     annule: () => { const g = Resa.annule(); if (g) { K.parle(g.mail ? "Annulé. Le mail, lui, est déjà parti." : "Annulé"); repeint(); } }, refait: () => { if (Resa.refait()) { K.parle("Rétabli"); repeint(); } },
     videQ: () => { q = ""; repeint(); const c = r$("[data-champ=q]"); if (c) c.focus(); }, passees: () => { passees = !passees; repeint(); }, autres: () => { autres = !autres; repeint(); }, annulees: () => { annulees = !annulees; repeint(); },
     vaDate: b => vaDate(b.dataset.date), va: b => { const r = Resa.une(b.dataset.id); if (r) { vaDate(r.d); if (r.s === "annule") annulees = true; choisit([r.id]); } }, ferme: () => { choix = []; repeint(); K.foyer(); },
@@ -245,7 +248,7 @@ const ResaFenetre = (() => {
   /* ---------- écrire dans une case ---------- */
   const nombre = v => { const n = +String(v).replace(/[^\d.,]/g, "").replace(",", "."); return isFinite(n) ? n : 0; };
   function ecrit(k, v, fini, e) {
-    const [o, c, i, j] = k.split(".");
+    const [o, c, i, j] = k.split("."); if (o === "s") return ResaSite.ecrit(k, v, fini, e);
     if (o === "p") {
       if (c === "d") return v && deplace(choix.slice(), v); const r = Resa.une(choix[0]); if (!r) return;
       if (c === "paye") { change("Payé", [r.id], (y, z, n) => y.pose(n, { paye: nombre(v) }), "paye" + r.id); return repeint(fini ? "" : "frappe"); }
@@ -256,10 +259,10 @@ const ResaFenetre = (() => {
       if (c === "tf") { const l = courants("tf"); if (!l[i]) return; l[i][+j] = +j ? (v.trim() ? nombre(v) : "") : v; surRegle("Tarifs", r => { r.tf = l; return "tf"; }, k + jour); return repeint(fini ? "" : "frappe"); }
       if (c === "op") { const l = courants("op"); l[i] = v; surRegle("Options", r => { r.op = l; return "op"; }, k + jour); return repeint(fini ? "" : "frappe"); }
       if (c === "cap" || c === "g") { if (!fini) return; const n = v.trim() ? Math.round(nombre(v)) : ""; surRegle(c === "cap" ? "Jauge" : "Places gardées", r => { r[c] = n; return c; }, k + jour); return repeint(); }
-      if (typeof resaEcritSite === "function" && resaEcritSite(c, v, fini, surRegle) !== false) return repeint(fini ? "" : "frappe");
+      if (ResaSite.ecritDate(k, v, fini, surRegle) !== false) return repeint(fini ? "" : "frappe");
     }
   }
-  const DIRECTS = /^(p\.(n|p|m|tel|note|paye)|r\.(tf|op)\.|r\.(pay|inf)$)/;
+  const DIRECTS = /^(p\.(n|p|m|tel|note|paye)|r\.(tf|op)\.|r\.(pay|inf|u)$|r\.qs\.\d+\.[lo]$|s\.)/;
   function champLibre(k, v, fini) {
     if (k === "q") { q = v; choix = []; colle = null; repeint("frappe"); K.pose(r$(".rs-fiche"), ficheHtml()); }
     else if (k === "vite") { vite = v; peintLu(); }
@@ -289,18 +292,18 @@ const ResaFenetre = (() => {
   function popHtml(p) { return p.t === "etat" ? `<div class="rs-etats2">${A.ETATS.map(y => `<button data-a="etatPop" data-e="${y[0]}" class="rs-e e-${y[0] || "ouvert"}${((date() || {}).e || "") === y[0] ? " on" : ""}">${y[1]}</button>`).join("")}</div>` : ""; }
   function prete(r) {
     r.classList.add("rs");
-    r.innerHTML = `<div class="rs-tout" tabindex="-1"><header class="rs-haut"></header><div class="rs-milieu"><nav class="rs-dates" aria-label="Les dates"></nav><main class="rs-gensde"><div class="rs-tete"></div><div class="rs-vite"><input type="text" data-champ="vite" placeholder="Ajouter : Marie Dupont 3 places marie@exemple.ch" aria-label="Ajouter une réservation" autocomplete="off" spellcheck="false"><button class="fort" data-a="vite" disabled title="⌥ clic : en liste d'attente">Ajouter</button><div class="rs-lu"></div></div><div class="rs-corps" role="listbox" aria-multiselectable="true"></div></main><aside class="rs-fiche"></aside></div><footer class="rs-pied"></footer></div>`;
-    K = ResaCadre(r, { ou: ".rs-tout", peint, pied: () => K.pose(r$(".rs-pied"), piedHtml()), pop: popHtml });
+    r.innerHTML = `<div class="rs-tout" tabindex="-1"><header class="rs-haut"></header><div class="rs-milieu"><nav class="rs-dates" aria-label="Les dates"></nav><main class="rs-gensde"><div class="rs-tete"></div><div class="rs-vite"><input type="text" data-champ="vite" placeholder="Ajouter : Marie Dupont 3 places marie@exemple.ch" aria-label="Ajouter une réservation" autocomplete="off" spellcheck="false"><button class="fort" data-a="vite" disabled title="⌥ clic : en liste d'attente">Ajouter</button><div class="rs-lu"></div></div><div class="rs-corps" role="listbox" aria-multiselectable="true"></div></main><aside class="rs-fiche"></aside></div><div class="rs-site"></div><footer class="rs-pied"></footer></div>`;
+    ResaSite.quitte(); K = ResaCadre(r, { ou: ".rs-tout", peint, pied: () => K.pose(r$(".rs-pied"), piedHtml()), pop: popHtml }); ResaSite.monte(K, r$(".rs-site"), () => jour);
     const D = r.ownerDocument, KB = D === document ? r : D;
     r.addEventListener("click", ev => {
       const b = ev.target.closest("button,a,[data-id]"); if (!b || !r.contains(b) || b.disabled || b.tagName === "A") return; const d = b.dataset;
-      if (d.a) { if (GESTES[d.a]) GESTES[d.a](b, ev); }
+      if (d.a) { if (GESTES[d.a]) GESTES[d.a](b, ev); else ResaSite.geste(d.a, b, ev); }
       else if (d.menu != null) { const x = K.pop.l[+d.menu]; K.fermePop(); if (x.f) x.f(); else GESTES[x.a](b); }
       else if (d.date) vaDate(d.date); else if (d.tri) { V.tri = d.tri; noteVue(); repeint(); } else if (d.portee) { V.portee = d.portee; noteVue(); repeint(); }
       else if (d.id && Date.now() - (traine.fini || 0) > 60) clicLigne(d.id, ev);
     });
     r.addEventListener("dblclick", ev => { const l = ev.target.closest(".rs-l"); if (l && !ev.target.closest("button,a")) { choisit([l.dataset.id]); const c = r$('[data-k="p.n"]'); if (c) { c.focus(); c.select(); } } });
-    r.addEventListener("input", ev => { const e = ev.target, d = e.dataset; K.tape = e; if (d.champ) { if (e.type !== "checkbox") champLibre(d.champ, e.value); } else if (d.k && DIRECTS.test(d.k)) ecrit(d.k, e.value, false, e); });
+    r.addEventListener("input", ev => { const e = ev.target, d = e.dataset; K.tape = e; if (d.champ) { if (e.type !== "checkbox") champLibre(d.champ, e.value); } else if (d.k && e.type !== "checkbox" && e.tagName !== "SELECT" && DIRECTS.test(d.k)) ecrit(d.k, e.value, false, e); });
     r.addEventListener("change", ev => { const e = ev.target, d = e.dataset, v = e.type === "checkbox" ? e.checked : e.value; if (d.champ) { if (d.champ !== "q" && d.champ !== "vite") champLibre(d.champ, v, true); return; } if (!d.k) return; const f = r$(".rs-fiche"); if (f) f.__h = ""; K.plusTard(() => ecrit(d.k, v, true, e)); });
     r.addEventListener("focusin", ev => { const e = ev.target; if (K.muet() || !ResaCadre.ecrire(e)) return; K.tape = null; if (/^r\.(cap|g|tf\.\d+\.1)$|^p\.paye$/.test(e.dataset.k || "")) setTimeout(() => { if (e.isConnected && e === D.activeElement) e.select(); }, 0); });
     r.addEventListener("pointerdown", ev => { const l = ev.target.closest(".rs-l"); if (l && !ev.button && !ev.target.closest("button,a") && ev.pointerType !== "touch") { traine(ev, l); if (ResaCadre.ecrire(D.activeElement)) D.activeElement.blur(); setTimeout(() => K.foyer(), 0); } });
@@ -317,10 +320,11 @@ const ResaFenetre = (() => {
       if (k === "Escape") { if (ecrire) return fait(() => { e.blur(); K.foyer(); }); if (colle) return fait(GESTES.colleFerme); if (q) return fait(GESTES.videQ); if (choix.length) return fait(GESTES.ferme); return; }
       if (cmd && /^z$/i.test(k)) { if (ecrire && K.tape === e) return; return fait(ev.shiftKey ? GESTES.refait : GESTES.annule); }
       if (cmd && /^s$/i.test(k)) return fait(() => { if (ecrire) e.blur(); enregistre(); });
+      if (vue === "site" && cmd && /^[fnp]$/i.test(k)) return fait(() => {});
       if (cmd && /^f$/i.test(k)) return fait(() => { const i = r$("[data-champ=q]"); i.focus(); i.select(); });
       if (cmd && /^n$/i.test(k)) return fait(() => r$("[data-champ=vite]").focus());
       if (cmd && /^p$/i.test(k)) return fait(GESTES.imprime);
-      if (ecrire || colle) return;
+      if (ecrire || colle || vue === "site") return;
       if (cmd && /^a$/i.test(k)) return fait(() => choisit(lignes(), { sansVoir: true }));
       if (cmd && /^c$/i.test(k) && choix.length) return fait(async () => { await ResaCadre.copie(texteListe(gensDe(choix)), R); K.parle(`${choix.length} réservation${s_(choix.length)} copiée${s_(choix.length)}`); });
       if (cmd || ev.altKey) return;
@@ -337,7 +341,7 @@ const ResaFenetre = (() => {
   }
   function ferme() {
     if (!R) return; const a = R.ownerDocument.activeElement; if (a && R.contains(a) && a.dataset.k && a.type !== "checkbox" && a.tagName !== "SELECT") ecrit(a.dataset.k, a.value, true, a);      // fermée par son bouton rouge, une fenêtre du Mac ne fait pas quitter la case
-    L.ecrit(); K.ferme(); R = K = null; clearInterval(horloge); colle = null; allume(false);
+    L.ecrit(); ResaSite.quitte(); K.ferme(); R = K = null; ResaRelie.veille(false); clearInterval(horloge); colle = null; allume(false);
   }
   const allume = v => { const b = document.querySelector("#rail-resa"); if (b) b.classList.toggle("on", v); };
 
@@ -345,8 +349,8 @@ const ResaFenetre = (() => {
   async function ouvre(o) {
     if (typeof finTexte === "function") finTexte(); await L.prete(); const r = await window.ATELIER_FENETRE("resa", "Réservations", 1140, 740); if (!r) return null; allume(true);
     if (R !== r) { if (R) ferme(); R = r; prete(r); }
-    o = o || {}; const un = o.id && Resa.une(o.id); if (o.date || un) { vaDate(o.date || un.d); if (un) { if (un.s === "annule") annulees = true; choisit([un.id]); } } else if (!date()) { const x = premiere(); jour = x ? x.i : ""; }
-    repeint(); K.foyer(); clearInterval(horloge); horloge = setInterval(() => { if (R && A.lis() !== vu) repeint(); }, 700); if (K && o.ajoute) { const c = r$("[data-champ=vite]"); if (c) c.focus(); } return r;
+    o = o || {}; if (o.site) vue = "site"; else if (o.date || o.id) vue = "gens"; const un = o.id && Resa.une(o.id); if (o.date || un) { vaDate(o.date || un.d); if (un) { if (un.s === "annule") annulees = true; choisit([un.id]); } } else if (!date()) { const x = premiere(); jour = x ? x.i : ""; }
+    repeint(); K.foyer(); ResaRelie.prete().then(() => { if (!R) return; ResaRelie.veille(true); if (ResaRelie.relie()) Resa.synchro(); else if (envoiSite()) ResaRelie.verifie(); }); clearInterval(horloge); horloge = setInterval(() => { if (R && A.lis() !== vu) repeint(); }, 700); if (K && o.ajoute) { const c = r$("[data-champ=vite]"); if (c) c.focus(); } return r;
   }
   /* « Annuler » et « Rétablir » des menus du Mac : dans cette fenêtre, ils défont les réservations */
   if (window.atelier) { const page_ = window.atelier, ici = () => R && R.ownerDocument !== document && R.ownerDocument.hasFocus(); window.atelier = Object.assign({}, page_, { annuler: () => ici() ? GESTES.annule() : page_.annuler(), retablir: () => ici() ? GESTES.refait() : page_.retablir() }); }
@@ -354,7 +358,7 @@ const ResaFenetre = (() => {
   function pastille() {               // combien de nouvelles, sur le bouton du bord gauche
     const b = document.querySelector("#rail-resa"); if (!b) return; const n = Resa.neuves(); let p = b.querySelector("em"); if (!n) { if (p) p.remove(); return; } if (!p) { p = document.createElement("em"); b.appendChild(p); } p.textContent = n;
   }
-  return { ouvre, repeint, racine: () => R };
+  return { ouvre, repeint, racine: () => R, vue: v => { if (R) vaVue(v); }, geste: a => GESTES[a] && GESTES[a](), courants: k => courants(k), surRegle };
 })();
 function ouvreReservations(o) { return ResaFenetre.ouvre(typeof o === "string" ? { date: o } : o); }
 function resaOuvre(id) { return ResaFenetre.ouvre({ id }); }
