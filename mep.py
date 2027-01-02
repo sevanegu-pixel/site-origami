@@ -1344,9 +1344,14 @@ def ecrit_sections(html, data):
              + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
     poses = [a for a in data["ajouts"] if not a.get("libre")]
 
-    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
-        dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
-        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}{dedans}</mep-a>'
+    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien ; un module (onglets, accordéon…), celle de ses zones, chacune dans la case qu'il lui garde (editeur/zones.js)
+        siens, corps = [b for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]'], a.get("html", "")
+        if a["type"] == "boite":
+            corps += "".join(balise(b) for b in siens)
+        for b in siens if a["type"] != "boite" else []:
+            case = f'data-z="{E(b["id"])}">'
+            corps = corps.replace(case, case + balise(b), 1)
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{corps}</mep-a>'
 
     corps = ""
     for x in suite:
@@ -1364,8 +1369,9 @@ SOCLE = re.compile(r"/\*mepw-socle\*/.*?/\*mepw-socle-fin\*/", re.S)
 
 def socle_une_fois(parts):
     """Le style des entrées de la page (le site, puis la page) : le socle des éléments tout faits (elements.js), que chaque entrée écrit,
-    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait."""
-    socle = next((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), "")
+    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait.
+    Le plus long : celui d'une entrée dont un module a des zones épargne en plus les objets posés dedans (cssElements, dans elements.js)."""
+    socle = max((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), key=len, default="")
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 

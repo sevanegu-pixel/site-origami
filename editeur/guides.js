@@ -18,6 +18,7 @@ function prepareAimants(exclus) {     // relève, au début d'un geste, ce à qu
       for (let p = zoneDe(x); p && p !== doc.documentElement && !(F && p === doc.body); p = p.parentElement) if (!vus.has(p) && p.tagName !== "MEP-C") { vus.add(p); prend(p, true); }
     });
   }
+  if (RG.obj) Zones.aimants(exclus).forEach(r => rects.push(r));      // les bords des onglets, des volets, des blocs où l'on peut le poser (zones.js)
   aimantsRegles().forEach(r => rects.push(r));      // les repères posés et la grille de colonnes
   aimants = { rects };
 }

@@ -103,7 +103,7 @@ function survolAJour() {              // après chaque réglage : l'objet a pu �
   let st = doc.getElementById("mep-survol"); const e = survolMontre && mode === "edit" ? trouve(survolMontre) : null, porte = new Set();
   if (e) {
     for (let p = e; p && p !== doc.documentElement; p = p.parentElement) porte.add(p);
-    if (e.tagName === "MEP-A") { e.querySelectorAll(DANS_SURVOL).forEach(x => porte.add(x)); [].forEach.call(e.children, x => { if (x.tagName === "A") porte.add(x); }); }
+    if (e.tagName === "MEP-A") { e.querySelectorAll(DANS_SURVOL).forEach(x => { if (x.closest("mep-a") === e || estBoite(survolMontre)) porte.add(x); }); [].forEach.call(e.children, x => { if (x.tagName === "A") porte.add(x); }); }
   }
   doc.querySelectorAll("[data-mep-survol]").forEach(x => { if (!porte.has(x)) x.removeAttribute("data-mep-survol"); });
   porte.forEach(x => { if (!x.hasAttribute("data-mep-survol")) x.setAttribute("data-mep-survol", ""); });
@@ -309,7 +309,7 @@ function finChoixPar(t) {             // t : l'élément cliqué (rien : on annu
   const s = choixPar; choixPar = null; document.body.classList.remove("choix-par");
   if (!s || !t) { if (s) dit("Il reste toujours visible."); return; }
   const T = selecteur(t), e = trouve(s);
-  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T))))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
+  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T) && !enfantsBoite(T).length)))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
   attachePar(s, T); rendu(); valide(); choisit(e, false, true); peint();
   dit(`Il apparaît maintenant au survol de « ${nomPar(T)} ».`);
 }

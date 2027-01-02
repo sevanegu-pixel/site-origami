@@ -414,10 +414,10 @@ const Groupes = (() => {
   const SE_RETOURNE = /^(image|forme|ligne|symbole|film|boite|survol)$/;
   const titre = id => id ? nomDonne(id) || "Groupe" : `${sels.length} objets choisis`;
   function volet() {                  // plusieurs objets choisis : ce qui se règle d'un bloc
-    const id = exact(), q = ens(), us = paquets(sels).length, s1 = !boiteDe(sels[0]);
+    const id = exact(), q = ens(), us = paquets(sels).length, B1 = boiteDe(sels[0]), ou = Zones.est(B1) ? Zones.son(B1) : B1 ? "sa boîte" : "";
     return groupe("plusieurs", id ? "Groupe" : "Tous ensemble", (id ? champ("Nom", "ens.nom", "Groupe") : "") + rangDansBoite()
-      + `<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${us > 1 ? "de la sélection" : s1 ? "de sa zone" : "de sa boîte"}">${x[1]}</button>`).join("")}</div>`
-      + (q ? num("Position →", "ens.x", { u: "px", aide: `Le bord gauche de l'ensemble, depuis celui de sa ${s1 ? "section" : "boîte"}` }) + num("Position ↓", "ens.y", { u: "px", aide: `Le haut de l'ensemble, depuis celui de sa ${s1 ? "section" : "boîte"}` })
+      + `<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} ${us > 1 ? "de la sélection" : "de " + (ou || "sa zone")}">${x[1]}</button>`).join("")}</div>`
+      + (q ? num("Position →", "ens.x", { u: "px", aide: `Le bord gauche de l'ensemble, depuis celui de ${ou || "sa section"}` }) + num("Position ↓", "ens.y", { u: "px", aide: `Le haut de l'ensemble, depuis celui de ${ou || "sa section"}` })
         + num("Largeur", "ens.w", { u: "px" }) + num("Hauteur", "ens.h", { u: "px" }) + cocheAct("propEns", OPT.propEns !== 0, "Garder les proportions, écritures comprises")
         + (sels.every(s => zoneAccroche(s)) ? reglagesAccroche() : "")
         + num("Rotation", "ens.rot", { min: -180, max: 180, pas: 0.5, u: "°" }) + actes("Retourner", "retourne", [["x", "↔", "En miroir, de gauche à droite. Les écritures changent de place, pas de sens"], ["y", "↕", "En miroir, de haut en bas. Les écritures changent de place, pas de sens"]]) : "")
@@ -515,7 +515,7 @@ const Groupes = (() => {
     };
     taille(R, W); rendu();
     blocs.forEach(o => { const ss = o.l.map(q => q.s); commeOrdi(o, mesure, large / 2); if (o.k === 1) return; const r = union(ss.map(s => rectPage(trouve(s)))); applique(prise(ss, [(r.l + r.r) / 2, r.t], 0), o.k, o.k, true); });
-    seuls.filter(estBoite).forEach(boite); rendu();
+    seuls.filter(s => enfantsBoite(s).length).forEach(boite); rendu();
     const pose = (r, y0) => r.reduce((h, o, i) => {
       if (i) h += trou;
       if (o.suite) { const m = o.fond ? BORD : 0, bas = pose(o.suite, h + m) + m; if (o.fond) { const g = P.el[o.fond].m; g.y = h; g.h = bas - h; delete g.hp; delete g.hl; } return bas; }
