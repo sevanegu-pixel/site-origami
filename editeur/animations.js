@@ -55,16 +55,24 @@ function placeAnim(g, s, dx, dy) {   // → translate, ou "" s'il n'y a rien à 
     if (defile) t.push(`(var(--mw-p,.5) - .5)*${nb(defile)}px`);
     return t.length > 1 || defile ? `calc(${t.join(" + ")})` : t[0];
   };
-  const f = FIXES[g.fixe], cx = f && f[1] === "c", cy = f && f[0] === "m";
-  if (!(g.x || g.y || dx || dy || s.px || s.py || cx || cy)) return "";
-  return `${axe(g.x, dx, s.px, cx)} ${axe(g.y, dy, s.py, cy)}`;
+  const f = FIXES[g.fixe], tl = f && g.tl, th = f && g.th, x = tl ? 0 : g.x, y = th ? 0 : g.y, cx = f && f[1] === "c" && !tl, cy = f && f[0] === "m" && !th;
+  if (!(x || y || dx || dy || s.px || s.py || cx || cy)) return "";
+  return `${axe(x, dx, s.px, cx)} ${axe(y, dy, s.py, cy)}`;
 }
 const FIXES = { hg: "hg", hc: "hc", hd: "hd", mg: "mg", mc: "mc", md: "md", bg: "bg", bc: "bc", bd: "bd" };
 function declFixe(g) {               // épinglé à l'écran : un coin, un bord ou le centre, puis le décalage habituel
   const f = FIXES[g.fixe]; if (!f) return "";
-  const v = f[0] === "h" ? "top:0;bottom:auto" : f[0] === "b" ? "top:auto;bottom:0" : "top:50%;bottom:auto";
-  const h = f[1] === "g" ? "left:0;right:auto" : f[1] === "d" ? "left:auto;right:0" : "left:50%;right:auto";
+  const M = (g.tl || g.th) && +g.tm ? +g.tm + "px" : "0";      // g.tl, g.th : sur toute la largeur, toute la hauteur de l'écran (une barre en bas du téléphone, une colonne sur le côté), à g.tm px de ses bords
+  const v = g.th ? `top:${M};bottom:${M};height:auto` : f[0] === "h" ? `top:${M};bottom:auto` : f[0] === "b" ? `top:auto;bottom:${M}` : "top:50%;bottom:auto";
+  const h = g.tl ? `left:${M};right:${M};width:auto` : f[1] === "g" ? `left:${M};right:auto` : f[1] === "d" ? `left:auto;right:${M}` : "left:50%;right:auto";
   return `position:fixed;${v};${h};margin:0;`.replace(/;/g, I) + (g.z == null ? "z-index:900" + I : "");
+}
+function detendFixe(s, x, y) {        // on change à la main la largeur (x) ou la hauteur (y) d'un objet qui prend tout l'écran : il garde celle qu'il a maintenant
+  const g = geoDe(s), e = g && FIXES[g.fixe] && (x && g.tl || y && g.th) ? trouve(s) : null; if (!e) return;
+  const avant = milieuEcran(s), w = e.offsetWidth, h = e.offsetHeight;
+  if (x && g.tl) { delete g.tl; g.w = w; } if (y && g.th) { delete g.th; g.h = h; }
+  if (!g.tl && !g.th) delete g.tm;
+  rattrape(s, g, avant);
 }
 /* Ce que le défilement change, écrit par-dessus la place et l'allure de l'objet (mêmes propriétés, déclarées après). */
 function declDefile(g, c, s) {
@@ -229,10 +237,18 @@ function groupeAnim(it, O) {
   if (E || B || aDefile(an)) h += `<div class="outils">${bouton("anVoir", "▶ Voir")}${bouton("anRetire", "Retirer les animations")}</div>`;
   return h;
 }
+/* Un objet épinglé peut l'être sur toutes les pages du site : il ne dépend alors d'aucune section (dans : "body"), et s'enregistre avec ce qui est commun (suitPartage, editeur.js). */
+const estEpingle = it => APPAREILS.some(q => it && it[q] && FIXES[it[q].fixe]);
+const epingleAuSite = s => { const a = ajoutDe(s); return !!(a && a.partout && a.dans === "body" && estEpingle(P.el[s])); };
+function epinglePartout(s, oui) {
+  const a = ajoutDe(s), it = P.el[s]; if (!a || !it || !!oui === epingleAuSite(s)) return;
+  if (oui) { a.dans = "body"; a.partout = it.partout = true; } else { sel = null; a.dans = selecteur(section()); sel = s; delete a.partout; delete it.partout; }
+  a.libre = true; chaqueGeo(it, g => { g.ancre = a.dans; }); if (a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
+}
 const NOMS_FIXES = { hg: "en haut à gauche", hc: "en haut au milieu", hd: "en haut à droite", mg: "à gauche", mc: "au centre", md: "à droite", bg: "en bas à gauche", bc: "en bas au milieu", bd: "en bas à droite" };
 function reglagesFixe(g, ou) {        // dans le groupe « Affichage » : épingler l'objet à l'écran
   return `<div class="rang seul"><label>Épingler à l'écran, sur ${ou}</label></div><div class="grille9">${Object.keys(NOMS_FIXES).map(k => `<button data-act="fixe" data-v="${k}" class="${g.fixe === k ? "on" : ""}" title="Reste ${NOMS_FIXES[k]} de l'écran quand la page défile"></button>`).join("")}</div>`
-    + (FIXES[g.fixe] ? num("Paraît après", "g.apres", { min: 0, max: 3000, pas: 50, u: "px", ph: 0, aide: "L'objet épinglé ne se montre qu'une fois la page descendue d'autant (bouton de retour en haut, par exemple)." }) + `<p class="petit">Épinglé ${NOMS_FIXES[g.fixe]} de l'écran. Il se glisse comme les autres objets et s'accroche tout seul à l'endroit de l'écran le plus proche. Cliquer la même case pour le détacher.</p>` : `<p class="petit">Choisir un endroit de l'écran : l'objet va s'y ranger, et y reste quand la page défile.</p>`);
+    + (FIXES[g.fixe] ? (ajout() ? cocheAct("fixePartout", epingleAuSite(sel), "Sur toutes les pages du site") : "") + coche("g.tl", "Sur toute la largeur de l'écran", false, true) + coche("g.th", "Sur toute la hauteur de l'écran", false, true) + (g.tl || g.th ? num("Marge aux bords", "g.tm", { min: 0, max: 200, u: "px", ph: 0 }) : "") + num("Paraît après", "g.apres", { min: 0, max: 3000, pas: 50, u: "px", ph: 0, aide: "L'objet épinglé ne se montre qu'une fois la page descendue d'autant (bouton de retour en haut, par exemple)." }) + `<p class="petit">Épinglé ${NOMS_FIXES[g.fixe]} de l'écran. Il se glisse comme les autres objets et s'accroche tout seul à l'endroit de l'écran le plus proche. Cliquer la même case pour le détacher.</p>` : `<p class="petit">Choisir un endroit de l'écran : l'objet va s'y ranger, et y reste quand la page défile.</p>`);
 }
 /* L'écran en neuf endroits : celui où se trouve un point. */
 const zoneEcran = (x, y) => { const W = doc.documentElement.clientWidth, H = win.innerHeight; return (y < H / 3 ? "h" : y > 2 * H / 3 ? "b" : "m") + (x < W / 3 ? "g" : x > 2 * W / 3 ? "d" : "c"); };
@@ -242,7 +258,8 @@ function epingle(v) {
   const g = geo(true); if (!trouve(sel)) return;
   const avant = milieuEcran(sel), a = ajout(), it = item(true);
   if (g.fixe === v || !FIXES[v]) {
-    delete g.fixe; delete g.apres;
+    const site_ = epingleAuSite(sel); delete g.fixe; delete g.apres; delete g.tl; delete g.th; delete g.tm;
+    if (site_ && !estEpingle(it)) { delete a.partout; delete it.partout; a.dans = selecteur(section()); chaqueGeo(it, x => { x.ancre = a.dans; }); }      // plus épinglé nulle part : il redevient un objet de cette page
     if (a) { rattrape(sel, g, avant); rendu(); accroche(sel); } else { delete g.x; delete g.y; }      // un objet du site retrouve sa place dans le fil de la page
   } else {
     rebase(sel);                         // épinglé, il ne s'étire plus avec sa section : il garde sa largeur de maintenant
@@ -308,4 +325,5 @@ const FAITS_ANIM = {
   gaOublie: ev => { const k = ev.currentTarget.dataset.v.split(".")[1], c = (P.el[sel] || {}).c || {}, o = k ? c[k] : c; if (!o || !o.ga) return; delete o.ga; if (k && !plein(o)) delete c[k]; rendu(); valide(); peint(); },
   anRetire: () => { sels.forEach(s => { const it = P.el[s], l = it && it.c && it.c.an && it.c.an.l; if (it && it.c) { if (l) it.c.an = { l }; else delete it.c.an; } }); rendu(); valide(); peint(); },      // celles de l'objet ; ses lettres gardent les leurs
   fixe: ev => epingle(ev.currentTarget.dataset.v),
+  fixePartout: ev => { epinglePartout(sel, ev.currentTarget.checked); rendu(); valide(); peint(); },
 };

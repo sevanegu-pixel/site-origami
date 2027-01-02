@@ -37,7 +37,7 @@ ajouteModeles("Sections", [
       mdBouton("Découvrir", secC(-520, 520, 200, { h: 56 }), secC(-165, 440, 158, { h: 52 }), BT_BLANC()),
       mdBouton("Nous écrire", secC(-300, 520, 200, { h: 56 }), secC(7, 440, 158, { h: 52 }), BT_CONTOUR()),
     ] }) },
-  { id: "sec-bandeau-photo", nom: "Bandeau photo", mots: "hero accueil grand titre image de fond plein écran photo", photos: "une", mini: ps([[0, 0, 74, 30, "opacity:.3"], [20, 8, 34, 5], [26, 16, 22, 2, "opacity:.7"], [29, 21, 16, 4, "border-radius:3px;background:none;border:1px solid #9781ff"]]), fait: src => ({ sorte: "section",
+  { id: "sec-bandeau-photo", ex: 6, nom: "Bandeau photo", mots: "hero accueil grand titre image de fond plein écran photo", photos: "une", mini: ps([[0, 0, 74, 30, "opacity:.3"], [20, 8, 34, 5], [26, 16, 22, 2, "opacity:.7"], [29, 21, 16, 4, "border-radius:3px;background:none;border:1px solid #9781ff"]]), fait: src => ({ sorte: "section",
     h: 720, hm: 560, alias: "Bandeau photo", c: { bgi: src, bgs: "cover", voile: "#0b0a10a6" },
     objets: [
       mdSurtitre("— Bienvenue —", secC(-300, 220, 600), secC(-165, 150, 330), { align: "center", color: BLANC, ls: 5 }),
