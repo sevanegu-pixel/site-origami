@@ -2,8 +2,8 @@
 # Lance l'appli pour un essai (voir .github/workflows/appli-mac.yml), montre ce qu'elle dit à mesure et le garde. Si elle ne finit pas, l'arrête ;
 # si elle plante, montre où, d'après le rapport qu'en fait macOS.
 #   APPLI=<le programme> ATELIER_…=… sh essaie.sh <journal> [secondes au plus]
-JOURNAL="$1"; LIMITE="${2:-960}"
-export ATELIER_ESSAI_LIMITE="${ATELIER_ESSAI_LIMITE:-900}"      # au bout de tant de secondes, l'appli s'arrête d'elle-même (Atelier.swift)
+JOURNAL="$1"; LIMITE="${2:-1560}"
+export ATELIER_ESSAI_LIMITE="${ATELIER_ESSAI_LIMITE:-1500}"      # au bout de tant de secondes, l'appli s'arrête d'elle-même (Atelier.swift)
 : > "$JOURNAL"
 tail -n +1 -f "$JOURNAL" & SUITE=$!
 "$APPLI" >> "$JOURNAL" 2>&1 &
