@@ -8,7 +8,7 @@
 /* Ce qui est du contenu : un autre modèle ne le change pas. Le reste est son dessin. */
 const AGENDA_GARDE = ["source", "items", "ag", "ev", "q", "n", "plus", "tri", "vide", "lg", "lib", "sur", "suit"];
 /* Réglé pour une mise en page : n'a plus de sens dans une autre (les couleurs, les polices, le tri et le calendrier, eux, restent). */
-const AGENDA_TAILLES = ["cols", "colst", "colsm", "gap", "il", "img", "ratio", "prem", "dp", "alt", "nav", "deco", "pen", "coupe", "tt", "ttm", "tl", "fd", "dj", "dm", "dt", "dtm", "df", "dr", "pad", "so", "ax", "hm", "xt", "vo", "ls", "lt"];
+const AGENDA_TAILLES = ["cols", "colst", "colsm", "mil", "gap", "il", "img", "ratio", "prem", "dp", "alt", "nav", "deco", "pen", "coupe", "tt", "ttm", "tl", "fd", "dj", "dm", "dt", "dtm", "df", "dr", "pad", "so", "ax", "hm", "xt", "vo", "ls", "lt"];
 const AGENDA_VUES = [["Listes", ["lignes", "table", "gros", "plis", "tournee", "departs", "texte"]], ["Cartes et billets", ["billets", "cartes", "affiches", "feuilles", "tampons", "pastilles"]], ["Frises", ["frise", "horizon", "serpent"]], ["Une date, ou un bandeau", ["une", "defile"]]];
 const agendaDuSite = () => typeof agendaDates === "function";
 const agendaVivantes = () => agendaDuSite() ? agendaDates().filter(x => x && x.d && !x.cache) : [];
@@ -92,9 +92,9 @@ REGLAGES.agenda = {
         + choix("Ordre", "a.tri", [["", "La plus proche d'abord"], ["desc", "La plus lointaine d'abord"]])) + champ("Quand il n'y en a pas", "a.vide", T.vide);
 
     /* ---- la mise en page ---- */
-    const larges = k("c") ? num("Colonnes", "a.cols", { min: 1, max: 8, ph: D.cols, re: true }) + numTab("Colonnes", "a.colst", ["a.cols", D.cols], { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4, ph: est("feuilles", "tampons") ? 2 : 1 }) : "";
-    const ecart = est("texte", "serpent", "departs", "tournee") ? "" : num("Écart", "a.gap", { min: 0, max: 120, u: "px" });
     const defile = est("horizon") || d.defil && k("s"), cols = bornes(d.cols, 1, 8, D.cols || 1);
+    const larges = k("c") ? num("Colonnes", "a.cols", { min: 1, max: 8, ph: D.cols, re: true }) + numTab("Colonnes", "a.colst", ["a.cols", D.cols], { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4, ph: est("feuilles", "tampons") ? 2 : 1 }) + (est("billets", "cartes", "affiches", "feuilles", "tampons") && !defile && !d.prem ? coche("a.mil", "Au milieu quand la rangée n'est pas pleine") : "") : "";
+    const ecart = est("texte", "serpent", "departs", "tournee") ? "" : num("Écart", "a.gap", { min: 0, max: 120, u: "px" });
     const propres = {
       lignes: () => num("Hauteur des lignes", "a.pad", { min: 0, max: 80, u: "px" }),
       table: () => coche("a.tete", "Le nom des colonnes en haut", true) + segs("Une ligne sur deux", "a.deco", [["", "Pareille"], ["raies", "Teintée"]], true) + num("Hauteur des lignes", "a.pad", { min: 0, max: 60, u: "px" }),
