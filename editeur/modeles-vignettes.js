@@ -41,7 +41,7 @@ Object.assign(VIGNETTES, {
   "con-rancon": [480, 270, "8a513d"],
   "con-riso": [480, 285, "97a8d8"],
   "con-signal": [480, 300, "518f40"],
-  "con-souffle": [480, 292, "f32f7d"],
+  "con-souffle": [480, 292, "5bb93e"],
   "con-travers": [480, 292, "8b23ca"],
   "con-vertige": [480, 292, "1590ec"],
   "dec-ampoules": [300, 200, "a59a51"],
