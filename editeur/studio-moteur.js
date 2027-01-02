@@ -255,7 +255,7 @@ const StudioMoteur = (() => {
     m.allege = garde => { for (const [k, l] of libres) if (!garde || !garde.includes(k)) { l.forEach(jette); libres.delete(k); } };      // rend la mémoire des tailles dont on ne se sert plus
 
     const rien = texture(1, 1, new Uint8Array(4));      // pour les images qu'un programme déclare sans en avoir besoin cette fois
-    /* o : { sommet, fois } un autre programme de sommets, dessiné tant de fois (deux triangles à chaque fois) ; mele: "max" (le plus fort reste) ou "sur" (par-dessus, selon l'opacité) */
+    /* o : { sommet, fois } un autre programme de sommets, dessiné tant de fois (deux triangles à chaque fois) ; mele: "max" (le plus fort reste) ou "sur" (par-dessus, selon l'opacité) ; dans: [x, y, l, h], la seule partie à toucher, en points */
     function passe(nom, vers, u, texte, o) {      // un programme, sur toute la surface de « vers » (rien : l'écran)
       const p = prog(nom, texte, o && o.sommet); g.useProgram(p.o); let unite = 0;
       for (const [k, x] of p.u) {
@@ -271,7 +271,8 @@ const StudioMoteur = (() => {
       g.bindFramebuffer(g.FRAMEBUFFER, vers ? vers.f : null); g.viewport(0, 0, vers ? vers.l : toile.width, vers ? vers.h : toile.height);
       if (!o) { g.drawArrays(g.TRIANGLES, 0, 3); return vers; }
       if (o.mele) { g.enable(g.BLEND); g.blendEquation(o.mele === "max" ? g.MAX : g.FUNC_ADD); if (o.mele === "max") g.blendFunc(g.ONE, g.ONE); else g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); }
-      if (o.fois != null) g.drawArraysInstanced(g.TRIANGLES, 0, 6, o.fois); else g.drawArrays(g.TRIANGLES, 0, 3); if (o.mele) g.disable(g.BLEND);
+      if (o.dans) { g.enable(g.SCISSOR_TEST); g.scissor(...o.dans); }
+      if (o.fois != null) g.drawArraysInstanced(g.TRIANGLES, 0, 6, o.fois); else g.drawArrays(g.TRIANGLES, 0, 3); if (o.mele) g.disable(g.BLEND); if (o.dans) g.disable(g.SCISSOR_TEST);
       return vers;
     }
     m.passe = passe; m.cible = cible; m.rends = rends; m.nombres = (l, h, d) => texture(l, h, d, { flottant: true, net: true });      // un tableau de nombres, quatre par case
@@ -346,6 +347,7 @@ const StudioMoteur = (() => {
       let faits = 1, t = cible(L, H); passe("geo", t, { T: img, M, lent, asp, n: meme ? 0 : ech < .85 ? 2 : 1, vide: !!c.vide || !!o.cadre });
       const geo = { L: img.l, H: img.h, c, img }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
       if (!o.nu) {
+        if (r.rep && r.rep.length && typeof StudioRepare !== "undefined") StudioRepare.pose(m, img, t, r.rep, geo);
         const bl = val(r, "brul") / 100, bc = val(r, "bruc") / 100;
         if (bl || bc) for (const p of [1, 2, 4]) suit(debruite(t, p, ech, bl, bc));
         suit(ton(t, r));
