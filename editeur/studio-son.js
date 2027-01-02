@@ -1,7 +1,7 @@
 /* Origami Atelier : le son du Studio vidéo. Lu par morceaux, étiré, mélangé ici même, en calcul : ce qu'on entend en regardant est exactement ce qui part dans la vidéo.
    StudioSon.ouvre(S) → le son d'une source (studio-film.js), ou rien : { taux, voies, duree, lis(a, b) → [gauche, droite], entre deux instants comptés à son propre taux ; cretes(surMorceau) → le dessin de l'onde }
    StudioSon.melangeur(voix, t, o) → { suite(n) → [gauche, droite] } : les n instants suivants du film, 48 000 par seconde. Une voix :
-     { son, de, a (dans le film, en secondes), s0, s1 (dans la source), v: vitesse, inv: à l'envers, ton: 1 garde la hauteur quand la vitesse change, boucle: 1,
+     { son, de, a (dans le film, en secondes), s0, s1 (dans la source), v: vitesse, carte: u → où l'on en est dans la source, u secondes après le début de la voix, quand la vitesse change en route, inv: à l'envers, ton: 1 garde la hauteur quand la vitesse change, boucle: 1,
        vol: 0 à 200, pts: [[instant de la voix, volume]…], fe, fs: fondus en secondes, xe, xs : la même chose pendant un passage, monte, descend: [de, a] dans le film (la boucle sans couture), bal: -100 à 100, grave, aigu: -100 à 100, coupe: 1 enlève les grondements, voix: 1 ramène les mots en avant, bas: 0 à 100 se baisse quand le film parle, film: 1 le son d'une vidéo }
    StudioSon.ecoute() → { joue(voix, t, o), arrete(), temps() } : pour entendre, à l'heure près. */
 "use strict";
@@ -110,12 +110,16 @@ const StudioSon = (() => {
     const T = x.son.taux, sens = x.inv ? -1 : 1, pas = sens * T / TAUX * v; let pos = (x.inv ? x.s1 - t : x.s0 + t) * T; if (Math.abs(pas) === 1) pos = Math.round(pos); const bout = pos + (n - 1) * pas, W = Math.ceil(DEMI * Math.max(1, Math.abs(pas))) + 2, a = Math.floor(Math.min(pos, bout)) - W, b = Math.ceil(Math.max(pos, bout)) + W;
     return relit(await x.son.lis(a, b), a, pos, pas, n);
   }
+  async function suisCarte(x, t, n) { // la même chose quand la vitesse change en route : tous les 200e de seconde, où l'on en est
+    const T = x.son.taux, B = 240, n0 = Math.round(t * TAUX), g0 = Math.floor(n0 / B), m = Math.ceil((n0 + n) / B) - g0, P = new Float64Array(m + 1); for (let i = 0; i <= m; i++) { const d = x.carte((g0 + i) * B / TAUX); P[i] = (x.inv ? x.s1 - d : x.s0 + d) * T; } let vite = 1; for (let i = 0; i < m; i++) vite = Math.max(vite, Math.abs(P[i + 1] - P[i]) / B);
+    const W = Math.ceil(DEMI * vite) + 2, a = Math.floor(Math.min(P[0], P[m])) - W, src = await x.son.lis(a, Math.ceil(Math.max(P[0], P[m])) + W), G = new Float32Array(n), D = new Float32Array(n); for (let i = 0; i < m; i++) { const de = Math.max(n0, (g0 + i) * B), q = Math.min(n0 + n, (g0 + i + 1) * B) - de, pas = (P[i + 1] - P[i]) / B, r = relit(src, a, P[i] + (de - (g0 + i) * B) * pas, pas, q); G.set(r[0], de - n0); D.set(r[1], de - n0); } return [G, D];
+  }
   /* changer la vitesse sans changer la hauteur (« WSOLA ») : le son est découpé en grains de 40 ms, chacun posé là où il prolonge le mieux le précédent */
   const GRAIN = 1920, SAUT = 960, JEU = 600, HANN = Float32Array.from({ length: GRAIN }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / GRAIN));
   function etireur(x, t) {            // t : où la voix commence, en secondes de film depuis son début
     let sorti = Math.max(0, Math.round(t * TAUX)), k = Math.floor(sorti / SAUT) - 1, avant = null; const reste = [new Float32Array(GRAIN), new Float32Array(GRAIN)]; let prets = [new Float32Array(0), new Float32Array(0)], ou = (k + 1) * SAUT;
     async function grain() {
-      const la = Math.round(k * SAUT * x.v), de = la - JEU, [g, d] = await prends(x, de / TAUX, GRAIN + 2 * JEU, 1); let o = JEU;
+      const la = Math.round(x.carte ? x.carte(k * SAUT / TAUX) * TAUX : k * SAUT * x.v), de = la - JEU, [g, d] = await prends(x, de / TAUX, GRAIN + 2 * JEU, 1); let o = JEU;
       if (avant) {                    // le grain qui ressemble le plus à la suite du précédent
         const n = SAUT, M = avant; let mieux = -1e9; const note = (dec, pas) => { let s = 0, e = 1e-6; for (let i = 0; i < n; i += pas) { const y = g[dec + i] + d[dec + i]; s += y * M[i]; e += y * y; } return s / Math.sqrt(e); };
         for (let j = 0; j <= 2 * JEU; j += 6) { const s = note(j, 6); if (s > mieux) { mieux = s; o = j; } } let p = o; mieux = -1e9; for (let j = Math.max(0, p - 6); j <= Math.min(2 * JEU, p + 6); j++) { const s = note(j, 2); if (s > mieux) { mieux = s; o = j; } }
@@ -156,8 +160,8 @@ const StudioSon = (() => {
       const f = []; if (x.voix) f.push(coupeBas(110, .7), bosse(350, 1, -3), bosse(3200, .9, 4), serre(.08, 2.6, 1.9)); if (x.coupe) f.push(coupeBas(90, .54), coupeBas(90, 1.31)); if (x.grave) f.push(plateau(220, x.grave * .12)); if (x.aigu) f.push(plateau(3800, x.aigu * .12, true)); return { x: Object.assign({ v: 1 }, x), f, etire: null };
     });
     async function voixDe(e, de, q) { // q instants de cette voix, à partir de l'instant « de » (en échantillons de film depuis son début)
-      const x = e.x, L = (x.s1 - x.s0) / x.v, t = de / TAUX; if (x.ton && Math.abs(x.v - 1) > .004 && !x.boucle) { if (!e.etire || e.la !== de) e.etire = etireur(x, t); e.la = de + q; return e.etire(q); }
-      if (!x.boucle || L < .05) return prends(x, t * x.v, q, x.v);
+      const x = e.x, L = (x.s1 - x.s0) / x.v, t = de / TAUX; if (x.ton && (x.carte || Math.abs(x.v - 1) > .004) && !x.boucle) { if (!e.etire || e.la !== de) e.etire = etireur(x, t); e.la = de + q; return e.etire(q); }
+      if (!x.boucle || L < .05) return x.carte ? suisCarte(x, t, q) : prends(x, t * x.v, q, x.v);
       const l = Math.round(L * TAUX), R = [new Float32Array(q), new Float32Array(q)], F = Math.min(960, l >> 2); let f = 0;      // en boucle : la fin se fond dans le début
       while (f < q) { const p = (de + f) % l, k = Math.min(q - f, l - p), s = await prends(x, p / TAUX * x.v, k, x.v); for (let c = 0; c < 2; c++) for (let i = 0; i < k; i++) R[c][f + i] += s[c][i] * (de + f >= l && p + i < F ? (p + i) / F : 1);
         if (de + f >= l && p < F) { const u = Math.min(k, F - p), y = await prends(x, L * x.v + p / TAUX * x.v, u, x.v); for (let c = 0; c < 2; c++) for (let i = 0; i < u; i++) R[c][f + i] += y[c][i] * (1 - (p + i) / F); } f += k; }

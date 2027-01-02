@@ -5,7 +5,7 @@
      L'image rendue reste au flux : la copier (ou la donner à la carte graphique) avant d'en demander une autre.
    StudioFilm.plan(P) → où tombe chaque morceau du projet P dans le film : { l: [{ c: le morceau, i, de, a, d, te, ts (durées des passages avant et après) }], duree }
      P = { f: le film { r: sa forme (largeur / hauteur ; 0 : celle du premier morceau), ips, fe, fs: fondus du début et de la fin, fc: leur couleur, boucle: secondes fondues de la fin vers le début },
-           c: [les morceaux : { id, s: la source, g: "video", "image" ou "fige", a, b (dans la source, en secondes), d (durée d'une image), v: vitesse, inv: à l'envers, r: recette (studio-moteur.js), mv: le cadre qui bouge, p: passage vers le suivant, … }], t: [textes et images par-dessus], s: [sons] }
+           c: [les morceaux : { id, s: la source, g: "video", "image" ou "fige", a, b (dans la source, en secondes), d (durée d'une image), v: vitesse, vc, vk, va : la vitesse qui change (studio-vitesse.js), inv: à l'envers, r: recette (studio-moteur.js), mv: le cadre qui bouge, p: passage vers le suivant, … }], t: [textes et images par-dessus], s: [sons] }
    StudioFilm.film(m, source) → F, qui dessine : m, le moteur (studio-moteur.js) ; source(id) → S.
      await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur ; F.prevois(plan, t) ouvre d'avance le morceau d'après
      Un morceau détouré (voir studio-vif.js) : F.vise() = le morceau qu'on est en train de détourer ; F.detoureTout(plan, ips) cherche d'avance la forme du sujet sur toutes les images du film, F.VF.etat() dit où il en est
@@ -145,7 +145,7 @@ const StudioFilm = (() => {
     };
   }
   /* ---------- le film : où tombe chaque morceau ---------- */
-  const dureeDe = c => c.g === "video" ? Math.max(.02, (c.b - c.a) / (c.v || 1)) : Math.max(.04, c.d || 4);
+  const dureeDe = c => c.g === "video" ? Math.max(.02, StudioVitesse.duree(c)) : Math.max(.04, c.d || 4);
   function plan(P) {
     const l = []; let t = 0; P.c.forEach((c, i) => { const d = dureeDe(c), n = P.c[i + 1], ts = n && c.p && c.p.t ? Math.min(c.p.d || .6, d / 2, dureeDe(n) / 2) : 0; l.push({ c, i, de: t, a: t + d, d, te: i ? l[i - 1].ts : 0, ts }); t += d - ts; });
     const tout = l.length ? l[l.length - 1].a : 0, b = P.f && P.f.boucle ? Math.min(P.f.boucle, tout / 2) : 0; return { P, l, duree: tout - b, boucle: b, tout };
@@ -154,7 +154,7 @@ const StudioFilm = (() => {
     const l = pl.l; if (!l.length) return []; let i = l.findIndex(x => t < x.a - 1e-6); if (i < 0) i = l.length - 1; const x = l[i], n = l[i + 1]; if (n && x.ts && t >= n.de - 1e-6) return [x, n]; return [x];
   }
   function instant(x, t, S) {         // l'instant de la source, t secondes après le début du film
-    const c = x.c, u = borne(t - x.de, 0, x.d); if (c.g === "fige") return c.a || 0; if (c.g !== "video") return 0; const un = S ? 1 / S.ips : .04; return c.inv ? Math.max(c.a, c.b - un - u * (c.v || 1)) : Math.min(c.a + u * (c.v || 1), Math.max(c.a, c.b - un * .5));
+    const c = x.c, u = borne(t - x.de, 0, x.d); if (c.g === "fige") return c.a || 0; if (c.g !== "video") return 0; const un = S ? 1 / S.ips : .04, s = StudioVitesse.quand(c, u); return c.inv ? Math.max(c.a, s - un) : Math.min(s, Math.max(c.a, c.b - un * .5));
   }
 
   /* ---------- le cadre qui bouge ---------- */
@@ -164,7 +164,7 @@ const StudioFilm = (() => {
     const h = j => l[j + 1][0] - l[j][0], p = j => (l[j + 1][1] - l[j][1]) / Math.max(1e-6, h(j)), pente = j => { if (j < 1 || j > n - 2) return 0; const a = p(j - 1), b = p(j); if (a * b <= 0) return 0; const u = 2 * h(j) + h(j - 1), v = h(j) + 2 * h(j - 1); return (u + v) / (u / a + v / b); };
     const H = h(i), x = (t - l[i][0]) / H, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * l[i][1] + (x3 - 2 * x2 + x) * H * pente(i) + (3 * x2 - 2 * x3) * l[i + 1][1] + (x3 - x2) * H * pente(i + 1);
   }
-  const instantMv = (c, u) => c.g === "video" ? (c.inv ? c.b - u * (c.v || 1) : c.a + u * (c.v || 1)) : u;      // les points d'une vidéo se notent à l'heure de la vidéo : ils restent sur ce qu'ils suivent quand on la coupe
+  const instantMv = (c, u) => c.g === "video" ? StudioVitesse.quand(c, u) : u;      // les points d'une vidéo se notent à l'heure de la vidéo : ils restent sur ce qu'ils suivent quand on la coupe
   function bouge(c, u, cadre, img) {  // p0, p1 : la part du mouvement que fait ce morceau, quand on l'a coupé en deux
     const v = c.mv, C = StudioGeo.complet(cadre); if (!v || !v.t) return cadre; const d = Math.max(.01, dureeDe(c)), f = (v.f == null ? 30 : v.f) / 100;
     if (v.t === "points") { const P = v.pts || []; if (!P.length) return cadre; const t = instantMv(c, u), de = i => courbe(P.map(p => [p[0], p[i]]), t), l = Math.exp(courbe(P.map(p => [p[0], Math.log(p[3])]), t)), n = Object.assign({}, C, { x: de(1), y: de(2), l, h: l * C.h / C.l }); return img && !n.vide ? StudioGeo.rentre(img.l, img.h, n) : n; }
@@ -177,12 +177,12 @@ const StudioFilm = (() => {
   /* ---------- le film : ce qu'on entend ---------- */
   const TIC = .004;                   // à chaque coupe franche, quelques millièmes de fondu : pas de « clac »
   function voix(pl, source) {
-    const V = [], P = pl.P, b = pl.boucle, fin = pl.duree + b, regle = c => ({ id: c.id, vol: c.vol, pts: c.vpts, fe: c.fe, fs: c.fs, bal: c.bal, grave: c.grave, aigu: c.aigu, coupe: c.coupe, voix: c.voix, ton: c.ton == null ? 1 : c.ton, v: c.v || 1, inv: c.inv, s0: c.a, s1: c.b }), sonDe = c => { const S = !c.muet && c.vol !== 0 && source(c.s); return S && S.son || null; };
+    const VI = StudioVitesse, V = [], P = pl.P, b = pl.boucle, fin = pl.duree + b, regle = c => ({ id: c.id, vol: c.vol, pts: c.vpts, fe: c.fe, fs: c.fs, bal: c.bal, grave: c.grave, aigu: c.aigu, coupe: c.coupe, voix: c.voix, ton: c.ton == null ? 1 : c.ton, v: c.v || 1, inv: c.inv, s0: c.a, s1: c.b, carte: VI.varie(c) ? u => c.inv ? c.b - VI.quand(c, u) : VI.quand(c, u) - (c.a || 0) : null }), sonDe = c => { const S = !c.muet && c.vol !== 0 && source(c.s); return S && S.son || null; };
     const pose = x => { V.push(x); if (!b) return; x.monte = [0, b]; if (x.a > pl.duree) V.push(Object.assign({}, x, { de: x.de - pl.duree, a: x.a - pl.duree, monte: null, descend: [0, b] })); };      // la boucle sans couture : la fin s'éteint pendant que le début s'allume
     if (P.f && P.f.muet) return V;
-    pl.l.forEach((x, i) => { const c = x.c, son = c.g === "video" && sonDe(c), suit = (a, b) => a && b && a.c.g === "video" && a.c.s === b.c.s && !a.c.inv && !b.c.inv && (a.c.v || 1) === (b.c.v || 1) && Math.abs(a.c.b - b.c.a) < .002; if (son) pose(Object.assign(regle(c), { son, de: x.de, a: x.a, xe: x.te || (suit(pl.l[i - 1], x) ? 0 : TIC), xs: x.ts || (suit(x, pl.l[i + 1]) ? 0 : TIC), film: 1 })); });
-    for (const c of P.t || []) { const son = c.g === "video" && !c.off && sonDe(c); if (son) { const L = Math.min(c.d, (c.b - c.a) / (c.v || 1), fin - c.de); if (L > 0) pose(Object.assign(regle(c), { son, de: c.de, a: c.de + L, xe: TIC, xs: TIC, film: 1 }, c.inv ? { s0: c.b - L * (c.v || 1) } : { s1: c.a + L * (c.v || 1) })); } }
-    for (const c of P.s || []) { const son = !c.off && sonDe(c), v = c.v || 1, L = Math.min(c.boucle ? c.d || 1e9 : (c.b - c.a) / v, fin - c.de); if (son && L > 0) pose(Object.assign(regle(c), { son, de: c.de, a: c.de + L, xe: TIC, xs: TIC, bas: c.bas }, c.boucle ? { boucle: 1 } : c.inv ? { s0: c.b - L * v } : { s1: c.a + L * v })); }
+    pl.l.forEach((x, i) => { const c = x.c, son = c.g === "video" && sonDe(c), suit = (a, b) => a && b && a.c.g === "video" && a.c.s === b.c.s && !a.c.inv && !b.c.inv && VI.cle(a.c) === VI.cle(b.c) && Math.abs(a.c.b - b.c.a) < .002; if (son) pose(Object.assign(regle(c), { son, de: x.de, a: x.a, xe: x.te || (suit(pl.l[i - 1], x) ? 0 : TIC), xs: x.ts || (suit(x, pl.l[i + 1]) ? 0 : TIC), film: 1 })); });
+    for (const c of P.t || []) { const son = c.g === "video" && !c.off && sonDe(c); if (son) { const L = Math.min(c.d, VI.duree(c), fin - c.de); if (L > 0) pose(Object.assign(regle(c), { son, de: c.de, a: c.de + L, xe: TIC, xs: TIC, film: 1 }, c.inv ? { s0: VI.quand(c, L) } : { s1: VI.quand(c, L) })); } }
+    for (const c of P.s || []) { const son = !c.off && sonDe(c), L = Math.min(c.boucle ? c.d || 1e9 : VI.duree(c), fin - c.de); if (son && L > 0) pose(Object.assign(regle(c), { son, de: c.de, a: c.de + L, xe: TIC, xs: TIC, bas: c.bas }, c.boucle ? { boucle: 1 } : c.inv ? { s0: VI.quand(c, L) } : { s1: VI.quand(c, L) })); }
     return V;
   }
   const reglages = pl => { const f = pl.P.f || {}; return { vol: f.vol, fe: f.fe, fs: f.fs, duree: pl.duree }; };      // le son s'allume et s'éteint avec l'image
@@ -235,7 +235,7 @@ const StudioFilm = (() => {
       const faits = await Promise.all(tous.map(async ([x, u]) => {
         const S = source(x.c.s); if (!S || S.sorte === "son") return { x, u, img: null }; if (S.sorte === "image") { const img = await fixe(S, fixees); return img && await habille(pl, t, x, u, S, img, null, pris, fixees) ? { x, u, img } : null; }
         const r = S.rangDe(instant(x, u, S)), f = fil(x.c, S, r, pris); f.pris = moi; const pret = async q => { const img = f.droit || f.brut; return await habille(pl, t, x, u, S, img, f, pris, fixees) ? Object.assign({ x, u, img, f }, q) : null; }; if (f.r === r && f.brut && !S.lent && !o.joue) return pret();
-        const y = await f.flux.image(r, { avance: x.c.inv || x.c.g === "fige" ? 0 : o.avance == null ? (o.joue ? 5 : 1) : o.avance, arriere: x.c.inv ? 12 : 0, joue: o.joue, vitesse: x.c.v || 1 }); if (!y) return moi === tour && f.brut ? pret() : null;
+        const y = await f.flux.image(r, { avance: x.c.inv || x.c.g === "fige" ? 0 : o.avance == null ? (o.joue ? 5 : 1) : o.avance, arriere: x.c.inv ? 12 : 0, joue: o.joue, vitesse: x.c.g === "video" ? StudioVitesse.a(x.c, StudioVitesse.quand(x.c, u - x.de)) : 1 }); if (!y) return moi === tour && f.brut ? pret() : null;
         try { monte(f, y, veut(pl, x, t)); } catch (e) { return null; } return pret({ r: y.r });
       }));
       if (moi !== tour || faits.some(x => !x)) return null; faits.forEach(e => { if (e.f) { e.f.vue = e.img; delete e.f; } }); const n = scenes[0][0].length, z = faits.length - sur.length; return { pl, t, l: faits.slice(0, n), fin: faits.slice(n, z), sur: faits.slice(z) };

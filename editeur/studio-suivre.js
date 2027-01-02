@@ -10,8 +10,8 @@ function StudioSuivre(E, K) {
     "mv.zo": b("Laisser bouger", 0, 100, 1, 0, "Le cadre ne bouge que quand la personne s'éloigne vraiment de sa place"), "mv.x": b("En largeur", .1, .9, .01, .5, "Sa place dans le cadre : 0,5 au milieu"), "mv.y": b("En hauteur", .1, .9, .01, .5, "Sa place dans le cadre : 0,5 au milieu"),
   };
   let W = null, peint = 0;            // W, le travail en cours : { id: le morceau (ou rien : tout le film), mot, part, stop, t0 }
-  const pose = id => { const c = E.P().t.find(i => i.id === id && i.g === "video"); return c ? { c, de: c.de, a: c.de + c.d, d: c.d, pose: 1 } : null; }, morceau = id => E.pl().l.find(y => y.c.id === id) || pose(id), dans = (N, id) => N.c.find(y => y.id === id) || N.t.find(y => y.id === id), finDe = x => x.pose ? Math.min(x.c.b, (x.c.a || 0) + x.c.d * (x.c.v || 1)) : x.c.b, source = c => { const S = c && c.g === "video" && E.source(c.s); return S && S.sorte === "video" ? S : null; }, clip = () => K.visee("c", E.P());
-  const ici = (x, S) => S.quandDe(S.rangDe(StudioFilm.instant(x, borne(E.temps(), x.de, x.a - 1e-4), S))) + 1e-4, dansFilm = (x, s) => x.de + (x.c.inv ? x.c.b - s : s - x.c.a) / (x.c.v || 1);
+  const pose = id => { const c = E.P().t.find(i => i.id === id && i.g === "video"); return c ? { c, de: c.de, a: c.de + c.d, d: c.d, pose: 1 } : null; }, morceau = id => E.pl().l.find(y => y.c.id === id) || pose(id), dans = (N, id) => N.c.find(y => y.id === id) || N.t.find(y => y.id === id), finDe = x => x.pose && !x.c.inv ? Math.min(x.c.b, StudioVitesse.quand(x.c, x.c.d)) : x.c.b, source = c => { const S = c && c.g === "video" && E.source(c.s); return S && S.sorte === "video" ? S : null; }, clip = () => K.visee("c", E.P());
+  const ici = (x, S) => S.quandDe(S.rangDe(StudioFilm.instant(x, borne(E.temps(), x.de, x.a - 1e-4), S))) + 1e-4, dansFilm = (x, s) => x.de + StudioVitesse.ou(x.c, s);
   const neufMv = c => { const C = StudioGeo.complet(c.r && c.r.cadre); return Object.assign({ t: "suit" }, C.l > .85 && C.h > .85 ? { f: 25 } : null); };      // un cadre qui montre déjà tout n'a pas où aller : on s'approche un peu
 
   /* ---------- le travail, et où il en est ---------- */
