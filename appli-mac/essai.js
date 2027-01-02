@@ -2055,17 +2055,13 @@ if (Teintes.la()) {
     porteeRegleCommun(c => { c.bg = "#00aa00"; }); rendu(); verifie(fond102() === "rgb(0, 170, 0)", "un réglage se voit tout de suite, même pendant qu'une police arrive (" + fond102() + ")"); valide(); recule(pile, avenir); l.remove(); range(); verifie(fond102() === origine102, "et s'annule (" + fond102() + ")"); }
   if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
 }
-// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
+// 100. « Toute la page », rubrique « Navigation » : la fenêtre des passages (essayée en 201), les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
   choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
   try {
     choisit(doc.body); peint(); panneau.querySelector('.rubriques [data-rub="nav"]').click(); await dort100(60);
-    verifie(panneau.querySelectorAll('[data-act="passage"]').length === Object.keys(PASSAGES).length + 1 && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre, réglés d'office pour toutes les pages");
-    panneau.querySelector('[data-act="passage"][data-v="tordu"]').click(); await dort100(30);
-    verifie(P.el.body.c.pas.t === "tordu" && P.el.body.tp.nav === 1 && /@view-transition\{navigation:auto\}/.test(css100()), "« Volet tordu » choisi : noté, et écrit pour le site");
-    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, changer de page ne le joue pas");
-    if (doc.startViewTransition) { await attends(() => !doc.getElementById("mep-passage") && !doc.getAnimations({ subtree: true }).some(x => /^mep-vt/.test(x.animationName || "")), "le passage montré sur la page est fini", 20000); verifie(true, "il s'est montré sur la page, qui est revenue"); }
-    peint(); pose("c.pas.d", "900"); verifie(/animation:900ms/.test(css100()), "sa durée");
+    verifie(!!panneau.querySelector('[data-g="passage"] [data-act="passageFenetre"]') && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre ont leur fenêtre, et les autres réglages valent d'office pour toutes les pages");
+    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, le navigateur ne joue pas de passage de lui-même");
     ecrire("c.lns.c", "#ffd400"); ecrire("c.lns.u", "non"); ecrire("c.barr.l", "fine"); ecrire("c.barr.c", "#ed1566"); ecrire("c.selt.bg", "#ed1566"); rendu(); valide(); peint();
     ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
     verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
@@ -2359,6 +2355,25 @@ if (Teintes.la()) {
     passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
+}
+// 201. Les passages d'une page à l'autre (passage.js, passages.js) : leur fenêtre, tout le site et page par page, chacun joué un instant sur ses deux vignettes, « Voir en grand », et un réglage d'avant repris
+{
+  choisit(null); range(); const C201 = clePartout(), dort201 = ms => new Promise(f => setTimeout(f, ms)), f201 = pagesVersion().find(f => f !== page && f !== ERREUR), K201 = version + "/" + f201, avant201 = JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]), q201 = s => Passages.racine.querySelector(s), fiche201 = k => ((store.pages[k] || {}).page || {}).passage;
+  const remet201 = () => { const [c, k] = JSON.parse(avant201); [[C201, c], [K201, k]].forEach(([x, v]) => { if (v) store.pages[x] = v; else delete store.pages[x]; marque(x); }); };
+  await Passages.fenetre(); await attends(() => Passages.racine && !Passages.racine.querySelector(".psg-grille>button:not(:has(.psg-mini))"), "les vignettes des passages", 20000);
+  verifie(Passages.racine.querySelectorAll(".psg-grille>button").length === Object.keys(PASSAGES).length + 2 && Object.keys(PASSAGES).every(t => MepPassage.effets[t]) && Object.keys(MepPassage.effets).every(t => PASSAGES[t]), "la fenêtre « Passages » montre chaque passage (" + Object.keys(PASSAGES).length + ")");
+  verifie(Passages.racine.querySelectorAll(".psg-pages [data-f]").length === pagesVersion().length + 1, "tout le site, puis page par page");
+  q201('[data-t="tordu"]').click(); verifie((fiche201(C201) || {}).t === "tordu" && sales.has(C201), "« Volet tordu » choisi pour tout le site, à enregistrer"); verifie(!!Passages.joue, "il se joue dans l'aperçu de la fenêtre");
+  const d201 = q201('input[type=number][data-v="d"]'); d201.value = "300"; d201.dispatchEvent(new Event("change", { bubbles: true })); verifie(fiche201(C201).d === 300, "sa durée");
+  q201('.psg-pages [data-f="' + f201 + '"]').click(); q201('[data-pour="sien"]').click(); q201('[data-t="cercle"]').click(); verifie((fiche201(K201) || {}).t === "cercle" && fiche201(C201).t === "tordu" && Passages.de(page).t === "tordu" && Passages.de(f201).t === "cercle", "une page a le sien, les autres suivent le site");
+  const mal201 = [], h201 = document.createElement("div"); h201.style.cssText = "position:fixed;left:0;top:0;width:200px;height:125px;overflow:hidden;z-index:-1"; h201.innerHTML = '<div style="position:absolute;inset:0;background:#fff"></div><div style="position:absolute;inset:0;background:#9781ff"></div><canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>'; document.body.appendChild(h201);
+  for (const t of Object.keys(PASSAGES)) for (const s of ["", "h"]) { try { const j = MepPassage.joue({ a: h201.children[0], n: h201.children[1], c: h201.children[2], w: 200, h: 125 }, { t, s }, { fixe: 0, nom: "Page", police: "serif", x: 30, y: 60 }), A = h201.children[0], N = h201.children[1]; for (const k of [0.02, 0.3, 0.5, 0.7, 0.98]) { j.image(k); const cs = [A, N].map(e => e.getAttribute("style")).join(); if (/NaN|undefined|Infinity/.test(cs)) mal201.push(t + " " + k); } j.image(1); if (N.style.visibility === "hidden") mal201.push(t + " n'arrive pas"); j.arrete(); if (A.style.transform || N.style.clipPath || N.style.opacity) mal201.push(t + " laisse quelque chose"); } catch (e) { mal201.push(t + " : " + e.message); } }
+  h201.remove(); verifie(!mal201.length, "chaque passage va de la première à la dernière image et ne laisse rien" + (mal201.length ? " (" + mal201.slice(0, 5).join(", ") + ")" : ""));
+  ATELIER_FENETRE.ferme("passages"); await dort201(60); verifie(!Passages.racine, "la fenêtre se ferme");
+  const grand201 = Passages.montre(f201, { p: { t: "couvre", d: 200 } }); verifie(document.body.classList.contains("psg-joue") && await grand201 === true && !document.body.classList.contains("psg-joue") && !document.querySelector(".psg-arrive") && !frame.style.transform, "« Voir en grand » : l'autre page arrive à la place de celle-ci, puis tout revient");
+  remet201(); const e201 = store.pages[C201] = store.pages[C201] || { el: {}, aj: [] }, b201 = e201.el.body = e201.el.body || {}; b201.c = Object.assign(b201.c || {}, { pas: { t: "couleur", c: "#ff0066", d: 700 } });
+  verifie(Passages.duSite().t === "couleur", "un passage réglé avant cette fenêtre est encore là"); Passages.change("*", Object.assign({}, Passages.duSite(), { d: 900 })); verifie(!((store.pages[C201].el || {}).body || { c: {} }).c.pas && fiche201(C201).cs[0] === "#ff0066" && fiche201(C201).d === 900, "au premier changement, il passe dans la fiche du site, avec sa couleur");
+  remet201(); peint(); verifie(JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]) === avant201, "passages : tout remis comme avant");
 }
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.

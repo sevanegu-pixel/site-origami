@@ -1066,6 +1066,7 @@ function brancheCadre() {
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
+  Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
   win.addEventListener("load", () => setTimeout(anciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
