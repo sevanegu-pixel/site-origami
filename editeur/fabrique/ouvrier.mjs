@@ -25,6 +25,7 @@ const DU_SITE = [
   "anime-signes.js",
   "anime-souris.js",
   "anime-photo.js",
+  "anime-fil.js",
   "resa-vit.js",
 ];
 let pret;
