@@ -344,7 +344,7 @@ const Degrades = (() => {
   function themeChange() {
     clearTimeout(attente);
     attente = setTimeout(() => {
-      const liee = v => /--mep-c/.test(JSON.stringify(v)), peints = o => { let oui = false; JSON.stringify(o, (k, v) => { if (v && typeof v === "object" && ((k === "deg" && v.c1 && liee(v) && degPeint(v)) || (/^(bd|orne)$/.test(k) && v.deg && liee(v.deg)) || (k === "tex" && Object.values(v).some(x => estMotif(x) && (!x.c || liee(x)))))) oui = true; return v; }); return oui; };
+      const liee = v => /--mep-c/.test(JSON.stringify(v)), peints = o => { let oui = false; JSON.stringify(o, (k, v) => { if (v && typeof v === "object" && ((k === "deg" && v.c1 && liee(v) && degPeint(v)) || (/^(bd|orne)$/.test(k) && v.deg && liee(v.deg)) || (k === "tex" && Object.values(v).some(x => estMotif(x) && (!x.c || liee(x)))) || (k === "fx" && Object.values(v).some(x => x && /^(lisere|lueur)$/.test(x.t) && liee(x))))) oui = true; return v; }); return oui; };
       if (doc && (peints(P.el) || peints(P.aj) || peints(P.sec))) rendu();
       Object.keys(store.pages).forEach(k => { const e = store.pages[k]; if (e && e.out && (peints(e.el || {}) || peints(e.aj || []) || peints(e.sec || {}))) { e.out = sortie(k, e); marque(k); } });
     }, 60);

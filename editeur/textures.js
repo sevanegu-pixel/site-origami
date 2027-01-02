@@ -35,20 +35,21 @@ function reglagesTexture(x, i, racine) {
   if (x.t === "argentique") h += choix("Ton", k + "ton", [["", "Neutre"], ["chaud", "Chaud"], ["froid", "Froid"]]);
   if (x.t === "fibres") h += choix("Sens", k + "sens", [["", "Horizontal"], ["v", "Vertical"], ["x", "Croisé (toile)"]]);
   if (x.t === "poussiere") h += choix("Couleur", k + "ton", [["", "Claire (poussière sur le tirage)"], ["sombre", "Sombre (poussière sur le négatif)"]]);
-  if (x.t === "trame") h += coche(k + "dec", "Points en quinconce");
+  if (x.t === "trame" && racine !== "fx") h += coche(k + "dec", "Points en quinconce");
+  if (racine === "fx") h += Filtres.reglages(x, k);
   if (x.t === "vignette") h += coche(k + "rond", "Rond (sinon : suit la forme de l'objet)");
-  if (/^(trame|lignes|vignette)$/.test(x.t)) h += couleur("Couleur", k + "c");
+  if (racine !== "fx" && /^(trame|lignes|vignette)$/.test(x.t)) h += couleur("Couleur", k + "c");
   if (T[1]) h += choix("Mélange", k + "m", [["", `Par défaut (${(MELANGES_TEX.find(m => m[0] === T[1]) || ["", "Normal"])[1]})`]].concat(MELANGES_TEX));
   if (racine !== "fx" && !/^(vignette|flou)$/.test(x.t)) h += coche(k + "fixe", "Reste fixe à l'écran quand la page défile");
   return h;
 }
 function carteTexture(x, i, n, racine) {      // une texture ou une retouche de la liste, avec ses boutons et ses réglages
-  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], A = racine === "fx" ? "fx" : "tex", motif = estMotif(x), bruitee = motif ? MOTIFS[x.t].g && (x.t !== "m-semis" || x.al > 0 || x.ta > 0 || x.rt || x.fo === "eclat") : !FX[x.t] && !/^(trame|lignes|vignette|flou)$/.test(x.t);
+  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], A = racine === "fx" ? "fx" : "tex", motif = estMotif(x), bruitee = motif ? MOTIFS[x.t].g && (x.t !== "m-semis" || x.al > 0 || x.ta > 0 || x.rt || x.fo === "eclat") : EFFETS[x.t] && racine === "fx" ? !!EFFETS[x.t].g : !FX[x.t] && !/^(trame|lignes|vignette|flou)$/.test(x.t), plie = racine === "fx" && Filtres.plie(x, n), aide = racine === "fx" ? x.t === "flou" ? "" : (EFFETS[x.t] || {}).aide || (FX[x.t] ? "" : TEX_AIDES[x.t]) : TEX_AIDES[x.t];
   if (!T) return "";
-  return `<div class="texture${x.cache ? " cachee" : ""}"><div class="tex-tete">${racine === "fx" ? `<i class="tex-n">${i + 1}</i>` : `<i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i>`}<b>${esc(motif ? Fonds.nom(x) : T[0])}</b>`
+  return `<div class="texture${x.cache ? " cachee" : ""}${plie ? " pliee" : ""}"><div class="tex-tete">${racine === "fx" ? `<i class="tex-n">${i + 1}</i>` : `<i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i>`}${racine === "fx" ? `<button class="fx-nom" data-act="fxPlie" data-v="${i}" title="${plie ? "Montrer ses réglages" : "Replier ses réglages"}">${esc(T[0])}<i>${plie ? "▸" : "▾"}</i></button>` : `<b>${esc(motif ? Fonds.nom(x) : T[0])}</b>`}`
     + `<span class="tex-actes">${bouton(A + "Cache", x.cache ? "◌" : "◉", ` data-v="${i}" title="${x.cache ? "Montrer" : "Cacher"}"`)}${i ? bouton(A + "Monte", "↑", ` data-v="${i}" title="${racine === "fx" ? "Plus tôt dans la chaîne" : "Monter (passer au-dessus)"}"`) : ""}${i < n - 1 ? bouton(A + "Descend", "↓", ` data-v="${i}" title="${racine === "fx" ? "Plus tard dans la chaîne" : "Descendre"}"`) : ""}`
     + `${bruitee ? bouton(A + "Tirage", "⟳", ` data-v="${i}" title="Un autre tirage du hasard${motif ? "" : " (le même réglage, d'autres grains)"}"`) : ""}${bouton(A + "Retire", "✕", ` data-v="${i}" title="Retirer"`)}</span></div>`
-    + `${TEX_AIDES[x.t] && !(racine === "fx" && x.t === "flou") ? `<p class="petit">${TEX_AIDES[x.t]}</p>` : ""}${motif ? Fonds.reglages(x, i) : reglagesTexture(x, i, racine)}</div>`;
+    + `${aide ? `<p class="petit">${aide}</p>` : ""}${motif ? Fonds.reglages(x, i) : reglagesTexture(x, i, racine)}</div>`;
 }
 function groupeTextures(c, O) {        // le bloc « Textures » du groupe « Fond »
   const l = Array.isArray(c.tex) ? c.tex : [];
@@ -61,12 +62,6 @@ function groupeTextures(c, O) {        // le bloc « Textures » du groupe « Fo
     + Fonds.bloc() + (l.length ? `<div class="outils">${bouton("texTout", "Retirer les textures et les motifs")}</div>` : "");
 }
 const FX_ORDRE = ["flou", "grain", "argentique", "papier", "fibres", "poussiere", "lum", "con", "sat", "gris", "sep", "teinte", "inv"];
-const FX_TOUTES_FAITES = [
-  ["Vidéo adoucie", [{ t: "flou", f: 8 }, { t: "grain", f: 35 }]],
-  ["Vieux film", [{ t: "sep", f: 45 }, { t: "argentique", f: 55 }, { t: "poussiere", f: 50 }]],
-  ["Noir et blanc granuleux", [{ t: "gris" }, { t: "con", f: 125 }, { t: "argentique", f: 50 }]],
-  ["Rêve", [{ t: "flou", f: 3 }, { t: "lum", f: 115 }, { t: "sat", f: 140 }, { t: "grain", f: 25 }]],
-];
 /* Sur une boîte qui contient d'autres choses (section, zone, bouton…), la chaîne peut ne retoucher que le fond : une copie du fond (::before, ou ::after
    si le gabarit dessine déjà avant), glissée sous le contenu. Possible si le gabarit laisse libre l'un des deux ; une boîte qui n'est pas placée
    le devient (position:relative, c.fxpos). c.fxo = "fond" ; c.fxq = "a" pour ::after. Une section ou une zone part sur le fond seul. */
@@ -82,14 +77,11 @@ function regleCibleFx(c, s, v) {
 }
 function groupeRetouches(c) {         // la chaîne des retouches de tout l'objet, dans « Effets »
   const l = Array.isArray(c.fx) ? c.fx : [], C = cibleFx(), fond = c.fxo === "fond";
-  return sous("Retouches en chaîne") + `<p class="petit">Dans l'ordre : chacune retouche ce que donnent celles d'avant. Un flou, puis un grain : le grain reste net. Elles s'appliquent après les filtres ci-dessus.</p>`
+  return sous("Filtres et retouches") + `<p class="petit">Un filtre tout fait, ou des retouches une à une, sans toucher au fichier. Dans l'ordre : chacune retouche ce que donnent celles d'avant.</p>`
     + (C.boite ? (C.q != null ? actes("Retoucher", "fxCible", [["fond", "Le fond seul", "Le contenu (textes, images, boutons) reste net"], ["tout", "Tout", "Le fond et tout ce qu'il y a dedans"]]).replace(`data-v="${fond ? "fond" : "tout"}"`, `data-v="${fond ? "fond" : "tout"}" class="on"`)
       + `<p class="petit">${fond ? "Seul le fond de cette boîte est retouché : ce qu'elle contient reste net." : "Tout ce que contient la boîte est retouché avec elle, textes compris."}</p>`
       : `<p class="petit">Le gabarit dessine déjà par-dessus le fond de cette boîte : la chaîne retouche tout ce qu'elle contient.</p>`) : "")
-    + l.map((x, i) => carteTexture(x, i, l.length, "fx")).join("")
-    + `<div class="tex-choix fx-choix" title="Ajouter une retouche au bout de la chaîne">${FX_ORDRE.map(t => `<button data-act="fxAjoute" data-v="${t}">${esc(defFx(t)[0])}</button>`).join("")}</div>`
-    + `<div class="tex-choix tout-fait"><span class="petit">Tout faites :</span>${FX_TOUTES_FAITES.map((p, n) => `<button data-act="fxPreset" data-v="${n}">${esc(p[0])}</button>`).join("")}</div>`
-    + (l.length ? `<div class="outils">${bouton("fxTout", "Retirer toute la chaîne")}</div>` : "")
+    + Filtres.haut(c) + l.map((x, i) => carteTexture(x, i, l.length, "fx")).join("") + Filtres.bas(c, l)
     + sous("Flèche d'effet") + reglagesFxAu(c, l);
 }
 /* La flèche d'effet des retouches (c.fxau, voir rampeAu dans moteur.js) : comme celle de la découpe. Chaque retouche cochée (x.au) y est
@@ -144,7 +136,7 @@ function poseFiltres(d, svg) {         // les filtres de la chaîne des retouche
 function faitsListe(A, prendre, presets) {      // les boutons d'une liste (textures du fond, ou chaîne des retouches)
   const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : [], vide = !l.length; fn(l, it.c, s);
     if (A === "fx" && vide && l.length && !it.c.fxo && /^(section|zone)$/.test(genre(trouve(s), ajoutDe(s)))) regleCibleFx(it.c, s, "fond");      // une section ou une zone : le fond seul, d'emblée
-    if (l.length) { it.c[A] = l; if (A === "tex" && vide) Fonds.poseDoffice(it.c, s); } else { delete it.c[A]; if (A === "fx") { regleCibleFx(it.c, s, "tout"); delete it.c.fxau; } else Fonds.place(it.c, s, false); } }); rendu(); valide(); peint(); };
+    if (l.length) { it.c[A] = l; if (A === "tex" && vide) Fonds.poseDoffice(it.c, s); } else { delete it.c[A]; if (A === "fx") { regleCibleFx(it.c, s, "tout"); ["fxau", "fxf", "fxr"].forEach(k => delete it.c[k]); if (it.c.sv) delete it.c.sv.fxs; } else Fonds.place(it.c, s, false); } }); rendu(); valide(); peint(); };
   const i = ev => +ev.currentTarget.dataset.v, o = {};
   o[A + "Ajoute"] = ev => chaque(l => prendre(l, { t: ev.currentTarget.dataset.v }, 0));
   o[A + "Preset"] = ev => chaque(l => presets[i(ev)][1].forEach((x, n) => prendre(l, Object.assign({}, x), n)));
@@ -158,7 +150,7 @@ function faitsListe(A, prendre, presets) {      // les boutons d'une liste (text
 }
 const FAITS_TEXTURES = Object.assign(      // une texture se pose en tête (la plus haute), une retouche au bout de la chaîne
   faitsListe("tex", (l, x, n) => l.splice(n, 0, x), TEX_TOUTES_FAITES),
-  faitsListe("fx", (l, x) => l.push(x), FX_TOUTES_FAITES),
+  faitsListe("fx", (l, x) => l.push(x), []),      // « Ajouter » et « Tout faits » : plus-filtres.js, qui prend la place de ces deux-là
   {
     poseFxAu: () => poseFxAu(),
     retireFxAu: () => { (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s); if (!it || !it.c) return; delete it.c.fxau; (Array.isArray(it.c.fx) ? it.c.fx : []).forEach(x => { delete x.au; }); }); rendu(); valide(); peint(); },

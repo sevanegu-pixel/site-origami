@@ -142,6 +142,7 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 }
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
+  Filtres.ajuste();                   // les retouches faites de carreaux suivent la taille de leur objet (plus-filtres.js)
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
   if (porteeRend()) rendu();          // un réglage propre à cette page retiré d'un coup : le réglage commun revient (portee.js)
   if (Dessins.menage()) rendu();      // les pièces d'un dessin du site ne restent notées que si un réglage s'en sert (dessins.js)

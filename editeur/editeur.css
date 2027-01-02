@@ -576,8 +576,21 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .tex-choix.tout-fait>span{grid-column:1/-1}
 .petit.avert{color:#ffc36b}
 .tex-n{flex:none;width:20px;height:20px;border-radius:50%;background:#2c2640;color:var(--lav);font:600 11px/20px system-ui;text-align:center;font-style:normal}
-.fx-choix{grid-template-columns:1fr 1fr}
-.fx-choix button{padding:4px 6px;justify-content:center}
+/* les filtres et les retouches, montrés sur l'image de l'objet (plus-filtres.js) */
+.fx-fam{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 7px}
+.fx-fam button{padding:2px 8px;border-radius:20px;font-size:11px;line-height:1.5;color:var(--doux)}
+.fx-fam button.on{background:#34295f;border-color:var(--lav);color:var(--txt)}
+.fx-choix button b{position:relative;height:46px;overflow:hidden}
+.fx-choix button b .fx-v{position:absolute;inset:0;width:auto;height:auto;background:var(--vue) center/cover}
+.fx-choix button b .fx-v.petit{inset:8px 12px}
+.fx-choix button b .fx-aa{display:block;width:auto;height:auto;padding:3px 6px;font-size:25px;line-height:1.25;white-space:nowrap}
+.fx-choix button span{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+.fx-choix button[data-v=non] b::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;box-sizing:border-box;border:2px solid #6f6790;border-radius:50%;background:linear-gradient(135deg,transparent 46%,#6f6790 46% 54%,transparent 54%)}
+.fx-choix button[data-v=non] b>i{display:none}
+.fx-defs{position:absolute;width:0;height:0}
+#panneau .fx-nom{flex:1;min-width:0;padding:0;border:0;background:none;text-align:left;font-size:12.5px;font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-nom i{margin-left:6px;font-style:normal;font-size:9px;color:var(--doux)}
+.texture.pliee>:not(.tex-tete){display:none}
 /* le mode « Survol » (survol.js) : jaune, comme le cadre d'un objet survolé */
 #etat-survol button.on{background:var(--lav);border-color:var(--lav);color:#0b0a10}
 #etat-survol button[data-v="sv"].on{background:#ffd84a;border-color:#ffd84a}

@@ -746,7 +746,7 @@ const FX = {      // les retouches qui ne sont pas des textures : nom, réglage 
 const FX_TEX = ["grain", "argentique", "papier", "fibres", "poussiere"];      // les textures qui se posent aussi sur tout l'objet
 const defFx = t => FX[t] ? [FX[t][0], "", FX[t][1]] : FX_TEX.includes(t) ? TEXTURES[t] : null;      // même forme que TEXTURES
 const listeFx = c => !c || !c.fx ? [] : (Array.isArray(c.fx) ? c.fx : Object.values(c.fx)).filter(x => x && defFx(x.t));
-function valFx(x, k) { const d = defFx(x.t)[2][k], v = x[k] == null || x[k] === "" || isNaN(+x[k]) ? d[4] : +x[k]; return Math.max(d[1], Math.min(d[2], v)); }
+function valFx(x, k) { const d = defFx(x.t)[2][k]; if (!d) return 0; const v = x[k] == null || x[k] === "" || isNaN(+x[k]) ? d[4] : +x[k]; return Math.max(d[1], Math.min(d[2], v)); }
 function hashTexte(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return h.toString(36); }
 /* La flèche d'effet des retouches (c.fxau = { a, b, c, r }, comme tr.au de la découpe ; r : la taille de l'objet, en px, quand la flèche a été tirée).
    Chaque retouche qui la suit (x.au) se mêle à ce qu'elle retouche : entière au départ de la flèche, rien à l'arrivée. La force le long de la flèche
@@ -767,16 +767,17 @@ function rampeAu(u) {                 // → les primitives qui laissent dans «
     + `<feComposite in='aX' in2='aY' operator='arithmetic' k2='${n5(dx / l2)}' k3='${n5(dy / l2)}' k4='${n5(-(dx * ax + dy * ay) / l2)}'/>`      // t : 0 au départ, 1 à l'arrivée
     + `<feComponentTransfer result='aM'><feFuncA type='table' tableValues='${Array.from({ length: 33 }, (z, i) => n3(1 - e(i / 32))).join(" ")}'/></feComponentTransfer>`;
 }
-function filtreChaine(c) {            // → { id, svg } : le filtre SVG de toute la chaîne, ou null
-  const l = listeFx(c).filter(x => !x.cache); if (!l.length) return null;
-  const au = fxAu(c), bb = !!au && l.some(x => x.au), R = bb && Array.isArray(au.r) && au.r[0] > 0 && au.r[1] > 0 ? au.r : [800, 500];      // bb : la chaîne se compte en parts de la boîte
-  const lg = v => bb ? `${n5(v / R[0])} ${n5(v / R[1])}` : n3(v);      // une longueur en px, dans les unités de la chaîne
-  let cur = "SourceGraphic", h = bb ? rampeAu(au) : "", flou = false, marge = 0;
+function filtreChaine(c, vue) {       // → { id, svg } : le filtre SVG de toute la chaîne, ou null ; vue : la réduction d'une vignette (1 : la taille de la page)
+  const l = listeFx(c).filter(x => !x.cache), force = c.fxf == null || c.fxf === "" || isNaN(+c.fxf) ? 1 : Math.max(0, Math.min(1, c.fxf / 100)); if (!l.length || !force) return null;
+  const au = fxAu(c), fl = !!au && l.some(x => x.au), bb = fl || l.some(x => EFFETS[x.t] && EFFETS[x.t].bb), ech = vue || 1;      // bb : la chaîne se compte en parts de la boîte (la flèche, les effets faits de carreaux)
+  const R = [fl && au.r, c.fxr].find(r => Array.isArray(r) && r[0] > 0 && r[1] > 0) || [800, 500];
+  const lg = v => bb ? `${n5(v / R[0])} ${n5(v / R[1])}` : n3(v * ech);      // une longueur en px, dans les unités de la chaîne
+  let cur = "SourceGraphic", h = fl ? rampeAu(au) : "", flou = false, large = false, marge = 0;
   const rgb = f => ["R", "G", "B"].map(k => `<feFunc${k} ${f}/>`).join("");
   l.forEach((x, i) => {
     const f = valFx(x, "f"), o = `in='${cur}' result='s${i}'`, avant = h.length;
     if (x.t === "flou") {               // comme blur() de CSS ; « bords nets » (le défaut) : le flou ne prend que ce qui est dans l'objet, ses bords ne fondent pas dans le noir
-      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${lg(f)}'/>`; }      // le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
+      if (x.doux && c.fxo !== "fond") { marge += 3 * f; h += `<feGaussianBlur ${o} stdDeviation='${lg(f)}'${bb ? " edgeMode='duplicate'" : ""}/>`; }      // (en parts de la boîte, WebKitGTK ne convertit la force d'un flou qu'avec edgeMode) ; le flou déborde de 3 fois sa force : la zone du filtre lui fait la place
       else { flou = true; h += `<feGaussianBlur in='${cur}' stdDeviation='${lg(f)}' edgeMode='duplicate'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer><feComposite in2='${cur}' operator='in' result='s${i}'/>`; }      // puis la forme d'avant : ce qui était transparent le reste      // l'alpha remis à 1 hors prémultiplication : chaque point garde la moyenne des seules couleurs de l'objet (Chromium oublie edgeMode sur une vidéo)
     }
     else if (x.t === "lum") h += `<feComponentTransfer ${o}>${rgb(`type='linear' slope='${n3(f / 100)}'`)}</feComponentTransfer>`;
@@ -787,21 +788,25 @@ function filtreChaine(c) {            // → { id, svg } : le filtre SVG de tout
     else if (x.t === "inv") h += `<feComponentTransfer ${o}>${rgb(`type='table' tableValues='${n3(f / 100)} ${n3(1 - f / 100)}'`)}</feComponentTransfer>`;
     else if (x.t === "sep") { const a = 1 - f / 100, m = [0.393 + 0.607 * a, 0.769 - 0.769 * a, 0.189 - 0.189 * a, 0.349 - 0.349 * a, 0.686 + 0.314 * a, 0.168 - 0.168 * a, 0.272 - 0.272 * a, 0.534 - 0.534 * a, 0.131 + 0.869 * a].map(n3);
       h += `<feColorMatrix ${o} type='matrix' values='${m.slice(0, 3).join(" ")} 0 0  ${m.slice(3, 6).join(" ")} 0 0  ${m.slice(6).join(" ")} 0 0  0 0 0 1 0'/>`; }
+    else if (EFFETS[x.t]) { h += EFFETS[x.t].h(outilsEffet(x, i, cur, ech, bb, R, { marge: p => { marge += p; }, net: () => { flou = true; } })); if (EFFETS[x.t].large) large = true; }      // plus-effets.js
     else {                            // une texture : ses primitives (noms rendus uniques, grain mis à l'échelle), gardées dans la forme de ce qui est dessous, puis mêlées
       const k = coucheTexture(x, i); if (!k || !k.prim) return;
       const p = k.prim.replace(/(result|in2?)='([a-z])'/g, `$1='t${i}$2'`).replace(/ stitchTiles='stitch'/g, "")
-        .replace(/baseFrequency='([^']+)'/g, (m, v) => `baseFrequency='${v.split(" ").map(z => +(z / k.tl).toFixed(5)).join(" ")}'`);      // toujours par px, même en parts de la boîte (Chromium et Safari ne le convertissent pas)
+        .replace(/baseFrequency='([^']+)'/g, (m, v) => `baseFrequency='${v.split(" ").map(z => +(z / k.tl / ech).toFixed(5)).join(" ")}'`);      // toujours par px, même en parts de la boîte (Chromium et Safari ne le convertissent pas)
       h += p + `<feComposite in2='${cur}' operator='in' result='k${i}'/><feBlend in='k${i}' in2='${cur}' mode='${/^[a-z-]+$/.test(x.m || "") ? x.m : TEXTURES[x.t][1]}' result='s${i}'/>`;
     }
     if (h.length === avant) return;
-    if (bb && x.au) { h += `<feComposite in='s${i}' in2='aM' operator='in' result='m${i}'/><feComposite in='${cur}' in2='aM' operator='out' result='n${i}'/><feComposite in='m${i}' in2='n${i}' operator='arithmetic' k2='1' k3='1' result='u${i}'/>`; cur = `u${i}`; }      // la retouche, là où la flèche la veut ; ce qu'elle retouchait, ailleurs
+    if (fl && x.au) { h += `<feComposite in='s${i}' in2='aM' operator='in' result='m${i}'/><feComposite in='${cur}' in2='aM' operator='out' result='n${i}'/><feComposite in='m${i}' in2='n${i}' operator='arithmetic' k2='1' k3='1' result='u${i}'/>`; cur = `u${i}`; }      // la retouche, là où la flèche la veut ; ce qu'elle retouchait, ailleurs
     else cur = `s${i}`;
   });
   if (!h || cur === "SourceGraphic") return null;
+  if (force < 1) h += `<feComposite in='${cur}' in2='SourceGraphic' operator='arithmetic' k2='${n3(force)}' k3='${n3(1 - force)}'/>`;      // la force de toute la chaîne (c.fxf) : mêlée à l'objet tel qu'il était
   /* « Bords fondus » : la zone par défaut du filtre (10 % autour de l'objet) coupait net le flou qui déborde (Sévane, 26.12, force au bout) ; elle
-     s'agrandit alors de tout le débord, en pixels, de chaque côté (100 000 px de large : la taille de l'objet n'est pas connue ici). */
+     s'agrandit alors de tout le débord, de chaque côté : en parts de l'objet quand sa taille est notée (c.fxr), trois fois le débord, de quoi le laisser
+     rétrécir d'un écran à l'autre ; sinon en pixels, et 100 000 de large (Safari compte ces pixels depuis le coin de la page, et n'y dessine ni aplat ni bruit). */
+  const part = Array.isArray(c.fxr) && c.fxr[0] > 0 && c.fxr[1] > 0 ? c.fxr.map(v => n5(3 * marge / (v * ech))) : null;
   const zone = bb ? (marge ? ` x='${n5(-marge / R[0])}' y='${n5(-marge / R[1])}' width='${n5(1 + 2 * marge / R[0])}' height='${n5(1 + 2 * marge / R[1])}'` : " x='0' y='0' width='1' height='1'") + " primitiveUnits='objectBoundingBox'"
-    : marge ? ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou ? " x='0' y='0' width='1' height='1'" : "";
+    : marge ? part ? ` x='-${part[0]}' y='-${part[1]}' width='${n5(1 + 2 * part[0])}' height='${n5(1 + 2 * part[1])}'` : ` filterUnits='userSpaceOnUse' x='-${Math.ceil(marge)}' y='-${Math.ceil(marge)}' width='100000' height='100000'` : flou && !large ? " x='0' y='0' width='1' height='1'" : "";
   const corps = `<filter id='ID'${zone} color-interpolation-filters='sRGB'>${h}</filter>`, id = "mep-fx-" + hashTexte(corps);
   return { id, svg: corps.replace("id='ID'", `id='${id}'`) };
 }
@@ -810,7 +815,7 @@ function listeFiltres(c) {
   [["lum", "brightness", "%", 100], ["con", "contrast", "%", 100], ["sat", "saturate", "%", 100], ["gris", "grayscale", "%", 0], ["sep", "sepia", "%", 0], ["inv", "invert", "%", 0], ["teinte", "hue-rotate", "deg", 0], ["flou", "blur", "px", 0]]
     .forEach(([k, n, u, d]) => { if (f[k] != null && f[k] !== d) r.push(`${n}(${f[k]}${u})`); });
   ombresForme(c).forEach(x => r.push(`drop-shadow(${ombre(x, true)})`));
-  const ch = c.fxo === "fond" ? null : filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours (sur le fond seul : voir compile)
+  const ch = c.fxo === "fond" || (c.sv && c.sv.fxs === "avec") ? null : filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours (sur le fond seul : voir compile ; c.sv.fxs = "avec" : elle n'arrive qu'au survol, declSurvol)
   return r;
 }
 function declFiltre(c) {
@@ -866,7 +871,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    plus dx, dy, rot, sc (declSurvolGeo), duree, courbe et retard (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt|filet|refl|orne)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|fxs|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt|filet|refl|orne)$/;
 /* L'écriture de l'état dans la page : un sélecteur où « s » est celui de l'objet. Dans l'éditeur, l'état ne se voit que pendant
    qu'on le règle (la classe sur <html>). */
 const ETAT_CSS = {
@@ -922,7 +927,8 @@ function declSurvol(v, c) {
   const fil = m.fil; delete m.fil;
   let r = r0 + declCommun(m);
   if (m.bd && bdDeg(c.bd) && !bdDeg(m.bd)) r += varsAnneau(m.bd);      // le tour cesse d'être en dégradé
-  if (fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb, ombs: m.omb ? m.ombs : c.ombs }));      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
+  const fxs = v.fxs && listeFx(c).length && c.fxo !== "fond" ? (v.fxs === "sans" ? { fx: null } : { sv: null }) : null;      // la chaîne des retouches s'en va au survol, ou n'arrive qu'alors (sur le fond seul : voir compile)
+  if (fxs || fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb, ombs: m.omb ? m.ombs : c.ombs }, fxs)) || (fxs ? "-webkit-filter:none!important;filter:none" + I : "");      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
   if (m.bd && !aBordure(m.bd) && m.bd.e !== 0 && m.bd.c) r += `border-color:${m.bd.c}` + I + `--mep-bc:${m.bd.c}` + I;      // seulement la couleur : la bordure (du gabarit ou réglée) change de couleur
   if (v.fs) r += `font-size:${v.fs}px` + I;
   if (v.lh) r += `line-height:${v.lh}` + I;
@@ -1254,9 +1260,9 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   for (const s in el) {
     if (garde && !garde(s)) continue;
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
-    { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
+    { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before", fxs = c.sv && !el[s].svpar ? c.sv.fxs : "", fx0 = ch && fxs === "avec" ? "none" : ch ? `url(#${ch.id})` : "", fx1 = ch && fxs ? (fxs === "sans" ? "none" : `url(#${ch.id})`) : "";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
-      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
+      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:${fx0}!important;filter:${fx0}!important}` + (fx1 ? `html:not(.mep-edit) :is(${s}):hover${q}{-webkit-filter:${fx1}!important;filter:${fx1}!important}` : ""); }
     const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = it.svpar && it.svpar !== s && rsep.sv ? sansSv(rsep) : rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
     if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep); commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
     const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
@@ -1328,7 +1334,8 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
-      commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");
+      const fxs = sv ? sv.fxs : "", u = ch ? `url(#${ch.id})` : "";
+      commun += F.css + (ch && fxs !== "avec" ? `${s}>mep-b>i{-webkit-filter:${u};filter:${u}}` : "") + (ch && fxs ? `${hors}>mep-b>i{-webkit-filter:${fxs === "sans" ? "none" : u};filter:${fxs === "sans" ? "none" : u}}` : "");
     }
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
