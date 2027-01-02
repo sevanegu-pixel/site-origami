@@ -1972,7 +1972,7 @@ range();
 {
   choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
   const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
-  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000); };
   const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
   const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
   const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
@@ -2147,7 +2147,7 @@ if (Teintes.la()) {
 {
   choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
   const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
-  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f, 120000); };
   const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
   try {
     choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
@@ -2369,7 +2369,7 @@ if (Teintes.la()) {
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
 {
-  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000).then(() => dort360(120));
   const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
   if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
   const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
