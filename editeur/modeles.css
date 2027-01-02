@@ -43,6 +43,7 @@
 .mm-t.vraie.bande>.pv{aspect-ratio:auto;margin:auto 0}
 .mm .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 .mm .pv.bande img{height:auto}
+.mm .pv.entier img{object-fit:contain}      /* une carte, un bouton : jamais coupés */
 .mm-fiche{grid-area:fiche;overflow:auto;border-left:1px solid var(--trait);padding:14px;display:flex;flex-direction:column;gap:8px}
 .mm-fiche h4{margin:4px 0 0;font-size:15px}
 .mm-fiche .mm-de{margin:0;color:var(--doux);font-size:12px}

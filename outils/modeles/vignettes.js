@@ -81,6 +81,8 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           const ids0 = JSON.parse(apercuEnCours.avant.P), vus = new Set(ids0.aj.map(a => a.id)), secs = new Set(ids0.sec.map(x => x.id)), ns = P.sec.find(x => !secs.has(x.id)), na = P.aj.filter(a => !vus.has(a.id)), s = ns ? cleSection(ns) : na.length ? cleAjout(na[0]) : null;
           const e = s && trouve(s); if (!e) return { rate: 'introuvable' };
           await attend(60); for (let i = 0; i < 60 && hautAttend; i++) await attend(50);      // ses polices arrivées, le modèle se replace (Lisible.replace)
+          const pol = new Set(); JSON.stringify(na.map(cleAjout).concat(P.sec.filter(x => !secs.has(x.id)).map(cleSection)).map(k => P.el[k])).replace(/"font":"\\"([^"\\]+)\\"/g, (_, n) => pol.add(n));
+          for (let i = 0; i < 80 && [...pol].some(n => ![...doc.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded')); i++) { [...pol].forEach(n => doc.fonts.load(`20px "${n}"`).catch(() => {})); await attend(50); }      // fonts.ready dit oui tant que la feuille d'une police n'est pas arrivée
           await doc.fonts.ready; await Promise.all([...doc.images].filter(i => !i.complete).map(i => new Promise(f => { i.onload = i.onerror = f; setTimeout(f, 2500); })));
           doc.documentElement.classList.add('mep-passe'); await attend(v.attend || 120);
           const cadre_ = () => { const q = frame.getBoundingClientRect(); return [q.left, q.top]; }, [X, Y] = cadre_(), W = doc.documentElement.clientWidth, H = win.innerHeight, a = ns ? null : na[0], it = P.el[s], g = it && it[appareil] || {};
@@ -105,7 +107,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
             const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
           if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
           else if (e.getBoundingClientRect().bottom > H - 20) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await attend(150); }
-          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20), bas = Math.min(H, q.bottom + 20), marge = a.type === 'bouton' ? Math.max(20, ((bas - haut) * 1.3 - q.width) / 2) : 20; return Object.assign(ecran(q.left - marge, haut, q.width + 2 * marge, bas - haut), { entier: a.type === 'boite' });      // un bouton haut ou rond garde de l'air sur ses côtés
+          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20), bas = Math.min(H, q.bottom + 20), marge = a.type === 'bouton' ? Math.max(20, ((bas - haut) * 1.3 - q.width) / 2) : a.type === 'boite' && !VIG.tel ? Math.max(20, ((bas - haut) / .9 - q.width) / 2 + 1) : 20; return Object.assign(ecran(q.left - marge, haut, q.width + 2 * marge, bas - haut), { entier: a.type === 'boite' });      // un bouton haut ou rond, une carte debout gardent de l'air sur leurs côtés
         }, id);
         if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
         const png = `${TMP}/png/${cle}.png`;

@@ -80,6 +80,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #ajouter .cat button>.pv.bande{aspect-ratio:auto}
 #ajouter .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 #ajouter .pv.bande img{height:auto}
+#ajouter .pv.entier img{object-fit:contain}      /* une carte, un bouton : jamais coupés */
 #ajouter .cat.vraies button>span{height:auto;min-height:1.3em;padding:0 3px}
 #ajouter .cat button.vu{border-color:var(--lav);color:var(--txt)}
 #ajouter .gestes-modele{position:absolute;top:2px;right:2px;display:none;gap:2px;font-style:normal}

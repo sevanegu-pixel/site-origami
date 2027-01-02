@@ -1,6 +1,6 @@
 /* Origami Atelier : les modèles — des cartes et des listes (photos, textes, objets imprimés, personnes, chiffres et prix, listes), en plus de celles de
    modeles-elements.js. Chacune est une boîte garnie d'objets ordinaires : on y écrit, on y change l'image, on déplace ce qu'on veut, on la copie.
-   Une carte : carte(id, nom, mots, { w, h, wm, hm, hb, c, lien }, () => pièces). Une pièce : T (texte), I (image), F (forme), L (ligne), B (bouton), X (un
+   Une carte : carte(id, nom, mots, { w, h, wm, hm, hb, c }, () => pièces). Une pièce : T (texte), I (image), F (forme), L (ligne), B (bouton), X (un
    élément), avec sa place [x, y, largeur, hauteur, { réglages }] depuis le coin de la carte, la même sur téléphone si rien n'est dit (0 : masquée) ;
    y peut se dire d'après la pièce d'avant ("+12", voir lisibles.js). « au » : ce qui change quand la souris passe sur la carte, « par » : ce qui n'y paraît
    qu'alors. Leurs cases montrent leurs vraies images (node outils/modeles/vignettes.js --famille "Cartes et listes" --manquantes). */
@@ -72,7 +72,7 @@
       F("", [0, 0, 640, 190], [0, 0, 190, 480, { x: 70 }], { bg: "#050407" }, "Film"), ...[0, 1].flatMap(i => [F(["bandesvert", { c: 30, e: 55 }], [10, i ? 168 : 10, 620, 12], 0, { bg: PAPIER }, "Trous"), F(["bandesvert", { c: 24, e: 55 }], 0, [i ? 18 : -148, 234, 460, 12, { rot: 90 }], { bg: PAPIER }, "Trous, téléphone")]),
       ...im(3, 10).map((s, i) => I(s, [14 + i * 206, 32, 200, 126], [98, 12 + i * 156, 134, 146], { rayon: 4, fil: { sep: 30 }, sv: { sc: 1.06, duree: 300 } }, "Image " + (i + 1)))]),
     carte("pile", "Pile de photos", "photos empilees eventail survol galerie album", { w: 340, h: 320 }, () => im(3, 13).map((s, i) => I(s, [50, 40, 230, 230, { rot: [-9, 6, -1][i] }], null, { bd: { e: 10, c: "#fffdf7" }, ...ombre(10, 24), au: [{ dx: -46, rot: -18, duree: 450 }, { dx: 46, rot: 16, duree: 450 }, { dy: -10, duree: 450 }][i] }, "Photo " + (i + 1)))
-      .concat(T("Les coulisses, 14 photos", [20, 290, 300, { fs: 22 }], null, { ...MIL, ...main }, "Légende"))),
+      .concat([T("Les coulisses, 14 photos", [20, 288, 300, { fs: 22 }], null, { ...MIL, ...main }, "Légende")])),
     carte("musee", "Au musée", "cadre dore tableau oeuvre exposition cartel", { w: 340, h: 380 }, () => [
       F("", [20, 0, 300, 260], null, { deg: { a: 135, c1: "#8a5a12", c2: "#7a4c0c", s: [["#8a5a12", 0], ["#f6d98a", 28], ["#b67f24", 52], ["#ffe9a8", 74], ["#7a4c0c", 100]] }, ...ombre(18, 34, "#000000aa") }, "Cadre doré"), F("", [42, 22, 256, 216], null, { bg: "#f8f1e0", omb: { x: 0, y: 2, f: 8, c: "#00000080", int: true } }, "Passe-partout"), I(un(2), [64, 44, 212, 172], null, {}, "Tableau"),
       F("", [90, 286, 160, 84], null, { bg: "#fffdf7", ...ombre(3, 8) }, "Cartel"), T("<b>L'équilibriste</b>", [102, 294, 140, { fs: 15, lh: 1.3 }], null, encre, "Titre"), T("Encre et corde, 2026<br>Collection privée", [102, 316, 140, { fs: 12, lh: 1.4 }], null, { ...encre, ital: "italic" }, "Cartel, suite")]),
@@ -187,7 +187,7 @@
     carte("trombi", "Petit groupe", "avatars equipe ronds superposes nombre communaute", { w: 400, h: 90, wm: 330, hm: 150 }, () => [
       ...[0, 1, 2, 3].map(i => I(qui(i), [i * 54, 5, 80, 80, { zi: 9 - i }], [i * 54, 0, 78, 78], { rond: true, bd: { e: 4, c: N }, sv: { dy: -8, duree: 180 } }, "Portrait " + (i + 1))), T("<b>12 personnes</b><br>et un chien", [262, 20, 138, { fs: 17, lh: 1.35 }], [0, 92, 330, { fs: 17, lh: 1.35 }], {}, "Texte")]),
     carte("fiche", "Fiche signalétique", "identite machine a ecrire dossier secret police portrait", { w: 420, h: 310, wm: 330, hm: 360, c: { bg: "#ecd9a9", tex: [GRAIN], ...ombre(12, 26) } }, () => [
-      F("", [18, -18, 130, 20, { bords: { gauche: { type: "penche", inc: 14 }, droite: { type: "penche", inc: 14 } } }], null, { bg: "#ecd9a9" }, "Onglet"), T("DOSSIER 27", [34, -15, 120, { fs: 12 }], null, { ...encre, ...mono, gras: "700" }, "Onglet, texte"), I(qui(1), [24, 28, 130, 160], [24, 28, 110, 136], { bd: { e: 6, c: W }, fil: { gris: 100, con: 115 } }, "Portrait"),
+      F("trapeze", [18, -21, 138, 22], null, { bg: "#ecd9a9" }, "Onglet"), T("DOSSIER 27", [18, -17, 138, { fs: 12 }], null, { ...encre, ...mono, ...MIL, gras: "700" }, "Onglet, texte"), I(qui(1), [24, 28, 130, 160], [24, 28, 110, 136], { bd: { e: 6, c: W }, fil: { gris: 100, con: 115 } }, "Portrait"),
       T("<b>Nom</b> : Lou Girard<br><b>Dit</b> : « la Plume »<br><b>Signe</b> : siffle faux<br><b>Vu</b> : sur un toit", [176, 30, 226, { fs: 17, lh: 1.65 }], [148, 28, 170, { fs: 14, lh: 1.6 }], { ...encre, ...mono }, "Fiche"), T("Sait porter trois personnes et une table. Ne dort jamais avant la dernière représentation.", [24, 206, 226, { fs: 14, lh: 1.4 }], [24, 184, 284, { fs: 14, lh: 1.4 }], { ...encre, ...mono }, "Note"),
       T("RECHERCHÉ", [240, 222, 170, { fs: 25, lh: 1.1, rot: -14, pad: 6 }], [140, 292, 170, { fs: 25, lh: 1.1, rot: -14, pad: 6 }], { color: "#b3122a", font: po("Black Ops One"), ...MIL, bd: { e: 3, c: "#b3122a" }, op: .82 }, "Tampon")]),
   ]);
