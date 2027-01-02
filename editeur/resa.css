@@ -152,7 +152,8 @@
 /* « Sur le site » : les réglages de la fenêtre des visiteurs, et la vraie fenêtre à côté (resa-site.js) */
 .rs .rs-vues{width:auto;flex:none}.rs .rs-vues button{flex:none;padding:5px 13px;white-space:nowrap}
 .rs-site{display:none;flex:1;min-height:0;border-top:1px solid var(--trait)}
-.site>.rs-site{display:flex}.site>.rs-milieu{display:none}
+.site>.rs-site{display:flex}.site>.rs-milieu,.porte>.rs-milieu{display:none}
+.rs-porte{display:none;flex:1;min-height:0;border-top:1px solid var(--trait)}.porte>.rs-porte{display:block}
 .rs-sg{flex:none;width:388px;display:flex;flex-direction:column;border-right:1px solid var(--trait);background:#0f0d16}
 .rs-sn{flex:none;display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--trait)}
 .rs-sn button{position:relative;padding:6px 10px 9px;border:0;border-radius:0;background:none;color:var(--doux)}
