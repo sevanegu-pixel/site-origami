@@ -804,7 +804,8 @@ function accroche(s, force) {         // force : { h, v } choisis à la main ; s
     const longe = (bord, enFace) => bord <= 60 && bord <= enFace && (vu.d == null || bord <= vu.d);      // à 60 px au plus d'un bord, et plus près de lui que de tout contenu
     const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.l - r.l, r.r - o.r) ? "g" : longe(r.r - o.r, o.l - r.l) ? "d" : "";
     const bv = o.t <= r.t + 2 ? "h" : o.b >= r.b - 2 ? "b" : longe(o.t - r.t, r.b - o.b) ? "h" : longe(r.b - o.b, o.t - r.t) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
-    h = h || bh || vu.h || "c"; v = v || bv || vu.v || "h";       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
+    const aj = ajoutDe(s), vif = aj && (ELEMENTS[aj.type] || {}).suit;      // sa hauteur change toute seule (un formulaire) : il grandit vers le bas, jamais par-dessus ce qui est au-dessus de lui
+    h = h || bh || vu.h || "c"; v = v || ((typeof vif === "function" ? vif(aj.data || {}) : vif) ? "h" : bv || vu.v || "h");       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
   }
   const l = S.clientWidth || Math.round(r.r - r.l), w = Math.round(e.offsetWidth);
   if (g.acc === h && (g.accy || "h") === v && (h !== "e" || (g.wl === l && g.w === w))) return false;
@@ -880,7 +881,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
     else {
       const E = ELEMENTS[el.getAttribute("data-type")]; if (E && E.ouvre && vise && vise.nodeType === 1 && !vise.closest("[data-e]") && E.ouvre(el, vise)) return;      // ce qui ne s'écrit pas sur place s'ouvre ailleurs (une date de l'agenda : agenda-reglages.js)
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
-      if (!z || !el.contains(z)) { if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
+      if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
     }
   }
@@ -1876,7 +1877,7 @@ function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.oncli
 function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
-  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
   if (v === "edit") setTimeout(accrocheAnciens, 300);
 }

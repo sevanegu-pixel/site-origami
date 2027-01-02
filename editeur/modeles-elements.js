@@ -117,7 +117,7 @@
   /* =====================================================================================================================
      Formulaires : les champs tout prêts pour une demande précise ; ils partent comme tout formulaire du site (groupe « Envoi »)
      ===================================================================================================================== */
-  const form = (objet, champs, plus) => Object.assign({ champs, mail: mailDuSite(), objet, bouton: "Envoyer", cols: 1, gap: 14 }, plus);
+  const form = (objet, champs, plus) => { const d = Object.assign({ champs, mail: mailDuSite(), objet, bouton: "Envoyer", cols: 1, gap: 14 }, plus); return champs.some(c => Formu.EST_DATE.test(c.type)) ? Formu.prepare(d) : d; };      // une date : les façons de la choisir du créateur (formulaires.js), plutôt que celle du navigateur
   const doux = { cf: "#ffffff0f", cc: BLANC, cb: "#ffffff30", ce: 1, cr: 10, cx: LAVANDE, bf: LAVANDE, bc: NUIT, br: 30, bp: 14 };
   const miniForm = (n, deux) => ps([].concat(...Array.from({ length: n }, (_, i) => deux && i < 2 ? [[8 + i * 30, 3 + 0 * 7, 28, 5, "opacity:.45"]] : [[8, 3 + (deux ? i - 1 : i) * 7, 58, 5, "opacity:.45"]]), [[8, 3 + (deux ? n - 1 : n) * 7, 20, 5, "border-radius:3px"]]));
   ajouteModeles("Formulaires", [
