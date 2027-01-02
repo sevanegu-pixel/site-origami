@@ -183,7 +183,7 @@ var MepDecors = (function () {
     var image = function (nu) { P.h = 0; P.nu = nu; var encore = false; P.l.forEach(function (I) { if (I.va(nu)) { encore = true; I.avance(nu); } else if (I.joue && nu >= I.jusqua) I.joue = false; }); if (P.clics.length && nu - P.clics[0].t > 4000) P.clics.shift(); if (encore) P.h = win.requestAnimationFrame(image); };
     P.reveille = function () { if (P.h) return; P.l.forEach(function (I) { I.reprend(); }); P.h = win.requestAnimationFrame(image); };
     P.voit = win.IntersectionObserver ? new win.IntersectionObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m !== x.target) return; var avant = I.vu; I.vu = x.isIntersecting; if (I.vu && !avant) { I.fige(); I.reprend(); P.reveille(); } }); }); }, { rootMargin: "120px 0px" }) : null;
-    P.taille = win.ResizeObserver ? new win.ResizeObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m === x.target && I.vu) I.fige(); }); }); }) : null;
+    P.taille = win.ResizeObserver ? new win.ResizeObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m === x.target && I.vu) I.fige(); else if (I.e === x.target && I.vu && I.D.d.lis) I.textes(); }); }); }) : null;
     var ici = function (ev) { P.sx = ev.clientX; P.sy = ev.clientY; P.sla = true; }, non = function () { P.sla = false; };
     doc.addEventListener("pointermove", ici, { passive: true }); doc.addEventListener("pointerdown", function (ev) { ici(ev); P.clics.push({ x: ev.clientX, y: ev.clientY, t: win.performance.now() }); if (P.clics.length > 12) P.clics.shift(); }, { passive: true });
     doc.addEventListener("pointerup", function (ev) { if (ev.pointerType === "touch") non(); }, { passive: true }); doc.addEventListener("pointercancel", non, { passive: true }); doc.documentElement.addEventListener("mouseleave", non);
@@ -222,14 +222,14 @@ var MepDecors = (function () {
         m.classList.toggle("f", !!x.d.fixe && e !== doc.body);
         var st = win.getComputedStyle(e), teinte = (x.d.x ? st.fontFamily : "") + ((x.d.cs || []).join().match(/--[\w-]+/g) || []).map(function (v) { return st.getPropertyValue(v); }).join();      // une couleur du thème qui change : le décor la reprend
         if (!I || I.cle !== cle + teinte) { var n = Decor(P, e, m, { d: x.d, cle: cle + teinte, temps: I && I.D.d.t === x.d.t && I.D.d.g === x.d.g ? I.temps() : null });      // le même, réglé autrement : il continue d'où il en était
-          n.vu = I ? I.vu : false; if (I) { P.l.splice(P.l.indexOf(I), 1); n.jusqua = I.jusqua; n.joue = I.joue; n.debut = I.debut; } m.__mepI = n; P.l.push(n); if (!I) { if (P.voit) P.voit.observe(m); else n.vu = true; if (P.taille) P.taille.observe(m); } if (n.vu) { n.fige(); P.reveille(); } I = n; }
+          n.vu = I ? I.vu : false; if (I) { P.l.splice(P.l.indexOf(I), 1); n.jusqua = I.jusqua; n.joue = I.joue; n.debut = I.debut; } m.__mepI = n; P.l.push(n); if (!I) { if (P.voit) P.voit.observe(m); else n.vu = true; if (P.taille) { P.taille.observe(m); P.taille.observe(e); } } if (n.vu) { n.fige(); P.reveille(); } I = n; }
         else if (x.d.lis && I.vu) { I.textes(); if (P.edition() && !I.joue) I.dessine(0); }      // un texte a pu bouger
         garde.push(I);
       });
     });
     P.l.slice().forEach(function (I) {
       if (garde.indexOf(I) >= 0 && I.m.isConnected) return;
-      P.l.splice(P.l.indexOf(I), 1); if (P.voit) P.voit.unobserve(I.m); if (P.taille) P.taille.unobserve(I.m);
+      P.l.splice(P.l.indexOf(I), 1); if (P.voit) P.voit.unobserve(I.m); if (P.taille) { P.taille.unobserve(I.m); P.taille.unobserve(I.e); }
       if (I.m.__rel) I.e.style.position = ""; if (I.m.parentNode) I.m.remove(); if (![].some.call(I.e.children, function (c) { return c.tagName === "MEP-D"; })) I.e.removeAttribute("data-mepd");
     });
   }

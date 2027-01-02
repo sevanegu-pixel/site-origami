@@ -2375,6 +2375,34 @@ if (Teintes.la()) {
   verifie(Passages.duSite().t === "couleur", "un passage réglé avant cette fenêtre est encore là"); Passages.change("*", Object.assign({}, Passages.duSite(), { d: 900 })); verifie(!((store.pages[C201].el || {}).body || { c: {} }).c.pas && fiche201(C201).cs[0] === "#ff0066" && fiche201(C201).d === 900, "au premier changement, il passe dans la fiche du site, avec sa couleur");
   remet201(); peint(); verifie(JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]) === avant201, "passages : tout remis comme avant");
 }
+// 202. Les décors animés (anime-decor.js, anime-scenes.js, anime-decors.js) : chacun se dessine, le volet en pose un et le règle, une section, une boîte, toute la page, puis « Naviguer »
+{
+  choisit(null); const P202 = JSON.stringify(P), n202 = pile.length, e202 = erreursJs.length, dort202 = ms => new Promise(f => setTimeout(f, ms)), calme202 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lit202 = c => { const t = document.createElement("canvas"); t.width = 80; t.height = 45; const x = t.getContext("2d"); if (c && c.width) x.drawImage(c, 0, 0, 80, 45); return [...x.getImageData(0, 0, 80, 45).data]; }, plein202 = p => p.filter((v, i) => i % 4 === 3 && v > 8).length, ecart202 = (a, b) => a.filter((v, i) => Math.abs(v - b[i]) > 6).length;
+  const calque202 = e => e && e.querySelector(":scope>mep-d"), toile202 = e => (calque202(e) || e).querySelector("canvas");
+  try {
+    const vides = [], c202 = document.createElement("canvas"); c202.width = 320; c202.height = 180; const gl202 = !!document.createElement("canvas").getContext("webgl");      // sans WebGL, un simple dégradé immobile remplace les décors fluides
+    for (const t of Object.keys(DECORS)) { try { const f = MepDecors.vignette(c202, decorCompile({ t }), 1280, 720), q = (MepDecors.scenes[t] || {}).t0 || 12; f(q); const a = lit202(c202); let vif = false; for (const k of [0.7, 1.9, 3.3]) { f(q + k); if (ecart202(a, lit202(c202))) { vif = true; break; } } if (plein202(a) < 6 || !vif && gl202) vides.push(t); } catch (e) { vides.push(t + " : " + e.message); } await dort202(0); }
+    verifie(!vides.length, "les décors se dessinent et bougent (" + (vides.slice(0, 6).join(", ") || Object.keys(DECORS).length) + ")");
+    verifie(FAMILLES_MODELES.find(x => x[0] === "Décors animés")[1].every(k => k === "dec-aucun" || VIGNETTES[k]), "chaque décor du catalogue a son image");
+    win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel, s202 = trouve(S); s202.scrollIntoView({ block: "center", behavior: "instant" }); rubVoulue = "fond"; peint(); await dort202(60);
+    const g202 = () => panneau.querySelector('.grp[data-g="decoranime"]'); verifie(!!g202() && g202().querySelectorAll(".dec-fams button").length === FAMILLES_DECORS.length, "« Fond » a son groupe « Décor animé », rangé par familles");
+    g202().querySelector('[data-act="decFamille"][data-v="nature"]').click(); g202().querySelector('[data-act="decChoisit"][data-v="vagues"]').click(); verifie(P.el[S].c.dec.t === "vagues" && !!calque202(s202), "un clic pose « vagues »");
+    await attends(() => plein202(lit202(toile202(s202))) > 200, "le décor posé", 20000); const r202 = calque202(s202).getBoundingClientRect(), q202 = s202.getBoundingClientRect(); verifie(Math.abs(r202.width - q202.width) < 2 && Math.abs(r202.height - q202.height) < 2, "il couvre la section");
+    const i202 = g202().querySelector('input[type=number][data-k="c.dec.op"]'); i202.value = "60"; i202.dispatchEvent(new Event("input", { bubbles: true })); i202.dispatchEvent(new Event("change", { bubbles: true })); verifie(P.el[S].c.dec.op == 60 && win.getComputedStyle(calque202(s202)).opacity === "0.6", "son opacité se règle");
+    verifie(win.getComputedStyle(calque202(s202)).pointerEvents === "none" && calque202(s202).getAttribute("aria-hidden") === "true", "il laisse passer la souris et se tait pour les lecteurs d'écran");
+    const d202 = (compile(P.el, P.aj, P.ord, P.sec, P.cop).decors || []).find(x => x.d.t === "vagues"); verifie(!!d202 && !/undefined|NaN/.test(JSON.stringify(d202)), "le site recevra ce décor");
+    g202().querySelector('[data-act="decRetire"]').click(); verifie(!P.el[S].c.dec && !calque202(s202), "« Retirer »"); recule(pile, avenir); verifie(!!P.el[S].c.dec && !!calque202(trouve(S)), "« Annuler » le rend");
+    ajoute("boite", {}, 320, 220, {}); const B = sel; poseDecorPret({ t: "miura" }); rendu(); valide(); await attends(() => plein202(lit202(toile202(trouve(B)))) > 200, "le décor d'une boîte", 20000); verifie(true, "une boîte a le sien");
+    choisit(doc.body, false, true); chaqueDecor(c => poseDecor(c, { t: "etoiles" })); const m202 = calque202(doc.body); verifie(!!m202 && win.getComputedStyle(m202).position === "fixed", "toute la page : le décor reste à l'écran, derrière");
+    await attends(() => plein202(lit202(toile202(doc.body))) > 0, "le décor de la page", 20000);
+    passeMode("navigue"); await dort202(300); trouve(S).scrollIntoView({ block: "center", behavior: "instant" }); const a202 = lit202(toile202(trouve(S))), bouge202 = () => ecart202(a202, lit202(toile202(trouve(S)))) > 0;
+    if (calme202) { await dort202(600); const b202 = lit202(toile202(trouve(S))); await dort202(600); verifie(!ecart202(b202, lit202(toile202(trouve(S)))) && plein202(b202) > 200, "« Naviguer » : le décor est une image fixe pour qui demande moins de mouvement"); }
+    else { await attends(bouge202, "le décor vivant en « Naviguer »", 20000); verifie(true, "« Naviguer » : le décor vit comme sur le site"); } bilan.decors = calme202 ? "image fixe" : "vivant";
+    passeMode("edit"); MepDecors.arrete(doc); await dort202(150);
+  } finally { if (mode !== "edit") passeMode("edit"); MepDecors.arrete(doc); choisit(null); while (pile.length > n202) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P202 && !doc.querySelector("mep-d,[data-mepd]") && erreursJs.length === e202, "décors animés : tout annulé, sans erreur (" + erreursJs.slice(e202).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {
