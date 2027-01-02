@@ -52,7 +52,7 @@ function ouvre() {
 }
 function vide(it) {
   const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? COTES.some(c => o.bords[c] && o.bords[c].type && o.bords[c].type !== "droit") : plein(o[k]));
-  return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.apart;
+  return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.hm && !it.apart;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
   if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
@@ -102,7 +102,7 @@ function ecritFeuille(st, css) {
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return; Parties.pose();      // P.el sait lire les parties des modules (mod-parties.js)
   MepTextes.rends(doc);               // un texte animé qui joue (« Voir », « Naviguer ») redevient lui-même avant qu'on touche à la page
-  marqueSeps(); mesureFonds(); porteeZones();
+  marqueSeps(); mesureFonds(); porteeZones(); Marges.noteUnites();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
   out.ici = page;                     // une page créée s'ouvre dans une page de départ : c'est son adresse à elle qui compte
@@ -1210,6 +1210,7 @@ function touche(e) {
   if (cmd && k === "0") return fait(() => zoome(0));
   if (!cmd && !e.altKey && e.shiftKey && k === "r") return fait(() => basculeRegles("on"));
   if (!cmd && !e.altKey && e.shiftKey && k === "g") return fait(() => basculeRegles("grille"));
+  if (!cmd && !e.altKey && e.shiftKey && k === "m") return fait(() => basculeRegles("marges"));
   if (toucheOutil(e, k, cmd)) return;      // les lettres des outils, la barre d'espace, les points d'une découpe (outils.js)
   if (mode !== "edit" || !doc) return;
   if (!cmd && !e.altKey && !e.shiftKey && k === "s") return fait(() => passeSurvol(!enSurvol));      // Normal / Survol (survol.js)
@@ -1777,7 +1778,7 @@ function ajoute(type, data, w, h, plus) {
   if (plus.commun && !fenDe(a.dans)) epinglePartout(s, true);
   sel = s; sels = [s]; rendu();
   if (B) logeNeuf(s, ici);
-  else if (appareil === "t") { const z = zoomSel(s); if (z !== 1) { grand.y = Math.round(grand.y / z); if (ici) grand.x = Math.round(grand.x / z); rendu(); } }      // posé dans une section réduite pour la tablette : sa place se compte dans l'échelle de la section
+  else if (appareil !== "d") { const z = zoomSel(s); if (z !== 1) { moi.y = Math.round(moi.y / z); if (ici) moi.x = Math.round(moi.x / z); rendu(); } }      // posé dans une section réduite, sur tablette ou téléphone : sa place se compte dans l'échelle de la section
   if (enSurvol) attacheNeuf(s, par);
   if (accroche(s)) rendu(); valide(); peint();      // plus large que sa section : il s'accroche à ses bords
 }
