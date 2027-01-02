@@ -1,6 +1,6 @@
 # PhotoCraft et FilmCraft, dans Origami Atelier
 
-L'appli ouvre deux logiciels libres tout faits : **PhotoCraft** pour aller plus loin que le Studio photo (calques, texte, pinceaux, photos brutes), **FilmCraft** pour monter des vidéos. Ils sont ici dans leur paquet web officiel, sans une ligne changée, et servis avec l'éditeur : rien n'est chargé du web, ils marchent sans connexion. Les visiteurs du site ne les reçoivent jamais.
+L'appli ouvre deux logiciels libres tout faits : **PhotoCraft** pour aller plus loin que le Studio photo (calques, texte, pinceaux, photos brutes), **FilmCraft** pour les vidéos que le Studio vidéo ne sait pas lire. Ils sont ici dans leur paquet web officiel, sans une ligne changée, et servis avec l'éditeur : rien n'est chargé du web, ils marchent sans connexion. Les visiteurs du site ne les reçoivent jamais.
 
 - Auteurs : Storytold (projet ArtCraft). Licence, au choix : MIT ou Apache 2.0. Leurs textes (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`, licences des polices) restent dans les paquets et sont servis avec eux.
 - Leurs noms et leurs logos sont des marques : on peut les garder tant que le paquet est l'officiel. Une version modifiée devrait les retirer.
