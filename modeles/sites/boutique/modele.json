@@ -1,0 +1,47 @@
+{
+ "id": "boutique",
+ "ordre": 19,
+ "special": false,
+ "nom": "L'étal",
+ "idee": "Un banc de marché : l'auvent rayé, les produits posés sur la table, des étiquettes de prix piquées de travers et une ardoise à la craie.",
+ "pour": "Boutique, producteur, artisan, café",
+ "couleurs": [
+  "#fff8e6",
+  "#21160f",
+  "#d92d1f",
+  "#ffcb2e",
+  "#1d6b45"
+ ],
+ "polices": [
+  "Bagel Fat One",
+  "Figtree",
+  "Cabin Sketch"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "La table du marché, ses produits et leurs prix, puis l'ardoise du jour."
+  },
+  {
+   "f": "etal.html",
+   "nom": "L'étal",
+   "idee": "Six produits sur six couleurs, avec leur prix et un bouton pour les réserver."
+  },
+  {
+   "f": "marche.html",
+   "nom": "Le marché",
+   "idee": "Les jours, les places, et comment trouver le banc dans la foule."
+  },
+  {
+   "f": "recettes.html",
+   "nom": "Recettes",
+   "idee": "Une recette écrite comme on la raconte au client, avec ses étapes numérotées."
+  },
+  {
+   "f": "commander.html",
+   "nom": "Commander",
+   "idee": "Un bon de commande à cocher, à retirer au banc."
+  }
+ ]
+}

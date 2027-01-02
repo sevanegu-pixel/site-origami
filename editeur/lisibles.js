@@ -100,7 +100,7 @@ const Lisible = (() => {
     const E = ELEMENTS[o[0]], d = o[1] || {}; if (!E || !E.html) return 0; B.pose([o[0], {}, 0, 0, o[4]], w, lh, S); B.taille(fs);
     try { const g = { x: 0, y: 0, w, fs }, a = { id: "mesure", type: o[0], data: d }; B.e.setAttribute("data-id", a.id); B.regles(cssElements([a])); B.e.innerHTML = E.html(d, a, { d: g, m: g }); return B.e.offsetHeight; } catch (x) { console.error(x); return 0; }
   }
-  const styleDe = c => stylesTheme().find(x => x.id === (c || {}).st) || {}, corps = (o, p, n) => { const S = styleDe(o[4]); return [+p.fs || +S[n === 2 ? "fs" : "fsm"] || +S.fs || 17, +p.lh || +S.lh || 1.3, S]; };
+  const styleDe = c => stylesTheme().find(x => x.id === (c || {}).st) || {}, corps = (o, p, n) => { let S = styleDe(o[4]); if (n !== 2 && S.lsm != null) S = Object.assign({}, S, { ls: S.lsm }); return [+p.fs || +S[n === 2 ? "fs" : "fsm"] || +S.fs || 17, +p.lh || +S.lh || 1.3, S]; };
   function manque(f) {                 // les polices de ce modèle qui ne sont pas encore arrivées dans la page
     const l = new Set(); (f.objets || []).forEach(o => { if (o[0] === "formulaire") FormuModeles.polices(o[1]).forEach(n => l.add(`400 20px "${n}"`)); if (o[0] !== "texte" && !(o[4] || {}).font) return; const c = o[4] || {}, S = styleDe(c), p = sainePolice(c.font || S.font); if (p) l.add(`${c.ital || S.ital || "normal"} ${c.gras || S.gras || 400} 20px ${p}`); });
     return [...l].filter(x => { try { return !doc.fonts.check(x); } catch (e) { return false; } });

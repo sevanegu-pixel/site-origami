@@ -1,0 +1,27 @@
+{
+ "id": "fete",
+ "ordre": 18,
+ "special": false,
+ "nom": "Invitation",
+ "idee": "Toute une fête sur une seule page : la lettre sous les lampions, le programme de la nuit, un compte à rebours, le plan et la réponse.",
+ "pour": "Anniversaire, mariage, fête, vernissage",
+ "couleurs": [
+  "#fff1df",
+  "#2c0b33",
+  "#e8391f",
+  "#ffb07a",
+  "#cfe25a"
+ ],
+ "polices": [
+  "Gloock",
+  "Pinyon Script",
+  "Figtree"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "La fête",
+   "idee": "Une seule page : la lettre, la nuit heure par heure, le compte à rebours, le plan, et la réponse."
+  }
+ ]
+}

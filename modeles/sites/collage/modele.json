@@ -1,0 +1,47 @@
+{
+ "id": "collage",
+ "ordre": 11,
+ "special": false,
+ "nom": "Ciseaux",
+ "idee": "Un fanzine découpé et recollé : des lettres anonymes, du papier déchiré, du ruban adhésif et des images en points roses et bleus.",
+ "pour": "Fanzine, édition, collectif, militants",
+ "couleurs": [
+  "#f6f0e1",
+  "#17140f",
+  "#ff4f81",
+  "#2b50e8",
+  "#ffd92e"
+ ],
+ "polices": [
+  "Rubik Mono One",
+  "Permanent Marker",
+  "Courier Prime"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Couverture",
+   "idee": "La couverture : un titre en lettres anonymes, un œil, une bouche et une main découpés."
+  },
+  {
+   "f": "numeros.html",
+   "nom": "Numéros",
+   "idee": "Toutes les couvertures, scotchées au mur."
+  },
+  {
+   "f": "manifeste.html",
+   "nom": "Manifeste",
+   "idee": "Le manifeste en sept points, écrit au feutre sur du papier déchiré."
+  },
+  {
+   "f": "atelier.html",
+   "nom": "Atelier",
+   "idee": "L'atelier du samedi : ce qu'on y fait, ce qu'on apporte, et les dates."
+  },
+  {
+   "f": "ecrire.html",
+   "nom": "Écrire",
+   "idee": "Une lettre à remplir, posée sur la table, avec son timbre."
+  }
+ ]
+}

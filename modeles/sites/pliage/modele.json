@@ -1,0 +1,46 @@
+{
+ "id": "pliage",
+ "ordre": 17,
+ "special": false,
+ "nom": "Double pli",
+ "idee": "Une page pliée comme une feuille : de grandes faces de couleur, des origamis à facettes et un vrai mode d'emploi pour plier un bateau.",
+ "pour": "Atelier, école, papeterie, jeune public",
+ "couleurs": [
+  "#fbfaf5",
+  "#1b1d2a",
+  "#e03c22",
+  "#ffc52e",
+  "#2747c7"
+ ],
+ "polices": [
+  "Outfit",
+  "Urbanist"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Une feuille jaune pliée en quatre et sa grue, puis les modèles et leur difficulté."
+  },
+  {
+   "f": "modeles.html",
+   "nom": "Modèles",
+   "idee": "Chaque origami sur sa moitié de feuille, avec sa difficulté et son caractère."
+  },
+  {
+   "f": "mode-emploi.html",
+   "nom": "Mode d'emploi",
+   "idee": "Six pas dessinés, avec leurs pointillés et leurs flèches, pour plier un bateau."
+  },
+  {
+   "f": "ateliers.html",
+   "nom": "Ateliers",
+   "idee": "Les ateliers sur quatre feuilles de couleur au coin plié, avec l'heure et l'âge."
+  },
+  {
+   "f": "contact.html",
+   "nom": "Contact",
+   "idee": "Une lettre à plier : un formulaire sur une feuille au coin corné."
+  }
+ ]
+}

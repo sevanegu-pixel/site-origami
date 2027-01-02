@@ -1,0 +1,46 @@
+{
+ "id": "planche",
+ "ordre": 13,
+ "special": false,
+ "nom": "La planche",
+ "idee": "Tout le site est une planche de bande dessinée : des cases de travers, des bulles, des bruits énormes, et un super-concierge qui court d'une page à l'autre.",
+ "pour": "Bande dessinée, jeune public, humour",
+ "couleurs": [
+  "#fffdf3",
+  "#101014",
+  "#ffd60a",
+  "#e8252c",
+  "#1b6fe0"
+ ],
+ "polices": [
+  "Bangers",
+  "Comic Neue"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Première planche",
+   "idee": "Sept cases pour raconter l'épisode : le toit, l'alerte, l'escalier, le coup de balai."
+  },
+  {
+   "f": "personnages.html",
+   "nom": "Personnages",
+   "idee": "Les fiches des personnages, avec leurs pouvoirs notés sur cent."
+  },
+  {
+   "f": "episodes.html",
+   "nom": "Épisodes",
+   "idee": "Les numéros déjà parus, en couvertures, sur un mur de briques."
+  },
+  {
+   "f": "coulisses.html",
+   "nom": "Coulisses",
+   "idee": "Comment on fait une planche, en quatre cases."
+  },
+  {
+   "f": "courrier.html",
+   "nom": "Courrier",
+   "idee": "Le courrier des lecteurs, dans une énorme bulle."
+  }
+ ]
+}
