@@ -168,7 +168,20 @@ const Zones = (() => {
     const y = tot.length ? Math.max(0, ...tot.map(p => p.b)) + TROU : 0, pas = tard.length ? y + u.b - u.t + TROU - Math.min(...tard.map(x => x.p.t)) : 0;
     pousse(ss, 0, y - u.t); if (pas > 0) pousse(tard.map(x => x.s), 0, pas); rendu();
   }
-  const finPose = (ss, avant) => { if (accroches(ss.filter(s => cadreEn(s)))) rendu(); espace(avant); note(); };
+  const finPose = (ss, avant) => { if (accroches(ss.filter(s => cadreEn(s)))) rendu(); espace(avant); note(); tard(ss, avant); };
+  let tards = [], tardif = 0;
+  function tard(ss, avant) {          // des images qui n'ont pas encore leur taille (une mosaïque) : la place se refait à leur arrivée, dans le même pas de « Annuler »
+    const attendues = l => l.flatMap(s => { const e = trouve(s); return e ? [...e.querySelectorAll("img")].filter(i => { if (i.loading === "lazy") i.loading = "eager"; return !i.complete; }) : []; });
+    if (appareil === "t" || !attendues(ss).length) return; const d = doc; tards.push({ q: appareil, ss, avant }); clearTimeout(tardif);
+    tardif = setTimeout(() => {
+      const alors = dernier, lot = tards, fin = Date.now() + 6000; tards = [];
+      const voit = () => {
+        if (dernier !== alors || doc !== d || depart || enTexte || rec || mode !== "edit") return;      // on a déjà fait autre chose
+        if (Date.now() < fin && attendues(lot.flatMap(x => x.ss)).length) { tardif = setTimeout(voit, 120); return; }
+        if (lot.filter(x => surAppareil(x.q, () => espace(x.avant) || note())).length) { rendu(); dernier = JSON.stringify(P); range(); peint(); }
+      }; voit();
+    }, 0);
+  }
   function logeTous(ss, o) {          // ss : des objets déjà dans une même zone. o : { ordre, cotes, ici : là où l'on a cliqué }
     o = o || {}; const Z = boiteDe(ss[0]), M = moduleDe(Z); devoile(trouve(Z)); const z = trouve(Z);
     if (!z || !z.clientWidth) { ss.forEach(s => { const g = geoDe(s, true); ["accy", "accf", "wl"].forEach(k => delete g[k]); g.acc = "g"; g.x = 0; g.y = 0; }); return; }      // le module est masqué sur cet appareil : en haut à gauche
