@@ -52,8 +52,11 @@
     <button data-v="t" aria-label="Tablette" title="Tablette (⌘3) : elle suit l'ordinateur toute seule, sauf ce qu'on y règle à part"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.8"/><path d="M9 15h2"/></svg></button>
     <button data-v="m" aria-label="Téléphone" title="Téléphone (⌘2) : la mise en page sur téléphone"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="2.5" width="8" height="15" rx="1.8"/><path d="M9.3 15h1.4"/></svg></button>
   </div>
-  <button id="annuler" title="Annuler (⌘Z)">↶</button>
-  <button id="retablir" title="Rétablir (⇧⌘Z)">↷</button>
+  <div class="groupe" id="gestes">
+    <button id="annuler" title="Annuler (⌘Z)" aria-label="Annuler">↶</button>
+    <button id="retablir" title="Rétablir (⇧⌘Z)" aria-label="Rétablir">↷</button>
+    <button id="fil-actions" title="Les dernières actions, sur toutes les pages : revenir d'un clic juste après l'une d'elles" aria-label="Dernières actions" aria-haspopup="true" aria-expanded="false">▾</button>
+  </div>
   <select id="zoom" title="Zoom (⌘+, ⌘−, ⌘0)">
     <option value="0">Ajusté</option><option value="0.25">25 %</option><option value="0.33">33 %</option><option value="0.5">50 %</option><option value="0.67">67 %</option><option value="0.75">75 %</option>
     <option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option>
@@ -91,6 +94,7 @@
 </main>
 <aside id="panneau"></aside>
 <div id="menu" hidden></div>
+<div id="fil-liste" role="dialog" aria-label="Dernières actions" hidden></div>
 <dialog id="dlg"></dialog>
 <script src="mac.js"></script>
 <script src="synchro.js"></script>
@@ -125,6 +129,7 @@
 <script src="mod-parties.js"></script>
 <script src="pareils.js"></script>
 <script src="editeur.js"></script>
+<script src="fil.js"></script>
 <script src="portee.js"></script>
 <script src="pages.js"></script>
 <script src="modeles-sites.js"></script>

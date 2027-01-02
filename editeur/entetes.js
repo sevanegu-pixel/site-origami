@@ -73,7 +73,7 @@ const Entetes = (() => {
   const fiche = it => { const c = Object.assign({ d: {}, m: {}, c: {} }, copie(it)); ["partout", "cache", "apart", "px"].forEach(k => delete c[k]); return c; };
   const dedans = (s, z) => { const Z = trouve(z), e = Z && !Pareils.est(s) ? trouve(s) : null; return e ? Z !== e && Z.contains(e) : s.indexOf(z + ">") === 0 || s.indexOf(z + " ") === 0; };
   function cacheIci(el, z) {          // celui du site ne se montre plus dans cette page ; ce qu'elle y avait réglé reste noté
-    const x = el[z.s]; if (x && !x.cache && (x.apart || porteeVue(x) !== porteeVue(commun(z.s)))) porteeMasque(x, true); else el[z.s] = porteeAucun(z.nom);
+    const x = el[z.s]; if (x && !x.cache && (x.apart || porteeVue(x) !== porteeVue(commun(z.s)))) porteeMasque(x, true); else el[z.s] = porteeAucun((commun(z.s) || {}).nom || z.nom);      // sous le nom que porteeRange lui donnera : ouvrir la page n'y change rien
   }
   function suisIci(el, z, montre) {   // et il s'y montre de nouveau, comme ailleurs (montre : même si le site le cache partout)
     const x = el[z.s], c = commun(z.s);
@@ -104,7 +104,7 @@ const Entetes = (() => {
     }
     return prend;
   }
-  const geste = (nom, f, fn) => typeof Fil === "undefined" ? fn() : Fil.geste(nom, fn, f && f !== page ? { page: f } : {});      // une seule action, pour « Annuler »
+  const geste = (nom, f, fn, retour) => Fil.geste(nom, fn, Object.assign(f && f !== page ? { page: f } : {}, retour ? { retour } : {}));      // une seule action, pour « Annuler »
   function change(fs, fn) {           // fn(entrée, page) change l'entrée de chacune de ces pages ; celle qui est ouverte suit aussitôt
     finTexte(); if (doc) range();
     let rouvre = false; const c = clePartout();
@@ -177,7 +177,7 @@ const Entetes = (() => {
         if (s === "body" || s in el || estAjout(s) || estSection(s) || porteeDit(avant[s]) === porteeDit(tous.el[s]) || !Z.some(z => dedans(s, z))) return;
         el[s] = avant[s] ? copie(avant[s]) : { d: {}, m: {}, c: {}, px: 1 }; n++;
       });
-      if (n) { store.pages[k].out = sortie(k, store.pages[k]); marque(k); }
+      if (n) Fil.entraine(() => { store.pages[k].out = sortie(k, store.pages[k]); marque(k); });      // avec le geste qui change le commun (fil.js)
     });
   }
 
@@ -194,8 +194,9 @@ const Entetes = (() => {
   const boutDe = s => BOUTS.find(b => zones(b).some(z => z.s === s) || siennes(page, b).includes(s)) || "";      // de quel bout de la page ouverte cet élément est l'en-tête, ou le pied
   function retire() {                 // ⌫ (supprimer, editeur.js). Rend « oui » quand l'en-tête ou le pied du site est dans ce qu'on supprime : on demande d'abord de quelles pages
     const L = BOUTS.flatMap(zones).filter(z => sels.includes(z.s)), reste = sels.filter(s => !L.some(z => z.s === s)); if (!L.length || pagesVersion().length < 2) return false;
+    const revient = ou => `${enPhrase(L.map(laZone)).replace(/^./, c => c.toUpperCase())} ${L.length > 1 ? "sont" : "est"} de retour ${ou}`;      // ce que dit ⌘Z
     const ici = () => {
-      geste(`Supprimer ${enPhrase(L.map(laZone))} de « ${nomPage(page)} »`, page, () => { change([page], e => L.forEach(z => cacheIci(e.el, z))); if (reste.length) { sels = reste; sel = reste[reste.length - 1]; supprimer("toutes"); } });
+      geste(`Supprimer ${enPhrase(L.map(laZone))} de « ${nomPage(page)} »`, page, () => { change([page], e => L.forEach(z => cacheIci(e.el, z))); if (reste.length) { sels = reste; sel = reste[reste.length - 1]; supprimer("toutes"); } }, revient(`sur la page « ${nomPage(page)} »`));
       dit(`${L.length > 1 ? "Retirés" : "Retiré"} de cette page seulement : les autres ${L.length > 1 ? "les" : "le"} gardent. ⌘Z ${L.length > 1 ? "les" : "le"} fait revenir.`, 8000);
     };
     if (L.every(z => (P.el[z.s] || {}).apart)) { ici(); return true; }      // celui-là n'est déjà qu'à cette page
@@ -207,7 +208,7 @@ const Entetes = (() => {
       geste(`Supprimer ${enPhrase(L.map(laZone))} de toutes les pages`, null, () => {
         G.forEach(z => masqueTout(z, true));      // celui du gabarit ne s'enlève pas : il est caché partout, et se remontre
         if (S.length) { sels = S; sel = S[S.length - 1]; supprimer("toutes"); } else { rendu(); valide(); suitChoisi(); peint(); }
-      });
+      }, revient("sur toutes les pages"));
       dit(`${enPhrase(L.map(laZone)).replace(/^./, c => c.toUpperCase())} ${G.length ? "caché" : "supprimé"}${L.length > 1 ? "s" : ""} sur toutes les pages. ⌘Z ${L.length > 1 ? "les" : "le"} fait revenir${G.length && !n ? ", ou la fenêtre « Pages »" : ""}.`, 9000);
     });
     return true;
@@ -234,7 +235,7 @@ const Entetes = (() => {
     if (!oui) { const b = x.place, autres = pagesVersion().length > 1; partageSection(s, false); if (autres) dit(`${b ? `${b === "haut" ? "Cet en-tête" : "Ce pied de page"} n'est plus que` : "Cette section n'est plus que"} sur cette page : les autres ne l'ont plus. ⌘Z l'annule.`, 8000); return; }
     const b = x.place || bordDe(n), vieux = dejaLa(b), avant = choix(b), su = vieux.length ? await place(b, (P.el[s] || {}).alias || NOM[b], true) : "plus";
     if (!su || secDe(s) !== x) { peint(); return; }
-    if (su === "remplace") { Object.assign(x, { partout: true }); P.el[s].partout = true; placeSection(x, b); enfantsSection(s).forEach(a => suitPartage(cleAjout(a))); rendu(); remplace(b, s, vieux, avant); } else partageSection(s, true);
+    if (su === "remplace") Fil.geste(`Partage de « ${(P.el[s] || {}).alias || NOM[b]} » sur toutes les pages`, () => { Object.assign(x, { partout: true }); P.el[s].partout = true; placeSection(x, b); enfantsSection(s).forEach(a => suitPartage(cleAjout(a))); rendu(); remplace(b, s, vieux, avant); }); else partageSection(s, true);
     dit(`${NOM[b]} épinglé sur toutes les pages${su === "remplace" ? ", à la place de l'ancien" : ""}.`, 7000);
   }
 
