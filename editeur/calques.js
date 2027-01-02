@@ -184,7 +184,7 @@ volet.addEventListener("click", ev => {
   }
   if (x.e.grp) { clicGroupe(ev, x.e); return; }
   const s = selecteur(x.e);
-  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) remontre(s); else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-oeil")) { const g = geoDe(s, true); if (g.hide) remontre(s); else if (tientTout(trouve(s))) { choisit(trouve(s)); gardeTout(); return; } else g.hide = true; rendu(); valide(); peint(); Entetes.ditMasque([s]); return; }
   if (ev.target.hasAttribute("data-ver")) { const it = itemDe(s, true); if (it.ver) delete it.ver; else it.ver = 1; valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey;
@@ -195,7 +195,7 @@ volet.addEventListener("click", ev => {
 });
 function clicGroupe(ev, n) {          // la ligne d'un groupe : l'œil et le verrou valent pour tous ses objets, le nom les choisit tous
   const id = n.grp, ss = Groupes.membres(id);
-  if (ev.target.hasAttribute("data-oeil")) { const tous = n.membres.every(masquee); ss.forEach(s => { if (tous) remontre(s); else if (!tientTout(trouve(s))) geoDe(s, true).hide = true; }); rendu(); valide(); peint(); return; }
+  if (ev.target.hasAttribute("data-oeil")) { const tous = n.membres.every(masquee); ss.forEach(s => { if (tous) remontre(s); else if (!tientTout(trouve(s))) geoDe(s, true).hide = true; }); rendu(); valide(); peint(); Entetes.ditMasque(ss); return; }
   if (ev.target.hasAttribute("data-ver")) { const v = !ss.every(verrou); ss.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); return; }
   if (mode !== "edit") return;
   const plus = ev.shiftKey || ev.metaKey || ev.ctrlKey; deListe = true;

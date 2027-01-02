@@ -165,7 +165,8 @@ function adresseNeuve(nom, sauf) {    // l'adresse d'une page d'après son nom, 
 
 /* ---------- la fenêtre « Pages » ---------- */
 /* Une fenêtre de l'appli qu'on garde de côté (ATELIER_FENETRE, flottant.js) : le plan du site en arbre, dans l'ordre des menus. Une ligne se glisse
-   par sa prise (vers la droite : elle devient une sous-page), se renomme d'un double-clic, s'ouvre d'un clic ; l'œil la sort des menus ; « ⋯ » donne
+   par sa prise (vers la droite : elle devient une sous-page), se renomme d'un double-clic, s'ouvre d'un clic ; l'œil la sort des menus ; une petite page
+   montre et change ce qu'elle a en haut et en bas (entetes.js) ; « ⋯ » donne
    le reste (dupliquer, monter, descendre, supprimer…). Dessous : la page d'erreur, les pages retirées, les fenêtres surgissantes de la version,
    les polices du site. Tout ce qui s'y fait passe par fixePlan ou par la fiche d'une page : rien ne s'annule avec ⌘Z. */
 function ouvrePage(f) { finTexte(); if (doc) range(); page = f; listes(); ouvre(); }
@@ -192,6 +193,7 @@ function peintPages() {
   const R = racinePages;
   if (!R || !R.isConnected || gestePages || typeof P === "undefined" || !P) return;
   const v = versionOuverte(), plan = planSite(), menus = !sansMenu(), otees = pagesGabarit().filter(estRetiree), fens = fenetresSite(), pol = policesSite(), haut = R.scrollTop;
+  const bouts = f => `<button data-a="bout" title="En-tête : ${esc(Entetes.mot(Entetes.etat(f, "haut")))}. Pied de page : ${esc(Entetes.mot(Entetes.etat(f, "bas")))}. Un clic pour changer">${Entetes.vue(f)}</button>`;      // une petite page montre ce qu'elle a en haut et en bas (entetes.js)
   const ligne = (x, i, j) => {
     const sous = j != null, f = x.f, parentHors = sous && plan[i].hors, hors = menus && (x.hors || parentHors);
     const detail = f ? f + (estCreee(f) ? " · créée ici" : "") + ((fichePage(f) || {}).cache ? " · cachée à Google" : "") : x.href ? x.href + (x.n ? " · nouvel onglet" : "") : "titre de sous-menu";
@@ -199,12 +201,13 @@ function peintPages() {
       <span class="pgs-prise" title="Glisser pour ranger. Vers la droite : la ligne devient une sous-page de celle du dessus">⠿</span>
       <button class="pgs-nom" data-a="${f ? "ouvrir" : "modifier"}" title="${f ? "Ouvrir cette page. Double-clic : la renommer" : "Modifier. Double-clic : changer le texte"}"><b>${f ? "" : x.href ? "↗ " : "▾ "}${esc(nomEntree(x))}</b><small>${esc(detail)}</small></button>
       ${menus ? `<button data-a="oeil"${parentHors ? " disabled" : ""} title="${parentHors ? "La ligne du dessus est hors du menu : celle-ci aussi" : hors ? "Hors du menu : la montrer dans le menu" : "Dans le menu : la cacher du menu (la page reste sur le site)"}">${hors ? "◌" : "●"}</button>` : ""}
-      ${f ? `<button data-a="regler" title="Nom, titre, description, image de partage">⚙</button>` : ""}<button data-a="plus" title="Dupliquer, monter, descendre, supprimer…">⋯</button></div>`;
+      ${f ? bouts(f) + `<button data-a="regler" title="Nom, en-tête et pied de page, titre, description, image de partage">⚙</button>` : ""}<button data-a="plus" title="Dupliquer, monter, descendre, supprimer…">⋯</button></div>`;
   };
   const html = `<div class="pgs-outils"><button data-neuve class="fort" title="Une nouvelle page, vierge ou avec l'en-tête et le pied de page">＋ Page</button>${menus ? `<button data-lien title="Un lien du menu vers un autre site, un fichier, un endroit d'une page">＋ Lien</button><button data-titre title="Un titre qui ne mène nulle part et porte un sous-menu">＋ Titre</button>` : ""}<span class="pgs-version">${esc(v.titre || version)}</span></div>
     <div class="pgs-liste">${plan.map((x, i) => ligne(x, i) + (x.sous || []).map((y, j) => ligne(y, i, j)).join("")).join("")}</div>
     <p class="petit">${menus ? "L'ordre des lignes est celui des menus du site. ● : dans le menu ; ◌ : la page existe, hors du menu." : "Cette version n'a pas de menu fait d'avance : l'ordre des lignes est celui des listes de l'appli."}</p>
-    ${v.pages.includes(ERREUR) ? `<h4>Page d'erreur</h4><div class="pgs-l${page === ERREUR ? " on" : ""}" data-f="${ERREUR}"><button class="pgs-nom" data-a="erreur" title="La page que voit un visiteur quand une adresse n'existe pas"><b>${esc(nomPage(ERREUR))}</b><small>${ERREUR}</small></button><button data-a="regler-erreur" title="Titre et description">⚙</button></div>` : ""}
+    ${Entetes.bilan()}
+    ${v.pages.includes(ERREUR) ? `<h4>Page d'erreur</h4><div class="pgs-l${page === ERREUR ? " on" : ""}" data-f="${ERREUR}"><button class="pgs-nom" data-a="erreur" title="La page que voit un visiteur quand une adresse n'existe pas"><b>${esc(nomPage(ERREUR))}</b><small>${ERREUR}</small></button>${bouts(ERREUR)}<button data-a="regler-erreur" title="En-tête et pied de page, titre et description">⚙</button></div>` : ""}
     ${otees.length ? `<h4>Pages retirées</h4>${otees.map(f => `<div class="pgs-l hors" data-f="${esc(f)}"><button class="pgs-nom" disabled><b>${esc(nomPage(f))}</b><small>${esc(f)}</small></button><button data-a="retablir" title="La page revient sur le site, à sa place dans le plan">Rétablir</button></div>`).join("")}` : ""}
     <h4>Fenêtres surgissantes</h4>
     ${fens.map(w => `<div class="pgs-l" data-fen="${esc(w.id)}" data-f="${esc(w.f)}"><button class="pgs-nom" data-a="fen-ouvrir" title="L'ouvrir dans l'appli pour la composer"><b>❐ ${esc(w.nom)}</b><small>${w.f === "*" ? "sur toutes les pages" : "page « " + esc(nomPage(w.f)) + " »"}</small></button><button data-a="fen-copier" title="Une autre fenêtre, pareille">Dupliquer</button><button data-a="fen-retirer" title="Supprimer cette fenêtre et ce qu'elle contient">🗑</button></div>`).join("") || `<p class="petit">Aucune pour l'instant.</p>`}
@@ -219,13 +222,15 @@ function peintPages() {
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
 function fermeMenuPages() { if (racinePages) racinePages.querySelectorAll(".pgs-menu").forEach(m => m.remove()); }
+function menuDeja(L, quoi) {          // ferme le menu ouvert ; rend « oui » si c'était celui-là : un second clic le ferme
+  const m = racinePages.querySelector(".pgs-menu"), meme = !!m && m.dataset.quoi === quoi && ["i", "j", "f"].every(k => m.dataset[k] === (L.dataset[k] || ""));
+  fermeMenuPages(); return meme;
+}
 function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
-  const R = racinePages, i = +L.dataset.i, j = L.dataset.j === "" ? null : +L.dataset.j, plan = planSite(), x = entreePlan(plan, i, j);
-  const deja = R.querySelector(".pgs-menu"), meme = deja && deja.dataset.i === L.dataset.i && deja.dataset.j === L.dataset.j;
-  fermeMenuPages();
-  if (!x || meme) return;
+  const i = +L.dataset.i, j = L.dataset.j === "" ? null : +L.dataset.j, plan = planSite(), x = entreePlan(plan, i, j);
+  if (menuDeja(L, "plus") || !x) return;
   const f = x.f, sous = j != null, liste = sous ? plan[i].sous : plan, rang = sous ? j : i, l = [];
-  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["fond", "Fond de cette page…"], ["passage", "Passage à l'arrivée…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
+  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["bouts", "En-tête et pied de page…"], ["fond", "Fond de cette page…"], ["passage", "Passage à l'arrivée…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
   l.push(null);
   if (sous) l.push(["remonter", "Remonter au premier niveau"]);
   else if (i > 0 && !(x.sous && x.sous.length) && f !== "index.html") l.push(["sous", `En faire une sous-page de « ${nomEntree(plan[i - 1])} »`]);
@@ -233,10 +238,12 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   if (rang < liste.length - 1) l.push(["descendre", "Descendre"]);
   if (!sansMenu() && !(sous && plan[i].hors)) l.push(["oeil", x.hors ? "Montrer dans le menu" : "Cacher du menu"]);
   if (f !== "index.html") l.push(null, ["retirer", f ? "Supprimer la page" : "Supprimer"]);
-  const m = R.ownerDocument.createElement("div");
-  m.className = "pgs-menu"; m.dataset.i = L.dataset.i; m.dataset.j = L.dataset.j;
-  m.innerHTML = l.map(o => o ? `<button data-a="${o[0]}">${esc(o[1])}</button>` : "<hr>").join("");
-  R.appendChild(m);
+  poseMenuPages(L, b, "plus", l.map(o => o ? `<button data-a="${o[0]}">${esc(o[1])}</button>` : "<hr>").join(""));
+}
+function poseMenuPages(L, b, quoi, html) {      // un petit menu, à côté du bouton b de la ligne L
+  const R = racinePages, m = R.ownerDocument.createElement("div");
+  m.className = "pgs-menu"; m.dataset.quoi = quoi; ["i", "j", "f"].forEach(k => { m.dataset[k] = L.dataset[k] || ""; });
+  m.innerHTML = html; R.appendChild(m);
   const rb = b.getBoundingClientRect(), rr = R.getBoundingClientRect(), h = m.offsetHeight + 4, haut = rb.top - rr.top, y = t => { m.style.top = R.scrollTop + t + "px"; };
   if (rr.bottom - rb.bottom > h) y(rb.bottom - rr.top + 2); else if (haut > h) y(haut - h + 2);
   else {                              // ni dessous ni dessus : à côté des boutons de sa ligne, jamais sur eux
@@ -338,7 +345,14 @@ function branchePages(R) {
     finTexte(); if (doc) range();
     const a = b.dataset.a;
     if (a === "plus") { menuPages(L, b); return; }
+    if (a === "bout") { if (!menuDeja(L, "bout")) poseMenuPages(L, b, "bout", Entetes.menu(L.dataset.f)); return; }
+    if (b.dataset.bout) {             // un choix de ce menu : il reste ouvert, pour choisir aussi l'autre bout de la page
+      const f = L.dataset.f; fermeMenuPages(); if (!Entetes.regle(f, b.dataset.bout, b.dataset.v)) return;
+      const l = [...R.querySelectorAll(".pgs-l")].find(x => x.dataset.f === f), c = l && l.querySelector('[data-a="bout"]'); if (c) poseMenuPages(l, c, "bout", Entetes.menu(f)); return;
+    }
     fermeMenuPages();
+    if (b.dataset.lienPage) { if (b.dataset.lienPage !== page) ouvrePage(b.dataset.lienPage); return; }
+    if (a === "bouts") { Entetes.fenetre(); return; }
     if (b.hasAttribute("data-neuve")) fenetreNouvelle();
     else if (b.hasAttribute("data-lien")) fenetreLien();
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
@@ -387,6 +401,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     ${erreur ? "" : `<div class="rang"><label>Nom</label><div class="duo"><input type="text" data-c="nom" value="${esc(p.nom || "")}" placeholder="${esc(nomParDefaut(f))}"></div></div>`}
     ${cree ? `<div class="rang"><label>Adresse</label><div class="duo"><input type="text" data-c="adresse" value="${esc(p.adresse)}"></div></div>
     <p class="petit">Le nom sert dans l'appli et dans les menus. L'adresse est celle que voient les visiteurs : si elle change, les liens posés dans l'appli suivent.</p>` : `<p class="petit">${erreur ? "" : "Le nom sert dans l'appli et dans les menus. "}Adresse de la page : <b>${esc(f)}</b></p>`}
+    ${Entetes.rangs(f, p.bouts)}
     <div class="rang"><label>Titre</label><div class="duo"><input type="text" data-c="titre" value="${esc(p.titre || "")}" placeholder="${cree ? "le nom de la page" : "celui du gabarit"}"></div></div>
     <p class="petit">Ce que montrent l'onglet du navigateur et Google.</p>
     <div class="rang seul"><label>Description</label></div><textarea data-c="desc" rows="3" placeholder="${cree ? "Une ou deux phrases qui disent ce qu'on trouve sur la page." : "celle du gabarit"}">${esc(p.desc || "")}</textarea>
@@ -394,7 +409,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     <div class="rang"><label>Image de partage</label><div class="duo">${p.image ? `<img class="mini" src="${esc(p.image)}" alt="">` : `<span class="petit">${cree ? "aucune" : "celle du gabarit"}</span>`}<button data-image>Choisir…</button>${p.image ? `<button data-sans-image>Retirer</button>` : ""}</div></div>
     ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>${Passages.rang(f, typeof p.passage === "string" ? p.passage : null)}`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Valider</button></div>`;
-  const lu = () => { dlg.querySelectorAll("[data-c]").forEach(c => p[c.dataset.c] = c.type === "checkbox" ? c.checked : c.value.trim()); return p; };
+  const lu = () => { dlg.querySelectorAll("[data-c]").forEach(c => p[c.dataset.c] = c.type === "checkbox" ? c.checked : c.value.trim()); p.bouts = Entetes.lisRangs(dlg); return p; };
   const T = $('[data-c="titre"]', dlg); ReglagesSite.titreSansLeSien(f, version).then(t => { if (t && T.isConnected) T.placeholder = t; });      // le titre qu'elle a si on n'en donne pas : il finit par le nom du site
   $("[data-x]", dlg).onclick = fermeDlg;
   $("[data-image]", dlg).onclick = () => { lu(); choisirPhoto(src => { p.image = src; fenetreReglages(f, p); ouvreDlg(); }); };
@@ -409,6 +424,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     fermeDlg();
     const g = cree && p.adresse && adresseDe(p.adresse) !== f ? adresseNeuve(p.adresse, f) : f;
     if (g !== f) renommePage(f, g); else apresPlan();
+    Entetes.poseRangs(g, p.bouts);
   };
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }
@@ -436,7 +452,7 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
     ${source ? `<p class="petit">${estCreee(source) ? "La copie reprend tout ce que contient la page." : "La copie reprend la page telle que le site la fabrique, avec les réglages faits ici. Elle suivra les changements du gabarit de cette page."}</p>` : `<div class="rang seul"><label><input type="radio" name="modele" value="vide" checked> Page vierge : tout se compose ici, section par section</label></div>
     ${v.gabarit ? `<div class="rang seul"><label><input type="radio" name="modele" value="gabarit"> Avec l'en-tête et le pied de page de cette version du site</label></div>` : ""}
     <div class="rang seul"><label><input type="radio" name="modele" value="modele"> D'après un modèle de page : il prend les couleurs et les styles de texte du site</label></div>
-    <div class="ms-pages" data-ms hidden></div>`}
+    <div class="ms-pages" data-ms hidden></div>${!v.gabarit && Entetes.BOUTS.some(b => Entetes.dejaLa(b).length) ? `<div class="rang seul"><label><input type="checkbox" data-bouts checked> Avec l'en-tête et le pied de page du site</label></div>` : ""}`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Créer la page</button></div>`;
   const nom = $("[data-nom]", dlg), adresse = $("[data-adresse]", dlg);
   nom.oninput = () => { adresse.textContent = adresseNeuve(nom.value); }; nom.oninput();
@@ -480,6 +496,7 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
       e.el = e.el || {}; e.aj = e.aj || []; e.page = fiche; e.out = sortie(k, e); store.pages[k] = e;
     } else Object.assign(ficheDe(k, true), { cree: sorte, nom: n });
     marque(k);
+    if ($("[data-bouts]", dlg) && !$("[data-bouts]", dlg).checked) Entetes.BOUTS.forEach(b => Entetes.regle(f, b, "aucun", true));
     const plan = planSite(), pl = placePlan(plan, f), x = pl ? (pl.j != null ? plan[pl.i].sous.splice(pl.j, 1)[0] : plan.splice(pl.i, 1)[0]) : { f };
     const ps = source ? placePlan(plan, source) : null;
     delete x.hors;                    // une page neuve entre dans le menu, comme dans Wix : après celle qu'elle copie, sinon à la suite de ce que le menu montre
