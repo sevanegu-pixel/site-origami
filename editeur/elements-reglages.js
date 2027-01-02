@@ -69,10 +69,11 @@ const REGLAGES = {
           : `<div class="outils">${bouton("filmChoisit", d.src ? "Changer la vidéo…" : "Choisir la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}${atelierBoutons()}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}`}
         ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}${image("Image d'attente", "a.poster", d.poster)}
         ${sous("Lecture")}${coche("a.auto", "Démarrer toute seule (sans le son : les navigateurs l'exigent)", false, true)}${d.auto ? "" : coche("a.muet", "Sans le son")}
-        ${coche("a.boucle", "En boucle")}${coche("a.commandes", "Montrer les commandes (lecture, son, plein écran)", true)}${num("Début à", "a.debut", { min: 0, max: 36000, u: "s" })}
+        ${coche("a.boucle", "En boucle")}${coche("a.commandes", "Montrer les commandes (lecture, son, plein écran)", true)}${ext ? num("Début à", "a.debut", { min: 0, max: 36000, u: "s" }) : ""}
         ${ext ? (d.auto ? "" : coche("a.auclic", `Ne charger la vidéo qu'au clic (rien ne part chez ${qui} avant)`, false, true))
             + (d.auclic && !d.auto ? sous("Bouton de lecture") + num("Taille", "a.pt", { min: 30, max: 160, u: "px" }) + couleur("Couleur", "a.pc") + couleur("Fond", "a.pf") : "")
           : choix("Remplissage", "a.fit", [["contain", "Vidéo entière"], ["cover", "Remplir le cadre (rogne)"]]) + (d.src ? num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%", ph: 50 }) + num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%", ph: 50 }) + zoomFond() : "")}
+        ${ext ? "" : Medias.video(trouve(sel), ajout(), (P.el[sel] || {}).c || {})}
         <p class="petit">La vidéo se regarde en mode « Naviguer ».</p>`, true);
     },
   },

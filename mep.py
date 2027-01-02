@@ -1387,6 +1387,12 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("souris", []).extend(o["souris"])      # ce qui répond à la souris (editeur/anime-souris.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
+        if o.get("quand"):
+            data.setdefault("quand", {}).update(o["quand"])      # ce qui ne se montre qu'à certains moments : c'est le script qui regarde l'heure (mepPlus, dans plus-vivant.js)
+        if o.get("courbes"):
+            data.setdefault("courbes", {}).update(o["courbes"])      # les textes sur une courbe, les lettres posées une à une (plus-courbe.js)
+        if o.get("tenus"):
+            data.setdefault("tenus", []).extend(o["tenus"])      # ce qui tourne en 3D sous la souris (mepPlus)
         if o.get("sections"):
             data.setdefault("sections", []).extend(o["sections"])
         if o.get("ordre"):
@@ -1453,6 +1459,8 @@ def pose(html, version, page, pages=None, commune=""):
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+    if data.get("courbes"):
+        js = open(os.path.join(HERE, "editeur", "plus-courbe.js"), encoding="utf-8").read() + js      # les lettres posées une à une ; applique.js l'appelle
     if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
         scenes = open(os.path.join(HERE, "editeur", "anime-scenes.js"), encoding="utf-8").read()
         js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + blocs(scenes, {str((d.get("d") or {}).get("t")) for d in data["decors"]}) + js
@@ -1460,6 +1468,9 @@ def pose(html, version, page, pages=None, commune=""):
         prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
         js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    if data.get("quand") or data.get("tenus") or "data-mepp-" in blob or re.search(r'#mep-(?:copie|adresse|partage|imprime|retour|plein|hasard|video)\b', blob):
+        # La vitesse, l'extrait, les boutons d'une vidéo, la seconde image, la loupe, les liens qui copient, partagent, impriment… applique.js l'appelle.
+        js = open(os.path.join(HERE, "editeur", "plus-vivant.js"), encoding="utf-8").read() + js
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))
     if filtres:

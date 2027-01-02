@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-LX|MEP-LC|MEP-LV|MEP-LM|MEP-LL|MEP-LB|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -146,6 +146,7 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 }
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
+  Filtres.ajuste();                   // les retouches faites de carreaux suivent la taille de leur objet (plus-filtres.js)
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
   if (porteeRend()) rendu();          // un réglage propre à cette page retiré d'un coup : le réglage commun revient (portee.js)
   if (Dessins.menage()) rendu();      // les pièces d'un dessin du site ne restent notées que si un réglage s'en sert (dessins.js)
@@ -252,7 +253,7 @@ function migreClesMenu() {            // les autres pages de la version : mêmes
   if (renommeCles(P, c)) { Fil.redit(); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
-const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
+const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX" || n.nodeName === "MEP-LX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
 function mediaDeFond(e) {             // une image ou une vidéo posée en fond de sa section : dans une boîte « fond » du gabarit, fixée à l'écran, ou étalée derrière tout le contenu
@@ -845,7 +846,7 @@ function finTexte() {                  // ce qui était en cours sur la page se 
   if (!enTexte) return;
   const e = enTexte, a = e.closest("mep-a");
   Correcteur.fin();                   // plus rien de souligné (correcteur.js)
-  e.removeAttribute("contenteditable"); enTexte = null;
+  enTexte = null; e.removeAttribute("contenteditable");      // dans cet ordre : le retirer lui ôte la main, ce qui rappellerait finTexte
   if (a) {
     const x = P.aj.find(q => q.id === a.getAttribute("data-id")), ou = e.getAttribute("data-e");
     if (x && ou) {                      // un texte d'un élément tout fait (volet d'accordéon, onglet, bloc…) : il retourne dans ses réglages
@@ -877,7 +878,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   }
   else if (!texteDirect(el)) return;
   cacheSurvol();
-  finTexte(); MepTextes.rends(doc); MepSouris.rends(doc, el);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
+  finTexte(); MepTextes.rends(doc); MepLettres.rends(doc, el); MepSouris.rends(doc, el);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", el.hasAttribute("data-brut") ? "plaintext-only" : "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
@@ -887,6 +888,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
 }
 const cible = e => {
   let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
+  if (t.closest("mep-lx")) t = t.closest("mep-lx").parentElement;      // une lettre posée à part (plus-courbe.js) : c'est son texte qu'on vise
   if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
   return viseSep(e, videoSous(e, t.closest("mep-a") || t.ownerSVGElement || t));      // les séparateurs : voir separateurs.js
 };
@@ -1035,6 +1037,7 @@ function brancheCadre() {
     + "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
     + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
+    + "html.mep-edit mep-ll.choisie{outline:2px solid #ffd84a;outline-offset:1px}"
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
     + "html.mep-edit mep-a>[contenteditable]{-webkit-line-clamp:none!important;line-clamp:none!important;overflow:visible!important}"      // pendant qu'on écrit, toutes les lignes, même celles que « Lignes montrées » cache
     + "html.mep-edit .mepw-ici{outline:2px dashed #9781ff;outline-offset:4px}"      // la date d'un agenda qu'on a dépliée dans le volet
@@ -1072,6 +1075,7 @@ function brancheCadre() {
     if (mode !== "edit" || e.button) return;
     if (enTexte && enTexte.contains(e.target)) return;
     if (choixPar) { e.preventDefault(); finChoixPar(cible(e)); return; }      // on désigne l'objet qui en fera apparaître un autre (survol.js)
+    if (Courbe.presse(e)) return;      // une lettre prise à la main (plus-courbe-volet.js)
     if (outilPresse(e)) return;        // un autre outil que « Libre » est en main (outils.js)
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
@@ -1195,6 +1199,7 @@ function touche(e) {
   if (rec && toucheRec(e)) return;
   if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } return; }
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
+  if (cmd && k === "f" && !e.altKey && !e.shiftKey && !(e.metaKey && e.ctrlKey) && !dlg.hasAttribute("open") && mode === "edit" && doc) return fait(Trouve.prend);      // trouver un réglage (plus-trouve.js)
   if (cmd && k === "z") { if (!enSaisie(e.target)) fait(() => defaire(e.shiftKey)); return; }      // la main sur un curseur, une liste ou une case du volet aussi
   if (dansChamp(e)) return;
   if (cmd && k === "s") return fait(enregistre);
@@ -1263,7 +1268,7 @@ const enHex = v => { const m = /^rgba?\(\s*(\d+)[, ]+(\d+)[, ]+(\d+)(?:\s*[,/]\s
 function enAjout(e) {                 // l'équivalent « ajouté » d'un objet du site, pour le copier ou le dupliquer
   const cs = win.getComputedStyle(e), w = Math.round(e.offsetWidth || e.getBoundingClientRect().width), h = Math.round(e.offsetHeight || e.getBoundingClientRect().height);
   if (e.tagName === "IMG") return { type: "image", data: { src: adresseSite(e.getAttribute("src")) || "", alt: e.getAttribute("alt") || "" }, g: { w, h }, c: { fit: cs.objectFit === "fill" ? "" : cs.objectFit, rayon: parseFloat(cs.borderTopLeftRadius) || undefined } };
-  if (MEDIA.test(e.tagName) || !texteDirect(e)) return null;
+  if (MEDIA.test(e.tagName) || !texteDirect(e)) return null; MepLettres.rends(doc, e);
   const lien = e.tagName === "A" || e.tagName === "BUTTON", fond = enHex(cs.backgroundColor);
   const c = { color: enHex(cs.color), font: cs.fontFamily, gras: cs.fontWeight, align: /center|right|justify/.test(cs.textAlign) ? cs.textAlign : undefined, ital: cs.fontStyle === "italic" ? "italic" : undefined,
     maj: cs.textTransform !== "none" ? cs.textTransform : undefined, ls: parseFloat(cs.letterSpacing) || undefined, bg: /^#\w{6}$/.test(fond) || (/^#\w{8}$/.test(fond) && !/00$/.test(fond)) ? fond : undefined, rayon: parseFloat(cs.borderTopLeftRadius) || undefined };

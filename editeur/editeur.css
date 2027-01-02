@@ -199,7 +199,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .rang input[type=number].alpha{width:54px}
 .rang input[type=range]{flex:1;min-width:40px;accent-color:var(--lav)}
 .rang input[type=color]{width:28px;height:24px;padding:0;border:1px solid var(--trait);border-radius:5px;background:none;flex:none}
-.rang select,.rang input[type=text]{width:100%}
+.rang select,.rang input[type=text]{width:100%}.rang select{contain:paint}      /* un choix au nom long ne pousse pas le volet (Safari) */
 .rang.seul{grid-template-columns:1fr}.rang.seul label{color:var(--txt)}
 .quatre{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
 .quatre input{width:100%!important}
@@ -256,10 +256,38 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .al-choix.al-sombres button i{width:24px;height:18px;border-radius:3px}
 .al-choix.al-cadres button b{height:42px;background:none}
 .al-choix.al-cadres button u{display:block;width:46px;height:34px;background:var(--lav)}
+.al-choix.al-images button b{position:relative;height:60px;background:#3a3550}      /* les allures d'une image (plus-medias-volet.js) : sur un gris violet, une ombre noire et un bord blanc se voient */
+.al-choix.al-images button i{width:46px;height:34px;background-position:center;background-size:cover;background-origin:border-box}
+.al-choix.al-images button s{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none}
+.al-choix.al-images button s u{display:block;width:54px;height:42px;background:currentColor}
+.al-choix.al-courbes button b{position:relative;height:44px;overflow:hidden}      /* les lettres posées une à une (plus-courbe-volet.js) */
+.al-choix.al-courbes button .lx-v i{position:absolute;left:50%;top:50%;width:auto;height:auto;font:700 1em/1 "Helvetica Neue",Arial,sans-serif;color:#f4f1ff}
+.lx-l{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px;max-height:170px;overflow:auto}
+.lx-l button{min-width:24px;height:26px;padding:0 4px;font-weight:700;font-size:13px}
+.lx-l button.faite{box-shadow:inset 0 -3px var(--lav)}.lx-l button.on{background:#ffd84a;color:#0b0a10!important;border-color:#ffd84a}
+.al-choix.al-3d button b{height:44px;overflow:hidden}      /* en volume (3D), les proportions, quand un objet se montre (plus-espace.js) */
+.al-choix.al-3d button i{width:28px;height:22px;border-radius:2px;background:repeating-linear-gradient(0deg,#0b0a1055 0 1px,transparent 1px 5.5px),repeating-linear-gradient(90deg,#0b0a1055 0 1px,transparent 1px 7px),linear-gradient(135deg,#c9beff,#6f58e8)}
+.esp-rap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.esp-rap button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:44px;padding:0 0 4px;font-size:10px;color:var(--doux)}
+.esp-rap button i{display:block;box-sizing:border-box;border:1.5px solid currentColor;border-radius:2px}
+.esp-rap button.on{border-color:var(--lav);background:#34295f;color:var(--txt)}
+.esp-si>div,.esp-si.oui>.petit{display:none}.esp-si.oui>div{display:block}
+.esp-etat{color:var(--txt)}
+.esp-h{display:flex;align-items:center;gap:5px;min-width:0}.esp-h span{color:var(--doux);font-size:11px}
+input[data-qd]{min-width:0;width:100%;color-scheme:dark}
+.esp-h input{flex:1;padding:5px 4px;background:var(--fond);color:var(--txt);border:1px solid var(--trait);border-radius:6px;font:inherit}
+.esp-si .outils button{grid-column:1/-1}
 .al-choix button span{display:block;margin-top:3px;padding:0 2px;font-size:10px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .al-choix button:hover:not(:disabled){border-color:var(--lav)}
 .al-choix button.on,.al-choix:not(:has(button.on)) button[data-v=non]{border-color:var(--lav);background:#34295f}
 .al-choix button.on span{color:var(--txt)}
+.mo-galerie h5{margin:9px 2px 4px;font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--doux)}      /* les motifs (plus-fonds.js) */
+.mo-choix button span{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+.mo-formes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;width:100%}
+.mo-formes button{display:grid;place-items:center;min-width:0;height:27px;padding:0;font-size:10.5px;background:var(--fond)}
+.mo-formes button.on{border-color:var(--lav);background:#34295f}
+.mo-formes svg{width:16px;height:16px;fill:currentColor}
+.texture .repli{margin:4px 0 2px}
 .tex-vue.al-o{width:18px;height:14px;margin:6px;border:0;border-radius:2px;background:#cfc6f5}
 .al-nb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
 .al-nb label{display:grid;gap:2px;justify-items:center;font-size:10.5px;color:var(--doux)}
@@ -586,8 +614,21 @@ html.glisse-case,html.glisse-case *{cursor:ns-resize!important;-webkit-user-sele
 .tex-choix.tout-fait>span{grid-column:1/-1}
 .petit.avert{color:#ffc36b}
 .tex-n{flex:none;width:20px;height:20px;border-radius:50%;background:#2c2640;color:var(--lav);font:600 11px/20px system-ui;text-align:center;font-style:normal}
-.fx-choix{grid-template-columns:1fr 1fr}
-.fx-choix button{padding:4px 6px;justify-content:center}
+/* les filtres et les retouches, montrés sur l'image de l'objet (plus-filtres.js) */
+.fx-fam{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 7px}
+.fx-fam button{padding:2px 8px;border-radius:20px;font-size:11px;line-height:1.5;color:var(--doux)}
+.fx-fam button.on{background:#34295f;border-color:var(--lav);color:var(--txt)}
+.fx-choix button b{position:relative;height:46px;overflow:hidden}
+.fx-choix button b .fx-v{position:absolute;inset:0;width:auto;height:auto;background:var(--vue) center/cover}
+.fx-choix button b .fx-v.petit{inset:8px 12px}
+.fx-choix button b .fx-aa{display:block;width:auto;height:auto;padding:3px 6px;font-size:25px;line-height:1.25;white-space:nowrap}
+.fx-choix button span{white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+.fx-choix button[data-v=non] b::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;box-sizing:border-box;border:2px solid #6f6790;border-radius:50%;background:linear-gradient(135deg,transparent 46%,#6f6790 46% 54%,transparent 54%)}
+.fx-choix button[data-v=non] b>i{display:none}
+.fx-defs{position:absolute;width:0;height:0}
+#panneau .fx-nom{flex:1;min-width:0;padding:0;border:0;background:none;text-align:left;font-size:12.5px;font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-nom i{margin-left:6px;font-style:normal;font-size:9px;color:var(--doux)}
+.texture.pliee>:not(.tex-tete){display:none}
 /* le mode « Survol » (survol.js) : jaune, comme le cadre d'un objet survolé */
 #etat-survol button.on{background:var(--lav);border-color:var(--lav);color:#0b0a10}
 #etat-survol button[data-v="sv"].on{background:#ffd84a;border-color:#ffd84a}
@@ -719,3 +760,21 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 #opt-corr .corr-p{width:100%;height:8px;accent-color:var(--lav);margin:5px 0}
 #opt-corr .corr-souci{color:#ff8a95}
 #opt-corr .outils{margin-top:7px}
+
+/* trouver un réglage (plus-trouve.js) */
+#panneau .tr-champ{grid-column:1/-1;position:relative;margin-top:3px}
+#panneau .tr-champ input{width:100%;height:28px;padding:0 8px 0 27px;border-radius:7px;font-size:12px;background:#171325 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a93b5' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15.2 15.2L20 20'/%3E%3C/svg%3E") 7px 50%/15px no-repeat}
+#panneau .tr-champ[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;right:28px;top:0;line-height:28px;font-size:10px;color:var(--doux);pointer-events:none}
+#panneau .tr-barre{position:sticky;top:0;z-index:3;padding:4px 10px 8px;background:#0f0d16}
+#panneau .tr-non{display:none!important}
+#panneau.trouve>:not(.entete,.rubriques,.tr-barre,.grp,.tr-ailleurs,.sv-bande){display:none!important}
+#panneau.trouve .rubriques button:not(.tr-ou){opacity:.35}
+#panneau .tr-ailleurs{padding:4px 12px 12px;border-top:1px solid var(--trait)}
+#panneau .tr-ailleurs h3{border-top:0;margin-top:4px}
+#panneau .tr-ailleurs button{display:block;width:100%;margin:3px 0;padding:6px 9px;text-align:left;white-space:normal}
+#panneau .tr-ailleurs b{display:block;font-weight:600;font-size:12px}
+#panneau .tr-ailleurs small{display:block;color:var(--doux);font-size:10.5px;line-height:1.35}
+#panneau .tr-rien{margin:8px 0}
+#panneau .tr-listes{display:flex;flex-wrap:wrap;gap:4px;margin:-1px 0 7px;justify-content:flex-end}
+#panneau .tr-listes button{width:auto;padding:3px 9px;font-size:11px;border-radius:20px}
+#panneau .tr-listes button::before{content:"→ ";color:var(--lav)}
