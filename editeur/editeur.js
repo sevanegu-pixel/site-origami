@@ -1845,7 +1845,7 @@ function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.oncli
 function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
-  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
   if (v === "edit") setTimeout(accrocheAnciens, 300);
 }

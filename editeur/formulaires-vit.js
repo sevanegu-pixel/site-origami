@@ -420,6 +420,10 @@ function mepFormulaire(f, doc, etat) {
   conditions(); etats(); if (pas.length) va(ici, true);
   if (ailleurs && ailleurs.pret) { try { ailleurs.pret(f, outils()); } catch (e) {} }
   pret = true;
+  f.__mxMode = function () {           // l'éditeur passe de « Modifier » à « Naviguer », ou en revient : le formulaire repart de zéro, comme chez le visiteur ou tout entier
+    var c = edition() ? "" : ferme(); envoye = false; t0 = Date.now(); f.classList.remove("mepw-fait"); if (OK) OK.hidden = true; f.style.minHeight = ""; f.classList.toggle("mepw-clos", !!c); remet(); dit(c);
+    if (edition()) ordre.forEach(function (id) { var e = champ[id]; if (!e.hasAttribute("data-cache")) return; e.removeAttribute("data-cache"); e.hidden = false; tous(e, "input,select,textarea").forEach(function (x) { x.disabled = false; }); });
+  };
   f.__mxVoir = function (k) { if (pas.length) va(k, true); };      // le créateur montre l'étape du champ choisi
   f.__mxFete = function () { confettis(1); };
   f.__mxCal = function (id) { var l = ordre.filter(function (x) { return champ[x].__dt; }); l.forEach(function (x) { champ[x].__dt.voir(false); }); l = id == null ? [] : l.filter(function (x) { return champ[x].offsetParent; }); return (l.indexOf(id) >= 0 ? [id] : []).concat(l).some(function (x) { return champ[x].__dt.voir(true); }); };      // le créateur montre un calendrier ouvert, celui de ce champ d'abord ; null : aucun
