@@ -177,3 +177,11 @@ Object.assign(FAITS_ELEMENTS, {
 });
 /* Une date de l'agenda du site, recopiée dans un agenda qui a les siennes. */
 const agendaCopie = x => { const o = {}; ["t", "st", "cat", "cie", "d", "h", "d2", "h2", "lieu", "ville", "pays", "adr", "img", "alt", "txt", "age", "prix", "href", "resa", "etat"].forEach(k => { if (x[k]) o[k] = copie(x[k]); }); if (x.duree) o.duree = typeof x.duree === "number" ? (x.duree < 60 ? x.duree + " min" : Math.floor(x.duree / 60) + "h" + (x.duree % 60 ? String(x.duree % 60).padStart(2, "0") : "")) : x.duree; o.id = nouvelId(); return o; };
+/* Dans le catalogue : l'agenda tout simple, dans la section qu'on a choisie ou la boîte, sinon dans une section à lui (les sections du site ne s'allongent pas) ; puis ses modèles (modeles-agendas.js). */
+NOUVEAUX.agenda = () => {
+  const B = boitePour("agenda"), h = B || fenBoite() ? null : section(300), ici = B || fenBoite() || (h && h.tagName === "MEP-S");
+  if (!ici) return poseModele("agenda-lignes");
+  const f = MODELES["agenda-lignes"].fait(), o = f.objets.find(x => x[0] === "agenda"); ajoute("agenda", o[1], Math.min(1000, Math.round((B ? trouve(B) : fenBoite() || h).clientWidth * .86)), 420, { c: o[4] });
+};
+CATALOGUE_ELEMENTS.unshift(["Agenda", [["agenda", "Agenda", "dates événements programme calendrier spectacles réserver"]]]);
+MINIS_ELEMENTS.agenda = '<b class="pg">▤</b>';
