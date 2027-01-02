@@ -48,7 +48,7 @@ struct Souci: LocalizedError {
 struct FicheSite: Codable {
     var atelier = 1
     var id: String
-    var nom: String
+    var nom: String         // le nom du dossier à la création ; l'appli montre celui du dossier (Site.nom), qui peut avoir changé depuis
     var depot: String       // le dépôt GitHub où il est rangé en ligne ; vide pour un site qui ne vit que sur ce Mac
     var cree: String
 }
@@ -58,7 +58,10 @@ let MEDIAS = ["photos", "videos", "fichiers"]
 
 final class Site {
     let dossier: URL
-    private(set) var fiche: FicheSite
+    let fiche: FicheSite
+    /// Un site s'appelle comme son dossier, dans l'appli comme dans le Finder (où « / » s'écrit « : » sur le disque) : deux sites rangés ensemble ne
+    /// portent donc jamais le même nom, et renommer le dossier renomme le site.
+    var nom: String { dossier.lastPathComponent.replacingOccurrences(of: ":", with: "/") }
     var cache: URL { dossier.appendingPathComponent(".atelier", isDirectory: true) }
     var pages: URL { cache.appendingPathComponent("pages", isDirectory: true) }
     var lie: Bool { !fiche.depot.isEmpty }
@@ -77,8 +80,8 @@ final class Site {
         return Site(dossier.standardizedFileURL, f)
     }
 
-    static func cree(_ dossier: URL, nom: String, id: String? = nil, depot: String = "") throws -> Site {
-        let f = FicheSite(id: id ?? UUID().uuidString.lowercased(), nom: nom, depot: depot, cree: ISO8601DateFormatter().string(from: Date()))
+    static func cree(_ dossier: URL, id: String? = nil, depot: String = "") throws -> Site {
+        let f = FicheSite(id: id ?? UUID().uuidString.lowercased(), nom: dossier.lastPathComponent, depot: depot, cree: ISO8601DateFormatter().string(from: Date()))
         let s = Site(dossier.standardizedFileURL, f)
         for d in MEDIAS + ["travail", ".atelier/pages"] { try Lieux.cree(dossier.appendingPathComponent(d, isDirectory: true)) }
         try s.ecrisFiche()
@@ -88,12 +91,9 @@ final class Site {
     private func ecrisFiche() throws {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let propre = Lieux.place(fiche.nom, dans: dossier).deletingPathExtension().lastPathComponent
-        let cible = Site.document(dossier) ?? dossier.appendingPathComponent("\(propre).atelier")
+        let cible = Site.document(dossier) ?? dossier.appendingPathComponent("\(dossier.lastPathComponent).atelier")
         try e.encode(fiche).write(to: cible, options: .atomic)
     }
-
-    func renomme(_ nom: String) throws { fiche.nom = nom; try ecrisFiche() }
 
     /// Un site neuf : la page vierge livrée avec le logiciel (editeur/neuf/), et rien d'autre ; ou, avec un modèle
     /// (editeur/modeles/sites/<modele>/), ses pages, sa mise en page et ses images.
@@ -104,7 +104,7 @@ final class Site {
         let dossier = Lieux.place(nom, dans: parent)
         try Lieux.cree(dossier)
         do {
-            let s = try cree(dossier, nom: nom)
+            let s = try cree(dossier)
             try FileManager.default.removeItem(at: s.pages)
             try FileManager.default.copyItem(at: vierge.appendingPathComponent("pages", isDirectory: true), to: s.pages)
             for f in ["site.json", "medias.json"] { try FileManager.default.copyItem(at: vierge.appendingPathComponent(f), to: s.cache.appendingPathComponent(f)) }
@@ -137,7 +137,7 @@ final class Site {
         do {
             if let d = Site.document(cible) { try FileManager.default.removeItem(at: d) }
             for f in ["etat", "copie.json"] { try? FileManager.default.removeItem(at: cible.appendingPathComponent(".atelier").appendingPathComponent(f)) }
-            return try Site.cree(cible, nom: nom)
+            return try Site.cree(cible)
         } catch { try? FileManager.default.removeItem(at: cible); throw error }
     }
 }
@@ -145,11 +145,11 @@ final class Site {
 /// Les sites ouverts récemment, et celui à rouvrir au lancement.
 enum Recents {
     static let cle = "sites"
-    static var chemins: [String] { UserDefaults.standard.stringArray(forKey: cle) ?? [] }
+    private static var deLEssai: [String]? = Lieux.env["ATELIER_SITES"] == nil ? nil : []      // un essai a sa liste à lui : celle de tous les jours n'est ni lue ni changée
+    static var chemins: [String] { deLEssai ?? UserDefaults.standard.stringArray(forKey: cle) ?? [] }
     static var liste: [Site] { chemins.compactMap { Site.lis(URL(fileURLWithPath: $0, isDirectory: true)) } }
     static func note(_ s: Site) {
-        var l = chemins.filter { $0 != s.dossier.path }
-        l.insert(s.dossier.path, at: 0)
-        if Lieux.env["ATELIER_SITES"] == nil { UserDefaults.standard.set(Array(l.prefix(12)), forKey: cle) }
+        let l = Array(([s.dossier.path] + chemins.filter { $0 != s.dossier.path }).prefix(12))
+        if deLEssai == nil { UserDefaults.standard.set(l, forKey: cle) } else { deLEssai = l }
     }
 }
