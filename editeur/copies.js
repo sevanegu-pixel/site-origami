@@ -274,7 +274,7 @@ function refusCopie(e) {              // pourquoi cet élément ne se copie pas 
 function normaliseDates() {           // à l'ouverture d'une page : un réglage noté quand une date se repérait encore par son rang prend son nouveau repère (nommeDates)
   const c = {}, note = s => { if (!s || /data-mep-j/.test(s) || c[s]) return; const e = trouve(s); if (e && e.closest("[data-mep-j]")) c[s] = selecteur(e); };
   Object.keys(P.el).forEach(s => { note(s); chaqueGeo(P.el[s], g => note(g.ancre)); }); P.aj.forEach(a => note(a.dans)); Object.keys(P.ord).forEach(note);
-  if (Object.keys(c).length && renommeCles(P, c)) dernier = JSON.stringify(P);      // sans pas de plus dans « Annuler »
+  if (Object.keys(c).length && renommeCles(P, c)) Fil.redit();      // sans pas de plus dans « Annuler »
 }
 const copieAutour = e => { const n = e && e.closest("[data-mep-c]"), x = n && P.cop.find(y => y.id === n.getAttribute("data-mep-c")); return x && !x.partout ? x : null; };      // la copie où est e, si elle n'existe que sur cette page
 const entreeDe = e => /^(LI|TR|TD|DT|DD|OPTION)$/.test(e.tagName) || !!e.parentElement && [...e.parentElement.children].some(x => x !== e && pareilles(x, e));      // elle a des pareilles à côté d'elle, dans la même zone

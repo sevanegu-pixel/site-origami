@@ -10,7 +10,7 @@
    écart de clarté, de force et de teinte (en OKLCH) ; une nuance se règle aussi seule. */
 "use strict";
 const Teintes = (() => {
-  let R = null, vu = "", essai = false, cherche = "", rendez = 0; const passe = [], dep = new Set();      // passe : ce qu'on peut annuler dans la fenêtre ; dep : les familles dépliées
+  let R = null, vu = "", essai = false, cherche = "", rendez = 0; const dep = new Set();      // dep : les familles dépliées
   const VIDE = { couleurs: [], polices: [], dessins: [] };
   const releve = () => (typeof version === "string" && site ? versionOuverte().teintes : null) || VIDE, la = () => releve().couleurs.length > 0;
   const gab = () => (themeSite() || {}).gab || {}, sienne = h => (gab().c || {})[h] || "#" + h;      // sienne : la couleur d'aujourd'hui d'une couleur d'origine
@@ -74,18 +74,14 @@ const Teintes = (() => {
   const sansGab = t => JSON.stringify(Object.assign({}, t, { gab: undefined, css: undefined }));
   function change(fn, suite) {        // suite : le geste continue (la palette est ouverte), une seule étape pour « Annuler »
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour changer une couleur."); return false; }
-    const neuf = !themeSite(); if (!essai) noteGeste(JSON.stringify(gab()));
     essai = !!suite;
-    if (neuf) nee = { v: version, t: sansGab(fixeTheme()) };
+    Fil.tient("teintes", () => {
+    if (!themeSite()) nee = { v: version, t: sansGab(fixeTheme()) };
     changeTheme(t => { const G = t.gab = t.gab || {}; G.c = G.c || {}; G.s = G.s || []; G.p = G.p || {}; fn(G); allege(t); });
     if (!themeSite().gab && nee && nee.v === version && nee.t === sansGab(themeSite())) { const k = clePartout(); delete store.pages[k].page.theme; nettoie(k); marque(k); poseTheme(); }      // revenu à l'origine : le site n'a plus de thème, comme avant
+    }, !suite, { tei: 1 });           // tei : une étape du fil que le bouton ↶ de la fenêtre sait retrouver (annule)
     return true;
   }
-  function noteGeste(g) {             // un geste ici se défait aussi par ⌘Z dans la page, à son tour parmi les autres (pileJ, reculeJalons dans regles.js)
-    passe.push({ v: version, g }); if (passe.length > 60) passe.shift();
-    pileJ.push({ n: pile.length, tei: g }); if (pileJ.length > 80) pileJ.shift(); avenirJ = []; avenir = [];
-  }
-  function met(g) { essai = true; change(G => { const x = JSON.parse(g); G.c = x.c || {}; G.s = x.s || []; G.p = x.p || {}; }); essai = false; peintT(); }
   function allege(t) {
     const G = t.gab; Object.keys(G.c).forEach(h => { if (G.c[h] === "#" + h) delete G.c[h]; });
     G.s = [...new Set(G.s)].filter(h => G.c[h]); ["c", "s", "p"].forEach(k => { if (!Object.keys(G[k]).length) delete G[k]; }); if (!Object.keys(G).length) delete t.gab;
@@ -99,11 +95,8 @@ const Teintes = (() => {
   }
   const PREMIERE = l => String(l || "").split(",")[0].replace(/["']/g, "").trim(), GENERIQUE = l => { const m = /(serif|sans-serif|monospace|cursive|fantasy|system-ui)\s*$/.exec(l || ""); return m ? m[1] : "sans-serif"; };
   const metPolice = (n, liste, f) => change(G => { const p = PREMIERE(f); if (p && p !== PREMIERE(liste)) G.p[n] = /,/.test(f) ? f : `"${p}",${GENERIQUE(liste)}`; else delete G.p[n]; });
-  function annule() {                 // le bouton de la fenêtre : le dernier changement fait ici, même si la page a changé depuis
-    const x = passe.pop(); if (!x) return; if (x.v !== version) { passe.length = 0; peintT(); return; }
-    const i = pileJ.map(y => y.tei != null).lastIndexOf(true); if (i >= 0) pileJ.splice(i, 1);
-    met(x.g); peint();
-  }
+  const dernierIci = () => Fil.derniereDe("tei", version);
+  function annule() { const x = dernierIci(); if (x) { Fil.ote(x); peintT(); } }      // le bouton de la fenêtre : le dernier changement fait ici, même si autre chose a été fait depuis
 
   /* ---------- où chacune se voit, sur la page ouverte ---------- */
   let places = null;                  // { d : la page, m : { "9781ff" ou "p-lora" : [les sélecteurs de ce qui la porte] } }
@@ -152,7 +145,7 @@ const Teintes = (() => {
       ${plus("c", `Sur d'autres pages (${loin.length})`, loin.map(ligne).join(""))}
       <h4>Polices de cette page</h4>${pIci.map(lignePolice).join("") || '<p class="petit">Aucune.</p>'}
       ${plus("p", `Sur d'autres pages (${pLoin.length})`, pLoin.map(lignePolice).join(""))}
-      <div class="outils tei-pied"><button data-annule${passe.some(x => x.v === version) ? "" : " disabled"}>↶ Annuler</button><button data-tout${G.c || G.p ? "" : " disabled"} title="Toutes les couleurs et toutes les polices d'origine du site">Tout remettre d'origine</button></div>`;
+      <div class="outils tei-pied"><button data-annule${dernierIci() ? "" : " disabled"} title="Le dernier changement fait ici, même si tu as fait autre chose depuis">↶ Annuler</button><button data-tout${G.c || G.p ? "" : " disabled"} title="Toutes les couleurs et toutes les polices d'origine du site">Tout remettre d'origine</button></div>`;
     R.scrollTop = haut;
     if (cherche) { const x = R.querySelector(".tei.ici"); if (x) x.scrollIntoView({ block: "center" }); cherche = ""; }
   }
@@ -179,7 +172,6 @@ const Teintes = (() => {
     r.addEventListener("toggle", ev => { const k = ev.target.dataset && ev.target.dataset.plus; if (k) { if (ev.target.open) dep.add(k); else dep.delete(k); } }, true);
     r.addEventListener("pointerover", ev => { const x = ev.target.closest && rang(ev.target); if (x && x.dataset.p) montre(["p-" + x.dataset.p]); else if (x) { const f = famille(x), n = ev.target.closest("[data-n]") || (ev.target.querySelector && ev.target.matches("label") && ev.target.querySelector("[data-n]")); montre(n ? [n.dataset.n] : f ? f.l.map(y => y.h) : null); } else montre(null); });
     r.addEventListener("pointerleave", () => montre(null));
-    r.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.shiftKey && !ev.target.matches("input[type=text]")) { ev.preventDefault(); ev.stopPropagation(); annule(); } });
   }
   function changePolice(n) {
     const x = releve().polices.find(p => p[0] === n); if (!x) return;
@@ -188,9 +180,6 @@ const Teintes = (() => {
   return {
     vars, la, okl, familles, glisse, sienne, metFamille, metNuance,
     polices: () => gab().p || {},
-    remet(g, arriere) {               // ⌘Z ou ⌘⇧Z dans la page : remet les couleurs dans l'état g, et rend celui qu'on quitte
-      const a = JSON.stringify(gab()); if (arriere) passe.pop(); else passe.push({ v: version, g: a }); met(g); return a;
-    },
     async ouvre(h) {                  // h : une couleur d'origine à montrer
       finTexte(); if (doc) range();
       const r = await window.ATELIER_FENETRE("teintes", "Couleurs du site", 372, 660); if (!r) return;
