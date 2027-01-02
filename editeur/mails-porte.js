@@ -48,7 +48,17 @@ const MailsPorte = (() => {
     if (!x.ok) throw souci(x.erreur || "gmail", x.dit); return x.r;
   }
   const LONGS = /^(envoie|envoieTous|programme|programmeTous|programmeRetireTous|reponses|brouillon|programmeMaintenant)$/;
-  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = await parle(c, f, args, LONGS.test(f) ? 300000 : 90000); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
+  /* le nom de qui écrit par un formulaire du site : voir nomSite (mails-mime.js) */
+  const nu_ = h => String(h || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), faux = new Map();      // faux : « fil » → ce qui n'était pas un nom, pour les conversations où une réponse cache ensuite le message
+  const bout = o => (/ : ([^:@\d]{2,80})$/.exec(o || "") || ["", ""])[1].trim();
+  function nomme(f, r, args) {
+    if (!r) return r; if (f === "lot") { r.forEach((x, i) => { if (x.ok) nomme(args[0][i][0], x.r, args[0][i][1]); }); return r; }
+    if (f === "liste") (r.fils || []).forEach(t => { const n = t.site && bout(t.objet), i = n ? t.qui.indexOf(n) : -1; if (i < 0) return; const vrai = t.nb > 1 ? (faux.get(t.id) === n ? t.email : n) : MailsMime.nomSite(n, t.email, t.extrait); if (vrai !== n) { t.qui[i] = vrai; faux.set(t.id, n); } });
+    else if (f === "ouvre") (r.mails || []).forEach(m => { if (!m.site) return; const n = m.nom; m.nom = MailsMime.nomSite(n, m.repondre || m.email, m.texte || nu_(m.html), true); if (m.nom !== n) faux.set(r.id, n); else faux.delete(r.id); });
+    else if (f === "neuf") (r.arrives || []).forEach(m => { if (m.de && m.de === bout(m.objet)) m.de = MailsMime.nomSite(m.de, m.email, m.extrait); });
+    return r;
+  }
+  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = nomme(f, await parle(c, f, args, LONGS.test(f) ? 300000 : 90000), args); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
   const lot = async (b, l) => (await appel(b, "lot", l)).map(x => x.ok ? x.r : souci(x.erreur, x.dit));
   const etats = {}, etat = (id, x) => { if ((etats[id] || "") !== x) { etats[id] = x; annonce(id, "etat"); } };
 
