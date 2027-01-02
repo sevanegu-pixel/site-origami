@@ -3018,6 +3018,46 @@ if (Teintes.la()) {
   const j500 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j500(JSON.stringify(P)) === j500(P500), "tout s'annule : la page est comme avant");
 }
 
+// 501. Dessiner un module (mod-parties.js, mod-styles*.js, mod-*.js) : une partie choisie, une seule entrée, le survol, une partie cliquée à la souris ; un style tout fait pour
+// chaque module sans toucher à ce qu'il dit ; un tableau trié, une galerie qui se déplie, un texte qui défile en « Naviguer » ; tout s'annule.
+{
+  choisit(null); range(); const P501 = JSON.stringify(P), n501 = pile.length, err501 = erreursJs.length, dort501 = n => new Promise(f => setTimeout(f, n)), garde501 = choisirPhoto, PH501 = (site.photos || []).filter(p => /-900\./.test(p)).slice(0, 7).map(p => "../photos/" + p);
+  const st501 = (q, k) => [...doc.querySelectorAll(q)].map(e => win.getComputedStyle(e)[k]), part501 = (M, k, i) => Parties.entre(Parties.cle(M, Parties.listeDe(ajoutDe(M)).find(p => p.k === k), i)), pose501 = () => { rendu(); valide(); peint(); };
+  choisirPhoto = (f, pl) => pl ? f(PH501, PH501.map(() => ({ f: {} }))) : f(PH501[0], { f: {} });
+  const annule501 = n => { while (pile.length > n) recule(pile, avenir); choisit(null); };
+  try {
+    NOUVEAUX.section(); NOUVEAUX.onglets(); pose501(); const M = sel, B = M + ">.mepw>.mepw-ong-t>button"; amene(trouve(M), "center"); await dort501(200);
+    document.querySelector('#panneau [data-rub="dessin"]').click(); await dort501(600); const puce = [...document.querySelectorAll("#panneau .parties button")].find(b => /Tous les onglets/.test(b.textContent)); verifie(!!puce && document.querySelectorAll("#panneau .mst-v").length >= 12, "le volet « Dessin » montre les parties et les styles d'un module (" + document.querySelectorAll("#panneau .mst-v").length + " styles)");
+    puce.click(); await dort501(150); ecrire("c.bg", "#112233"); ecrire("c.rayon", 18); pose501(); part501(M, "un", 2); ecrire("c.bg", "#00aa00"); pose501();
+    verifie(st501(B, "backgroundColor").join() === "rgb(17, 34, 51),rgb(17, 34, 51),rgb(0, 170, 0)" && st501(B, "borderTopLeftRadius").every(x => x === "18px"), "tous les onglets, puis un seul, prennent leur couleur (" + st501(B, "backgroundColor").join(" ") + ")");
+    verifie(!!ajoutDe(M).data.parts.tous && !!ajoutDe(M).data.items[2].parts && !Object.keys(P.el).some(k => k.startsWith(":is(")), "le dessin se range dans le module");
+    { const r = doc.querySelectorAll(B)[1].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; for (const t of ["mousedown", "mouseup", "click"]) { const e = doc.elementFromPoint(x, y); e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, detail: 1 })); } await dort501(200); verifie(/^Onglet « /.test(Parties.nom(sel)) && doc.querySelectorAll(B)[1].classList.contains("on"), "pendant qu'on dessine, un clic sur un autre onglet le prend (" + Parties.nom(sel) + ")"); }
+    { // le clavier remonte, l'annulation rend l'onglet à ses voisins
+      const n = pile.length; part501(M, "un", 0); ecrire("g.rot", -6); pose501(); recule(pile, avenir); verifie(pile.length === n && !/-6/.test(JSON.stringify(ajoutDe(M).data.items[0].parts || 0)), "« Annuler » retire le réglage d'une partie"); }
+    annule501(n501);
+    const faits = [];
+    for (const [type, T] of [["onglets"], ["accordeon"], ["blocs"], ["galerie"], ["tableau"], ["rebours"], ["son"], ["plan"], ["defilant"], ["reseaux"], ["partage"]]) {
+      if (!(window.STYLES_MODULES || STYLES_MODULES)[type]) { faits.push(type + " sans style"); continue; }
+      const n = pile.length; choisit(null); NOUVEAUX.section(); const e0 = P.aj.length; NOUVEAUX[type](); if (type === "son") Object.assign(ajoutDe(sel).data, { src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", titre: "Un air" }); pose501(); const K = ajoutDe(sel) && sel; if (!K || ajoutDe(K).type !== type) { faits.push(type + " pas posé"); annule501(n); continue; }
+      const dit = () => { const d = ajoutDe(K).data; return JSON.stringify(type === "tableau" ? TableauPlus.grille(d).map(l => l.map(x => x.texte)) : type === "son" ? [Array.isArray(d.items) ? d.items.length : 1, (d.items || [{ src: d.src }])[0].src, (d.items || [{ t: d.titre }])[0].t] : Array.isArray(d.items) ? d.items.map(x => typeof x === "string" ? x : [x.t, x.texte, x.src, x.titre, x.url, x.u]) : [d.texte, d.adresse, d.date, d.src]); }, avant = dit(), L = STYLES_MODULES[type];
+      const allures = new Set(); for (const s of [L[1], L[Math.floor(L.length / 2)], L[L.length - 1]]) { choisit(trouve(K)); Styles.applique(s.id); await dort501(60); if (dit() !== avant) faits.push(type + " « " + s.id + " » change le contenu"); const e = trouve(K); if (!e || e.offsetHeight < 8 || e.offsetWidth < 8) faits.push(type + " « " + s.id + " » vide"); allures.add(JSON.stringify(ajoutDe(K).data.parts || {}) + e.firstElementChild.cloneNode(false).outerHTML); }
+      if (allures.size < 3) faits.push(type + " : styles pareils"); annule501(n); }
+    verifie(!faits.length, "trois styles sur chacun des onze modules : le contenu reste, l'allure change" + (faits.length ? " : " + faits.join(" ; ") : ""));
+    { // en « Naviguer » : tri d'un tableau, galerie qui se déplie, texte qui défile sur deux lignes
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.tableau(); const T = sel; Object.assign(ajoutDe(T).data, { lignes: "Ville | Places\nGenève | 40\nAnnecy | 9\nLyon | 120", tete: true, tri: true }); TableauPlus.cases(ajoutDe(T)); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.galerie(); const G = sel; Object.assign(ajoutDe(G).data, { max: 3 }); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.defilant(); const D = sel; Object.assign(ajoutDe(D).data, { lg: 2 }); pose501(); choisit(null);
+      document.querySelector('[data-v="nav"]').click(); await dort501(400);
+      amene(trouve(T), "center"); const col = () => [...trouve(T).querySelectorAll("tbody tr")].map(l => l.cells[1].textContent.trim()), c0 = col(), t = trouve(T).querySelectorAll("thead th")[1]; t.click(); await dort501(150); const c1 = col(); t.click(); await dort501(150); const c2 = col();
+      verifie(c0.join() === "40,9,120" && c1.join() === "9,40,120" && c2.join() === "120,40,9", "un clic sur l'en-tête trie le tableau, un autre le retourne (" + [c0, c1, c2].map(x => x.join(" ")).join(" ; ") + ")");
+      amene(trouve(G), "center"); await dort501(300); const im = () => [...trouve(G).querySelectorAll("img")].filter(i => i.getClientRects().length).length, i0 = im(), plus = trouve(G).querySelector(".mepw-plus button"); for (let i = 0; i < 4 && plus && plus.getClientRects().length; i++) { plus.click(); await dort501(300); } verifie(i0 === 3 && im() === PH501.length, "« Voir plus » montre le reste de la galerie (" + i0 + " puis " + im() + ")");
+      amene(trouve(D), "center"); await dort501(500); const ou = () => [...trouve(D).querySelectorAll("*")].map(e => e.getBoundingClientRect().left).join(), d0 = ou(); await dort501(400); verifie(ou() !== d0, "le texte défile sur ses deux lignes");
+      document.querySelector('[data-v="edit"]').click(); await dort501(300); verifie(col().join() === c0.join(), "de retour en « Modifier », le tableau a ses lignes dans leur ordre (" + col().join(" ") + ")"); }
+    verifie(erreursJs.length === err501, "aucune erreur pendant qu'on dessine les modules" + (erreursJs[err501] ? " : " + erreursJs[err501] : ""));
+  } finally {
+    choisirPhoto = garde501; if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); annule501(n501); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  const j501 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j501(JSON.stringify(P)) === j501(P501), "les modules dessinés s'annulent jusqu'au bout");
+}
+
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

@@ -127,19 +127,24 @@ function mepVit(doc) {
     return s;
   }
   function tableau(r) {
-    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0]; if (!corps || edition()) return;
+    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0]; if (!corps) return;
+    if (edition()) { r.__mwMode = function () { if (!edition()) tableau(r); }; return; }      // dans l'appli, il se trie et se cherche en « Naviguer » (passeMode, editeur.js)
     var L = [].slice.call(corps.rows), q = miens(r, ".mepw-tab-q")[0], plus = miens(r, ".mepw-plus>button")[0], pas = parseInt(r.getAttribute("data-max"), 10) || 0, montres = pas;
     var rang = function () { return [].slice.call(corps.rows); }, suit = function () {      // combien on en montre : en cherchant, tout ce qui convient
-      var mots = q ? nu(q.value).split(" ").filter(Boolean) : [], n = 0;
+      var mots = q ? nu(q.value).split(" ").filter(Boolean) : [], n = 0; if (edition()) return;
       rang().forEach(function (l) { var s = nu(l.textContent), ok = mots.every(function (m) { return s.indexOf(m) >= 0; }); l.classList.toggle("mepw-hors", !ok); if (pas) l.classList.toggle("mepw-sup", ok && !mots.length && n >= montres); if (ok) n++; });
       if (pas) r.classList.toggle("mepw-tout", !!mots.length || montres >= L.length); hauteurs();
     };
     if (q) q.addEventListener("input", suit);
-    if (plus) plus.addEventListener("click", function () { montres += pas; suit(); });
+    if (plus) plus.addEventListener("click", function () { if (edition()) return; montres += pas; suit(); });
+    r.__mwMode = function () {      // de retour en « Modifier » : ses lignes dans leur ordre, toutes là
+      if (!edition()) return; if (q) q.value = ""; montres = pas; r.classList.remove("mepw-tout"); if (t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (x) { x.removeAttribute("aria-sort"); });
+      L.forEach(function (l, i) { if (l.parentNode === corps) corps.appendChild(l); l.classList.remove("mepw-hors"); if (pas) l.classList.toggle("mepw-sup", i >= pas); });
+    };
     if (q || plus) { var h0 = 0, large = 0, pose = function () { if (large !== r.offsetWidth && !(q && q.value) && montres === pas) { large = r.offsetWidth; h0 = r.parentNode.offsetHeight; } }; pose(); r.__mwNu = function () { pose(); return !(q && q.value) && montres === pas || !h0 ? null : h0; }; }
     if (r.hasAttribute("data-tri") && t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (th, c) {
       var va = function () {
-        var sens = th.getAttribute("aria-sort") === "ascending" ? -1 : 1; [].forEach.call(th.parentNode.cells, function (x) { x.removeAttribute("aria-sort"); }); th.setAttribute("aria-sort", sens > 0 ? "ascending" : "descending");
+        if (edition()) return; var sens = th.getAttribute("aria-sort") === "ascending" ? -1 : 1; [].forEach.call(th.parentNode.cells, function (x) { x.removeAttribute("aria-sort"); }); th.setAttribute("aria-sort", sens > 0 ? "ascending" : "descending");
         rang().map(function (l, i) { return [valeur(l.cells[c] ? l.cells[c].textContent : ""), i, l]; }).sort(function (a, b) {
           var x = a[0], y = b[0], vx = x === "", vy = y === "", k; if (vx || vy) return vx && vy ? a[1] - b[1] : vx ? 1 : -1;      // les cases vides à la fin
           k = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? -1 : typeof y === "number" ? 1 : x < y ? -1 : x > y ? 1 : 0; return k * sens || a[1] - b[1];
@@ -847,11 +852,12 @@ function mepVit(doc) {
     var l = [].filter.call(r.children, function (p) { return p.classList.contains("mepw-def-p") && p.firstElementChild; }); if (!l.length) return; l.forEach(function (p, k) { rangee(r, p, k); });
     if (r.hasAttribute("data-dp")) tous(r, "img").forEach(function (i) { if (!i.complete) i.addEventListener("load", function () { if (r.__mwCale) r.__mwCale(); }); });      // un logo arrivé tard change la largeur
     r.__mwCale = function () { l.forEach(function (p) { if (p.__regle) p.__regle(); }); };      // posé dans un onglet fermé, il n'avait pas de largeur
-    var mv = r.getAttribute("data-mv"); if (!mv || edition()) return; var V = function () { return l.map(function (p) { return p.getAnimations ? p.getAnimations()[0] : null; }); }, y0 = win.scrollY, elan = 0, bat = 0;
+    var mv = r.getAttribute("data-mv"); if (!mv) return; var V = function () { return l.map(function (p) { return p.getAnimations ? p.getAnimations()[0] : null; }); }, y0 = win.scrollY, elan = 0, bat = 0;
     var suit = function () { V().forEach(function (a, k) { if (!a) return; a.pause(); var d = a.effect.getTiming().duration || 1e4; a.currentTime = d + (win.scrollY * 1000 / 110) % d; }); };      // un tour de page de 110 px vaut une seconde de marche
     var ralentit = function () { bat = 0; elan *= .93; if (elan < .05) elan = 0; V().forEach(function (a) { if (a) a.playbackRate = 1 + elan; }); if (elan && r.isConnected) bat = win.requestAnimationFrame(ralentit); };
-    win.addEventListener("scroll", function () { if (!r.isConnected) return; if (mv === "page") { suit(); return; } var y = win.scrollY; elan = Math.min(9, Math.max(elan, Math.abs(y - y0) * .12)); y0 = y; if (!bat) bat = win.requestAnimationFrame(ralentit); }, { passive: true });
-    if (mv === "page") { suit(); win.setTimeout(suit, 400); }
+    win.addEventListener("scroll", function () { if (!r.isConnected || edition()) return; if (mv === "page") { suit(); return; } var y = win.scrollY; elan = Math.min(9, Math.max(elan, Math.abs(y - y0) * .12)); y0 = y; if (!bat) bat = win.requestAnimationFrame(ralentit); }, { passive: true });
+    r.__mwMode = function () { if (!edition()) { if (mv === "page") suit(); return; } elan = 0; l.forEach(function (p) { p.style.animation = "none"; }); void r.offsetWidth; l.forEach(function (p) { p.style.animation = ""; }); };      // l'appli passe en « Naviguer », ou en revient
+    if (mv === "page" && !edition()) { suit(); win.setTimeout(function () { if (!edition()) suit(); }, 400); }
   }
   function rangee(r, p, rang) {           // une ligne du bandeau : assez de copies pour que rien ne manque, à la bonne vitesse
     var u = p.firstElementChild, haut = r.hasAttribute("data-vert"), dim = haut ? "offsetHeight" : "offsetWidth";
