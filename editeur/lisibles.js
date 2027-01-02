@@ -108,7 +108,7 @@ const Lisible = (() => {
   function place(f) {
     if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), B = banc(), e = B.e;
     try {
-      [[2, f.sorte === "fenetre" && f.w || 1280, "h", "hb"], [3, f.sorte === "fenetre" && f.wm || 390, "hm", "hbm"]].forEach(([n, W, kh, kb]) => {
+      [[2, f.sorte !== "section" && f.w || 1280, "h", "hb"], [3, f.sorte !== "section" && (f.wm || f.sorte === "objets" && f.w) || 390, "hm", "hbm"]].forEach(([n, W, kh, kb]) => {
         const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; };
         r.objets.forEach((o0, i) => {  // 1. les titres, et les chiffres qui montent (sur une seule ligne)
           const nb = o0[0] === "cp-compteur" && o0[1] || null, o = nb ? ["texte", { html: [nb.avant, String(nb.a).replace(/\B(?=(\d{3})+$)/g, "\u00a0"), nb.apres].join("") }, o0[2], o0[3], Object.assign({}, o0[4], { blanc: "nowrap" })] : o0;

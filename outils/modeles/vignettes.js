@@ -28,8 +28,8 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
     await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => /openstreetmap/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: PLAN }) : r.abort());
     await p.goto(`http://127.0.0.1:${port}/apercu/editeur/?version=vierge`);
     await p.waitForFunction(() => typeof doc !== 'undefined' && doc && doc.querySelector('#mep-css') && doc.readyState === 'complete' && typeof Polices !== 'undefined' && Polices.catalogue(), null, { timeout: 40000 });
-    await p.evaluate(() => {
-      site.photos = []; site.fabrique = Object.assign({}, site.fabrique, { mail: 'bonjour@exemple.ch' }); window.dit = () => {}; window.VIG = {};
+    await p.evaluate(TEL => {
+      site.photos = []; site.fabrique = Object.assign({}, site.fabrique, { mail: 'bonjour@exemple.ch' }); window.dit = () => {}; window.VIG = { tel: TEL };
       const st = document.createElement('style'); st.textContent = '#calque,#bulle,.dit,#dit,#mot,#regles,#guides,#ascenseur,#fen-barre{display:none!important}'; document.head.appendChild(st);
       zoomVoulu = 1; taille();
       const courts = ['Accueil', 'Spectacles', 'Agenda', 'Contact', 'Presse']; VIG.n = 3;
@@ -43,7 +43,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
       };
       const sc = doc.createElement('style'); sc.textContent = 'html.mep-edit mep-a[data-type="boite"]{outline:none!important}html.mep-edit mep-s,html.mep-edit #mep-page{outline:none!important}html.mep-edit mep-s:empty::before,html.mep-edit #mep-page:empty::before{display:none!important}'; doc.head.appendChild(sc);
       NOUVEAUX.section(); choisit(null);      // un objet seul se pose dans cette section, sans en créer une
-    });
+    }, TEL);
     await p.waitForTimeout(500); return p;
   };
   const HP = FAM === 'Pages entières' || args.some(a => /^page-/.test(a)) ? 2300 : 0, p0 = await ouvre(HP), deja = lit();
@@ -73,7 +73,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
         }
         const r = await p.evaluate(async id => {
           const k = MODELES[id] ? 'mod:' + id : id, M = MODELES[id], v = (M && M.vig) || {}, attend = ms => new Promise(f => setTimeout(f, ms));
-          apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); let veut = v.tel ? 'm' : 'd', f = null;
+          apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); let veut = v.tel || VIG.tel ? 'm' : 'd', f = null;
           VIG.n = 3; if (M && M.famille === 'Menus et repères') { f = M.fait(); if (f.vue === 'm') veut = 'm'; VIG.n = f.vue === 'm' || f.commun || (f.gd && f.gd.fixe) ? 5 : (f.data.burger === 'toujours' || f.data.pr) ? 4 : 3; }
           if (v.n) VIG.n = v.n; if (appareil !== veut) { appareil = veut; taille(); await attend(500); rendu(); }
           apercuDebut(k); clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
@@ -105,13 +105,13 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
             const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
           if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
           else if (e.getBoundingClientRect().bottom > H - 20) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await attend(150); }
-          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20), bas = Math.min(H, q.bottom + 20), marge = a.type === 'bouton' ? Math.max(20, ((bas - haut) * 1.3 - q.width) / 2) : 20; return ecran(q.left - marge, haut, q.width + 2 * marge, bas - haut);      // un bouton haut ou rond garde de l'air sur ses côtés
+          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20), bas = Math.min(H, q.bottom + 20), marge = a.type === 'bouton' ? Math.max(20, ((bas - haut) * 1.3 - q.width) / 2) : 20; return Object.assign(ecran(q.left - marge, haut, q.width + 2 * marge, bas - haut), { entier: a.type === 'boite' });      // un bouton haut ou rond garde de l'air sur ses côtés
         }, id);
         if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
         const png = `${TMP}/png/${cle}.png`;
         if (r.el) { const s = await p.evaluate(() => { const ids0 = JSON.parse(apercuEnCours.avant.P), secs = new Set(ids0.sec.map(x => x.id)); const e = trouve(cleSection(P.sec.find(x => !secs.has(x.id)))); e.setAttribute('data-vig', '1'); return 1; }); await fr().locator('[data-vig]').first().screenshot({ path: png, timeout: 9000, animations: 'disabled' }); }
         else await p.screenshot({ path: png, clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: r.w, height: r.h } });
-        faits[id] = png; vus[id] = r.vu || 1;      // une section plus haute que l'écran : le bas de sa photo serait vide
+        faits[id] = png; vus[id] = r.entier ? 9 : r.vu || 1;      // une section plus haute que l'écran : le bas de sa photo serait vide
         await p.evaluate(() => { doc.documentElement.classList.remove('mep-passe'); apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); });
       } catch (e) { soucis.push(id + ' : ' + e.message.slice(0, 200)); await p.evaluate(() => { try { apercuFin(); } catch (x) {} }).catch(() => {}); }
     }
@@ -130,6 +130,8 @@ for k,f,d,vu in json.load(sys.stdin):
         i.save(d,quality=70,method=6); out[k]=list(i.size); continue
     i=Image.open(f).convert('RGB'); w,h=i.size
     if vu<1: i=i.crop((0,0,w,int(h*vu))); w,h=i.size
+    if vu==9 and h>w*.9:      # une carte debout se montre entière, avec de l'air sur ses côtés
+        W=round(h/.9); n=Image.new('RGB',(W,h),i.getpixel((2,2))); n.paste(i,((W-w)//2,0)); i=n; w=W
     if h>w*.9: i=i.crop((0,0,w,round(w*.9))); w,h=i.size
     l=min(480,w); i=i.resize((l,max(1,round(h*l/w))),Image.LANCZOS); i.save(d,quality=76,method=6); out[k]=list(i.size)
 print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp'), vus[k]])), maxBuffer: 1e8 }).toString());

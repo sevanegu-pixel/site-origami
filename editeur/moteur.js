@@ -1251,7 +1251,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     return o;
   });
   const hotes = {}; aj.forEach(a => { if (!a.libre && (estSection(a.dans) || estAjout(a.dans))) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée, ou par une boîte
-  const declenche = new Set(); for (const s in el) if (el[s].svpar && el[s].svpar !== s) declenche.add(el[s].svpar);      // ceux dont le survol en fait apparaître d'autres
+  const declenche = new Set(); for (const s in el) { const it = el[s]; if (it.svpar && it.svpar !== s) declenche.add(it.svpar); if (it.svx && it.svx !== s && it.c && plein(it.c.svx)) declenche.add(it.svx); }      // ceux dont le survol en fait apparaître ou changer d'autres : une forme, une boîte sans fond y prennent la souris
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });

@@ -98,17 +98,17 @@ function poseDecrit(f, nom) {         // pose ce que rend fait() ; un seul pas p
   if (f.sorte === "geste") { f.fais(); rendu(); valide(); peint(); return; }
   console.warn("modèle d'une sorte inconnue", f);
 }
-function poseObjets(f, nom) {         // des objets ensemble, dans une boîte invisible posée au milieu de l'écran
-  fixeTheme();
+function poseObjets(brut, nom) {      // des objets ensemble, dans une boîte invisible posée au milieu de l'écran
+  fixeTheme(); const suit = brut.hb != null || brut.objets.some(o => [o[2], o[3]].some(p => p && (p.fb || typeof p.y === "string"))), f = suit ? Lisible.place(brut) : brut;      // des places qui se suivent, une boîte aussi haute que ce qu'elle tient (lisibles.js)
   const v = valide, p = peint; valide = () => {}; peint = () => {};      // la boîte et ce qu'elle tient : un seul pas
-  try { ajoute("boite", {}, f.w, f.h, { nom: f.nom || nom || "Boîte", c: f.c }); } finally { valide = v; peint = p; }
+  try { ajoute("boite", copie(f.data || {}), f.w, f.h, { nom: f.nom || nom || "Boîte", g: f.g, c: f.c }); } finally { valide = v; peint = p; }
   const B = sel, it = P.el[B]; if (!it) return;
-  if (f.wm || f.hm) {                 // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée
-    const wm = f.wm || it.m.w; Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm }); delete it.m.wl; if (f.hm) it.m.h = f.hm;
+  if (f.wm || f.hm || f.w <= 350) {   // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée ; assez étroite, elle y garde la sienne (ce qu'elle tient ne rétrécit pas)
+    const wm = f.wm || (f.w <= 350 ? f.w : it.m.w); Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm, h: f.hm || (wm === f.w ? f.h : it.m.h) }); delete it.m.wl;
   }
   const cles = {}, place = o => { const k = poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]); if (o[5]) cles[o[5]] = k; return k; };
-  f.objets.map(o => [place(o), o[6]]).forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
-  sel = B; sels = [B]; rendu(); valide(); peint();
+  const faits = f.objets.map(o => [place(o), o[6]]); faits.forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
+  sel = B; sels = [B]; rendu(); valide(); peint(); if (suit) Lisible.replace(brut, faits.map(x => x[0]), B);
 }
 
 /* ---------- l'aperçu au passage de la souris ---------- */
