@@ -116,7 +116,8 @@ function oteEntree(x) {
   dit(r === "copie" ? `${mot} supprimé${f ? "e" : ""}. ⌘Z ${f ? "la" : "le"} fait revenir.` : `${mot} retiré${f ? "e" : ""}, sur tous les écrans. « ↺ », en haut du volet, ${f ? "la" : "le"} remet.`, 7000);
 }
 function remontre(s) {                // un objet masqué se montre de nouveau ; une entrée retirée revient sur tous les écrans, avec sa colonne
-  const it = P.el[s]; if (!it) return; if (!(it.c && it.c.ote)) { delete geoDe(s, true).hide; return; }
+  const it = P.el[s]; if (!it) return; if (it.cache) { porteeMasque(it, false); return; }      // caché sur cette page seulement (« Aucun » en-tête, entetes.js) : il se montre de nouveau sur tous les écrans
+  if (!(it.c && it.c.ote)) { delete geoDe(s, true).hide; return; }
   delete it.c.ote; chaqueGeo(it, g => { delete g.hide; });
   const e = trouve(s), c = e && estPhoto(e) && colonneDe(e), l = c ? [c] : e ? mepEnfants(e).filter(estPhoto).slice(0, 1) : [];
   l.forEach(y => { const k = selecteur(y); if (P.el[k] && P.el[k].c && P.el[k].c.ote) { delete P.el[k].c.ote; chaqueGeo(P.el[k], g => { delete g.hide; }); } });
