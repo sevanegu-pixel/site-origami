@@ -47,7 +47,11 @@ EYE = '<svg class="eye" viewBox="0 0 64 64" aria-hidden="true"><path d="M4 32C12
 
 # ---------------------------------------------------------------- layout
 
-NAV = [("index", "Accueil"), ("spectacles", "Spectacles"), ("agenda", "Agenda"), ("quisommesnous", "Qui sommes nous"), ("collabs", "Collaborations"), ("contact", "Contact")]
+# False (Sévane, 2 janv. 2027) : ni page Agenda, ni lien vers elle, ni dates à venir sur le site ; seules les dates passées restent sur les pages des spectacles.
+# Les dates ne sont pas effacées (content.py, fenêtre « Agenda » d'Origami Atelier) : True les remet.
+AGENDA = False
+
+NAV = [("index", "Accueil"), ("spectacles", "Spectacles")] + ([("agenda", "Agenda")] if AGENDA else []) + [("quisommesnous", "Qui sommes nous"), ("collabs", "Collaborations"), ("contact", "Contact")]
 
 
 def href(slug):
@@ -59,7 +63,7 @@ NAV_MAIN = [("index", "Accueil"), ("spectacles", "Spectacles"), ("quisommesnous"
 
 def header(active):
     cur = ' aria-current="page"'
-    sub = "".join(f'<li><a href="{href(x["slug"])}">{E(x["title"])}</a></li>' for x in SHOWS) + '<li class="sep"><a href="agenda.html">Agenda des dates</a></li>'
+    sub = "".join(f'<li><a href="{href(x["slug"])}">{E(x["title"])}</a></li>' for x in SHOWS) + ('<li class="sep"><a href="agenda.html">Agenda des dates</a></li>' if AGENDA else "")
     items = ""
     for k, v in NAV_MAIN:
         a = cur if (k == active or (k == "spectacles" and active in ("spectacles", "agenda"))) else ""
@@ -103,7 +107,18 @@ def head(title, desc, path, og=None):
 <meta property="og:image" content="{photo(og, 1600, absolute=True)}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="style.css">{LARGEUR_JS}</head><body>"""
+<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="style.css">{LARGEUR_JS}{ld_compagnie() if path == "" else ""}</head><body>"""
+
+
+def ld_compagnie():
+    """Pour Google, sur l'accueil : qui est la compagnie (nom, adresse, contact, réseaux)."""
+    import json
+    a = SITE["address"]
+    d = {"@context": "https://schema.org", "@type": "PerformingGroup", "name": SITE["name"], "alternateName": "Cie Origami", "url": SITE["url"] + "/",
+         "description": SITE["description"], "logo": SITE["url"] + "/logo.svg", "image": photo(SITE["og_image"], 1600, absolute=True), "foundingDate": "2018",
+         "email": SITE["email"], "telephone": SITE["phone"], "sameAs": [SITE["facebook"], SITE["instagram"]],
+         "address": {"@type": "PostalAddress", "streetAddress": a[2], "postalCode": a[3].split()[0], "addressLocality": a[3].split(" ", 1)[1], "addressRegion": "Genève", "addressCountry": "CH"}}
+    return '<script type="application/ld+json">' + json.dumps(d, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 # ---------------------------------------------------------------- blocs
@@ -117,8 +132,13 @@ def gallery(ids, title, limit=None):
     return "".join(f'<button class="g-item" type="button" data-full="{img(g, 1800)}">{pic(g, title + " – photo " + str(i+1), 700)}</button>' for i, g in enumerate(ids))
 
 
+def montrees(s):
+    """Les dates d'un spectacle que le site montre : toutes, ou seulement les passées quand AGENDA est False."""
+    return s["dates"] if AGENDA else [d for d in s["dates"] if d[0] < TODAY]
+
+
 def all_dates():
-    rows = [(iso, label, place, s) for s in SHOWS for iso, label, place in s["dates"]]
+    rows = [(iso, label, place, s) for s in SHOWS for iso, label, place in montrees(s)]
     rows.sort(key=lambda r: r[0], reverse=True)
     return rows
 
@@ -340,8 +360,9 @@ def page_seum(s):
     etapes = "".join(f'<li class="date"><span class="d-when">{E(t)}</span><p class="d-place">{E(x)}</p></li>' for t, x in d["etapes"])
     duo = "".join(f"<p>{E(p)}</p>" for p in d["duo"])
     gal_ids = [ph[0], ph[4], ph[5], ph[7], ph[8], ph[9], ph[10]] + s["gallery"]
-    up = [x for x in s["dates"] if x[0] >= TODAY][::-1]
+    up = [x for x in montrees(s) if x[0] >= TODAY][::-1]
     dates = f'<ul class="dates">{"".join(date_row(*x) for x in up)}</ul>' if up else '<p class="muted">Pas de nouvelle date annoncée pour le moment.</p>'
+    dates = f'<section class="bg-grey band dates-sec"><div class="wrap narrow"><h2>Dates</h2>{dates}</div></section>' if AGENDA else ""
     return f"""<main class="seum">
 <section class="sm-cover"><div class="wrap sm-cover-in"><div class="sm-l"><a class="back" href="spectacles.html">← Spectacles</a>
 <h1 class="sm-titre"><span class="sr">{E(s['title'])}</span><img src="dessins/seum-titre.png" alt="" width="1288" height="451"></h1>
@@ -360,7 +381,7 @@ def page_seum(s):
 <div><h2>Équipe</h2><p class="credits-txt">{E(s['credits'])}</p></div>
 <div><h2>Pour accueillir ce spectacle</h2><a class="pill" href="contact.html">Dossier sur demande</a><p>{SITE['email']} · {SITE['phone']}</p></div>
 </div></section>
-<section class="bg-grey band dates-sec"><div class="wrap narrow"><h2>Dates</h2>{dates}</div></section></main>"""
+{dates}</main>"""
 
 
 def page_show(s):
@@ -380,7 +401,9 @@ def page_show(s):
         gal = f"""<section class="h-gal show-gal" style="--sh:484"><span class="h-gal-bg" aria-hidden="true"></span>{dv("tl", "#000000", 20, 1)}{dv("br", "#000000", 55, 1)}
 <div class="h-gal-wrap"><button class="g-arrow prev" type="button" aria-label="Photos précédentes">‹</button><div class="h-gal-track" style="--gx:135">{gal_track(s["gallery"], s["title"])}</div><button class="g-arrow next" type="button" aria-label="Photos suivantes">›</button></div></section>"""
     dates = ""
-    if s["dates"]:
+    if not AGENDA and montrees(s):      # sans agenda : les dates passées, à plat
+        dates = f'<section class="bg-grey band dates-sec"><div class="wrap narrow"><h2>Dates</h2><ul class="dates">{"".join(date_row(*d) for d in montrees(s))}</ul></div></section>'
+    elif s["dates"]:
         up = [d for d in s["dates"] if d[0] >= TODAY][::-1]
         past = [d for d in s["dates"] if d[0] < TODAY]
         u = f'<ul class="dates">{"".join(date_row(*d) for d in up)}</ul>' if up else '<p class="muted">Pas de nouvelle date annoncée pour le moment.</p>'
@@ -406,7 +429,7 @@ def page_lpfdlp(s):
     links = "".join(f'<a class="lp-pill" href="{u}" rel="noopener">{E(l)}</a>' for l, u in s["links"])
     rows = "".join(
         f'<li><span class="lp-d">{E(label)}</span><span class="lp-p">{E(place)}</span><span class="lp-s">{E(s["title"])}</span></li>'
-        for iso, label, place in sorted(s["dates"], key=lambda d: d[0], reverse=True))
+        for iso, label, place in sorted(montrees(s), key=lambda d: d[0], reverse=True))
     gal = ""
     if len(s["gallery"]) >= 3:
         gal = (f'<section class="h-gal show-gal" style="--sh:484"><span class="h-gal-bg" aria-hidden="true"></span>{dv("tl", "#000000", 20, 1)}{dv("br", "#000000", 46, 1)}'
@@ -488,7 +511,7 @@ def wx_links(h, m, pos, title_y, btns, title_x=599):
 
 def wx_dates(s, big=True, title=True, bg="#110633", tri=True):
     rows = "".join(f'<li><span class="wx-d">{E(label)}</span><span class="wx-p">{E(place)}</span><span class="wx-s">{E(s["title"])}</span></li>'
-                   for iso, label, place in sorted(s["dates"], key=lambda d: d[0], reverse=True))
+                   for iso, label, place in sorted(montrees(s), key=lambda d: d[0], reverse=True))
     cls = ("" if big else " small") + ("" if title else " notitle")
     return (f'<section class="wx-dates{cls}" style="--bg:{bg}"><div class="stage">{"<h2>Dates</h2>" if title else ""}'
             f'<ul class="wx-list">{rows}</ul></div>{dv("br", "#202020", 400, 1) if tri else ""}</section>')
@@ -951,10 +974,11 @@ PREVIEW_JS = """
 def pages():
     ps = [("index", SITE["name"], SITE["description"], page_index, None),
           ("spectacles", "Spectacles", "Tous les spectacles de la Cie Origami : cirque-théâtre, cabaret de rue, solos et créations.", page_spectacles, None),
-          ("agenda", "Agenda", "Toutes les dates des spectacles de la Cie Origami.", page_agenda, None),
           ("quisommesnous", "Qui sommes nous", "Qui est la Cie Origami ? Compagnie de cirque contemporain née à Genève en 2018.", page_qui, None),
           ("collabs", "Collaborations", "Quelles sont les collaborations de la Cie Origami.", page_collabs, None),
           ("contact", "Contact", "Nous contacter !", page_contact, None)]
+    if AGENDA:
+        ps.insert(2, ("agenda", "Agenda", "Toutes les dates des spectacles de la Cie Origami.", page_agenda, None))
     for s in SHOWS:
         ps.append((s["slug"], s["title"], f"{s['title']} – {s['genre']}. {s['teaser']}", (lambda s=s: page_show(s)), s["hero"]))
     for d in SOUVENIRS:
