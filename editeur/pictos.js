@@ -1,4 +1,4 @@
-/* Origami Atelier : 138 petits symboles au trait, pour les liens d'un menu, les cartes et les sections toutes faites. Fichier écrit par outils/pictos.py.
+/* Origami Atelier : 139 petits symboles au trait, pour les liens d'un menu, les cartes et les sections toutes faites. Fichier écrit par outils/pictos.py.
    Dessins de Lucide (© Lucide, licence ISC, https://lucide.dev/license) et de Tabler (© Paweł Kuna, licence MIT, https://tabler.io/icons).
    PICTOS[nom] = [nom affiché, famille, dessin dans un carré de 24 sur 24] ; picto(nom) rend le <svg>, de la couleur et de la taille du texte. */
 "use strict";
@@ -110,6 +110,7 @@ const PICTOS = {
   carotte: ["Carotte", "Manger, dormir, voyager", "<path d='M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3'/><path d='M15 9q4 4 7 0q-3-4-7 0q4-4 0-7q-4 3 0 7m-7 6l-2.58-2.58'/>"],
   lit: ["Lit", "Manger, dormir, voyager", "<path d='M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4m-8-6v6M2 18h20'/>"],
   fauteuil: ["Canapé", "Manger, dormir, voyager", "<path d='M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3'/><path d='M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0zm2 2v2m16-2v2M12 4v9'/>"],
+  roulant: ["Fauteuil roulant", "Manger, dormir, voyager", "<path d='M9 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0'/><path d='M11 7v8h4l4 5m-8-9h5m-9 .5a5 5 0 1 0 6 7.5'/>"],
   lampe: ["Lampe", "Manger, dormir, voyager", "<path d='M12 12v6m-7.923-7.385A1 1 0 0 0 5 12h14a1 1 0 0 0 .923-1.385l-3.077-7.384A2 2 0 0 0 15 2H9a2 2 0 0 0-1.846 1.23ZM8 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z'/>"],
   immeuble: ["Immeuble", "Manger, dormir, voyager", "<path d='M12 10h.01M12 14h.01M12 6h.01M16 10h.01M16 14h.01M16 6h.01M8 10h.01M8 14h.01M8 6h.01M9 22v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3'/><rect width='16' height='20' x='4' y='2' rx='2'/>"],
   monument: ["Monument", "Manger, dormir, voyager", "<path d='M10 18v-7m1.119-8.795a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949zM14 18v-7m4 7v-7M3 22h18M6 18v-7'/>"],

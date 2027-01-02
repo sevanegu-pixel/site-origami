@@ -11,6 +11,7 @@ const texte = async u => {
 const DU_SITE = [
   "applique.js",
   "vivant.js",
+  "agenda-vit.js",
   "formulaires-vit.js",
   "formulaires-dates.js",
   "anime-texte.js",

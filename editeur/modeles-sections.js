@@ -277,3 +277,24 @@ ajouteModeles("Sections", [
       ] };
   } },
 ]);
+
+/* De quoi décrire une section en peu de mots : modeles-sections-*.js s'en servent. Une place : C (depuis le milieu), G (le bord gauche), D (le bord droit),
+   E et Em (d'un bord à l'autre, ordinateur et téléphone), M(y) (la colonne de 330 px du téléphone) ; y peut se dire d'après l'objet d'avant ("+24", voir lisibles.js).
+   Une place qui porte fb: ["rideau", { n: 5 }] prend cette forme de la banque (formes-banque.js). */
+const MSX = (() => {
+  const C = (x, y, w, p) => secC(x, y, w, p), M = (y, p) => secC(-165, y, 330, p);
+  const F = (fb, d, m, c, nom) => { const met = p => p && (p.fb || p.forme || p.hide) ? p : p && Object.assign(p, fb ? Array.isArray(fb) ? { fb } : FORMES[fb] ? { forme: fb } : { fb: [fb] } : {}); return ["forme", {}, met(d), met(m), c || {}, nom || "Forme"]; };
+  const I = (src, d, m, c, nom) => ["image", { src }, d, m, c || {}, nom || "Image"];
+  const SUIT = /^(galerie|accordeon|onglets|blocs|tableau|formulaire|cp-annote)$/;      // leur section suit leur hauteur (hauteurs.js)
+  const X = (type, data, d, m, c, nom) => [type, SUIT.test(type) && hautAuto({ type, data }) ? Object.assign({ suit: true }, data) : data, d, m, c || {}, nom || null];
+  const pol = n => `"${n}"`;
+  const CACHE = { hide: true }, cache = (x, y, w, p) => Object.assign({ hide: true }, secC(x || -165, y || 0, w || 330, p));
+  const entre = (t, plus) => ({ an: { e: Object.assign({ t }, plus) } }), sansfin = (t, plus) => ({ an: { b: Object.assign({ t }, plus) } }), defile = plus => ({ an: { s: plus } }), lettres = l => ({ an: { l } });
+  const c = (...l) => { const r = {}; l.forEach(x => { for (const k in x) r[k] = k === "an" && r.an ? Object.assign({}, r.an, x.an) : x[k]; }); return r; };      // des allures ensemble, leurs animations comprises
+  function section(id, nom, mots, f, plus) {
+    return Object.assign({ id: "sec-" + id, nom, mots, fait: () => { const r = f(); mbPolicesDe(r.objets.flatMap(o => [o[4] || {}].concat(o[0] === "formulaire" ? FormuModeles.polices(o[1]).map(n => ({ font: `"${n}"` })) : []))); return Object.assign({ sorte: "section", alias: nom }, r); } }, plus);
+  }
+  const insec = h => String(h).replace(/ (?=[:;?!»](?:[ <.,)]|$))/g, "\u00a0").replace(/« /g, "«\u00a0").replace(/(\d) (?=(?:m|h|km|Mo|A|ans|CHF|min|minutes|kg|%)(?![\wà-ÿ]))/g, "$1\u00a0");      // « 8 m », « Quoi ? » : jamais coupés en bout de ligne
+  const T = (h, ...r) => mdTexte(insec(h), ...r);
+  return { C, M, G: secG, D: secD, E: secE, Em: secEm, T, S: mdSurtitre, B: mdBouton, F, I, L: mdLigne, X, pol, CACHE, cache, entre, sansfin, defile, lettres, c, section, insec };
+})();

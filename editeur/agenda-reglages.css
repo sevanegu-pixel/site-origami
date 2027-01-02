@@ -1,0 +1,11 @@
+/* Le volet de droite d'un agenda (agenda-reglages.js) : les vraies images de ses modèles, deux par deux, dans une fenêtre qui défile. */
+.agd-mod{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:430px;margin:4px 0 8px;padding:2px 6px 8px 2px;overflow:auto;overscroll-behavior:contain}
+.agd-mod h5{grid-column:1/-1;margin:8px 2px 0;font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--doux)}
+.agd-mod button{display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden;background:var(--fond);text-align:left}
+.agd-mod .pv{display:block;width:100%;aspect-ratio:3/2;overflow:hidden;background:#0b0a10}
+.agd-mod .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.agd-mod .pv.bande img{object-position:50% 50%}
+.agd-mod small{padding:5px 7px 6px;font-size:11px;line-height:1.2;color:var(--doux);white-space:normal}
+.agd-mod button:is(:hover,.on){border-color:var(--lav)}
+.agd-mod button.on small{color:#fff}
+#panneau input[type=time]{width:100%;padding:4px 6px;border:1px solid var(--trait);border-radius:6px;background:var(--fond);color:inherit;color-scheme:dark}

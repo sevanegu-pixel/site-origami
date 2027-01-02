@@ -1,6 +1,7 @@
 // Les vraies images des modèles du catalogue (editeur/vignettes/<id>.webp, annoncées dans editeur/modeles-vignettes.js) : chaque modèle est posé
 // dans l'éditeur, sur la version « vierge » d'un aperçu sans photos (ses images sont donc les dessins d'images-exemple.js), et photographié.
 //   une section, une fenêtre       son image entière          un menu en ligne     serré autour de ses liens, trois liens courts, l'effet au survol montré
+//   une page entière          ses sections l'une sous l'autre (--famille "Pages entières" ; --tel, avec --dossier : comme au téléphone, pour relire)
 //   un menu ☰                      son volet ouvert            épinglé à l'écran     l'écran (ou le bas du téléphone), devant une page en traits clairs
 // Un modèle peut en décider autrement : vig: { clip: [x, y, w, h] (dans l'écran), l: largeur de l'image, sur: 2 (le lien survolé), attend: ms, temps: ms (l'effet arrêté en
 // plein mouvement), n: 4 (combien de liens), tel: 1 }.
@@ -9,18 +10,22 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const { sert, DEPOT } = require('./fabrique.js');
 const args = process.argv.slice(2), prend = n => { const i = args.indexOf(n); if (i < 0) return null; return args.splice(i, 2)[1]; }, drapeau = n => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
-const FAM = prend('--famille'), GR = prend('--groupe'), DOS = prend('--dossier'), PLANCHE = prend('--planche'), NP = +(prend('--pages') || 6), TOUT = drapeau('--tout'), MANQUE = drapeau('--manquantes'), TMP = '/tmp/modeles-vig-' + process.pid;
+const FAM = prend('--famille'), GR = prend('--groupe'), DOS = prend('--dossier'), PLANCHE = prend('--planche'), NP = +(prend('--pages') || 6), TOUT = drapeau('--tout'), MANQUE = drapeau('--manquantes'), TEL = !!DOS && drapeau('--tel'), TMP = '/tmp/modeles-vig-' + process.pid;
 const SORTIE = DOS || path.join(DEPOT, 'editeur/vignettes'), LISTE = path.join(DEPOT, 'editeur/modeles-vignettes.js');
+const PLAN = (() => {      // un plan dessiné, à la place de celui d'OpenStreetMap qu'on ne va pas chercher
+  const rue = (d, l) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${l}" stroke-linejoin="round"/>`;
+  return `<!doctype html><style>html,body{margin:0;height:100%;background:#e9e3d6}svg{display:block;width:100%;height:100%}</style><svg viewBox="0 0 700 520" preserveAspectRatio="xMidYMid slice"><path d="M-10 330C120 300 190 420 330 400S560 300 720 340V430C560 390 480 480 330 490S110 410-10 420Z" fill="#a9cbe8"/><path d="M420 40L610 20L640 150L450 190Z" fill="#bcd9a5"/><path d="M60 60L180 40L200 130L80 160Z" fill="#bcd9a5"/>${rue("M-10 220L720 130", 20)}${rue("M250-10L330 540", 20)}${rue("M-10 90L720 250", 11)}${rue("M90-10L150 540", 11)}${rue("M420-10L400 540", 9)}${rue("M560-10L600 540", 13)}${rue("M-10 290L720 300", 9)}${rue("M180-10L-10 190", 7)}${rue("M720 20L330 200", 7)}</svg>`;
+})();
 const TETE = `/* Origami Atelier : les vraies images des modèles (dossier vignettes/). Fichier écrit par node outils/modeles/vignettes.js : ne pas le changer à la main. */\n"use strict";\nObject.assign(VIGNETTES, {\n`;
 const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8').matchAll(/^  "([^"]+)": \[(\d+), (\d+), "(\w+)"\]/gm)) r[m[1]] = [+m[2], +m[3], m[4]]; return r; };
 (async () => {
   cp.execSync(`rm -rf ${TMP} && mkdir -p ${TMP}/png ${SORTIE} && echo '{"pages": {}}' > ${TMP}/vide.json`);
   cp.execSync(`python3 -c "import mep; mep.FICHIER='${TMP}/vide.json'; import build; build.build_apercu('${TMP}/apercu')"`, { cwd: DEPOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const serveur = await sert(TMP), port = serveur.address().port, b = await chromium.launch();
-  const ouvre = async () => {
-    const p = await b.newPage({ viewport: { width: 1960, height: 846 } }); p.erreurs = [];
+  const ouvre = async h => {
+    const p = await b.newPage({ viewport: { width: 1960, height: h || 846 } }); p.erreurs = [];
     p.on('pageerror', e => p.erreurs.push(e.message)); p.on('dialog', d => d.accept());
-    await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => r.abort());
+    await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => /openstreetmap/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: PLAN }) : r.abort());
     await p.goto(`http://127.0.0.1:${port}/apercu/editeur/?version=vierge`);
     await p.waitForFunction(() => typeof doc !== 'undefined' && doc && doc.querySelector('#mep-css') && doc.readyState === 'complete' && typeof Polices !== 'undefined' && Polices.catalogue(), null, { timeout: 40000 });
     await p.evaluate(() => {
@@ -41,21 +46,31 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
     });
     await p.waitForTimeout(500); return p;
   };
-  const p0 = await ouvre(), deja = lit();
+  const HP = FAM === 'Pages entières' || args.some(a => /^page-/.test(a)) ? 2300 : 0, p0 = await ouvre(HP), deja = lit();
   let ids = await p0.evaluate(({ args, FAM, GR, TOUT }) => {
     const sec = Object.keys(SECTIONS_FAITES).map(k => 'sec:' + k).concat(Object.keys(FENS_FAITES).map(k => 'fen:' + k)), tous = Object.keys(MODELES).concat(sec);
     if (args.length) return args.filter(a => tous.includes(a) || (console.warn('inconnu', a), false));
-    return tous.filter(k => { const m = MODELES[k], f = m ? m.famille : /^sec:/.test(k) ? 'Sections' : 'Fenêtres surgissantes', g = GROUPES_CASES[m ? 'mod:' + k : k] || ''; return TOUT ? /^(Sections|Menus et repères|Fenêtres surgissantes|En-têtes et pieds de page|Cartes et listes|Galeries et images|Agendas?)$/.test(f) : (FAM || GR) && (!FAM || f === FAM) && (!GR || g === GR); });
+    return tous.filter(k => { const m = MODELES[k], f = m ? m.famille : /^sec:/.test(k) ? 'Sections' : 'Fenêtres surgissantes', g = GROUPES_CASES[m ? 'mod:' + k : k] || ''; return TOUT ? /^(Sections|Menus et repères|Fenêtres surgissantes|En-têtes et pieds de page|Cartes et listes|Galeries et images|Agendas?|Pages entières)$/.test(f) : (FAM || GR) && (!FAM || f === FAM) && (!GR || g === GR); });
   }, { args, FAM, GR, TOUT });
   if (MANQUE) ids = ids.filter(k => !deja[k]);
   if (!ids.length) { console.log('aucun modèle'); process.exit(1); }
   const pages = [p0]; while (pages.length < Math.min(NP, Math.ceil(ids.length / 3))) pages.push(null);
-  const file = ids.slice(), faits = {}, soucis = [];
+  const file = ids.slice(), faits = {}, vus = {}, soucis = [];
   await Promise.all(pages.map(async (p, i) => {
-    p = p || await ouvre(); const fr = () => p.frames().find(f => f !== p.mainFrame());
+    p = p || await ouvre(HP); const fr = () => p.frames().find(f => f !== p.mainFrame());
     while (file.length) {
       const id = file.shift(), cle = id.replace(/:/g, '_');
       try {
+        if (/^page-/.test(id)) {       // une page entière : chaque section, puis toutes ensemble
+          const n = await p.evaluate(async ([id, dv]) => {
+            const attend = ms => new Promise(f => setTimeout(f, ms)), P0 = window.VIG.P0 = window.VIG.P0 || JSON.stringify(P); P = JSON.parse(P0); sel = null; sels = []; if (appareil !== dv) { appareil = dv; taille(); await attend(500); } rendu();
+            const l = PagesModeles.pose(MODELES[id].fait()); choisit(null); await attend(60); for (let i = 0; i < 80 && hautAttend; i++) await attend(50);
+            await doc.fonts.ready; doc.querySelectorAll('img').forEach(i => { i.loading = 'eager'; }); await Promise.all([...doc.images].filter(i => !i.complete).map(i => new Promise(f => { i.onload = i.onerror = f; setTimeout(f, 2500); })));
+            doc.documentElement.classList.add('mep-passe'); await attend(250); l.forEach((s, i) => trouve(s).setAttribute('data-vig', 'p' + i)); return l.length;
+          }, [id, TEL ? 'm' : 'd']), vues = [];
+          for (let i = 0; i < n; i++) { const f = `${TMP}/png/${cle}-${i}.png`; await fr().locator(`[data-vig=p${i}]`).screenshot({ path: f, timeout: 9000, animations: 'disabled' }); vues.push(f); }
+          await p.evaluate(() => { doc.documentElement.classList.remove('mep-passe'); P = JSON.parse(VIG.P0); sel = null; sels = []; rendu(); }); faits[id] = vues; vus[id] = 1; continue;
+        }
         const r = await p.evaluate(async id => {
           const k = MODELES[id] ? 'mod:' + id : id, M = MODELES[id], v = (M && M.vig) || {}, attend = ms => new Promise(f => setTimeout(f, ms));
           apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); let veut = v.tel ? 'm' : 'd', f = null;
@@ -65,12 +80,13 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           if (!apercuEnCours) return { rate: 'rien posé' };
           const ids0 = JSON.parse(apercuEnCours.avant.P), vus = new Set(ids0.aj.map(a => a.id)), secs = new Set(ids0.sec.map(x => x.id)), ns = P.sec.find(x => !secs.has(x.id)), na = P.aj.filter(a => !vus.has(a.id)), s = ns ? cleSection(ns) : na.length ? cleAjout(na[0]) : null;
           const e = s && trouve(s); if (!e) return { rate: 'introuvable' };
+          await attend(60); for (let i = 0; i < 60 && hautAttend; i++) await attend(50);      // ses polices arrivées, le modèle se replace (Lisible.replace)
           await doc.fonts.ready; await Promise.all([...doc.images].filter(i => !i.complete).map(i => new Promise(f => { i.onload = i.onerror = f; setTimeout(f, 2500); })));
           doc.documentElement.classList.add('mep-passe'); await attend(v.attend || 120);
           const cadre_ = () => { const q = frame.getBoundingClientRect(); return [q.left, q.top]; }, [X, Y] = cadre_(), W = doc.documentElement.clientWidth, H = win.innerHeight, a = ns ? null : na[0], it = P.el[s], g = it && it[appareil] || {};
           const ecran = (x, y, w, h) => ({ x: X + x, y: Y + y, w, h });
           if (v.clip) { if (FIXES[g.fixe]) VIG.decor(veut === 'm'); return ecran(...v.clip); }
-          if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height }; }
+          if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height, vu: Math.min(1, (H - Math.max(0, q.top)) / q.height) }; }
           if (a.type === 'menu') {
             if (!FIXES[g.fixe] && !a.data.pr && !a.data.sd && (a.data.eg || a.data.al === 'e' || it.c.bg && !a.data.icp || a.data.items.some(x => x.dr))) { g.w = Math.min(g.w, a.data.items.filter(x => x.bt).length > 1 ? 620 : 520); rendu(); await attend(60); }      // un menu étalé sur toute sa largeur : resserré, pour qu'on lise ses mots
             const n = e.querySelector('.mepw-menu'), b = n.querySelector('.mepw-burger'), ouvert = b && b.getClientRects().length;
@@ -88,13 +104,14 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           if (a.type === 'reperes') { if (a.data.sorte !== 'barre') for (let i = 0; i < 4; i++) {} VIG.decor(false); const q = e.getBoundingClientRect(), i = e.querySelector('.mepw-rep-b'); if (i) { i.style.width = '62%'; i.style.transform = 'none'; const bas = q.top > H / 2; return ecran(0, bas ? H - 240 : 0, 720, 240); }
             const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
           if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
+          else if (e.getBoundingClientRect().bottom > H - 20) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await attend(150); }
           const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20); return ecran(q.left - 20, haut, q.width + 40, Math.min(H, q.bottom + 20) - haut);
         }, id);
         if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
         const png = `${TMP}/png/${cle}.png`;
         if (r.el) { const s = await p.evaluate(() => { const ids0 = JSON.parse(apercuEnCours.avant.P), secs = new Set(ids0.sec.map(x => x.id)); const e = trouve(cleSection(P.sec.find(x => !secs.has(x.id)))); e.setAttribute('data-vig', '1'); return 1; }); await fr().locator('[data-vig]').first().screenshot({ path: png, timeout: 9000, animations: 'disabled' }); }
         else await p.screenshot({ path: png, clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: r.w, height: r.h } });
-        faits[id] = png;
+        faits[id] = png; vus[id] = r.vu || 1;      // une section plus haute que l'écran : le bas de sa photo serait vide
         await p.evaluate(() => { doc.documentElement.classList.remove('mep-passe'); apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); });
       } catch (e) { soucis.push(id + ' : ' + e.message.slice(0, 200)); await p.evaluate(() => { try { apercuFin(); } catch (x) {} }).catch(() => {}); }
     }
@@ -106,11 +123,16 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
 import json,sys
 from PIL import Image
 out={}
-for k,f,d in json.load(sys.stdin):
+for k,f,d,vu in json.load(sys.stdin):
+    if isinstance(f,list):
+        l=[Image.open(x).convert('RGB') for x in f]; L=min(480,l[0].width); l=[x.resize((L,max(1,round(x.height*L/x.width))),Image.LANCZOS) for x in l]; i=Image.new('RGB',(L,sum(x.height for x in l))); y=0
+        for x in l: i.paste(x,(0,y)); y+=x.height
+        i.save(d,quality=70,method=6); out[k]=list(i.size); continue
     i=Image.open(f).convert('RGB'); w,h=i.size
+    if vu<1: i=i.crop((0,0,w,int(h*vu))); w,h=i.size
     if h>w*.9: i=i.crop((0,0,w,round(w*.9))); w,h=i.size
     l=min(480,w); i=i.resize((l,max(1,round(h*l/w))),Image.LANCZOS); i.save(d,quality=76,method=6); out[k]=list(i.size)
-print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp')])), maxBuffer: 1e8 }).toString());
+print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp'), vus[k]])), maxBuffer: 1e8 }).toString());
   if (!DOS) {
     for (const k of ok) deja[k] = [...r[k], crypto.createHash('sha1').update(fs.readFileSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))).digest('hex').slice(0, 6)];
     for (const k in deja) if (!fs.existsSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))) delete deja[k];

@@ -291,7 +291,7 @@ voletAjouter.addEventListener("click", ev => {
 function casesParGroupe(t, xs, dessin) {
   const nu = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), groupes = new Map([["", []]]);
   xs.forEach(x => { const g = GROUPES_CASES[x[0]] || ""; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(x); });
-  const noms = [...groupes.keys()].filter(Boolean);
+  const suite = ORDRE_GROUPES[t] || [], rang = g => suite.includes(g) ? suite.indexOf(g) : suite.length, noms = [...groupes.keys()].filter(Boolean).sort((a, b) => rang(a) - rang(b));
   const cat = (l, g) => {
     const cases = l.map(([k, n, mots]) => { const d = dessin(k); return { v: /^<i class="pv/.test(d), h: `<button data-n="${k}"${/^<i class="pv bande/.test(d) ? ' class="bande"' : ""} data-mots="${esc(nu([t, g, n, k, mots || ""].join(" ")))}" title="Ajouter : ${esc(n)}">${d}${t === "Symboles" ? "" : `<span>${esc(n)}</span>`}</button>` }; });
     return `<div class="cat${t === "Symboles" ? " serre" : ""}${cases.filter(c => c.v).length * 2 > cases.length ? " vraies" : ""}"${g ? ` data-g="${esc(g)}"` : ""}>${cases.map(c => c.h).join("")}</div>`;
@@ -310,6 +310,7 @@ function peintAjouter() {
   Object.keys(SEPARATEURS).forEach(k => { mini["sep:" + k] = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="74" height="30" style="border-bottom:1.5px solid #9781ff">${traceSeparateur({ forme: k, bord: "b", couleur: "#9781ff" })}</svg>`; });      // les séparateurs : leur forme, posée sur un bord
   const groupes = [
     ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
+    ["Pages entières", []],        // modeles-pages.js
     ["Séparateurs", Object.keys(SEPARATEURS).map(k => ["sep:" + k, SEPARATEURS[k][0], "separation diviseur bord frontiere bas haut de section biais"])],
     ["Fenêtres surgissantes", [["fen", "Fenêtre vide", "popup lightbox pop-up"]].concat(Object.keys(FENS_FAITES).map(k => ["fen:" + k, FENS_FAITES[k].nom, FENS_FAITES[k].mots]))],
     ["Texte", [["titre", "Titre"], ["soustitre", "Sous-titre"], ["texte", "Paragraphe"]]],
@@ -320,7 +321,7 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", [["formes", "Toutes les formes", "banque formes mes formes dessiner"]].concat(Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]]))],
   ];
-  const tout = [familleMesModeles()].concat(groupes.slice(0, 6), CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(6)).map(([t, xs]) => [t, xs.slice()]), symb = CATALOGUE_ELEMENTS.slice(-1);      // « Mes modèles » en tête, les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const tout = [familleMesModeles()].concat(groupes.slice(0, 7), CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(7)).map(([t, xs]) => [t, xs.slice()]), symb = CATALOGUE_ELEMENTS.slice(-1);      // « Mes modèles » en tête, les éléments tout faits entre les images et les lignes, les symboles à la fin
   FAMILLES_MODELES.forEach(([t, ids]) => { const f = tout.find(x => x[0] === t) || (tout.push([t, []]), tout[tout.length - 1]); f[1].push(...ids.map(caseModele)); });      // les modèles (modeles.js) : dans leur famille, ou dans une famille à eux
   tout.push(...symb);
   const dessin = k => vignette(k) || mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^(mod|moi):/.test(k) ? dessinModele(k) : /^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);

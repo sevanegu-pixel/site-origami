@@ -1374,6 +1374,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (c.fige) (out.fige = out.fige || []).push(typeof c.fige === "string" ? [s, c.fige] : s);      // ses animations faites par le script du gabarit : coupées (mep.py, figeScript)
     if (c.lien) commun += `${s}{cursor:pointer}`;
   }
+  cssHauteurs(el, aj, sur, garde);    // un agenda change de hauteur : sa section et ce qui est dessous le suivent (hauteurs.js)
   if (sec && sec.length) out.sections = sec.map(x => { const o = { id: x.id, dans: x.dans }; if (x.place) o.place = x.place; if (x.fen) o.fen = donneesFen(el[cleSection(x)] || {}); return o; });      // les sections ajoutées (voir mepSections dans applique.js)
   if (cop && cop.length) out.copies = cop.map(x => { const o = {}; ["id", "v", "av", "j", "js", "t", "p", "h", "partout"].forEach(k => { if (x[k] != null) o[k] = x[k]; }); return o; });      // les copies d'éléments du site : où elles vont (copies.js dans l'éditeur, ecrit_copies de mep.py dans les pages)
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)

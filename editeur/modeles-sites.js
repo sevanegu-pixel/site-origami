@@ -8,6 +8,7 @@ const ModelesSites = (() => {
   const BASE = "modeles/sites/";
   const ATTENTE = "atelier-modele-attente";      // une appli Mac d'avant les modèles crée un site vierge : l'éditeur y pose alors le modèle lui-même
   let liste = null;
+  const nu = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const charge = async () => {
     if (!liste) { try { const r = await fetch(BASE + "index.json", { cache: "no-cache" }); liste = r.ok ? await r.json() : []; } catch (e) { liste = []; } }
     return liste;
@@ -18,13 +19,13 @@ const ModelesSites = (() => {
   /* ---------- l'aperçu au survol : la page entière, qui défile doucement ---------- */
   let bulle = null;
   function montre(src, ancre) {
-    if (!bulle) { bulle = document.createElement("div"); bulle.className = "ms-bulle"; document.body.appendChild(bulle); }
+    if (!bulle) { bulle = document.createElement("div"); bulle.className = "ms-bulle"; }
     bulle.innerHTML = `<div style="background-image:url('${esc(src)}')"></div>`;
-    const r = ancre.getBoundingClientRect(), L = 300, H = Math.min(520, innerHeight - 40);
+    const r = ancre.getBoundingClientRect(), L = 300, H = Math.min(520, innerHeight - 40), g = ancre.closest("#gauche"), d = (g ? g.getBoundingClientRect().right : r.right) + 14;      // depuis « Ajouter » : à côté du volet, pas sur les cases voisines
     bulle.style.width = L + "px"; bulle.style.height = H + "px";
-    bulle.style.left = (r.right + 14 + L < innerWidth ? r.right + 14 : Math.max(10, r.left - 14 - L)) + "px";
+    bulle.style.left = (d + L < innerWidth ? d : Math.max(10, r.left - 14 - L)) + "px";
     bulle.style.top = Math.max(10, Math.min(innerHeight - H - 10, r.top + r.height / 2 - H / 2)) + "px";
-    if (dlg.open && bulle.parentNode !== dlg) dlg.appendChild(bulle);      // au-dessus de la fenêtre (showModal la met à part)
+    const ou = dlg.open ? dlg : document.body; if (bulle.parentNode !== ou) ou.appendChild(bulle);      // au-dessus de la fenêtre ouverte (showModal la met à part), sinon dans la page
     bulle.hidden = false;
   }
   const cache = () => { if (bulle) bulle.hidden = true; };
@@ -97,10 +98,17 @@ const ModelesSites = (() => {
   /* ---------- « Nouvelle page » : la liste des pages des modèles ---------- */
   async function dansNouvelle(boite, auChoix) {
     const l = await charge(), sp = l.filter(m => m.special), autres = l.filter(m => !m.special);
-    const carte = (m, p) => `<button type="button" class="ms-carte ms-petite" data-m="${esc(m.id)}" data-f="${esc(p.f)}" data-long="${esc(apercu(m, p.f, true))}" title="${esc(p.idee || "")}"><img src="${esc(apercu(m, p.f))}" alt="" loading="lazy"><b>${esc(p.nom)}</b></button>`;
-    boite.innerHTML = sp.concat(autres).map(m => `<div class="ms-groupe"><div class="petit"><b>${esc(m.nom)}</b> ${m.special ? "" : "· " + esc(m.pour || "")}</div><div class="ms-rang">${m.pages.map(p => carte(m, p)).join("")}</div></div>`).join("") || `<p class="petit">Aucun modèle de page dans ce logiciel.</p>`;
+    const carte = (m, p) => `<button type="button" class="ms-carte ms-petite" data-m="${esc(m.id)}" data-f="${esc(p.f)}" data-long="${esc(apercu(m, p.f, true))}" data-mots="${esc(nu([p.nom, p.idee, m.nom, m.pour].join(" ")))}" title="${esc(p.idee || "")}"><img src="${esc(apercu(m, p.f))}" alt="" loading="lazy"><b>${esc(p.nom)}</b></button>`;
+    const vives = PagesModeles.liste(), rangs = [...new Set((ORDRE_GROUPES[PagesModeles.FAMILLE] || []).concat(vives.map(m => GROUPES_CASES["mod:" + m.id])))];      // les pages faites de sections, d'abord (modeles-pages.js)
+    const vive = m => { const im = adresseVignette(m.id); return `<button type="button" class="ms-carte ms-petite" data-v="${esc(m.id)}"${im ? ` data-long="${esc(im)}"` : ""} data-mots="${esc(nu([m.nom, m.mots, m.idee].join(" ")))}" title="${esc(m.idee || "")}">${im ? `<img src="${esc(im)}" alt="" loading="lazy">` : `<span class="ms-vide">▤</span>`}<b>${esc(m.nom)}</b></button>`; };
+    boite.innerHTML = `<input type="search" class="ms-cherche" placeholder="Chercher un modèle de page…" aria-label="Chercher un modèle de page">` + rangs.map(g => `<div class="ms-groupe"><div class="petit"><b>${esc(g)}</b></div><div class="ms-rang">${vives.filter(m => GROUPES_CASES["mod:" + m.id] === g).map(vive).join("")}</div></div>`).join("") + sp.concat(autres).map(m => `<div class="ms-groupe"><div class="petit"><b>${esc(m.nom)}</b> ${m.special ? "" : "· " + esc(m.pour || "")}</div><div class="ms-rang">${m.pages.map(p => carte(m, p)).join("")}</div></div>`).join("") + `<p class="petit ms-rien" hidden>Aucun modèle de page ne correspond.</p>`;
+    $(".ms-cherche", boite).oninput = ev => {      // ne garde que les pages dont le nom ou les mots contiennent ce qu'on tape
+      const q = nu(ev.target.value.trim()); let vu = 0; cache();
+      boite.querySelectorAll(".ms-groupe").forEach(g => { let n = 0; g.querySelectorAll(".ms-carte").forEach(b => { const oui = !q || b.dataset.mots.includes(q); b.hidden = !oui; if (oui) n++; }); g.hidden = !n; vu += n; }); $(".ms-rien", boite).hidden = !!vu;
+    };
     boite.querySelectorAll(".ms-carte").forEach(b => b.onclick = () => {
       boite.querySelectorAll(".ms-carte").forEach(x => x.classList.toggle("choisie", x === b));
+      const v = MODELES[b.dataset.v]; if (v) return auChoix({ vive: v.id, m: { nom: PagesModeles.FAMILLE }, p: { nom: v.nom } });
       const m = l.find(x => x.id === b.dataset.m), p = m.pages.find(x => x.f === b.dataset.f);
       auChoix({ m, p });
     });
@@ -151,5 +159,5 @@ const ModelesSites = (() => {
 
   if (window.atelierCommande && !appliSaitModeles()) atelierCommande({ menu: "Fichier", titre: "Nouveau site d'après un modèle…", nom: "site-modele" }, nouveauSite);
   window.atelierNouveauSite = nouveauSite;
-  return { charge, nouveauSite, dansNouvelle, pose, poseEnAttente, cache };
+  return { charge, nouveauSite, dansNouvelle, pose, poseEnAttente, montre, cache };
 })();
