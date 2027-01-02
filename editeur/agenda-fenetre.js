@@ -39,9 +39,9 @@ const AgdFenetre = (() => {
   /* ---------- peindre : chaque zone ne se refait que si elle change, et garde la case où l'on est ---------- */
   function pose(z, html) {
     if (!z || z.__h === html) return;
-    const a = z.ownerDocument.activeElement, dedans = a && a !== z && z.contains(a), k = dedans ? a.dataset.k || a.dataset.champ : "", sel_ = k && /^(text|search|textarea)$/.test(a.type) ? [a.selectionStart, a.selectionEnd] : null, y = z.scrollTop;
-    z.__h = html; z.innerHTML = html; z.scrollTop = y; tape = null;
-    if (k) { const n = z.querySelector(`[data-k="${k}"],[data-champ="${k}"]`); if (n) { muet = true; n.focus({ preventScroll: true }); muet = false; if (sel_) try { n.setSelectionRange(sel_[0], sel_[1]); } catch (e) {} } }
+    const a = z.ownerDocument.activeElement, dedans = a && a !== z && z.contains(a), k = dedans ? a.dataset.k || a.dataset.champ : "", sel_ = k && /^(text|search|textarea)$/.test(a.type) ? [a.selectionStart, a.selectionEnd] : null, y = z.scrollTop, frappe = k && a.dataset.k && tape === a && a.value !== a.defaultValue ? a.value : null;      // frappe : ce qu'on y tape, pas encore noté
+    if (dedans) a.__du = false; z.__h = html; z.innerHTML = html; z.scrollTop = y; tape = null;
+    if (k) { const n = z.querySelector(`[data-k="${k}"],[data-champ="${k}"]`); if (n) { muet = true; n.focus({ preventScroll: true }); muet = false; if (frappe !== null && n.value !== frappe) { n.value = frappe; n.__du = true; tape = n; } if (sel_) try { n.setSelectionRange(sel_[0], sel_[1]); } catch (e) {} } }
     else if (dedans) foyer();
   }
   const foyer = () => { const t = r$(".agd-tout"); if (t) t.focus({ preventScroll: true }); };
@@ -523,7 +523,7 @@ const AgdFenetre = (() => {
       if (d.sugg) propose(e);
     });
     r.addEventListener("change", ev => {
-      const e = ev.target, d = e.dataset; if (e.tagName === "SELECT") setTimeout(lache, 0);
+      const e = ev.target, d = e.dataset; e.__du = false; if (e.tagName === "SELECT") setTimeout(lache, 0);
       if (d.champ) { if (e.tagName === "SELECT" || e.type !== "checkbox") champLibre(d.champ, e.value, true); return; }
       if (!d.k) return;
       if (pop && pop.t === "sugg" && pop.k === d.k && appui) return;      // le clic sur une proposition arrive : c'est elle qui compte
@@ -545,7 +545,7 @@ const AgdFenetre = (() => {
     r.addEventListener("mousedown", ev => { if (ev.target.closest(".agd-pop") && !/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) ev.preventDefault(); });
     const lache = () => { appui = false; if (attendue) { attendue = false; tantot(); } };
     ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, ev => { if (!(ev.target && ev.target.tagName === "SELECT")) setTimeout(lache, 0); }, true)); W.addEventListener("pointermove", ev => { if (appui && !ev.buttons && !(D_().activeElement || {}).matches("select")) lache(); }, true);
-    r.addEventListener("focusout", ev => { if (ev.target.tagName === "SELECT") setTimeout(lache, 0); });
+    r.addEventListener("focusout", ev => { const e = ev.target; if (e.tagName === "SELECT") setTimeout(lache, 0); if (e.__du) e.dispatchEvent(new Event("change", { bubbles: true })); });      // une case refaite pendant qu'on y tapait ne dit pas d'elle-même qu'elle a changé
     K.addEventListener("keydown", ev => {
       const e = ev.target, cmd = ev.metaKey || ev.ctrlKey, k = ev.key, ecrire = /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|radio|color)$/.test(e.type), c = (e.dataset || {}).champ, fait = fn => { ev.preventDefault(); ev.stopPropagation(); fn(); };
       if (pop && /^(sugg|jour)$/.test(pop.t) && (k === "ArrowDown" || k === "ArrowUp")) { const n = pop.t === "sugg" ? pop.l.length : r$(".agd-pop").querySelectorAll(".agd-s").length; return fait(() => { pop.i = (pop.i + (k === "ArrowDown" ? 1 : -1) + n + (pop.i < 0 && k === "ArrowUp" ? 1 : 0)) % n; peintPop(); const o = r$(".agd-pop .agd-s.on"); if (o) o.scrollIntoView({ block: "nearest" }); }); }
