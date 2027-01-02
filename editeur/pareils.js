@@ -11,11 +11,12 @@
    trouve (editeur.js) ne rend rien pour ces clés, comme pour un élément d'une autre page : ce qui suit les éléments un par un (repères, copies, dates) les
    laisse tranquilles. Seule celle qui est choisie rend un élément, celui d'où l'on est parti, que le volet lit.
 
-   Tant que sel est une de ces clés, le volet ne montre que l'allure : la place, le contenu, les animations restent à chacun. La clé compte comme
+   Tant que sel est une de ces clés, le volet ne montre que l'allure, et les lettres animées (le même effet pour tous les titres du site) : la place, le
+   contenu, les autres animations restent à chacun. La clé compte comme
    verrouillée (verrou, editeur.js) : ni glisser, ni flèches, ni poignées. */
 "use strict";
 const Pareils = (() => {
-  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|bordure|ombre|effets|survol|marges)$/;
+  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|bordure|ombre|effets|survol|marges|lettres)$/;
   const est = s => estPareils(s || ""), la = () => est(sel);
   let tenu = null, regles = { d: null, l: [] }, cles = new WeakMap();      // tenu : l'élément d'où l'on est parti, celui que le volet lit ; regles : celles du gabarit de cette page
 

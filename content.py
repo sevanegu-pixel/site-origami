@@ -363,4 +363,5 @@ PARTNER_LOGOS = ["4d47d3_91d600e84faa4d608ad9a667ea0c93d7~mv2.png", "4d47d3_a381
 REDIRECTS = {
     "/quisommesnous/lhbp": "/lhbp",
     "/quisommesnous/oc": "/oc",
+    "/agenda": "/spectacles",      # l'agenda n'est plus sur le site depuis le 2 janv. 2027 (versions/wix : AGENDA) ; le renvoi s'efface de lui-même s'il revient
 }

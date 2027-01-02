@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -102,6 +102,7 @@ function ecritFeuille(st, css) {
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
+  MepTextes.rends(doc);               // un texte animé qui joue (« Voir », « Naviguer ») redevient lui-même avant qu'on touche à la page
   marqueSeps(); mesureFonds(); porteeZones(); Marges.noteUnites();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
@@ -262,7 +263,7 @@ function migreClesMenu() {            // les autres pages de la version : mêmes
   if (renommeCles(P, c)) { dernier = JSON.stringify(P); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
-const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
+const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
 function mediaDeFond(e) {             // une image ou une vidéo posée en fond de sa section : dans une boîte « fond » du gabarit, fixée à l'écran, ou étalée derrière tout le contenu
@@ -883,7 +884,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   }
   else if (!texteDirect(el)) return;
   cacheSurvol();
-  finTexte();
+  finTexte(); MepTextes.rends(doc);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
@@ -1128,9 +1129,36 @@ function brancheCadre() {
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
+  win.addEventListener("wheel", molette, { passive: false });
   peint();
 }
 frame.addEventListener("load", brancheCadre);
+/* La molette et le balayage à deux doigts sur la page. Laissé au navigateur, le défilement de la page se fait à part (hors du fil de l'appli) :
+   la page bouge aussitôt, mais le cadre de sélection, ses poignées et le contour des sections, dessinés par l'appli au-dessus de la page,
+   ne suivent qu'à l'image d'après, ou plus tard quand l'appli est occupée. Ils traînaient derrière la page puis la rattrapaient.
+   En mode Édition, c'est donc l'appli qui fait défiler la page, et elle redessine le cadre dans le même temps : tout bouge ensemble.
+   Restent au navigateur : ⌘ ou Ctrl (zoom, pincement), Maj, ce qu'un objet de la page prend pour lui (loupe, recadrage…),
+   et une boîte de la page qui défile elle-même dans ce sens (galerie qui défile, fenêtre à ascenseur). */
+function defileSeule(t, dx, dy) {     // une boîte sous la souris peut-elle encore défiler dans le sens du geste ?
+  const h = Math.abs(dx) > Math.abs(dy), d = h ? dx : dy;
+  for (let e = t && t.nodeType === 1 ? t : t && t.parentElement; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
+    const o = win.getComputedStyle(e)[h ? "overflowX" : "overflowY"];
+    if (!/auto|scroll/.test(o)) continue;
+    const pos = h ? e.scrollLeft : e.scrollTop, max = h ? e.scrollWidth - e.clientWidth : e.scrollHeight - e.clientHeight;
+    if (max > 1 && (d < 0 ? pos > 0 : pos < max - 1)) return true;
+  }
+  return false;
+}
+function molette(ev) {
+  if (mode !== "edit" || !doc || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || !ev.cancelable) return;
+  const u = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? win.innerHeight * 0.875 : 1, dx = ev.deltaX * u, dy = ev.deltaY * u;
+  if (!dx && !dy) return;
+  if (defileSeule(ev.target, dx, dy)) return;
+  ev.preventDefault();
+  if (dy) win.scrollBy({ top: dy, behavior: "instant" });
+  if (dx) { if (vue.scrollWidth > vue.clientWidth + 1) vue.scrollLeft += dx * zoom; else win.scrollBy({ left: dx, behavior: "instant" }); }      // la page plus large que l'écran (zoom à 100 %) : c'est la vue qui défile de côté
+  try { calqueAJour(); ascenseurAJour(); } catch (e) {}
+}
 function sousLePointeur(x, y) {       // tous les objets empilés sous un point de la page, du dessus vers le fond
   const haut = doc.elementFromPoint(x, y), zone = haut ? sectionDe(haut.closest("mep-a") ? trouve(cleHote(ajoutDe(selecteur(haut.closest("mep-a"))))) || haut : haut) : doc.body, r = [];
   (fenBoite() || doc).querySelectorAll("mep-a").forEach(e => r.push(e));      // une fenêtre surgissante ouverte : seulement ses objets

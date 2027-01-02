@@ -1304,7 +1304,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     });
     if (faitTour) commun += tourneBord(s, c, faitTour);
     if (estSection(s) && c.colle) a += `position:sticky!important;top:${mgs && +mgs.h > 0 ? +mgs.h + "px" : 0}!important;z-index:40` + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
-    if (animeObjet(it) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js) ; une fenêtre surgissante a sa propre apparition
+    if ((animeObjet(it) || aLettres(c.an)) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js), lettres (anime-textes.js) ; une fenêtre surgissante a sa propre apparition
       const A = animCompile(s, it, L);
       animC += A.commun; L.forEach(x => { x.r += A.par[x.q].decl; animSur[x.ou] += A.par[x.q].anim; });
       if (A.donnee) anim.push(A.donnee);
