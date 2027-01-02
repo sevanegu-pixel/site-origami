@@ -1377,6 +1377,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("quand"):
             data.setdefault("quand", {}).update(o["quand"])      # ce qui ne se montre qu'à certains moments : c'est le script qui regarde l'heure (mepPlus, dans plus-vivant.js)
+        if o.get("courbes"):
+            data.setdefault("courbes", {}).update(o["courbes"])      # les textes sur une courbe, les lettres posées une à une (plus-courbe.js)
         if o.get("tenus"):
             data.setdefault("tenus", []).extend(o["tenus"])      # ce qui tourne en 3D sous la souris (mepPlus)
         if o.get("sections"):
@@ -1443,6 +1445,8 @@ def pose(html, version, page, pages=None, commune=""):
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+    if data.get("courbes"):
+        js = open(os.path.join(HERE, "editeur", "plus-courbe.js"), encoding="utf-8").read() + js      # les lettres posées une à une ; applique.js l'appelle
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     if data.get("quand") or data.get("tenus") or "data-mepp-" in blob or re.search(r'#mep-(?:copie|adresse|partage|imprime|retour|plein|hasard|video)\b', blob):
         # La vitesse, l'extrait, les boutons d'une vidéo, la seconde image, la loupe, les liens qui copient, partagent, impriment… applique.js l'appelle.

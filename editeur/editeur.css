@@ -260,6 +260,11 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .al-choix.al-images button i{width:46px;height:34px;background-position:center;background-size:cover;background-origin:border-box}
 .al-choix.al-images button s{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none}
 .al-choix.al-images button s u{display:block;width:54px;height:42px;background:currentColor}
+.al-choix.al-courbes button b{position:relative;height:44px;overflow:hidden}      /* les lettres posées une à une (plus-courbe-volet.js) */
+.al-choix.al-courbes button .lx-v i{position:absolute;left:50%;top:50%;width:auto;height:auto;font:700 1em/1 "Helvetica Neue",Arial,sans-serif;color:#f4f1ff}
+.lx-l{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px;max-height:170px;overflow:auto}
+.lx-l button{min-width:24px;height:26px;padding:0 4px;font-weight:700;font-size:13px}
+.lx-l button.faite{box-shadow:inset 0 -3px var(--lav)}.lx-l button.on{background:#ffd84a;color:#0b0a10!important;border-color:#ffd84a}
 .al-choix.al-3d button b{height:44px;overflow:hidden}      /* en volume (3D), les proportions, quand un objet se montre (plus-espace.js) */
 .al-choix.al-3d button i{width:28px;height:22px;border-radius:2px;background:repeating-linear-gradient(0deg,#0b0a1055 0 1px,transparent 1px 5.5px),repeating-linear-gradient(90deg,#0b0a1055 0 1px,transparent 1px 7px),linear-gradient(135deg,#c9beff,#6f58e8)}
 .esp-rap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}

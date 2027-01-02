@@ -41,7 +41,7 @@ const Pareils = (() => {
     });
     return m && !/^(\*|html|body|:root)$/.test(m.s) ? m.s : null;
   }
-  const aTexte = e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
+  const aTexte = e => [...e.childNodes].some(n => (n.nodeType === 3 || n.nodeName === "MEP-LX") && n.textContent.trim());
   function parRegle(e) {              // ce qui dit son genre dans la feuille du gabarit : la règle de sa taille (un texte), de son fond ou de sa bordure (une boîte)
     const texte = aTexte(e), boite = ["background-color", "background-image", "border-top-width", "border-top-left-radius", "box-shadow", "padding-top"], mots = ["font-size"], img = /^(IMG|VIDEO|SVG)$/i.test(e.tagName) ? ["object-fit", "width", "height", "border-top-left-radius"] : [];
     let s = regleDe(e, texte ? mots : img.length ? img : boite) || regleDe(e, texte ? ["color", "font-weight", "line-height", "letter-spacing", "text-transform", "font-family"].concat(boite) : boite);

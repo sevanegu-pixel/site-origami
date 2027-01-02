@@ -6,6 +6,7 @@ function mepApplique(doc, out, sauf) {
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
   if (doc.__mepTx) doc.__mepTx.rends();      // les textes découpés en lettres (anime-texte.js) redeviennent eux-mêmes le temps de poser la page ; vivant.js les relance
+  if (typeof MepLettres !== "undefined") MepLettres.rends(doc);      // ceux dont les lettres sont posées une à une (plus-courbe.js) aussi
   mepOrdonne(doc, out.ordre, out.sections, out.copies);      // d'abord les copies, les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
   mepMenu(doc, out.menu, out.ici || mepIci(doc), sauf);      // puis les menus du gabarit, rangés d'après le plan du site
   for (s in out.textes || {}) {
@@ -64,6 +65,7 @@ function mepApplique(doc, out, sauf) {
   mepFixes(doc, out.fixes);
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
+  doc.__mepCourbes = out.courbes || null; if (typeof MepLettres !== "undefined") MepLettres.pose(doc, sauf);      // les lettres posées une à une
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
   doc.__mepCp = out.cp || "";       // d'où charger les composants libres (vivant.js) ; dans l'appli, c'est elle qui le dit (composants.js)
   doc.__mepTenus = out.tenus || null; doc.__mepQuand = out.quand || null;      // ce qui ne se montre qu'à certains moments (plus-espace.js)
