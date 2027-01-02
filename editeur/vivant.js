@@ -586,7 +586,10 @@ function mepVit(doc) {
       // ce qui peut faire entrer un objet à l'écran : le défilement, la taille de la fenêtre, une page qui s'allonge, un volet qui s'ouvre
       var io = win.IntersectionObserver ? new win.IntersectionObserver(demandeE, { threshold: [0, 0.25, 0.5, 0.75, 1] }) : null;
       var ro = win.ResizeObserver ? new win.ResizeObserver(demandeE) : null;
-      if (io) guets.forEach(function (o) { io.observe(o.el); });
+      if (io) guets.forEach(function (o) {
+        io.observe(o.el);
+        for (var b = o.el.parentElement; b && b !== doc.body; b = b.parentElement) if (win.getComputedStyle(b).overflowY !== "visible") { io.observe(b); break; }      // et ce qui le coupe (une fenêtre surgissante, un volet) : d'un départ hors de là, on ne le verrait jamais arriver
+      });
       if (ro && doc.body) ro.observe(doc.body);
       win.addEventListener("scroll", demandeE, { passive: true }); win.addEventListener("resize", demandeE); win.addEventListener("load", demandeE);
       // on attend les polices de la page (1,2 s au plus) : un titre ne fait pas son entrée avant d'avoir ses lettres
