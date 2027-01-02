@@ -13,8 +13,8 @@
 function StudioVue(E, hote) {
   const D = hote.ownerDocument, F = D.defaultView || window, m = E.m, NS = "http://www.w3.org/2000/svg", borne = (v, a, b) => Math.max(a, Math.min(b, v)), rad = d => d * Math.PI / 180;
   hote.classList.add("st-vue"); hote.tabIndex = -1;
-  hote.innerHTML = `<canvas class="st-toile"></canvas><canvas class="st-voile" hidden></canvas><canvas class="st-avant" hidden></canvas><div class="st-dessus"></div><div class="st-pinceau" hidden><i></i></div><div class="st-source" hidden></div><div class="st-cherche" hidden></div><div class="st-fente" hidden><i></i><b>Avant</b><b>Après</b></div><div class="st-loupe" hidden><canvas width="110" height="110"></canvas><b></b></div>`;
-  const q = s => hote.querySelector(s), toile = q(".st-toile"), avant = q(".st-avant"), dessus = q(".st-dessus"), fente = q(".st-fente"), loupe = q(".st-loupe"), voile = q(".st-voile"), rond = q(".st-pinceau"), ailleurs = q(".st-source"), X = toile.getContext("2d"), XA = avant.getContext("2d"), XV = voile.getContext("2d");
+  hote.innerHTML = `<canvas class="st-toile"></canvas><canvas class="st-voile" hidden></canvas><canvas class="st-avant" hidden></canvas><div class="st-suivis" hidden></div><div class="st-dessus"></div><div class="st-pinceau" hidden><i></i></div><div class="st-source" hidden></div><div class="st-cherche" hidden></div><div class="st-fente" hidden><i></i><b>Avant</b><b>Après</b></div><div class="st-loupe" hidden><canvas width="110" height="110"></canvas><b></b></div>`;
+  const q = s => hote.querySelector(s), toile = q(".st-toile"), avant = q(".st-avant"), dessus = q(".st-dessus"), fente = q(".st-fente"), loupe = q(".st-loupe"), voile = q(".st-voile"), suivis = q(".st-suivis"), rond = q(".st-pinceau"), ailleurs = q(".st-source"), X = toile.getContext("2d"), XA = avant.getContext("2d"), XV = voile.getContext("2d");
   const V = { essai: null, hote, toile, R: { x: 0, y: 0, l: 1, h: 1, k: 1 }, qualite: 1, apres: null };
   let z = 0, cx = .5, cy = .5, outil = null, pip = null, tient = false, partage = false, part = .5, prevu = 0, fini = false, calme = 0, cleAvant = "", geste = false, rythme = [], dernier = 0, alerte = false;
 
@@ -40,7 +40,7 @@ function StudioVue(E, hote) {
     prevu = 0; toile.hidden = !pret(); if (fini || !pret() || m.perdu || hote.clientWidth < 20) { if (!pret()) avant.hidden = fente.hidden = dessus.hidden = true; return; } const film = enFilm(); hote.classList.toggle("cadre", enCadre());
     const r = V.essai || (outil && outil.nue ? outil.nue(E.r()) : E.r()), d = place(r), dpr = Math.min(2, F.devicePixelRatio || 1), plafond = (geste || V.joue ? PLEIN * V.qualite : PLEIN) / Math.max(d.l, d.h), k = Math.min(V.R.k * dpr, 1, plafond), L = Math.max(1, Math.round((film ? d.l : d.il) * k)), i = E.img();
     const o = { l: L, t: E.temps ? E.temps() : 0, alerte }; if (enCadre()) { o.cadre = etendue(r); o.simple = 1; o.h = Math.max(1, Math.round(d.ih * k)); }
-    const nu = tient && !enCadre(), t = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), essai: V.essai, nu, alerte }) : m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o); if (!t) return;
+    const nu = tient && !enCadre(), t = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), essai: V.essai || (outil && outil.nue && !nu ? r : null), seul: !V.essai && !!(outil && outil.nue), nu, alerte }) : m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o); if (!t) return;
     if (toile.width !== t.width || toile.height !== t.height) { toile.width = t.width; toile.height = t.height; } else X.clearRect(0, 0, t.width, t.height); X.drawImage(t, 0, 0);
     const R = nu && !film ? { x: V.R.ix, y: V.R.iy, l: V.R.il, h: V.R.ih } : V.R; for (const [n, v] of [["left", R.x], ["top", R.y], ["width", R.l], ["height", R.h]]) toile.style[n] = v + "px"; toile.classList.toggle("gros", V.R.k * dpr > 2.5);
     if (partage && !enCadre()) {
@@ -49,7 +49,7 @@ function StudioVue(E, hote) {
     }
     const z_ = !nu && !V.essai && !enCadre() && i && !(E.film && V.joue) && outil && outil.zone && outil.voile && outil.voile() && outil.zone(); voile.hidden = !z_;
     if (z_) { const a = m.voile(i, r, z_, { l: Math.min(1400, V.R.il * dpr * (geste ? .5 : 1)) }); if (voile.width !== a.width || voile.height !== a.height) { voile.width = a.width; voile.height = a.height; } else XV.clearRect(0, 0, a.width, a.height); XV.drawImage(a, 0, 0); for (const [n, v] of [["left", V.R.ix], ["top", V.R.iy], ["width", V.R.il], ["height", V.R.ih]]) voile.style[n] = v + "px"; voile.classList.toggle("attend", !!(outil.attend && outil.attend())); }
-    avant.hidden = fente.hidden = !partage || enCadre(); marques(r); if (!rond.hidden) cercle();
+    avant.hidden = fente.hidden = !partage || enCadre(); marques(r); marqueSuivis(r); if (!rond.hidden) cercle();
     if (geste || V.joue) { const n = performance.now(); if (dernier && n - dernier < 400) { rythme.push(n - dernier); if (rythme.length > 5) rythme.shift(); const moy = rythme.reduce((a, b) => a + b, 0) / rythme.length; if (rythme.length > 4 && moy > 42 && V.qualite > .3) { V.qualite *= .8; rythme = []; } } dernier = n; }      // une image trop lourde pour suivre la souris se dessine plus petite le temps du geste
     clearTimeout(calme); calme = setTimeout(() => { if (!fini && V.apres && !V.essai) V.apres(); }, 90);
   }
@@ -273,6 +273,10 @@ function StudioVue(E, hote) {
     if (boitesLa() && !pip && pret()) { dessus.hidden = false; if (marqueBoites()) return; }
     if (pip || !outil || !E.img() || V.essai && !outil.cadre || E.film && V.joue) { dessus.hidden = true; return; } dessus.hidden = tient || (V.essai && !!outil.cadre) || false;
     if (outil.cadre) marqueCadre(r); else if (outil.reperes) marqueReperes(); else if (outil.zone && outil.zone()) { if (/^(rond|bande|degrade)$/.test(outil.zone().g) && !pinceau()) marqueZone(); else dessus.replaceChildren(); } else if (outil.point) marquePoint(); else dessus.replaceChildren();
+  }
+  function marqueSuivis(r) {          // qui l'on suit, encadré ; et, pendant qu'on recadre, où est le cadre qui le suit
+    const i = E.img(), voit = E.suivis && i && pret() && !V.essai && !V.essaiFilm && !tient, l = voit ? E.suivis() : [], k = voit && enCadre() ? E.enRoute() : null; suivis.hidden = !l.length && !k; if (suivis.hidden) return; const c = enCadre() ? etendue(r) : cadreDe(r), b = (x0, y0, x1, y1, s) => `<i class="${s}" style="left:${V.R.ix + x0 * V.R.il}px;top:${V.R.iy + y0 * V.R.ih}px;width:${(x1 - x0) * V.R.il}px;height:${(y1 - y0) * V.R.ih}px"></i>`;
+    suivis.innerHTML = l.map(e => { const p = [[e[0], e[1]], [e[2], e[1]], [e[0], e[3]], [e[2], e[3]]].map(([x, y]) => StudioGeo.ou(i.l, i.h, c, x * 2 - 1, y * 2 - 1)), x = p.map(z => z[0]), y = p.map(z => z[1]); return b(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y), "qui"); }).join("") + (k ? b((k.x - k.l / 2 - c.x + c.l / 2) / c.l, (k.y - k.h / 2 - c.y + c.h / 2) / c.h, (k.x + k.l / 2 - c.x + c.l / 2) / c.l, (k.y + k.h / 2 - c.y + c.h / 2) / c.h, "ou") : "");
   }
   V.outil = o => { const c0 = enCadre(); outil = o || null; rogne = null; dessus.replaceChildren(); hote.classList.toggle("cadre", enCadre()); if (c0 !== enCadre()) ditZoom(); else if (c0 && V.R && V.R.l) marqueCadre(E.r()); cercle(); V.peint(); };      // le cadre reste là d'une image à l'autre, sans clignoter
   V.enCadre = enCadre; V.couleur = couleur;
