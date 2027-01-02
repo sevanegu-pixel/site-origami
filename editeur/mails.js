@@ -20,12 +20,22 @@ const Mails = (() => {
   async function fenetre() {
     const r = await window.ATELIER_FENETRE("mails", "Mails", 1180, 760); if (!r) return null;
     if (r !== R) {
-      R = r; ecran = null; r.classList.add("ml-racine");
+      R = r; ecran = null; r.classList.add("ml-racine"); tientClavier(r);
       r.addEventListener("atelier-ferme", () => { if (R !== r) return; if (ecran && ecran.ferme) ecran.ferme(); ecran = null; R = null; const c = choix_; choix_ = null; if (c) c.fin(null); const b = document.getElementById("rail-mails"); if (b) b.classList.remove("on"); }, { once: true });
     }
     const b = document.getElementById("rail-mails"); if (b) b.classList.add("on");
     if (!fenetre.pret) fenetre.pret = Promise.all([MM.lisIdentite(), Polices.charge(), MM.charge(), MM.choisitPhotos()]).catch(e => console.warn(e));      // ce que le site dit de lui-même, ses polices, ses photos : lus une fois
     return R;
+  }
+  /* Un bouton ou une feuille qui s'en va pendant qu'on s'en sert rend le clavier à la page : la touche suivante (⌫, e…) agirait sur l'objet choisi derrière la fenêtre. Tant qu'on n'a pas cliqué ailleurs, elle revient ici. */
+  function tientClavier(r) {
+    const D = r.ownerDocument, V = D.defaultView, F = r.closest(".flot") || r; let ici = true;
+    const ou = ev => { ici = F.contains(ev.target); }, part = () => { const a = D.activeElement; if (a && a !== D.body && !F.contains(a)) ici = false; }, touche = ev => {
+      if (!ici || ev.target !== D.body || !F.isConnected || R !== r || !W()) return; const z = [...W().querySelectorAll(".ml-voile")].pop() || W(), x = {}; ["key", "code", "location", "ctrlKey", "metaKey", "altKey", "shiftKey", "repeat", "isComposing"].forEach(k => { x[k] = ev[k]; });
+      ev.stopImmediatePropagation(); z.focus({ preventScroll: true }); if (!z.dispatchEvent(new V.KeyboardEvent("keydown", Object.assign(x, { bubbles: true, cancelable: true })))) ev.preventDefault();
+    };
+    D.addEventListener("pointerdown", ou, true); D.addEventListener("focusin", ou, true); V.addEventListener("blur", part); V.addEventListener("keydown", touche, true);
+    r.addEventListener("atelier-ferme", () => { D.removeEventListener("pointerdown", ou, true); D.removeEventListener("focusin", ou, true); V.removeEventListener("blur", part); V.removeEventListener("keydown", touche, true); }, { once: true });
   }
   const W = () => R && R.firstElementChild, dit = (t, x) => { if (W()) EC.mot(W(), t, x); };
   async function quitte() { if (ecran && ecran.ferme) await ecran.ferme(); ecran = null; }
