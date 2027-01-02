@@ -200,8 +200,8 @@ const Lisible = (() => {
   const NOTES = new Set(["pa", "tb", "gf", "rx", "nat", "rg"]);      // ce que l'éditeur note tout seul d'un objet dès qu'on le choisit (noteCalques, itemDe) : rien n'a bougé pour autant
   const vaines = new WeakSet();        // les feuilles de police qui ne viendront pas (hors connexion) : on ne les attend qu'une fois
   /* Les polices d'un modèle arrivent parfois après lui : il se replace alors tout seul, tant que rien d'autre n'a bougé, sans pas de plus dans « Annuler ». */
-  function replace(f, faits, s) {      // f : le modèle tel qu'il a été décrit ; faits : les repères de ses objets, dans l'ordre ; s : sa section. Ou une liste de [f, faits, s] (une page entière)
-    const L = Array.isArray(f) ? f : [[f, faits, s]], manquent = () => [...new Set(L.flatMap(x => manque(x[0])))];
+  function replace(f, faits, s, z) {   // f : le modèle tel qu'il a été décrit ; faits : les repères de ses objets, dans l'ordre ; s : sa section ; z : de combien on l'a rapetissé, par appareil (dans un onglet). Ou une liste de [f, faits, s] (une page entière)
+    const L = Array.isArray(f) ? f : [[f, faits, s, z]], manquent = () => [...new Set(L.flatMap(x => manque(x[0])))];
     const D = doc, neuf = !Polices.catalogue();    // tant que la feuille d'une police n'est pas là, le navigateur ne sait pas qu'il attend cette police : on attend d'abord la liste, puis les feuilles
     const feuilles = () => [...D.querySelectorAll("link[data-mep-police]")].filter(x => !x.sheet && !vaines.has(x)).map(x => new Promise(va => { const fini = () => { if (!x.sheet) vaines.add(x); va(); }; ["load", "error"].forEach(n => x.addEventListener(n, fini, { once: true })); setTimeout(fini, 3000); }));
     const etat = () => JSON.stringify(P, (k, v) => NOTES.has(k) ? undefined : v);
@@ -209,10 +209,10 @@ const Lisible = (() => {
     (neuf ? Polices.charge().then(Polices.poseTout) : Promise.resolve()).then(() => Promise.all(feuilles())).then(() => Promise.all(manquent().map(x => D.fonts.load(x).catch(() => {})))).then(() => {
       if (doc !== D || etat() !== tel || enTexte) return; let change = false;
       const met = (g, k, v) => { if (g && v != null && g[k] !== v && !(g[k] == null && k === "fs")) { g[k] = v; change = true; } };
-      L.forEach(([f, faits, s]) => {
-        const r = place(f), S = P.el[s]; if (!S) return;
-        r.objets.forEach((o, i) => { const it = P.el[faits[i]]; if (!it) return; [["d", 2], ["m", 3]].forEach(([q, n]) => { const p = o[n]; if (!p || !it[q]) return; met(it[q], "y", p.y); if (it[q].h != null) met(it[q], "h", p.h); if (p.ha) met(it[q], "ha", p.ha); if (p.fs != null && it[q].fs !== p.fs) { it[q].fs = p.fs; change = true; } if (p.lh != null) met(it[q], "lh", p.lh); }); });
-        if (f.sorte !== "fenetre") { met(S.d, "h", r.h); met(S.m, "h", r.hm); } else { if (f.hb != null && S.d.hv == null) met(S.d, "h", r.h); if (f.hbm != null && S.m.hv == null) met(S.m, "h", r.hm); }      // une fenêtre garde la hauteur qu'elle dit, sauf si elle suit son contenu
+      L.forEach(([f, faits, s, z]) => {
+        const r = place(f), S = P.el[s], k = (q, v) => z && z[q] && z[q] !== 1 && typeof v === "number" ? Math.round(v * z[q]) : v; if (!S) return;
+        r.objets.forEach((o, i) => { const it = P.el[faits[i]]; if (!it) return; [["d", 2], ["m", 3]].forEach(([q, n]) => { const p = o[n]; if (!p || !it[q]) return; met(it[q], "y", k(q, p.y)); if (it[q].h != null) met(it[q], "h", k(q, p.h)); if (p.ha) met(it[q], "ha", p.ha); if (p.fs != null && it[q].fs !== k(q, p.fs)) { it[q].fs = k(q, p.fs); change = true; } if (p.lh != null) met(it[q], "lh", p.lh); }); });
+        if (f.sorte !== "fenetre") { met(S.d, "h", k("d", r.h)); met(S.m, "h", k("m", r.hm)); } else { if (f.hb != null && S.d.hv == null) met(S.d, "h", r.h); if (f.hbm != null && S.m.hv == null) met(S.m, "h", r.hm); }      // une fenêtre garde la hauteur qu'elle dit, sauf si elle suit son contenu
       });
       if (!change) return;
       rendu(); if (!enApercu && !apercuEnCours) Fil.redit(); calqueAJour();

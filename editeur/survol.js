@@ -31,7 +31,7 @@ const DANS_SURVOL = ".mepw-cadre,.mepw-liens>li>a,.mepw-bt,.mepw-res a,.mepw-res
 /* Les réglages qui ont une version survolée : leur chemin en mode Survol. Ceux d'allure passent sous c.sv ; la taille du texte et l'interligne
    (réglés par appareil en temps normal) y passent aussi, communs aux deux appareils ; les réglages « Au survol » d'un élément tout fait
    (galerie, menu, pastilles…) restent les leurs. */
-const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|lt|dt|cap|op|rayon|rayons|rond|bd|filet|orne\.c|omb|ombs|refl|fil|bflou|mel|curseur|des)(\.|$)/;
+const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|lt|dt|cap|op|rayon|rayons|rond|bd|filet|orne\.c|omb|ombs|refl|fil|fd|bflou|mel|curseur|des)(\.|$)/;
 const SV_G = { "g.fs": "c.sv.fs", "g.lh": "c.sv.lh" };
 const SV_A = /^a\.(fonds|couleurs|survol|cs|fs|ts|zoom|trait|te)$/;
 const SV_ANCIENS = { "c.sv.bd.c": "c.sv.bdc", "c.sv.fil.lum": "c.sv.lum" };      // deux réglages d'avant ce mode, gardés tels quels : la couleur de bordure et la luminosité au survol
@@ -103,7 +103,7 @@ function survolAJour() {              // après chaque réglage : l'objet a pu �
   let st = doc.getElementById("mep-survol"); const e = survolMontre && mode === "edit" ? trouve(survolMontre) : null, porte = new Set();
   if (e) {
     for (let p = e; p && p !== doc.documentElement; p = p.parentElement) porte.add(p);
-    if (e.tagName === "MEP-A") { e.querySelectorAll(DANS_SURVOL).forEach(x => porte.add(x)); [].forEach.call(e.children, x => { if (x.tagName === "A") porte.add(x); }); }
+    if (e.tagName === "MEP-A") { e.querySelectorAll(DANS_SURVOL).forEach(x => { if (x.closest("mep-a") === e || estBoite(survolMontre)) porte.add(x); }); [].forEach.call(e.children, x => { if (x.tagName === "A") porte.add(x); }); }
   }
   doc.querySelectorAll("[data-mep-survol]").forEach(x => { if (!porte.has(x)) x.removeAttribute("data-mep-survol"); });
   porte.forEach(x => { if (!x.hasAttribute("data-mep-survol")) x.setAttribute("data-mep-survol", ""); });
@@ -306,10 +306,10 @@ function demandePar(s) {              // la prochaine fois qu'on clique un objet
   dit("Clique sur l'objet qui doit le faire apparaître au survol. Échap : il reste toujours visible.", 15000);
 }
 function finChoixPar(t) {             // t : l'élément cliqué (rien : on annule)
-  const s = choixPar; choixPar = null; document.body.classList.remove("choix-par");
+  const s = choixPar; choixPar = null; document.body.classList.remove("choix-par"); if (typeof s === "function") { s(t); return; }      // un autre réglage demande un objet de la page (Clics.designe)
   if (!s || !t) { if (s) dit("Il reste toujours visible."); return; }
   const T = selecteur(t), e = trouve(s);
-  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T))))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
+  if (!T || T === s || t === doc.body || t === doc.documentElement || (e && (e.contains(t) || (t.contains(e) && !estBoite(T) && !enfantsBoite(T).length)))) { dit("Cet objet ne peut pas le faire apparaître : il reste toujours visible."); return; }
   attachePar(s, T); rendu(); valide(); choisit(e, false, true); peint();
   dit(`Il apparaît maintenant au survol de « ${nomPar(T)} ».`);
 }

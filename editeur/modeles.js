@@ -110,9 +110,11 @@ function poseObjets(brut, nom) {      // des objets ensemble, dans une boîte in
   if (f.wm || f.hm || f.w <= 350) {   // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée ; assez étroite, elle y garde la sienne (ce qu'elle tient ne rétrécit pas)
     const wm = f.wm || (f.w <= 350 ? f.w : it.m.w); Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm, h: f.hm || (wm === f.w ? f.h : it.m.h) }); delete it.m.wl;
   }
+  const dansZone = Zones.est(boiteDe(B)); if (dansZone) { Object.assign(it.d, { w: f.w, h: f.h }); if (!f.wm) it.m.w = Math.min(f.w, 300); }      // dans un onglet, un volet : garnie à sa taille, puis ajustée à son panneau avec ce qu'elle tient
   const cles = {}, place = o => { const k = poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]); if (o[5]) cles[o[5]] = k; return k; };
   const faits = Lisible.section(f, Lisible.sous(B)).objets.map(o => [place(o), o[6]]); faits.forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
-  sel = B; sels = [B]; rendu(); valide(); peint(); if (suit) Lisible.replace(brut, faits.map(x => x[0]), B);
+  const l0 = { d: it.d.w, m: it.m.w }; sel = B; sels = [B]; rendu(); if (dansZone) Zones.logeNeuf([B]); valide(); peint();
+  if (suit) Lisible.replace(brut, faits.map(x => x[0]), B, { d: it.d.w / l0.d, m: it.m.w / l0.m });
 }
 
 /* ---------- l'aperçu au passage de la souris ---------- */
@@ -134,7 +136,7 @@ function apercuDebut(k, case_) {      // k : la clé d'une case du catalogue (NO
   try { enApercu = true; geste(); } catch (e) { console.warn("aperçu de " + k, e); }
   finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
   apercuEnCours = { k, avant };
-  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
+  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).filter(s => !Zones.est(s)).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
   if (!neufs.length && avant.P === JSON.stringify(P)) { apercuEnCours = null; return; }
   let st = doc.getElementById("mep-apercu-css");
   if (!st) { st = doc.createElement("style"); st.id = "mep-apercu-css"; doc.head.appendChild(st); }

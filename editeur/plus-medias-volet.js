@@ -71,7 +71,8 @@ const Medias = (() => {
         + choix("À la fin", "c.vd.fin", [["", "Elle reste sur sa dernière image"], ["debut", "Elle revient à sa première image"], ["affiche", "L'image d'attente revient"]]))
       + boite("vd-boutons", "Boutons sur la vidéo", (a ? choix("Bouton ▶ au milieu", "c.vd.bj.f", [["", "Aucun"], ["rond", "Rond"], ["contour", "Rond, en contour"], ["carre", "Carré"], ["doux", "Carré, coins doux"], ["nu", "Le triangle seul"]], true)
           + (j.f ? num("Taille", "c.vd.bj.t", { min: 32, max: 220, u: "px", ph: 74 }) + couleur("Couleur", "c.vd.bj.c") + (/^(nu|contour)$/.test(j.f) ? "" : couleur("Fond", "c.vd.bj.cf")) + (j.f === "nu" ? "" : champ("Un mot à côté", "c.vd.bj.tx", "Voir le film")) : "") : "")
-        + choix("Bouton du son", "c.vd.bs.ou", [["", "Aucun"], ["bd", "En bas à droite"], ["bg", "En bas à gauche"], ["hd", "En haut à droite"], ["hg", "En haut à gauche"]], true) + (b.ou ? couleur("Couleur", "c.vd.bs.c") + couleur("Fond", "c.vd.bs.cf") + (a ? "" : petit("Il se voit en mode « Naviguer ».")) : ""));
+        + choix("Bouton du son", "c.vd.bs.ou", [["", "Aucun"], ["bd", "En bas à droite"], ["bg", "En bas à gauche"], ["hd", "En haut à droite"], ["hg", "En haut à gauche"]], true) + (b.ou ? couleur("Couleur", "c.vd.bs.c") + couleur("Fond", "c.vd.bs.cf") + (a ? "" : petit("Il se voit en mode « Naviguer ».")) : ""))
+      + SousTitres.volet(a, c, boite, bouton);
   }
 
   /* ---------- un bouton, un lien ---------- */
@@ -93,7 +94,7 @@ const Medias = (() => {
   }
 
   /* ---------- ce qu'un lien fait : une page, un mail, un appel, une copie… ---------- */
-  const ACTES = [["adresse", "Ouvre une page, une adresse, un fichier"], ["endroit", "Descend à un endroit de la page"], ["haut", "Remonte en haut de la page"], ["mail", "Écrit un mail"], ["tel", "Appelle un numéro"], ["sms", "Écrit un SMS"], ["wa", "Écrit sur WhatsApp"], ["video", "Lance ou arrête une vidéo de la page"],
+  const ACTES = [["adresse", "Ouvre une page, une adresse, un fichier"], ["endroit", "Descend à un endroit de la page"], ["va", "Va jusqu'à un objet de la page"], ["montre", "Montre ou cache un objet"], ["haut", "Remonte en haut de la page"], ["mail", "Écrit un mail"], ["tel", "Appelle un numéro"], ["sms", "Écrit un SMS"], ["wa", "Écrit sur WhatsApp"], ["video", "Lance ou arrête une vidéo de la page"],
     ["copie", "Copie un texte (un code, une adresse)"], ["lien", "Copie l'adresse de la page"], ["partage", "Partage la page"], ["imprime", "Imprime la page"], ["plein", "Met le site en plein écran"], ["hasard", "Ouvre une page au hasard"], ["retour", "Revient à la page d'avant"]];
   const decode = t => { try { return decodeURIComponent(t || ""); } catch (e) { return t || ""; } }, code = encodeURIComponent, chiffres = t => String(t || "").replace(/[^\d+]/g, "");
   function lisLien(u) {                // une adresse → { t : ce qu'elle fait, et de quoi }
@@ -101,7 +102,7 @@ const Medias = (() => {
     if ((m = /^mailto:([^?]*)\??(.*)$/i.exec(u))) { const q = {}; m[2].split("&").forEach(x => { const i = x.indexOf("="); if (i > 0) q[x.slice(0, i).toLowerCase()] = decode(x.slice(i + 1).replace(/\+/g, "%20")); }); return { t: "mail", a: decode(m[1]), o: q.subject || "", m: q.body || "" }; }
     if ((m = /^tel:(.*)$/i.exec(u))) return { t: "tel", n: m[1] }; if ((m = /^sms:([^?&]*)[?&]?(?:body=)?(.*)$/i.exec(u))) return { t: "sms", n: m[1], m: decode(m[2]) };
     if ((m = /^https:\/\/wa\.me\/(\d*)\??(?:text=)?(.*)$/i.exec(u))) return { t: "wa", n: m[1] ? "+" + m[1] : "", m: decode(m[2]) };
-    if (u === "#top") return { t: "haut" }; if ((m = /^#mep-(copie|video|hasard)=?(.*)$/.exec(u))) return { t: m[1], v: decode(m[2]) };
+    if (u === "#top") return { t: "haut" }; if ((m = /^#mep-(copie|video|hasard|montre|va)=?(.*)$/.exec(u))) return { t: m[1], v: decode(m[2]) };
     if ((m = /^#mep-(adresse|partage|imprime|plein|retour)$/.exec(u))) return { t: m[1] === "adresse" ? "lien" : m[1] };
     if (/^#(?!mep-)[^\s]/.test(u)) return { t: "endroit", v: u.slice(1) }; return { t: "adresse", u };
   }
@@ -109,7 +110,7 @@ const Medias = (() => {
   function ecritLien(x) {
     const q = o => { const l = Object.keys(o).filter(k => o[k]).map(k => k + "=" + code(o[k])); return l.length ? "?" + l.join("&") : ""; };
     return { adresse: () => x.u || "", endroit: () => "#" + (x.v || "suite"), haut: () => "#top", mail: () => "mailto:" + String(x.a || "").trim().replace(/\s/g, "") + q({ subject: x.o, body: x.m }), tel: () => "tel:" + chiffres(x.n), sms: () => "sms:" + chiffres(x.n) + q({ body: x.m }), wa: () => "https://wa.me/" + INTER(x.n) + q({ text: x.m }),
-      video: () => "#mep-video=" + code(x.v || ""), copie: () => "#mep-copie=" + code(x.v || ""), hasard: () => "#mep-hasard=" + code(x.v || ""), lien: () => "#mep-adresse", partage: () => "#mep-partage", imprime: () => "#mep-imprime", plein: () => "#mep-plein", retour: () => "#mep-retour" }[x.t]();
+      video: () => "#mep-video=" + code(x.v || ""), copie: () => "#mep-copie=" + code(x.v || ""), hasard: () => "#mep-hasard=" + code(x.v || ""), montre: () => "#mep-montre=" + code(x.v || ""), va: () => "#mep-va=" + code(x.v || ""), lien: () => "#mep-adresse", partage: () => "#mep-partage", imprime: () => "#mep-imprime", plein: () => "#mep-plein", retour: () => "#mep-retour" }[x.t]();
   }
   const endroits = () => [...doc.querySelectorAll("main [id], mep-s[id], mep-a [id], footer[id], section[id]")].filter(x => x.id && !/^mep-|^mx-|^_/.test(x.id) && x.tagName !== "INPUT" && !x.closest("form,svg")).map(x => [x.id, ((x.textContent || "").trim().replace(/\s+/g, " ").slice(0, 34) || x.id)]).filter((x, i, l) => l.findIndex(y => y[0] === x[0]) === i).slice(0, 60);
   const videos = () => [...doc.querySelectorAll("video")].map(v => { const h = v.closest("mep-a") || v, s = selecteur(h); return s ? [s, (P.el[s] || {}).alias || nomFichier(v.currentSrc || v.src || "") || "Vidéo"] : null; }).filter(Boolean);
@@ -117,16 +118,19 @@ const Medias = (() => {
   function lien(k, v, reste) {
     if (estLienFen(v)) return reste; const x = lisLien(v), L = (n, t, ph, type) => rang(t, `<input type="text"${type ? ` inputmode="${type}"` : ""} data-lk="${n}" data-lk-k="${k}" value="${esc(x[n] || "")}" placeholder="${esc(ph || "")}">`), T = (n, t, ph) => rang(t, `<textarea data-lk="${n}" data-lk-k="${k}" rows="3" placeholder="${esc(ph || "")}">${esc(x[n] || "")}</textarea>`), S = (n, t, l) => rang(t, `<select data-lk="${n}" data-lk-k="${k}">${l.map(o => `<option value="${esc(o[0])}"${o[0] === x[n] ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`);
     const E = x.t === "endroit" ? endroits() : x.t === "video" ? videos() : [], ailleurs = x.v && !E.some(y => y[0] === x.v) ? [[x.v, x.v + " (introuvable ici)"]] : [];
-    const plus = { adresse: () => reste, endroit: () => E.length ? S("v", "Où", ailleurs.concat(E)) + petit("« Ajouter › Ancre » pose un repère où tu veux dans la page.") : petit("Cette page n'a pas encore de repère : « Ajouter › Ancre » en pose un où tu veux, puis il se choisit ici."), haut: () => "", mail: () => L("a", "À", "contact@exemple.ch", "email") + L("o", "Objet", "facultatif") + T("m", "Message", "déjà écrit, facultatif"), tel: () => L("n", "Numéro", "+41 79 000 00 00", "tel"), sms: () => L("n", "Numéro", "+41 79 000 00 00", "tel") + T("m", "Message", "déjà écrit, facultatif"),
+    const plus = { adresse: () => reste, endroit: () => E.length ? S("v", "Où", ailleurs.concat(E)) + petit("« Ajouter › Ancre » pose un repère où tu veux dans la page.") : petit("Cette page n'a pas encore de repère : « Ajouter › Ancre » en pose un où tu veux, puis il se choisit ici."), haut: () => "", montre: () => Clics.cases(x, k), va: () => Clics.cases(x, k), mail: () => L("a", "À", "contact@exemple.ch", "email") + L("o", "Objet", "facultatif") + T("m", "Message", "déjà écrit, facultatif"), tel: () => L("n", "Numéro", "+41 79 000 00 00", "tel"), sms: () => L("n", "Numéro", "+41 79 000 00 00", "tel") + T("m", "Message", "déjà écrit, facultatif"),
       wa: () => L("n", "Numéro", "+41 79 000 00 00", "tel") + T("m", "Message", "déjà écrit, facultatif"), copie: () => T("v", "Le texte à copier", "CH93 0000 0000 0000 0000 0") + petit("Une bulle dit « Copié »."), video: () => E.length ? S("v", "Laquelle", ailleurs.concat([["", "Choisir…"]], E)) : petit("Il n'y a pas de vidéo sur cette page."),
       hasard: () => petit("Une page du menu, jamais celle où l'on est. Les pages se choisissent au moment où tu règles ce bouton : les ajouter ou les retirer ici.") + T("v", "Les pages", "agenda.html, contact.html"), lien: () => petit("Une bulle dit « Lien copié »."), partage: () => petit("Ouvre le partage du téléphone ou du navigateur ; sans lui, copie l'adresse de la page."), imprime: () => "", plein: () => petit("Un second clic en sort. L'iPhone ne le permet pas."), retour: () => "" }[x.t]();
     return rang("Un clic", `<select data-lk-t="${k}">${ACTES.map(o => `<option value="${o[0]}"${o[0] === x.t ? " selected" : ""}>${o[1]}</option>`).join("")}</select>`) + plus;
   }
+  /* sous une adresse : l'ouvrir ailleurs, ou enregistrer le fichier. ou : « a » (un objet ajouté) ou « c » (un objet du site) ; rien pour un mail, un numéro, une fenêtre… */
+  const onglet = (ou, v, mot) => estLienFen(v) || lisLien(v).t !== "adresse" ? "" : (/^(\.\.\/)?(photos|videos|fichiers)\//.test(v || "") ? coche(ou + ".dl", "Enregistrer le fichier au lieu de l'ouvrir", false, true) : "") + (lire(ou + ".dl") && /\//.test(v || "") && !/^https?:/.test(v) ? "" : coche(ou + ".cible", mot || "Ouvrir dans un nouvel onglet"));
   function branche() {
     panneau.querySelectorAll("[data-enfonce]").forEach(s => { s.onchange = () => { const v = s.value.split(",").map(x => x ? +x : undefined); ecrire("c.cl", undefined); ["dy", "sc", "lum"].forEach((k, i) => { if (v[i] != null) ecrire("c.cl." + k, v[i]); }); fini(); }; });
     const met = (k, x) => { ecrire(k, ecritLien(x) || undefined); rendu(); valide(); };
-    panneau.querySelectorAll("[data-lk-t]").forEach(s => { s.onchange = () => { const k = s.dataset.lkT, x = lisLien(lire(k)), t = s.value, E = t === "endroit" ? endroits() : t === "video" ? videos() : [], y = { t, n: x.n, m: x.m, v: E.length ? E[0][0] : "" };
+    panneau.querySelectorAll("[data-lk-t]").forEach(s => { s.onchange = () => { const k = s.dataset.lkT, x = lisLien(lire(k)), t = s.value, E = t === "endroit" ? endroits() : t === "video" ? videos() : [], y = { t, n: x.n, m: x.m, v: E.length ? E[0][0] : "" }; if (x.t === t) return;
       if (t === "hasard") y.v = planSite().map(p => p.f).filter(Boolean).join("|"); met(k, y); peint(); }; });
+    Clics.branche(met);              // plus-clics.js
     panneau.querySelectorAll("[data-lk]").forEach(i => { i.onchange = () => { const k = i.dataset.lkK, x = lisLien(lire(k)); x[i.dataset.lk] = x.t === "hasard" ? i.value.split(/[\s,|]+/).filter(Boolean).join("|") : i.value; met(k, x); }; });
   }
 
@@ -147,8 +151,9 @@ const Medias = (() => {
       }); fini();
     },
     imBouge: () => { bouge(); peint(); },
+    stOuvre: () => SousTitres.ouvre(),
     vdVoir: () => { const e = trouve(sel), v = e && (e.tagName === "VIDEO" ? e : e.querySelector("video")); if (!v) return; if (v.paused) { v.muted = true; const p = v.play(); if (p) p.then(peint, () => dit("Cette vidéo ne se lit pas ici.")); } else { v.pause(); peint(); } },
     icOu: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const e = trouve(s), it = itemDe(s, true), x = it.c.ic; if (!x) return; if (v === "g") delete x.ou; else x.ou = v; const t = e && (e.querySelector("a") || e), fs = t && parseFloat(win.getComputedStyle(t).fontSize); if (v === "seul" && fs > 0) x.px = +fs.toFixed(1); else if (v !== "seul") delete x.px; }); fini(); },
   };
-  return { image, video, symbole, pression, arrivee, lien, branche, bouge, FAITS, lisLien, ecritLien, ACTES };
+  return { image, video, symbole, pression, arrivee, lien, onglet, branche, bouge, FAITS, lisLien, ecritLien, ACTES };
 })();

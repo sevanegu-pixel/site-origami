@@ -22,11 +22,6 @@ function liste(chemin, items, o) {    // o : nom(x, i) · corps(base, x, i) · p
       + `</div>${on ? `<div class="corpsi">${o.corps(`a.${chemin}.${i}`, x, i)}</div>` : ""}</div>`;
   }).join("")}<div class="outils">${bouton("itemAjoute", "＋ " + o.plus, ` data-c="${chemin}"`)}${o.autres || ""}</div></div>`;
 }
-const pastillesVolet = d => `${segs("Montrer", "a.aff", [["initiales", "Initiales"], ["nom", "Nom entier"]])}${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]])}${segs("Alignement", "a.al", [["g", "⇤"], ["c", "↔"], ["d", "⇥"]])}
-  ${num("Taille", "a.taille", { min: 20, max: 120, u: "px" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}${num("Taille du signe", "a.k", { min: 0.2, max: 0.8, pas: 0.02 })}${choix("Graisse", "a.gras", [["", "Grasse"], ["400", "Normale"], ["600", "Demi-grasse"], ["900", "Très grasse"]])}
-  ${choix("Forme", "a.forme", [["", "Ronde"], ["arrondi", "Coins arrondis"], ["carre", "Carrée"], ["libre", "Arrondi choisi"]], true)}${d.forme === "libre" ? num("Arrondi", "a.rayon", { min: 0, max: 60, u: "px" }) : ""}
-  ${couleur("Fond", "a.fond")}${couleur("Couleur", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 8, u: "px" })}${couleur("Couleur du contour", "a.bc")}
-  ${sous("Au survol")}${boutonSurvol()}${couleur("Fond", "a.fonds")}${couleur("Couleur", "a.couleurs")}`;
 const GRAISSES = [["", "Demi-grasse"], ["400", "Normale"], ["700", "Grasse"]], TROIS = [["g", "⇤"], ["c", "↔"], ["d", "⇥"]], TEXTE3 = [["left", "⇤"], ["center", "↔"], ["right", "⇥"]];
 
 /* ---------- le volet de chaque sorte : neuf(chemin) donne un nouvel élément de liste, volet(d, a) les groupes de réglages ---------- */
@@ -37,24 +32,24 @@ const REGLAGES = {
       const defile = /^(diapo|bande)$/.test(d.mode), items = d.items || (d.items = []);
       return groupe("w-images", `Images (${items.length})`, liste("items", items, {
           nom: (x, i) => x.legende || x.alt || nomImage(x.src, i), vignette: x => x.src,
-          corps: (b, x, i) => image("Image", b + ".src", x.src) + recadreItem(sel, i) + retoucheItem(b + ".src") + (d.clic === "agrandir" ? rang("Autre image", `<button data-act="imageChoisit" data-pour="${b}.full" title="Ouvrir une autre image en grand que celle de la miniature">${x.full ? "Changer…" : "En grand…"}</button>${x.full ? `<button data-act="imageRetire" data-pour="${b}.full" title="Ouvrir la même image">✕</button>` : ""}`) : "") + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
+          corps: (b, x, i) => image("Image", b + ".src", x.src) + recadreItem(sel, i) + retoucheItem(b + ".src") + GaleriePlus.entree(b, x, d) + (d.clic === "agrandir" ? rang("Autre image", `<button data-act="imageChoisit" data-pour="${b}.full" title="Ouvrir une autre image en grand que celle de la miniature">${x.full ? "Changer…" : "En grand…"}</button>${x.full ? `<button data-act="imageRetire" data-pour="${b}.full" title="Ouvrir la même image">✕</button>` : ""}`) : "") + champ("Légende", b + ".legende", "facultative", null, true) + champ("Description", b + ".alt", "pour les personnes malvoyantes et Google")
             + (d.clic === "lien" ? champ("Lien au clic", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") : ""),
           plus: "Ajouter des images…" }), true)
-        + groupe("w-galerie", "Présentation", `${choix("Disposition", "a.mode", [["grille", "Grille régulière"], ["mosaique", "Mosaïque (hauteurs libres)"], ["diapo", "Diaporama (une image à la fois)"], ["bande", "Bande qui défile"]], true)}
-          ${defile ? "" : num("Colonnes", "a.cols", { min: 1, max: 8, ph: 3 }) + numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4, ph: 2 })}
+        + groupe("w-galerie", "Présentation", `${choix("Disposition", "a.mode", GAL_MODES, true)}
+          ${defile || /^(rangs|eventail|sansfin)$/.test(d.mode) ? "" : num("Colonnes", "a.cols", { min: 1, max: 8, ph: 3 }) + numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 8 }) + num("Colonnes, téléphone", "a.colsm", { min: 1, max: 4, ph: 2 })}
           ${d.mode === "bande" ? num("Images visibles", "a.vis", { min: 1, max: 8, ph: 3 }) + numTab("Visibles", "a.vist", ["a.vis", 3], { min: 1, max: 8 }) + num("Visibles, téléphone", "a.vism", { min: 1, max: 4, ph: 1 }) : ""}
           ${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}
-          ${defile || d.mode === "mosaique" ? "" : choix("Format des images", "a.ratio", [["1/1", "Carré"], ["4/3", "Paysage 4:3"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"], ["2/3", "Portrait 2:3"], ["9/16", "Haut 9:16"]])}
+          ${defile || /^(mosaique|rangs|eventail|sansfin)$/.test(d.mode) ? "" : choix("Format des images", "a.ratio", [["1/1", "Carré"], ["4/3", "Paysage 4:3"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"], ["2/3", "Portrait 2:3"], ["9/16", "Haut 9:16"]])}
           ${d.mode === "mosaique" ? "" : choix("Remplissage", "a.fit", [["cover", "Remplir (rogne)"], ["contain", "Image entière"]])}
-          ${num("Coins arrondis", "a.rayon", { min: 0, max: 80, u: "px" })}`, true)
+          ${num("Coins arrondis", "a.rayon", { min: 0, max: 80, u: "px" })}${GaleriePlus.presentation(d, items.length)}${GaleriePlus.libre()}`, true)
         + groupe("w-clic", "Clic, survol, légendes", `${choix("Au clic", "a.clic", [["agrandir", "Agrandir l'image en plein écran"], ["lien", "Suivre le lien de l'image"], ["", "Rien"]], true)}
-          ${d.clic === "agrandir" ? couleur("Fond du plein écran", "a.vf") : d.clic === "lien" ? `<p class="petit">Le lien de chaque image se donne dans la liste des images.</p>` : ""}
-          ${choix("Au survol", "a.survol", [["", "Rien"], ["zoom", "Léger zoom"], ["sombre", "Assombrir"], ["clair", "Éclaircir"], ["couleur", "Noir et blanc, puis couleur"]])}${boutonSurvol()}
+          ${d.clic === "agrandir" ? couleur("Fond du plein écran", "a.vf") + GaleriePlus.pleinEcran(d) : d.clic === "lien" ? `<p class="petit">Le lien de chaque image se donne dans la liste des images.</p>` : ""}
+          ${choix("Au survol", "a.survol", GAL_SURVOLS, true)}${d.survol === "teinte" ? couleur("Teinte", "a.sut") : ""}${boutonSurvol()}
           ${sous("Légendes")}${choix("Affichage", "a.legendes", [["", "Seulement en plein écran"], ["dessous", "Sous l'image"], ["dessus", "Sur l'image"], ["survol", "Sur l'image, au survol"]], true)}
           ${d.legendes ? num("Taille", "a.lt", { min: 9, max: 40, u: "px" }) + couleur("Couleur", "a.lc") + (d.legendes !== "dessous" ? couleur("Fond", "a.lf") : "") + segs("Alignement", "a.la", TEXTE3) : ""}`)
         + (defile ? groupe("w-defile", "Défilement", `${coche("a.auto", "Défiler tout seul", true, true)}${d.auto !== false ? num("Durée par image", "a.duree", { min: 1, max: 30, pas: 0.5, u: "s" }) + coche("a.pause", "S'arrêter quand la souris est dessus", true) : ""}
           ${coche("a.boucle", "Revenir au début après la dernière", true)}
-          ${d.mode === "diapo" ? choix("Passage", "a.effet", [["", "Glissement"], ["fondu", "Fondu"]], true) + (d.effet === "fondu" ? num("Durée du fondu", "a.fd", { min: 0.1, max: 4, pas: 0.1, u: "s" }) : "") : ""}
+          ${d.mode === "diapo" ? choix("Passage", "a.effet", GAL_EFFETS, true) + (d.effet ? num("Durée du passage", "a.fd", { min: 0.1, max: 4, pas: 0.1, u: "s" }) : "") : ""}
           ${d.mode === "diapo" ? sous("Vignettes") + choix("Où", "a.vig", [["", "Aucune"], ["b", "Sous l'image"], ["h", "Au-dessus"], ["g", "À gauche"], ["d", "À droite"]], true) + (d.vig ? num("Taille", "a.vigt", { min: 30, max: 200, u: "px", ph: 64 }) + choix("Format", "a.vigr", [["", "Carré"], ["4/3", "Paysage 4:3"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]]) + num("Écart", "a.vigg", { min: 0, max: 40, u: "px", ph: 8 }) + num("Coins arrondis", "a.vign", { min: 0, max: 100, u: "px" }) + num("Opacité des autres", "a.vigo", { min: 0.1, max: 1, pas: 0.05, ph: 0.55 }) + couleur("Cadre de l'image montrée", "a.vigc") : "") : ""}
           ${sous("Flèches")}${coche("a.fleches", "Montrer les flèches", true, true)}${d.fleches !== false ? choix("Dessin", "a.fl", [["", "‹ ›"], ["fleche", "← →"], ["triangle", "◀ ▶"], ["gras", "❮ ❯"]]) + num("Taille", "a.ft", { min: 20, max: 90, u: "px" }) + couleur("Couleur", "a.fc") + couleur("Fond", "a.ff") : ""}
           ${sous("Repères")}${coche("a.points", "Montrer les points", true)}${couleur("Couleur des points", "a.pc")}${coche("a.compteur", "Montrer le compteur (3 / 12)")}
@@ -73,16 +68,13 @@ const REGLAGES = {
         ${ext ? (d.auto ? "" : coche("a.auclic", `Ne charger la vidéo qu'au clic (rien ne part chez ${qui} avant)`, false, true))
             + (d.auclic && !d.auto ? sous("Bouton de lecture") + num("Taille", "a.pt", { min: 30, max: 160, u: "px" }) + couleur("Couleur", "a.pc") + couleur("Fond", "a.pf") : "")
           : choix("Remplissage", "a.fit", [["contain", "Vidéo entière"], ["cover", "Remplir le cadre (rogne)"]]) + (d.src ? num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%", ph: 50 }) + num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%", ph: 50 }) + zoomFond() : "")}
-        ${ext ? "" : Medias.video(trouve(sel), ajout(), (P.el[sel] || {}).c || {})}
+        ${ext ? coche("a.cc", `Montrer ses sous-titres, si elle en a sur ${qui}`, false, true) + (d.cc ? champ("Leur langue", "a.ccl", "fr", null, true) : "") : Medias.video(trouve(sel), ajout(), (P.el[sel] || {}).c || {})}
         <p class="petit">La vidéo se regarde en mode « Naviguer ».</p>`, true);
     },
   },
-  son: {
-    volet(d) {
-      return groupe("w-son", "Son", `<div class="outils">${bouton("sonChoisit", d.src ? "Changer le fichier…" : "Choisir le fichier…")}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}
-        ${champ("Ou une adresse", "a.src", "https://…/musique.mp3", null, true)}${champ("Titre affiché", "a.titre", "facultatif", null, true)}${num("Taille du titre", "a.tt", { min: 9, max: 60, u: "px" })}${couleur("Couleur du titre", "a.tc")}
-        ${coche("a.boucle", "En boucle")}${coche("a.sansTel", "Sans bouton de téléchargement")}<p class="petit">Le lecteur est celui du navigateur : son dessin change d'un appareil à l'autre.</p>`, true);
-    },
+  son: {                              // mod-son.js
+    ajoute(a) { SonPlus.neuve(x => { const l = a.data.items = a.data.items || []; l.push(x); ouverts[cleAjout(a) + "|items"] = l.length - 1; finListe(); }); return true; },
+    volet: (d, a) => SonPlus.volet(d, a),
   },
   ancre: {
     volet(d, a) {
@@ -127,7 +119,7 @@ const REGLAGES = {
             ${num("Latitude", "a.lat", { pas: 0.0001 })}${num("Longitude", "a.lon", { pas: 0.0001 })}<p class="petit">« Trouver » demande les coordonnées à OpenStreetMap. On peut aussi les taper soi-même.</p>
             ${num("Zoom", "a.zoom", { min: 2, max: 19 })}${choix("Dessin", "a.fond", [["", "Classique"], ["hot", "Clair"], ["cyclosm", "Vélo"], ["transportmap", "Transports"]])}
             ${coche("a.repere", "Montrer l'épingle", true)}${coche("a.lien", "Lien « Agrandir la carte » dessous", false, true)}${d.lien ? champ("Texte du lien", "a.lienTexte", "Agrandir la carte") : ""}`}
-        ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}<p class="petit">Noir et blanc, teinte : groupe « Effets ». La carte se manipule en mode « Naviguer ».</p>`, true);
+        ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}<p class="petit">La carte se manipule en mode « Naviguer ».</p>`, true) + PlanPlus.volet(d);      // mod-plan.js
     },
   },
   code: {
@@ -144,43 +136,21 @@ const REGLAGES = {
     neuf: () => ({ t: "Nouveau volet", texte: "Le texte de ce volet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: b => champ("Titre", b + ".t", "Question", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page"), plus: "Ajouter un volet" })
-          + `<p class="petit">Sur la page : un clic sur un titre ouvre le volet ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes.</p>`, true)
-        + groupe("w-acc", "Présentation", `${coche("a.un", "Un seul volet ouvert à la fois")}${num("Écart entre les volets", "a.gap", { min: 0, max: 60, u: "px" })}
-          ${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 40, u: "px" })}
-          ${sous("Signe")}${choix("Dessin", "a.signe", [["", "+ et −"], ["chevron", "Chevron ›"], ["fleche", "Triangle ▾"], ["aucun", "Aucun"]])}${segs("Côté", "a.cote", [["g", "⇤ À gauche"], ["d", "À droite ⇥"]])}${couleur("Couleur", "a.sc")}
-          ${sous("Titres")}${num("Taille", "a.tt", { min: 9, max: 60, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}${couleur("Fond au survol", "a.ts")}
-          ${sous("Textes")}${num("Taille", "a.ct", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.cc")}${couleur("Fond des volets", "a.cf")}
-          ${sous("Traits")}${num("Épaisseur", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${coche("a.traits", "Seulement un trait sous chaque volet")}`);
+      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Question", null, true) + OngletsPlus.entree(b, x) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page") + Zones.corps(b, x, i), plus: "Ajouter un volet" })
+          + `<p class="petit">Sur la page : un clic sur un titre ouvre le volet ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un volet : le glisser dedans, ou « Dans ce volet ».</p>`, true)
+        + AccordeonPlus.presentation(d);      // mod-accordeon.js
     },
   },
   onglets: {
     neuf: () => ({ t: "Nouvel onglet", texte: "Le texte de cet onglet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: b => champ("Titre", b + ".t", "Onglet", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }), plus: "Ajouter un onglet" })
-          + `<p class="petit">Sur la page : un clic sur un onglet le montre ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes.</p>`, true)
-        + groupe("w-ong", "Présentation", `${segs("Onglets", "a.pos", [["h", "En haut"], ["g", "À gauche"]], true)}${d.pos === "g" ? num("Largeur des onglets", "a.ll", { min: 80, max: 400, u: "px" }) : segs("Alignement", "a.al", TROIS) + coche("a.egal", "Onglets de même largeur, sur toute la ligne")}
-          ${num("Écart", "a.gap", { min: 0, max: 40, u: "px" })}${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 40, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 30, u: "px" })}
-          ${sous("Onglets")}${num("Taille", "a.tt", { min: 9, max: 40, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}
-          ${sous("Onglet choisi")}${couleur("Couleur", "a.ac")}${couleur("Fond", "a.af")}${couleur("Trait", "a.at")}${num("Épaisseur du trait", "a.ae", { min: 0, max: 12, u: "px" })}
-          ${sous("Ligne de séparation")}${num("Épaisseur", "a.le", { min: 0, max: 8, u: "px" })}${couleur("Couleur", "a.lc")}
-          ${sous("Textes")}${num("Taille", "a.ct", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.cc")}${couleur("Fond", "a.cf")}${num("Marge intérieure", "a.cp", { min: 0, max: 80, u: "px" })}`);
+      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Onglet", null, true) + OngletsPlus.entree(b, x) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + Zones.corps(b, x, i), plus: "Ajouter un onglet" })
+          + `<p class="petit">Sur la page : un clic sur un onglet le montre ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un onglet : le glisser dedans, ou « Dans cet onglet ».</p>`, true)
+        + OngletsPlus.presentation(d);      // mod-onglets.js
     },
   },
-  rebours: {
-    volet(d) {
-      return groupe("w-reb", "Compte à rebours", `<div class="rang"><label>Jusqu'au</label><div class="duo"><input type="datetime-local" data-k="a.date"></div></div>
-        <div class="rang"><label>Montrer</label><div class="duo cotes4">${[["j", "Jours"], ["h", "Heures"], ["m", "Minutes"], ["s", "Secondes"]].map(x => `<label><input type="checkbox" data-k="a.u.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
-        ${choix("Une fois la date passée", "a.fin", [["", "Rester à zéro"], ["texte", "Montrer un texte"], ["cacher", "Faire disparaître le compte à rebours"]], true)}${d.fin === "texte" ? champ("Texte", "a.finTexte", "C'est parti !") : ""}
-        ${sous("Chiffres")}${num("Taille", "a.ct", { min: 12, max: 200, u: "px", ph: 48 })}${numTab("Taille", "a.ctt", ["a.ct", 48], { min: 12, max: 200, u: "px" })}${num("Taille, téléphone", "a.ctm", { min: 10, max: 120, u: "px", suit: ["a.ct", 48, 0.5], aide: "Vide : la moitié de la taille de l'ordinateur" })}${choix("Graisse", "a.cg", [["", "Grasse"], ["300", "Fine"], ["400", "Normale"], ["900", "Très grasse"]])}${couleur("Couleur", "a.cc")}
-        ${couleur("Fond des cases", "a.cf")}${num("Marge des cases", "a.cp", { min: 0, max: 60, u: "px" })}${num("Largeur des cases", "a.cl", { min: 0, max: 300, u: "px", aide: "Largeur minimale : les chiffres ne font pas bouger les cases" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
-        ${num("Écart", "a.gap", { min: 0, max: 80, u: "px", ph: 14 })}${numTab("Écart", "a.gapt", ["a.gap", 14], { min: 0, max: 80, u: "px" })}${num("Écart, téléphone", "a.gapm", { min: 0, max: 60, u: "px", suit: ["a.gap", 14, 0.5], aide: "Vide : la moitié de l'écart de l'ordinateur" })}${champ("Séparateur", "a.sep", "aucun ( : · / )")}${segs("Alignement", "a.al", TROIS)}
-        ${sous("Mots sous les chiffres")}${coche("a.sansLibelles", "Ne pas les montrer", false, true)}${d.sansLibelles ? "" : champ("Jours", "a.libelles.j", "jours") + champ("Heures", "a.libelles.h", "heures") + champ("Minutes", "a.libelles.m", "minutes") + champ("Secondes", "a.libelles.s", "secondes")
-          + num("Taille", "a.lt", { min: 8, max: 40, u: "px" }) + couleur("Couleur", "a.lc") + choix("Casse", "a.lm", [["", "MAJUSCULES"], ["none", "Telle qu'écrite"], ["lowercase", "minuscules"]])}
-        <p class="petit">L'heure est celle de cet ordinateur ; le compte est le même pour tous les visiteurs, où qu'ils soient.</p>`, true);
-    },
-  },
+  rebours: { volet: d => ReboursPlus.volet(d) },      // mod-rebours.js
   reseaux: {
     neuf: () => ({ r: "", nom: "Lien", href: "https://" }),
     volet(d) {
@@ -188,65 +158,45 @@ const REGLAGES = {
       return groupe("w-res-l", `Liens (${items.length})`, liste("items", items, {
           nom: x => x.nom || de(x)[0],
           corps: (b, x) => choix("Réseau", b + ".r", Object.keys(RESEAUX).map(k => [k, RESEAUX[k][0]]).concat([["", "Autre"]]), true) + champ("Adresse", b + ".href", x.r === "mail" ? "mailto:nom@exemple.ch" : x.r === "tel" ? "tel:+4122…" : "https://…", null, true)
-            + (x.href ? "" : alerte("Sans adresse, ce lien ne paraît pas.")) + champ("Nom", b + ".nom", de(x)[0], null, true) + champ("Signe dans la pastille", b + ".txt", de(x)[1]) + image("Ou une image à vous", b + ".img", x.img),
-          plus: "Ajouter un lien" }) + `<p class="petit">Pas de logos dessinés ici : des initiales, le nom, ou vos propres images.</p>`, true)
-        + groupe("w-res", "Présentation", pastillesVolet(d));
+            + (x.href ? "" : alerte("Sans adresse, ce lien ne paraît pas.")) + champ("Nom", b + ".nom", de(x)[0], null, true) + champ("Signe dans la pastille", b + ".txt", de(x)[1]) + champSymbole("Ou un symbole", b + ".ic", x.ic) + image("Ou une image à vous", b + ".img", x.img),
+          plus: "Ajouter un lien" }) + `<p class="petit">Initiales, nom ou symbole du réseau : « Présentation », « Montrer ».</p>`, true)
+        + groupe("w-res", "Présentation", PastillesPlus.presentation(d));
     },
   },
   partage: {
     volet(d) {
       return groupe("w-part", "Partage", `<div class="rang seul"><label>Proposer</label></div><div class="coches2">${Object.keys(PARTAGES).map(k => `<label><input type="checkbox" data-k="a.sur.${k}"> ${PARTAGES[k][0]}</label>`).join("")}</div>
         ${champ("Texte proposé", "a.texte", "le titre de la page")}<p class="petit">Chaque bouton ouvre le réseau avec l'adresse de la page. « Partager… » ouvre le menu de partage du téléphone : il ne paraît que là où ce menu existe.</p>`, true)
-        + groupe("w-res", "Présentation", pastillesVolet(d));
+        + groupe("w-res", "Présentation", PastillesPlus.presentation(d));
     },
   },
-  defilant: {
-    volet() {
-      return groupe("w-def", "Bandeau défilant", `${zone("Texte (une phrase par ligne)", "a.texte", { rangs: 3 })}${champ("Signe entre les phrases", "a.sep", "aucun ( ✦ · — ★ )")}${couleur("Couleur du signe", "a.sc")}
-        ${num("Vitesse", "a.vitesse", { min: 10, max: 400, u: "px/s" })}${segs("Sens", "a.sens", [["g", "⇠ Vers la gauche"], ["d", "Vers la droite ⇢"]])}${num("Écart", "a.gap", { min: 0, max: 200, u: "px" })}
-        ${coche("a.pause", "S'arrêter quand la souris est dessus", true)}<p class="petit">Police, taille, couleur : groupe « Texte ». Fond : groupe « Fond ». Hauteur de la bande : « Marge intérieure ».</p>`, true);
-    },
-  },
+  defilant: { neuf: () => ({ t: "Des mots" }), volet: d => DefilantPlus.volet(d) },      // mod-defilant.js
   blocs: {
     neuf: () => ({ t: "Nouveau bloc", texte: "Le texte de ce bloc.", bl: "En savoir plus", href: "#" }),
     volet(d) {
       const items = d.items || (d.items = []);
       return groupe("w-blocs-l", `Blocs (${items.length})`, liste("items", items, { nom: x => x.t || brut(x.texte).slice(0, 30), vignette: x => x.img,
-          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
-            + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un bloc" })
-          + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes.</p>`, true)
-        + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6, ph: 3 })}${numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
-          ${segs("Texte", "a.al", TEXTE3)}${num("Marge intérieure", "a.pad", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
-          ${couleur("Fond des blocs", "a.fond")}${couleur("Couleur du texte", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur du contour", "a.bc")}
-          ${sous("Images")}${segs("Place", "a.img", [["h", "En haut"], ["g", "À gauche"]], true)}${d.img === "g" ? num("Largeur", "a.il", { min: 10, max: 80, u: "%" }) : choix("Format", "a.ratio", [["", "Paysage 4:3"], ["1/1", "Carré"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]])}
-          ${choix("Remplissage", "a.fit", [["", "Remplir (rogne)"], ["contain", "Image entière"]])}${coche("a.zoom", "Léger zoom au survol")}${boutonSurvol()}
-          ${sous("Titres")}${num("Taille", "a.tt", { min: 10, max: 80, u: "px" })}${couleur("Couleur", "a.tc")}${sous("Textes")}${num("Taille", "a.xt", { min: 9, max: 40, u: "px" })}
-          ${sous("Boutons")}${couleur("Fond", "a.bf")}${couleur("Texte", "a.bco")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${num("Marge intérieure", "a.bp", { min: 2, max: 30, u: "px" })}${num("Taille du texte", "a.bt", { min: 9, max: 40, u: "px" })}
-          ${segs("Place", "a.bal", TROIS.concat([["e", "⇹", "Toute la largeur"]]))}${coche("a.tout", "Tout le bloc est cliquable")}`);
+          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + BlocsPlus.entree(b, x, d) + zone("Texte", b + ".texte", { rangs: 4, html: true })
+            + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") + Zones.corps(b, x, i), plus: "Ajouter un bloc" })
+          + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un bloc : le glisser dedans, ou « Dans ce bloc ».</p>`, true)
+        + BlocsPlus.presentation(d);      // mod-blocs.js
     },
   },
-  tableau: {
-    volet() {
-      return groupe("w-tab", "Tableau", `${zone("Lignes (les cases séparées par | )", "a.lignes", { rangs: 7, code: true })}<div class="outils">${bouton("tabLigne", "＋ Ligne")}${bouton("tabColonne", "＋ Colonne")}</div>
-        ${coche("a.entete", "La première ligne est l'en-tête", true)}${coche("a.col1", "Première colonne en gras")}${coche("a.raies", "Une ligne sur deux teintée")}
-        ${segs("Alignement", "a.al", TEXTE3)}${num("Marge ↔ des cases", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕ des cases", "a.py", { min: 0, max: 60, u: "px" })}
-        ${sous("Traits")}${choix("Tracé", "a.traits", [["", "Quadrillage"], ["h", "Lignes horizontales"], ["aucun", "Aucun"]])}${num("Épaisseur", "a.be", { min: 0, max: 8, u: "px" })}${couleur("Couleur", "a.bc")}
-        ${sous("Couleurs")}${couleur("Fond de l'en-tête", "a.tf")}${couleur("Texte de l'en-tête", "a.tc")}${couleur("Teinte des lignes", "a.rf")}
-        <p class="petit">Police, taille, couleur du texte : groupe « Texte ».</p>`, true);
-    },
-  },
+  tableau: { volet: (d, a) => TableauPlus.volet(d, a) },      // mod-tableau.js
 };
 const voletElement = a => a && REGLAGES[a.type] ? REGLAGES[a.type].volet(a.data, a) : "";
 
 /* ---------- les boutons des listes et des réglages d'éléments ---------- */
 const finListe = () => { rendu(); valide(); peint(); };
+const suitListe = c => { finListe(); const i = c === "items" && Zones.sorteDe(sel) ? ouverts[sel + "|items"] : null; if (i != null) montreItem(i); };      // l'onglet, le volet qu'on vient d'ajouter ou de déplacer reste celui qu'on voit
 function listeDe(ev) {                // la liste que vise un bouton (créée au besoin), le rang et le chemin
   const b = ev.currentTarget.dataset; let o = ajout().data;
   b.c.split(".").forEach(k => { if (o[k] == null) o[k] = []; o = o[k]; });
   return [o, +b.i, b.c];
 }
 function montreItem(i, n) {           // l'élément déplié dans le volet se montre aussi sur la page (onglet, volet d'accordéon, image du diaporama)
-  const e = trouve(sel); if (!e || i == null || ajout().type === "agenda") return;      // une date d'agenda : datesMontrees (agenda-reglages.js)
+  const e = trouve(sel), r = Zones.sorteDe(sel) && Zones.coque(sel); if (!e || i == null || ajout().type === "agenda") return;      // une date d'agenda : datesMontrees (agenda-reglages.js)
+  if (r) { if (r.__mwVa) r.__mwVa(i, true); Zones.mesure(); return; }      // sur place : ce que ses onglets, ses volets contiennent ne repart pas de zéro
   e.__mwEtat = Object.assign(e.__mwEtat || {}, { i, o: [i], n }); e.__mepHtml = null; rendu();
 }
 function sousMenus() {                // dans la page de l'appli, seul reste ouvert le sous-menu du lien déplié dans le volet, pour le menu choisi
@@ -323,7 +273,7 @@ function glisseItem(ev, tete) {       // glisser un élément d'une liste du vol
     copieVue.remove(); trait.remove(); item.classList.remove("tenu"); bouclier.hidden = true; itemTenu = true; setTimeout(() => { itemTenu = false; }, 0);
     if (e.type === "pointercancel" || ici == null || ici === i || sel !== pour || !ajout()) return;
     let L = ajout().data; chemin.split(".").forEach(k => { L = L && L[k]; }); if (!Array.isArray(L)) return;
-    const k = sel + "|" + chemin, ouvert = ouverts[k] != null ? L[ouverts[k]] : null; L.splice(ici, 0, L.splice(i, 1)[0]); ouverts[k] = ouvert ? L.indexOf(ouvert) : null; finListe();
+    const k = sel + "|" + chemin, ouvert = ouverts[k] != null ? L[ouverts[k]] : null; L.splice(ici, 0, L.splice(i, 1)[0]); ouverts[k] = ouvert ? L.indexOf(ouvert) : null; suitListe(chemin);
   };
   window.addEventListener("pointermove", bouge, true); window.addEventListener("pointerup", fin, true); window.addEventListener("pointercancel", fin, true);
 }
@@ -333,15 +283,15 @@ const retoucheItem = k => { const b = atelierBoutons(k); return b ? `<div class=
 const sansCadrage = k => { const m = /^(a\.items\.\d+)\.(src|img|full)$/.exec(k); if (m) (m[2] === "full" ? ["cag"] : ["cad", "cav", "cag"]).forEach(c => { if (lire(m[1] + "." + c)) ecrire(m[1] + "." + c, undefined); }); };      // une autre image : le cadrage de l'ancienne ne va plus
 const FAITS_ELEMENTS = {
   itemOuvre: ev => { if (itemTenu) return; const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },
-  itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; finListe(); },
-  itemDescend: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i >= L.length - 1) return; L.splice(i + 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i + 1 : ouverts[k] === i + 1 ? i : ouverts[k]; finListe(); },
-  itemDouble: ev => { const [L, i, c] = listeDe(ev); L.splice(i + 1, 0, copie(L[i])); ouverts[sel + "|" + c] = i + 1; finListe(); },
+  itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; suitListe(c); },
+  itemDescend: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i >= L.length - 1) return; L.splice(i + 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i + 1 : ouverts[k] === i + 1 ? i : ouverts[k]; suitListe(c); },
+  itemDouble: ev => { const [L, i, c] = listeDe(ev); L.splice(i + 1, 0, copie(L[i])); ouverts[sel + "|" + c] = i + 1; suitListe(c); },
   itemRetire: ev => { const [L, i, c] = listeDe(ev); L.splice(i, 1); ouverts[sel + "|" + c] = null; finListe(); },
   itemAjoute: ev => {
     const a = ajout(), c = ev.currentTarget.dataset.c, R = REGLAGES[a.type];
     if (R.ajoute && R.ajoute(a, c)) return;
     const [L] = listeDe(ev); L.push(R.neuf(c.replace(/\.\d+\./g, ".")));
-    ouverts[sel + "|" + c] = L.length - 1; finListe();
+    ouverts[sel + "|" + c] = L.length - 1; suitListe(c);
   },
   imageChoisit: ev => { const k = ev.currentTarget.dataset.pour; choisirPhoto(src => { sansCadrage(k); ecrire(k, /\.full$/.test(k) ? grandFichier(src) : src); finListe(); }); },
   imageRetire: ev => { const k = ev.currentTarget.dataset.pour; sansCadrage(k); ecrire(k, undefined); finListe(); },
@@ -349,8 +299,6 @@ const FAITS_ELEMENTS = {
   sonChoisit: () => choisirFichier(src => { ecrire("a.src", src); finListe(); }, "son"),
   codeFichier: () => choisirFichier(src => { ecrire("a.url", src); finListe(); }),
   menuPages: () => { ajout().data.items = menuDuSite(); ouverts[sel + "|items"] = null; finListe(); },
-  tabLigne: () => { const d = ajout().data, L = String(d.lignes || "").split("\n").filter(l => l.trim()), n = Math.max(1, ...L.map(l => l.split("|").length)); L.push(n > 1 ? Array(n).fill("").join(" | ") : "Nouvelle ligne"); d.lignes = L.join("\n"); finListe(); },
-  tabColonne: () => { const d = ajout().data; d.lignes = String(d.lignes || "").split("\n").filter(l => l.trim()).map(l => l.replace(/\s*$/, "") + " | ").join("\n"); finListe(); },
   planCherche: async () => {
     const d = ajout().data, q = String(d.adresse || "").trim();
     if (!q) { dit("Écrire d'abord l'adresse à chercher"); return; }

@@ -18,11 +18,12 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     if (r) return oui(r);
     if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
     // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
-    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst() + (/^la page /.test(quoi) ? ouPage() : ""); } catch (e) {}
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
+const ouPage = () => { try { return " (" + [doc.readyState, doc.location.pathname, page, srcPage ? "lue" : "pas lue", doc.querySelector("#mep-css") ? "réglée" : "sans ses réglages", [...doc.querySelectorAll("img,video,iframe,link,script[src]")].filter(e => e.tagName === "IMG" ? !e.complete && e.loading !== "lazy" : e.tagName === "LINK" ? /stylesheet/.test(e.rel) && !e.sheet : e.tagName === "IFRAME").map(e => e.src || e.href).slice(0, 4).join(" ")].join(", ") + ")"; } catch (e) { return " (" + e.message + ")"; } };      // ce qu'attend une page qui ne finit pas de s'ouvrir
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -196,12 +197,12 @@ NOUVEAUX.onglets();
 const idOnglets = ajout().id;
 clique(hote(idOnglets).querySelectorAll(".mepw-ong-t button")[1]);
 verifie(sel === selecteur(hote(idOnglets)) && hote(idOnglets).querySelectorAll(".mepw-ong-c")[1].classList.contains("on") && style(hote(idOnglets).querySelectorAll(".mepw-ong-c")[0]).display === "none", "un clic sur le deuxième onglet d'un objet choisi montre son texte");
-NOUVEAUX.accordeon();
+choisit(null); NOUVEAUX.accordeon();      // rien de choisi : sur la page, et pas dans l'onglet où l'on vient de cliquer (500)
 const idAccordeon = ajout().id, volets = () => [...hote(idAccordeon).querySelectorAll("details")];
 clique(volets()[1].querySelector("summary"));
 await attends(() => volets()[1].open && !volets()[0].open && String((trouve(sel).__mwEtat || {}).o) === "1", "le deuxième volet de l'accordéon s'ouvre, le premier se referme");
 verifie(volets()[1].querySelector(".mepw-acc-c").getBoundingClientRect().height > 10, "un clic sur un titre de l'accordéon ouvre son volet et referme l'autre");
-NOUVEAUX.menu();
+choisit(null); NOUVEAUX.menu();
 const idMenu = ajout().id, parent = ajout().data.items.findIndex(x => x.sous && x.sous.length);
 verifie(hote(idMenu).parentElement.tagName === "MEP-C" && ajout().data.items.length >= 3 && parent >= 0, "le menu reprend les liens du site et leurs sous-menus (" + ajout().data.items.map(x => x.l + (x.sous ? " (" + x.sous.length + ")" : "")).join(", ") + ")");
 verifie(style(hote(idMenu), ".mepw-sous").display === "none" && hote(idMenu).offsetHeight < 70, "le menu tient sur une ligne, sous-menus repliés (" + hote(idMenu).offsetHeight + " px)");
@@ -2878,6 +2879,52 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P308, "trouver un réglage : tout annulé, la page est comme avant");
 }
 
+// 309. Les coins travaillés et les bords fondus (plus-bords.js, plus-bords-volet.js) : chaque dessin coupe l'objet, la bordure le suit ; les bords s'effacent, et se rouvrent au survol
+{
+  choisit(null); range(); const P309 = JSON.stringify(P), n309 = pile.length, dort309 = ms => new Promise(f => setTimeout(f, ms)), st309 = e => win.getComputedStyle(e), defile309 = win.scrollY, css309 = () => doc.querySelector("#mep-css").textContent;
+  const clic309 = (act, v) => { const b = [...panneau.querySelectorAll(`[data-act="${act}"]`)].find(b => v == null || b.dataset.v === v); verifie(!!b, `le bouton ${act} ${v == null ? "" : v}`); b.click(); }, coupe309 = e => st309(e).clipPath || st309(e).webkitClipPath || "", masque309 = e => st309(e).webkitMaskImage || st309(e).maskImage || "";
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Un billet" }, 260, 120, { c: { bg: "#9781ff", bd: { e: 4, c: "#ffd84a" } } }); const T309 = sel; rubVoulue = "bordure"; peint(); await dort309(40); const R309 = []; let avant309 = "";
+    for (const v of Object.keys(COINS).filter(v => v !== "rond")) { clic309("coinsFaits", v); await dort309(5); const x = coupe309(trouve(T309)); if (!/polygon|path|inset/.test(x) || x === avant309 || geoDe(T309).cn.t !== v) R309.push(v); avant309 = x; }
+    verifie(!R309.length, Object.keys(COINS).length - 1 + " coins travaillés, chacun coupe l'objet à sa façon (ratés : " + R309.join(" ") + ")"); verifie(/polygon\(evenodd/.test(css309()), "la bordure suit la découpe");
+    clic309("coinsFaits", "non"); await dort309(10); verifie(!geoDe(T309).cn && !/polygon|path/.test(coupe309(trouve(T309))), "« Simples » les retire");
+    const f309 = Object.keys(Bords.FONDUS || {}).filter(v => v !== "non"), R309b = []; for (const v of f309) { const b = [...panneau.querySelectorAll('[data-g="fondus"] .al-choix button')].find(b => b.dataset.v === v); if (!b) { R309b.push(v + " absent"); continue; } b.click(); await dort309(5); if (!/gradient/.test(masque309(trouve(T309)))) R309b.push(v); }
+    verifie(f309.length >= 11 && !R309b.length, f309.length + " bords fondus tout faits (ratés : " + R309b.join(" ") + ")");
+    { // une partie d'un module (mod-parties.js) les prend aussi, et vider son dernier réglage reste un pas comme un autre
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.onglets(); rendu(); valide(); const M = sel, K = Parties.cle(M, Parties.listeDe(ajoutDe(M)).find(p => p.k === "tous"), 0), B = [...doc.querySelectorAll(M + ">.mepw>.mepw-ong-t>button")]; rubVoulue = "bordure"; Parties.entre(K); await dort309(30); clic309("coinsFaits", "biseau"); await dort309(20);
+      verifie(sel === K && B.length > 1 && B.every(b => /polygon/.test(coupe309(b))), "tous les onglets d'un module prennent des coins travaillés (" + B.map(b => coupe309(b).slice(0, 12)).join(" ") + ")"); const n = pile.length; clic309("coinsFaits", "non"); await dort309(20); verifie(pile.length === n + 1 && B.every(b => !/polygon/.test(coupe309(b))), "et les perdent, en un pas"); }
+  } finally { choisit(null); while (pile.length > n309) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile309, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P309, "coins et bords : tout annulé, la page est comme avant");
+}
+
+// 310. Un clic qui montre, cache ou mène à un objet (plus-clics.js, plus-vivant.js) : il se règle dans le volet, et marche en « Naviguer »
+{
+  choisit(null); range(); const P310 = JSON.stringify(P), n310 = pile.length, dort310 = ms => new Promise(f => setTimeout(f, ms)), defile310 = win.scrollY, vu310 = s => { const e = trouve(s); return !!e && win.getComputedStyle(e).display !== "none"; };
+  const choix310 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Caché au départ" }, 260, 50, { c: {} }); const T310 = sel; ajoute("bouton", { html: "Ouvrir", href: "" }, 180, 46, { c: {} }); const B310 = sel; rubVoulue = "contenu"; peint(); await dort310(40);
+    choix310("[data-lk-t]", "montre"); await dort310(30); choix310("[data-cl=montre]", T310); await dort310(30); const h310 = decodeURIComponent(ajoutDe(B310).data.href); verifie(h310 === "#mep-montre=;b " + T310 && P.el[T310].c.qd.cl === true, "le bouton montre l'objet, caché au départ (" + h310 + ")"); verifie(vu310(T310), "dans l'éditeur, il se voit");
+    choisit(null); passeMode("navigue"); await attends(() => !vu310(T310), "caché, en « Naviguer »", 6000); const b310 = () => trouve(B310).querySelector("a") || trouve(B310); b310().click(); await attends(() => vu310(T310), "un clic le montre", 6000); verifie(b310().getAttribute("aria-expanded") === "true", "et le dit aux lecteurs d'écran"); await dort310(700); b310().click(); await attends(() => !vu310(T310), "un autre clic le cache", 6000); verifie(true, "un clic montre, un autre cache");
+    passeMode("edit"); await attends(() => vu310(T310), "de retour dans l'éditeur, il se voit", 6000); verifie(true, "de retour dans l'éditeur, il se voit");
+  } finally { if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n310) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile310, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P310, "clics : tout annulé, la page est comme avant");
+}
+
+// 311. La bulle au survol, « Lire la suite », le texte à la largeur de son cadre (plus-objets.js), et coller une partie du style (plus-style.js)
+{
+  choisit(null); range(); const P311 = JSON.stringify(P), n311 = pile.length, dort311 = ms => new Promise(f => setTimeout(f, ms)), defile311 = win.scrollY, presse311 = presse;
+  const met311 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); if (i.type === "checkbox") i.checked = v; else i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const large311 = e => { const r = doc.createRange(), t = e.querySelector(":scope>div"), W = t.getBoundingClientRect().width; return [...(t.children.length ? t.children : [t])].map(b => { r.selectNodeContents(b); return Math.round(r.getBoundingClientRect().width / W * 100) / 100; }); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Une phrase assez longue pour remplir plusieurs lignes du cadre, encore et encore. ".repeat(6) }, 300, 60, { c: { color: "#ffffff" } }); const T311 = sel; rubVoulue = "anim"; peint(); await dort311(40);
+    met311('[data-k="c.inf.t"]', "Une bulle"); await attends(() => [...doc.querySelectorAll("[role=tooltip]")].some(n => n.textContent === "Une bulle"), "la bulle se montre pendant qu'on l'écrit", 4000); const B311 = doc.getElementById("mepp-bulle").getBoundingClientRect(), O311 = trouve(T311).getBoundingClientRect(); verifie(B311.bottom <= O311.top + 2 || B311.top >= O311.bottom - 2, "à côté de l'objet, pas dessus"); doc.__meppO.oteBulle();
+    rubVoulue = "texte"; peint(); met311('[data-k="c.lmax"][type=number]', "3"); await dort311(40); met311('[data-k="c.sui.on"]', true); await dort311(60); const s311 = trouve(T311).querySelector(".mepp-suite"); verifie(!!s311 && s311.textContent === "Lire la suite" && win.getComputedStyle(s311).display !== "none" && !/mepp-suite/.test(JSON.stringify(P)), "« Lire la suite » sous le texte, hors de ce qui s'enregistre");
+    ajoute("texte", { html: "UN<br>CIRQUE DE PAPIER" }, 320, 120, { c: {} }); const L311 = sel; rubVoulue = "texte"; peint(); met311('[data-k="c.lgr.m"]', "l"); await dort311(200); const l311 = large311(trouve(L311)); verifie(l311.length === 2 && l311.every(x => x > 0.94 && x < 1.02), "chaque ligne à la largeur du cadre (" + l311 + ")");
+    choisit(trouve(T311)); Object.assign(P.el[T311].c, { bg: "#ed11ff", bd: { e: 3, c: "#00ff00" }, gras: "700" }); rendu(); valide(); copierStyle(); choisit(trouve(L311)); StylePart.ouvre(); const b311 = [...menu.querySelectorAll("button")].find(b => /Bordure/.test(b.textContent)); verifie(!!b311 && !menu.hidden, "les parties du style se proposent"); b311.click(); await dort311(40); fermeMenu(); const c311 = P.el[L311].c; verifie(c311.bd && c311.bd.e === 3 && !c311.bg && !c311.gras, "la bordure seule se colle");
+  } finally { fermeMenu(); if (doc.__meppO) doc.__meppO.oteBulle(); choisit(null); while (pile.length > n311) recule(pile, avenir); presse = presse311; choisit(null); peint(); win.scrollTo({ top: defile311, behavior: "instant" }); }
+  await dort311(300); verifie(JSON.stringify(P) === P311 && !doc.querySelector(".mepp-suite,[role=tooltip]"), "bulle, suite, largeur et style : tout annulé, la page est comme avant");
+}
+
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
@@ -3067,6 +3114,151 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
+// 312. Les textes qui se mettent à jour seuls et les signes à insérer (plus-vif.js, plus-vif-volet.js)
+{
+  choisit(null); range(); const P312 = JSON.stringify(P), n312 = pile.length, dort312 = ms => new Promise(f => setTimeout(f, ms)), defile312 = win.scrollY, an312 = new Date().getFullYear();
+  const met312 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); i.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); i.focus(); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "© {année} Compagnie" }, 360, 50, { c: {} }); const s312 = sel; rubVoulue = "texte"; peint();
+    verifie(trouve(s312).textContent === `© ${an312} Compagnie`, "l'année se voit sur la page (" + trouve(s312).textContent + ")"); verifie(ajoutDe(s312).data.html === "© {année} Compagnie", "le texte enregistré garde ses accolades"); verifie(new RegExp("année \\(" + an312).test((panneau.querySelector(".vif-note") || {}).textContent || ""), "le volet dit ce qui se met à jour seul");
+    texte(trouve(s312)); await dort312(60); verifie(enTexte && enTexte.textContent === "© {année} Compagnie", "quand on écrit, le mot entre accolades revient"); { const r = doc.createRange(), q = win.getSelection(); r.selectNodeContents(enTexte); r.collapse(false); q.removeAllRanges(); q.addRange(r); }
+    met312('[data-vif="jour"]', "saison"); verifie(/Compagnie\{saison\}$/.test(enTexte ? enTexte.textContent : ""), "la saison s'insère à la fin (" + (enTexte && enTexte.textContent) + ")"); met312('[data-vif="signe"]', "★"); verifie(/\{saison\}★$/.test(enTexte ? enTexte.textContent : ""), "un signe aussi");
+    met312('[data-vif="jour"]', "délai"); const b312 = panneau.querySelector(".vif-date"); verifie(b312 && !b312.hidden, "un délai demande son jour"); { const d = new Date(), i = b312.querySelector("input"); d.setDate(d.getDate() + 5); i.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); i.dispatchEvent(new Event("input", { bubbles: true })); }
+    verifie(/dans 5 jours/.test(b312.textContent), "et dit ce que cela donne (" + b312.querySelector("p").textContent + ")"); b312.querySelector("button").click(); verifie(/\{délai [\d.]+\}$/.test(enTexte ? enTexte.textContent : ""), "il s'insère"); finTexte(); tientTexte = false; await dort312(40);
+    verifie(new RegExp(`^© ${an312} Compagnie\\d{4}-\\d{4}★dans 5 jours$`).test(trouve(s312).textContent), "le texte fini montre ses valeurs (" + trouve(s312).textContent + ")"); verifie(out312().includes(s312), "et la page du site reçoit son repère");
+    function out312() { return compile(P.el, P.aj, P.ord, P.sec, P.cop).vifs || []; }
+  } finally { if (enTexte) finTexte(); tientTexte = false; choisit(null); while (pile.length > n312) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile312, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P312, "textes vivants : tout annulé, la page est comme avant");
+}
+
+// 313. Un fond fait de plusieurs images qui se suivent (plus-diapo.js, plus-diapo-vit.js) : il se règle dans le volet, tourne en « Naviguer », s'arrête dans l'éditeur
+{
+  choisit(null); range(); const P313 = JSON.stringify(P), n313 = pile.length, dort313 = ms => new Promise(f => setTimeout(f, ms)), defile313 = win.scrollY, choisir313 = choisirPhoto, clic313 = q => { const b = panneau.querySelector(q); verifie(!!b, "le bouton " + q); b.click(); };
+  const teinte313 = c => { const k = document.createElement("canvas"); k.width = k.height = 8; const x = k.getContext("2d"); x.fillStyle = c; x.fillRect(0, 0, 8, 8); return k.toDataURL(); }, L313 = ["#c8102e", "#14387f", "#f5b82e"].map(teinte313);
+  try {
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(L313, [null, null, null]) : suite(L313[0], null);
+    NOUVEAUX.section(); await dort313(60); const s313 = sel; rubVoulue = "fond"; peint(); clic313("[data-act=diaPlus]"); await dort313(60); const b313 = () => [...trouve(s313).querySelectorAll("mep-b>i.dia>b")], op313 = () => b313().map(x => win.getComputedStyle(x).opacity).join("");
+    verifie(b313().length === 3 && op313() === "100" && P.el[s313].c.dia.l.length === 2, "trois images, la première se voit (" + op313() + ")"); clic313('[data-act=diaVue][data-v="1"]'); await dort313(30); verifie(op313() === "110", "choisie dans le volet, la deuxième se voit (" + op313() + ")"); clic313('[data-act=diaVue][data-v="1"]');
+    Object.assign(P.el[s313].c.dia, { d: 1, f: 0.3, t: "biais", m: "tour" }); rendu(); valide(); peint(); choisit(null); trouve(s313).scrollIntoView({ behavior: "instant", block: "center" });
+    const calme313 = win.matchMedia("(prefers-reduced-motion:reduce)").matches, dessus313 = () => { let m = -1, z = -1; b313().forEach((x, i) => { const c = win.getComputedStyle(x), q = +c.zIndex || 0; if (+c.opacity > 0.9 && q > z) { m = i; z = q; } }); return m; };
+    passeMode("nav"); if (!calme313) { await attends(() => dessus313() === 1, "la deuxième image arrive", 20000); verifie(/polygon/.test(win.getComputedStyle(b313()[1]).clipPath), "en biais"); await attends(() => dessus313() === 2, "puis la troisième", 20000); await attends(() => dessus313() === 0, "et la première revient", 20000); } verifie(true, "en « Naviguer », les images se suivent");
+    passeMode("edit"); await dort313(40); verifie(op313() === "100", "de retour dans l'éditeur, la première (" + op313() + ")");
+  } finally { choisirPhoto = choisir313; if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n313) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile313, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P313 && !doc.querySelector("mep-b>i.dia"), "diaporama de fond : tout annulé, la page est comme avant");
+}
+
+// 314. Ce que la fiche d'une page règle en plus (plus-page.js), et les arrêts sur les sections, la copie des images gênée, le lien qui enregistre (navigation.js, plus-medias-volet.js)
+{
+  choisit(null); range(); const P314 = JSON.stringify(P), n314 = pile.length, dort314 = ms => new Promise(f => setTimeout(f, ms)), f314 = pagesVersion().find(f => !/^(index|404)/.test(f)), avant314 = JSON.stringify(fichePage(f314) || {});
+  const met314 = (k, v) => { const e = dlg.querySelector(`[data-c="${k}"]`); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+  try {
+    fenetreReglages(f314); await dort314(120); met314("titre", "Un titre d'essai"); met314("ptitre", "Pour un partage"); met314("langue", "de");
+    verifie(dlg.querySelector("[data-pg-titre]").textContent === "Un titre d'essai" && dlg.querySelector("[data-pg-ptitre]").textContent === "Pour un partage", "l'aperçu de Google et du partage suit ce qu'on écrit");
+    met314("renvoi", f314); dlg.querySelector("[data-ok]").click(); verifie(dlg.open, "une page n'envoie pas vers elle-même"); met314("renvoi", "index.html"); dlg.querySelector("[data-ok]").click(); await dort314(60);
+    const p314 = fichePage(f314); verifie(!dlg.open && p314.ptitre === "Pour un partage" && p314.langue === "de" && p314.renvoi === "index.html" && !("teinte" in p314), "la fiche garde le partage, la langue et le renvoi (" + JSON.stringify(p314) + ")");
+    rubVoulue = "nav"; choisit(doc.body); const snap314 = panneau.querySelector('[data-k="c.snap"][data-v="ferme"]'); verifie(!!snap314, "« S'arrêter sur les sections » est dans « Navigation »"); snap314.click(); await dort314(40); panneau.querySelector('[data-k="c.prot"]').click(); await dort314(40);
+    const type314 = () => win.getComputedStyle(doc.documentElement).scrollSnapType; verifie(!/mandatory/.test(type314()), "rien ne s'aimante pendant qu'on édite (" + type314() + ")"); passeMode("nav"); await dort314(60); verifie(/mandatory/.test(type314()), "en « Naviguer », la page s'arrête sur les sections (" + type314() + ")");
+    const i314 = doc.querySelector("main img"), droit314 = e => { const x = new win.MouseEvent("contextmenu", { bubbles: true, cancelable: true }); e.dispatchEvent(x); return x.defaultPrevented; }; if (i314) verifie(droit314(i314), "le clic droit sur une image ne propose plus de l'enregistrer"); passeMode("edit"); choisit(null);
+    NOUVEAUX.section(); await dort314(60); ajoute("bouton", { html: "Le dossier", href: "../fichiers/dossier.pdf" }, 100, 60); await dort314(40); const b314 = sel; rubVoulue = "lien"; peint(); const dl314 = panneau.querySelector('[data-k="a.dl"]'); verifie(!!dl314, "un fichier du site peut s'enregistrer au lieu de s'ouvrir"); dl314.click(); await dort314(40); verifie(trouve(b314).querySelector("a").hasAttribute("download"), "le lien enregistre le fichier");
+  } finally { if (dlg.open) dlg.querySelector("[data-x]").click(); if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n314) recule(pile, avenir); for (let i = 0; i < 4 && JSON.stringify(fichePage(f314) || {}) !== avant314; i++) recule(pile, avenir);      /* ce qui ne touche pas la page ouverte (une fiche) est dans le même fil, mais pas dans « pile » */
+    await dort314(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P314 && JSON.stringify(fichePage(f314) || {}) === avant314, "réglages de page : tout annulé, comme avant");
+}
+
+// 315. « Vérifier le site » (plus-verifie.js) : des défauts posés exprès sont trouvés, la fenêtre mène à l'objet, règle ce qui se règle d'un mot, et suit ce qu'on corrige ; le rôle d'un texte
+{
+  choisit(null); range(); const P315 = JSON.stringify(P), n315 = pile.length, dort315 = ms => new Promise(f => setTimeout(f, ms)), m315 = appareil; let l315, r315;
+  const pose315 = (type, data, y, c, hm) => { ajoute(type, data, 240, 60, { g: { fs: 18 }, c }); const it = P.el[sel]; Object.assign(it.d, { acc: "c", x: -300, y }); Object.assign(it.m, { acc: "c", x: -120, y, w: 240, fs: 18 }, hm); return sel; };
+  const la315 = (k, s) => Verifie.resultat().L.some(x => x.r === k && x.s === s), attend315 = async (f, n) => { for (let i = 0; i < (n || 100); i++) { if (f()) return true; await dort315(100); } return false; };
+  try {
+    NOUVEAUX.section(); await dort315(40); const S315 = sel, i315 = itemDe(S315, true); i315.c.bg = "#101010"; i315.d.h = i315.m.h = 900; rendu();
+    const vide315 = pose315("bouton", { html: "Par ici", href: "#" }, 20), mort315 = pose315("bouton", { html: "Par là", href: "nulle-part.html" }, 110), bon315 = pose315("bouton", { html: "Accueil", href: "index.html" }, 200);
+    const noir315 = pose315("texte", { html: "Écrit presque noir sur noir" }, 290, { color: "#1b1b1b" }), clair315 = pose315("texte", { html: "Écrit en blanc" }, 380, { color: "#ffffff" }), sort315 = pose315("texte", { html: "Une phrase qui sort" }, 470, { color: "#ffffff" }, { x: 90 });
+    const src315 = ([...doc.images].map(i => i.getAttribute("src")).find(x => /\.(webp|jpe?g|png)$/.test(x || ""))) || "../photos/essai.webp", im315 = pose315("image", { src: src315 }, 560); rendu(); valide(); choisit(null);
+    l315 = await Verifie.ouvre(); r315 = Verifie.racine(); verifie(!!r315 && !document.querySelector(".vrf-cadre"), "« Vérifier le site » passe la page en revue, sans laisser de cadre derrière lui");
+    verifie(la315("vide", vide315) && la315("mort", mort315), "un lien vide et un lien vers une page qui n'existe pas sont trouvés (" + l315.map(x => x.r).join(",") + ")"); verifie(la315("lit", noir315) && !la315("lit", clair315), "un texte noir sur noir est trouvé, le blanc passe");
+    verifie(la315("dehors", sort315) && l315.find(x => x.s === sort315 && x.r === "dehors").qs.join() === "m", "un texte qui sort de l'écran au téléphone est trouvé, et seulement là"); verifie(!l315.some(x => x.s === bon315), "rien à dire d'un bouton qui marche");
+    verifie(la315("alt", im315) || la315("absente", im315), "une image sans description est trouvée");
+    const ligne315 = k => r315.querySelector(`[data-i="${Verifie.resultat().L.findIndex(x => x.r === k[0] && x.s === k[1])}"]`), e315 = ligne315(["alt", im315]);
+    if (e315) { e315.querySelector("[data-dire]").value = "Un fil tendu"; e315.querySelector('[data-a="garde"]').click(); await dort315(60); verifie(ajoutDe(im315).data.alt === "Un fil tendu" && !la315("alt", im315), "la description s'écrit dans la fenêtre"); }
+    ligne315(["dehors", sort315]).querySelector('[data-a="va"]').click(); verifie(await attend315(() => appareil === "m" && sel === sort315), "« Voir » passe au téléphone et choisit l'objet"); await attend315(() => !Verifie.resultat().occupe);
+    P.el[sort315].m.x = -120; rendu(); valide(); verifie(await attend315(() => !la315("dehors", sort315)), "l'objet remis en place, la ligne s'en va toute seule");
+    choisit(trouve(clair315)); rubVoulue = "texte"; peint(); const ro315 = panneau.querySelector('[data-k="a.niv"]'); ro315.value = "2"; ro315.dispatchEvent(new Event("change", { bubbles: true })); await dort315(40);
+    verifie(!!trouve(clair315).querySelector('[role="heading"][aria-level="2"]') && win.getComputedStyle(trouve(clair315).firstElementChild).fontSize === "18px", "un texte peut dire qu'il est un titre, sans changer d'allure");
+  } finally { ATELIER_FENETRE.ferme("verifie"); if (appareil !== m315) document.querySelector(`#appareil [data-v="${m315}"]`).click(); await dort315(300); choisit(null); while (pile.length > n315) recule(pile, avenir); await dort315(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P315, "« Vérifier le site » : tout annulé, la page est comme avant");
+}
+
+// 316. Les sous-titres d'une vidéo (plus-soustitres.js, plus-soustitres-volet.js) : les fichiers .srt et .vtt, la fenêtre où on les tape, deux langues, le bouton du visiteur
+{
+  choisit(null); range(); const P316 = JSON.stringify(P), n316 = pile.length, dort316 = ms => new Promise(f => setTimeout(f, ms)); let w316;
+  const srt316 = "1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>Bonjour</i> à tous\r\nsuite\r\n\r\n2\r\n00:01:03,250 --> 00:01:05,000\r\nAu revoir &amp; merci\r\n", lu316 = SousTitres.depuis(srt316), dit316 = (e, v) => { e.value = v; e.dispatchEvent(new (e.ownerDocument.defaultView.Event)("change", { bubbles: true })); };
+  verifie(JSON.stringify(lu316) === '[[1,3.5,"Bonjour à tous\\nsuite"],[63.25,65,"Au revoir & merci"]]' && JSON.stringify(SousTitres.depuis(SousTitres.enVtt(lu316))) === JSON.stringify(lu316) && SousTitres.depuis("Une recette") === null, "un fichier .srt se lit, s'écrit en .vtt et revient pareil");
+  try {
+    ajoute("film", { source: "fichier", src: "../videos/essai-316.mp4", commandes: true }, 480, 270); const s316 = sel, l316 = () => P.el[s316].c.vd.st.l; await dort316(60); await SousTitres.ouvre();
+    for (let i = 0; i < 50 && !(w316 = SousTitres.fenetre()); i++) await dort316(60); verifie(!!w316 && !!w316.querySelector(".st-ecran video"), "« Écrire, corriger… » ouvre la fenêtre, avec la vidéo"); await dort316(60);
+    w316.querySelector("[data-st=ici]").click(); await dort316(40); dit316(w316.querySelector(".st-liste textarea"), "Première phrase"); dit316(w316.querySelector('.st-liste [data-k="1"]'), "0:02,5");
+    verifie(l316().length === 1 && JSON.stringify(l316()[0].c) === '[[0,2.5,"Première phrase"]]', "une phrase tapée est gardée avec ses temps (" + JSON.stringify(l316()) + ")"); const o316 = trouve(s316).querySelector("mep-st");
+    verifie(!!o316 && o316.textContent === "Première phrase" && o316.getBoundingClientRect().bottom <= trouve(s316).getBoundingClientRect().bottom + 1, "elle se voit sur la vidéo, dans la page"); verifie(etiquette(trouve(s316)) === "Vidéo", "le calque s'appelle toujours « Vidéo »");
+    dit316(w316.querySelector("[data-st-lg]"), "+"); dit316(w316.querySelector("[data-st-nl]"), "en"); await dort316(60); verifie(l316().length === 2 && l316()[1].g === "en" && l316()[1].c[0][1] === 2.5, "une deuxième langue reprend les temps"); dit316(w316.querySelector(".st-liste textarea"), "First line"); await dort316(60);
+    passeMode("nav"); await dort316(400); const b316 = trouve(s316).querySelector('[aria-label="Sous-titres"]'); if (b316) b316.click(); const m316 = [...trouve(s316).querySelectorAll("[role=menuitemradio]")]; verifie(m316.map(x => x.textContent).join() === "Français,English,Sans sous-titres", "le visiteur choisit sa langue, ou aucune (" + m316.map(x => x.textContent) + ")");
+    if (m316[1]) m316[1].click(); await dort316(60); verifie(trouve(s316).querySelector("mep-st").textContent === "First line", "et la voit aussitôt"); try { win.localStorage.removeItem("mep-sous-titres"); } catch (e) {}
+  } finally { ATELIER_FENETRE.ferme("soustitres"); passeMode("edit"); await dort316(300); choisit(null); while (pile.length > n316) recule(pile, avenir); await dort316(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P316 && !doc.querySelector("mep-st"), "les sous-titres : tout annulé, la page est comme avant");
+}
+
+// 317. Un texte écrit dans une forme, une image que le texte contourne (plus-contour.js, plus-contour-volet.js)
+{
+  choisit(null); range(); const P317 = JSON.stringify(P), n317 = pile.length, dort317 = ms => new Promise(f => setTimeout(f, ms));
+  const mots317 = "Sur le fil tendu entre deux platanes, une personne avance à pas comptés. En bas, la place s'est tue. Il y a le bruit d'une fontaine, un vélo qu'on pose contre un mur, et cette corde qui chante un peu quand le vent la prend. Elle s'arrête au milieu, plie les genoux, regarde la ville par-dessus les toits, puis repart sans se presser.";
+  const lignes317 = s => { const e = trouve(s), o = e.getBoundingClientRect(), r = doc.createRange(), L = new Map(); r.selectNodeContents(e.querySelector(":scope>div") || e); [...r.getClientRects()].forEach(q => { if (q.width < 2) return; const k = Math.round(q.top - o.top), a = L.get(k) || [1e9, 0]; L.set(k, [Math.min(a[0], q.left - o.left), Math.max(a[1], q.right - o.left)]); }); return [...L].sort((a, b) => a[0] - b[0]).map(x => x[1]); };
+  try {
+    NOUVEAUX.section(); await dort317(40); itemDe(sel, true).d.h = 900; rendu(); ajoute("texte", { html: mots317 }, 400, 60, { g: { fs: 17, lh: 1.5 } }); const s317 = sel, e317 = () => trouve(s317); rubVoulue = "texte"; peint(); await dort317(60);
+    const clic317 = k => { panneau.querySelector(`[data-act="tfForme"][data-v="${k}"]`).click(); return dort317(80); }; await clic317("rond"); let l317 = lignes317(s317), m317 = l317[Math.floor(l317.length / 2)];
+    verifie(l317.length > 6 && m317[1] - m317[0] > (l317[0][1] - l317[0][0]) * 1.5 && Math.abs(e317().offsetWidth / e317().offsetHeight - 1) < 0.12, "un texte s'écrit dans un rond, aussi haut que large (" + [l317.length, e317().offsetWidth, e317().offsetHeight] + ")");
+    const h317 = e317().offsetHeight; ajoutDe(s317).data.html = mots317.slice(0, 170); rendu(); await dort317(60); verifie(e317().offsetHeight < h317 * 0.85, "moins de texte : le rond se fait plus petit"); ajoutDe(s317).data.html = mots317;
+    await clic317("penche"); l317 = lignes317(s317); verifie(l317[0][0] > l317[l317.length - 1][0] + 30 && l317[0][1] > 0, "ses bords peuvent pencher (" + Math.round(l317[0][0]) + " puis " + Math.round(l317[l317.length - 1][0]) + " px)"); await clic317(""); verifie(!P.el[s317].c.tf && !e317().style.getPropertyValue("--mep-cfh"), "« Aucune » n'en laisse rien");
+    P.el[s317].d.w = 400; P.el[s317].c = { imt: { s: "../photos/essai-317.webp", k: 90, l: 40, t: "Un fil" } }; rendu(); valide(); peint(); await dort317(60); l317 = lignes317(s317); verifie(l317[0][0] >= 170 && l317[l317.length - 1][0] < 6, "un texte passe à côté d'une image, puis dessous (" + [l317[0][0], l317[l317.length - 1][0]].map(Math.round) + ")");
+    P.el[s317].c.imt.co = "d"; P.el[s317].c.imt.y = 60; rendu(); await dort317(60); l317 = lignes317(s317); verifie(l317[0][1] > 300 && l317[4][1] < 250, "de l'autre côté, et commencée plus bas");
+    const t317 = document.createElement("canvas"); t317.width = 100; t317.height = 50; const g317 = t317.getContext("2d"); g317.beginPath(); g317.moveTo(0, 0); g317.lineTo(100, 0); g317.lineTo(0, 50); g317.fill(); const c317 = await Contour.mesure(t317.toDataURL()); verifie(c317.k === 50 && c317.f === "image" && c317.pts[0][0] > 90 && c317.pts[c317.pts.length - 1][0] < 12, "une image au fond transparent donne son contour");
+  } finally { choisit(null); while (pile.length > n317) recule(pile, avenir); await dort317(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P317, "formes et contours : tout annulé, la page est comme avant");
+}
+
+// 318. Le geste d'un bouton quand la souris arrive (plus-gestes.js) : les vignettes, le calque qu'il prend, ce qu'il devient sous la souris (montré par le mode « Survol »), tout seul
+{
+  choisit(null); range(); const P318 = JSON.stringify(P), n318 = pile.length, dort318 = ms => new Promise(f => setTimeout(f, ms)), calme318 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  try {
+    NOUVEAUX.section(); await dort318(40); itemDe(sel, true).d.h = 300; rendu(); ajoute("bouton", { html: "Réserver", href: "contact.html" }, 180, 52, { c: { bg: "#9781ff", color: "#0b0a10" } }); const s318 = sel; rubVoulue = "bouton"; peint(); await dort318(40);
+    const clic318 = k => { panneau.querySelector(`[data-act="gsChoisit"][data-v="${k}"]`).click(); return dort318(40); }, q318 = () => win.getComputedStyle(trouve(s318), "::after"), cale318 = async f => { let v = f(q318()), n = 0; for (let i = 0; i < 80 && n < 6; i++) { await dort318(80); const w = f(q318()); n = w === v ? n + 1 : 0; v = w; } return v; }, sous318 = async f => { await dort318(300); const a = await cale318(f); montreSurvol(s318); await dort318(300); let b = await cale318(f); for (let i = 0; i < 30 && b === a; i++) { await dort318(100); b = await cale318(f); } montreSurvol(null); await dort318(300); return [a, b]; };      // une machine chargée fait avancer les passages en retard
+    verifie(panneau.querySelectorAll('[data-act="gsChoisit"]').length === Object.keys(GESTES_SURVOL).length + 1, "les gestes ont chacun leur vignette"); verifie(q318().content === "none", "un bouton neuf n'en a pas");
+    await clic318("trait"); let r318 = await sous318(x => x.transform); verifie(q318().content === '""' && /matrix\(0,/.test(r318[0]) && /matrix\(1,|none/.test(r318[1]), "un trait se tire dessous (" + r318 + ")"); await clic318("coins"); r318 = await sous318(x => +x.opacity); verifie(r318[0] === 0 && r318[1] > 0.9, "des coins s'écartent (" + r318 + ")");
+    await clic318("mots"); P.el[s318].c.gs.x = 'Oui ; "allons"'; rendu(); r318 = await sous318(x => +x.opacity); verifie(/Oui ; \\?"allons/.test(q318().content) && r318[0] === 0 && r318[1] > 0.9, "un autre texte vient, avec ses guillemets"); await clic318("reflet"); P.el[s318].c.gs.r = 2; rendu(); passeMode("nav"); await dort318(300); verifie(calme318 || q318().animationName === "mep-gs-reflet", "un reflet passe tout seul, toutes les deux secondes"); passeMode("edit"); await dort318(200);
+    choisit(trouve(s318)); rubVoulue = "bouton"; peint(); P.el[s318].c.bd = { e: 3, s: "solid", deg: { c1: "#ff0000", c2: "#0000ff" } }; rendu(); verifie(q318().backgroundImage.includes("105deg") || win.getComputedStyle(trouve(s318), "::before").backgroundImage.includes("105deg"), "une bordure en dégradé lui laisse son calque"); await clic318(""); verifie(!P.el[s318].c.gs, "« Aucun » l'enlève");
+  } finally { passeMode("edit"); await dort318(100); choisit(null); while (pile.length > n318) recule(pile, avenir); await dort318(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P318, "les gestes : tout annulé, la page est comme avant");
+}
+
+// 319. Ranger en figure, et répéter (plus-ranger.js, plus-ranger-volet.js) : une vignette par figure, le cercle est rond, il se règle, il se retrouve ; un bouton en huit exemplaires
+// groupés, sur l'ordinateur et le téléphone, puis douze, puis plus un seul ; tout s'annule.
+{
+  choisit(null); range(); const P319 = JSON.stringify(P), n319 = pile.length, dort319 = ms => new Promise(f => setTimeout(f, ms)), moy319 = (l, j) => l.reduce((n, v) => n + v[j], 0) / l.length;
+  const ou319 = l => l.map(s => { const r = rectPage(trouve(s)); return [(r.l + r.r) / 2, (r.t + r.b) / 2]; }), rayons319 = l => { const q = ou319(l), c = [moy319(q, 0), moy319(q, 1)]; return q.map(v => Math.hypot(v[0] - c[0], v[1] - c[1])); }, rond319 = (l, r) => rayons319(l).every(v => Math.abs(v - r) < 1.5);
+  const case319 = (k, v) => { rubVoulue = "place"; peint(); const i = panneau.querySelector(`input[type=number][data-k="ens.rg.${k}"]`); i.value = v; i.dispatchEvent(new Event("input")); i.dispatchEvent(new Event("change")); return dort319(40); };
+  try {
+    NOUVEAUX.section(); await dort319(40); const S319 = sel; itemDe(S319, true).d.h = P.el[S319].m.h = 700; rendu(); const l319 = [];
+    for (let i = 0; i < 6; i++) { choisit(trouve(S319)); ajoute("forme", { forme: "rect" }, 80, 50); l319.push(sel); const g = P.el[sel].d; delete g.acc; g.x = 20 + i * 90; g.y = 200; } rendu(); valide(); await dort319(40);
+    Groupes.prends(l319, trouve(l319[0])); rubVoulue = "place"; peint(); await dort319(40);
+    verifie(panneau.querySelectorAll("[data-act=rgFigure] svg").length === Object.keys(FIGURES_RANG).length, "une vignette par figure"); panneau.querySelector('[data-act=rgFigure][data-v="cercle"]').click(); await dort319(40);
+    verifie(Ranger.figure().f === "cercle" && rond319(l319, Ranger.lis("r")), "six objets rangés en cercle (" + rayons319(l319).map(Math.round) + ")"); await case319("r", 150); verifie(rond319(l319, 150), "son rayon se règle (" + rayons319(l319).map(Math.round) + ")");
+    await case319("pk", 50); verifie(P.el[l319[5]].d.sc === 0.5 && !P.el[l319[0]].d.sc, "le dernier deux fois plus petit"); panneau.querySelector('[data-act=rgFigure][data-v="grille"]').click(); await dort319(40); verifie(Ranger.figure().f === "grille" && P.el[l319[5]].d.sc === 0.5, "une autre figure garde le reste");
+    choisit(trouve(S319)); ajoute("bouton", { html: "Encore", href: "#" }, 90, 40); const b319 = sel, k319 = P.aj.length, pas319 = pile.length; rubVoulue = "place"; peint(); panneau.querySelector('[data-act=rgRepete][data-v="cercle"]').click(); await dort319(60);
+    verifie(sels.length === 8 && sel === b319 && P.aj.length === k319 + 7 && pile.length === pas319 + 1 && !!Groupes.exact(sels), "un bouton en huit exemplaires, groupés, en un seul pas"); verifie(new Set(sels.map(s => [P.el[s].m.x, P.el[s].m.y].join())).size === 8, "au téléphone aussi, chacun a sa place");
+    await case319("n", 12); verifie(sels.length === 12 && rond319(sels, Ranger.lis("r")), "douze, toujours en cercle"); await case319("n", 3); verifie(sels.length === 3 && P.aj.length === k319 + 2, "puis trois"); for (let i = 0; i < 3; i++) Fil.agit(true); await dort319(40); verifie(P.aj.length === k319 && !P.el[b319].grp && !P.el[b319].d.rg, "« Annuler » ne laisse que lui");
+  } finally { choisit(null); while (pile.length > n319) recule(pile, avenir); await dort319(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P319, "ranger et répéter : tout annulé, la page est comme avant");
+}
+
 // 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
 // moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
 {
@@ -3483,6 +3675,93 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P450 && erreursJs.length === err450, "créateur de formulaires : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err450).slice(0, 2).join(" ; ") + ")");
 }
+// 500. Tout mettre dans un onglet, un volet d'accordéon, un bloc (zones.js, vivant.js) : un formulaire ajouté par le volet de droite, un composant, un bouton
+// glissé à la souris, un accordéon garni dans un onglet ; les hauteurs suivent, un onglet fermé se cache, un volet pousse ce qui est dessous en « Naviguer », tout s'annule.
+{
+  choisit(null); range(); const P500 = JSON.stringify(P), n500 = pile.length, err500 = erreursJs.length, dort500 = n => new Promise(f => setTimeout(f, n)), vus500 = l => l.every(e => e.getClientRects().length && win.getComputedStyle(e).visibility === "visible");
+  const contenu500 = Z => enfantsBoite(Z).map(a => trouve(cleAjout(a))), tient500 = Z => { const z = trouve(Z), b = z.getBoundingClientRect(); return contenu500(Z).every(e => { const r = e.getBoundingClientRect(); return r.bottom <= b.bottom + 3 && r.right <= b.right + 3 && r.left >= b.left - 3; }); };
+  try {
+    NOUVEAUX.section(); NOUVEAUX.onglets(); const M = sel, h0 = trouve(M).offsetHeight; amene(trouve(M), "center"); await dort500(200);
+    ouverts[M + "|items"] = 0; peint(); const b0 = document.querySelector('#panneau [data-act="zoneAjoute"][data-n="formulaire"]'); verifie(!!b0, "le volet des onglets propose d'ajouter dans l'onglet"); b0.click(); await dort500(400);
+    const Z0 = ajoutDe(sel).dans; verifie(Zones.est(Z0) && Zones.entreeDe(Z0).M === M && ajoutDe(sel).type === "formulaire" && trouve(M).offsetHeight > h0 + 150 && tient500(Z0), "un formulaire entre dans l'onglet, qui prend sa hauteur (" + h0 + " puis " + trouve(M).offsetHeight + " px)");
+    choisit(trouve(M)); Zones.ouvre(M, 1); Zones.vise(M, 1, true); NOUVEAUX["cp:glitchTexte"](); await dort500(300); const Z1 = ajoutDe(sel).dans; choisit(trouve(M)); Zones.vise(M, 1, true); NOUVEAUX.bouton(); const B = sel;
+    verifie(Zones.entreeDe(Z1).i === 1 && contenu500(Z1).length === 2 && tient500(Z1) && vus500(contenu500(Z1)), "un composant animé et un bouton tiennent dans le deuxième onglet");
+    verifie(!vus500(contenu500(Z0)), "le premier onglet, fermé, cache son formulaire");
+    choisit(trouve(M)); Zones.vise(M, 2, true); Zones.ouvre(M, 2); NOUVEAUX.accordeon(); const A = sel; choisit(trouve(A)); Zones.ouvre(A, 1); Zones.vise(A, 1, true); NOUVEAUX.bouton(); await dort500(200); const ZA = ajoutDe(sel).dans;
+    verifie(Zones.entreeDe(ZA).M === A && Zones.autourDe(porteurDe(A)) === ajoutDe(A).dans && tient500(ZA) && trouve(ajoutDe(A).dans).offsetHeight >= trouve(A).offsetHeight - 1, "un accordéon garni tient dans le troisième onglet");
+    { // à la souris : le bouton du deuxième onglet en sort, puis y revient
+      choisit(trouve(M)); Zones.ouvre(M, 1); await dort500(150); choisit(trouve(B)); const ev = (t, x, y) => { const e = doc.elementFromPoint(x, y) || doc.body; e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, buttons: t === "mouseup" ? 0 : 1, detail: 1 })); };
+      const va = async (dx, dy) => { const r = trouve(B).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; ev("mousedown", x, y); for (let i = 1; i <= 10; i++) { ev("mousemove", x + dx * i / 10, y + dy * i / 10); await dort500(16); } ev("mouseup", x + dx, y + dy); await dort500(250); };
+      const pan = trouve(M).getBoundingClientRect(), r0 = trouve(B).getBoundingClientRect(), dx = pan.right + 160 - r0.left - r0.width / 2; await va(dx, 0); const dehors = !Zones.est(ajoutDe(B).dans);
+      const r1 = trouve(B).getBoundingClientRect(), p1 = Zones.panneau(M, 1).getBoundingClientRect(); await va(p1.left + p1.width / 2 - r1.left - r1.width / 2, p1.top + p1.height / 2 - r1.top - r1.height / 2);
+      verifie(dehors && ajoutDe(B).dans === Z1, "à la souris, un bouton sort de l'onglet et y revient (" + dehors + ", " + (ajoutDe(B).dans === Z1) + ")"); }
+    { // un volet qui s'ouvre pousse ce qui est dessous
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.accordeon(); const K = sel; Zones.entrees(ajoutDe(K)).forEach(x => { x.ouvert = false; }); rendu(); choisit(trouve(K)); Zones.ouvre(K, 1); Zones.vise(K, 1, true); NOUVEAUX.formulaire(); rendu(); Zones.miens(trouve(K), "details").forEach(d => { d.open = false; }); Zones.mesure();
+      choisit(null); NOUVEAUX.texte(); const T = sel; ajoutDe(T).dans = ajoutDe(K).dans; Object.assign(P.el[T].d, { y: P.el[K].d.y + trouve(K).offsetHeight + 20, x: P.el[K].d.x, acc: P.el[K].d.acc || "g" }); rendu(); valide(); peint(); amene(trouve(K), "center"); await dort500(200);
+      const y0 = rectPage(trouve(T)).t; document.querySelector('[data-v="nav"]').click(); await dort500(300); const s = Zones.miens(trouve(K), "summary")[1]; s.click(); await dort500(500); const y1 = rectPage(trouve(T)).t, k1 = rectPage(trouve(K)).b; s.click(); await dort500(500); const y2 = rectPage(trouve(T)).t; document.querySelector('[data-v="edit"]').click(); await dort500(300);
+      verifie(y1 > y0 + 150 && y1 >= k1 - 1 && Math.abs(y2 - y0) < 1.5, "un volet qui s'ouvre pousse le texte d'en dessous, et le rend en se fermant (" + [y0, y1, y2].map(Math.round).join(", ") + " px)"); }
+    { // des photos qui prennent leur taille après coup : le module, puis la section, s'allongent, sans pas de plus dans « Annuler »
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.onglets(); const G = sel, S = ajoutDe(G).dans, garde = choisirPhoto, PH = (site.photos || []).filter(p => /-900\./.test(p)).slice(-6).map(p => "../photos/" + p); choisirPhoto = f => f(PH, PH.map(() => ({ f: {} })));
+      Zones.vise(G, 1, true); Zones.ouvre(G, 1); const n = pile.length; try { NOUVEAUX.galerieMosaique(); } finally { choisirPhoto = garde; }
+      for (let i = 0; i < 30 && [...trouve(G).querySelectorAll("img")].some(i => !i.complete); i++) await dort500(100); await dort500(500); const g = rectPage(trouve(G)), b = rectPage(trouve(S));
+      verifie(PH.length > 2 && g.b - g.t > 250 && b.b >= g.b - 1 && pile.length === n + 1 && dernier === JSON.stringify(P), "des photos arrivent dans un onglet : la section s'allonge avec lui (" + [g.b - g.t, b.b - g.b].map(Math.round).join(", ") + " px)"); }
+    verifie(erreursJs.length === err500, "aucune erreur pendant qu'on garnit les modules" + (erreursJs[err500] ? " : " + erreursJs[err500] : ""));
+  } finally {
+    if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); choisit(null); while (pile.length > n500) recule(pile, avenir); choisit(null); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  const j500 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j500(JSON.stringify(P)) === j500(P500), "tout s'annule : la page est comme avant");
+}
+
+// 501. Dessiner un module (mod-parties.js, mod-styles*.js, mod-*.js) : une partie choisie, une seule entrée, le survol, une partie cliquée à la souris ; un style tout fait pour
+// chaque module sans toucher à ce qu'il dit ; un tableau trié, une galerie qui se déplie, un texte qui défile en « Naviguer » ; tout s'annule.
+{
+  choisit(null); range(); const P501 = JSON.stringify(P), n501 = pile.length, err501 = erreursJs.length, dort501 = n => new Promise(f => setTimeout(f, n)), garde501 = choisirPhoto, PH501 = (site.photos || []).filter(p => /-900\./.test(p)).slice(0, 7).map(p => "../photos/" + p);
+  const st501 = (q, k) => [...doc.querySelectorAll(q)].map(e => win.getComputedStyle(e)[k]), part501 = (M, k, i) => Parties.entre(Parties.cle(M, Parties.listeDe(ajoutDe(M)).find(p => p.k === k), i)), pose501 = () => { rendu(); valide(); peint(); };
+  choisirPhoto = (f, pl) => pl ? f(PH501, PH501.map(() => ({ f: {} }))) : f(PH501[0], { f: {} });
+  const annule501 = n => { while (pile.length > n) recule(pile, avenir); choisit(null); };
+  try {
+    NOUVEAUX.section(); NOUVEAUX.onglets(); pose501(); const M = sel, B = M + ">.mepw>.mepw-ong-t>button"; amene(trouve(M), "center"); await dort501(200);
+    document.querySelector('#panneau [data-rub="dessin"]').click(); await dort501(600); const puce = [...document.querySelectorAll("#panneau .parties button")].find(b => /Tous les onglets/.test(b.textContent)); verifie(!!puce && document.querySelectorAll("#panneau .mst-v").length >= 12, "le volet « Dessin » montre les parties et les styles d'un module (" + document.querySelectorAll("#panneau .mst-v").length + " styles)");
+    puce.click(); await dort501(150); ecrire("c.bg", "#112233"); ecrire("c.rayon", 18); pose501(); part501(M, "un", 2); ecrire("c.bg", "#00aa00"); pose501();
+    verifie(st501(B, "backgroundColor").join() === "rgb(17, 34, 51),rgb(17, 34, 51),rgb(0, 170, 0)" && st501(B, "borderTopLeftRadius").every(x => x === "18px"), "tous les onglets, puis un seul, prennent leur couleur (" + st501(B, "backgroundColor").join(" ") + ")");
+    verifie(!!ajoutDe(M).data.parts.tous && !!ajoutDe(M).data.items[2].parts && !Object.keys(P.el).some(k => k.startsWith(":is(")), "le dessin se range dans le module");
+    { const r = doc.querySelectorAll(B)[1].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; for (const t of ["mousedown", "mouseup", "click"]) { const e = doc.elementFromPoint(x, y); e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, detail: 1 })); } await dort501(200); verifie(/^Onglet « /.test(Parties.nom(sel)) && doc.querySelectorAll(B)[1].classList.contains("on"), "pendant qu'on dessine, un clic sur un autre onglet le prend (" + Parties.nom(sel) + ")"); }
+    { // le clavier remonte, l'annulation rend l'onglet à ses voisins
+      const n = pile.length; part501(M, "un", 0); ecrire("g.rot", -6); pose501(); recule(pile, avenir); verifie(pile.length === n && !/-6/.test(JSON.stringify(ajoutDe(M).data.items[0].parts || 0)), "« Annuler » retire le réglage d'une partie"); }
+    { // au clic droit, la partie sous la souris
+      choisit(trouve(M)); Parties.droit(doc.querySelectorAll(B)[1]); menuObjet(200, 200, []); const b = [...document.querySelectorAll("#menu button")].find(x => /Onglet « Deuxième »/.test(x.textContent)); if (b) b.click(); await dort501(150); verifie(!!b && Parties.nom(sel) === "Onglet « Deuxième »", "au clic droit, « Dessiner » prend l'onglet sous la souris (" + (b ? Parties.nom(sel) : "absent du menu") + ")"); }
+    annule501(n501);
+    { // un réglage mis puis effacé, sur chaque partie : l'étape se range, rien ne reste, tout s'annule
+      const rate = []; for (const type of ["onglets", "accordeon", "blocs", "galerie", "rebours"]) { const n = pile.length; choisit(null); NOUVEAUX.section(); NOUVEAUX[type](); pose501(); const E = sel, d0 = JSON.stringify(ajoutDe(E).data);
+        for (const p of Parties.listeDe(ajoutDe(E))) { const k = Parties.cle(E, p, 0, ajoutDe(E)), h = pile.length; try { Parties.entre(k); ecrire("c.bg", "#112233"); pose501(); ecrire("c.bg", null); pose501(); if (JSON.stringify(ajoutDe(E).data) !== d0 || pile.length !== h + 2) rate.push(type + " " + p.k); } catch (e) { rate.push(type + " " + p.k + " : " + e.message); } while (pile.length > h) recule(pile, avenir); }
+        annule501(n); }
+      verifie(!rate.length, "effacer le dernier réglage d'une partie la rend d'origine, sans erreur" + (rate.length ? " : " + rate.slice(0, 6).join(" ; ") : "")); }
+    const faits = [];
+    for (const [type, T] of [["onglets"], ["accordeon"], ["blocs"], ["galerie"], ["tableau"], ["rebours"], ["son"], ["plan"], ["defilant"], ["reseaux"], ["partage"]]) {
+      if (!(window.STYLES_MODULES || STYLES_MODULES)[type]) { faits.push(type + " sans style"); continue; }
+      const n = pile.length; choisit(null); NOUVEAUX.section(); const e0 = P.aj.length; NOUVEAUX[type](); if (type === "son") Object.assign(ajoutDe(sel).data, { src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", titre: "Un air" }); pose501(); const K = ajoutDe(sel) && sel; if (!K || ajoutDe(K).type !== type) { faits.push(type + " pas posé"); annule501(n); continue; }
+      const dit = () => { const d = ajoutDe(K).data; return JSON.stringify(type === "tableau" ? TableauPlus.grille(d).map(l => l.map(x => x.texte)) : type === "son" ? [Array.isArray(d.items) ? d.items.length : 1, (d.items || [{ src: d.src }])[0].src, (d.items || [{ t: d.titre }])[0].t] : Array.isArray(d.items) ? d.items.map(x => typeof x === "string" ? x : [x.t, x.texte, x.src, x.titre, x.url, x.u]) : [d.texte, d.adresse, d.date, d.src]); }, avant = dit(), L = STYLES_MODULES[type];
+      const allures = new Set(); for (const s of [L[1], L[Math.floor(L.length / 2)], L[L.length - 1]]) { choisit(trouve(K)); Styles.applique(s.id); await dort501(60); if (dit() !== avant) faits.push(type + " « " + s.id + " » change le contenu"); const e = trouve(K); if (!e || e.offsetHeight < 8 || e.offsetWidth < 8) faits.push(type + " « " + s.id + " » vide"); allures.add(JSON.stringify(ajoutDe(K).data.parts || {}) + e.firstElementChild.cloneNode(false).outerHTML); }
+      if (allures.size < 3) faits.push(type + " : styles pareils"); annule501(n); }
+    verifie(!faits.length, "trois styles sur chacun des onze modules : le contenu reste, l'allure change" + (faits.length ? " : " + faits.join(" ; ") : ""));
+    { // l'agenda, morceau par morceau : toutes les dates, puis une seule
+      const n = pile.length; choisit(null); NOUVEAUX.section(); NOUVEAUX.agenda(); ajoutDe(sel).data.vue = "cartes"; pose501(); const A = sel, E = A + " .mepw-ev"; part501(A, "ev", 0); ecrire("c.bg", "#2a1b5a"); pose501(); part501(A, "un", 1); ecrire("c.bg", "#f4c542"); pose501(); const f = st501(E, "backgroundColor"); choisit(trouve(A)); await dort501(100);
+      verifie(f.length > 2 && f.filter(x => x === "rgb(244, 197, 66)").length === 1 && f.filter(x => x === "rgb(42, 27, 90)").length === f.length - 1, "les dates d'un agenda se dessinent, toutes ou une seule (" + [...new Set(f)].join(" ") + ")"); annule501(n); }
+    { // en « Naviguer » : tri d'un tableau, galerie qui se déplie, texte qui défile sur deux lignes
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.tableau(); const T = sel; Object.assign(ajoutDe(T).data, { lignes: "Ville | Places\nGenève | 40\nAnnecy | 9\nLyon | 120", tete: true, tri: true }); TableauPlus.cases(ajoutDe(T)); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.galerie(); const G = sel; Object.assign(ajoutDe(G).data, { max: 3 }); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.defilant(); const D = sel; Object.assign(ajoutDe(D).data, { lg: 2 }); pose501(); choisit(null);
+      document.querySelector('[data-v="nav"]').click(); await dort501(400);
+      amene(trouve(T), "center"); const col = () => [...trouve(T).querySelectorAll("tbody tr")].map(l => l.cells[1].textContent.trim()), c0 = col(), t = trouve(T).querySelectorAll("thead th")[1]; t.click(); await dort501(150); const c1 = col(); t.click(); await dort501(150); const c2 = col();
+      verifie(c0.join() === "40,9,120" && c1.join() === "9,40,120" && c2.join() === "120,40,9", "un clic sur l'en-tête trie le tableau, un autre le retourne (" + [c0, c1, c2].map(x => x.join(" ")).join(" ; ") + ")");
+      amene(trouve(G), "center"); await dort501(300); const im = () => [...trouve(G).querySelectorAll("img")].filter(i => i.getClientRects().length).length, i0 = im(), plus = trouve(G).querySelector(".mepw-plus button"); for (let i = 0; i < 4 && plus && plus.getClientRects().length; i++) { plus.click(); await dort501(300); } verifie(i0 === 3 && im() === PH501.length, "« Voir plus » montre le reste de la galerie (" + i0 + " puis " + im() + ")");
+      amene(trouve(D), "center"); await dort501(500); const ou = () => [...trouve(D).querySelectorAll("*")].map(e => e.getBoundingClientRect().left).join(), d0 = ou(); await dort501(400); verifie(ou() !== d0, "le texte défile sur ses deux lignes");
+      document.querySelector('[data-v="edit"]').click(); await dort501(300); verifie(col().join() === c0.join(), "de retour en « Modifier », le tableau a ses lignes dans leur ordre (" + col().join(" ") + ")"); }
+    verifie(erreursJs.length === err501, "aucune erreur pendant qu'on dessine les modules" + (erreursJs[err501] ? " : " + erreursJs[err501] : ""));
+  } finally {
+    choisirPhoto = garde501; if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); annule501(n501); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  const j501 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j501(JSON.stringify(P)) === j501(P501), "les modules dessinés s'annulent jusqu'au bout");
+}
+
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

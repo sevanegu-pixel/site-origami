@@ -155,7 +155,7 @@ def cree_pages(dossier, version, pages=None, coques=True):
         open(chemin, "w", encoding="utf-8").write(depart or (avec if fiche["cree"] == "gabarit" and avec else vide))
         faites.append(f)
     cachees = {c.partition("/")[2] for c in pages if c.startswith(version + "/")
-               and (((pages[c] or {}).get("page") or {}).get("cache") or ((pages[c] or {}).get("page") or {}).get("retiree"))}
+               and (((pages[c] or {}).get("page") or {}).get("cache") or ((pages[c] or {}).get("page") or {}).get("retiree") or ((pages[c] or {}).get("page") or {}).get("renvoi"))}
     plan = os.path.join(dossier, "sitemap.xml")
     if (faites or cachees) and os.path.exists(plan):      # le plan du site : les pages créées y entrent, celles qu'on ne montre pas à Google en sortent
         x = open(plan, encoding="utf-8").read()
@@ -720,7 +720,8 @@ def annexes(dossier, version, pages, r):
                      + "RewriteCond %{REQUEST_FILENAME} !-d\nRewriteCond %{REQUEST_FILENAME}.html -f\nRewriteRule ^(.+?)/?$ $1.html [L]\n</IfModule>\n",
     }
     if r.get("adresse") and not r.get("provisoire") and not s["cache"]:
-        montrees = [f for f in sorted(os.listdir(dossier)) if f.endswith(".html") and f != "404.html" and not ((pages.get(f"{version}/{f}") or {}).get("page") or {}).get("cache")]
+        fiche = lambda f: (pages.get(f"{version}/{f}") or {}).get("page") or {}
+        montrees = [f for f in sorted(os.listdir(dossier)) if f.endswith(".html") and f != "404.html" and not fiche(f).get("cache") and not fiche(f).get("renvoi")]
         adresses = "".join(f"<url><loc>{E(adresse_page(f, r))}</loc></url>" for f in montrees)
         rend["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
@@ -859,6 +860,30 @@ def _meta(html, attr, nom, valeur):
 
 _VARS = r"\{(?:--(?:mep|g)-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
 THEME = re.compile(r":root%s(?:@media \(min-width:761px\) and \(max-width:1100px\)\{:root%s\})?(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème (cssTheme, dans theme.js)
+
+
+def page_propre(html, fiche, la=None):
+    """Ce que la fiche d'une page règle en plus (editeur/plus-page.js) : son titre et sa description dans un partage, sa langue, la couleur de la barre du
+    navigateur, et l'adresse où elle envoie ses visiteurs. Passe après pose_site : la page l'emporte. la : les pages du dossier, pour ne pas envoyer vers une
+    page qui n'y est plus (la page se montre alors). L'éditeur montre les pages dans un cadre : elles n'y envoient nulle part (self===top)."""
+    dit = lambda c, forme: fiche[c] if isinstance(fiche.get(c), str) and re.fullmatch(forme, fiche[c], flags=re.S) else ""
+    titre, desc, langue, teinte, vers = dit("ptitre", r".*\S.*"), dit("pdesc", r".*\S.*"), dit("langue", r"[a-z]{2,3}(-[A-Z]{2})?"), dit("teinte", r"#[0-9a-fA-F]{6}"), dit("renvoi", CIBLE)
+    if titre:
+        html = _meta(html if 'property="og:type"' in html else _meta(html, "property", "og:type", "website"), "property", "og:title", titre)
+    if desc:
+        html = _meta(html, "property", "og:description", desc)
+    if langue:
+        html = re.sub(r'(<html\b[^>]*?\blang=")[^"]*', lambda m: m.group(1) + langue, html, count=1)
+    if teinte:
+        html = _meta(html, "name", "theme-color", teinte)
+    if vers and not vers.startswith("http"):
+        page = vers.split("#")[0]
+        vers = "../" + vers if not page.endswith(".html") else vers if la is None or page in la else ""
+    if vers:
+        ou = json.dumps(vers).replace("<", "\\u003c")
+        html = html.replace("<head>", f'<head><script>if(self===top){{document.documentElement.style.visibility="hidden";setTimeout(function(){{document.documentElement.style.visibility=""}},4000);location.replace({ou})}}</script>'
+                                      f'<noscript><meta http-equiv="refresh" content="0; url={E(vers)}"></noscript>', 1)
+    return html
 
 
 def regle_page(html, fiches):
@@ -1317,6 +1342,71 @@ def ecrit_copies(html, copies):
     return rend(""), poses
 
 
+_MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+_JOURS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
+
+
+def _vif(mot, d, fr):
+    """La valeur d'un mot entre accolades le jour de la mise en ligne, comme MepVif.valeur (editeur/plus-vif.js) ; None s'il n'en est pas un."""
+    import datetime, unicodedata
+    t = re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", mot.lower()))
+    t = re.sub(r"\s+", " ", t).strip()
+    m = re.fullmatch(r"(annee|saison) ?(?:([+-]) ?(\d{1,3}))?", t)
+    if m:
+        a = d.year + (int(m.group(2) + m.group(3)) if m.group(2) else 0)
+        return str(a) if m.group(1) == "annee" else f"{a - (d.month < 8)}-{a - (d.month < 8) + 1}"
+    court, rang = f"{d.day:02d}.{d.month:02d}.{d.year}", "1er" if d.day == 1 else str(d.day)
+    simples = {"date": f"{rang} {_MOIS[d.month - 1]} {d.year}" if fr else court, "date longue": f"{_JOURS[d.weekday()]} {rang} {_MOIS[d.month - 1]} {d.year}" if fr else court,
+               "date courte": court, "jour": _JOURS[d.weekday()] if fr else "", "mois": _MOIS[d.month - 1] if fr else str(d.month), "heure": "", "bonjour": "Bonjour" if fr else ""}
+    if t in simples:
+        return simples[t]
+    m = re.fullmatch(r"(delai|jours avant|jours depuis|ans depuis) (?:le )?(.+)", t)
+    q = m and (re.fullmatch(r"(\d{1,2})[./-](\d{1,2})[./-](\d{4})", m.group(2)) or re.fullmatch(r"(\d{4})(?:-(\d{1,2})-(\d{1,2}))?", m.group(2)))
+    if not q:
+        return None
+    x = [int(v or 1) for v in q.groups()]
+    try:
+        x = datetime.date(*(x if len(q.group(1)) == 4 else x[::-1]))
+    except ValueError:
+        return None
+    n = (x - d).days
+    if m.group(1) == "delai":
+        if not fr:
+            return f"{x.day:02d}.{x.month:02d}.{x.year}"
+        return {-2: "avant-hier", -1: "hier", 0: "aujourd'hui", 1: "demain", 2: "après-demain"}.get(n) or (f"dans {n} jours" if n > 0 else f"il y a {-n} jours")
+    return str(max(0, n if m.group(1) == "jours avant" else -n if m.group(1) == "jours depuis" else d.year - x.year - ((d.month, d.day) < (x.month, x.day))))
+
+
+def vivants(h, fr=True, jour=None):
+    """Le HTML d'un objet, ses « {année} » remplacés par leur valeur du jour : ce que lisent Google et qui n'a pas JavaScript. Le script de la page les remet à jour chez le visiteur."""
+    import datetime
+    if "{" not in h:
+        return h
+    d = jour or datetime.date.today()
+
+    def texte(t):
+        vu = []
+
+        def mot(m):
+            v = _vif(m.group(1).replace("&nbsp;", " "), d, fr)
+            if v is None:
+                return m.group(0)
+            vu.append(1)
+            return E(v[:1].upper() + v[1:] if m.group(1).strip()[:1].isupper() else v)
+        r = re.sub(r"\{([^{}<>\n]{2,60})\}", mot, t)
+        return f'<mep-v data-v="{t.replace(chr(34), "&quot;")}">{r}</mep-v>' if vu else t
+
+    r, i, sourd = [], 0, ""
+    for m in _BALISE.finditer(h):
+        r += [h[i:m.start()] if sourd else texte(h[i:m.start()]), m.group(0)]
+        i, nom = m.end(), (m.group(2) or "").lower()
+        if sourd and m.group(1) and nom == sourd:
+            sourd = ""
+        elif not sourd and not m.group(1) and nom in ("script", "style", "textarea", "option", "title"):
+            sourd = nom
+    return "".join(r) + (h[i:] if sourd else texte(h[i:]))
+
+
 def ecrit_sections(html, data):
     """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
     Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
@@ -1343,10 +1433,19 @@ def ecrit_sections(html, data):
     suite = ([x for x in secs if x.get("place") == "haut"] + milieu
              + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
     poses = [a for a in data["ajouts"] if not a.get("libre")]
+    vifs, fr = set(data.get("vifs") or []), not re.search(r'<html\b[^>]*\blang="(?!fr)[a-z]', html[:2000])
 
-    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
-        dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
-        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}{dedans}</mep-a>'
+    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien ; un module (onglets, accordéon…), celle de ses zones, chacune dans la case qu'il lui garde (editeur/zones.js)
+        siens, corps = [b for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]'], a.get("html", "")
+        if f'mep-a[data-id="{a["id"]}"]' in vifs:
+            corps = vivants(corps, fr)
+        corps = re.sub(r'^<div role="heading" aria-level="([1-3])">(.*)</div>$', r'<div><h\1 style="all:unset;display:contents">\2</h\1></div>', corps, flags=re.S)      # le rôle d'un texte ajouté : une vraie balise de titre, sans rien de son allure d'origine
+        if a["type"] == "boite":
+            corps += "".join(balise(b) for b in siens)
+        for b in siens if a["type"] != "boite" else []:
+            case = f'data-z="{E(b["id"])}">'
+            corps = corps.replace(case, case + balise(b), 1)
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{corps}</mep-a>'
 
     corps = ""
     for x in suite:
@@ -1364,8 +1463,9 @@ SOCLE = re.compile(r"/\*mepw-socle\*/.*?/\*mepw-socle-fin\*/", re.S)
 
 def socle_une_fois(parts):
     """Le style des entrées de la page (le site, puis la page) : le socle des éléments tout faits (elements.js), que chaque entrée écrit,
-    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait."""
-    socle = next((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), "")
+    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait.
+    Le plus long : celui d'une entrée dont un module a des zones épargne en plus les objets posés dedans (cssElements, dans elements.js)."""
+    socle = max((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), key=len, default="")
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 
@@ -1439,14 +1539,15 @@ def pose_passage(html, version, page, pages):
     return html.replace("</head>", f"{tete}<script>{js}MepPassage.site({dit(p)},{dit(S)})</script></head>", 1)
 
 
-def pose(html, version, page, pages=None, commune=""):
-    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
+def pose(html, version, page, pages=None, commune="", la=None):
+    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site ; la : voir page_propre."""
     pages = charge() if pages is None else pages
     entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
     site = reglages_site(pages)["site"]
     mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
     html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
-    html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
+    fiche = (pages.get(f"{version}/{page}") or {}).get("page") or {}
+    html = page_propre(pose_site(regle_page(html, [p.get("page") for p in entrees]), page, fiche, site, commune), {} if page == "404.html" else fiche, la)
     html = pose_passage(html, version, page, pages)
     commun, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}") or {}
     outs = []
@@ -1459,7 +1560,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris", "prot")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1478,10 +1579,16 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("decors", []).extend(o["decors"])      # les décors qui bougent (editeur/anime-decor.js)
         if o.get("souris"):
             data.setdefault("souris", []).extend(o["souris"])      # ce qui répond à la souris (editeur/anime-souris.js)
+        if o.get("prot"):
+            data["prot"] = 1      # les images ne s'enregistrent plus d'un clic droit (applique.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("quand"):
             data.setdefault("quand", {}).update(o["quand"])      # ce qui ne se montre qu'à certains moments : c'est le script qui regarde l'heure (mepPlus, dans plus-vivant.js)
+        if o.get("plus"):
+            data.setdefault("plus", {}).update(o["plus"])      # une bulle, « Lire la suite », un texte à la largeur de son cadre (mepObjets, dans plus-objets.js)
+        if o.get("vifs"):
+            data.setdefault("vifs", []).extend(o["vifs"])      # les textes qui se mettent à jour seuls : « {année} », « {délai 12.05.2027} » (MepVif, dans plus-vif.js)
         if o.get("courbes"):
             data.setdefault("courbes", {}).update(o["courbes"])      # les textes sur une courbe, les lettres posées une à une (plus-courbe.js)
         if o.get("tenus"):
@@ -1552,6 +1659,14 @@ def pose(html, version, page, pages=None, commune=""):
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+    if "data-mepst" in json.dumps([data["ajouts"], data["attrs"]]):
+        js = open(os.path.join(HERE, "editeur", "plus-soustitres.js"), encoding="utf-8").read() + js      # les sous-titres d'une vidéo ; applique.js l'appelle
+    if data.get("plus"):
+        js = open(os.path.join(HERE, "editeur", "plus-objets.js"), encoding="utf-8").read() + js      # applique.js l'appelle
+    if any(x.get("d") for x in data.get("fixes") or []):
+        js = open(os.path.join(HERE, "editeur", "plus-diapo-vit.js"), encoding="utf-8").read() + js      # un fond fait de plusieurs images qui se suivent ; applique.js l'appelle
+    if data.get("vifs"):
+        js = open(os.path.join(HERE, "editeur", "plus-vif.js"), encoding="utf-8").read() + js      # l'année, la date, les jours restants ; applique.js l'appelle
     if data.get("courbes"):
         js = open(os.path.join(HERE, "editeur", "plus-courbe.js"), encoding="utf-8").read() + js      # les lettres posées une à une ; applique.js l'appelle
     if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
@@ -1561,7 +1676,7 @@ def pose(html, version, page, pages=None, commune=""):
         prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
         js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    if data.get("quand") or data.get("tenus") or "data-mepp-" in blob or re.search(r'#mep-(?:copie|adresse|partage|imprime|retour|plein|hasard|video)\b', blob):
+    if data.get("quand") or data.get("tenus") or "data-mepp-" in blob or re.search(r'#mep-(?:copie|adresse|partage|imprime|retour|plein|hasard|video|montre|va)\b', blob):
         # La vitesse, l'extrait, les boutons d'une vidéo, la seconde image, la loupe, les liens qui copient, partagent, impriment… applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "plus-vivant.js"), encoding="utf-8").read() + js
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
@@ -1577,11 +1692,11 @@ def pose_dossier(dossier, version, pages=None):
     pages = charge() if pages is None else pages
     accueil = os.path.join(dossier, "index.html")
     commune = _lit(open(accueil, encoding="utf-8").read(), "property", "og:image") if os.path.exists(accueil) else ""
-    for f in os.listdir(dossier):
-        if f.endswith(".html") and not f.startswith("_"):      # les pages de départ de l'éditeur restent telles quelles
-            p = os.path.join(dossier, f)
-            s = open(p, encoding="utf-8").read()
-            open(p, "w", encoding="utf-8").write(pose(s, version, f, pages, commune))
+    la = {f for f in os.listdir(dossier) if f.endswith(".html") and not f.startswith("_")}      # les pages de départ de l'éditeur restent telles quelles
+    for f in la:
+        p = os.path.join(dossier, f)
+        s = open(p, encoding="utf-8").read()
+        open(p, "w", encoding="utf-8").write(pose(s, version, f, pages, commune, la))
 
 
 # Ce que PhotoCraft et FilmCraft ont le droit de charger : leurs propres fichiers, et rien d'autre. Ils vivent à la même

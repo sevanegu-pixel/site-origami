@@ -20,7 +20,7 @@ function animeesDe(e) {               // ce qu'une animation en cours du gabarit
   } catch (x) {}
   return A;
 }
-const texteEnBoite = (cs, e) => /^(inline-)?flex$/.test(cs.display) && !/^column/.test(cs.flexDirection) && !e.closest("mep-a") && [].some.call(e.childNodes, n => n.nodeType === 3 && n.data.trim());      // un élément du site dont la boîte place elle-même le texte (un bouton)
+const texteEnBoite = (cs, e) => /^(inline-)?flex$/.test(cs.display) && !/^column/.test(cs.flexDirection) && !e.closest("mep-a") && [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-V") && n.textContent.trim());      // un élément du site dont la boîte place elle-même le texte (un bouton)
 function imagesDe(nom) {               // les images d'une animation (@keyframes) de la page, en texte ; la dernière écrite l'emporte
   let r = "";
   const lit = L => [].forEach.call(L || [], x => { if (x.name === nom && x.cssRules && /^@(-webkit-)?keyframes/.test(x.cssText)) r = [].map.call(x.cssRules, i => `${i.keyText}{${i.style.cssText}}`).join(""); else if (x.cssRules && !x.selectorText) lit(x.cssRules); });
@@ -107,7 +107,7 @@ function origineDe(s) {               // les valeurs de départ d'un élément d
   const cle = appareil + "|" + s;
   if (cle in origines) return origines[cle];
   const e = trouve(s), it = P.el[s], st = $("#mep-css", doc);
-  if (!e || !st || e.closest("mep-a,mep-s,mep-f")) return null;
+  if (!e || !st || (e.closest("mep-a,mep-s,mep-f") && !Parties.est(s))) return null;      // une partie d'un module part de ce que le module dessine (mod-parties.js)
   let o = null;
   if (it && !vide(it)) {              // l'objet a déjà des réglages : la page est lue un instant sans eux
     const css = st.textContent;

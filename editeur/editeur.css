@@ -221,6 +221,8 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .fil{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px;align-items:center;color:var(--doux)}
 .fil button{padding:2px 7px;font-size:11.5px}
 .fil button.on{background:var(--lav);color:#0b0a10}
+.fil.parties button{padding:5px 10px;font-size:12px;border-radius:20px;background:#ffffff14;color:var(--texte,#eee)}.fil.parties button:hover{background:#ffffff26}.fil.parties button.on{background:var(--lav);color:#0b0a10}
+.mst{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0}.mst button{display:block;min-width:0;padding:0;overflow:hidden;text-align:left;border-radius:9px}.mst-v{display:block;height:84px;border-radius:8px 8px 0 0;pointer-events:none;overflow:hidden}.mst small{display:block;padding:5px 8px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mst button:hover{outline:2px solid var(--lav)}
 .effet-fond{margin:2px 0 10px;padding-left:9px;border-left:2px solid var(--lav)}
 .outils{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
 .outils.cinq{grid-template-columns:repeat(5,1fr)}
@@ -234,6 +236,8 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .riche button{width:30px;padding:4px 0}
 .riche input[type=color]{width:30px;height:28px;padding:0;border:1px solid var(--trait);border-radius:6px;background:none}
 .riche-lien{display:flex;gap:5px;margin:5px 0}.riche-lien input{flex:1}
+.dia-l{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.dia-l button{position:relative;padding:0;width:58px;height:42px;overflow:hidden;border-radius:6px}.dia-l img{width:100%;height:100%;object-fit:cover;display:block}.dia-l span{position:absolute;left:3px;bottom:2px;font-size:10px;line-height:1;padding:2px 4px;border-radius:4px;background:#0b0a10cc;color:#fff}.dia-l .on{outline:2px solid var(--lav);outline-offset:1px}.dia-l .plus{flex:1 1 58px;width:auto;padding:0 8px}
+.riche.vif select{flex:1;min-width:0}.riche.vif select+select{flex:0 1 84px}.vif-date{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.vif-date[hidden]{display:none}.vif-date input{flex:1;min-width:0}.vif-date p{flex:1 0 100%;margin:0}
 .riche.passage{align-items:center}.riche.passage select{flex:1;min-width:90px}.riche.passage input[type=number]{width:58px}
 /* un bloc replié dans sa rubrique (repli, plus-texte.js) ; les vignettes des effets de lettres, les puces */
 .repli{margin:6px 0;border:1px solid var(--trait);border-radius:8px;padding:0 8px}
@@ -257,6 +261,9 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .al-choix button b{display:grid;place-items:center;height:46px;background:#0b0a10}
 .al-choix button i{display:block;width:30px;height:22px;box-sizing:border-box}
 .al-choix.al-sombres button i{width:24px;height:18px;border-radius:3px}
+.tf-choix .al-choix button b{color:#b9a9ff}.tf-choix .al-choix button svg{display:block}
+.gs-choix .al-choix button b{height:52px}.gs-choix .al-choix button i{position:relative;width:auto;height:24px;padding:0 11px;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:12px;color:#fff;background:#3b2f78;border-radius:6px}
+.rg-choix .al-choix button b{height:44px;color:#b9a9ff}.rg-choix .al-choix button svg{display:block}      /* ranger et répéter en figure (plus-ranger-volet.js) */
 .al-choix.al-cadres button b{height:42px;background:none}
 .al-choix.al-cadres button u{display:block;width:46px;height:34px;background:var(--lav)}
 .al-choix.al-images button b{position:relative;height:60px;background:#3a3550}      /* les allures d'une image (plus-medias-volet.js) : sur un gris violet, une ombre noire et un bord blanc se voient */
@@ -280,6 +287,17 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 input[data-qd]{min-width:0;width:100%;color-scheme:dark}
 .esp-h input{flex:1;padding:5px 4px;background:var(--fond);color:var(--txt);border:1px solid var(--trait);border-radius:6px;font:inherit}
 .esp-si .outils button{grid-column:1/-1}
+.al-choix button i.bul-v{display:grid;place-items:center;width:34px;height:24px;font:600 12px/1 system-ui;font-style:normal}      /* la bulle au survol (plus-objets-volet.js) */
+.cl-l{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:5px 0;padding:6px;border:1px solid var(--trait);border-radius:8px}      /* ce qu'un clic montre ou cache (plus-clics.js) */
+.cl-l select{flex:0 1 128px;min-width:0}
+.cl-l label{flex:1 0 100%;font-size:12px;color:var(--doux)}
+.cl-nom{flex:1 1 90px;min-width:0;padding:4px 6px;border:0;border-radius:6px;background:#ffffff10;color:var(--txt);font:inherit;font-size:12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.petit .cl-nom{display:inline;max-width:100%;padding:1px 5px;color:var(--lav)}
+.cl-nom:hover:not(:disabled){background:#9781ff33}
+.cl-x{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--doux);font-size:16px;cursor:pointer}
+.cl-x:hover{background:#ff5d5d33;color:#fff}
+.rang.cl-plus{display:flex;gap:5px}
+.cl-plus select{flex:1;min-width:0}
 .al-choix button span{display:block;margin-top:3px;padding:0 2px;font-size:10px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .al-choix button:hover:not(:disabled){border-color:var(--lav)}
 .al-choix button.on,.al-choix:not(:has(button.on)) button[data-v=non]{border-color:var(--lav);background:#34295f}
@@ -678,6 +696,12 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .ds-apercu [data-i]:hover{filter:brightness(1.25) drop-shadow(0 0 1px #fff)}
 .ds-apercu.une [data-i]:not(.on){opacity:.18!important}
 .outils .long{grid-column:1/-1}
+/* ce que contient un onglet, un volet, un bloc (zones.js) */
+.zliste{margin:2px 0 4px}
+.zliste button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zplus{grid-template-columns:repeat(3,1fr)}
+.zplus button{padding:5px 2px;font-size:11.5px;line-height:1.25}
+.zplus button i{display:block;margin-bottom:2px;font-style:normal;font-size:15px;line-height:1;color:var(--lav)}
 .ds-ou{display:flex;align-items:center;gap:6px;margin:0 0 6px}
 .ds-ou b{flex:1;font-weight:600}
 .ds-ou small{color:var(--doux)}
@@ -800,3 +824,24 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 #habille .hab-cases .pv img{max-width:100%;max-height:52px;width:auto;height:auto;object-fit:contain}
 #habille .hab-cases span{font-size:10.5px;line-height:1.2;color:var(--txt)}
 #habille>p{margin:0}
+
+/* la fiche d'une page : ce que plus-page.js y ajoute */
+.pg-plus{margin:10px 0 0;border-top:1px solid var(--trait)}.pg-plus>summary{display:flex;align-items:baseline;gap:8px;padding:10px 0 6px;cursor:pointer;color:var(--txt);list-style:none}
+.pg-plus>summary::-webkit-details-marker{display:none}.pg-plus>summary::after{content:"▸";margin-left:auto;font-size:10px;color:var(--doux)}.pg-plus[open]>summary::after{content:"▾"}
+.pg-plus>summary small{color:var(--lav);font-size:11.5px}.pg-plus>div{padding:0 0 10px}.pg-plus .rgs-partage{margin:10px 0 0}.pg-plus select{flex:1;min-width:0}.pg-plus input[type=color]{flex:none;width:44px}
+/* la fenêtre « Vérifier le site » (plus-verifie.js) */
+.vrf-f{padding:0 14px 18px!important}.vrf-tete{position:sticky;top:0;z-index:2;margin:0 -14px;padding:12px 14px 8px;background:var(--fond);border-bottom:1px solid var(--trait)}.vrf-tete .segs{display:flex;gap:8px;justify-content:space-between;margin:0}
+.vrf-bilan{margin:8px 0 0;font-weight:600}.vrf-bilan.court{font-weight:400;color:var(--doux)}.vrf-bilan:empty{display:none}.vrf-f h4{margin:16px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--doux);font-weight:600}
+.vrf{list-style:none;margin:0;padding:0}.vrf-l{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--trait)}.vrf-l>i{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:#ffd84a}.vrf-l.fort>i{background:#ff6b6b}.vrf-l.ig{opacity:.55}
+.vrf-l>div{flex:1;min-width:0}.vrf-l b{font-weight:600}.vrf-l p{margin:2px 0 0;color:var(--doux);font-size:12px;line-height:1.4;overflow-wrap:anywhere}.vrf-l .outils{display:flex;gap:10px;align-items:center;margin:7px 0 0}.vrf-dire{display:flex;gap:6px;margin:7px 0 0}.vrf-dire input{flex:1;min-width:0}
+.vrf-f button.lien{padding:0;border:0;background:none;color:var(--doux);text-decoration:underline;font-size:12px;width:auto;flex:none}
+/* la fenêtre des sous-titres d'une vidéo (plus-soustitres-volet.js) */
+.st-f{display:flex;flex-direction:column;padding:0!important;min-height:0}.st-haut{flex:1;min-height:0;display:flex;flex-wrap:wrap}.st-gauche{flex:1 1 360px;min-width:0;padding:14px;box-sizing:border-box;overflow:auto;max-height:100%}.st-droite{flex:1 1 330px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--trait);max-height:100%;min-height:180px}
+.st-ecran{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9;max-height:46vh;margin:0 auto}.st-ecran video{display:block;width:100%;height:100%;object-fit:contain;cursor:pointer}
+.st-jeu{display:flex;align-items:center;gap:8px;margin:10px 0 2px}.st-jeu button{width:auto;flex:none}.st-gauche .outils{display:flex;flex-wrap:wrap}.st-gauche .outils button{flex:1 1 auto;padding-left:8px;padding-right:8px}.st-temps{margin-left:auto;color:var(--doux);font-variant-numeric:tabular-nums}.st-rail{width:100%;margin:6px 0 8px}
+.st-langue{display:flex;gap:8px;padding:12px 14px 8px;border-bottom:1px solid var(--trait)}.st-langue select{flex:1;min-width:0}.st-langue button{flex:none;width:auto}
+.st-liste{flex:1;min-height:0;overflow:auto;list-style:none;margin:0;padding:0}.st-liste li{display:flex;gap:8px;align-items:flex-start;padding:8px 14px;border-bottom:1px solid var(--trait);border-left:3px solid transparent}.st-liste li.on{background:rgba(151,129,255,.12)}.st-liste li.la{border-left-color:#ffd84a}.st-liste li.vide{color:var(--doux);line-height:1.5;padding:18px 14px}
+.st-liste li>span{display:flex;flex-direction:column;gap:3px;width:62px;flex:none}.st-liste input{width:100%;box-sizing:border-box;text-align:center;font-variant-numeric:tabular-nums;font-size:12px;padding:3px 2px}.st-liste textarea{flex:1;min-width:0;min-height:46px;resize:vertical;font:inherit;line-height:1.35}.st-liste li>button{flex:none;width:26px;padding:3px 0;background:none;border-color:transparent;opacity:.7}.st-liste li>button:hover{opacity:1}
+.st-colle{padding:12px 14px 4px;border-top:1px solid var(--trait)}.st-colle[hidden]{display:none}.st-colle textarea{width:100%;box-sizing:border-box;font:inherit}.st-pied{flex:none;margin:0;padding:10px 14px;border-top:1px solid var(--trait);flex-wrap:wrap}.st-pied>*{flex:none;width:auto}.st-pied span{display:inline-flex;align-items:center;gap:6px}.st-pied span select,.st-pied span button{width:auto}.st-pied input{width:52px;text-align:center}.st-f.perdu .st-haut,.st-f.perdu .st-pied{opacity:.4;pointer-events:none}
+.tabg{display:grid;gap:2px;max-height:230px;overflow:auto;margin:2px 0 8px}.tabg button{min-width:0;height:30px;padding:0 6px;border-radius:4px;font-size:11.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#ffffff12}.tabg button.t{font-weight:700;background:#ffffff24}.tabg button.z{box-shadow:inset 0 -2px 0 var(--lav)}.tabg button.on{background:var(--lav);color:#0b0a10}
+.tabo{display:grid;grid-template-columns:54px repeat(6,1fr);gap:4px;align-items:center;margin:6px 0}.tabo span{font-size:12px;opacity:.75}.tabo button{padding:6px 0;min-width:0}.tabo .long{grid-column:span 4}

@@ -657,7 +657,7 @@ const ReglagesSite = (() => {
   }
   const titreSansLeSien = async (f, v) => { await lisGabarit(f, v); return titreEnLigne(f, v, true); };      // pour la fiche d'une page (pages.js)
   const identite = async () => { await lisGabarit("index.html"); return { nom: nomMontre() || nomIci(), desc: descMontree(), image: imageMontree(), adresse: adresseMontree(), mail: mailSite() }; };      // pour les mails (mails-modeles.js)
-  return { fenetre, repeint, iconeAJour, titreSansLeSien, identite, pages: pagesSite, sites: sitesConnus };
+  return { fenetre, repeint, iconeAJour, titreSansLeSien, identite, pages: pagesSite, sites: sitesConnus, LANGUES, hote, adresseFichier, adresseMontree, imageMontree, nomSite: () => nomMontre() || nomIci(), gabaritDe: f => gabarit(f) };      // de LANGUES à gabaritDe : pour la fiche d'une page (plus-page.js)
 })();
 function fenetreSite(rubrique, pas) { return ReglagesSite.fenetre(rubrique, pas); }
 const peintSite = () => ReglagesSite.repeint();
