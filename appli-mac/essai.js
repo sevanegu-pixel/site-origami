@@ -1310,7 +1310,7 @@ range();
   }
   verifie(JSON.stringify(P) === P32 && [...sales].sort().join() === sales32, "tout annulé : la page est comme avant");
 }
-// 40. PhotoCraft et FilmCraft : les boutons de « Fichiers », la grande fenêtre. Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
+// 40. PhotoCraft et FilmCraft : la grande fenêtre, le bouton « Monter » (« Retoucher » ouvre le Studio photo : section 140). Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
 {
   choisit(null);
   const A40 = s => document.querySelector(".at" + (s ? " " + s : "")), X40 = s => document.querySelector(".xp " + s), doux40 = localStorage.getItem("mep-ateliers-doux"), prefs40 = localStorage.getItem("photocraft.preferences");
@@ -1318,22 +1318,20 @@ range();
     await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
     const im40 = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), vi40 = xpMedias.medias().find(m => m.sorte === "video");
     xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="montage"]'), "le bouton « Monter »");
-    verifie(!X40('.xp-fiche [data-f="retouche"]'), "une vidéo de « Fichiers » se monte, elle ne se retouche pas");
-    xpOuvre.instance().montre(im40.k); await attends(() => X40('.xp-fiche [data-f="retouche"]'), "le bouton « Retoucher »"); X40('.xp-fiche [data-f="retouche"]').click();
+    verifie(!X40('.xp-fiche [data-f="photo"]'), "une vidéo de « Fichiers » se monte, elle ne se retouche pas");
+    xpOuvre.instance().montre(im40.k); atelierOuvre("retouche", [atelierOuvre.deMedia(im40)]);
     await attends(() => A40("iframe"), "la grande fenêtre"); const b40 = A40().getBoundingClientRect(), e40 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-    verifie(b40.width === innerWidth && b40.height === innerHeight && e40 && e40.closest(".at"), "« Retoucher » ouvre PhotoCraft dans une grande fenêtre, par-dessus « Fichiers »");
+    verifie(b40.width === innerWidth && b40.height === innerHeight && e40 && e40.closest(".at"), "PhotoCraft s'ouvre dans une grande fenêtre, par-dessus « Fichiers »");
     const S40 = atelierOuvre.seance(); await attends(() => S40.ouvert || A40(".at-dial"), "PhotoCraft, ou sa raison de ne pas s'ouvrir");
     if (S40.ouvert && !S40.mort) { const r40 = await S40.rend(); verifie(r40.b.size > 1000, "PhotoCraft ouvre l'image du site et la rend (" + Math.round(r40.b.size / 1024) + " Ko)"); await S40.demandeFerme(); }
     else { const t40 = A40(".at-dial").textContent; verifie(/ne démarre pas/.test(t40) && /carte graphique/.test(t40) && !/stopped|failed/.test(t40), "sur ce Mac sans carte graphique, l'appli dit pourquoi PhotoCraft ne démarre pas (« " + t40.slice(0, 60) + "… »)"); A40('.at-dial [data-r=""]').click(); }
-    await attends(() => !A40(), "la grande fenêtre refermée"); verifie(!atelierOuvre.seance() && X40('.xp-fiche [data-f="retouche"]'), "elle se referme sur « Fichiers », tel qu'il était");
+    await attends(() => !A40(), "la grande fenêtre refermée"); verifie(!atelierOuvre.seance() && X40('.xp-fiche [data-f="photo"]'), "elle se referme sur « Fichiers », tel qu'il était");
     bilan.ateliers = S40.ouvert ? "ouverts" : "sans carte graphique";
     // depuis la page : le bouton du volet, sur une image et sur une vidéo
     xpOuvre.ferme(); const n40 = pile.length, p40 = JSON.stringify(P);
     try {
       ajoute("film", { source: "fichier", src: vi40.src, commandes: true }, 320, 180, { libre: true }); const f40 = [...panneau.querySelectorAll('[data-act="atelier"]')].map(b => b.dataset.genre).join();
-      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^montage/.test(f40) && b41 && b41.dataset.genre === "retouche", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
-      b41.click(); await attends(() => A40("iframe"), "PhotoCraft, ouvert depuis la page"); const T40 = atelierOuvre.seance(); await attends(() => T40.ouvert || A40(".at-dial"), "PhotoCraft, ou sa raison"); if (T40.ouvert && !T40.mort) await T40.demandeFerme(); else A40('.at-dial [data-r=""]').click();
-      await attends(() => !A40(), "la grande fenêtre refermée"); verifie(ajout().data.src === im40.src, "fermé sans rien enregistrer : l'image de la page ne bouge pas");
+      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^montage/.test(f40) && b41 && b41.dataset.genre === "photo", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
     } finally { choisit(null); while (pile.length > n40) recule(pile, avenir); choisit(null); peint(); }
     verifie(JSON.stringify(P) === p40, "tout annulé : la page est comme avant");
   } finally {
@@ -2462,6 +2460,47 @@ if (Teintes.la()) {
   } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
+}
+// 140. Le Studio photo (studio-*.js) : « Retoucher », dans « Fichiers » et sur la page. Une image y prend un filtre, un recadrage, des réglages, un effet, une zone, un bord ; elle sort à sa taille ; tout s'annule,
+// et rien ne touche à la page tant qu'on n'enregistre pas. Sans carte graphique, il dit pourquoi et propose PhotoCraft.
+{
+  choisit(null); const A140 = s => document.querySelector(".at" + (s ? " " + s : "")), V140 = s => A140(".st-volet " + s), P140 = JSON.stringify(P), n140 = pile.length, cles140 = ["mep-studio-brouillons", "mep-studio-ouverts", "mep-studio-outil"], avant140 = cles140.map(k => localStorage.getItem(k));
+  const clic140 = async s => { await attends(() => V140(s), "dans le volet : " + s, 8000); V140(s).click(); }, case140 = (k, v) => { const i = V140(`input[type=number][data-k="${k}"]`); i.focus(); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); i.blur(); };
+  cles140.forEach(k => localStorage.removeItem(k));
+  try {
+    await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
+    const im140 = xpMedias.medias().find(m => m.k.includes("146138bea4f6")) || xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]); xpOuvre.instance().montre(im140.k); await attends(() => document.querySelector('.xp .xp-fiche [data-f="photo"]'), "le bouton « Retoucher »"); document.querySelector('.xp .xp-fiche [data-f="photo"]').click();
+    await attends(() => A140(), "le Studio photo"); const S140 = atelierOuvre.seance(); await attends(() => S140.ouvert && S140.photos && S140.photos[0] && S140.photos[0].img || A140(".at-dial"), "l'image dans le Studio, ou sa raison de ne pas s'ouvrir");
+    const perdu140 = S => S && S.E && S.E.m && S.E.m.g.isContextLost(), adieu140 = async mot => { await attends(() => A140(".at-dial"), "la raison de s'arrêter", 15000); const t = A140(".at-dial").textContent; verifie(/ne démarre pas|s'est arrêté/.test(t) && /carte graphique/.test(t), mot + " (« " + t.slice(0, 80) + "… »)"); A140('.at-dial [data-r=""]').click(); await attends(() => !A140(), "le Studio refermé"); };      // la carte graphique d'un Mac de GitHub peut s'en aller à tout moment
+    bilan.studio = S140.ouvert && S140.photos && !A140(".at-dial") ? "ouvert" : "sans carte graphique";
+    if (bilan.studio !== "ouvert") await adieu140("sur ce Mac sans carte graphique, le Studio photo dit pourquoi il s'arrête");
+    else try {
+      const r140 = () => S140.E.r(), pt140 = (u, v) => { S140.V.force(); return S140.V.couleur(u, v).map(Math.round); }, gris140 = c => Math.max(...c) - Math.min(...c), b140 = A140().getBoundingClientRect(), x140 = S140.photos[0], milieu140 = pt140(.5, .5);
+      verifie(b140.width === innerWidth && b140.height === innerHeight && !A140("iframe") && A140(".st-rail") && x140.l > 300, "« Retoucher » ouvre le Studio photo par-dessus « Fichiers », sans autre programme (" + x140.l + " × " + x140.h + ")");
+      const neutre140 = await createImageBitmap(await (await fetch(im140.url)).blob()), k140 = document.createElement("canvas"); k140.width = x140.l; k140.height = x140.h; const g140 = k140.getContext("2d", { willReadFrequently: true }); g140.drawImage(neutre140, 0, 0, x140.l, x140.h); const o140 = [[.5, .5], [.2, .3], [.8, .7]].map(([u, v]) => [pt140(u, v), [...g140.getImageData(Math.floor(u * x140.l), Math.floor(v * x140.h), 1, 1).data].slice(0, 3)]);
+      verifie(o140.every(([a, b]) => a.every((c, i) => Math.abs(c - b[i]) < 40)), "sans réglage, l'image est celle du site (" + JSON.stringify(o140) + ")");
+      A140('[data-outil="filtres"]').click(); const nb140 = StudioFiltres.LISTE.find(f => f.fam === "nb").id; await clic140(`[data-filtre="${nb140}"]`); verifie(r140().filtre.id === nb140 && gris140(pt140(.5, .5)) < 8 && gris140(pt140(.2, .3)) < 8, "un filtre noir et blanc : plus de couleur (" + pt140(.5, .5) + ", avant " + milieu140 + ")");
+      await clic140('[data-filtre=""]'); verifie(!r140().filtre, "« Aucun » rend la couleur");
+      A140('[data-outil="recadrer"]').click(); await clic140('[data-forme="1"]'); const c140 = r140().cadre; verifie(Math.abs(c140.l * x140.l - c140.h * x140.h) < 2, "recadrée en carré"); case140("cadre.a", "6"); verifie(r140().cadre.a === 6 && StudioGeo.dedans(x140.l, x140.h, StudioGeo.complet(r140().cadre)), "redressée de 6°, le cadre reste dans l'image");
+      A140('[data-outil="regler"]').click(); const cl140 = () => { const n = S140.E.m.compte(S140.E.img(), r140()); let a = 0, b = 0; n.l.forEach((c, i) => { a += c * i; b += c; }); return a / b; }, c0140 = cl140(); await attends(() => V140('input[type=number][data-k="expo"]'), "les réglages"); case140("expo", "0.8"); verifie(r140().expo === .8 && cl140() > c0140 + 8, "l'exposition éclaire (" + c0140.toFixed(1) + " → " + cl140().toFixed(1) + ")");
+      A140('[data-outil="effets"]').click(); await clic140('[data-effet="vignette"]'); verifie(r140().fx.length === 1 && r140().fx[0].t === "vignette", "un effet"); A140('[data-outil="local"]').click(); await clic140('[data-zone="rond"]'); verifie(r140().loc.length === 1, "une zone à part");
+      A140('[data-outil="bords"]').click(); await clic140('[data-bord="blanc"]'); verifie(r140().bord && r140().bord.marge > 0, "un cadre blanc");
+      const gl140 = S140.E.m.g.getError(), f140 = await S140.sors(x140, { max: 600, type: "image/png" }), i140 = await createImageBitmap(f140); k140.width = i140.width; k140.height = i140.height; g140.drawImage(i140, 0, 0); const coin140 = [...g140.getImageData(3, 3, 1, 1).data];
+      verifie(!gl140 && i140.width === 600 && i140.height === 600 && coin140.join() === "255,255,255,255", "l'image sort en png, carrée, son cadre blanc compris (" + i140.width + " × " + i140.height + ", coin " + coin140 + ", " + Math.round(f140.size / 1024) + " Ko, gl " + gl140 + ")");
+      const rates140 = []; Object.keys(StudioEffets.EFFETS).forEach(k => { S140.E.change(r => { r.fx = [StudioEffets.neuf(k)]; }, "essai"); try { S140.V.force(); } catch (e) { rates140.push(k + " " + e.message); } const e = S140.E.m.g.getError(); if (e) rates140.push(k + " gl " + e); S140.annule(); }); verifie(!rates140.length, "les " + Object.keys(StudioEffets.EFFETS).length + " effets se dessinent (" + rates140.slice(0, 3).join(" ; ") + ")");
+      verifie(S140.change(), "la retouche se sait pas enregistrée"); S140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r=""]').click(); verifie(A140(), "« Rester » : le Studio reste ouvert");
+      let pas140 = 0; while (x140.i && pas140++ < 60) S140.annule(); verifie(!Object.keys(r140()).length && !S140.change() && pt140(.5, .5).every((c, i) => Math.abs(c - milieu140[i]) < 2), "tout annulé, pas à pas : l'image d'origine (" + pas140 + " pas)"); await S140.demandeFerme();
+    } catch (e) { if (!perdu140(S140)) throw e; bilan.studio = "carte graphique perdue en route"; await adieu140("la carte graphique s'en va : le Studio le dit"); }
+    await attends(() => !A140(), "le Studio refermé"); verifie(!atelierOuvre.seance() && document.querySelector('.xp .xp-fiche [data-f="photo"]'), "il se referme sur « Fichiers »");
+    // depuis la page : « Retoucher… » dans le volet ; fermé sans enregistrer, l'image de la page ne bouge pas
+    xpOuvre.ferme(); ajoute("image", { src: im140.src }, 320, 220, { libre: true }); panneau.querySelector('[data-act="atelier"]').click(); await attends(() => A140(), "le Studio, depuis la page"); const T140 = atelierOuvre.seance(); await attends(() => T140.ouvert && T140.photos && T140.photos[0] && T140.photos[0].img || A140(".at-dial"), "l'image de la page dans le Studio");
+    if (A140(".at-dial") || perdu140(T140)) await adieu140("sans carte graphique, depuis la page : le Studio le dit"); else { T140.E.change(r => { r.expo = 1; }, "Exposition"); T140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r="jette"], .at-dial [data-r=""]').click(); }
+    await attends(() => !A140(), "le Studio refermé"); verifie(ajout().data.src === im140.src, "fermé sans enregistrer : l'image de la page ne bouge pas");
+  } finally {
+    const s140 = atelierOuvre.seance(); if (s140) { if (s140.oublie) s140.oublie(); s140.ferme(); }
+    xpOuvre.ferme(); choisit(null); while (pile.length > n140) recule(pile, avenir); choisit(null); peint(); await new Promise(f => setTimeout(f, 700)); cles140.forEach((k, i) => avant140[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant140[i]));
+  }
+  verifie(JSON.stringify(P) === P140, "Studio photo : tout annulé, la page est comme avant");
 }
 // 250. Les menus qui savent tout faire (elements-menu.js, modeles-menus-plus.js) : leurs genres et leurs vraies images dans « Ajouter », l'effet au survol, les sous-menus à côté
 // d'une colonne, le volet ☰, une barre tenue en bas du téléphone sur toutes les pages, les repères de la page, les images d'exemple dessinées par le logiciel.

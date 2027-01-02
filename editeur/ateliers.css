@@ -1,4 +1,5 @@
-/* Origami Atelier : la grande fenêtre de PhotoCraft et de FilmCraft. Tout est sous .at et se suffit : elle peut vivre dans un autre document que l'éditeur. */
+/* Origami Atelier : la grande fenêtre du Studio photo (voir studio.css), de PhotoCraft et de FilmCraft. Tout est sous .at et se suffit : elle peut vivre dans un autre document que l'éditeur. */
+.at:focus{outline:0}
 .at,.at-plein{--noir:#0b0a10;--fond:#15131d;--trait:#2c2840;--lav:#9781ff;--txt:#eceaf6;--doux:#9d98b5;color-scheme:dark;color:var(--txt);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 .at *{box-sizing:border-box}
 .at [hidden]{display:none!important}
