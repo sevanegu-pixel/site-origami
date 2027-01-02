@@ -47,7 +47,7 @@ const MailsReprise = (() => {
 
   function enBlocs(html, o) {
     o = o || {}; html = String(html || ""); if (!/<[a-z][^>]*>/i.test(html)) { const l = html.replace(/\r/g, "").trim().split(/\n{2,}/).filter(x => x.trim()); return l.length ? [B("texte", { h: l.map(p => `<p>${esc_(M.entites(p.trim())).replace(/\n/g, "<br>")}</p>`).join("") })] : []; }      // un texte simple : ses lignes vides font les paragraphes
-    const D = document.implementation.createHTMLDocument(""); D.body.innerHTML = html.replace(/<!--[\s\S]*?-->/g, "");
+    const D = document.implementation.createHTMLDocument(""); D.body.innerHTML = html.replace(/<!--[\s\S]*?-->/g, ""); D.body.querySelectorAll("script, style, svg, template, iframe, object").forEach(n => n.remove());
     const image = (i, a) => { const src = i.getAttribute("src") || "", s = /placehold\.co\//.test(src) ? "" : /^(cid|data):/i.test(src) ? (o.image && o.image(src)) || "" : /^https?:/i.test(src) ? src : "", u = a ? a.getAttribute("href") || "" : ""; return { src: s, alt: i.getAttribute("alt") || "", u: /^https?:\/\/$/.test(u) ? "" : u || undefined }; };
 
     let ici = LARGE;                  // la largeur de la colonne que l'on lit
