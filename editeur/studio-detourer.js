@@ -1,5 +1,5 @@
 /* Origami Atelier : l'outil « Détourer » du Studio photo. Montrer ce qu'on garde, puis l'habiller : sans fond, un autre fond, un contour, une ombre, une autre place. Le calcul est dans studio-sujet.js, et rien ne sort de cet ordinateur.
-   StudioDetoure.outil(E, o) → { outil, traces, clic, touche, essaie, vue, assure, … }. E est l'établi du studio (voir studio-vue.js) ; o : { image(suite) : choisir une image du site ou de l'ordinateur, suite(sa source, son nom) ; nomDe(source) ; autres() : combien d'autres images ouvertes ; surAutres() : les détourer aussi ; texte() : en écrire un derrière le sujet }.
+   StudioDetoure.outil(E, o) → { outil, traces, clic, touche, essaie, vue, assure, … }. E est l'établi du studio (voir studio-vue.js) ; o : { image(suite) : choisir une image du site ou de l'ordinateur, suite(sa source, son nom) ; nomDe(source) ; autres() : combien d'autres images ouvertes ; surAutres() : les détourer aussi ; texte() : en écrire un derrière le sujet, seule() : faux dans une image posée, où il n'y a pas de texte }.
    On est toujours dans l'un de ces deux moments : on choisit (me.main = "clic", "ote", "plus" ou "moins" : l'image d'origine, ce qui s'en va assombri), ou on regarde le résultat (me.main = "" : le sujet se tire, s'agrandit, se tourne à la souris).
    StudioDetoure.borneDe(clé, recette), nettoie(recette) : les réglages « suj.… » de la recette, pour studio-panneaux.js. */
 "use strict";
@@ -7,7 +7,7 @@ const StudioDetoure = (() => {
   const copie = o => JSON.parse(JSON.stringify(o)), borne = (v, a, b) => Math.max(a, Math.min(b, v)), r4 = v => Math.round(v * 1e4) / 1e4;
   /* nom, de, à, pas, au départ, aide */
   const B = {
-    fin: ["Finesse", 0, 100, 1, 35, "Les cheveux, les franges : à droite, mèche par mèche ; à gauche, un bord plus simple"], dec: ["Rentrer, élargir", -100, 100, 1, 0, "À gauche, le bord rentre : un liseré de l'ancien fond s'en va"], doux: ["Adoucir", 0, 100, 1, 0, "Un bord qui fond"], net: ["Ôter l'ancien fond", 0, 100, 1, 100, "Enlève du bord la couleur qu'y avait laissée l'ancien fond"],
+    fin: ["Finesse", 0, 100, 1, 35, "Les cheveux, les franges : à droite, mèche par mèche ; à gauche, un bord plus simple"], dec: ["Rentrer, élargir", -100, 100, 1, 0, "À gauche, le bord rentre : un liseré de l'ancien fond s'en va"], doux: ["Adoucir", 0, 100, 1, 0, "Un bord qui fond"], trou: ["Boucher les trous", 0, 100, 1, 0, "Les petits trous et les fentes d'abord, puis les grands : ce qu'on voit entre un bras et le corps se bouche vers la droite"], net: ["Ôter l'ancien fond", 0, 100, 1, 100, "Enlève du bord la couleur qu'y avait laissée l'ancien fond"],
     "fond.a": ["Angle", -180, 180, 1, 90], "fond.z": ["Taille", 100, 400, 1, 100], "fond.x": ["De côté", -100, 100, 1, 0], "fond.y": ["De haut en bas", -100, 100, 1, 0], "fond.fl": ["Flou", 0, 100, 1, 0], "fond.f": ["Force", 0, 100, 1, 50],
     "cont.e": ["Épaisseur", 0, 100, 1, 0], "omb.f": ["Force", 0, 100, 1, 0], "omb.fl": ["Flou", 0, 100, 1, 30], "omb.d": ["Distance", 0, 100, 1, 30], "omb.a": ["Direction", -180, 180, 1, 60],
     "pl.z": ["Taille", 5, 400, 1, 100], "pl.a": ["Angle", -180, 180, 1, 0], "pl.x": ["De côté", -100, 100, .5, 0], "pl.y": ["De haut en bas", -100, 100, .5, 0],
@@ -16,7 +16,7 @@ const StudioDetoure = (() => {
     const c = k.slice(4), q = B[c] || ["", 0, 100, 1, 0], d = { nom: q[0], min: q[1], max: q[2], pas: q[3], def: q[4], aide: q[5] }; if (c === "fond.f") { const g = ((r.suj || {}).fond || {}).g; if (FORCES[g] != null) d.def = FORCES[g]; if (g === "flou") d.nom = "Flou"; } if (c === "pl.x" || c === "pl.y") d.unite = 100; return d;
   }
   function nettoie(r) {
-    const s = r.suj; if (!s) return; for (const k of ["fin", "dec", "doux", "net"]) if (s[k] === B[k][4]) delete s[k]; for (const k of ["p", "t"]) if (s[k] && !s[k].length) delete s[k]; if (s.fond && !s.fond.g) delete s.fond;
+    const s = r.suj; if (!s) return; for (const k of ["fin", "dec", "doux", "net", "trou"]) if (s[k] === B[k][4]) delete s[k]; for (const k of ["p", "t"]) if (s[k] && !s[k].length) delete s[k]; if (s.fond && !s.fond.g) delete s.fond;
     for (const g of ["fond", "cont", "omb", "pl"]) { const o = s[g]; if (!o) continue; for (const k in o) if (o[k] == null || o[k] === "" || B[g + "." + k] && o[k] === borneDe(`suj.${g}.${k}`, r).def) delete o[k]; if (!Object.keys(o).length) delete s[g]; } if (!s.p && !s.t && !["fond", "cont", "omb"].some(k => s[k])) delete r.suj;
   }
 
@@ -71,11 +71,11 @@ const StudioDetoure = (() => {
         ${a ? `${k && ou ? `<button class="st-bout fort" data-suj="voir">Voir le résultat</button>` : ""}${k && !ou ? "<p>Puis choisir ce qu'il y a derrière :</p>" : ""}
         <div class="st-grille st-tenues">${TENUES.map(([id, n, t]) => K.tuile(id, n, { sorte: "tenue", on: tenue(t) === tenue(s) })).join("")}</div>
         <h5>Le fond</h5><div class="st-puces">${FONDS.map(([g, n]) => `<button data-sujfond="${g}"${g === "image" ? "" : " data-survol"} class="${(f.g || "") === g ? "on" : ""}">${n}</button>`).join("")}</div>${fond(K, f)}
-        ${K.sect("sujbord", "Le bord", ["suj.fin", "suj.dec", "suj.doux", "suj.net"], K.rangs("suj.fin", "suj.dec", "suj.doux", "suj.net"))}
+        ${K.sect("sujbord", "Le bord", ["suj.fin", "suj.dec", "suj.doux", "suj.trou", "suj.net"], K.rangs("suj.fin", "suj.dec", "suj.doux", "suj.trou", "suj.net"))}
         ${K.sect("sujcont", "Contour", ["suj.cont"], K.rang("suj.cont.e") + (c.e ? K.teinte("suj.cont.co", c.co || "#ffffff", "Couleur", true) + `<div class="st-champ"><span>Forme</span>${K.suite("suj.cont.g", [["", "Ronde"], ["taille", "Aux ciseaux", "Des angles francs, comme du papier découpé"]], c.g || "")}</div>` + (c.g === "taille" ? `<button class="st-bout" data-suj="tir">${K.ic("de")}D'autres coups de ciseaux</button>` : "") : ""))}
         ${K.sect("sujomb", "Ombre", ["suj.omb"], K.rang("suj.omb.f") + (b.f ? `<div class="st-champ"><span>Où</span>${K.suite("suj.omb.g", [["", "Derrière"], ["sol", "Au sol", "Elle part des pieds et s'allonge"]], b.g || "")}</div>` + K.rangs("suj.omb.fl", "suj.omb.d", "suj.omb.a") + K.teinte("suj.omb.co", b.co || "#000000", "Couleur", true) : ""))}
         ${K.sect("sujpl", "Place, taille, angle", ["suj.pl"], K.rangs("suj.pl.z", "suj.pl.a", "suj.pl.x", "suj.pl.y") + K.coche("suj.pl.m", (s.pl || {}).m, "En miroir"))}
-        <h5>Et aussi</h5><button class="st-bout" data-suj="texte" title="Un titre qui passe derrière la personne">${K.ic("derriere")}Un texte derrière le sujet…</button><div class="st-deux"><button data-suj="seul" title="Lumière, couleurs, netteté : sur lui seulement">Régler le sujet</button><button data-suj="fond" title="Lumière, couleurs, flou : sur le reste seulement">Régler le fond</button></div>
+        <h5>Et aussi</h5>${o.seule && !o.seule() ? "" : `<button class="st-bout" data-suj="texte" title="Un titre qui passe derrière la personne">${K.ic("derriere")}Un texte derrière le sujet…</button>`}<div class="st-deux"><button data-suj="seul" title="Lumière, couleurs, netteté : sur lui seulement">Régler le sujet</button><button data-suj="fond" title="Lumière, couleurs, flou : sur le reste seulement">Régler le fond</button></div>
         ${o.autres() ? `<button class="st-bout" data-suj="autres" title="Le sujet de chacune se cherche tout seul, et prend la même tenue">Détourer aussi ${o.autres() > 1 ? `les ${o.autres()} autres images` : "l'autre image"}</button>` : ""}<button class="st-bout" data-suj="tout">${K.ic("jette")}Ne plus détourer</button>` : ""}`;
     }
     function fond(K, f) {
