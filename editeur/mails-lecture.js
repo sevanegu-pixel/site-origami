@@ -60,8 +60,18 @@ const MailsLecture = (() => {
       const vise = ev => { const a = ev.target.closest && ev.target.closest("a[href]"); if (o.lien) o.lien(a ? a.getAttribute("href") : ""); }; D.addEventListener("mouseover", vise); D.addEventListener("mouseleave", () => o.lien && o.lien(""));
       D.addEventListener("keydown", ev => { if (ev.key === "Escape" || ev.metaKey || ev.ctrlKey || ev.altKey) return; const e = new Fn.KeyboardEvent("keydown", { key: ev.key, shiftKey: ev.shiftKey, bubbles: true, cancelable: true }); Z.dispatchEvent(e); if (e.defaultPrevented) ev.preventDefault(); });      // les raccourcis de la boîte marchent aussi quand on vient de cliquer dans le mail
     });
+    /* traduire sur place : chaque suite de mots d'un même paragraphe part en un morceau (coupée au gras, une phrase se traduit mal) ; les liens restent des liens */
+    let avant = null; function morceaux() {
+      const D = f.contentDocument, L = []; let l = []; if (!D || !D.body) return L; const ferme = () => { const t = l.map(n => n.data).join("").replace(/\s+/g, " "); if (/\p{L}{2}/u.test(t) && !/^\s*(https?:\/\/|www\.)?\S+[@.\/]\S+\s*$/.test(t)) L.push({ n: l, t: t.trim(), g: /^\s/.test(t) ? " " : "", d: /\s$/.test(t) ? " " : "" }); l = []; };
+      const va = e => { for (const n of e.childNodes) { if (n.nodeType === 3) { l.push(n); continue; } if (n.nodeType !== 1 || /^(STYLE|SCRIPT|TITLE)$/.test(n.tagName)) continue; const coupe = /^(BR|IMG|HR|A)$/.test(n.tagName) || !/^inline/.test(D.defaultView.getComputedStyle(n).display); if (coupe) ferme(); if (n.tagName === "A" || n.getClientRects().length || n.tagName === "BR" || !coupe) va(n); if (coupe) ferme(); } }; va(D.body); ferme(); return L;
+    }
+    async function traduis(porte) {   // porte(textes) → les mêmes, traduits ; rend faux s'il n'y avait rien à traduire
+      const L = morceaux(); if (!L.length) return false; const uniques = [...new Set(L.map(x => x.t))], dits = new Map(); for (let i = 0; i < uniques.length;) { const lot = []; let n = 0; while (i < uniques.length && lot.length < 50 && (!lot.length || n + uniques[i].length < 12000)) { n += uniques[i].length; lot.push(uniques[i++]); } const r = await porte(lot); lot.forEach((t, k) => dits.set(t, r[k])); }
+      original(); avant = []; L.forEach(x => { x.n.forEach((n, i) => { avant.push([n, n.data]); n.data = i ? "" : x.g + (dits.get(x.t) || x.t) + x.d; }); }); mesure(); return true;
+    }
+    function original() { if (avant) avant.forEach(([n, t]) => { n.data = t; }); avant = null; mesure(); }
     f.srcdoc = p.doc; Z.appendChild(f); const oeil = EC.surTaille(Fn, mesure); oeil.observe(Z);
-    return { f, loin: p.loin, aCite: p.cite, cite(v) { citee = v; const D = f.contentDocument; if (D && D.documentElement) D.documentElement.classList.toggle("cite", v); mesure(); }, images() { o.images = true; p = page(m.html || deTexte(m.texte), o); f.srcdoc = p.doc; }, ferme: () => oeil.disconnect() };
+    return { f, traduis, original, traduit: () => !!avant, loin: p.loin, aCite: p.cite, cite(v) { citee = v; const D = f.contentDocument; if (D && D.documentElement) D.documentElement.classList.toggle("cite", v); mesure(); }, images() { o.images = true; p = page(m.html || deTexte(m.texte), o); f.srcdoc = p.doc; }, ferme: () => oeil.disconnect() };
   }
 
   /* ---------- pour écrire : seulement ce qui est connu, et sans danger ---------- */

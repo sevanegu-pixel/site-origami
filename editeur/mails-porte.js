@@ -31,7 +31,7 @@ const MailsPorte = (() => {
     const c = Object.assign(deja || { id: nouvelId(), couleur: TEINTES.find(t => !pris.has(t)) || TEINTES[0], nom: "" }, { url, cle: o.cle, email: r.email, envoi: r.envoi || [], version: r.version });
     if (!deja) L.push(c); ecris(); annonce(c.id, "comptes"); veille(); remplit(c.id); return c;
   }
-  async function oublie(id) { L = L.filter(c => c.id !== id); ecris(); for (const s of ["listes", "fils", "divers", "sortie", "gestes"]) await B.vide(s, id + "|"); [...vues.keys()].filter(k => k.startsWith(id + "|")).forEach(k => vues.delete(k)); annonce(id, "comptes"); }
+  async function oublie(id) { L = L.filter(c => c.id !== id); ecris(); for (const s of ["listes", "fils", "divers", "sortie", "gestes"]) await B.vide(s, id + "|"); for (const x of await B.tout("envois", "")) if (x.b === id) await B.del("envois", x.id); [...vues.keys()].filter(k => k.startsWith(id + "|")).forEach(k => vues.delete(k)); annonce(id, "comptes"); }
   /* le même compte sur un autre ordinateur : un code à coller ; il vaut la clé, il ne se montre qu'à soi */
   const code = id => { const c = compte(id); return "origami-boite:" + btoa(JSON.stringify({ u: c.url, c: c.cle })).replace(/=+$/, ""); };
   function decode(t) { const m = /origami-boite:([A-Za-z0-9+/]+)/.exec(String(t || "")); if (!m) return null; try { const o = JSON.parse(atob(m[1])); return S.FORME.test(o.u) && o.c ? { url: o.u, cle: o.c } : null; } catch (e) { return null; } }
@@ -47,15 +47,26 @@ const MailsPorte = (() => {
     try { x = JSON.parse(x); } catch (e) { throw souci(r.status >= 500 ? "panne" : "parti_"); }
     if (!x.ok) throw souci(x.erreur || "gmail", x.dit); return x.r;
   }
-  const LONGS = /^(envoie|envoieTous|programme|brouillon|programmeMaintenant)$/;
-  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = await parle(c, f, args, LONGS.test(f) ? 300000 : 90000); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
+  const LONGS = /^(envoie|envoieTous|programme|programmeTous|programmeRetireTous|reponses|brouillon|programmeMaintenant)$/;
+  /* le nom de qui écrit par un formulaire du site : voir nomSite (mails-mime.js) */
+  const nu_ = h => String(h || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), faux = new Map();      // faux : « fil » → ce qui n'était pas un nom, pour les conversations où une réponse cache ensuite le message
+  const bout = o => (/ : ([^:@\d]{2,80})$/.exec(o || "") || ["", ""])[1].trim();
+  function nomme(f, r, args) {
+    if (!r) return r; if (f === "lot") { r.forEach((x, i) => { if (x.ok) nomme(args[0][i][0], x.r, args[0][i][1]); }); return r; }
+    if (f === "ouvreTous") { r.forEach(t => nomme("ouvre", t)); return r; }
+    if (f === "liste") (r.fils || []).forEach(t => { const n = t.site && bout(t.objet), i = n ? t.qui.indexOf(n) : -1; if (i < 0) return; const vrai = t.nb > 1 ? (faux.get(t.id) === n ? t.email : n) : MailsMime.nomSite(n, t.email, t.extrait); if (vrai !== n) { t.qui[i] = vrai; faux.set(t.id, n); } });
+    else if (f === "ouvre") (r.mails || []).forEach(m => { if (!m.site) return; const n = m.nom; m.nom = MailsMime.nomSite(n, m.repondre || m.email, m.texte || nu_(m.html), true); if (m.nom !== n) faux.set(r.id, n); else faux.delete(r.id); });
+    else if (f === "neuf") (r.arrives || []).forEach(m => { if (m.de && m.de === bout(m.objet)) m.de = MailsMime.nomSite(m.de, m.email, m.extrait); });
+    return r;
+  }
+  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = nomme(f, await parle(c, f, args, LONGS.test(f) ? 300000 : 90000), args); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
   const lot = async (b, l) => (await appel(b, "lot", l)).map(x => x.ok ? x.r : souci(x.erreur, x.dit));
   const etats = {}, etat = (id, x) => { if ((etats[id] || "") !== x) { etats[id] = x; annonce(id, "etat"); } };
 
   /* ---------- la copie, sur cet ordinateur (IndexedDB) ; sans elle, tout marche, mais rien ne reste ---------- */
   const B = (() => {
-    const NOMS = ["listes", "fils", "divers", "sortie", "gestes", "ecrits"], M = Object.fromEntries(NOMS.map(n => [n, new Map()])); let base = null;
-    const ouvre = () => base || (base = new Promise(ok => { let q; try { q = indexedDB.open(BASE, 1); } catch (e) { return ok(null); } q.onupgradeneeded = () => NOMS.forEach(n => q.result.objectStoreNames.contains(n) || q.result.createObjectStore(n)); q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); base = null; }; ok(q.result); }; q.onerror = q.onblocked = () => ok(null); }));
+    const NOMS = ["listes", "fils", "divers", "sortie", "gestes", "ecrits", "envois"], M = Object.fromEntries(NOMS.map(n => [n, new Map()])); let base = null;
+    const ouvre = () => base || (base = new Promise(ok => { let q; try { q = indexedDB.open(BASE, 2); } catch (e) { return ok(null); } q.onupgradeneeded = () => NOMS.forEach(n => q.result.objectStoreNames.contains(n) || q.result.createObjectStore(n)); q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); base = null; }; ok(q.result); }; q.onerror = q.onblocked = () => ok(null); }));
     const va = async (n, mode, fn, sans) => { const d = await ouvre(); if (!d) return sans; return new Promise(ok => { let t, r; try { t = d.transaction(n, mode); r = fn(t.objectStore(n)); } catch (e) { return ok(sans); } t.oncomplete = () => ok(r && r.result !== undefined ? r.result : sans); t.onerror = t.onabort = () => ok(sans); }); };
     const borne = p => IDBKeyRange.bound(p, p + "\uffff"), sans = (n, k) => /^(listes|fils|divers)$/.test(n) && (compte(String(k).split("|")[0]) || {}).sansCopie;      // une boîte qu'on ne veut pas garder sur cet ordinateur ne vit que dans la mémoire de l'appli
     return {
@@ -177,7 +188,7 @@ const MailsPorte = (() => {
     try {
       const h = await B.get("divers", b + "|h"), t0 = Date.now(), r = await appel(b, "neuf", h || ""); await B.put("divers", b + "|h", r.h); if (h && !r.fils.length && !r.perime) return;
       const la = [...vues.keys()].filter(k => k.startsWith(b + "|") && !/^[^|]*\|q:/.test(k)).map(k => k.slice(b.length + 1)), bouge = r.perime ? null : new Set(r.fils);
-      vues.forEach((v, k) => { if (k.startsWith(b + "|")) v.perime = Date.now(); }); annonce(b, "neuf", { ids: r.fils || [], arrives: r.arrives || [], t0 });
+      vues.forEach((v, k) => { if (k.startsWith(b + "|")) v.perime = Date.now(); }); annonce(b, "neuf", { ids: r.fils || [], arrives: r.arrives || [], perime: r.perime ? 1 : 0, t0 });
       const vue = la.includes("reception") ? "reception" : la[0] || "reception"; await relis(b, vue); if (bouge) for (const id of [...bouge].slice(0, 10)) { const t = await filCopie(b, id); if (t) annonce(b, "fil", { id }); }
       annonce(b, "fils", { ids: r.fils || [] }); remplit(b);
     } catch (e) { if (!e.code) console.warn(e); } finally { sondes[b] = false; }
@@ -200,9 +211,14 @@ const MailsPorte = (() => {
   const demarre = async () => { for (const c of L) await dossiers(c.id); await chargeSortie(); annonce(null, "dossiers"); veille(); setTimeout(() => L.forEach(c => remplit(c.id)), 12000); };
   if (L.length) setTimeout(demarre, 2500);
 
-  /* Un envoi à plusieurs, par cette boîte (mails-envois.js) : [{ a, objet, html, texte, images }] → [{ a, ok, erreur }] */
-  const envoieur = (b, de) => async l => { const c = compte(b), r = await appel(b, "envoieTous", l.map(x => ({ cle: x.cle, raw: MailsMime.base64url(MailsMime.ecrit({ de: de || deQui(c), a: [x.qui || x.a], objet: x.objet, html: x.html, texte: x.texte, images: x.images })) }))); return l.map((x, i) => Object.assign({ a: x.a }, r[i], r[i] && r[i].erreur ? { erreur: MOTS[r[i].erreur] || r[i].dit } : {})); };
+  /* Un envoi à plusieurs, par cette boîte (mails-envois.js) : [{ a, qui, objet, html, texte, images, pieces, cle, fil, tetes }] → [{ a, ok, erreur, fil, envoi }]. o : { quand
+     (programmé), lot (le numéro de l'envoi), sauf (une relance : ne part pas à qui a répondu depuis cette heure) } */
+  const envoieur = (b, de, o) => async l => {
+    o = o || {}; const c = compte(b), L_ = l.map(x => Object.assign({ cle: x.cle, fil: x.fil || "", raw: MailsMime.base64url(MailsMime.ecrit({ de: de || deQui(c), a: [x.qui || x.a], objet: x.objet, html: x.html, texte: x.texte, images: x.images, pieces: x.pieces, tetes: x.tetes })) }, o.quand ? { quand: o.quand, a: x.a, objet: x.objet, lot: o.lot || "", sauf: x.fil && o.sauf || 0 } : {}));
+    const r = await appel(b, o.quand ? "programmeTous" : "envoieTous", L_); return l.map((x, i) => Object.assign({ a: x.a }, r[i], r[i] && r[i].envoi ? { envoi: r[i].envoi.id, fil: r[i].envoi.fil } : {}, r[i] && r[i].erreur ? { erreur: MOTS[r[i].erreur] || r[i].dit } : {}));
+  };
   const deQui = (c, email) => { const e = (c.envoi || []).find(x => x.email === email) || (c.envoi || []).find(x => x.defaut) || { email: c.email }; return { email: e.email, nom_entier: c.nom || e.nom || "" }; };
   const taille = async b => { const l = await B.tout("fils", b + "|"); return { n: l.length, o: l.reduce((n, t) => n + JSON.stringify(t).length, 0) }; };
-  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: async x => { await B.put("ecrits", x.id, x); annonce(x.b, "ecrits"); }, ote: async id => { await B.del("ecrits", id); annonce(null, "ecrits"); } }, demarre, vues };
+  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: async x => { await B.put("ecrits", x.id, x); annonce(x.b, "ecrits"); }, ote: async id => { await B.del("ecrits", id); annonce(null, "ecrits"); } },
+    envois: { lis: () => B.tout("envois", ""), garde: async x => { await B.put("envois", x.id, x); annonce(x.b, "envois"); }, ote: async x => { await B.del("envois", x.id); annonce(x.b, "envois"); } }, demarre, vues };
 })();

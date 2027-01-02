@@ -233,6 +233,7 @@ const MailsMoteur = (() => {
     if (n && !SURES.test(n)) c.R.polices.set(n, f);
     return `font-family:${pile(f, c.o)};font-size:${fs}px;line-height:${Math.round(fs * nb(s.lh, c.a.lh))}px;font-weight:${nb(s.g, 400)};${s.it ? "font-style:italic;" : ""}${s.maj ? "text-transform:uppercase;" : ""}${nb(s.ls, 0) ? `letter-spacing:${nb(s.ls, 0)}px;` : ""}color:${s.c}`;
   };
+  const COUPE_MOT = ";word-break:break-word";      // un mot ou une adresse plus longs que l'écran d'un téléphone se coupent : sinon ils élargissent tout le mail, et sa droite sort de l'écran
   const tailleTel = (c, fs, lh, voulue) => { const t = nb(voulue, fs > 26 ? Math.round(22 + (fs - 22) * 0.55) : fs); return t === fs ? "" : c.R.cl(`font-size:${t}px;line-height:${Math.round(t * lh)}px`); };
   const edite = (c, chemin, riche) => c.o.edition ? ` data-e="${chemin}"${riche ? ` data-r="${riche}"` : ""}` : "";      // dans le créateur : ce qu'on peut écrire directement dans le mail
   function riche(html, c, s) {        // un texte mis en forme, prêt pour une messagerie
@@ -303,12 +304,12 @@ const MailsMoteur = (() => {
       rend(b, c) {
         const a = c.a, n = borne(nb(b.n, 1), 1, 4), fs = nb(b.fs, Math.round([0, 34, 25, 20, 16][n] * nb(a.kt, 1))), lh = nb(b.lh, n < 3 ? 1.15 : 1.3), txt = enLigne(b.h);
         const s = ecriture(c, { f: b.f || a.polt, fs, lh, g: nb(b.g, a.gt), it: b.it, maj: b.maj != null ? b.maj : a.majt, ls: b.ls != null ? b.ls : a.lst, c: coul(b.c, c.o) || c.titre });
-        return { h: `<h${n}${classe("dh", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 1)} style="margin:0;padding:0;${s}">${riche(txt, c) || (c.o.edition ? "" : "&nbsp;")}</h${n}>`, t: txt && enTexte(txt, c.o) + "\n" + (n === 1 ? "=" : "-").repeat(Math.min(40, Math.max(3, enTexte(txt, c.o).replace(VAR, "xxxxxx").length))) };
+        return { h: `<h${n}${classe("dh", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 1)} style="margin:0;padding:0;${s}${COUPE_MOT}">${riche(txt, c) || (c.o.edition ? "" : "&nbsp;")}</h${n}>`, t: txt && enTexte(txt, c.o) + "\n" + (n === 1 ? "=" : "-").repeat(Math.min(40, Math.max(3, enTexte(txt, c.o).replace(VAR, "xxxxxx").length))) };
       } },
     texte: { nom: "Texte", fam: "Texte", p: [8, 8], neuf: () => ({ h: "<p>Un paragraphe. Cliquer pour écrire.</p>" }),
       rend(b, c) {
         const fs = nb(b.fs, c.a.fs), lh = nb(b.lh, c.a.lh), encre = coul(b.c, c.o) || (b.doux ? c.doux : c.txt);      // lnu : des liens comme le reste du texte (le nom du site, en tête)
-        return { h: `<div${classe("dt", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 2)} style="${ecriture(c, { f: b.f, fs, lh, g: b.g, it: b.it, maj: b.maj, ls: b.ls, c: encre })}">${riche(b.h, c, { par: b.par, nu: b.lnu && encre })}</div>`, t: enTexte(b.h, c.o) };
+        return { h: `<div${classe("dt", tailleTel(c, fs, lh, b.fsm))}${edite(c, "h", 2)} style="${ecriture(c, { f: b.f, fs, lh, g: b.g, it: b.it, maj: b.maj, ls: b.ls, c: encre })}${COUPE_MOT}">${riche(b.h, c, { par: b.par, nu: b.lnu && encre })}</div>`, t: enTexte(b.h, c.o) };
       } },
     liste: { nom: "Liste", fam: "Texte", p: [8, 8], neuf: () => ({ m: "•", l: [{ h: "Premier point" }, { h: "Deuxième point" }, { h: "Troisième point" }] }),
       rend(b, c) {
@@ -331,7 +332,7 @@ const MailsMoteur = (() => {
       rend(b, c) {
         const G = { info: ["#3b6fe0", "i"], ok: ["#1f9d63", "✓"], attention: ["#d98a00", "!"], alerte: ["#d43c3c", "!"], accent: [c.a.accent, "★"] }[b.g] || ["#3b6fe0", "i"], ac = coul(b.ac, c.o, G[0]), s = b.s || "bande", fonds = s === "contour" ? c.fond : coul(b.fo, c.o) || melange(c.fond, ac, s === "plein" ? 1 : 0.13), encre = lisible(c.txt, fonds, 4), c2 = Object.assign({}, c, { fond: fonds, txt: encre, lien: lisible(c.lien, fonds) });
         const ic = b.ic === "" ? "" : `<td valign="top" width="22" style="padding:1px 12px 0 0"><div style="width:22px;height:22px;border-radius:22px;background-color:${s === "plein" ? encre : ac};text-align:center;${ecriture(c, { fs: 13, lh: 22 / 13, g: 700, c: s === "plein" ? ac : lisible("#ffffff", ac, 4) })}">${E(b.ic || G[1])}</div></td>`;
-        return { h: `<table ${TAB} width="100%" bgcolor="${fonds}" style="border-collapse:separate;background-color:${fonds};border-radius:${nb(b.ra2, 6)}px;${s === "bande" ? `border-left:5px solid ${ac}` : s === "contour" ? `border:2px solid ${ac}` : ""}"><tr><td style="padding:14px 18px"><table ${TAB} width="100%"><tr>${ic}<td valign="top"${edite(c, "h", 2)} style="${ecriture(c, { fs: nb(b.fs, c.a.fs), c: encre })}">${riche(b.h, c2)}</td></tr></table></td></tr></table>`, t: enTexte(b.h, c.o) };
+        return { h: `<table ${TAB} width="100%" bgcolor="${fonds}" style="border-collapse:separate;background-color:${fonds};border-radius:${nb(b.ra2, 6)}px;${s === "bande" ? `border-left:5px solid ${ac}` : s === "contour" ? `border:2px solid ${ac}` : ""}"><tr><td style="padding:14px 18px"><table ${TAB} width="100%"><tr>${ic}<td valign="top"${edite(c, "h", 2)} style="${ecriture(c, { fs: nb(b.fs, c.a.fs), c: encre })}${COUPE_MOT}">${riche(b.h, c2)}</td></tr></table></td></tr></table>`, t: enTexte(b.h, c.o) };
       } },
     image: { nom: "Image", fam: "Images", p: [10, 10], neuf: () => ({ im: { src: "", alt: "" } }), rend: (b, c) => {
       const w = Math.round(c.larg * borne(nb(b.w, 100), 5, 100) / 100), ra = nb(b.ra, 0), al = b.al || c.al || "center", leg = b.lg || c.o.edition && b.lg != null ? `<div${edite(c, "lg")} style="padding-top:8px;${ecriture(c, { fs: Math.round(c.a.fs * 0.84), lh: 1.4, c: c.doux })}">${E(b.lg || "")}</div>` : "";
@@ -417,8 +418,8 @@ const MailsMoteur = (() => {
         const s = b.s || "lignes", L = casesDe(b, c, "l", 30), fs = nb(b.fs, c.a.fs), filet = coul(b.fi, c.o) || melange(c.fond, c.txt, 0.18), ed = c.o.edition, seul = v => { const m = /^\{\{([^{}|#/]+)\}\}$/.exec(String(v).trim()); return m ? m[1] : ""; };
         const h = `<table ${TAB} width="100%" style="border-collapse:collapse">${L.map((x, i) => {
           const bd = s === "nues" ? "" : `border-${s === "cases" ? `bottom:1px solid ${filet};border-top:1px solid ${filet};border-left:1px solid ${filet};border-right` : "bottom"}:1px solid ${filet};`, zebre = s === "zebre" && i % 2 === 0 ? melange(c.fond, c.txt, 0.06) : "", p = s === "nues" ? "4px" : "9px", cote = s === "cases" || s === "zebre" ? 12 : 0, k = `<div${edite(c, `l.${i}.k`)}>${E(x.k)}</div>`, v = `<div${edite(c, `l.${i}.v`)}>${E(x.v)}</div>`;
-          const r = s === "dessus" ? `<tr><td style="padding:8px 0;border-bottom:1px solid ${filet}"><div style="${ecriture(c, { fs: Math.round(fs * 0.8), lh: 1.5, maj: 1, ls: 0.8, c: c.doux })}">${k}</div><div${classe("dt")} style="${ecriture(c, { fs, lh: 1.4, g: 700, c: c.txt })}">${v}</div></td></tr>`
-            : `<tr><td valign="top" width="${nb(b.cw, 32)}%"${zebre ? ` bgcolor="${zebre}"` : ""} style="padding:${p} 12px ${p} ${cote}px;${s === "zebre" ? "" : bd}${zebre ? `background-color:${zebre};` : ""}${ecriture(c, { fs, lh: 1.4, c: c.doux })}">${k}</td><td valign="top"${zebre ? ` bgcolor="${zebre}"` : ""}${classe("dt")} style="padding:${p} ${cote}px ${p} ${s === "cases" ? cote : 0}px;${s === "zebre" ? "" : bd}${zebre ? `background-color:${zebre};` : ""}${ecriture(c, { fs, lh: 1.4, g: b.gv ? 400 : 700, c: c.txt })}">${v}</td></tr>`;
+          const r = s === "dessus" ? `<tr><td style="padding:8px 0;border-bottom:1px solid ${filet}"><div style="${ecriture(c, { fs: Math.round(fs * 0.8), lh: 1.5, maj: 1, ls: 0.8, c: c.doux })}">${k}</div><div${classe("dt")} style="${ecriture(c, { fs, lh: 1.4, g: 700, c: c.txt })}${COUPE_MOT}">${v}</div></td></tr>`
+            : `<tr><td valign="top" width="${nb(b.cw, 32)}%"${zebre ? ` bgcolor="${zebre}"` : ""} style="padding:${p} 12px ${p} ${cote}px;${s === "zebre" ? "" : bd}${zebre ? `background-color:${zebre};` : ""}${ecriture(c, { fs, lh: 1.4, c: c.doux })}">${k}</td><td valign="top"${zebre ? ` bgcolor="${zebre}"` : ""}${classe("dt")} style="padding:${p} ${cote}px ${p} ${s === "cases" ? cote : 0}px;${s === "zebre" ? "" : bd}${zebre ? `background-color:${zebre};` : ""}${ecriture(c, { fs, lh: 1.4, g: b.gv ? 400 : 700, c: c.txt })}${COUPE_MOT}">${v}</td></tr>`;
           return !ed && seul(x.v) ? `<!--{{#si ${seul(x.v)}}}-->${r}<!--{{/si}}-->` : r;
         }).join("")}</table>`;
         return { h, t: L.map(x => { const t = `${ditV(x.k)} : ${ditV(x.v)}\n`; return seul(x.v) ? `{{#si ${seul(x.v)}}}${t}{{/si}}` : t; }).join("").trim() };
