@@ -152,9 +152,9 @@ function sures_(champs, bruts) {      // les réponses qu'on peut reprendre : ch
   });
   return l;
 }
-function date_(v) {                   // 2027-03-05T20:00 → 05.03.2027 à 20:00 ; une heure seule reste telle quelle
-  var m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?$/.exec(v || '');
-  return m ? m[3] + '.' + m[2] + '.' + m[1] + (m[4] ? ' à ' + m[4] : '') : /^\d\d:\d\d$/.test(v || '') ? v : '';
+function date_(v) {                   // 2027-03-05T20:00 → 05.03.2027 à 20:00 ; 2027-03 → 03.2027 ; une année ou une heure seule restent telles quelles
+  var m = /^(\d{4})(?:-(\d\d)(?:-(\d\d)(?:T(\d\d:\d\d))?)?)?$/.exec(v || '');
+  return m ? (m[3] ? m[3] + '.' : '') + (m[2] ? m[2] + '.' : '') + m[1] + (m[4] ? ' à ' + m[4] : '') : /^\d\d:\d\d$/.test(v || '') ? v : '';
 }
 function nombre_(v, dec) {            // 1250.5 → 1'250.50
   var n = parseFloat(String(v).replace(',', '.')), p = Math.abs(n).toFixed(dec === undefined || dec === null ? (Math.abs(n - Math.round(n)) < 0.005 ? 0 : 2) : dec).split('.');
