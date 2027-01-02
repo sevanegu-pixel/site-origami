@@ -1436,7 +1436,7 @@ function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(se
 const aligne = quoi => Groupes.aligne(quoi), repartit = axe => Groupes.repartit(axe), memeTaille = quoi => Groupes.memeTaille(quoi);
 const grouper = () => Groupes.grouper(), degrouper = () => Groupes.degrouper();
 function verrouille() { if (Pareils.refuse("Verrouiller")) return; const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
-function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
+function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); Entetes.ditMasque(sels); }
 function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire des éléments dans la page : les repères qui passent par eux (« la 3e section ») changent de nom, et on les suit.
   const reps = new Map(), note = s => { if (s && !reps.has(s) && !Pareils.est(s)) { const x = trouve(s); if (x) reps.set(s, x); } };      // partout : le changement vaut pour toutes les pages (une copie dans le pied de page), les réglages communs changent donc de nom aussi
   const VERS = ["svpar", "svx"], change = (o, k, f) => { if (o && o[k]) o[k] = f(o[k]); };

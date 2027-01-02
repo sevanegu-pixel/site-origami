@@ -23,7 +23,7 @@ const SECTIONS_FAITES = {
     h: 90, hm: 70, alias: "En-tête", partout: true, place: "haut",
     objets: [
       ["texte", { html: "Nom du site" }, secG(40, -19, 340, { accy: "m", lh: 1.4 }), secG(18, -15, 230, { accy: "m", lh: 1.4 }), styleSec("t3"), "Nom du site"],
-      ["menu", { items: menuDuSite(), sens: "h", gap: 28, trait: true, burger: "m", al: "d" }, secD(40, -17, 640, { accy: "m", fs: 17, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), {}, null],
+      ["menu", { items: menuDuSite(), sens: "h", gap: 28, trait: true, burger: "m", al: "d" }, secD(40, -17, 640, { accy: "m", fs: 17, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { color: coulTexte() }, null],
     ] }) },
   bandeau: { nom: "Bandeau titre", mots: "hero accueil grand titre bienvenue", fait: () => ({
     h: 620, hm: 540, alias: "Bandeau", c: { bg: "#281467" }, bords: { bas: { type: "penche", inc: -16 } },
@@ -118,7 +118,7 @@ function poseSectionFaite(f, su) {    // f : ce que rend fait() d'une section to
   sel = s; sels = [s]; rendu();
   if (su === "remplace") Entetes.remplace(b, s, vieux, avant); else if (su === "ici") Entetes.seule(b, s); else { valide(); peint(); }
   montre(trouve(s));
-  dit(`Section « ${f.alias} » ajoutée${tous ? ", commune à toutes les pages" : b ? " sur cette page seulement" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
+  dit(`Section « ${f.alias} » ajoutée${tous ? su === "remplace" ? " sur toutes les pages, à la place de celle d'avant" : ", commune à toutes les pages" : b ? " sur cette page seulement" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
 }
 Object.keys(SECTIONS_FAITES).forEach(k => { NOUVEAUX["sec:" + k] = () => sectionFaite(k); });
 /* Les petits dessins du catalogue : des traits et des blocs, rien d'autre. */

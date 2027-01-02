@@ -18,8 +18,9 @@ const Entetes = (() => {
   const repere = (d, e) => { const t = e.tagName.toLowerCase(), c = e.classList[0] && `${t}.${CSS.escape(e.classList[0])}`; return e.id ? "#" + CSS.escape(e.id) : c && d.querySelectorAll(c).length === 1 ? c : `body>${t}:nth-of-type(${[...d.body.children].filter(x => x.tagName === e.tagName).indexOf(e) + 1})`; };      // comme selecteur (editeur.js), dans une page qui n'est pas ouverte
   const lis = (d, rep) => [...d.body.children].filter(e => (/^(HEADER|FOOTER)$/.test(e.tagName) || e.matches("a.pin-logo")) && !e.hasAttribute("data-mep-c")).map(e => ({ s: rep(e), nom: e.tagName === "A" ? "Logo" : e.tagName === "FOOTER" ? NOM.bas : NOM.haut, bout: e.tagName === "FOOTER" ? "bas" : "haut" }));
   const nue = f => coquePage(f) === "_vierge.html" && !!versionOuverte().gabarit;      // une page vierge, dans une version dont le gabarit a un en-tête : elle ne l'a pas
+  const nueOuverte = () => !!versionOuverte().gabarit && /\/_vierge\.html$/.test(doc.location.pathname);      // celle qui s'affiche en est une (sa fiche a pu changer, et l'écran pas encore)
   function duGabarit() {
-    if (doc && doc.body && !nue(page)) return lues[version] = lis(doc, selecteur);
+    if (doc && doc.body && !nueOuverte()) return lues[version] = lis(doc, selecteur);
     if (!lues[version]) demande_();
     return lues[version] || [];
   }
@@ -48,14 +49,15 @@ const Entetes = (() => {
   const propre = (f, s) => { if (f !== page) return (entree(f).el || {})[s] || null; const it = P.el[s]; return it && !it.partout ? it : null; };      // le réglage que cette page a à elle
   const siennes = (f, b) => (f === page ? P.sec.filter(x => !x.partout) : entree(f).sec || []).filter(x => !x.fen && x.place === b).map(cleSection);
   const enFait = (f, s) => propre(f, s) || commun(s);
-  function etat(f, b) {               // { v : « site », « propre », « aucun », ou « mixte » (une partie seulement, ou les deux à la fois) ; Z : ceux du site ; manque : ceux qu'elle ne montre pas ; cote : elle en a un à elle, caché }
+  function etat(f, b) {               // { v : « site », « propre », « aucun », ou « mixte » (une partie seulement, ou les deux à la fois) ; Z : ceux du site ; manque : ceux qu'elle ne montre pas ; cote : elle en a un à elle, caché ; regle : elle règle un peu celui du site, pour elle seule (« Vaut pour : Cette page ») }
     const Z = zones(b), nu = nue(f), vus = Z.filter(z => !porteeMasquee(commun(z.s))), du = vus.length ? vus : Z, S = siennes(f, b);
     const la = Z.filter(z => !(nu && z.gab) && !porteeMasquee(enFait(f, z.s))), aElle = la.filter(z => (propre(f, z.s) || {}).apart), duSite = la.filter(z => !aElle.includes(z)), sesVues = S.filter(s => !porteeMasquee(enFait(f, s)));
     const n = aElle.length + sesVues.length, manque = du.filter(z => !la.includes(z));
     const ecrans = [["d", "sur ordinateur"], ["t", "sur tablette"], ["m", "sur téléphone"]].filter(([q]) => la.length + sesVues.length && la.map(z => z.s).concat(sesVues).every(s => ((enFait(f, s) || {})[q] || {}).hide)).map(x => x[1]);
-    return { v: !duSite.length && !n ? "aucun" : !duSite.length ? "propre" : n || manque.length ? "mixte" : "site", Z, manque, n, ecrans, cote: S.length > sesVues.length, vues: sesVues.concat(aElle.map(z => z.s), duSite.map(z => z.s)) };
+    const regle = duSite.some(z => { const p = propre(f, z.s); return !!p && !p.cache && porteeVue(p) !== porteeVue(commun(z.s)); });
+    return { v: !duSite.length && !n ? "aucun" : !duSite.length ? "propre" : n || manque.length ? "mixte" : "site", Z, manque, n, ecrans, cote: S.length > sesVues.length, regle, vues: sesVues.concat(aElle.map(z => z.s), duSite.map(z => z.s)) };
   }
-  const mot = E => (E.v === "aucun" ? "aucun" : E.v === "propre" ? "le sien" : "celui du site" + (E.n ? " et le sien" : "") + (E.manque.length ? ", sans " + enPhrase(E.manque.map(laZone)) : "")) + (E.ecrans.length ? `, caché ${enPhrase(E.ecrans)}` : "");
+  const mot = E => (E.v === "aucun" ? "aucun" : E.v === "propre" ? "le sien" : "celui du site" + (E.n ? " et le sien" : "") + (E.manque.length ? ", sans " + enPhrase(E.manque.map(laZone)) : "") + (E.regle ? ", un peu réglé pour elle" : "")) + (E.ecrans.length ? `, caché ${enPhrase(E.ecrans)}` : "");
   function resume(b) {                // une phrase : où celui du site est épinglé, et les pages qui font autrement (leurs noms se cliquent)
     const l = pagesVersion().map(f => ({ f, E: etat(f, b) })), Z = zones(b), noms = v => l.filter(x => x.E.v === v).map(x => x.f), site = noms("site"), sans = noms("aucun"), leurs = noms("propre");
     const aussi = l.filter(x => x.E.v === "mixte").map(x => `${porteeLiens([x.f])} (${esc(mot(x.E))})`), ont = leurs.length ? `${porteeLiens(leurs)} (${leurs.length > 1 ? "le leur" : "le sien"})` : "", dit_ = (...x) => enPhrase(x.filter(Boolean));
@@ -135,7 +137,7 @@ const Entetes = (() => {
     if (muet) return true;
     const P_ = ici ? "Cette page" : `« ${nomPage(f)} »`, perdu = v === "site" && avant.v !== "aucun" && avant.Z.some(z => z.gab) && avant.n;
     dit(v === "aucun" ? `${P_} s'affiche sans ${PEU[b]}. Les autres pages ne changent pas.`
-      : v === "site" ? `${P_} a de nouveau ${LE[b]} du site${perdu ? ". Ce qu'elle y réglait à part est oublié : ⌘Z le fait revenir" : avant.v === "propre" ? ". Le sien est gardé de côté" : ""}.`
+      : v === "site" ? `${P_} a de nouveau ${LE[b]} du site${perdu ? ". Ce qu'elle y réglait à part est oublié" + (ici || typeof Fil !== "undefined" ? " : ⌘Z le fait revenir" : "") : avant.v === "propre" ? ". Le sien est gardé de côté" : ""}.`
       : avant.cote ? `${P_} retrouve son ${PEU[b]} à elle.` : `${P_} a maintenant son ${PEU[b]} à elle, qui part de celui du site. Ce qu'on y change ne touche pas les autres pages.`, 8000);
     return true;
   }
@@ -159,6 +161,7 @@ const Entetes = (() => {
     dit(`${NOM[b]} à composer ${tous ? "pour toutes les pages" : "pour cette page seulement"}. D'autres modèles : volet « Ajouter », « En-têtes et pieds de page ».`, 9000);
   }
   function arrive() {                 // la page demandée vient de s'afficher (brancheCadre, editeur.js)
+    duGabarit();
     const a = attendu; attendu = null; if (a && a.f === page) setTimeout(() => neuf(a.f, a.b, a.tous), 0);
   }
 
@@ -209,6 +212,10 @@ const Entetes = (() => {
     });
     return true;
   }
+  function ditMasque(ss) {            // l'œil des calques, « Masquer » : ce qui est commun se cache sur toutes les pages, et rien à l'écran ne le montre
+    const l = ss.filter(s => (P.el[s] || {}).partout && geoVu(s).hide), b = l.map(boutDe).find(Boolean); if (!l.length || pagesVersion().length < 2) return;
+    dit(`Masqué${l.length > 1 ? "s" : ""} sur ${NOMS_APPAREIL[appareil]}, sur toutes les pages. Pour cette page seulement : ${b ? `« Toute la page », « Haut et bas », « Aucun »` : `d'abord « Vaut pour : Cette page », dans le volet de droite`}.`, 9000);
+  }
   const dejaLa = b => zones(b).filter(z => !porteeMasquee(commun(z.s)));      // ceux du site qui se montrent là où un nouveau arriverait
   const place = (b, nom, sienne) => question(`Le site a déjà un ${PEU[b]}`, `Que faire de « ${esc(nom)} » ?`,      // un en-tête arrive alors que le site en a déjà un. Rend « remplace », « ici », « plus », ou rien
     [["plus", "L'ajouter en plus", "Les deux se montrent, l'un sous l'autre, sur toutes les pages"]].concat(sienne ? [] : [["ici", "Sur cette page seulement", "Cette page a le sien ; les autres gardent celui du site"]], [["remplace", "Remplacer celui du site", "Il est épinglé sur toutes les pages, à la place de l'ancien"]]));
@@ -234,17 +241,17 @@ const Entetes = (() => {
   /* ---------- où ça se choisit ---------- */
   const phrase = b => !zones(b).length ? `Le site n'a pas ${b === "haut" ? "d'en-tête" : "de pied de page"} commun à toutes les pages.` : `Celui du site : ${resume(b).replace(/^./, c => c.toLowerCase())}`;
   const sansLiens = h => h.replace(/<[^>]+>/g, "");
-  function bloc(b) {                  // dans le volet de droite, pour la page ouverte : ses trois choix, ses parties, et ce qu'il en est ailleurs
+  function bloc(b, ici) {             // dans le volet de droite, pour la page ouverte : ses trois choix, ses parties, et ce qu'il en est ailleurs (ici : c'est lui qui est choisi)
     const E = etat(page, b), Z = E.Z;
     return `<div class="rang seul"><label>${NOM[b]}</label></div><div class="segs bouts">${CHOIX.map(([v, t, aide]) => `<button data-act="bout" data-b="${b}" data-v="${v}" class="${E.v === v ? "on" : ""}" aria-pressed="${E.v === v}"${v === "site" && !Z.length ? " disabled" : ""} title="${esc(aide)}">${t}</button>`).join("")}</div>
       ${Z.length > 1 ? Z.map(z => `<div class="rang seul zone-page"><label><input type="checkbox" data-act="zonePage" data-v="${esc(z.s)}"${E.vues.includes(z.s) ? " checked" : ""}> ${esc(z.nom)}</label></div>`).join("") : ""}
-      <p class="petit">${E.v === "mixte" || E.ecrans.length ? `Cette page a ${esc(mot(E))}. ` : ""}${phrase(b)}${E.cote && E.v !== "propre" ? ` Le sien est gardé de côté : « Le sien » le remet.` : ""}</p>
-      <div class="outils">${E.v === "aucun" ? "" : bouton("boutVa", `Aller ${AU[b]}`, ` data-b="${b}" title="Le choisir dans la page, pour le régler"`)}${Z.length ? "" : bouton("boutNeuf", "＋ Pour toutes les pages", ` data-b="${b}" title="Un ${PEU[b]} tout fait, à composer, sur toutes les pages"`)}</div>`;
+      <p class="petit">${E.v === "mixte" || E.ecrans.length || E.regle ? `Cette page a ${esc(mot(E))}. ` : ""}${phrase(b)}${E.cote && E.v !== "propre" ? ` Le sien est gardé de côté : « Le sien » le remet.` : ""}</p>
+      <div class="outils">${E.v === "aucun" || ici ? "" : bouton("boutVa", `Aller ${AU[b]}`, ` data-b="${b}" title="Le choisir dans la page, pour le régler"`)}${Z.length ? "" : bouton("boutNeuf", "＋ Pour toutes les pages", ` data-b="${b}" title="Un ${PEU[b]} tout fait, à composer, sur toutes les pages"`)}</div>`;
   }
   const versToutes = () => `<div class="outils">${bouton("boutsPages", "Page par page…", ' class="long" title="L\'en-tête et le pied de page de chaque page, d\'un coup d\'œil"')}</div>`;
-  const groupePage = () => groupe("bouts", "En-tête et pied de page", BOUTS.map(bloc).join("") + versToutes(), true);      // « Toute la page »
+  const groupePage = () => groupe("bouts", "En-tête et pied de page", BOUTS.map(b => bloc(b)).join("") + versToutes(), true) + (typeof passagePage === "function" ? passagePage(page) : "");      // « Toute la page » ; passagePage : le passage en arrivant sur cette page, quand il existe
   function groupeIci() {              // un en-tête ou un pied de page est choisi : ce que cette page en fait
-    const b = sels.length === 1 && !Pareils.la() ? boutDe(sel) : ""; return b ? groupe("boutici", "Sur cette page", bloc(b) + versToutes(), true) : "";
+    const b = sels.length === 1 && !Pareils.la() ? boutDe(sel) : ""; return b ? groupe("boutici", "Sur cette page", bloc(b, true) + versToutes(), true) : "";
   }
   const note = () => `<p class="petit">Cette page règle cette zone à part : ce qui se change ici ne vaut que pour elle. « Celui du site », sous « Toute la page », la rend aux autres.</p>`;      // à la place de « Vaut pour » (panneau.js)
   function va(b) {                    // choisir l'en-tête (le pied) que cette page montre
@@ -286,7 +293,7 @@ const Entetes = (() => {
     if (f === page) va(b); else porteeVa(f, (zones(b).filter(z => etat(f, b).vues.includes(z.s)).sort((x, y) => (x.nom === "Logo") - (y.nom === "Logo"))[0] || {}).s, "place");
   }
 
-  return { BOUTS, NOM, zones, etat, mot, resume, vue, regle, zone, partout, arrive, aPart, garde, retire, dejaLa, place, choix, remplace, seule, partage, boutDe, siennes, groupePage, groupeIci, note, va, neuf, rangs, lisRangs, poseRangs, menu: menu_, bilan, fenetre, question, geste };
+  return { BOUTS, NOM, zones, etat, mot, resume, vue, regle, zone, partout, arrive, aPart, garde, retire, ditMasque, dejaLa, place, choix, remplace, seule, partage, boutDe, siennes, groupePage, groupeIci, note, va, neuf, rangs, lisRangs, poseRangs, menu: menu_, bilan, fenetre, question, geste };
 })();
 function zonesDePage() {              // ce qui entoure le contenu de la page ouverte et se répète sur les autres : [{ s, nom }]
   return doc && doc.body ? Entetes.BOUTS.flatMap(Entetes.zones).filter(z => trouve(z.s)).map(({ s, nom }) => ({ s, nom })) : [];

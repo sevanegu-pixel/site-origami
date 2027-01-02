@@ -154,7 +154,7 @@ function porteeVers(s, p, tous) {     // « Vaut pour : toutes les pages » : ce
     if (tous) (C.it.tp = C.it.tp || {})[p] = 1; else if (C.it.tp) { delete C.it.tp[p]; if (!Object.keys(C.it.tp).length) delete C.it.tp; }      // rien de choisi encore : le premier réglage ira là
     if (C.it.px) { delete C.it.px[p]; if (!Object.keys(C.it.px).length) delete C.it.px; }
     if (!tous && PORTEE[p].tous && !porteePleines(C.it).includes(p)) (C.it.px = C.it.px || {})[p] = 1;      // à part avant d'avoir rien réglé : sans cette marque, son premier réglage irait à toutes les pages
-  } else if (tous) { it.partout = true; delete it.px; delete com[s]; }
+  } else if (tous) { it.partout = true; delete it.px; delete it.cache; delete com[s]; }
   else { if (it.partout && !vide(it)) { com[s] = copie(it); delete com[s].partout; } delete it.partout; }
 }
 function porteeSuit(s, p) {           // cette page laisse son propre réglage et suit de nouveau le commun
