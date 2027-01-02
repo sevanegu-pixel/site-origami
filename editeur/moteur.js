@@ -367,20 +367,20 @@ function bordSuitDecoupe(s, x, it, c, libres, dedans, o) {
   if (filtre) {
     const pose = col => { const F = filtreTrait(traitDecoupe(b, d, e, col)); o.filtres[F.id] = F.svg; return `url(#${F.id})`; };
     const ses = listeFiltres(c), gab = !ses.length && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) ? it.gf || "" : "", reste = ses.length ? ses.join(" ") : gab;      // ses filtres à lui, sinon ceux du gabarit (it.gf), que le nôtre ne doit pas chasser
-    const col = b.c || c.color || "#000", vf = (l, u) => `-webkit-filter:${u}${l ? " " + l : ""}${I}filter:${u}${l ? " " + l : ""}${I}`;
+    const col = (bdDeg(b) && teinteNue(arretsDeg(b.deg)[0][0]).c) || b.c || c.color || "#000", vf = (l, u) => `-webkit-filter:${u}${l ? " " + l : ""}${I}filter:${u}${l ? " " + l : ""}${I}`;
     let r = rien + `${sel}{${vf(reste, pose(col))}}`;
     const sv = o.sv; if (sv) {      // au survol : la couleur du survol, et les filtres du survol s'il en a
-      const cs = sv.bdc || (sv.bd && sv.bd.c) || col, ds = /(?:^|;)filter:([^;!]*)/.exec(declSurvol(sv, c));
+      const cs = (sv.bd && bdDeg(sv.bd) && teinteNue(arretsDeg(sv.bd.deg)[0][0]).c) || sv.bdc || (sv.bd && sv.bd.c) || col, ds = /(?:^|;)filter:([^;!]*)/.exec(declSurvol(sv, c));
       if (cs !== col || ds) r += `html:not(.mep-edit) ${sel}:hover{${vf(ds ? ds[1].trim().replace(/^none$/, "") : reste, pose(cs))}}`;
     }
     return r;
   }
-  const q = libres & 1 ? "::after" : "::before", cote = k => dedans || b[k] === false ? "0" : `-${e}px`;
+  const q = libres & 1 ? "::after" : "::before", cote = k => { const v = dedans ? 0 : coteBd(b, k).e / (z || 1); return v ? `-${v}px` : "0"; };
   const url = `url("${enDonnee(traitDecoupe(b, d, e, "#000"))}")`, cp = coupeDe(g);
   const ici = (it.pa & 4 ? "position:relative" + I : "") + (estAjout(s) && !dedans ? "overflow:visible" + I : "");      // « coupé au bord » couperait le calque au ras de la bordure : la découpe, elle, coupe déjà tout ce qui dépasse
   return rien + (ici ? `html:not(#_):not(#_) ${sel}{${ici}}` : "")
     + `:is(${sel})${q}{content:""${I}display:block${I}position:absolute${I}inset:${cote("h")} ${cote("d")} ${cote("b")} ${cote("g")}${I}width:auto${I}height:auto${I}margin:0${I}padding:0${I}border:0${I}`
-    + `z-index:2147483000${I}pointer-events:none${I}transform:none${I}opacity:1${I}filter:none${I}background:var(--mep-bc,currentColor)${I}`
+    + `z-index:2147483000${I}pointer-events:none${I}transform:none${I}opacity:1${I}filter:none${I}background:${bdDegUnJour(c) ? "var(--mep-bdg,var(--mep-bc,currentColor))" : "var(--mep-bc,currentColor)"}${I}`
     + `-webkit-mask:${url} 0 0/100% 100% no-repeat${I}mask:${url} 0 0/100% 100% no-repeat${I}${cp && cp !== "none" ? `-webkit-clip-path:${cp}${I}clip-path:${cp}${I}` : ""}}`;
 }
 
@@ -824,7 +824,7 @@ function listeFiltres(c) {
   const f = c.fil || {}, r = [];
   [["lum", "brightness", "%", 100], ["con", "contrast", "%", 100], ["sat", "saturate", "%", 100], ["gris", "grayscale", "%", 0], ["sep", "sepia", "%", 0], ["inv", "invert", "%", 0], ["teinte", "hue-rotate", "deg", 0], ["flou", "blur", "px", 0]]
     .forEach(([k, n, u, d]) => { if (f[k] != null && f[k] !== d) r.push(`${n}(${f[k]}${u})`); });
-  if (c.omb && c.omb.forme && aOmbre(c.omb)) r.push(`drop-shadow(${ombre(c.omb, true)})`);
+  ombresForme(c).forEach(x => r.push(`drop-shadow(${ombre(x, true)})`));
   const ch = c.fxo === "fond" ? null : filtreChaine(c); if (ch) r.push(`url(#${ch.id})`);      // la chaîne des retouches, après les filtres de toujours (sur le fond seul : voir compile)
   return r;
 }
@@ -861,14 +861,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   if (c.rond) r += "border-radius:50%" + I;
   else if (c.rayons && c.rayons.some(v => v != null)) r += `border-radius:${[0, 1, 2, 3].map(i => (c.rayons[i] == null ? c.rayon || 0 : c.rayons[i]) + "px").join(" ")}` + I;
   else if (c.rayon != null) r += `border-radius:${c.rayon}px` + I;
-  if (c.bd && c.bd.e === 0) r += "border-width:0" + I;      // une bordure mise à 0 : celle que le gabarit dessinait s'en va
-  else if (c.bd && c.bd.e) {
-    const b = c.bd, v = `${b.e}px ${b.s || "solid"} ${b.c || "currentColor"}`, k = [["h", "top"], ["d", "right"], ["b", "bottom"], ["g", "left"]];
-    r += k.every(x => b[x[0]] !== false) ? `border:${v}` + I : k.map(x => `border-${x[1]}:${b[x[0]] === false ? "0 none" : v}` + I).join("");
-    r += `--mep-bc:${b.c || "currentColor"}` + I;      // sa couleur, pour le contour qui suit une découpe (bordSuitDecoupe)
-  }
-  if (aOmbre(c.omb) && !c.omb.forme) r += `box-shadow:${c.omb.int ? "inset " : ""}${ombre(c.omb)}` + I;
-  else if (c.omb && (aOmbre(c.omb) || sansRien(c.omb, "xyfe"))) r += "box-shadow:none" + I;      // une ombre mise à zéro, ou qui suit la découpe (elle passe alors par les filtres) : celle du gabarit s'en va
+  r += declBordure(c.bd, bdDegUnJour(c)) + declOmbres(c) + declAllure(c);      // la bordure, les ombres, le second contour, le reflet (plus-allure.js)
   r += declFiltre(c);
   const bflou = c.bflou || (c.bflou == null ? flouTexture(c) : 0);      // le flou de ce qui est derrière : réglé dans Effets, sinon par une texture « Flou »
   if (bflou) r += `-webkit-backdrop-filter:blur(${bflou}px)!important;backdrop-filter:blur(${bflou}px)` + I;
@@ -888,7 +881,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    plus dx, dy, rot, sc (declSurvolGeo), duree, courbe et retard (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt|filet|refl|orne)$/;
 /* L'écriture de l'état dans la page : un sélecteur où « s » est celui de l'objet. Dans l'éditeur, l'état ne se voit que pendant
    qu'on le règle (la classe sur <html>). */
 const ETAT_CSS = {
@@ -931,18 +924,21 @@ function declSurvol(v, c) {
   if (v.lum != null && !(n.fil && n.fil.lum != null)) n.fil = Object.assign({}, n.fil, { lum: v.lum });
   for (const k in n) {
     if (k === "lt" && n.lt.t && n.lt.t !== (c.lt || {}).t) m.lt = n.lt;      // un autre effet de lettres : il ne prend rien de celui de tous les jours
-    else if (SV_GROUPES.test(k) && c[k] && typeof c[k] === "object" && typeof n[k] === "object") { m[k] = Object.assign({}, c[k], n[k]); if (k === "omb" && n.omb.forme == null) delete m.omb.forme; }      // l'ombre au survol reste une ombre de boîte, sauf choix contraire
+    else if (SV_GROUPES.test(k) && c[k] && typeof c[k] === "object" && typeof n[k] === "object") m[k] = Object.assign({}, c[k], n[k]);
     else if (k === "rayons" && Array.isArray(n[k])) m[k] = [0, 1, 2, 3].map(i => n[k][i] != null ? n[k][i] : c.rayons && c.rayons[i] != null ? c.rayons[i] : c.rayon != null ? c.rayon : null);
     else m[k] = n[k];
   }
   const passe = passageFond(c);      // une couleur au survol sur un dégradé ou une image : elle s'y fond peu à peu (passageFond)
   if (passe) { delete m.bg; r0 = passe === "deg" ? arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I : `${varFond("v")}:${v.bg}` + I; }
   lettresSurvol(m, c);              // l'ombre, le contour et l'effet des lettres vont ensemble (plus-lettres.js)
+  ombresSurvol(m, n, c);            // et les ombres de l'objet aussi (plus-allure.js)
+  if (m.bd && n.bd && n.bd.c && !n.bd.deg) delete m.bd.deg;      // une couleur de bordure au survol prend la place du dégradé
   if (n.op != null) m.opf = 1;      // une opacité de 1 au survol s'écrit aussi : l'objet peut être plus pâle d'ordinaire
   const fil = m.fil; delete m.fil;
   let r = r0 + declCommun(m);
-  if (fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb }));      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
-  if (m.bd && !m.bd.e && m.bd.e !== 0 && m.bd.c) r += `border-color:${m.bd.c}` + I + `--mep-bc:${m.bd.c}` + I;      // seulement la couleur : la bordure (du gabarit ou réglée) change de couleur
+  if (m.bd && bdDeg(c.bd) && !bdDeg(m.bd)) r += varsAnneau(m.bd);      // le tour cesse d'être en dégradé
+  if (fil || (m.omb && (m.omb.forme || (c.omb && c.omb.forme)))) r += declFiltre(Object.assign({}, c, { fil: fil || c.fil, omb: m.omb || c.omb, ombs: m.omb ? m.ombs : c.ombs }));      // les filtres du survol avec ceux de toujours et la chaîne des retouches (textures) : écrits après, ils l'emportent
+  if (m.bd && !aBordure(m.bd) && m.bd.e !== 0 && m.bd.c) r += `border-color:${m.bd.c}` + I + `--mep-bc:${m.bd.c}` + I;      // seulement la couleur : la bordure (du gabarit ou réglée) change de couleur
   if (v.fs) r += `font-size:${v.fs}px` + I;
   if (v.lh) r += `line-height:${v.lh}` + I;
   return r;
@@ -1210,8 +1206,8 @@ function donneesFen(it) {             // ce que le script de la page doit savoir
    bordure) à son contenu ; elle garde l'ombre, qui suit alors la découpe. decl : ses réglages pour un appareil, a : son allure commune. */
 function ombreDecoupee(s, type, data, c, a, decl) {
   const cp = /;clip-path:([^;]*)!important;/.exec(decl), sv = c.sv || {}, zoom = zoomImage(c), bord = c.bd && c.bd.e > 0;
-  if (!cp || cp[1] === "none" || !/^(image|film)$/.test(type) || !aOmbre(c.omb) || c.omb.int || c.bg || c.bgi || c.deg || (zoom && bord) || aOmbre(sv.omb) || (sv.lum != null && sv.lum !== 100) || plein(sv.fil)) return null;
-  const v = zoom && type === "image" && !(data.href && data.clic !== "agrandir") ? formeZoom(cp[1], c) : cp[1], fil = listeFiltres({ fil: c.fil, omb: { ...c.omb, forme: true } }).join(" ");
+  if (!cp || cp[1] === "none" || !/^(image|film)$/.test(type) || !aOmbres(c) || (c.omb || {}).int || c.bg || c.bgi || c.deg || (zoom && bord) || aOmbres(sv) || (sv.lum != null && sv.lum !== 100) || plein(sv.fil)) return null;
+  const v = zoom && type === "image" && !(data.href && data.clic !== "agrandir") ? formeZoom(cp[1], c) : cp[1], fil = listeFiltres({ fil: c.fil, omb: { ...c.omb, forme: true }, ombs: c.ombs }).join(" ");
   const trait = bord ? (a.match(/(?:^|;)border(?:-(?:top|right|bottom|left))?:[^;]*(?=;)/g) || []).map(x => x.replace(/^;/, "") + ";").join("") : "";
   return { decl: decl.replace(/(?:-webkit-)?clip-path:[^;]*;/g, "") + `box-shadow:none!important;-webkit-filter:${fil}!important;filter:${fil}` + I + (bord ? "border:0" + I : ""),
     dedans: `${s}>*{-webkit-clip-path:${v}!important;clip-path:${v}!important;${trait}${bord ? "border-radius:inherit" + I : ""}}` };
@@ -1285,19 +1281,27 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
       x.r = declGeo(x.g, it, loupe, x.q); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
     const zone = estAjout(s) && sv && L.some(x => zoneSurvol(x.g, sv));      // il quitte sa place au survol : une zone invisible y reste (zoneSurvol)
+    const tour = !seps[s] && sortes[s] !== "ligne" && s !== "body" && tourDe(c), deborde = estAjout(s) && tour;      // un calque en fait le tour : bordure en dégradé, cadre décoré (plus-allure.js)
     if (PLEIN_CADRE.test(sortes[s]) && !c.dep && (aCoins(c) || zoomImage(c))) {
-      if (zone && !zoomImage(c)) commun += `${s}>*{border-radius:inherit!important;overflow:hidden!important;isolation:isolate!important}`;      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone
+      if ((zone && !zoomImage(c)) || deborde) commun += `${s}>*{border-radius:${deborde ? coinsContenu(c) : "inherit"}!important;overflow:hidden!important;isolation:isolate!important}` + (zoomImage(c) ? `${s}>img{${cadreZoom({ c: Object.assign({}, c, { rayon: null, rayons: c.rond || !coinsDe(c) ? null : coinsContenu(c).split(" ").map(parseFloat) }) })}}` : "");      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone ou le tour
       else a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
     }
+    let faitTour = "";
     L.forEach(x => {
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
         const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
-        sur[x.ou] += bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0), { loupe, sv, filtres });
+        const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0), { loupe, sv, filtres }); sur[x.ou] += suit;
+        if (tour) {
+          const boite = sortes[s] === "boite", A = allureCalques(s, x, it, c, (estAjout(s) || estSection(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!suit, { ajout: estAjout(s), sv, z: estAjout(s) ? 2147482990 : estSection(s) ? 4 : 1,
+            coupe: c.dep === "auto" || c.dep === "hidden" ? c.dep : boite && c.dep !== "visible" ? "boite" : estSection(s) && !fens[s] ? "clip" : "", dehors: zone || allureDehors(s, c) });
+          sur[x.ou] += A.css; if (A.tourne) faitTour = A.tourne;
+        }
       }
       if (hotes[s] && !(x.g || {}).hide) x.r += declAccroche(x.g);
       if (fens[s]) x.r += declFenGeo(x.g, x.q, margeFen(it));
     });
+    if (faitTour) commun += tourneBord(s, c, faitTour);
     if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
     if ((animeObjet(it) || aLettres(c.an)) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js), lettres (anime-textes.js) ; une fenêtre surgissante a sa propre apparition
       const A = animCompile(s, it, L);
@@ -1328,7 +1332,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (sortes[s] === "forme" && (sv || declenche.has(s))) a += "pointer-events:auto;";      // une forme est un décor qui laisse passer la souris, sauf quand son survol change quelque chose
     if (cliquees[s] && (sv || declenche.has(s))) a += "pointer-events:auto" + I;      // dans une boîte qui est un lien, un objet laisse passer la souris, sauf s'il répond au survol
     const boite = sortes[s] === "bouton" ? ">a" : c.alignf && !estAjout(s) ? " " : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
-    if (boite) { const marge = estAjout(s) ? declFond(c) || (c.bd && c.bd.e) || c.sb : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
+    if (boite) { const marge = estAjout(s) ? declFond(c) || aBordure(c.bd) || c.sb : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
@@ -1393,6 +1397,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
   out.css = (out.fixes ? CSS_FIXE : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
+  if (out.css.includes("--mep-bt)")) out.css += CSS_TOUR;
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
   const cadres = Object.keys(pris).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
   if (anim.length) out.anim = anim;
