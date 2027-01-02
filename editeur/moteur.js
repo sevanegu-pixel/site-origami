@@ -1260,7 +1260,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
   const sortes = {}, donnees = {}, ajouts = {}; aj.forEach(a => { ajouts[cleAjout(a)] = a; sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
-  const filtres = {}, quands = {}, tenus = [], courbes = {}, plusO = {};
+  const filtres = {}, quands = {}, tenus = [], courbes = {}, plusO = {}, vifs = aj.filter((a, i) => MepVif.aVif(out.ajouts[i].html)).map(cleAjout);      // vifs : les textes qui se mettent à jour seuls (plus-vif.js)
   for (const s in el) {
     if (garde && !garde(s)) continue;
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
@@ -1380,7 +1380,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (it.svpar && it.svpar !== s) commun += revele(s, it, el);      // n'apparaît qu'au survol d'un autre objet
     if (estAjout(s)) continue;
     if (c.des && (c.des.html != null || c.des.pc || c.des.plus)) (out.dessins = out.dessins || {})[s] = posesDessin(c.des);      // un autre dessin à la place de celui de la page, ou des pièces redessinées (mepDessin, applique.js)
-    if (c.html != null) out.textes[s] = c.html;
+    if (c.html != null) { out.textes[s] = c.html; if (MepVif.aVif(c.html)) vifs.push(s); }
     if (c.src) attr(s, "src", c.src);
     if (c.href != null) attr(s, "href", c.href);
     if (c.alt != null) attr(s, "alt", c.alt);
@@ -1411,6 +1411,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   if (Object.keys(quands).length) out.quand = quands;
   if (Object.keys(plusO).length) out.plus = plusO;      // une bulle, « Lire la suite », un texte à la largeur de son cadre (plus-objets.js)
   if (tenus.length) out.tenus = tenus;
+  if (vifs.length) out.vifs = vifs;
   if (Object.keys(courbes).length) out.courbes = courbes;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte

@@ -20,7 +20,7 @@ function animeesDe(e) {               // ce qu'une animation en cours du gabarit
   } catch (x) {}
   return A;
 }
-const texteEnBoite = (cs, e) => /^(inline-)?flex$/.test(cs.display) && !/^column/.test(cs.flexDirection) && !e.closest("mep-a") && [].some.call(e.childNodes, n => n.nodeType === 3 && n.data.trim());      // un élément du site dont la boîte place elle-même le texte (un bouton)
+const texteEnBoite = (cs, e) => /^(inline-)?flex$/.test(cs.display) && !/^column/.test(cs.flexDirection) && !e.closest("mep-a") && [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-V") && n.textContent.trim());      // un élément du site dont la boîte place elle-même le texte (un bouton)
 function imagesDe(nom) {               // les images d'une animation (@keyframes) de la page, en texte ; la dernière écrite l'emporte
   let r = "";
   const lit = L => [].forEach.call(L || [], x => { if (x.name === nom && x.cssRules && /^@(-webkit-)?keyframes/.test(x.cssText)) r = [].map.call(x.cssRules, i => `${i.keyText}{${i.style.cssText}}`).join(""); else if (x.cssRules && !x.selectorText) lit(x.cssRules); });

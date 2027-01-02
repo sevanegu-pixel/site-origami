@@ -1224,6 +1224,71 @@ def ecrit_copies(html, copies):
     return rend(""), poses
 
 
+_MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+_JOURS = "lundi mardi mercredi jeudi vendredi samedi dimanche".split()
+
+
+def _vif(mot, d, fr):
+    """La valeur d'un mot entre accolades le jour de la mise en ligne, comme MepVif.valeur (editeur/plus-vif.js) ; None s'il n'en est pas un."""
+    import datetime, unicodedata
+    t = re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFD", mot.lower()))
+    t = re.sub(r"\s+", " ", t).strip()
+    m = re.fullmatch(r"(annee|saison) ?(?:([+-]) ?(\d{1,3}))?", t)
+    if m:
+        a = d.year + (int(m.group(2) + m.group(3)) if m.group(2) else 0)
+        return str(a) if m.group(1) == "annee" else f"{a - (d.month < 8)}-{a - (d.month < 8) + 1}"
+    court, rang = f"{d.day:02d}.{d.month:02d}.{d.year}", "1er" if d.day == 1 else str(d.day)
+    simples = {"date": f"{rang} {_MOIS[d.month - 1]} {d.year}" if fr else court, "date longue": f"{_JOURS[d.weekday()]} {rang} {_MOIS[d.month - 1]} {d.year}" if fr else court,
+               "date courte": court, "jour": _JOURS[d.weekday()] if fr else "", "mois": _MOIS[d.month - 1] if fr else str(d.month), "heure": "", "bonjour": "Bonjour" if fr else ""}
+    if t in simples:
+        return simples[t]
+    m = re.fullmatch(r"(delai|jours avant|jours depuis|ans depuis) (?:le )?(.+)", t)
+    q = m and (re.fullmatch(r"(\d{1,2})[./-](\d{1,2})[./-](\d{4})", m.group(2)) or re.fullmatch(r"(\d{4})(?:-(\d{1,2})-(\d{1,2}))?", m.group(2)))
+    if not q:
+        return None
+    x = [int(v or 1) for v in q.groups()]
+    try:
+        x = datetime.date(*(x if len(q.group(1)) == 4 else x[::-1]))
+    except ValueError:
+        return None
+    n = (x - d).days
+    if m.group(1) == "delai":
+        if not fr:
+            return f"{x.day:02d}.{x.month:02d}.{x.year}"
+        return {-2: "avant-hier", -1: "hier", 0: "aujourd'hui", 1: "demain", 2: "après-demain"}.get(n) or (f"dans {n} jours" if n > 0 else f"il y a {-n} jours")
+    return str(max(0, n if m.group(1) == "jours avant" else -n if m.group(1) == "jours depuis" else d.year - x.year - ((d.month, d.day) < (x.month, x.day))))
+
+
+def vivants(h, fr=True, jour=None):
+    """Le HTML d'un objet, ses « {année} » remplacés par leur valeur du jour : ce que lisent Google et qui n'a pas JavaScript. Le script de la page les remet à jour chez le visiteur."""
+    import datetime
+    if "{" not in h:
+        return h
+    d = jour or datetime.date.today()
+
+    def texte(t):
+        vu = []
+
+        def mot(m):
+            v = _vif(m.group(1).replace("&nbsp;", " "), d, fr)
+            if v is None:
+                return m.group(0)
+            vu.append(1)
+            return E(v[:1].upper() + v[1:] if m.group(1).strip()[:1].isupper() else v)
+        r = re.sub(r"\{([^{}<>\n]{2,60})\}", mot, t)
+        return f'<mep-v data-v="{t.replace(chr(34), "&quot;")}">{r}</mep-v>' if vu else t
+
+    r, i, sourd = [], 0, ""
+    for m in _BALISE.finditer(h):
+        r += [h[i:m.start()] if sourd else texte(h[i:m.start()]), m.group(0)]
+        i, nom = m.end(), (m.group(2) or "").lower()
+        if sourd and m.group(1) and nom == sourd:
+            sourd = ""
+        elif not sourd and not m.group(1) and nom in ("script", "style", "textarea", "option", "title"):
+            sourd = nom
+    return "".join(r) + (h[i:] if sourd else texte(h[i:]))
+
+
 def ecrit_sections(html, data):
     """Sur une page vierge, écrit les sections ajoutées et leurs objets dans le fichier, dans l'ordre où mepOrdonne (applique.js) les rangerait.
     Leur place est en CSS (voir declAccroche dans moteur.js) : rien n'attend le script. Rend la page, ou None si elle ne s'y prête pas."""
@@ -1250,10 +1315,11 @@ def ecrit_sections(html, data):
     suite = ([x for x in secs if x.get("place") == "haut"] + milieu
              + [x for x in secs if not x.get("place") and x not in milieu] + [x for x in secs if x.get("place") == "bas"])
     poses = [a for a in data["ajouts"] if not a.get("libre")]
+    vifs, fr = set(data.get("vifs") or []), not re.search(r'<html\b[^>]*\blang="(?!fr)[a-z]', html[:2000])
 
     def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
         dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
-        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{a.get("html", "")}{dedans}</mep-a>'
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{vivants(a.get("html", ""), fr) if f'mep-a[data-id="{a["id"]}"]' in vifs else a.get("html", "")}{dedans}</mep-a>'
 
     corps = ""
     for x in suite:
@@ -1391,6 +1457,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("quand", {}).update(o["quand"])      # ce qui ne se montre qu'à certains moments : c'est le script qui regarde l'heure (mepPlus, dans plus-vivant.js)
         if o.get("plus"):
             data.setdefault("plus", {}).update(o["plus"])      # une bulle, « Lire la suite », un texte à la largeur de son cadre (mepObjets, dans plus-objets.js)
+        if o.get("vifs"):
+            data.setdefault("vifs", []).extend(o["vifs"])      # les textes qui se mettent à jour seuls : « {année} », « {délai 12.05.2027} » (MepVif, dans plus-vif.js)
         if o.get("courbes"):
             data.setdefault("courbes", {}).update(o["courbes"])      # les textes sur une courbe, les lettres posées une à une (plus-courbe.js)
         if o.get("tenus"):
@@ -1463,6 +1531,8 @@ def pose(html, version, page, pages=None, commune=""):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     if data.get("plus"):
         js = open(os.path.join(HERE, "editeur", "plus-objets.js"), encoding="utf-8").read() + js      # applique.js l'appelle
+    if data.get("vifs"):
+        js = open(os.path.join(HERE, "editeur", "plus-vif.js"), encoding="utf-8").read() + js      # l'année, la date, les jours restants ; applique.js l'appelle
     if data.get("courbes"):
         js = open(os.path.join(HERE, "editeur", "plus-courbe.js"), encoding="utf-8").read() + js      # les lettres posées une à une ; applique.js l'appelle
     if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre

@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-LX|MEP-LC|MEP-LV|MEP-LM|MEP-LL|MEP-LB|MEP-N|MEP-K|MEP-P|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-LX|MEP-LC|MEP-LV|MEP-LM|MEP-LL|MEP-LB|MEP-N|MEP-K|MEP-P|MEP-V|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -253,7 +253,7 @@ function migreClesMenu() {            // les autres pages de la version : mêmes
   if (renommeCles(P, c)) { Fil.redit(); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
-const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX" || n.nodeName === "MEP-LX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
+const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || /^MEP-(TX|LX|V)$/.test(n.nodeName)) && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
 function mediaDeFond(e) {             // une image ou une vidéo posée en fond de sa section : dans une boîte « fond » du gabarit, fixée à l'écran, ou étalée derrière tout le contenu
@@ -878,7 +878,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   }
   else if (!texteDirect(el)) return;
   cacheSurvol();
-  finTexte(); MepTextes.rends(doc); MepLettres.rends(doc, el); MepSouris.rends(doc, el);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
+  finTexte(); MepTextes.rends(doc); MepLettres.rends(doc, el); MepVif.rends(doc, el); MepSouris.rends(doc, el);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", el.hasAttribute("data-brut") ? "plaintext-only" : "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
@@ -888,7 +888,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
 }
 const cible = e => {
   let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
-  if (t.closest("mep-lx")) t = t.closest("mep-lx").parentElement;      // une lettre posée à part (plus-courbe.js) : c'est son texte qu'on vise
+  for (let z; (z = t.closest("mep-lx,mep-v"));) t = z.parentElement;      // une lettre posée à part (plus-courbe.js), un texte qui se met à jour seul (plus-vif.js) : c'est l'objet qu'on vise
   if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
   return viseSep(e, videoSous(e, t.closest("mep-a") || t.ownerSVGElement || t));      // les séparateurs : voir separateurs.js
 };
@@ -1268,7 +1268,7 @@ const enHex = v => { const m = /^rgba?\(\s*(\d+)[, ]+(\d+)[, ]+(\d+)(?:\s*[,/]\s
 function enAjout(e) {                 // l'équivalent « ajouté » d'un objet du site, pour le copier ou le dupliquer
   const cs = win.getComputedStyle(e), w = Math.round(e.offsetWidth || e.getBoundingClientRect().width), h = Math.round(e.offsetHeight || e.getBoundingClientRect().height);
   if (e.tagName === "IMG") return { type: "image", data: { src: adresseSite(e.getAttribute("src")) || "", alt: e.getAttribute("alt") || "" }, g: { w, h }, c: { fit: cs.objectFit === "fill" ? "" : cs.objectFit, rayon: parseFloat(cs.borderTopLeftRadius) || undefined } };
-  if (MEDIA.test(e.tagName) || !texteDirect(e)) return null; MepLettres.rends(doc, e);
+  if (MEDIA.test(e.tagName) || !texteDirect(e)) return null; MepLettres.rends(doc, e); MepVif.rends(doc, e);
   const lien = e.tagName === "A" || e.tagName === "BUTTON", fond = enHex(cs.backgroundColor);
   const c = { color: enHex(cs.color), font: cs.fontFamily, gras: cs.fontWeight, align: /center|right|justify/.test(cs.textAlign) ? cs.textAlign : undefined, ital: cs.fontStyle === "italic" ? "italic" : undefined,
     maj: cs.textTransform !== "none" ? cs.textTransform : undefined, ls: parseFloat(cs.letterSpacing) || undefined, bg: /^#\w{6}$/.test(fond) || (/^#\w{8}$/.test(fond) && !/00$/.test(fond)) ? fond : undefined, rayon: parseFloat(cs.borderTopLeftRadius) || undefined };
