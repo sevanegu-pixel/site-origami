@@ -3034,6 +3034,8 @@ if (Teintes.la()) {
     { const r = doc.querySelectorAll(B)[1].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; for (const t of ["mousedown", "mouseup", "click"]) { const e = doc.elementFromPoint(x, y); e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, detail: 1 })); } await dort501(200); verifie(/^Onglet « /.test(Parties.nom(sel)) && doc.querySelectorAll(B)[1].classList.contains("on"), "pendant qu'on dessine, un clic sur un autre onglet le prend (" + Parties.nom(sel) + ")"); }
     { // le clavier remonte, l'annulation rend l'onglet à ses voisins
       const n = pile.length; part501(M, "un", 0); ecrire("g.rot", -6); pose501(); recule(pile, avenir); verifie(pile.length === n && !/-6/.test(JSON.stringify(ajoutDe(M).data.items[0].parts || 0)), "« Annuler » retire le réglage d'une partie"); }
+    { // au clic droit, la partie sous la souris
+      choisit(trouve(M)); Parties.droit(doc.querySelectorAll(B)[1]); menuObjet(200, 200, []); const b = [...document.querySelectorAll("#menu button")].find(x => /Onglet « Deuxième »/.test(x.textContent)); if (b) b.click(); await dort501(150); verifie(!!b && Parties.nom(sel) === "Onglet « Deuxième »", "au clic droit, « Dessiner » prend l'onglet sous la souris (" + (b ? Parties.nom(sel) : "absent du menu") + ")"); }
     annule501(n501);
     const faits = [];
     for (const [type, T] of [["onglets"], ["accordeon"], ["blocs"], ["galerie"], ["tableau"], ["rebours"], ["son"], ["plan"], ["defilant"], ["reseaux"], ["partage"]]) {

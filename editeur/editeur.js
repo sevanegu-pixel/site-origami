@@ -1131,7 +1131,7 @@ function brancheCadre() {
     e.preventDefault();
     const t = cible(e), f = frame.getBoundingClientRect();
     if (t !== doc.body && t !== doc.documentElement && (Pareils.la() || !sels.map(trouve).some(c => c && c.contains(t)))) choisit(t);
-    menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
+    Parties.droit(e.target); menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true); suitCases(doc);
@@ -1538,6 +1538,7 @@ function ordre(sens) {                // monter ou descendre l'objet parmi ses v
 
 /* ---------- menu du clic droit ---------- */
 function ouvreMenu(x, y, lignes) {    // lignes : { l, k, f, off } · "-" (trait) · { t } (titre)
+  lignes = lignes.filter((m, i, l) => m !== "-" || (i > 0 && i < l.length - 1 && l[i - 1] !== "-"));      // jamais deux traits de suite, ni un trait au bord
   menu.innerHTML = lignes.map((m, i) => m === "-" ? "<hr>" : m.t ? `<h4>${esc(m.t)}</h4>` : `<button data-i="${i}"${m.off ? " disabled" : ""}><span>${esc(m.l)}</span><kbd>${m.k || ""}</kbd></button>`).join("");
   menu.hidden = false;
   menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px"; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
@@ -1563,6 +1564,7 @@ function menuObjet(x, y, dessous) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
       if (recadrable(sel)) L.push({ l: "Recadrer", k: "double-clic", f: () => recadre(sel) });
       L.push(...Dessins.menu());        // un dessin du site (dessins.js)
+      L.push(...Parties.menu());        // la partie du module sous la souris (mod-parties.js)
       L.push(...atelierOuvre.menu());
       if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
       else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });

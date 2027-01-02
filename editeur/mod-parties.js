@@ -228,6 +228,11 @@ const Parties = (() => {
     }
     return ici.find(o => !o.p.par && !o.p.etat) || ici[0];
   }
+  let sousDroit = null;
+  function menu() {                   // au clic droit sur un module : dessiner la partie qui est sous la souris, toutes ou celle-là seule
+    const x = sousDroit, M = la() ? moduleDe(sel) : sel, a = ajoutDe(M); sousDroit = null; if (!x || !x.isConnected || !a || !listeDe(a).length) return [];
+    const l = sous(x.nodeType === 1 ? x : x.parentElement, M).filter(o => o.s !== sel).slice(0, 5); return l.length ? ["-", { t: "Dessiner" }, ...l.map(o => ({ l: nomPartie(o.p.par ? { p: o.p, a, i: o.i } : { p: o.p }, true), f: () => entre(o.s, o.e) })), "-"] : [];
+  }
   let dernierClic = null;
   function presse(ev) {               // la souris s'enfonce pendant qu'on règle une partie : une autre partie du même module se choisit d'un clic. Rend vrai si le geste est pris
     if (!la() || ev.shiftKey || ev.metaKey || ev.ctrlKey) return false; const M = moduleDe(sel), m = trouve(M), x = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement; if (!m || !x || !m.contains(x)) return false;
@@ -279,5 +284,5 @@ const Parties = (() => {
     const c = panneau.querySelector("[data-partie-i]"); if (!c) return;
     c.addEventListener("change", () => { const i = +c.value, q = la() ? lis(sel) : null, M = q ? q.M : sel; if (!M) return; if (q && q.p.par) { entre(cle(M, q.p, i)); return; } ouverts[M + "|items"] = i; if (/^(onglets|accordeon)$/.test(ajoutDe(M).type)) Zones.ouvre(M, i); peint(); });
   }
-  return { MODULES, RUBS, est, la, lis, cle, moduleDe, listeDe, entre, sort, tenu, tient, tenus, pose, menage, etend, chaque, presse, sous, volet, entete, place, nom, refuse, branche, visibles, FAITS };
+  return { MODULES, RUBS, est, la, lis, cle, moduleDe, listeDe, entre, sort, tenu, tient, tenus, pose, menage, etend, chaque, presse, sous, menu, droit: x => { sousDroit = x; }, volet, entete, place, nom, refuse, branche, visibles, FAITS };
 })();
