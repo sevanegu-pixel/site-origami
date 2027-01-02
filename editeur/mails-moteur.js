@@ -208,7 +208,7 @@ const MailsMoteur = (() => {
   const ALLURE = {
     fond: "#efecf6", carte: "#ffffff", txt: "#1d1a27", titre: "", doux: "", accent: "#6b4fe0", lien: "",      // les couleurs : autour du mail, le mail, le texte, les titres (vide : comme le texte), le texte discret, les boutons, les liens (vide : l'accent)
     pol: "Arial,sans-serif", polt: "", fs: 16, lh: 1.55, par: 14, kt: 1, gt: 700, lst: 0, majt: 0,            // l'écriture : police du texte, des titres (vide : la même), corps, interligne, espace entre paragraphes ; taille, graisse, approche et capitales des titres
-    larg: 600, mx: 34, mxm: 20, haut: 28, bas: 28, hautc: 16, basc: 22, ra: 0, bo: 0, bc: "", om: 0, omc: "",      // la carte : largeur, marges de côté (ordinateur, téléphone), espace autour, espace en haut et en bas dedans, arrondi, contour, ombre franche
+    larg: 600, mx: 34, mxm: 20, haut: 28, bas: 28, hautc: 16, basc: 22, ra: 0, bo: 0, bc: "", bs: "", om: 0, omc: "",      // la carte : largeur, marges de côté (ordinateur, téléphone), espace autour, espace en haut et en bas dedans, arrondi, contour (son trait : "", dashed, dotted, double), ombre franche
     bra: 4, bst: "plein", bpx: 26, bpy: 14, bfs: 0, bmaj: 0, bbg: "", bc_: "", bbo: 2, sombre: "", langue: "",      // les boutons ; « sombre » : "" (la messagerie décide), "garde" (jamais retouché) ou "adapte" (sf, sc, st, sa : les couleurs du soir)
   };
   function allureDe(a, o) {
@@ -425,10 +425,10 @@ const MailsMoteur = (() => {
         return { h, t: L.map(x => { const t = `${ditV(x.k)} : ${ditV(x.v)}\n`; return seul(x.v) ? `{{#si ${seul(x.v)}}}${t}{{/si}}` : t; }).join("").trim() };
       } },
     numero: { nom: "Chiffre en grand", fam: "Spectacle", p: [12, 12], neuf: () => ({ k: "Numéro de réservation", v: "{{numero}}" }),
-      rend(b, c) {                    // s : "" (un cadre pointillé, en machine à écrire), "plein" (sur la couleur) ou "nu" (le chiffre seul, comme un score)
+      rend(b, c) {                    // s : "" (un cadre pointillé, en machine à écrire), "plein" (sur la couleur) ou "nu" (le chiffre seul, comme un score) ; dd : la légende dessous
         const s = b.s || "", ac = coul(b.ac, c.o) || (s === "plein" ? c.a.accent : lisible(c.a.accent, c.fond)), fonds = s === "plein" ? ac : c.fond, encre = s === "plein" ? lisible(c.a.bc_ || "#ffffff", ac, 4) : coul(b.c, c.o) || (s === "nu" ? ac : c.txt), al = b.al || (c.al === "left" && s === "nu" ? "left" : "center");
         const k = `<div${edite(c, "k")} style="${ecriture(c, { fs: s ? 13 : 12, lh: 1.5, maj: s === "nu" ? 0 : 1, ls: s === "nu" ? 0 : 1, c: s === "plein" ? encre : c.doux })}">${E(b.k || "")}</div>`, v = `<div${classe(s !== "plein" && "dt")}${edite(c, "v")} style="${ecriture(c, { f: b.f || (s ? c.a.polt : "Courier New,monospace"), fs: nb(b.fs, s ? 44 : 30), lh: s ? 1.1 : 1.3, g: s ? c.a.gt : 700, ls: nb(b.ls, s ? 0 : 3), c: encre })}">${E(b.v || "")}</div>`;
-        return { h: `<table ${TAB} width="100%"${s === "plein" ? ` bgcolor="${ac}"` : ""} style="border-collapse:separate;${s === "plein" ? `background-color:${ac};` : s ? "" : `border:2px dashed ${ac};`}border-radius:${nb(b.ra, s ? 0 : 10)}px"><tr><td align="${al}" style="text-align:${al};padding:${s === "nu" ? "0" : "16px 18px"}">${s === "nu" ? v + k : k + v}</td></tr></table>`, t: `${ditV(b.k || "")} : ${ditV(b.v || "")}` };
+        return { h: `<table ${TAB} width="100%"${s === "plein" ? ` bgcolor="${ac}"` : ""} style="border-collapse:separate;${s === "plein" ? `background-color:${ac};` : s ? "" : `border:2px dashed ${ac};`}border-radius:${nb(b.ra, s ? 0 : 10)}px"><tr><td align="${al}" style="text-align:${al};padding:${s === "nu" ? "0" : "16px 18px"}">${s === "nu" || b.dd ? v + k : k + v}</td></tr></table>`, t: `${ditV(b.k || "")} : ${ditV(b.v || "")}` };
       } },
     reponses: { nom: "Réponses du formulaire", fam: "Spectacle", p: [10, 10], neuf: () => ({ s: "dessus" }),
       rend(b, c) {
@@ -510,7 +510,7 @@ const MailsMoteur = (() => {
     const a = allureDe(m.a, o), R = registre(), larg = borne(nb(a.larg, 600), 320, 900), bo = nb(a.bo, 0), om = nb(a.om, 0);
     const carte = { a, o, R, larg: larg - 2 * bo - om, mx: nb(a.mx, 34), mxm: nb(a.mxm, 20), fond: a.dessous, txt: a.txt, titre: a.titre, doux: a.doux, lien: a.lien, al: a.al || "left" };
     const morceaux = []; (m.b || []).forEach(b => { const d = morceaux[morceaux.length - 1]; if (b.pleine) morceaux.push({ pleine: b }); else if (d && d.l) d.l.push(b); else morceaux.push({ l: [b] }); });
-    const fr = !o.edition && /^fr/i.test(a.langue || o.langue || "fr"), textes = [], cadreCarte = h => fantome(larg, `<table ${TAB} width="100%"${a.carte ? ` bgcolor="${a.carte}"` : ""}${classe("dc")} style="border-collapse:separate;width:100%;max-width:${larg}px;margin:0 auto;${a.carte ? `background-color:${a.carte};` : ""}${bo ? `border:${bo}px solid ${a.bc};` : ""}${nb(a.ra, 0) ? `border-radius:${a.ra}px;overflow:hidden;` : ""}">${h}</table>`);
+    const fr = !o.edition && /^fr/i.test(a.langue || o.langue || "fr"), textes = [], cadreCarte = h => fantome(larg, `<table ${TAB} width="100%"${a.carte ? ` bgcolor="${a.carte}"` : ""}${classe("dc")} style="border-collapse:separate;width:100%;max-width:${larg}px;margin:0 auto;${a.carte ? `background-color:${a.carte};` : ""}${bo ? `border:${bo}px ${/^(dashed|dotted|double)$/.test(a.bs) ? a.bs : "solid"} ${a.bc};` : ""}${nb(a.ra, 0) ? `border-radius:${a.ra}px;overflow:hidden;` : ""}">${h}</table>`);
     const vide = h => h ? `<tr><td style="height:${h}px;${NUL}" height="${h}">&nbsp;</td></tr>` : "";
     const H = morceaux.map((x, i) => {
       if (x.pleine) {                 // une bande sur toute la largeur de la fenêtre

@@ -51,6 +51,18 @@ const MailsModeles = (() => {
     ["foret", "Forêt", "Vert et crème", { fond: "#dfe7dc", carte: "#fbfcf7", txt: "#1f2b22", accent: "#2f6b45", pol: '"Work Sans",Arial,sans-serif', polt: '"Fraunces",Georgia,serif', gt: 600, kt: 1.06, ra: 8, bra: 6 }],
     ["mer", "Grand large", "Bleu profond, accents orange", { fond: "#0f2a43", carte: "#ffffff", txt: "#12263a", titre: "#0f2a43", accent: "#d9541e", pol: '"Work Sans",Arial,sans-serif', polt: '"Oswald",Arial,sans-serif', gt: 600, majt: 1, lst: 0.5, bra: 3, haut: 32, bas: 32 }],
   ].map(([id, nom, dit, a]) => ({ id, nom, dit, a }));
+  /* Les allures de l'appli Boîte mail, telles que son programme les écrit : un modèle repris de là-bas (mails-reprise.js) garde la sienne, qui se montre alors parmi les autres. */
+  const REPRISES = (() => {
+    const A = "Arial,sans-serif", G = "Georgia,serif", V = "Verdana,sans-serif", T = "'Trebuchet MS',sans-serif", C = "'Courier New',monospace", N = "'Arial Black',Arial,sans-serif";
+    return [      // fond, carte, texte, accent, police, police des titres, coins, marge autour, contour (épaisseur, couleur, trait)
+      ["epure", "Épure", "#ffffff", "", "#222222", "#7d3c5e", A, "", 0, 0], ["affiche", "Affiche", "#1d1d1b", "#fffaf0", "#1d1d1b", "#c0392b", G, N, 0, 24], ["carnet", "Carnet", "#efe7da", "#fffdf8", "#3b3024", "#8a5a2b", G, C, 6, 24, 1, "#cbb89a", "dashed"],
+      ["programme", "Programme", "#f4f1ec", "#ffffff", "#2a2a2a", "#7d3c5e", G, "", 0, 28, 1, "#d9d2c5"], ["minimal", "Minimal", "#ffffff", "", "#111111", "#111111", "Helvetica,Arial,sans-serif", "", 0, 0], ["pastel", "Pastel", "#f6f0fa", "#ffffff", "#3a3346", "#9b7bc8", V, "", 14, 24],
+      ["contraste", "Contraste", "#000000", "#ffffff", "#000000", "#e4002b", A, N, 0, 20, 3, "#000000"], ["kraft", "Kraft", "#c8a97e", "#f3e6d0", "#3d2b1f", "#7a3e1d", G, T, 4, 24], ["neon", "Néon", "#0d0b1a", "#17142b", "#e9e6ff", "#ff3fb4", V, T, 10, 24],
+      ["classique", "Classique", "#f7f5f2", "#ffffff", "#2b2b2b", "#7d3c5e", G, "", 2, 32, 1, "#e6e0d8"], ["lettre", "Lettre", "#e9e3d6", "#fffdf6", "#2b2620", "#5a3e2b", G, "", 2, 36, 1, "#ddd3c0"], ["papier", "Papier", "#e4dac4", "#fbf5e6", "#3a3226", "#7b4b2a", G, C, 4, 28, 1, "#d6c6a3"],
+      ["carton", "Carton", "#8c7c66", "#d6c7ab", "#2a2219", "#3d2b1f", T, "Impact,'Arial Narrow',sans-serif", 0, 24, 2, "#6f604c"],
+    ].map(([id, nom, fond, carte, txt, accent, pol, polt, ra, marge, bo, bc, bs]) => ({ id: "bm-" + id, nom, dit: "Celle de Boîte mail", a: Object.assign({ fond, carte, txt, accent, pol, fs: 15, ra, bra: 6, bpx: 24, bpy: 13, cotem: marge ? 8 : 0 }, autour(marge), polt && { polt }, bo && { bo, bc }, bs && { bs }) }));
+  })();
+  function autour(m) { const d = Math.max(18, m); return { haut: m, bas: m, mx: d, hautc: d - 8, basc: d - 6 }; }      // sa marge, dehors et dedans
   const vive = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return Math.max(...c) - Math.min(...c); };
   function allureSite(clair) {        // d'après le thème du site ; les couleurs y restent liées
     const t = themeCourant(), C = couleursTheme(), S = stylesTheme(), lie = c => ecritLiee(c.id, c.v.slice(0, 7)), hex = c => c.v.slice(0, 7).toLowerCase();
@@ -60,7 +72,7 @@ const MailsModeles = (() => {
     const b = t.bouton || {}; if (b.ra != null) r.bra = Math.min(40, +b.ra || 0);
     return Object.assign(r, clair ? { fond: M.melange("#ffffff", hex(accent), 0.09), carte: "#ffffff", txt: "#1d1a27" } : { fond: lie(fond), carte: "", txt: lie(txt), kt: 1.08 });
   }
-  const allure = pr => pr === "site" || !pr ? allureSite() : pr === "site-clair" ? allureSite(true) : (ALLURES.find(x => x.id === pr) || {}).a || {};
+  const allure = pr => pr === "site" || !pr ? allureSite() : pr === "site-clair" ? allureSite(true) : (ALLURES.concat(REPRISES).find(x => x.id === pr) || {}).a || {};
   const entier = m => Object.assign({}, m, { a: Object.assign({}, allure((m.a || {}).pr), m.a) });      // le modèle avec toute son allure, prêt pour MailsMoteur.compile
 
   /* ---------- les modèles de départ ---------- */
@@ -364,19 +376,29 @@ const MailsModeles = (() => {
   async function importe(texte_, dossier) {      // rend les modèles arrivés dans « Mes modèles »
     let j; try { j = JSON.parse(texte_); } catch (e) { throw new Error("ce fichier n'est pas un fichier de mails"); }
     const l = (Array.isArray(j) ? j : j && j.modeles || [j]).map(propre).filter(Boolean); if (!l.length) throw new Error("ce fichier ne contient aucun modèle de mail");
-    const lot = [], noms = [];
-    for (const c in j.medias || {}) { const m = /^(photos|fichiers)\/([^/\\]+)$/.exec(c), u = j.medias[c]; if (!m || !/^data:/.test(u || "") || (site[m[1]] || []).includes(m[2])) continue; const b = await (await fetch(u)).blob(); if (DISQUE) { await DISQUE.ecrit(c, b); (site[m[1]] = site[m[1]] || []).push(m[2]); } else { lot.push({ fichier: new File([b], m[2], { type: b.type }) }); noms.push("../" + c); } }
-    if (lot.length && xpMedias.peut()) { const r = await xpMedias.importe(lot, { suite: true }); noms.forEach((n, i) => { if (r.par[i]) l.forEach(m => M.chaque(m.b, b => M.imagesDe(b).forEach(im => { if (im.src === n) im.src = "../" + r.par[i]; }))); }); }
+    await poseMedias(j.medias, l);
     l.forEach(m => { m.id = nouvelId(); M.renumerote(m.b); delete m.fait; if (dossier != null) m.dossier = dossier; });
     return (await ecrit((L, d) => { L.unshift(...l); l.forEach(m => { if (m.dossier && !d.includes(m.dossier)) d.push(m.dossier); }); })) ? l : [];
+  }
+  async function poseMedias(medias, l) {         // les images d'un fichier, mises dans le site ; l : ce qui s'en sert ({ b }), dont les adresses suivent
+    const lot = [], noms = [];
+    for (const c in medias || {}) { const m = /^(photos|fichiers)\/([^/\\]+)$/.exec(c), u = medias[c]; if (!m || !/^data:/.test(u || "") || (site[m[1]] || []).includes(m[2])) continue; const b = await (await fetch(u)).blob(); if (DISQUE) { await DISQUE.ecrit(c, b); (site[m[1]] = site[m[1]] || []).push(m[2]); } else { lot.push({ fichier: new File([b], m[2], { type: b.type }) }); noms.push("../" + c); } }
+    if (!lot.length) return; const r = peutImages() ? await xpMedias.importe(lot, { suite: true }) : { par: [] };      // une image qui n'a pas pu venir laisse sa place vide : elle se choisit dans le créateur
+    noms.forEach((n, i) => l.forEach(m => M.chaque(m.b, b => M.imagesDe(b).forEach(im => { if (im.src === n) im.src = r.par[i] ? "../" + r.par[i] : ""; }))));
+  }
+  const peutImages = () => !!DISQUE || xpMedias.peut();
+  async function reprend(x, dossier) {           // ce qui vient de Boîte mail (mails-reprise.js) : des modèles, des morceaux, des phrases, leurs images ; rend ce qui est arrivé
+    const l = x.modeles.map(propre).filter(Boolean), b = x.blocs.map(y => ({ id: nouvelId(), nom: nomPropre(y.nom, "Mon morceau"), b: M.renumerote(y.b.map(z => M.copieDe(z))), bm: y.bm })), sert = new Set(l.concat(b).flatMap(y => photosDe(y))), medias = {}; Object.keys(x.medias || {}).forEach(c => { if (sert.has(c)) medias[c] = x.medias[c]; });
+    await poseMedias(medias, l.concat(b)); l.forEach(m => { m.id = nouvelId(); M.renumerote(m.b); m.dossier = dossier; });
+    return (await ecrit((L, d, B_, P_) => { L.unshift(...l); if (l.length && !d.includes(dossier)) d.push(dossier); B_.unshift(...b); x.phrases.forEach(p => { const i = P_.findIndex(y => y.id === p.id); if (p.rac && P_.some(y => y.rac === p.rac && y.id !== p.id)) { let n = 2; while (P_.some(y => y.rac === p.rac + n)) n++; p = Object.assign({}, p, { rac: p.rac + n }); } if (i < 0) P_.push(p); else P_[i] = p; }); })) ? { modeles: l, blocs: b, phrases: x.phrases } : null;
   }
 
   /* ---------- retrouver un modèle, où qu'il soit ---------- */
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
   const FAMILLES = [["resa", "Réservations", d => d.pour === "resa"], ["form", "Formulaires", d => d.pour === "form"], ["annonce", "Annoncer", ["annonce", "infolettre", "dates", "invitation", "reservez", "video"]], ["diffusion", "Diffuser un spectacle", ["presentation", "relance", "presse"]], ["equipe", "Écrire aux gens", ["mot", "atelier", "benevoles", "merci", "voeux", "vide"]]].map(([id, nom, l]) => ({ id, nom, a: Array.isArray(l) ? d => l.includes(d.id) : l }));
-  return { phrases: () => phrases_, gardePhrase, retirePhrase, BASE, VARIABLES, POURS, ALLURES, DEPARTS, FAMILLES, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
-    duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
+  return { phrases: () => phrases_, gardePhrase, retirePhrase, BASE, VARIABLES, POURS, ALLURES, REPRISES, autour, DEPARTS, FAMILLES, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+    duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, reprend, peutImages, photosDe };
 })();
 
 /* ---------- ce qu'appellent les réservations et les formulaires ---------- */
