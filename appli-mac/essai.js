@@ -2945,6 +2945,22 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P312, "textes vivants : tout annulé, la page est comme avant");
 }
 
+// 313. Un fond fait de plusieurs images qui se suivent (plus-diapo.js, plus-diapo-vit.js) : il se règle dans le volet, tourne en « Naviguer », s'arrête dans l'éditeur
+{
+  choisit(null); range(); const P313 = JSON.stringify(P), n313 = pile.length, dort313 = ms => new Promise(f => setTimeout(f, ms)), defile313 = win.scrollY, choisir313 = choisirPhoto, clic313 = q => { const b = panneau.querySelector(q); verifie(!!b, "le bouton " + q); b.click(); };
+  const teinte313 = c => { const k = document.createElement("canvas"); k.width = k.height = 8; const x = k.getContext("2d"); x.fillStyle = c; x.fillRect(0, 0, 8, 8); return k.toDataURL(); }, L313 = ["#c8102e", "#14387f", "#f5b82e"].map(teinte313);
+  try {
+    choisirPhoto = (suite, plusieurs) => plusieurs ? suite(L313, [null, null, null]) : suite(L313[0], null);
+    NOUVEAUX.section(); await dort313(60); const s313 = sel; rubVoulue = "fond"; peint(); clic313("[data-act=diaPlus]"); await dort313(60); const b313 = () => [...trouve(s313).querySelectorAll("mep-b>i.dia>b")], op313 = () => b313().map(x => win.getComputedStyle(x).opacity).join("");
+    verifie(b313().length === 3 && op313() === "100" && P.el[s313].c.dia.l.length === 2, "trois images, la première se voit (" + op313() + ")"); clic313('[data-act=diaVue][data-v="1"]'); await dort313(30); verifie(op313() === "110", "choisie dans le volet, la deuxième se voit (" + op313() + ")"); clic313('[data-act=diaVue][data-v="1"]');
+    Object.assign(P.el[s313].c.dia, { d: 1, f: 0.3, t: "biais", m: "tour" }); rendu(); valide(); peint(); choisit(null); trouve(s313).scrollIntoView({ behavior: "instant", block: "center" });
+    const calme313 = win.matchMedia("(prefers-reduced-motion:reduce)").matches, dessus313 = () => { let m = -1, z = -1; b313().forEach((x, i) => { const c = win.getComputedStyle(x), q = +c.zIndex || 0; if (+c.opacity > 0.9 && q > z) { m = i; z = q; } }); return m; };
+    passeMode("nav"); if (!calme313) { await attends(() => dessus313() === 1, "la deuxième image arrive", 20000); verifie(/polygon/.test(win.getComputedStyle(b313()[1]).clipPath), "en biais"); await attends(() => dessus313() === 2, "puis la troisième", 20000); await attends(() => dessus313() === 0, "et la première revient", 20000); } verifie(true, "en « Naviguer », les images se suivent");
+    passeMode("edit"); await dort313(40); verifie(op313() === "100", "de retour dans l'éditeur, la première (" + op313() + ")");
+  } finally { choisirPhoto = choisir313; if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n313) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile313, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P313 && !doc.querySelector("mep-b>i.dia"), "diaporama de fond : tout annulé, la page est comme avant");
+}
+
 // 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
 // moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
 {

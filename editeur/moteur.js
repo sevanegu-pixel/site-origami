@@ -680,7 +680,7 @@ function cssFondDia(s, c, ouverte) {      // le même calque : les images qui se
     + cssDia(s, c, fixe) + (v ? `${s}>mep-b>i:nth-child(2){background:${c.voile}!important}` : "") + tex.map((x, i) => `${s}>mep-b>i:nth-child(${i + 2 + v}){background:${x.i} ${x.p}/${x.s} ${x.r}!important;mix-blend-mode:${x.m}}`).join("") };
 }
 const CSS_FIXE = "mep-b{display:block!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;z-index:-9999;pointer-events:none!important;clip-path:inset(0)}"
-  + "mep-b>i{display:block;position:absolute;inset:0}mep-b>i.f{position:fixed;inset:0 auto auto 0;width:100%;height:calc(100vh/var(--mep-z,1))}mep-b.suit>i.f{position:absolute;transform-origin:0 0}mep-b>i.dia{overflow:hidden}mep-b>i.dia>b{display:block;position:absolute;inset:0;opacity:0}mep-b>i.dia>b:first-child{opacity:1}";
+  + "mep-b>i{display:block;position:absolute;inset:0}mep-b>i.f{position:fixed;inset:0 auto auto 0;width:100%;height:calc(100vh/var(--mep-z,1))}mep-b.suit>i.f{position:absolute;transform-origin:0 0}mep-b>i.dia{overflow:hidden;isolation:isolate}mep-b>i.dia>b{display:block;position:absolute;inset:0;opacity:0}mep-b>i.dia>b:first-child{opacity:1}";
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };

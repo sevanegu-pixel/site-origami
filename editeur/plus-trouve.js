@@ -15,7 +15,7 @@ const Trouve = (() => {
   const MOTS = {
     place: "deplacer centrer redimensionner", coins: "arrondis ronds", revele: "cache secret", bords: "tordu dechire vague polygone etoile", affichage: "cacher sticky colle telephone partout page pages", avance: "css code html", infobulle: "infobulle tooltip aide etiquette popover", fondus: "estomper estompe degrade adoucir fondre vignette feather", "coins-faits": "biseau ticket billet escalier plaque dentelle", "coins-milieu": "ticket billet",  fond: "voile video", anim: "fondu glisse rebond arrivee parallaxe entree",
     courbe: "texte circulaire", folles: "desordre hasard bancal", lettre1: "deplacer tourner une lettre", "esp-3d": "perspective", "esp-taille": "largeur hauteur minimum maximum min max carre paysage portrait", "esp-quand": "a partir du jusqu'au premiere visite appareil souris doigt tactile",
-    lettrine: "grande premiere lettre", puces: "puce tiret numero", lettres: "contour creux",
+    lettrine: "grande premiere lettre", "dia-passage": "diaporama slideshow carrousel transition images qui defilent se suivent", puces: "puce tiret numero", lettres: "contour creux",
   };
   const TITRES = [["z index", "niveau"], ["arriere plan", "fond"], ["premier plan", "plan"], ["line height", "interligne"], ["letter spacing", "entre les lettres"], ["word spacing", "entre les mots"], ["tout rond", "rond"], ["en tete", "entete"], ["noir blanc", "noir et blanc"], ["drop shadow", "ombre"]];
   const VIDES = new Set("de du des la le les un une et a au aux en l d sur dans pour mon ma mes son sa ses ce cette ces comment mettre ajouter changer faire regler reglage reglages je veux voudrais il elle on qui que avec par plus the of".split(" "));
