@@ -84,7 +84,7 @@ function doPost(e) {
     };
     var modele = fiche.recu && modele_(fiche.recu, page), plein = null, sansRetour = false;
     if (modele) {                                                  // la mise en page choisie dans les modèles de mails
-      var v = { prenom: prenom || nom, nom: nom || prenom, mail: mail, formulaire: lequel, site: NOM, page: page };
+      var v = { prenom: prenom || nom, nom: nom || prenom, mail: mail, formulaire: lequel || (infolettre ? 'Infolettre' : 'Contact'), site: NOM, page: page };
       champs.forEach(function (c) { if (!v[c[0]]) v[c[0]] = c[1]; });
       v.reponses = champs.map(function (c) { return { champ: c[0], valeur: c[1] }; });
       plein = mailsRemplir_(modele, v);
