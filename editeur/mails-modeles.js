@@ -371,7 +371,8 @@ const MailsModeles = (() => {
   /* ---------- retrouver un modèle, où qu'il soit ---------- */
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
-  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+  const FAMILLES = [["resa", "Réservations", d => d.pour === "resa"], ["form", "Formulaires", d => d.pour === "form"], ["annonce", "Annoncer", ["annonce", "infolettre", "dates", "invitation", "reservez", "video"]], ["diffusion", "Diffuser un spectacle", ["presentation", "relance", "presse"]], ["equipe", "Écrire aux gens", ["mot", "atelier", "benevoles", "merci", "voeux", "vide"]]].map(([id, nom, l]) => ({ id, nom, a: Array.isArray(l) ? d => l.includes(d.id) : l }));
+  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, FAMILLES, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
     duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
 })();
 

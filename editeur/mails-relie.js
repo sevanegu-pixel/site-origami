@@ -19,6 +19,8 @@ const MailsRelie = (() => {
     accord: () => fig(`<rect class="c" x="40" y="12" width="240" height="126" rx="8"/>${mot(54, 34, "Google n'a pas validé cette", "f")}${mot(54, 48, "application", "f")}${ligne(54, 60, 190)}${ligne(54, 70, 150)}${anneau(49, 84, 128, 18)}${mot(56, 97, "Paramètres avancés", "v")}${anneau(49, 108, 180, 18)}${mot(56, 121, "Accéder à Boîte mail", "v")}`),
   };
 
+  const lie = h => h.replace(/« /g, "«\u00a0").replace(/ ([»:;?!])(?=[\s<.,)]|$)/g, "\u00a0$1");      // un guillemet ou deux points ne passent pas seuls à la ligne
+
   function ouvre(R, o) {
     o = o || {}; const Dd = R.ownerDocument; let fini = false, etape = 0, rep = null, copiee = false, collee = "", compte = null, essai = 0; const maj = o.maj ? P.compte(o.maj) : null;
     if (!maj && !attente()) noteAttente({ cle: S.cleNeuve() }); const A = maj ? { cle: maj.cle } : attente(); if (!maj && A.la) etape = A.la;
@@ -49,7 +51,7 @@ const MailsRelie = (() => {
     function peint() {
       if (fini) return; if (compte) return peintFait();
       q(".ml-pas-l").innerHTML = ETAPES.map((e, i) => `<button type="button" data-etape="${i}" class="${i === etape ? "on" : i < etape ? "fait" : ""}"><i>${i < etape ? "✓" : i + 1}</i>${e[0]}</button>`).join("");
-      q(".ml-pas-c").innerHTML = `<h2>${ETAPES[etape][0]}</h2>${ETAPES[etape][1]()}<footer class="ml-fil">${etape ? `<button type="button" data-a="avant">Étape d'avant</button>` : ""}${etape < ETAPES.length - 1 ? `<button type="button" class="${/copie/.test(ETAPES[etape][1]().slice(0, 400)) && !copiee ? "" : "fort"}" data-a="apres">${etape ? "C'est fait, étape suivante" : "Commencer"}</button>` : ""}</footer>`;
+      q(".ml-pas-c").innerHTML = lie(`<h2>${ETAPES[etape][0]}</h2>${ETAPES[etape][1]()}<footer class="ml-fil">${etape ? `<button type="button" data-a="avant">Étape d'avant</button>` : ""}${etape < ETAPES.length - 1 ? `<button type="button" class="${/copie/.test(ETAPES[etape][1]().slice(0, 400)) && !copiee ? "" : "fort"}" data-a="apres">${etape ? "C'est fait, étape suivante" : "Commencer"}</button>` : ""}</footer>`);
       if (!maj) noteAttente(Object.assign(attente() || A, { la: etape }));
     }
     function peintFait() {
@@ -71,7 +73,7 @@ const MailsRelie = (() => {
       verifie: () => { essai = 0; relie(maj ? maj.url : collee, A.cle); }, code: () => { const c = P.decode(q('[data-c="code"]').value); essai = 1; if (!c) { rep = { etat: "code" }; return peint(); } relie(c.url, c.cle); },
     };
     W.addEventListener("click", ev => { const a = ev.target.closest("[data-a]"), e = ev.target.closest("[data-etape]"), t = ev.target.closest("[data-teinte]"); if (a) return void GESTES[a.dataset.a](); if (e) { etape = +e.dataset.etape; peint(); } else if (t) { P.change(compte.id, c => { c.couleur = t.dataset.teinte; }); peintFait(); } });
-    W.addEventListener("input", ev => { const c = ev.target.dataset.c; if (c === "url") { const avant = collee; collee = ev.target.value.trim(); if (S.FORME.test(collee) && Math.abs(collee.length - avant.length) > 20) GESTES.verifie(); } else if (c === "nom") P.change(compte.id, x => { x.nom = ev.target.value.trim(); }); });
+    W.addEventListener("input", ev => { const c = ev.target.dataset.c; if (c === "url") { const avant = collee; collee = ev.target.value.trim(); if (collee === avant) return; if (S.FORME.test(collee) && (S.FORME.test(avant) || Math.abs(collee.length - avant.length) > 20)) GESTES.verifie(); else if (rep && rep.etat !== "attente") { rep = null; W.querySelectorAll(".ml-pas-c .ml-dit2,.ml-pas-c .ml-dit2+.ml-fil").forEach(x => x.remove()); } } else if (c === "nom") P.change(compte.id, x => { x.nom = ev.target.value.trim(); }); });
     W.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.dataset.c === "url") GESTES.verifie(); else if (ev.key === "Enter" && ev.target.dataset.c === "code") GESTES.code(); });
     peint(); return { nom: "relie", W, ferme() { fini = true; EC.ferme(W); } };
   }

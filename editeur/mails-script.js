@@ -118,6 +118,13 @@ function adresse_(de) { var m = String(de || '').match(/<\s*([^<>\s]+@[^<>\s]+)\
 function nom_(de) { var m = String(de || '').match(/^\s*"?((?:[^"<\\]|\\.)*?)"?\s*</), n = m ? m[1].replace(/\\(.)/g, '$1').trim() : ''; return n || adresse_(de); }
 function texte_(s) { return String(s || '').replace(/&#(\d+);/g, function (x, n) { return String.fromCharCode(+n); }).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[\u200b-\u200f\u034f\ufeff\u00ad]+/g, '').replace(/\s+/g, ' ').trim(); }
 function echappe_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/* Qui écrit. Un message d'un formulaire du site part du compte lui-même, avec la personne dans « Répondre à » et son nom au bout de l'objet : c'est elle qui écrit, pas « Moi ». */
+function auteur_(p, moi) {
+  var de = tete_(p, 'From'), a = adresse_(de), n = nom_(de), rep = adresse_(tete_(p, 'Reply-To'));
+  if (!/(^F| · f)ormulaire du site$/.test(n)) return { nom: n, email: a, repondre: rep, moi: moi.indexOf(a) >= 0 ? 1 : 0, site: 0 };
+  var x = / : ([^:@\d]{2,80})$/.exec(tete_(p, 'Subject')), qui = x && x[1].trim().split(/\s+/).length < 6 ? x[1].trim() : '';
+  return { nom: qui || rep || n, email: rep || a, repondre: rep, moi: 0, site: 1 };
+}
 function auto_(p) { var a = tete_(p, 'Auto-Submitted').toLowerCase(); return !!(a && a !== 'no') || !!tete_(p, 'X-Autoreply') || /^\s*(r[ée]ponse automatique|auto(matic)?[ -]?reply|out of (the )?office|absence\b)/i.test(tete_(p, 'Subject')); }
 
 /* ---------- le compte ---------- */
@@ -177,16 +184,16 @@ function resumes_(l) {
 }
 function resume_(t, moi) {
   var ms = t.messages || []; if (!ms.length) return null;
-  var vrais = ms.filter(function (m) { return (m.labelIds || []).indexOf('DRAFT') < 0; }), fin = vrais.length ? vrais[vrais.length - 1] : ms[ms.length - 1], lab = {}, qui = [], email = '', pieces = 0, fb = '';
+  var vrais = ms.filter(function (m) { return (m.labelIds || []).indexOf('DRAFT') < 0; }), fin = vrais.length ? vrais[vrais.length - 1] : ms[ms.length - 1], lab = {}, qui = [], email = '', pieces = 0, fb = '', site = 0;
   ms.forEach(function (m) {
     (m.labelIds || []).forEach(function (l) { lab[l] = 1; }); if ((m.labelIds || []).indexOf('DRAFT') >= 0) fb = m.id; if (/^multipart\/mixed/i.test((m.payload || {}).mimeType || '')) pieces = 1;
   });
-  vrais.forEach(function (m) { var de = tete_(m.payload, 'From'), a = adresse_(de), n = moi.indexOf(a) >= 0 ? 'Moi' : nom_(de); if (n !== 'Moi') email = adresse_(tete_(m.payload, 'Reply-To')) || a; if (qui.indexOf(n) < 0) qui.push(n); });
+  vrais.forEach(function (m) { var x = auteur_(m.payload, moi), n = x.moi ? 'Moi' : x.nom; if (!x.moi) email = x.repondre || x.email; if (x.site) site = 1; if (qui.indexOf(n) < 0) qui.push(n); });
   var vers = tete_(fin.payload, 'To'), aQui = adressesDe_(vers).filter(function (a) { return moi.indexOf(a) < 0; });
   if (!email) email = aQui[0] || '';
   return { id: t.id, objet: tete_(ms[0].payload, 'Subject'), date: Number(fin.internalDate) || 0, nb: vrais.length || 1, qui: qui.slice(-4), vers: qui.length === 1 && qui[0] === 'Moi' || !vrais.length ? (vers ? nom_(vers.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)[0]) : '') : '', autres: Math.max(0, aQui.length - 1), email: email,
     extrait: texte_(fin.snippet).slice(0, 180), nonLu: lab.UNREAD ? 1 : 0, suivi: lab.STARRED ? 1 : 0, recu: lab.INBOX ? 1 : 0, spam: lab.SPAM ? 1 : 0, corbeille: lab.TRASH ? 1 : 0, brouillon: lab.DRAFT ? 1 : 0, fb: fb, pieces: pieces,
-    auto: auto_(fin.payload) ? 1 : 0, lib: Object.keys(lab).filter(function (l) { return /^Label_/.test(l); }) };
+    auto: auto_(fin.payload) ? 1 : 0, site: site, lib: Object.keys(lab).filter(function (l) { return /^Label_/.test(l); }) };
 }
 
 /* ---------- une conversation ---------- */
@@ -239,9 +246,9 @@ function mail_(m, images, moi, reste) {
     aLire.forEach(function (c, k) { if (lues[k] && lues[k].data) images[c].p.body.data = lues[k].data; });
     cids.forEach(function (c) { var p = images[c].p; if (!p.body.data) return; vues[c] = 1; var u = 'data:' + String(p.mimeType).replace(/[^\w\/.+-]/g, '') + ';base64,' + base64_(p.body.data); html = html.split('cid:' + c).join(u).split('cid:' + enc_(c)).join(u); });
   }
-  var mid = tete_(P, 'Message-ID'), de_ = adresse_(de), rep = tete_(P, 'Reply-To');
-  return { id: m.id, de: de, nom: nom_(de), email: de_, a: tete_(P, 'To'), cc: tete_(P, 'Cc'), cci: tete_(P, 'Bcc'), repondre: adresse_(rep), objet: tete_(P, 'Subject'), date: Number(m.internalDate) || 0, html: html, texte: html ? '' : txt, extrait: texte_(m.snippet).slice(0, 180),
-    pieces: pieces.filter(function (x) { return !(x.cid && vues[x.cid]); }), moi: moi.indexOf(de_) >= 0 ? 1 : 0, nonLu: lab.indexOf('UNREAD') >= 0 ? 1 : 0, brouillon: lab.indexOf('DRAFT') >= 0 ? 1 : 0, auto: auto_(P) ? 1 : 0, mid: mid, refs: (tete_(P, 'References') + ' ' + mid).trim().slice(-3000), stop: tete_(P, 'List-Unsubscribe') };
+  var mid = tete_(P, 'Message-ID'), qui = auteur_(P, moi);
+  return { id: m.id, de: de, nom: qui.nom, email: qui.email, a: tete_(P, 'To'), cc: tete_(P, 'Cc'), cci: tete_(P, 'Bcc'), repondre: qui.repondre, objet: tete_(P, 'Subject'), date: Number(m.internalDate) || 0, html: html, texte: html ? '' : txt, extrait: texte_(m.snippet).slice(0, 180),
+    pieces: pieces.filter(function (x) { return !(x.cid && vues[x.cid]); }), moi: qui.moi, site: qui.site, nonLu: lab.indexOf('UNREAD') >= 0 ? 1 : 0, brouillon: lab.indexOf('DRAFT') >= 0 ? 1 : 0, auto: auto_(P) ? 1 : 0, mid: mid, refs: (tete_(P, 'References') + ' ' + mid).trim().slice(-3000), stop: tete_(P, 'List-Unsubscribe') };
 }
 function piece_(mail, id, part) {       // une pièce jointe, en base64 ; son numéro change à chaque lecture chez Gmail : la place dans le mail, elle, ne bouge pas
   var r = id && tous_(['messages/' + enc_(mail) + '/attachments/' + enc_(id)])[0];
@@ -262,13 +269,13 @@ function neuf_(h) {
     fin = String(r.historyId || fin); page = r.nextPageToken || '';
     (r.history || []).forEach(function (x) {
       ['messagesAdded', 'messagesDeleted', 'labelsAdded', 'labelsRemoved'].forEach(function (k) { (x[k] || []).forEach(function (y) { if (y.message) fils[y.message.threadId] = 1; }); });
-      (x.messagesAdded || []).forEach(function (y) { var l = y.message.labelIds || []; if (l.indexOf('INBOX') >= 0 && l.indexOf('UNREAD') >= 0 && l.indexOf('SENT') < 0) recus.push(y.message.id); });
+      (x.messagesAdded || []).forEach(function (y) { var l = y.message.labelIds || []; if (l.indexOf('INBOX') >= 0 && l.indexOf('UNREAD') >= 0) recus.push(y.message.id); });
     });
   } while (page && ++tours < 4);
   if (page) return { h: String(un_('profile').historyId || ''), perime: 1 };
   if (Object.keys(fils).length) oublie_(['dossiers', 'brouillons']);
-  var moi = recus.length ? miennes_() : [], lus = tous_(recus.slice(-6).map(function (i) { return 'messages/' + i + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject'; }));
-  return { h: fin, fils: Object.keys(fils), nb: recus.length, arrives: lus.filter(Boolean).map(function (m) { var de = tete_(m.payload, 'From'); return { fil: m.threadId, de: nom_(de), email: adresse_(de), objet: tete_(m.payload, 'Subject'), extrait: texte_(m.snippet).slice(0, 140), lab: m.labelIds || [] }; }).filter(function (m) { return moi.indexOf(m.email) < 0 && m.lab.indexOf('UNREAD') >= 0; }) };
+  var moi = recus.length ? miennes_() : [], lus = tous_(recus.slice(-6).map(function (i) { return 'messages/' + i + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Reply-To'; }));
+  return { h: fin, fils: Object.keys(fils), nb: recus.length, arrives: lus.filter(Boolean).map(function (m) { var x = auteur_(m.payload, moi); return { fil: m.threadId, de: x.nom, email: x.email, moi: x.moi, objet: tete_(m.payload, 'Subject'), extrait: texte_(m.snippet).slice(0, 140), lab: m.labelIds || [] }; }).filter(function (m) { return !m.moi && m.lab.indexOf('UNREAD') >= 0; }) };
 }
 /* Les gens à qui ce compte écrit, le plus souvent d'abord : de quoi compléter une adresse qu'on tape. */
 function adresses_() {

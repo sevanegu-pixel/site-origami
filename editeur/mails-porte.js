@@ -102,7 +102,7 @@ const MailsPorte = (() => {
   const poseListe = (b, vue, r, t0, suite) => {
     const k = b + "|" + vue, av = vues.get(k); repasse(b, r.fils, t0); let fils = r.fils;
     if (suite && av) { const la = new Set(av.fils.map(f => f.id)); fils = av.fils.concat(r.fils.filter(f => !la.has(f.id))); } else if (av && av.fils.length > r.fils.length && r.suite) { const neufs = new Set(r.fils.map(f => f.id)), fin = r.fils.length ? r.fils[r.fils.length - 1].date : 0; fils = r.fils.concat(av.fils.filter(f => !neufs.has(f.id) && f.date < fin)); }      // relire le haut de la liste n'en perd pas la suite déjà lue
-    const v = { fils, suite: suite || !av || !av.suite || fils === r.fils ? r.suite : av.suite, quand: Date.now(), perime: 0 }; vues.set(k, v);
+    const v = { fils, suite: suite || !av || !av.suite || fils === r.fils ? r.suite : av.suite, quand: Date.now(), perime: av && av.perime > t0 ? av.perime : 0 }; vues.set(k, v);
     if (gardee(vue)) B.put("listes", k, { fils: fils.slice(0, 120), suite: fils.length > 120 ? "" : v.suite, quand: v.quand }); return montre(v, vue);
   };
   async function relis(b, vue, suite) {
@@ -177,7 +177,7 @@ const MailsPorte = (() => {
     try {
       const h = await B.get("divers", b + "|h"), t0 = Date.now(), r = await appel(b, "neuf", h || ""); await B.put("divers", b + "|h", r.h); if (h && !r.fils.length && !r.perime) return;
       const la = [...vues.keys()].filter(k => k.startsWith(b + "|") && !/^[^|]*\|q:/.test(k)).map(k => k.slice(b.length + 1)), bouge = r.perime ? null : new Set(r.fils);
-      vues.forEach((v, k) => { if (k.startsWith(b + "|")) v.perime = 1; }); annonce(b, "neuf", { ids: r.fils || [], arrives: r.arrives || [], t0 });
+      vues.forEach((v, k) => { if (k.startsWith(b + "|")) v.perime = Date.now(); }); annonce(b, "neuf", { ids: r.fils || [], arrives: r.arrives || [], t0 });
       const vue = la.includes("reception") ? "reception" : la[0] || "reception"; await relis(b, vue); if (bouge) for (const id of [...bouge].slice(0, 10)) { const t = await filCopie(b, id); if (t) annonce(b, "fil", { id }); }
       annonce(b, "fils", { ids: r.fils || [] }); remplit(b);
     } catch (e) { if (!e.code) console.warn(e); } finally { sondes[b] = false; }
@@ -204,5 +204,5 @@ const MailsPorte = (() => {
   const envoieur = (b, de) => async l => { const c = compte(b), r = await appel(b, "envoieTous", l.map(x => ({ cle: x.cle, raw: MailsMime.base64url(MailsMime.ecrit({ de: de || deQui(c), a: [x.qui || x.a], objet: x.objet, html: x.html, texte: x.texte, images: x.images })) }))); return l.map((x, i) => Object.assign({ a: x.a }, r[i], r[i] && r[i].erreur ? { erreur: MOTS[r[i].erreur] || r[i].dit } : {})); };
   const deQui = (c, email) => { const e = (c.envoi || []).find(x => x.email === email) || (c.envoi || []).find(x => x.defaut) || { email: c.email }; return { email: e.email, nom_entier: c.nom || e.nom || "" }; };
   const taille = async b => { const l = await B.tout("fils", b + "|"); return { n: l.length, o: l.reduce((n, t) => n + JSON.stringify(t).length, 0) }; };
-  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: x => B.put("ecrits", x.id, x), ote: id => B.del("ecrits", id) }, demarre, vues };
+  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: async x => { await B.put("ecrits", x.id, x); annonce(x.b, "ecrits"); }, ote: async id => { await B.del("ecrits", id); annonce(null, "ecrits"); } }, demarre, vues };
 })();

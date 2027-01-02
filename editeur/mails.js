@@ -10,7 +10,7 @@
 "use strict";
 const Mails = (() => {
   const M = MailsMoteur, MM = MailsModeles, EC = MailsEcran, T = EC.trait;
-  const FAMILLES = [["resa", "Réservations", d => d.pour === "resa"], ["form", "Formulaires", d => d.pour === "form"], ["annonce", "Annoncer", ["annonce", "infolettre", "dates", "invitation", "reservez", "video"]], ["diffusion", "Diffuser un spectacle", ["presentation", "relance", "presse"]], ["equipe", "Écrire aux gens", ["mot", "atelier", "benevoles", "merci", "voeux", "vide"]]].map(([id, nom, l]) => ({ id, nom, a: Array.isArray(l) ? d => l.includes(d.id) : l }));
+  const FAMILLES = MailsModeles.FAMILLES;
   const nu = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), GOUTS = "mep-mails";
   const gouts = (() => { try { return Object.assign({ tu: 0, allure: "" }, JSON.parse(localStorage.getItem(GOUTS) || "{}")); } catch (e) { return { tu: 0, allure: "" }; } })(), note = () => { try { localStorage.setItem(GOUTS, JSON.stringify(gouts)); } catch (e) {} };
   let R = null, ecran = null, choix_ = null;      // ecran : { nom, ferme() } ; choix_ : ce qu'attend mailsChoisit

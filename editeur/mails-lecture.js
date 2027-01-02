@@ -25,6 +25,7 @@ const MailsLecture = (() => {
   function nettoie(n) {
     n.querySelectorAll(MAUVAIS).forEach(e => e.remove()); n.querySelectorAll("form").forEach(f => { f.removeAttribute("action"); }); n.querySelectorAll("input,button,select,textarea").forEach(e => { e.setAttribute("disabled", ""); e.removeAttribute("autofocus"); e.removeAttribute("formaction"); });
     for (const e of n.querySelectorAll("*")) for (const a of [...e.attributes]) if (/^on/i.test(a.name) || a.name === "srcdoc" || a.name === "ping" || a.name === "contenteditable" || a.name === "srcset" || (/^(href|src|action|background|xlink:href|poster|data)$/i.test(a.name) && DANGER.test(a.value.replace(/[\u0000-\u0020]+/g, "")))) e.removeAttribute(a.name);
+    n.querySelectorAll("img[src]").forEach(i => { if (!/^\s*((https?:)?\/\/|data:image\/)/i.test(i.getAttribute("src"))) i.removeAttribute("src"); });      // une adresse sans site viserait l'appli elle-même
     n.querySelectorAll("img").forEach(i => { const p = k => { const v = i.getAttribute(k) || (new RegExp("(?:^|;)\\s*" + k + "\\s*:\\s*([\\d.]+)px", "i").exec(i.getAttribute("style") || "") || [])[1]; return v == null ? null : parseFloat(v); }, l = p("width"), h = p("height"); if (/^https?:/i.test(i.getAttribute("src") || "") && ((l !== null && l <= 2) || (h !== null && h <= 2))) i.remove(); });      // les images d'un point servent à savoir qui a ouvert le mail
     return n;
   }
