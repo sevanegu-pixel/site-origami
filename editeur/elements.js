@@ -121,14 +121,15 @@ const ELEMENTS = {
     nom: "Vidéo", ic: "▶", css: ["film"],
     html(d) {
       const fit = st({ "--mw-fit": d.fit, "--mw-pt": px(d.pt), "--mw-pf": d.pf, "--mw-pc": d.pc });
+      const attente = `<div class="mepw mepw-film"${fit}><button type="button" class="mepw-film-f" aria-label="Vidéo à venir">${d.poster ? `<img src="${esc(adresseImage(d.poster))}" alt="" loading="lazy">` : ""}<i aria-hidden="true">▶</i></button></div>`;      // pas encore de film : son image d'attente, s'il en a une
       if ((d.source || "fichier") === "fichier") {
-        if (!d.src) return absent("Vidéo : choisir un fichier dans le volet de droite");
+        if (!d.src) return d.poster ? attente : absent("Vidéo : choisir un fichier dans le volet de droite");
         return `<div class="mepw mepw-film"${fit}><video src="${esc(adresse(d.src))}${d.debut ? "#t=" + Math.round(d.debut) : ""}"${attr("poster", d.poster ? adresse(d.poster) : "")}${d.commandes !== false ? " controls" : ""}${d.auto ? " autoplay muted" : d.muet ? " muted" : ""}${d.boucle ? " loop" : ""} playsinline preload="${d.auto ? "auto" : d.poster ? "none" : "metadata"}"${attr("aria-label", d.titre)}></video></div>`;
       }
       const u = filmAdresse(d);
-      if (!u) return absent(`Vidéo ${d.source === "vimeo" ? "Vimeo" : "YouTube"} : coller l'adresse de la vidéo dans le volet de droite`);
+      if (!u) return d.poster ? attente : absent(`Vidéo ${d.source === "vimeo" ? "Vimeo" : "YouTube"} : coller l'adresse de la vidéo dans le volet de droite`);
       const titre = esc(d.titre || "Vidéo"), droits = ' allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"';
-      if (d.auclic && !d.auto) return `<div class="mepw mepw-film"${fit}><button type="button" class="mepw-film-f" data-src="${esc(filmAdresse(d, true))}" aria-label="Lire la vidéo : ${titre}">${d.poster ? `<img src="${esc(adresse(d.poster))}" alt="" loading="lazy">` : ""}<i aria-hidden="true">▶</i></button></div>`;
+      if (d.auclic && !d.auto) return `<div class="mepw mepw-film"${fit}><button type="button" class="mepw-film-f" data-src="${esc(filmAdresse(d, true))}" aria-label="Lire la vidéo : ${titre}">${d.poster ? `<img src="${esc(adresseImage(d.poster))}" alt="" loading="lazy">` : ""}<i aria-hidden="true">▶</i></button></div>`;
       return `<div class="mepw mepw-film"${fit}><iframe src="${esc(u)}" title="${titre}" loading="lazy"${droits}></iframe></div>`;
     },
   },
@@ -136,8 +137,8 @@ const ELEMENTS = {
     nom: "Son", ic: "♪", texte: true, css: ["son"], auto: () => true, regle: (a, it, k) => SonPlus.regle(a, it, k),
     html(d) {
       if (SonPlus.lect(d)) return SonPlus.html(d);      // mod-son.js
-      if (!d.src) return absent("Son : choisir un fichier dans le volet de droite");
-      return `<div class="mepw mepw-son"${st({ "--mw-tc": d.tc, "--mw-tt": px(d.tt) })}>${d.titre ? `<p class="mepw-son-t">${esc(d.titre)}</p>` : ""}<audio src="${esc(adresse(d.src))}" controls preload="metadata"${d.boucle ? " loop" : ""}${d.sansTel ? ' controlslist="nodownload"' : ""}></audio></div>`;
+      if (!d.src && !d.titre) return absent("Son : choisir un fichier dans le volet de droite");      // avec son titre seul, le lecteur attend son fichier
+      return `<div class="mepw mepw-son"${st({ "--mw-tc": d.tc, "--mw-tt": px(d.tt) })}>${d.titre ? `<p class="mepw-son-t">${esc(d.titre)}</p>` : ""}<audio${d.src ? ` src="${esc(adresse(d.src))}"` : ""} controls preload="metadata"${d.boucle ? " loop" : ""}${d.sansTel ? ' controlslist="nodownload"' : ""}></audio></div>`;
     },
   },
   menu: {

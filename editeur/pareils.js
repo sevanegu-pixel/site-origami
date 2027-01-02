@@ -16,7 +16,7 @@
    verrouillée (verrou, editeur.js) : ni glisser, ni flèches, ni poignées. */
 "use strict";
 const Pareils = (() => {
-  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|bordure|ombre|effets|survol|marges|lettres)$/;
+  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|decoranime|bordure|ombre|effets|survol|marges|lettres|gestes|lumsouris|cursouris)$/;
   const est = s => estPareils(s || "") || Parties.est(s), la = () => est(sel);      // une partie d'un module se choisit et se règle de la même façon (mod-parties.js)
   let tenu = null, regles = { d: null, l: [] }, cles = new WeakMap();      // tenu : l'élément d'où l'on est parti, celui que le volet lit ; regles : celles du gabarit de cette page
 

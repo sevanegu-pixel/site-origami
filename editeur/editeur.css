@@ -696,6 +696,7 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 .ms-pastilles i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff33}
 .ms-idee{min-height:3em}
 .ms-pages{max-height:46vh;overflow:auto;margin:6px 0 0;padding-right:4px}
+.ms-cherche{position:sticky;top:0;z-index:1;width:100%;box-sizing:border-box;margin-bottom:4px;padding:7px 9px;background:var(--fond);color:inherit;border:1px solid var(--trait);border-radius:6px;color-scheme:dark}
 .ms-groupe{margin:8px 0 10px}
 .ms-rang{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px}
 .ms-petite{flex:0 0 132px;padding:6px}
