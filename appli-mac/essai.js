@@ -2456,6 +2456,20 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
+// 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
+// moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
+{
+  win.scrollTo({ top: 0, behavior: "instant" }); const z320 = doc.querySelector("main section");
+  choisit(z320); calqueAJour();
+  const ecart320 = () => { const f = frame.getBoundingClientRect(), r = z320.getBoundingClientRect(), q = document.querySelector("#calque .boite:not(.survol)").getBoundingClientRect(); return Math.round(q.top - (f.top + r.top * zoom)); };
+  const e0 = ecart320(), tourne320 = (cible, dy) => { const w = new win.WheelEvent("wheel", { deltaY: dy, bubbles: true, cancelable: true, view: win }); cible.dispatchEvent(w); return w.defaultPrevented; };
+  const pris320 = tourne320(z320, 300), y320 = win.scrollY, e1 = ecart320();
+  verifie(pris320 && y320 > 250 && Math.abs(e1 - e0) <= 1, "la molette fait défiler la page, et le cadre de sélection bouge avec elle au même moment (" + [pris320, y320, e0, e1] + ")");
+  const b320 = doc.createElement("div"); b320.style.cssText = "position:fixed;left:0;top:0;width:200px;height:120px;overflow:auto;z-index:9"; b320.innerHTML = '<div style="height:600px"></div>'; doc.body.appendChild(b320);
+  const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
+  verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
+  choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
