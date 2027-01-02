@@ -158,16 +158,16 @@
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
   const sortie_ = quoi => fabrique[quoi]();
-  const PENDANT = /^(enregistrer|annuler|retablir|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
+  const PENDANT = /^(enregistrer|annuler|retablir|studio-photo|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
   window.atelierMenu = (n, nomFenetre) => {
     if (n === "annuler" || n === "retablir") {      // dans une fenêtre à part : ses champs d'abord, puis ce que cette fenêtre sait défaire
       const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f, a = f && f.document.activeElement;
       if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|color)$/.test(a.type)) return void f.document.execCommand(n === "annuler" ? "undo" : "redo");
       return void window.atelier[n]();
     }
-    const at = atelierOuvre.seance();      // PhotoCraft ou FilmCraft couvre la page : « Enregistrer » est pour lui, le reste toucherait une page qu'on ne voit pas
+    const at = atelierOuvre.seance();      // un atelier couvre la page : « Enregistrer » est pour lui, le reste toucherait une page qu'on ne voit pas
     if (at && n === "enregistrer") return void atelierOuvre.garde();
-    if (at && !PENDANT.test(n)) return at.dit("Fermer d'abord " + at.prog.nom, 5000);
+    if (at && !PENDANT.test(n)) return at.dit("Fermer d'abord " + (at.ici ? "le " : "") + at.prog.nom, 5000);
     if (dlg.hasAttribute("open") && !/^(pages|fichiers|symboles|polices|site)$/.test(n)) return dit("Finir d'abord ce que demande la fenêtre ouverte");
     if (/^ajoute:/.test(n)) {
       const quoi = n.slice(7);
@@ -192,7 +192,7 @@
   let ditDernier = "";
   setInterval(() => { const e = etatMenus(), j = JSON.stringify(e); if (e && j !== ditDernier) { ditDernier = j; demande("appli.etat", e).catch(() => {}); } }, 400);
 
-  /* une boîte de dialogue de l'éditeur, PhotoCraft ou FilmCraft passent devant les fenêtres à part, le temps d'y répondre */
+  /* une boîte de dialogue de l'éditeur, le Studio photo, PhotoCraft ou FilmCraft passent devant les fenêtres à part, le temps d'y répondre */
   addEventListener("DOMContentLoaded", () => {
     const d = document.getElementById("dlg"); let etait = false;
     const regarde = () => { const oui = d.hasAttribute("open") || !!document.querySelector("body > .at-plein"); if (oui !== etait) { etait = oui; demande("appli.devant", oui).catch(() => {}); } };
