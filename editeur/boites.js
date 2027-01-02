@@ -245,7 +245,7 @@ function boitePour(type, commun) {    // une boîte est choisie, ou un objet ded
   return V ? Zones.cree(V.M, V.i) : B;
 }
 function logeNeuf(s, ici) {           // un objet qu'on vient d'ajouter dans une boîte : sa place, sur chaque appareil ; ici : là où on a cliqué (l'outil « Texte »)
-  if (Zones.est(boiteDe(s))) { Zones.logeNeuf([s], ici); return; }
+  if (Zones.est(boiteDe(s))) { Zones.logeNeuf([s], ici); dit(`Ajouté dans ${Zones.le(boiteDe(s))}. Pour ajouter sur la page : cliquer d'abord dans le vide.`, 5000); return; }
   if (ici) { const e = trouve(s), M = fois(matBoites(e), matDe(e)), z = zoomDe(e), w = e.offsetWidth / 2 * z, h = e.offsetHeight / 2 * z; rattrape(s, geoDe(s, true), [ici.x + M[0] * w + M[2] * h, ici.y + M[1] * w + M[3] * h]); rendu(); }
   ["d", "m"].forEach(q => { if (!(ici && q === appareil)) surAppareil(q, () => loge(s, [0.5, 0.5], true)); });
 }
