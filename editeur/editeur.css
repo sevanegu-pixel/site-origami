@@ -423,13 +423,7 @@ dialog textarea{width:100%;padding:7px;resize:vertical}dialog select{padding:6px
 .teintes details{margin:8px 0}.teintes summary{color:var(--doux);padding:4px 2px;cursor:pointer}
 .teintes details[open] summary{margin-bottom:6px}
 .tei-pied{position:sticky;bottom:0;margin:14px -12px 0;padding:10px 12px;background:var(--fond);border-top:1px solid var(--trait)}
-/* « Toute la page », rubrique « Navigation » (navigation.js) : les passages d'une page à l'autre, la barre de défilement, le texte sélectionné */
-.pas-choix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 10px}
-.pas-choix button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:5px 4px 6px;font-size:11px;line-height:1.15;white-space:normal;text-align:center}
-.pas-choix button.on{border-color:var(--lav);background:#1d1930;color:#fff}
-.pas-vue{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:5px;overflow:hidden;background:#000}
-.pas-vue b,.pas-vue u{position:absolute;inset:0;background:linear-gradient(#fff,#fff) 14% 26%/46% 9% no-repeat,linear-gradient(#ffffff99,#ffffff99) 12% 52%/62% 6% no-repeat,linear-gradient(#ffffff99,#ffffff99) 12% 68%/52% 6% no-repeat,#4a2fa8}
-.pas-vue u{background:radial-gradient(circle at 50% 42%,#150b38 21%,#0000 22%) no-repeat,linear-gradient(#150b38,#150b38) 50% 82%/50% 8% no-repeat,#ffd84a}
+/* « Toute la page », rubrique « Navigation » (navigation.js) : la barre de défilement, le texte sélectionné */
 .barre-vue{height:74px;margin:2px 0 10px;border:1px solid var(--trait);border-radius:7px;overflow-y:scroll;background:repeating-linear-gradient(#0000 0 9px,#ffffff1f 9px 12px) 10px 6px/62% 100% no-repeat local,var(--noir)}
 .barre-vue div{height:240px}
 .sel-vue{margin:8px 0 2px;color:#fff}.sel-vue span{background:var(--sb);color:var(--sc)}

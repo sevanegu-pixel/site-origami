@@ -1198,6 +1198,68 @@ def socle_une_fois(parts):
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 
+def blocs(js, garde):
+    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus."""
+    return re.sub(r"/\*\[([\w-]+)\]\*/.*?/\*\[/\1\]\*/\n?", lambda m: m.group(0) if m.group(1) in garde else "", js, flags=re.S)
+
+
+PASSAGES_RYTHMES = ("doux", "regulier", "vif", "lance", "ressort", "rebond", "saccade")
+PASSAGE_AVANT = re.compile(r"@view-transition\{navigation:auto\}::view-transition.*?::view-transition-new\(\*\)\{animation:none!important\}\}", re.S)      # le CSS des passages réglés avant le 2027-01-02 (ils étaient dans « Toute la page »)
+
+
+def passage_de(entree, connus):
+    """Le passage d'une page à l'autre noté dans une entrée (editeur/passages.js) : (le passage, sûr : rien que des noms, des nombres et des couleurs
+    connus ; ou rien), (est-ce qu'il y en a un de noté, « aucun » compris). Ceux d'avant la fenêtre « Passages » sont dans « Toute la page »."""
+    e = entree or {}
+    p = (e.get("page") or {}).get("passage") or ((((e.get("el") or {}).get("body") or {}).get("c") or {}).get("pas"))
+    if not isinstance(p, dict):
+        return None, False
+    nombre = lambda v, a, b: max(a, min(b, round(float(v)))) if re.fullmatch(r"-?\d+(\.\d+)?", str(v)) else None
+    r = {k: nombre(p.get(k), a, b) for k, a, b in (("d", 50, 6000), ("n", 1, 900), ("a", 0, 300), ("g", 0, 99999))}
+    r["t"] = p.get("t") if p.get("t") in connus or p.get("t") == "hasard" else None
+    r["s"] = p.get("s") if p.get("s") in ("g", "b", "h") else None
+    r["r"] = p.get("r") if p.get("r") in PASSAGES_RYTHMES else None
+    r["x"] = str(p["x"])[:80] if p.get("x") else None
+    teintes_ = [c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else "" for c in (p.get("cs") or [p.get("c")])[:4]]
+    r["cs"] = teintes_ if any(teintes_) else None
+    if r["t"] == "hasard":
+        r["l"] = [x for x in p.get("l") or [] if x in connus]
+        r["t"] = "hasard" if r["l"] else None
+    return ({k: v for k, v in r.items() if v is not None} if r["t"] else None), bool(p.get("t"))
+
+
+def pose_passage(html, version, page, pages):
+    """Comment une page du site laisse la place à la suivante : une « transition de vue » entre deux documents (Chrome 126, Safari 18.2 ; ailleurs la page
+    change simplement). Dès qu'une page de la version a un passage, toutes le permettent, car il faut l'accord de celle qu'on quitte et de celle où l'on
+    arrive ; c'est la page où l'on arrive qui dit lequel (editeur/passage.js, dans l'en-tête, avec les seuls passages dont elle a besoin)."""
+    if not any(((e or {}).get("page") or {}).get("passage") or "pas" in (((e or {}).get("el") or {}).get("body") or {}).get("c", {}) for k, e in pages.items() if k.startswith(version + "/")):
+        return html
+    js = open(os.path.join(HERE, "editeur", "passage.js"), encoding="utf-8").read()
+    connus = set(re.findall(r"/\*\[(\w+)\]\*/", js)) - {"site", "appli"}
+    if not any(passage_de(e, connus)[0] for k, e in pages.items() if k.startswith(version + "/")):
+        return html
+    site_, _ = passage_de(pages.get(f"{version}/*"), connus)
+    moi, note = passage_de(pages.get(f"{version}/{page}"), connus)
+    p = moi if note else site_
+    tous = ((pages.get(f"{version}/*") or {}).get("page") or {}).get("passage") or {}
+    S = {k: 1 for k in ("h", "ph") if tous.get(k)}
+    if tous.get("q") == "menu":
+        S["q"] = "menu"
+    if tous.get("rv") == 0:
+        S["rv"] = 0
+    nom = ((pages.get(f"{version}/{page}") or {}).get("page") or {}).get("nom")
+    if nom:
+        S["nom"] = str(nom)[:80]
+    js = blocs(js, {"site"} | set(p["l"] if p and p["t"] == "hasard" else [p["t"]] if p else []))
+    js = re.sub(r"^/\*.*?\*/\n", "", js, count=1, flags=re.S)
+    dit = lambda v: json.dumps(v, ensure_ascii=False).replace("<", "\\u003c")
+    tete = "<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>"
+    if S.get("ph") and "</body>" in html:      # la photo d'arrivée doit être dans la page avant qu'elle se montre : elle attend d'être lue jusqu'au bout
+        tete += '<link rel="expect" href="#mep-fin" blocking="render">'
+        html = html.replace("</body>", '<i id="mep-fin" hidden></i></body>', 1)
+    return html.replace("</head>", f"{tete}<script>{js}MepPassage.site({dit(p)},{dit(S)})</script></head>", 1)
+
+
 def pose(html, version, page, pages=None, commune=""):
     """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
     pages = charge() if pages is None else pages
@@ -1206,6 +1268,7 @@ def pose(html, version, page, pages=None, commune=""):
     mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
     html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
+    html = pose_passage(html, version, page, pages)
     commun, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}") or {}
     outs = []
     for p in entrees:
@@ -1220,6 +1283,7 @@ def pose(html, version, page, pages=None, commune=""):
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
+    css = PASSAGE_AVANT.sub("", css)
     css = css.replace("mep-a .mepw{position:relative;display:block;", ":where(mep-a) .mepw{position:relative;display:block;")      # le socle des éléments écrit avant le 2026-12-30 : voir CSS_ELEMENTS.base (elements.js)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:
