@@ -171,7 +171,7 @@ function porteeOublie(s) {            // « Remettre d'origine » : ce que cette
   else delete P.el[s];
   if (com) dit("Cette page n'a plus de réglage à elle ici : elle suit de nouveau celui de toutes les pages.");
 }
-function porteeAutre(f, s, change) {  // une autre page que celle ouverte : change(son réglage à elle, ou rien) rend le nouveau (rien : elle suit le commun). Ne passe pas par « Annuler »
+function porteeAutre(f, s, change) {  // une autre page que celle ouverte : change(son réglage à elle, ou rien) rend le nouveau (rien : elle suit le commun)
   const k = `${version}/${f}`, e = store.pages[k] = store.pages[k] || { el: {}, aj: [] }, neuf = change(copie((e.el = e.el || {})[s] || null));
   if (neuf && (s !== "body" ? true : !porteeRien(neuf))) e.el[s] = neuf; else delete e.el[s];
   e.aj = e.aj || []; nettoie(k); if (store.pages[k]) e.out = sortie(k, e); marque(k);
@@ -296,7 +296,7 @@ function fenetreFonds() {
       <h3>Page par page</h3>
       <div class="fpg-liste">${pagesVersion().map(f => `<div class="fpg" data-f="${esc(f)}">${fondCarre("page", "Donner une couleur à cette page")}<div><b>${esc(nomPage(f))}</b><small></small></div><button data-suit title="Oublier le fond de cette page : elle suit de nouveau les autres">↺ Suivre les autres</button><button data-regle title="Ouvrir cette page, et régler son fond dans le volet de droite">Régler…</button></div>`).join("")}</div>
     </div>
-    <p class="petit">⌘Z annule ce qui est changé pour toutes les pages ou pour la page ouverte. Le fond d'une autre page se reprend ici même, avec « Suivre les autres ».</p>
+    <p class="petit">⌘Z annule ce qu'on y change. « Suivre les autres » rend une page au fond commun.</p>
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
   const R = $(".fonds-pages", dlg), haut = $(".fpg.commun", R);
   const suit = () => {
@@ -320,7 +320,7 @@ function fenetreFonds() {
     $("[data-regle]", r).onclick = () => { fermeDlg(); porteeRegleFond(f); };
   });
   $("[data-x]", dlg).onclick = () => { fermeDlg(); peint(); };
-  suit(); if (!dlg.hasAttribute("open")) ouvreDlg();
+  suit(); filDlg(fenetreFonds); if (!dlg.hasAttribute("open")) ouvreDlg();
 }
 function porteeRegleFond(f) {               // le fond en détail, dans le volet de droite : celui de la page f, ou (rien) celui de toutes les pages, sur une page qui le suit
   const la = f || (!fondPropre(page) ? page : pagesVersion().find(x => !fondPropre(x)));

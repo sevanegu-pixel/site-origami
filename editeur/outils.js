@@ -98,7 +98,7 @@ function texteFini(x) {               // on sort d'un texte ajouté ; rend vrai 
   if (x.data.html !== n.html && x.data.html.replace(/<[^>]*>|&nbsp;|\s/g, "")) return false;
   const s = cleAjout(x); P.aj.splice(P.aj.indexOf(x), 1); delete P.el[s]; sel = null; sels = [];
   rendu();
-  if (pile[pile.length - 1] === JSON.stringify(P)) { dernier = pile.pop(); oublieOrigines(); range(); } else valide();      // comme s'il n'avait jamais été posé
+  if (!Fil.defausse(JSON.stringify(P))) valide();      // comme s'il n'avait jamais été posé
   peint(); return true;
 }
 

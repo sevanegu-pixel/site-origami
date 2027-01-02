@@ -399,7 +399,7 @@ const AgdFenetre = (() => {
   async function copieMots(t) { const W = D_().defaultView; try { await W.navigator.clipboard.writeText(t); } catch (e) { const z = D_().createElement("textarea"); z.value = t; z.style.cssText = "position:fixed;opacity:0"; R.appendChild(z); z.select(); D_().execCommand("copy"); z.remove(); foyer(); } }
   const aExporter = () => choix.length > 1 ? choisies() : montrees().filter(x => A.finDe(x) >= A.auj());
   const GESTES = {
-    annule: () => { if (A.annule()) { parle("Annulé"); repeint(); } }, refait: () => { if (A.refait()) { parle("Rétabli"); repeint(); } },
+    annule: () => { const t = A.annule(); if (t) { parle(t); repeint(); } }, refait: () => { const t = A.refait(); if (t) { parle(t); repeint(); } },      // la dernière chose faite sur le site, ici ou ailleurs (fil.js)
     videQ: () => { q = ""; repeint(); const c = r$("[data-champ=q]"); if (c) c.focus(); },
     manque: b => { manque = manque === b.dataset.m ? "" : b.dataset.m; V.vue = V.vue === "mois" ? "mois" : "liste"; repeint(); },
     passees: () => { V.passees = !V.passees; noteVue(); repeint(); },
@@ -584,7 +584,7 @@ const AgdFenetre = (() => {
     if (t) { q = manque = ""; if (V.sans.includes(t.e.ag)) V.sans = V.sans.filter(x => x !== t.e.ag); if (V.vue !== "mois") V.vue = "liste"; else mois = t.x.d.slice(0, 7); if (A.finDe(t.x) < A.auj()) V.passees = true; choisit([id]); } else repeint();
     if (!id) { const c = r$("[data-champ=vite]"); if (c && !estVide()) c.focus(); else foyer(); }
   }
-  /* « Annuler » et « Rétablir » des menus du Mac : dans cette fenêtre, ils défont l'agenda ; ailleurs, la page. */
+  /* « Annuler » et « Rétablir » des menus du Mac, cette fenêtre devant : elle dit elle-même ce qui vient d'être défait. */
   if (window.atelier) { const page_ = window.atelier, ici = () => R && R.ownerDocument !== document && R.ownerDocument.hasFocus(); window.atelier = Object.assign({}, page_, { annuler: () => ici() ? GESTES.annule() : page_.annuler(), retablir: () => ici() ? GESTES.refait() : page_.retablir() }); }
   if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "fichiers", titre: "Agenda", nom: "agenda", touche: "a", avec: "alt" }, () => ouvre());
   const rail = document.getElementById("rail-agenda"); if (rail) rail.onclick = () => ouvre();
