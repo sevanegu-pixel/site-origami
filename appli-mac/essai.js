@@ -3369,7 +3369,7 @@ if (Teintes.la()) {
 // 321. Ce que mep.py lit dans editeur/ pour écrire une page suit aussi dans l'appli (DU_SITE, fabrique/ouvrier.mjs) : sans cela, « Voir le site » et « Exporter » s'arrêtent dès qu'une page s'en sert
 {
   const t321 = async u => { const r = await fetch(u); return r.ok ? r.text() : ""; }, [m321, o321] = await Promise.all([t321("fabrique/mep.py"), t321("fabrique/ouvrier.mjs")]), suit321 = new Set([...o321.slice(o321.indexOf("const DU_SITE")).split("];")[0].matchAll(/"([\w-]+\.js)"/g)].map(x => x[1]));
-  const lus321 = [...new Set([...m321.matchAll(/HERE, "editeur", "([\w-]+\.js)"/g)].map(x => x[1]))], sans321 = lus321.filter(f => !suit321.has(f)); verifie(lus321.length > 15 && !sans321.length, "les fichiers des pages suivent dans l'appli (" + lus321.length + " ; oubliés : " + sans321.join(" ") + ")");
+  const lus321 = [...new Set([...m321.matchAll(/"([\w-]+\.js)"/g)].map(x => x[1]))], sans321 = lus321.filter(f => !suit321.has(f)); verifie(lus321.length > 15 && !sans321.length, "les fichiers des pages suivent dans l'appli (" + lus321.length + " ; oubliés : " + sans321.join(" ") + ")");
 }
 
 // 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
