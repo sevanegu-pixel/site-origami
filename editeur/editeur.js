@@ -38,15 +38,13 @@ const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("o
 
 /* ---------- la page ouverte ---------- */
 const cle = () => `${version}/${page}`, clePartout = () => `${version}/*`;
+function lisPage() {                  // les réglages de cette page et ceux de toutes les pages (portee.js), réunis
+  const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {}, r = Object.assign({ el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) }, porteeOuvre(a.el || {}, b.el || {}));
+  ["aj", "sec", "cop"].forEach(z => { (b[z] || []).forEach(x => r[z].push(Object.assign(copie(x), { partout: true }))); (a[z] || []).forEach(x => r[z].push(copie(x))); });
+  return r;
+}
 function ouvre() {
-  const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {};
-  P = Object.assign({ el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) }, porteeOuvre(a.el || {}, b.el || {}));      // les réglages de cette page et ceux de toutes les pages (portee.js)
-  (b.aj || []).forEach(x => P.aj.push(Object.assign(copie(x), { partout: true })));
-  (a.aj || []).forEach(x => P.aj.push(copie(x)));
-  (b.sec || []).forEach(x => P.sec.push(Object.assign(copie(x), { partout: true })));
-  (a.sec || []).forEach(x => P.sec.push(copie(x)));
-  (b.cop || []).forEach(x => P.cop.push(Object.assign(copie(x), { partout: true })));
-  (a.cop || []).forEach(x => P.cop.push(copie(x)));
+  P = lisPage();
   sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P); fenId = null;
   jalonSel = null; pileJ = []; avenirJ = [];
   frame.src = `../${version}/${coquePage(page) || page}?edition=1`;      // une page créée ici s'ouvre dans sa page de départ (voir pages.js)
@@ -54,7 +52,7 @@ function ouvre() {
 }
 function vide(it) {
   const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? COTES.some(c => o.bords[c] && o.bords[c].type && o.bords[c].type !== "droit") : plein(o[k]));
-  return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.hm;
+  return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.hm && !it.apart;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
   if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
@@ -66,6 +64,7 @@ function range() {                    // de la page ouverte vers le fichier (et 
     (it.partout ? tous : moi).el[s] = c;
   }
   porteeRange(moi, tous);             // « Toute la page », rubrique par rubrique, et les réglages communs que cette page cache (portee.js)
+  Entetes.garde(tous);                // l'en-tête qu'une autre page règle à part ne bouge pas avec celui du site (entetes.js)
   P.aj.forEach(a => { const c = copie(a); delete c.partout; (a.partout ? tous : moi).aj.push(c); });
   (P.sec || []).forEach(x => { const c = copie(x), v = x.partout ? tous : moi; delete c.partout; (v.sec = v.sec || []).push(c); });
   (P.cop || []).forEach(x => { const c = copie(x), v = x.partout ? tous : moi; delete c.partout; (v.cop = v.cop || []).push(c); });
@@ -369,10 +368,12 @@ function itemDe(s, creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
     if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
-    else if (communAuSite(e) && !estAjout(s) && !estSection(s)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
+    else if (communAuSite(e) && !estAjout(s) && !estSection(s) && !Entetes.aPart(e)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
+  if (creer && it.partout && !estAjout(s) && !estSection(s) && s !== "body" && !Pareils.est(s) && Entetes.aPart(trouve(s))) { (P.com = P.com || {})[s] = copie(it); delete P.com[s].partout; delete it.partout; }      // l'en-tête de cette page est réglé à part (entetes.js) : ce qu'on change dedans ne touche pas les autres
   if (it) { it.d = it.d || {}; it.m = it.m || {}; it.c = it.c || {}; }
+  if (creer && it && it.apart && !it.nom) drapeaux(it, trouve(s));      // réglé à part sans avoir jamais été touché
   if (creer && it && !estAjout(s) && !Pareils.est(s)) noteRangee(it, trouve(s));
   if (creer && it && s === "body") porteeDoffice(it);      // ce qui vaut d'office pour toutes les pages (portee.js)
   if (it && it.pa === undefined && !estAjout(s)) { const e = trouve(s); if (e) noteCalques(it, e); }      // noté avant que les bordures suivent la découpe
@@ -934,7 +935,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
       d.fige = d.items.length < cs_.length;
       const es = d.items.map(i => trouve(i.s));
       if (es.length) { d.r0 = union(es.map(rectPage)); prepareAimants(es); }
-      const x = seul && secDe(cs_[0]); if (x && !d.sv && !x.fen && !x.partout) d.rang = seul;      // une section ajoutée se range parmi ses voisines (⌘ : elle se pose librement, par-dessus s'il le faut) ; en mode Survol, elle glisse vers sa place survolée
+      const x = seul && secDe(cs_[0]); if (x && !d.sv && !x.fen && !aSaPlace(x)) d.rang = seul;      // une section ajoutée se range parmi ses voisines (⌘ : elle se pose librement, par-dessus s'il le faut) ; en mode Survol, elle glisse vers sa place survolée
     }
   }
   if (d.cadrage) {
@@ -978,7 +979,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
 function rangVise(e, dy) {            // une section glissée : devant ou derrière quelle voisine elle se range, dès qu'elle en passe la moitié. { v, avant, y } ou rien : elle reste là
   const m = rectPage(e); let r = null;
   for (let v = voisine(e, dy < 0 ? -1 : 1); v; v = voisine(v, dy < 0 ? -1 : 1)) {
-    if ((secDe(selecteur(v)) || {}).partout) break;
+    if (aSaPlace(secDe(selecteur(v)))) break;
     const q = rectPage(v), mi = (q.t + q.b) / 2; if (dy < 0 ? m.t > mi : m.b < mi) break;
     r = { v, avant: dy < 0, y: dy < 0 ? q.t : q.b };
   }
@@ -1069,6 +1070,7 @@ function brancheCadre() {
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
+  Entetes.arrive();                   // ou pour recevoir un en-tête, un pied de page à elle (entetes.js)
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
   win.addEventListener("load", () => setTimeout(anciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
   if (doc.readyState === "complete") setTimeout(anciens, 300);
@@ -1373,28 +1375,32 @@ function gardeTout() {                // elle ne se supprime pas et ne se masque
   if (garde.length) { sels = garde; sel = garde[garde.length - 1]; return false; }
   dit("Cette zone contient toutes les sections de la page : elle ne se supprime pas. Choisir une section, puis la supprimer.", 7000); return true;
 }
-function supprimer() {                // un ajout, une copie disparaissent ; un objet du site est masqué (il revient par l'œil des calques), une entrée d'une de ses listes retirée (listes.js)
-  let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0; if (Pareils.refuse("Supprimer") || gardeTout()) return;
+function supprimer(su) {              // un ajout, une copie disparaissent ; un objet du site est masqué (il revient par l'œil des calques), une entrée d'une de ses listes retirée (listes.js)
+  let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0, communs = 0; if (Pareils.refuse("Supprimer") || gardeTout()) return;
+  if (su !== "toutes" && Entetes.retire()) return;      // l'en-tête, le pied de page du site : de cette page seulement, ou de toutes ? (« toutes » : c'est répondu)
   const tenus = new Map(sels.map(s => [s, trouve(s)])), groupes = [].concat(...sels.map(Groupes.notes));      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
   sels.slice().forEach(s0 => {
     const e0 = tenus.get(s0), s = estAjout(s0) || estSection(s0) || !e0 || !e0.isConnected ? s0 : selecteur(e0), a = ajoutDe(s), x = secDe(s);
     if (e0 && !e0.isConnected && !a && !x) return;      // parti avec la copie qui le contenait
     if (estAjout(s) && !a) return;      // parti avec sa section
+    if ((a || x || {}).partout) communs++;
     if (a) { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[s]; }
     else if (x) {
       const e = trouve(s); if (e && !x.fen) { recolle(voisine(e, 1)); const p = voisine(e, -1); if (p && decalage(p) > 0) recolle(p); }
       partis += retireSection(x); sections++; if (x.fen) fens++; }
     else if (copieDe(s)) { const non = refusRetrait(s); if (non) dit(non, 9000); else { retireCopie(s); copies++; } }
-    else if (s !== "body" && e0) { const v = aRetirer(e0); if (!v) { geoDe(s, true).hide = true; masques++; } else { const r = retireEntree(v); if (r === "copie") copies++; else if (r) otees++; } }
+    else if (s !== "body" && e0) { const v = aRetirer(e0); if (!v) { geoDe(s, true).hide = true; masques++; if (P.el[s].partout) communs++; } else { const r = retireEntree(v); if (r === "copie") copies++; else if (r) otees++; } }
   });
   const contenu = nettoieBoites();     // une boîte part avec ce qu'elle contient
   Groupes.menage(groupes);             // d'un groupe, il ne reste peut-être qu'un objet
   sel = null; sels = []; rendu(); valide(); peint();
-  if (contenu && !sections) dit(`Boîte supprimée avec ${contenu > 1 ? "ses " + contenu + " objets" : "son objet"}. ⌘Z la fait revenir.`);
-  if (sections) dit(`${fens ? "Fenêtre" : "Section"} supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}. ⌘Z la fait revenir.`);
-  else if (masques) dit("Masqué sur " + NOMS_APPAREIL[appareil] + " : l'œil, dans les calques, le fait revenir.");
+  const dou = communs ? ", de toutes les pages" : "";      // ce qu'on voyait partout n'est plus nulle part : le dire
+  if (contenu && !sections) dit(`Boîte supprimée avec ${contenu > 1 ? "ses " + contenu + " objets" : "son objet"}${dou}. ⌘Z la fait revenir.`);
+  if (sections) dit(`${fens ? "Fenêtre" : "Section"} supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}${dou}. ⌘Z la fait revenir.`);
+  else if (masques) dit("Masqué sur " + NOMS_APPAREIL[appareil] + (communs ? ", sur toutes les pages" : "") + " : l'œil, dans les calques, le fait revenir.");
   else if (otees) dit(`${otees > 1 ? "Retirés" : "Retiré"} de la page, sur tous les écrans. L'œil des calques ou ⌘Z ${otees > 1 ? "les" : "le"} remet.`, 7000);
   else if (copies) dit(copies > 1 ? "Copies supprimées. ⌘Z les fait revenir." : "Copie supprimée. ⌘Z la fait revenir.");
+  else if (communs && !contenu) dit(`${communs > 1 ? "Supprimés" : "Supprimé"} de toutes les pages. ⌘Z ${communs > 1 ? "les" : "le"} fait revenir.`);
 }
 const retireAjout = supprimer;
 function toutChoisir() {              // tous les objets de la section sous les yeux
@@ -1461,7 +1467,7 @@ function zoneDe(e) { const a = ajoutDe(selecteur(e)); return a ? trouve(geoDe(se
 const aligne = quoi => Groupes.aligne(quoi), repartit = axe => Groupes.repartit(axe), memeTaille = quoi => Groupes.memeTaille(quoi);
 const grouper = () => Groupes.grouper(), degrouper = () => Groupes.degrouper();
 function verrouille() { if (Pareils.refuse("Verrouiller")) return; const v = !sels.every(verrou); sels.forEach(s => { const it = itemDe(s, true); if (v) it.ver = 1; else delete it.ver; }); valide(); peint(); }
-function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); }
+function masque() { if (gardeTout()) return; sels.forEach(s => { if (s !== "body") geoDe(s, true).hide = true; }); rendu(); valide(); peint(); Entetes.ditMasque(sels); }
 function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire des éléments dans la page : les repères qui passent par eux (« la 3e section ») changent de nom, et on les suit.
   const reps = new Map(), note = s => { if (s && !reps.has(s) && !Pareils.est(s)) { const x = trouve(s); if (x) reps.set(s, x); } };      // partout : le changement vaut pour toutes les pages (une copie dans le pied de page), les réglages communs changent donc de nom aussi
   const VERS = ["svpar", "svx"], change = (o, k, f) => { if (o && o[k]) o[k] = f(o[k]); };
@@ -1485,7 +1491,7 @@ function gardeReperes(bouge, partout) {  // bouge() déplace, ajoute ou retire d
 function reordonne(l, vers, avant) {  // place un élément (ou plusieurs, voisins eux aussi) juste avant ou après son voisin « vers » : ils changent vraiment de place dans la page
   const es = [].concat(l), e = es[0], p = e.parentElement, enf = mepEnfants(p);
   if (entreeMenuDe(e)) { rangeMenu(e, vers, avant); return; }      // un lien d'un menu du site : c'est le plan des pages qui change, donc tous les menus de toutes les pages
-  if ((secDe(selecteur(e)) || {}).partout) { dit("Une section commune à toutes les pages se place tout en haut ou tout en bas : réglage « Place », dans le volet de droite."); return; }
+  if (aSaPlace(secDe(selecteur(e)))) { dit("Un en-tête ou un pied de page se place tout en haut ou tout en bas : réglage « Place », dans le volet de droite."); return; }
   if (sectionDe(e) === e) [e, voisine(e, 1), avant ? vers : voisine(vers, 1)].forEach(recolle);      // les sections qui changent de voisine se collent à la nouvelle
   mepOrigine(p);
   const suite = enf.filter(x => !es.includes(x)); suite.splice(suite.indexOf(vers) + (avant ? 0 : 1), 0, ...es);
@@ -1497,12 +1503,12 @@ const rangVu = c => c.tagName === "MEP-S" ? "s:" + c.getAttribute("data-id") : e
 function ordreNaturel(p, k) {         // l'ordre des enfants de p quand rien n'est noté, tel que mepOrdonne le ferait (applique.js)
   const l = mepOrigine(p).map(c => c.__mepRang);
   mepEnfants(p).filter(estCopie).forEach(c => { const i = c.__mepDe ? l.indexOf(rangVu(c.__mepDe)) : -1; l.splice(i < 0 ? l.length : c.__mepAv ? i : i + 1, 0, rangVu(c)); });
-  return l.concat(P.sec.filter(x => !x.partout && !x.fen && x.dans === k).map(x => "s:" + x.id));
+  return l.concat(P.sec.filter(x => !aSaPlace(x) && !x.fen && x.dans === k).map(x => "s:" + x.id));
 }
 function noteOrdre(p) {               // note l'ordre des enfants de p tel qu'il est dans la page (rien à noter s'il va de soi)
   mepOrigine(p); noteVoisins(p);
-  const k = selecteur(p), communes = new Set(P.sec.filter(x => x.partout).map(x => x.id));
-  const liste = mepEnfants(p).filter(c => !(c.tagName === "MEP-S" && communes.has(c.getAttribute("data-id"))) && !c.hasAttribute("data-mep-z")).map(rangVu);
+  const k = selecteur(p), tenues = new Set(P.sec.filter(aSaPlace).map(x => x.id));
+  const liste = mepEnfants(p).filter(c => !(c.tagName === "MEP-S" && tenues.has(c.getAttribute("data-id"))) && !c.hasAttribute("data-mep-z")).map(rangVu);
   // va de soi : les éléments du gabarit dans leur ordre, chaque copie après son voisin, puis les sections ajoutées dans l'ordre où elles ont été créées
   if (JSON.stringify(liste) === JSON.stringify(ordreNaturel(p, k))) delete P.ord[k]; else P.ord[k] = liste;
 }
@@ -1580,10 +1586,11 @@ function dessousDe(x, y) {            // ce que la page montre à cet endroit de
 }
 /* ---------- sections ajoutées ---------- */
 /* Une section ajoutée est une balise <mep-s> posée dans le fil de la page : parmi les sections du gabarit, ou seule sur une page vierge.
-   P.sec : [{ id, dans (le repère de son parent), partout, place }] ; ses réglages (hauteur, fond, bords…) sont dans P.el comme ceux de
+   P.sec : [{ id, dans (le repère de son parent), partout, place (« haut », « bas » : un en-tête, un pied de page) }] ; ses réglages (hauteur, fond, bords…) sont dans P.el comme ceux de
    n'importe quelle zone ; sa place parmi ses voisines est dans P.ord ("s:<id>"). Les objets qu'on y pose sont ses enfants : leur place
    se dit en CSS (voir declAccroche), si bien qu'une page créée de zéro s'écrit toute faite dans son fichier. */
 const secDe = s => estSection(s) ? P.sec.find(x => cleSection(x) === s) || null : null;
+const aSaPlace = x => !!x && !x.fen && !!(x.partout || x.place);      // un en-tête, un pied de page (de toutes les pages, ou d'une seule : entetes.js) : tout en haut ou tout en bas, hors de l'ordre des autres sections
 const enfantsSection = s => P.aj.filter(a => a.dans === s);
 function creeSection(it, ref, plus) { // pose une section après la zone « ref » (celle qu'on a sous les yeux, par défaut) et rend son repère
   if (fenId) { fenId = null; fenAJour(); if (ref && ref.closest("mep-f")) ref = null; }      // une fenêtre surgissante était ouverte : on revient à la page
@@ -1600,7 +1607,7 @@ function creeSection(it, ref, plus) { // pose une section après la zone « ref 
   P.el[s] = Object.assign({ d: { h: 520 }, m: { h: 460 }, c: {}, nom: "Section ajoutée" }, copie(it));
   rendu();
   const n = trouve(s);
-  if (n && (apres || debut) && !(plus && plus.partout)) { const suite = mepEnfants(p).filter(x => x !== n); suite.splice(debut ? 0 : suite.indexOf(apres) + 1, 0, n); mepPlace(p, suite); }
+  if (n && (apres || debut) && !aSaPlace(plus)) { const suite = mepEnfants(p).filter(x => x !== n); suite.splice(debut ? 0 : suite.indexOf(apres) + 1, 0, n); mepPlace(p, suite); }
   if (n) { noteOrdre(p); rendu(); }
   return s;
 }
@@ -1642,14 +1649,16 @@ function suitPartage(s) {             // un objet posé dans une section commune
 }
 function partageSection(s, oui) {     // une section commune à toutes les pages (en-tête, pied de page) : elle se range tout en haut ou tout en bas de chaque page
   const x = secDe(s), n = trouve(s); if (!x || !n) return;
-  if (oui) {
-    const voisins = mepEnfants(n.parentElement);
-    x.partout = true; x.place = x.place || (voisins.indexOf(n) < voisins.length / 2 ? "haut" : "bas"); P.el[s].partout = true;
-    for (const k in P.ord) P.ord[k] = P.ord[k].filter(v => v !== "s:" + x.id);
-  allegeOrdre();
-  } else { delete x.partout; delete x.place; delete P.el[s].partout; noteOrdre(n.parentElement); }      // redevenue propre à la page, elle reste où elle était
+  if (oui) { x.partout = true; P.el[s].partout = true; placeSection(x, x.place || bordDe(n)); }
+  else { delete x.partout; delete P.el[s].partout; if (!x.place) noteOrdre(n.parentElement); }      // redevenue propre à la page, elle y reste où elle était
   enfantsSection(s).forEach(a => suitPartage(cleAjout(a)));
   rendu(); valide(); peint();
+}
+const bordDe = n => { const l = mepEnfants(n.parentElement); return l.indexOf(n) < l.length / 2 ? "haut" : "bas"; };      // est-elle plutôt en haut, ou plutôt en bas de la page ?
+function placeSection(x, place) {     // « haut » : l'en-tête, « bas » : le pied de page, avant ou après tout le reste ; rien : parmi les autres sections, là où elle est
+  const n = trouve(cleSection(x));
+  if (place) { x.place = place; for (const k in P.ord) P.ord[k] = P.ord[k].filter(v => v !== "s:" + x.id); allegeOrdre(); }
+  else { delete x.place; if (n) noteOrdre(n.parentElement); }
 }
 function versSection(s, zone) {       // l'ajout s passe dans une autre section : dans une section ajoutée, il y entre pour de bon ; ailleurs, il passe dans le calque de la page (rien ne le coupe)
   const a = ajoutDe(s), it = itemDe(s, true), g = geoDe(s, true), k = selecteur(zone);

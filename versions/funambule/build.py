@@ -414,7 +414,7 @@ SCRIPT = """<div class="lightbox" hidden><button class="lb-close" type="button">
  var fils=[].slice.call(document.querySelectorAll(".fil")).map(function(f){return {el:f,svg:f.querySelector("svg"),p:f.querySelector("path"),h:f.querySelector(".eq"),sg:+f.dataset.s||1,phi:0,om:0,e:0}});
  function geo(){
   W=innerWidth;H=innerHeight;
-  var tr=top.getBoundingClientRect();hW=tr.width;wy=parseFloat(getComputedStyle(top).getPropertyValue("--wy"))||50;
+  var tr=top.getBoundingClientRect();hW=tr.width||1;wy=parseFloat(getComputedStyle(top).getPropertyValue("--wy"))||50;
   pends.forEach(function(p){var r=p.el.getBoundingClientRect();p.x=r.left+r.width/2-tr.left;p.vis=r.width>0});
   var lr=logo.getBoundingClientRect();lx=lr.left+lr.width/2-tr.left;
   fils.forEach(function(f){var fr=f.el.getBoundingClientRect(),sr=f.svg.getBoundingClientRect(),fs=parseFloat(getComputedStyle(f.h).fontSize);

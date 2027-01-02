@@ -50,9 +50,11 @@ def refait(dossier, version, pages, r, ici=False):
         composants.update(mep.composants_de(s))
         return s.replace("<head>", "<head>" + copie, 1) if ici and f.endswith(".html") else s
     change(finit)
-    for f, texte in ({} if ici else mep.annexes(dossier, version, pages, r)).items():
-        with open(os.path.join(dossier, f), "w", encoding="utf-8") as e:
-            e.write(texte)
+    a_cote = {} if ici else mep.annexes(dossier, version, pages, r)
+    mep.ecrit_fichiers(dossier, a_cote)
+    for f, texte in a_cote.items():
+        if f.startswith("mails/"):
+            polices.update(d + "/police.css" for d in mep.POLICE_MAIL.findall(json.loads(texte)["html"]))
     return sorted(polices), sorted(composants)
 
 
@@ -68,7 +70,9 @@ def repond(demande):
                 e.write(texte)
     polices, composants = refait(dossier, d["version"], d["pages"], d.get("reglages") or {}, bool(d.get("ici")))
     rend = {}
-    for f in sorted(os.listdir(dossier)):
-        with open(os.path.join(dossier, f), encoding="utf-8") as e:
-            rend[f] = e.read()
+    for d_, _, fichiers in sorted(os.walk(dossier)):
+        for f in sorted(fichiers):
+            p = os.path.join(d_, f)
+            with open(p, encoding="utf-8") as e:
+                rend[os.path.relpath(p, dossier).replace(os.sep, "/")] = e.read()
     return json.dumps({"fichiers": rend, "polices": polices, "composants": composants}, ensure_ascii=False)
