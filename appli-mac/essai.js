@@ -2403,6 +2403,44 @@ if (Teintes.la()) {
   } finally { if (mode !== "edit") passeMode("edit"); MepDecors.arrete(doc); choisit(null); while (pile.length > n202) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P202 && !doc.querySelector("mep-d,[data-mepd]") && erreursJs.length === e202, "décors animés : tout annulé, sans erreur (" + erreursJs.slice(e202).join(" ; ") + ")");
 }
+// 203. Souris et lumière (anime-souris.js, anime-souris-volet.js) : chaque geste, lumière, curseur, traînée et clic joué un instant sous une souris imaginaire, le volet qui en pose et les règle,
+// une section, un texte, toute la page, puis « Naviguer » avec une souris
+{
+  choisit(null); const P203 = JSON.stringify(P), n203 = pile.length, e203 = erreursJs.length, dort203 = ms => new Promise(f => setTimeout(f, ms)), calme203 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const b203 = document.createElement("div"); b203.style.cssText = "position:fixed;left:0;top:0;width:300px;height:200px;overflow:hidden;z-index:-1;opacity:.01"; document.body.appendChild(b203);
+  const pleine203 = x => [...x.querySelectorAll("canvas")].some(c => { if (c.width < 2) return false; const t = document.createElement("canvas"); t.width = 90; t.height = 60; const k = t.getContext("2d"); k.drawImage(c, 0, 0, 90, 60); return k.getImageData(0, 0, 90, 60).data.some((v, i) => i % 4 === 3 && v > 8); });
+  const souris203 = (x, y, t) => { const e = doc.elementFromPoint(x, y) || doc.body; ["pointerover", "pointermove"].forEach(n => e.dispatchEvent(new win.PointerEvent(n, { bubbles: true, clientX: x, clientY: y, pointerType: "mouse", pointerId: 1 }))); if (t) ["pointerdown", "pointerup"].forEach(n => e.dispatchEvent(new win.PointerEvent(n, { bubbles: true, clientX: x, clientY: y, pointerType: "mouse", pointerId: 1, button: 0 }))); };
+  const lum203 = e => e && e.querySelector(":scope>mep-lum"), groupe203 = g => panneau.querySelector(`.grp[data-g="${g}"]`), change203 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    const muets = []; let combien = 0;
+    for (const q of Object.keys(CATALOGUE_SOURIS)) for (const t of Object.keys(CATALOGUE_SOURIS[q])) {
+      combien++; try {
+        const S = MiniSouris.scene(b203, { q, t, v: { t } }), o = S.x.querySelector(".sou-objet"), l = S.x.querySelector("mep-lum"); let vif = false;
+        for (let i = 0; i < 90 && !vif; i++) { S.y.avance(0.033); if (i % 3) continue; vif = q === "m" ? o.getAnimations().length > 0 : q === "l" ? !!l && parseFloat(l.style.getPropertyValue("--p")) > 0.5 && (!l.querySelector("canvas") || pleine203(l)) : pleine203(S.x); }
+        if (!vif) muets.push(q + "-" + t); S.y.arrete(); S.x.remove();
+      } catch (e) { muets.push(q + "-" + t + " : " + e.message); b203.textContent = ""; }
+      if (!(combien % 6)) await dort203(0);
+    }
+    verifie(!muets.length && combien > 100, "chaque effet de souris se voit (" + (muets.slice(0, 6).join(", ") || combien) + ")");
+    verifie(FAMILLES_MODELES.find(x => x[0] === "Souris et lumière")[1].every(k => /aucun$/.test(k) || VIGNETTES[k]), "chaque effet du catalogue a son image");
+    win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel; trouve(S).scrollIntoView({ block: "center", behavior: "instant" }); rubVoulue = "anim"; peint(); await dort203(60);
+    verifie(!!groupe203("lumsouris") && !!groupe203("cursouris") && !groupe203("gestes"), "une section : « Lumière sous la souris » et le curseur, pas de geste");
+    groupe203("lumsouris").querySelector('[data-act="souFamille"][data-v="lumiere"]').click(); groupe203("lumsouris").querySelector('[data-act="souChoisit"][data-v="halo"]').click(); verifie(P.el[S].c.lum.t === "halo" && !!lum203(trouve(S)), "un clic pose la lumière");
+    await attends(() => parseFloat(lum203(trouve(S)).style.getPropertyValue("--p")) > 0.3, "la lumière montrée par une souris imaginaire", 20000); change203(groupe203("lumsouris").querySelector('input[type=number][data-k="c.lum.k"]'), "150"); verifie(P.el[S].c.lum.k == 150, "sa taille se règle");
+    const s203 = (compile(P.el, P.aj, P.ord, P.sec, P.cop).souris || []).find(x => x.l && x.l.t === "halo"); verifie(!!s203 && s203.l.k == 150 && !/undefined|NaN/.test(JSON.stringify(s203)), "le site la recevra");
+    groupe203("lumsouris").querySelector('[data-act="souRetire"]').click(); verifie(!P.el[S].c.lum && !doc.querySelector("mep-lum"), "« Retirer »"); recule(pile, avenir); verifie(!!P.el[S].c.lum && !!lum203(trouve(S)), "« Annuler » la rend");
+    ajoute("bouton", { html: "Un bouton" }, 200, 60, {}); const B = sel; rubVoulue = "anim"; peint(); groupe203("gestes").querySelector('[data-act="souFamille"][data-v="penche"]').click(); groupe203("gestes").querySelector('[data-act="souChoisit"][data-v="penche"]').click(); verifie(P.el[B].c.an.m.t === "penche", "un bouton se penche sous la souris");
+    const anime203 = () => trouve(B).getAnimations().some(a => a.effect.getKeyframes().some(k => /rotate/.test(k.transform || ""))); if (!calme203) { await attends(anime203, "le geste montré", 20000); verifie(true, "« Voir » le montre tout de suite"); }
+    MepSouris.arrete(doc); choisit(doc.body, false, true); rubVoulue = "anim"; peint(); verifie(!!groupe203("cursouris") && !!groupe203("cursouris").querySelector(".portee"), "toute la page : son curseur, et « Vaut pour »");
+    chaqueSouris(c => { poseSouris(c, "f", { t: "anneau" }); poseSouris(c, "q", { t: "ruban" }); poseSouris(c, "k", { t: "confettis" }); }); MepSouris.arrete(doc); verifie(!!sel && !!itemDe("body", false).c.cur.k, "un curseur, sa traînée, son clic");
+    passeMode("navigue"); await dort203(200); trouve(B).scrollIntoView({ block: "center", behavior: "instant" }); await dort203(100); let r = trouve(B).getBoundingClientRect(), i203 = 0; const passe203 = () => { i203++; souris203(r.left + r.width * (0.3 + 0.5 * Math.abs(Math.sin(i203 * 0.7))), r.top + r.height * (0.3 + 0.4 * Math.abs(Math.cos(i203 * 0.9))), !(i203 % 5)); };
+    await attends(() => { passe203(); return parseFloat(lum203(trouve(S)).style.getPropertyValue("--p")) > 0.3; }, "la lumière sous la souris, en « Naviguer »", 20000); verifie(true, "« Naviguer » : la lumière suit la souris");
+    if (calme203) { verifie(!anime203() && !doc.querySelector("mep-cur"), "« Naviguer » : ni geste ni curseur pour qui demande moins de mouvement"); }
+    else { await attends(() => { passe203(); return anime203() && !!doc.querySelector("mep-cur") && pleine203(doc.querySelector("mep-cur")); }, "le geste et le curseur, en « Naviguer »", 20000); verifie(true, "« Naviguer » : le bouton répond, le curseur se dessine"); } bilan.souris = combien + (calme203 ? " (moins de mouvement)" : "");
+    win.dispatchEvent(new win.Event("blur")); passeMode("edit"); await dort203(150);
+  } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {

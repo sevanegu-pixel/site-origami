@@ -17,6 +17,7 @@ const PORTEE = {                      // les rubriques de « Toute la page » : 
   bordure: { k: /^(bd|rayon|rayons|rond|filet|orne)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|ombs|refl|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },
   nav: { k: /^(mnu|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
+  souris: { k: /^(cur|lum)$/, nom: "Souris", son: "ses propres effets de souris", leur: "leurs propres effets de souris", commun: "la souris commune", ce: "Ces effets de souris", tous: true },      // anime-souris-volet.js
   plus: { k: /./, nom: "Plus", son: "ses propres réglages", leur: "leurs propres réglages", commun: "les réglages communs", ce: "Ces réglages" },
 };
 const PORTEE_ELEMENT = { nom: "Réglages", son: "ses propres réglages pour cet élément", leur: "leurs propres réglages pour cet élément", commun: "les réglages communs", ce: "Ces réglages" };

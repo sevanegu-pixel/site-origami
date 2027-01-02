@@ -17,6 +17,7 @@ const DU_SITE = [
   "passage.js",
   "anime-decor.js",
   "anime-scenes.js",
+  "anime-souris.js",
 ];
 let pret;
 const prepare = () => pret || (pret = (async () => {
