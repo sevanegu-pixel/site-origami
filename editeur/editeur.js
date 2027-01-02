@@ -802,7 +802,8 @@ function accroche(s, force) {         // force : { h, v } choisis à la main ; s
     const longe = (bord, enFace) => bord <= 60 && bord <= enFace && (vu.d == null || bord <= vu.d);      // à 60 px au plus d'un bord, et plus près de lui que de tout contenu
     const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.l - r.l, r.r - o.r) ? "g" : longe(r.r - o.r, o.l - r.l) ? "d" : "";
     const bv = o.t <= r.t + 2 ? "h" : o.b >= r.b - 2 ? "b" : longe(o.t - r.t, r.b - o.b) ? "h" : longe(r.b - o.b, o.t - r.t) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
-    h = h || bh || vu.h || "c"; v = v || bv || vu.v || "h";       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
+    const aj = ajoutDe(s), vif = aj && (ELEMENTS[aj.type] || {}).suit;      // sa hauteur change toute seule (un formulaire) : il grandit vers le bas, jamais par-dessus ce qui est au-dessus de lui
+    h = h || bh || vu.h || "c"; v = v || ((typeof vif === "function" ? vif(aj.data || {}) : vif) ? "h" : bv || vu.v || "h");       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
   }
   const l = S.clientWidth || Math.round(r.r - r.l), w = Math.round(e.offsetWidth);
   if (g.acc === h && (g.accy || "h") === v && (h !== "e" || (g.wl === l && g.w === w))) return false;
