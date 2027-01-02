@@ -159,5 +159,5 @@ const StudioSuivi = (() => {
       if (e(Math.max(0, i - 3), Math.min(n - 1, i + 2)) < .8 || r.length && i - r[r.length - 1] < 4) continue; r.push(i);
     } return r;
   }
-  return { suis, trouve, etat, lis, cadre, place, enPoints, plans, tranche, vignette, ecart, PAS };
+  return { suis, trouve, etat, lis, cadre, place, enPoints, plans, tranche, vignette, ecart, autour, commun, PAS };
 })();

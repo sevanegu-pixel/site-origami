@@ -8,6 +8,7 @@
            c: [les morceaux : { id, s: la source, g: "video", "image" ou "fige", a, b (dans la source, en secondes), d (durée d'une image), v: vitesse, inv: à l'envers, r: recette (studio-moteur.js), mv: le cadre qui bouge, p: passage vers le suivant, … }], t: [textes et images par-dessus], s: [sons] }
    StudioFilm.film(m, source) → F, qui dessine : m, le moteur (studio-moteur.js) ; source(id) → S.
      await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur ; F.prevois(plan, t) ouvre d'avance le morceau d'après
+     Un morceau détouré (voir studio-vif.js) : F.vise = le morceau qu'on est en train de détourer ; F.detoureTout(plan, ips) cherche d'avance la forme du sujet sur toutes les images du film, F.VF.etat() dit où il en est
    StudioFilm.voix(plan, source) → tout ce qui s'entend, pour StudioSon ; StudioFilm.son(plan, source, { debit, arret }) → la piste de son du fichier ; StudioFilm.sors(F, plan, o) → le mp4
    StudioFilm.bouge(morceau, u, cadre, image) → le cadre, u secondes après le début du morceau, quand il avance, recule ou suit quelqu'un (c.mv ; pour « Suivre quelqu'un », voir studio-suivi.js)
    Le sommaire des fichiers est lu par mp4Ouvre (mp4.js) ; ce que l'ordinateur ne sait pas décoder image par image passe par une balise <video>, plus lente. */
@@ -204,45 +205,64 @@ const StudioFilm = (() => {
   const teinte = h => [1, 3, 5].map(i => parseInt((h || "#000000").substr(i, 2), 16) / 255);
 
   function film(m, source) {
-    const fils = new Map(), fixes = new Map(); let tour = 0, compte = 0, octets = null;
-    const jette = (id, f) => { fils.delete(id); f.flux.ferme(); if (f.droit) m.oublie(f.droit); if (f.brut) m.oublie(f.brut); };
+    const fils = new Map(), fixes = new Map(), VF = StudioVif.ouvre(m); let tour = 0, compte = 0, octets = null;
+    const jette = (id, f) => { fils.delete(id); f.flux.ferme(); for (const y of [f, f.bis]) if (y) { m.oublie(y.droit); m.oublie(y.brut); } };
     function fil(c, S, r, pris) {     // le fil d'images d'un morceau ; coupé en deux, un morceau continue sur le même fil
       let f = fils.get(c.id); if (f && f.S !== S) { jette(c.id, f); f = null; }
       if (!f) for (const [id, g] of fils) if (g.S === S && !pris.includes(id) && g.r >= 0 && r >= g.r && r - g.r < 24) { fils.delete(id); fils.set(c.id, g); f = g; break; }
       if (!f) { f = { S, flux: flux(S), r: -1, brut: null, droit: null }; fils.set(c.id, f); }
       f.vu = ++compte; while (fils.size > 5) { let vieux = null; for (const [id, g] of fils) if (!pris.includes(id) && (!vieux || g.vu < vieux[1].vu)) vieux = [id, g]; if (!vieux || vieux[1] === f) break; jette(...vieux); } return f;
     }
-    function monte(f, y) {            // une image décodée, donnée à la carte graphique, droite
-      if (f.r === y.r && f.brut && !f.S.lent) return; const S = f.S, q = S.q || 0, [l, h] = q & 1 ? [S.h, S.l] : [S.l, S.h]; if (f.brut) m.change(f.brut, y.f); else f.brut = m.image(y.f, l, h, { video: 1 });
-      if (q) { if (!f.droit) { const k = Math.min(1, m.max / Math.max(l, h)); f.droit = m.surface(Math.round(S.l * k), Math.round(S.h * k)); } m.passe("droit", f.droit, { T: f.brut, q }, DROIT); } f.r = y.r;
+    function monte(f, y, double) {    // une image décodée, donnée à la carte graphique, droite ; double : celle qu'on regarde attend, intacte, que la suivante soit détourée
+      if (f.r === y.r && f.brut && !f.S.lent) return; if (double && f.vue && f.vue === (f.droit || f.brut)) { const a = f.bis || {}; f.bis = { brut: f.brut, droit: f.droit, r: f.r }; f.brut = a.brut || null; f.droit = a.droit || null; } const S = f.S, q = S.q || 0, [l, h] = q & 1 ? [S.h, S.l] : [S.l, S.h]; if (f.brut) m.change(f.brut, y.f); else f.brut = m.image(y.f, l, h, { video: 1 });
+      if (q) { if (!f.droit) { const k = Math.min(1, m.max / Math.max(l, h)); f.droit = m.surface(Math.round(S.l * k), Math.round(S.h * k)); } m.passe("droit", f.droit, { T: f.brut, q }, DROIT); } f.r = y.r; StudioSujet.autre(f.droit || f.brut);
     }
     function fixe(S, pris) {          // une photo chez la carte graphique ; les huit dernières y restent
       let x = fixes.get(S); if (!x) { x = { i: null, p: null }; fixes.set(S, x); x.p = (async () => { const c = S.image || await S.charge(); if (fixes.get(S) !== x) return null; x.i = m.image(c); if (S.charge) S.image = null; return x.i; })(); x.p.catch(() => { if (fixes.get(S) === x) fixes.delete(S); }); }
       x.vu = ++compte; while (fixes.size > 8) { let v = null; for (const [T, y] of fixes) if (T !== S && !(pris && pris.has(T)) && (!v || y.vu < v[1].vu)) v = [T, y]; if (!v) break; fixes.delete(v[0]); m.oublie(v[1].i); } return x.i || x.p;
     }
+    /* ---------- le sujet de chaque image : un fond, un contour, un texte derrière lui… ---------- */
+    const surSujet = r => !!r && (StudioSujet.change(r.suj) || (r.loc || []).some(l => !l.off && l.r && l.z && l.z.g === "sujet") || (r.fx || []).some(e => !e.off && e.z && e.z.g === "sujet")), aSujet = c => c.g === "video" ? (c.su || []).some(s => s.l && !s.off) : !!(c.r && c.r.suj && ((c.r.suj.p || []).length || (c.r.suj.t || []).length));
+    const derriere = (pl, t) => (pl.P.t || []).some(i => i.der && !i.off && t >= i.de - 1e-6 && t < i.de + i.d - 1e-6), veut = (pl, x, t) => aSujet(x.c) && (surSujet(x.c.r) || F.vise === x.c.id || x.i != null && derriere(pl, t)), montreS = e => !!e.img && (e.img.vif ? !!e.img.vif.l : e.x.c.g !== "video" && aSujet(e.x.c));
+    async function habille(pl, t, x, u, S, img, f, pris, fixees) {     // ce qu'il faut à cette image avant de se montrer : son autre fond, et la forme de son sujet
+      const c = x.c, s = c.r && c.r.suj, b = s && !s.off && s.fond && s.fond.g === "image" && s.fond.s ? source(s.fond.s) : null; let fond = null;
+      if (b && b.sorte === "image") fond = await fixe(b, fixees); else if (b && b.sorte === "video") { const r = b.rangDe(borne(u - x.de, 0, x.d) % Math.max(.04, b.duree)), g = fil("fond " + c.id, b, r, pris); if (g.r !== r || !g.brut) { const y = await g.flux.image(r, { avance: 3 }); if (!y) return false; monte(g, y, true); } fond = g.droit || g.brut; g.vue = fond; } img.fond = fond;
+      if (!veut(pl, x, t)) { img.vif = null; return true; } if (c.g !== "video") { img.vif = null; if (s) await StudioSujet.prepare(m, img, s).catch(e => { console.warn("détourer", e); }); return true; } const r = f.r; return VF.pose(img, { c, S, r }, () => !!img.t && f.r === r && (f.droit || f.brut) === img);
+    }
     async function prepare(pl, t, o) { // rend la scène, ou rien si une autre a été demandée entre-temps
       o = o || {}; const moi = ++tour, scenes = [[morceaux(pl, t), t]]; if (pl.boucle && t < pl.boucle) scenes.push([morceaux(pl, pl.duree + t), pl.duree + t]);
-      const sur = (pl.P.t || []).filter(c => (c.g === "video" || c.g === "image") && !c.off && t >= c.de - 1e-6 && t < c.de + c.d - 1e-6).map(c => [{ c, de: c.de, a: c.de + c.d, d: c.d }, t]), tous = scenes.flatMap(([l, u]) => l.map(x => [x, u])).concat(sur), pris = tous.map(([x]) => x.c.id), fixees = new Set(tous.map(([x]) => source(x.c.s)).filter(S => S && S.sorte === "image"));      // sur : les images et les vidéos posées par-dessus
+      const sur = (pl.P.t || []).filter(c => (c.g === "video" || c.g === "image") && !c.off && t >= c.de - 1e-6 && t < c.de + c.d - 1e-6).map(c => [{ c, de: c.de, a: c.de + c.d, d: c.d }, t]), tous = scenes.flatMap(([l, u]) => l.map(x => [x, u])).concat(sur), pris = tous.flatMap(([x]) => [x.c.id, "fond " + x.c.id]), fixees = new Set(tous.flatMap(([x]) => [source(x.c.s), x.c.r && x.c.r.suj && x.c.r.suj.fond && source(x.c.r.suj.fond.s)]).filter(S => S && S.sorte === "image"));      // sur : les images et les vidéos posées par-dessus
       const faits = await Promise.all(tous.map(async ([x, u]) => {
-        const S = source(x.c.s); if (!S || S.sorte === "son") return { x, u, img: null }; if (S.sorte === "image") return { x, u, img: await fixe(S, fixees) };
-        const r = S.rangDe(instant(x, u, S)), f = fil(x.c, S, r, pris); f.pris = moi; if (f.r === r && f.brut && !S.lent && !o.joue) return { x, u, img: f.droit || f.brut };
-        const y = await f.flux.image(r, { avance: x.c.inv || x.c.g === "fige" ? 0 : o.avance == null ? (o.joue ? 5 : 1) : o.avance, arriere: x.c.inv ? 12 : 0, joue: o.joue, vitesse: x.c.v || 1 }); if (!y) return moi === tour ? { x, u, img: f.droit || f.brut } : null;
-        try { monte(f, y); } catch (e) { return null; } return { x, u, img: f.droit || f.brut, r: y.r };
+        const S = source(x.c.s); if (!S || S.sorte === "son") return { x, u, img: null }; if (S.sorte === "image") { const img = await fixe(S, fixees); return img && await habille(pl, t, x, u, S, img, null, pris, fixees) ? { x, u, img } : null; }
+        const r = S.rangDe(instant(x, u, S)), f = fil(x.c, S, r, pris); f.pris = moi; const pret = async q => { const img = f.droit || f.brut; return await habille(pl, t, x, u, S, img, f, pris, fixees) ? Object.assign({ x, u, img, f }, q) : null; }; if (f.r === r && f.brut && !S.lent && !o.joue) return pret();
+        const y = await f.flux.image(r, { avance: x.c.inv || x.c.g === "fige" ? 0 : o.avance == null ? (o.joue ? 5 : 1) : o.avance, arriere: x.c.inv ? 12 : 0, joue: o.joue, vitesse: x.c.v || 1 }); if (!y) return moi === tour && f.brut ? pret() : null;
+        try { monte(f, y, veut(pl, x, t)); } catch (e) { return null; } return pret({ r: y.r });
       }));
-      if (moi !== tour || faits.some(x => !x)) return null; const n = scenes[0][0].length, z = faits.length - sur.length; return { pl, t, l: faits.slice(0, n), fin: faits.slice(n, z), sur: faits.slice(z) };
+      if (moi !== tour || faits.some(x => !x)) return null; faits.forEach(e => { if (e.f) { e.f.vue = e.img; delete e.f; } }); const n = scenes[0][0].length, z = faits.length - sur.length; return { pl, t, l: faits.slice(0, n), fin: faits.slice(n, z), sur: faits.slice(z) };
     }
     const recette = (x, u, img) => { const c = x.c, r = c.r || {}; return c.mv && c.mv.t ? Object.assign({}, r, { cadre: bouge(c, borne(u - x.de, 0, x.d), r.cadre, img) }) : r; };
-    function un(e, L, H, o) { const c = m.cible(L, H); if (!e.img) { m.passe("uni", c, {}, `void main(){ sort = vec4(0., 0., 0., 1.); }`); return c; } const r = o.essai && o.essai.id === e.x.c.id ? o.essai.r : recette(e.x, e.u, e.img); m.rendre(e.img, o.nu ? { cadre: r.cadre, bord: r.bord } : r, { dim: [L, H], vers: c, nu: o.nu ? 1 : 0, t: e.u, alerte: o.alerte }); return c; }
-    function bande(l, L, H, o) {      // un morceau, ou deux et leur passage
-      const a = un(l[0], L, H, o); if (l.length < 2) return a; const b = un(l[1], L, H, o), x = l[0].x, p = borne((l[1].u - l[1].x.de) / x.ts, 0, 1), s = StudioPassages.pose(m, a, b, x.c.p, p, l[1].u); m.rends(a); m.rends(b); return s;
+    function un(e, L, H, o, s) {      // s : la scène, quand un texte y passe derrière le sujet : il se dessine alors avec chaque morceau, puis le sujet repasse devant
+      const c = m.cible(L, H), D = s && montreS(e) ? {} : null; if (!e.img) m.passe("uni", c, {}, `void main(){ sort = vec4(0., 0., 0., 1.); }`);
+      else { const r = o.essai && o.essai.id === e.x.c.id ? o.essai.r : recette(e.x, e.u, e.img); m.rendre(e.img, o.nu ? { cadre: r.cadre, bord: r.bord } : r, { dim: [L, H], vers: c, nu: o.nu ? 1 : 0, t: e.u, alerte: o.alerte, veut: D }); }
+      if (!s) return c; const n = StudioTextes.pose(m, c, s, L, H, Object.assign({}, o, { der: 1 })); if (n === c || !D || !D.S) { if (n !== c) m.rends(c); if (D) m.rends(D.S); return n; } const y = StudioSujet.devant(m, c, n, D.S, D.bo); [c, n, D.S].forEach(m.rends); return y;
+    }
+    function bande(l, L, H, o, s) {   // un morceau, ou deux et leur passage
+      const a = un(l[0], L, H, o, s); if (l.length < 2) return a; const b = un(l[1], L, H, o, s), x = l[0].x, p = borne((l[1].u - l[1].x.de) / x.ts, 0, 1), z = StudioPassages.pose(m, a, b, x.c.p, p, l[1].u); m.rends(a); m.rends(b); return z;
     }
     function compose(s, L, H, o) {
-      o = o || {}; let c = bande(s.l, L, H, o); if (s.fin.length) { const a = bande(s.fin, L, H, o), b = StudioPassages.pose(m, a, c, { t: "fondu" }, s.t / s.pl.boucle, s.t); m.rends(a); m.rends(c); c = b; }
-      if (!o.nu && typeof StudioTextes !== "undefined" && (o.essai && o.essai.t || s.pl.P.t && s.pl.P.t.length)) { const n = StudioTextes.pose(m, c, s, L, H, o); if (n !== c) { m.rends(c); c = n; } } return c;
+      o = o || {}; const e = o.essai && o.essai.t, tx = !o.nu && typeof StudioTextes !== "undefined" && (e || s.pl.P.t && s.pl.P.t.length), der = tx && (e && e.der || derriere(s.pl, s.t)) && s.l.some(montreS) ? s : null;
+      let c = bande(s.l, L, H, o, der); if (s.fin.length) { const a = bande(s.fin, L, H, o, der), b = StudioPassages.pose(m, a, c, { t: "fondu" }, s.t / s.pl.boucle, s.t); m.rends(a); m.rends(c); c = b; }
+      if (tx) { const n = StudioTextes.pose(m, c, s, L, H, der ? Object.assign({}, o, { der: 0 }) : o); if (n !== c) { m.rends(c); c = n; } } return c;
     }
     function voile(s) { const f = s.pl.P.f || {}, d = s.pl.duree; return { fondu: Math.max(f.fe ? 1 - borne(s.t / f.fe, 0, 1) : 0, f.fs ? 1 - borne((d - s.t) / f.fs, 0, 1) : 0), co: teinte(f.fc) }; }
+    function aDetourer(pl, ips) {     // les images qu'il faudra détourer, telles que le film les montrera
+      const R = [], voit = (x, S) => { const l = new Set(); for (let i = Math.ceil(x.de * ips - 1e-6); i / ips < x.a - 1e-6 && i / ips < pl.tout; i++) { const t = i / ips + 1e-4; if (veutPour(pl, x, t)) l.add(S.rangDe(instant(x, t, S))); } if (l.size) R.push({ c: x.c, S, rangs: [...l] }); };
+      for (const x of pl.l.concat((pl.P.t || []).filter(c => c.g === "video" && !c.off).map(c => ({ c, de: c.de, a: c.de + c.d, d: c.d })))) { const S = x.c.g === "video" && aSujet(x.c) ? source(x.c.s) : null; if (S && S.sorte === "video") voit(x, S); } return R;
+    }
+    const veutPour = (pl, x, t) => surSujet(x.c.r) || x.i != null && derriere(pl, t);
     const F = {
-      prepare, compose, rends: c => m.rends(c),
+      VF, vise: null, prepare, compose, rends: c => m.rends(c), vifs: pl => pl.l.some(x => x.c.g === "video" && aSujet(x.c) && (surSujet(x.c.r) || (pl.P.t || []).some(i => i.der && !i.off))) || (pl.P.t || []).some(c => c.g === "video" && !c.off && aSujet(c) && surSujet(c.r)),
+      detoureTout: (pl, ips) => VF.prevois(aDetourer(pl, ips)),
       montre(s, c, o) { const t = m.toile; if (t.width !== c.l || t.height !== c.h) { t.width = c.l; t.height = c.h; } m.passe("filmfin", null, Object.assign({ T: c, trame: 1 }, o && o.nu ? null : voile(s)), FINI); return t; },
       yuv(s, c) {                     // de la carte graphique à l'encodeur : clarté et couleurs, BT.709, plage « télé »
         const L = c.l, H = c.h, W = Math.ceil(L / 8) * 8, K = H * 3 / 2, f = m.cible(L, H); m.passe("filmfin", f, Object.assign({ T: c, trame: 1 }, voile(s)), FINI); if (!F.sortie || F.sortie.l !== W / 4 || F.sortie.h !== K) { if (F.sortie) m.oublie(F.sortie); F.sortie = m.surface(W / 4, K); octets = new Uint8Array(W * K); }
@@ -253,8 +273,8 @@ const StudioFilm = (() => {
         const ici = morceaux(pl, t), x = ici[ici.length - 1], n = x && pl.l[x.i + 1]; if (!n || n.de - t > (avant || 1.2)) return; const S = source(n.c.s); if (!S) return; if (S.sorte === "image") { const p = fixe(S); if (p && p.catch) p.catch(() => {}); return; } if (S.sorte !== "video") return; if (fils.has(n.c.id)) return;
         const r = S.rangDe(instant(n, n.de, S)), T = source(x.c.s); if (T === S && !x.c.inv && !x.ts && r - S.rangDe(instant(x, x.a, S)) < 3 && r >= S.rangDe(instant(x, x.a, S))) return; const f = fil(n.c, S, r, ici.map(y => y.c.id)); f.flux.image(r, { avance: 3 }).catch(() => {});
       },
-      oublie(id) { const f = fils.get(id); if (f) jette(id, f); }, oublieSource(S) { for (const [id, f] of fils) if (f.S === S) jette(id, f); const i = fixes.get(S); if (i) { m.oublie(i.i); fixes.delete(S); } },
-      arrete() { tour++; }, ferme() { tour++; for (const [id, f] of fils) jette(id, f); fixes.forEach(x => m.oublie(x.i)); fixes.clear(); if (F.sortie) m.oublie(F.sortie); F.sortie = null; }, etat: () => [...fils].map(([id, f]) => [id, f.r, f.flux.etat()]),
+      oublie(id) { const f = fils.get(id); if (f) jette(id, f); }, oublieSource(S) { for (const [id, f] of fils) if (f.S === S) jette(id, f); VF.oublie(S); const i = fixes.get(S); if (i) { m.oublie(i.i); fixes.delete(S); } },
+      arrete() { tour++; }, ferme() { tour++; VF.ferme(); for (const [id, f] of fils) jette(id, f); fixes.forEach(x => m.oublie(x.i)); fixes.clear(); if (F.sortie) m.oublie(F.sortie); F.sortie = null; }, etat: () => [...fils].map(([id, f]) => [id, f.r, f.flux.etat()]),
     };
     return F;
   }
