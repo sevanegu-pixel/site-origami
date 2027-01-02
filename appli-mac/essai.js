@@ -3184,6 +3184,35 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P255 && erreursJs.length === err255, "boutons, cartes, en-têtes : tout annulé, la page est comme avant" + (erreursJs.length > err255 ? " (" + erreursJs.slice(err255, err255 + 2).join(" ; ") + ")" : ""));
 }
+// 256. Les fenêtres surgissantes toutes faites (modeles-fenetres*.js) : rangées par genres avec leurs vraies images, chacune se décrit et connaît son arrivée ; les dix-huit arrivées (FEN_ANIMS, moteur.js) se
+// jouent et ne laissent rien derrière elles ; une fenêtre qui suit son contenu en prend la hauteur, dans l'aperçu au passage de la souris aussi ; un bandeau au bord de l'écran, un tiroir sur toute sa hauteur.
+{
+  choisit(null); range(); const P256 = JSON.stringify(P), n256 = pile.length, k256 = clePartout(), e256 = JSON.stringify(store.pages[k256] || null), sales256 = [...sales], err256 = erreursJs.length, dort256 = n => new Promise(f => setTimeout(f, n));
+  const jusque256 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort256(100); return f(); }, pas256 = n => { while (pile.length > n) recule(pile, avenir); }, boite256 = () => { const x = fenId && P.sec.find(z => z.id === fenId); return x ? trouve(cleSection(x)) : null; };
+  const calme256 = async () => { await dort256(60); await jusque256(() => !hautAttend); await dort256(150); }, pose256 = async id => { choisit(null); poseModele(id); await calme256(); return boite256(); };
+  const cadre256 = n => { const s = fenId && cleSection({ id: fenId }), a = P.aj.find(x => x.dans === s && (P.el[cleAjout(x)] || {}).alias === n); return a && trouve(cleAjout(a)).getBoundingClientRect(); };
+  try {
+    const FAM256 = "Fenêtres surgissantes", f256 = voletAjouter.querySelector(`section[data-fam="${FAM256}"]`), g256 = [...f256.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), nus256 = [...f256.querySelectorAll('[data-n^="mod:"]')].filter(b => !b.querySelector("img")).length, l256 = Object.keys(MODELES).filter(k => MODELES[k].famille === FAM256);
+    verifie(g256.join() === ORDRE_GROUPES[FAM256].join() && !nus256 && l256.length >= 83, "les fenêtres surgissantes : rangées par genres, chacune avec sa vraie image (" + g256.length + " genres, " + l256.length + " modèles, " + nus256 + " sans image)");
+    const rates256 = l256.map(k => { try { const f = MODELES[k].fait(), a = (f.fen || {}).anim; return f.sorte !== "fenetre" || !f.objets.length ? k + " vide" : a && a !== "aucune" && !(a in FEN_ANIMS) ? k + " arrive par « " + a + " »" : f.objets.some(o => !ELEMENTS[o[0]] && !/^(texte|bouton|image|forme|ligne)$/.test(o[0])) ? k + " : objet inconnu" : ""; } catch (e) { return k + " : " + e.message; } }).filter(Boolean);
+    verifie(!rates256.length, "chacune se décrit, avec des objets et une arrivée que l'appli connaît (" + rates256.slice(0, 4).join(" ; ") + ")");
+    // elle suit son contenu : la feuille du pense-bête est la fenêtre entière
+    const b1 = await pose256("fen-pense-bete"), h1 = b1 && b1.offsetHeight, s1 = P.aj.find(x => x.dans === cleSection({ id: fenId }) && P.el[cleAjout(x)].alias === "Feuille"), h2 = s1 && trouve(cleAjout(s1)).offsetHeight; verifie(b1 && Math.abs(h1 - h2) <= 2 && h1 > 250, "une fenêtre qui suit son contenu prend sa hauteur (" + h1 + ", sa feuille " + h2 + ")"); pas256(n256);
+    // l'aperçu au passage de la souris, une fois les polices arrivées
+    choisit(null); const q0 = JSON.stringify(P); apercuDebut("mod:fen-avis"); clearTimeout(apercuDemo); await calme256(); const t2 = cadre256("Titre"), r2 = cadre256("Formulaire"), vu256 = !!boite256(); apercuFin(); verifie(vu256 && t2 && r2 && t2.bottom <= r2.top + 4 && JSON.stringify(P) === q0, "l'aperçu d'une fenêtre : son titre ne passe pas sur ses champs, et la page revient comme elle était (" + [t2 && Math.round(t2.bottom), r2 && Math.round(r2.top)] + ")");
+    // au bord de l'écran
+    const b3 = await pose256("fen-bandeau-defile"), c3 = b3 && b3.getBoundingClientRect(), W3 = doc.documentElement.clientWidth, H3 = win.innerHeight; verifie(c3 && c3.left <= 1 && c3.right >= W3 - 1 && Math.abs(c3.bottom - H3) <= 2, "le bandeau défilant tient toute la largeur, en bas de l'écran (" + (c3 && [c3.left, c3.right, c3.bottom].map(Math.round)) + " ; écran " + W3 + " × " + H3 + ")"); pas256(n256);
+    const b4 = await pose256("fen-tiroir-gauche"), c4 = b4 && b4.getBoundingClientRect(); verifie(c4 && c4.left <= 1 && c4.top <= 1 && Math.abs(c4.bottom - H3) <= 2 && b4.querySelectorAll(".mepw-menu a").length >= 1, "le tiroir prend toute la hauteur, contre le bord gauche, avec le menu du site (" + (c4 && [c4.left, c4.top, c4.bottom].map(Math.round)) + ")"); pas256(n256);
+    // les arrivées : chacune se joue, puis la fenêtre est là, entière
+    const b5 = await pose256("fen-promo"), noms256 = Object.keys(FEN_ANIMS), muettes = [], restes = [], m256 = (e, k) => win.getComputedStyle(e)[k] || "none";
+    if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) console.log("  (cet ordinateur demande moins de mouvement : les arrivées ne sont pas jouées)");
+    else for (const a of noms256) { P.el[sel].c.fen.anim = a; delete P.el[sel].c.fen.dur; rendu(); voirFen(); await dort256(30); const e = boite256(), j = doc.getAnimations().filter(x => x.animationName === "mepf-" + a); if (!j.length) muettes.push(a); j.forEach(x => x.finish()); await dort256(20); const r = e.getBoundingClientRect(); if (m256(e, "transform") !== "none" || +m256(e, "opacity") !== 1 || r.width < 200 || m256(e, "webkitMaskImage") !== "none") restes.push(a + " " + [m256(e, "transform"), m256(e, "opacity"), m256(e, "webkitMaskImage")].join(" ").slice(0, 60)); }
+    verifie(noms256.length >= 18 && !muettes.length && !restes.length, "les " + noms256.length + " arrivées d'une fenêtre se jouent, puis elle est là tout entière (" + [...muettes.map(x => x + " muette"), ...restes].slice(0, 4).join(" ; ") + ")"); clearTimeout(voirFen.m); doc.documentElement.classList.remove("mep-voirf"); pas256(n256);
+  } finally {
+    apercuFin(); choisit(null); pas256(n256); choisit(null); if (e256 === "null") delete store.pages[k256]; else store.pages[k256] = JSON.parse(e256); sales = new Set(sales256); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P256 && erreursJs.length === err256, "fenêtres surgissantes : tout annulé, la page est comme avant" + (erreursJs.length > err256 ? " (" + erreursJs.slice(err256, err256 + 2).join(" ; ") + ")" : ""));
+}
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {

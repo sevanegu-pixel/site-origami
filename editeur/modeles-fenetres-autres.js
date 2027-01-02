@@ -6,7 +6,7 @@
   const { C, G, T, S, B, F, I, L, X, pol, CACHE, entre, sansfin, lettres, c } = MSX, { M, fen, GRAIN, mil, NOIR, CL, ombre, HV, bouton, im, ferme, JAUNE, ROUGE, CREME, OR } = MFX;
   const V = VIOLET, R = ROSE, P3 = LAVANDE, N = NUIT, W = BLANC, FAM = "Fenêtres surgissantes", ft = (n, plus) => Object.assign({ font: pol(n) }, plus), t5 = plus => Object.assign({ st: "t5" }, plus);
   const K = (hex, sombre, acc) => ({ fond: hex, hex, sombre: !!sombre, coul: sombre ? W : N, acc: acc || P3 });
-  const form = (style, k, champs, bouton, plus) => Object.assign({ fx: 1, champs: champs.map(x => Object.assign({}, x)), mail: mailDuSite(), objet: "Message depuis le site", bouton }, FormuModeles.style(style, k), plus);
+  const form = (style, k, champs, bouton, plus, rep) => { const d = Object.assign({ fx: 1, champs: champs.map(x => Object.assign({}, x)), mail: mailDuSite(), objet: "Message depuis le site", bouton }, FormuModeles.style(style, k), plus); if (rep) d.s = Object.assign({}, d.s, { o: Object.assign({}, (d.s || {}).o, rep) }); return d; };      // rep : l'allure des réponses à cocher
   const lettre = (style, k, plus) => form(style, k, [{ type: "email", l: "E-mail", ph: "ton@adresse.ch", req: true }], "M'inscrire", Object.assign({ objet: "Inscription aux nouvelles" }, plus));
   const NOM = { type: "texte", l: "Nom", req: true }, MAIL = { type: "email", l: "E-mail", req: true };
   const poche = (w, h) => FormesBanque.forme({ fait: () => [[[0, 0], [w / 2, h * .46], [w, 0], [w, h], [0, h]]], v: {}, reg: [], t: w }, {}, [w, h]);      // le devant d'une enveloppe, ouvert en V
@@ -49,7 +49,7 @@
     ] })),
 
     fen("formules", "Trois formules", "soutien adhésion abonnement prix formules mécène membre comparer", () => { const l = [["Coup de main", "30.–", "Ton nom au générique, en tout petit.", W], ["Bonne fée", "80.–", "Le même nom, en plus gros, et deux places.", P3], ["Mécène", "200.–", "On écrit ton nom sur le camion.", JAUNE]]; return { w: 860, h: 0, hb: 44, wm: 334, hm: 0, hbm: 24, c: { bg: V, rayon: 18 }, fen: { anim: "bas", dur: 450 }, objets: [
-      T("Soutenir la suite", C(-390, 40, 780, { fs: 48, lh: 1.05 }), M(30, { fs: 33, lh: 1.05 }), "t2", c(CL, mil), "Titre"),
+      T("Soutenir la suite", C(-390, 40, 780, { fs: 48, lh: 1.05 }), M(46, { fs: 33, lh: 1.05 }), "t2", c(CL, mil), "Titre"),
       ...l.flatMap(([t, p, d, bg], i) => { const s = i ? "Carte " + i : "Titre", k = i + 1, x = -390 + i * 266; return [F("", C(x, "+28", 248, { h: 250, sous: "Titre", jusqua: "Bouton " + k, pad: 24 }), C(-153, "+" + (i ? 10 : 18), 306, { h: 120, sous: s, jusqua: "Détail " + k, pad: 14 }), c({ bg, rayon: 12 }, HV({ dy: -6 })), "Carte " + k),
         T(t, C(x + 22, "+22", 204, { fs: 19, lh: 1.3, dans: "Carte " + k }), C(-136, "+12", 176, { fs: 18, lh: 1.3, dans: "Carte " + k }), "t5", c(NOIR, { gras: "700" }), "Nom " + k), T(p, C(x + 22, "+54", 204, { fs: 48, lh: 1.05, dans: "Carte " + k }), C(36, "+10", 104, { fs: 28, lh: 1.1, dans: "Carte " + k }), "t2", c(NOIR), "Prix " + k),
         T(d, C(x + 22, "+6", 204, { fs: 16, lh: 1.42, sous: "Prix " + k, h: 70 }), C(-136, "+4", 270, { fs: 15, lh: 1.38, sous: "Prix " + k }), "t5", NOIR, "Détail " + k), B("Choisir", C(x + 22, "+200", 130, { h: 44, dans: "Carte " + k }), { hide: true, acc: "c", x: -136, y: 0, w: 130, h: 40 }, bouton(N, W, { rayon: 999 }), "Bouton " + k)]; }),
@@ -63,9 +63,9 @@
   ], "Offres et lettre d'information");
 
   ajouteModeles(FAM, [
-    fen("invitation", "Carton d'invitation", "rsvp invitation réponse mariage fête présence anniversaire vernissage", () => ({ w: 540, h: 0, hb: 48, wm: 334, hm: 0, hbm: 38, c: { bg: "#fffdf4", tex: [GRAIN] }, fen: { anim: "deplie", xc: N }, objets: [
+    fen("invitation", "Carton d'invitation", "rsvp invitation réponse mariage fête présence anniversaire vernissage", () => ({ w: 540, h: 0, hb: 14, wm: 334, hm: 0, hbm: 7, c: { bg: "#fffdf4", tex: [GRAIN] }, fen: { anim: "deplie", xc: N }, objets: [
       F(["cadrebancal", { e: 12 }], C(-256, 14, 512, { h: 300, jusqua: "Formulaire", pad: 34 }), C(-160, 7, 320, { h: 300, jusqua: "Formulaire", pad: 31 }), { bg: P3 }, "Cadre"), T("Tu viens ?", C(-200, 62, 400, { fs: 78, lh: 1 }), C(-130, 46, 260, { fs: 58, lh: 1 }), "t1", c(mil, ft("Caveat", { color: R, gras: "700" })), "Titre"), T("Samedi dès 18 h, il y aura de la soupe, des amis et un film sur le mur du voisin.", C(-190, "+6", 380, { fs: 18, lh: 1.45 }), C(-126, "+4", 252, { fs: 16.5, lh: 1.42 }), "t5", c(NOIR, mil), "Texte"),
-      X("formulaire", form("minimal", K("#fffdf4", 0, R), [{ type: "radio", l: "Ta réponse", opts: "Oui, évidemment\nNon, je boude", req: true, st: "carte" }, { type: "compteur", l: "On sera", min: 1, max: 12, val: "2", w: 6 }, { type: "texte", l: "Prénom", req: true, w: 6 }], "Répondre", { objet: "Réponse à l'invitation", cf: P3 + "33" }), C(-190, "+22", 380), C(-126, "+18", 252), c(NOIR, t5()), "Formulaire"),
+      X("formulaire", form("minimal", K("#fffdf4", 0, R), [{ type: "radio", l: "Ta réponse", opts: "Oui, évidemment\nNon, je boude", req: true, st: "carte" }, { type: "compteur", l: "On sera", min: 1, max: 12, val: "2", w: 6 }, { type: "texte", l: "Prénom", req: true, w: 6 }], "Répondre", { objet: "Réponse à l'invitation", cf: P3 + "33" }, { pf: P3 + "33", cf: W, cb: P3 }), C(-190, "+22", 380), C(-126, "+18", 252), c(NOIR, t5()), "Formulaire"),
     ] })),
 
     fen("rappel", "On t'appelle ?", "téléphone rappel appel numéro contact parler moment", () => ({ w: 700, h: 340, hb: 46, wm: 334, hm: 0, hbm: 34, c: { bg: V, dep: "hidden" }, fen: { anim: "droite", dur: 450 }, objets: [
@@ -95,7 +95,7 @@
       X("formulaire", form("cirque", K(CREME, 0, ROUGE), [{ type: "choix", l: "Représentation", opts: "Vendredi, 20 h\nSamedi, 20 h\nDimanche, 17 h", req: true }, { id: "a", type: "compteur", l: "Adultes", min: 0, max: 10, val: "2", w: 6 }, { id: "b", type: "compteur", l: "Enfants", min: 0, max: 10, val: "0", w: 6 }, MAIL], "Réserver", { objet: "Réservation" }), C(-210, "+20", 420), M("+16"), c(NOIR, t5()), "Formulaire"),
     ] })),
 
-    fen("stage", "Page de cahier", "stage atelier cours école cahier inscription enfants été", () => ({ w: 540, h: 0, hb: 50, wm: 334, hm: 0, hbm: 40, c: {}, d: { rot: -1 }, fen: { anim: "feuille", xc: N }, objets: [
+    fen("stage", "Page de cahier", "stage atelier cours école cahier inscription enfants été", () => ({ w: 540, h: 0, hb: 0, wm: 334, hm: 0, hbm: 0, c: {}, d: { rot: -1 }, fen: { anim: "feuille", xc: N }, objets: [
       F("", C(-270, 0, 540, { h: 400, jusqua: "Formulaire", pad: 50 }), C(-167, 0, 334, { h: 400, jusqua: "Formulaire", pad: 40 }), c({ bg: "#fdfcf3", tex: [{ t: "lignes", a: 0, tl: 30, ep: 2, f: 13 }] }, ombre(14, 36)), "Page"), F("", C(-206, 0, 2, { h: 400, jusqua: "Formulaire", pad: 50 }), C(-140, 0, 2, { h: 400, jusqua: "Formulaire", pad: 40 }), { bg: "#ff6b81" }, "Marge"),
       T("Stage d'été", C(-186, 36, 400, { fs: 58, lh: 1 }), C(-126, 30, 270, { fs: 43, lh: 1 }), "t1", c(ft("Patrick Hand", { color: "#24408e" })), "Titre"), T("Cinq jours pour apprendre à tomber proprement. Dès 7 ans, goûter compris.", C(-186, "+6", 390, { fs: 21, lh: 1.4 }), C(-126, "+6", 262, { fs: 19, lh: 1.35 }), "t5", c(ft("Patrick Hand", { color: N })), "Texte"),
       X("formulaire", form("croquis", K("#fdfcf3", 0, "#24408e"), [{ type: "texte", l: "Prénom de l'enfant", req: true, w: 7 }, { type: "nombre", l: "Âge", min: 4, max: 99, w: 5 }, { type: "tel", l: "Téléphone d'un adulte", req: true }], "Inscrire", { objet: "Inscription au stage" }), C(-186, "+14", 400), C(-126, "+12", 268), c(NOIR, t5()), "Formulaire"),
@@ -139,7 +139,7 @@
     ] }; }),
 
     fen("citation", "Une phrase, c'est tout", "citation phrase presse critique guillemets typographie grand", () => ({ w: 820, h: 0, hb: 62, wm: 334, hm: 0, hbm: 46, c: { bg: R, dep: "hidden" }, fen: { anim: "iris", dur: 800 }, objets: [
-      F("guillemets", C(-380, 30, 250, { h: 200 }), C(-154, 26, 130, { h: 104 }), { bg: "#ffffff2e" }, "Guillemets"), T("On est entrés en retard, on est ressortis en larmes, et il neigeait.", C(-330, 100, 660, { fs: 48, lh: 1.14 }), M(96, { fs: 32, lh: 1.16 }), "t2", c(CL, ft("DM Serif Display", { ital: "italic" }), lettres({ e: { t: "fondu", ecart: 18, dur: .6 }, par: "mots" })), "Phrase"), T("Une spectatrice, dans le bus du retour", C(-330, "+26", 500, { fs: 18, lh: 1.4 }), M("+18", { fs: 16, lh: 1.4 }), "t5", c(CL, { gras: "600" }), "Signature"),
+      F("guillemets", C(-380, 30, 250, { h: 200 }), C(-154, 26, 130, { h: 104 }), { bg: "#ffffff2e" }, "Guillemets"), T("On est entrés en retard, on est ressortis en larmes, et il neigeait.", C(-330, 100, 660, { fs: 48, lh: 1.14 }), M(96, { fs: 32, lh: 1.16 }), "t2", c(CL, ft("DM Serif Display", { ital: "italic", equi: "balance" }), lettres({ e: { t: "fondu", ecart: 18, dur: .6 }, par: "mots" })), "Phrase"), T("Une spectatrice, dans le bus du retour", C(-330, "+26", 500, { fs: 18, lh: 1.4 }), M("+18", { fs: 16, lh: 1.4 }), "t5", c(CL, { gras: "600" }), "Signature"),
     ] })),
   ], "Images, vidéos et son");
 
@@ -166,7 +166,7 @@
       B("Voir l'itinéraire", C(-176, "+24", 190, { h: 50 }), C(-132, "+20", 180, { h: 48 }), bouton(N, CREME, { rayon: 999 }), "Bouton"),
     ] })),
 
-    fen("plan-acces", "Plan d'accès", "plan carte accès adresse itinéraire lieu venir salle", () => ({ w: 860, h: 480, wm: 340, hm: 0, hbm: 54, c: { bg: P3 }, fen: { anim: "zoom", xc: N, xf: JAUNE, xp: "coin" }, objets: [
+    fen("plan-acces", "Plan d'accès", "plan carte accès adresse itinéraire lieu venir salle", () => ({ w: 860, h: 480, wm: 340, hm: 0, hbm: 14, c: { bg: P3 }, fen: { anim: "zoom", xc: N, xf: JAUNE, xp: "coin" }, objets: [
       X("plan", { adresse: "", lat: 46.2044, lon: 6.1432, zoom: 14 }, C(-430, 0, 860, { h: 480 }), C(-170, 0, 340, { h: 260 }), {}, "Plan"), F("bancal", C(-400, 40, 320, { h: 260, jusqua: "Bouton", pad: 66 }), C(-170, 226, 340, { h: 220, jusqua: "Bouton", pad: 54 }), c({ bg: JAUNE }, ombre(10, 30)), "Étiquette"),
       T("C'est là", C(-364, 76, 250, { fs: 48, lh: 1 }), C(-140, 258, 270, { fs: 39, lh: 1 }), "t2", NOIR, "Titre"), T("Place du Marché 1, au fond de la cour, derrière la porte bleue qui grince.", C(-364, "+10", 240, { fs: 17, lh: 1.42 }), C(-140, "+8", 270, { fs: 16.5, lh: 1.42 }), "t5", NOIR, "Adresse"), B("M'y emmener", C(-364, "+16", 170, { h: 48 }), C(-140, "+14", 170, { h: 48 }), bouton(N, JAUNE), "Bouton"),
     ] })),

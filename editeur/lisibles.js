@@ -174,15 +174,17 @@ const Lisible = (() => {
     } catch (x) { console.error(x); }
     B.retire(); return r;
   }
+  const NOTES = new Set(["pa", "tb", "gf", "rx", "nat", "rg"]);      // ce que l'éditeur note tout seul d'un objet dès qu'on le choisit (noteCalques, itemDe) : rien n'a bougé pour autant
   const vaines = new WeakSet();        // les feuilles de police qui ne viendront pas (hors connexion) : on ne les attend qu'une fois
   /* Les polices d'un modèle arrivent parfois après lui : il se replace alors tout seul, tant que rien d'autre n'a bougé, sans pas de plus dans « Annuler ». */
   function replace(f, faits, s) {      // f : le modèle tel qu'il a été décrit ; faits : les repères de ses objets, dans l'ordre ; s : sa section. Ou une liste de [f, faits, s] (une page entière)
     const L = Array.isArray(f) ? f : [[f, faits, s]], manquent = () => [...new Set(L.flatMap(x => manque(x[0])))];
     const D = doc, neuf = !Polices.catalogue();    // tant que la feuille d'une police n'est pas là, le navigateur ne sait pas qu'il attend cette police : on attend d'abord la liste, puis les feuilles
     const feuilles = () => [...D.querySelectorAll("link[data-mep-police]")].filter(x => !x.sheet && !vaines.has(x)).map(x => new Promise(va => { const fini = () => { if (!x.sheet) vaines.add(x); va(); }; ["load", "error"].forEach(n => x.addEventListener(n, fini, { once: true })); setTimeout(fini, 3000); }));
-    if (!neuf && !feuilles().length && !manquent().length) return; const tel = JSON.stringify(P); hautAttend++;      // hauteurs.js attend aussi les polices
+    const etat = () => JSON.stringify(P, (k, v) => NOTES.has(k) ? undefined : v);
+    if (!neuf && !feuilles().length && !manquent().length) return; const tel = etat(); hautAttend++;      // hauteurs.js attend aussi les polices
     (neuf ? Polices.charge().then(Polices.poseTout) : Promise.resolve()).then(() => Promise.all(feuilles())).then(() => Promise.all(manquent().map(x => D.fonts.load(x).catch(() => {})))).then(() => {
-      if (doc !== D || JSON.stringify(P) !== tel || enTexte) return; let change = false;
+      if (doc !== D || etat() !== tel || enTexte) return; let change = false;
       const met = (g, k, v) => { if (g && v != null && g[k] !== v && !(g[k] == null && k === "fs")) { g[k] = v; change = true; } };
       L.forEach(([f, faits, s]) => {
         const r = place(f), S = P.el[s]; if (!S) return;

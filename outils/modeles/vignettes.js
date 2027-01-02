@@ -1,6 +1,7 @@
 // Les vraies images des modèles du catalogue (editeur/vignettes/<id>.webp, annoncées dans editeur/modeles-vignettes.js) : chaque modèle est posé
 // dans l'éditeur, sur la version « vierge » d'un aperçu sans photos (ses images sont donc les dessins d'images-exemple.js), et photographié.
-//   une section, une fenêtre       son image entière          un menu en ligne     serré autour de ses liens, trois liens courts, l'effet au survol montré
+//   une section                    son image entière          un menu en ligne     serré autour de ses liens, trois liens courts, l'effet au survol montré
+//   une fenêtre surgissante        entière, avec un peu d'air (sa croix peut dépasser) ; un bandeau : comme au téléphone, à sa place au bord d'une page en traits clairs
 //   une page entière          ses sections l'une sous l'autre (--famille "Pages entières" ; --tel, avec --dossier : comme au téléphone, pour relire)
 //   un menu ☰                      son volet ouvert            épinglé à l'écran     l'écran (ou le bas du téléphone), devant une page en traits clairs
 // Un modèle peut en décider autrement : vig: { clip: [x, y, w, h] (dans l'écran), l: largeur de l'image, sur: 2 (le lien survolé), attend: ms, temps: ms (l'effet arrêté en
@@ -34,10 +35,10 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
       zoomVoulu = 1; taille();
       const courts = ['Accueil', 'Spectacles', 'Agenda', 'Contact', 'Presse']; VIG.n = 3;
       window.liensModele = () => courts.slice(0, VIG.n).map(l => ({ l, href: '#' })); window.menuDuSite = () => courts.slice(0, 5).map(l => ({ l, href: '#' }));
-      VIG.decor = tel => {      // une page en traits clairs, derrière ce qui s'épingle à l'écran
+      VIG.decor = (tel, haut) => {      // une page en traits clairs, derrière ce qui s'épingle à l'écran ; haut : en haut du téléphone
         const d = doc.createElement('div'); d.id = 'vig-decor'; d.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;color:var(--mep-c2,#fff)';
         const r = (x, y, w, h, o) => `<i style="position:absolute;left:${x};top:${y}px;width:${w};height:${h}px;background:currentColor;opacity:${o || .13}"></i>`;
-        const H = win.innerHeight; d.innerHTML = tel ? r('24px', H - 400, '62%', 26, .3) + r('24px', H - 358, '40%', 26, .3) + r('24px', H - 308, 'calc(100% - 48px)', 130) + r('24px', H - 160, '86%', 8) + r('24px', H - 142, '78%', 8) + r('24px', H - 124, '52%', 8)
+        const H = haut ? 540 : win.innerHeight; d.innerHTML = tel ? r('24px', H - 400, '62%', 26, .3) + r('24px', H - 358, '40%', 26, .3) + r('24px', H - 308, 'calc(100% - 48px)', 130) + r('24px', H - 160, '86%', 8) + r('24px', H - 142, '78%', 8) + r('24px', H - 124, '52%', 8)
           : r('30%', 170, '38%', 44, .3) + r('30%', 232, '26%', 44, .3) + r('30%', 312, '34%', 12) + r('30%', 338, '31%', 12) + r('30%', 364, '22%', 12) + r('30%', 430, '14%', 46, .3) + r('30%', 540, '18%', 200) + r('50%', 540, '18%', 200) + r('70%', 540, '18%', 200);
         doc.body.appendChild(d); return d;
       };
@@ -76,7 +77,9 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); let veut = v.tel || VIG.tel ? 'm' : 'd', f = null;
           VIG.n = 3; if (M && M.famille === 'Menus et repères') { f = M.fait(); if (f.vue === 'm') veut = 'm'; VIG.n = f.vue === 'm' || f.commun || (f.gd && f.gd.fixe) ? 5 : (f.data.burger === 'toujours' || f.data.pr) ? 4 : 3; }
           if (v.n) VIG.n = v.n; if (appareil !== veut) { appareil = veut; taille(); await attend(500); rendu(); }
-          apercuDebut(k); clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
+          const bande = () => { const x = fenId && P.sec.find(z => z.id === fenId), r = x && trouve(cleSection(x)).getBoundingClientRect(); return !!r && r.width >= doc.documentElement.clientWidth - 2 && r.height < 200; };
+          apercuDebut(k); if (bande() && veut === 'd' && !v.clip) { apercuFin(); veut = 'm'; appareil = 'm'; taille(); await attend(500); rendu(); apercuDebut(k); }      // un bandeau large comme l'écran ne se lirait pas
+          clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
           if (!apercuEnCours) return { rate: 'rien posé' };
           const ids0 = JSON.parse(apercuEnCours.avant.P), vus = new Set(ids0.aj.map(a => a.id)), secs = new Set(ids0.sec.map(x => x.id)), ns = P.sec.find(x => !secs.has(x.id)), na = P.aj.filter(a => !vus.has(a.id)), s = ns ? cleSection(ns) : na.length ? cleAjout(na[0]) : null;
           const e = s && trouve(s); if (!e) return { rate: 'introuvable' };
@@ -88,6 +91,12 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           const cadre_ = () => { const q = frame.getBoundingClientRect(); return [q.left, q.top]; }, [X, Y] = cadre_(), W = doc.documentElement.clientWidth, H = win.innerHeight, a = ns ? null : na[0], it = P.el[s], g = it && it[appareil] || {};
           const ecran = (x, y, w, h) => ({ x: X + x, y: Y + y, w, h });
           if (v.clip) { if (FIXES[g.fixe]) VIG.decor(veut === 'm'); return ecran(...v.clip); }
+          if (fenId) {
+            const q = e.getBoundingClientRect(); if (veut === 'm' && !VIG.tel && q.width >= W - 2 && q.height < 260) { const haut = q.top < H / 2; VIG.decor(true, haut); return ecran(0, haut ? 0 : H - 270, W, 270); }
+            const c = e.querySelector('.mepf-x'), r = c && c.getBoundingClientRect(), y0 = Math.max(0, Math.min(q.top - 26, r ? r.top - 10 : 1e9)), y1 = Math.min(H, q.bottom + 26); let x0 = Math.max(0, q.left - 26), x1 = Math.min(W - 2, Math.max(q.right, r ? r.right - 12 : 0) + 26);
+            const air = (y1 - y0) / .9 - (x1 - x0) + 1; if (air > 0) { if (q.left < 4) x1 += air; else if (q.right > W - 4) x0 -= air; else { x0 -= air / 2; x1 += air / 2; } }      // une fenêtre debout se montre entière, à sa place dans l'écran
+            x0 = Math.max(0, x0); return ecran(x0, y0, Math.min(W - 2, x1) - x0, y1 - y0);
+          }
           if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height, vu: Math.min(1, (H - Math.max(0, q.top)) / q.height) }; }
           if (a.type === 'menu') {
             if (!FIXES[g.fixe] && !a.data.pr && !a.data.sd && (a.data.eg || a.data.al === 'e' || it.c.bg && !a.data.icp || a.data.items.some(x => x.dr))) { g.w = Math.min(g.w, a.data.items.filter(x => x.bt).length > 1 ? 620 : 520); rendu(); await attend(60); }      // un menu étalé sur toute sa largeur : resserré, pour qu'on lise ses mots
