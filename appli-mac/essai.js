@@ -2570,6 +2570,44 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
+// 251. Les agendas (elements-agenda.js, modeles-agendas.js) : leurs genres et leurs vraies images, la section qui suit la hauteur de son agenda (hauteurs.js), changer de modèle sans perdre
+// ses dates, moins de dates au téléphone, l'écriture qui se lit sur toutes les couleurs, et un modèle posé sur un site à fond clair (lisibles.js).
+{
+  choisit(null); range(); const P251 = JSON.stringify(P), n251 = pile.length, k251 = clePartout(), e251 = JSON.stringify(store.pages[k251] || null), sales251 = [...sales], err251 = erreursJs.length;
+  const dort251 = n => new Promise(f => setTimeout(f, n)), css251 = e => win.getComputedStyle(e), pose251 = id => { const a = new Set(P.aj.map(x => x.id)); choisit(null); NOUVEAUX["mod:" + id](); return cleAjout(P.aj.find(x => !a.has(x.id) && x.type === "agenda")); };
+  const aj251 = k => P.aj.find(a => cleAjout(a) === k), sec251 = k => trouve(aj251(k).dans), vues251 = k => [...trouve(k).querySelectorAll(".mepw-ev")].filter(e => e.getClientRects().length).length;
+  const jusque251 = async f => { for (let k = 0; k < 40 && !f(); k++) await dort251(100); return f(); };      // une machine chargée mesure en retard
+  const lum251 = v => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((s, x, i) => { x /= 255; return s + [.2126, .7152, .0722][i] * (x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); }, .05); };
+  const lu251 = (a, b) => { const x = lum251(a), y = lum251(b); return Math.round(Math.max(x, y) / Math.min(x, y) * 10) / 10; };
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Agenda"]'), g = [...f.querySelectorAll("h3[data-gr]")], im = [...f.querySelectorAll('[data-n^="mod:agenda-"] img')];
+    verifie(g.length >= 6 && im.length >= 50, "les agendas sont rangés par genres, avec leur vraie image (" + g.length + " genres, " + im.length + " images)");
+    const a1 = pose251("agenda-cartes"), tient = k => { const q = trouve(k); return q.offsetTop + q.offsetHeight <= sec251(k).offsetHeight + 1; }; await jusque251(() => tient(a1)); const h1 = sec251(a1).offsetHeight, v1 = vues251(a1);
+    verifie(v1 >= 4 && tient(a1), "la section contient son agenda (" + v1 + " dates, " + trouve(a1).offsetHeight + " px dans " + h1 + ")");
+    choisit(trouve(a1)); aj251(a1).data.n = 2; finListe(); await jusque251(() => sec251(a1).offsetHeight < h1 - 40);
+    verifie(vues251(a1) === 2 && sec251(a1).offsetHeight < h1 - 40 && tient(a1), "avec deux dates, la section raccourcit toute seule (" + h1 + " puis " + sec251(a1).offsetHeight + " px)");
+    recule(pile, avenir); await jusque251(() => Math.abs(sec251(a1).offsetHeight - h1) < 3); verifie(vues251(a1) === v1 && Math.abs(sec251(a1).offsetHeight - h1) < 3, "« Annuler » rend ses dates et sa hauteur (" + sec251(a1).offsetHeight + " px)");
+    choisit(trouve(a1)); const it1 = JSON.stringify(aj251(a1).data.items), rate251 = [];
+    for (const id of ["agenda-tampons", "agenda-departs", "agenda-affiches", "agenda-calendrier", "agenda-chemin", "agenda-billets"]) { agendaPrend(id); await jusque251(() => tient(a1)); if (JSON.stringify(aj251(a1).data.items) !== it1 || !tient(a1) || !vues251(a1)) rate251.push(id); }
+    verifie(!rate251.length, "six modèles pris l'un après l'autre gardent les dates et tiennent dans la section (" + rate251.join(" ") + ")");
+    agendaPrend("agenda-affiches"); await dort251(200); const v2 = trouve(a1).querySelector(".mepw-ev"), voile = [...v2.querySelectorAll("*")].some(e => ["", "::before", "::after"].some(q => /gradient/.test((win.getComputedStyle(e, q || null).maskImage || win.getComputedStyle(e, q || null).webkitMaskImage || "")))) || ["::before", "::after"].some(q => /gradient/.test(win.getComputedStyle(v2, q).maskImage || win.getComputedStyle(v2, q).webkitMaskImage || ""));
+    verifie(voile, "le voile des affiches se fond dans la photo");
+    // l'écriture des boutons suit la couleur d'accent, claire ou sombre
+    const c251 = []; agendaPrend("agenda-cartes"); for (const c of ["#141414", "#ffe08a", "#1f7a9e", "#f4f4f4"]) { choisit(trouve(a1)); aj251(a1).data.ca = c; delete aj251(a1).data.bco; delete aj251(a1).data.bf; finListe(); await dort251(350); const b = trouve(a1).querySelector(".mepw-ev-b"); c251.push(b ? lu251(css251(b).color, css251(b).backgroundColor) : 0); }
+    verifie(c251.every(x => x >= 3.5), "le texte des boutons se lit sur quatre couleurs (" + c251.join(" ") + ")");
+    // au téléphone : moins de dates, et la section qui suit
+    const a2 = pose251("agenda-chemin"); const d2 = vues251(a2); aj251(a2).data.nm = 2; finListe(); document.querySelector('#appareil [data-v="m"]').click(); await attends(() => appareil === "m" && doc.documentElement.clientWidth < 500, "vue téléphone", 8000); await jusque251(() => vues251(a2) === 2 && tient(a2));
+    verifie(vues251(a2) === 2 && d2 > 2 && tient(a2), "au téléphone, deux dates au lieu de " + d2 + ", et la section les contient"); document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "vue ordinateur", 8000); await jusque251(() => vues251(a2) === d2); verifie(vues251(a2) === d2, "sur ordinateur, elles y sont toutes (" + vues251(a2) + ")");
+    // un site à fond clair
+    poseAmbiance(AMBIANCES.find(a => a.id === "amb-galerie")); await dort251(600); choisit(null); const av = new Set(P.sec.map(x => x.id)); NOUVEAUX["mod:sec-appel"](); const s3 = P.sec.find(x => !av.has(x.id)), t3 = trouve(cleSection(s3)).querySelector("mep-a h2,mep-a p,mep-a .mep-t") || trouve(cleSection(s3)).querySelector("mep-a"), l3 = lu251(css251(t3).color, css251(trouve(cleSection(s3))).backgroundColor);
+    verifie(l3 >= 3, "une section toute faite se lit avec les couleurs d'un autre site (" + l3 + ")");
+  } finally {
+    if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await dort251(900); }
+    choisit(null); while (pile.length > n251) recule(pile, avenir); choisit(null);
+    if (e251 === "null") delete store.pages[k251]; else store.pages[k251] = JSON.parse(e251); sales = new Set(sales251); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P251 && erreursJs.length === err251, "agendas : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err251).slice(0, 2).join(" ; ") + ")");
+}
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
