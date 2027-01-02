@@ -8,10 +8,16 @@ return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
+  let vus = 0, avant = debut, trou = 0;
   (function voir() {
-    let r = false;
+    let r = false, ou = "";
+    vus++; trou = Math.max(trou, Date.now() - avant); avant = Date.now();
     try { r = ok(); } catch (e) {}
-    if (r) oui(r); else if (Date.now() - debut > (limite || 40000)) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
+    if (r) return oui(r);
+    if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
+    // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
+    non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
@@ -19,7 +25,7 @@ const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEve
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
 // Le Mac de GitHub met parfois plus de 40 s à charger la page (deux fois le 26.12.2026, la même page y réussissant juste avant) : la première attente est
-// plus longue que les autres. Elle dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
+// plus longue que les autres. Une attente qui dépasse dit ce qu'elle voit : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
 const erreursJs = [];
 window.addEventListener("error", e => erreursJs.push((e.message || "erreur") + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
 window.addEventListener("unhandledrejection", e => erreursJs.push("promesse refusée : " + ((e.reason && e.reason.message) || e.reason)));
@@ -39,7 +45,7 @@ const ouEnEst = () => {
   if (erreursJs.length) vu.push("erreurs : " + erreursJs.slice(0, 4).join(" ; "));
   return vu.join(" ; ");
 };
-await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000).catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
+await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000);
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
