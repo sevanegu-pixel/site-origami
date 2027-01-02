@@ -59,7 +59,12 @@ const FormStudio = (() => {
     const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length, avenir.length].join("|"); };
     const laPage = () => { clearTimeout(minuteur); if (sale) { sale = false; rendu(); } };
     const bouge = () => { sale = true; if (!tour) tour = Fn.requestAnimationFrame(() => { tour = 0; if (!fini) { apercu(); peintListe(); } }); clearTimeout(minuteur); minuteur = setTimeout(laPage, 200); };      // pendant le geste : l'aperçu suit tout de suite, la page un peu après
-    function commit(fiche) { if (!lui()) return; sale = true; laPage(); valide(); sig = signe(); peint(); apercu(); peintListe(); peintHaut(); if (fiche !== false) peintFiche(); laMain(); }
+    const deborde = () => {            // il a grandi : une section du site coupe ce qui dépasse d'elle, et son bouton avec. Il passe alors par-dessus (« Peut dépasser de sa section »)
+      const a = lui(), s = a && cleAjout(a), it = s && P.el[s]; if (!it || a.libre || boiteDe(s) || fenDe(a.dans)) return false;
+      const e = trouve(s), h = trouve(a.dans); if (!e || !h || h === doc.body || h.tagName === "MEP-S" || !e.offsetHeight || e.getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 1) return false;
+      a.libre = true; chaqueGeo(it, g => { g.ancre = g.ancre || a.dans; }); return true;
+    };
+    function commit(fiche) { if (!lui()) return; sale = true; laPage(); if (deborde()) rendu(); valide(); sig = signe(); peint(); apercu(); peintListe(); peintHaut(); if (fiche !== false) peintFiche(); laMain(); }
     const change = fn => { const d = mut(); fn(d); commit(); };
     const parle = (t, dur) => { motP.textContent = motP.title = t; motP.classList.add("vif"); clearTimeout(parle.t); parle.t = setTimeout(() => { if (!fini) aide(); }, dur || 5000); };
     const aide = () => { motP.classList.remove("vif"); motP.textContent = motP.title = !lui() ? "" : essai ? "Remplir, envoyer : rien ne part pour de vrai." : ch && ch[0] !== "@" ? "Double-clic sur un texte : l'écrire ici. Glisser : déplacer, côte à côte si on le lâche au bord d'un autre. ⌘D dupliquer, ⌫ supprimer, ⌥↑ ⌥↓ déplacer." : "Cliquer un champ pour le régler, double-cliquer un texte pour l'écrire."; };
