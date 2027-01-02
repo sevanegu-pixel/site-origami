@@ -316,7 +316,7 @@ const Degrades = (() => {
       peintVue(); pose(true);
     });
     r.addEventListener("keydown", ev => {
-      if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.target.matches("input[type=number]")) { ev.preventDefault(); if (ev.shiftKey) recule(avenir, pile); else recule(pile, avenir); return; }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.target.matches("input[type=number]")) { ev.preventDefault(); if (ev.shiftKey) Fil.retablit(); else Fil.annule(); return; }
       const G = D && ev.target.closest && ev.target.closest("[data-p]");
       if (G) {                        // une prise de l'aperçu, au clavier : les flèches la déplacent, Suppr la retire
         const K = G.dataset.p, n = +K.slice(1), m = (ev.shiftKey ? 10 : 1), dx = ev.key === "ArrowLeft" ? -m : ev.key === "ArrowRight" ? m : 0, dy = ev.key === "ArrowUp" ? -m : ev.key === "ArrowDown" ? m : 0;
