@@ -110,7 +110,8 @@ var MepSouris = (function () {
       var h = -(parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.borderTopWidth) || 0), b = -(parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
       e.style.display = "inline-block"; if (h) e.style.marginTop = h + "px"; if (b) e.style.marginBottom = b + "px"; e.__mepI = ["display", "margin-top", "margin-bottom"];
     }
-    I.fin = function () { (e.__mepI || []).forEach(function (k) { e.style.removeProperty(k); }); delete e.__mepI; };
+    var encre = typeof mepEncre === "function" && !P.boite ? mepEncre(P.doc || e.ownerDocument, e) : null;      // Safari couperait l'encre qui sort de l'objet (vivant.js)
+    I.fin = function () { (e.__mepI || []).forEach(function (k) { e.style.removeProperty(k); }); delete e.__mepI; if (encre) encre(); };
     I.avance = function (dt, m) {
       var r = P.rect(e), sx = P.boite ? 0 : P.win.scrollX, sy = P.boite ? 0 : P.win.scrollY;
       if (!I.marche) base = { x: r.left + r.width / 2 + sx, y: r.top + r.height / 2 + sy, w: e.offsetWidth || r.width, h: e.offsetHeight || r.height };

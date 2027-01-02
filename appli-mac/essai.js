@@ -2472,6 +2472,14 @@ if (Teintes.la()) {
     const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
     verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
     passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+    // l'encre qui sort d'une lettre (la barre d'un grand T, un f, dans une police manuscrite) : Safari la couperait dès que la lettre bouge
+    const pl200 = doc.createElement("link"); pl200.rel = "stylesheet"; pl200.href = new URL("polices/playball/police.css", location.href).href; doc.head.appendChild(pl200); await new Promise(f => { pl200.onload = pl200.onerror = f; setTimeout(f, 15000); }); await doc.fonts.load("80px Playball", "Touche fort");
+    const en200 = doc.createElement("div"); en200.style.cssText = "position:absolute;left:0;top:0;font:400 80px/1.2 Playball;letter-spacing:0;white-space:nowrap"; en200.textContent = "Touche fort"; doc.body.appendChild(en200); const wk200 = /Apple/.test(win.navigator.vendor);
+    const de200 = MepTextes.decoupe(en200, true), le200 = de200.lettres.filter(p => !p.blanc), ctx200 = doc.createElement("canvas").getContext("2d"); ctx200.font = "400 80px Playball";
+    const lt200 = le200.map(p => p.el.getBoundingClientRect()), ec200 = [0, 1, 2, 3].map(j => { const m = "Touche"; return Math.abs((lt200[j + 1].left - lt200[0].left) - (ctx200.measureText(m.slice(0, j + 2)).width - ctx200.measureText(m[j + 1]).width) * (lt200[0].width / le200[0].el.offsetWidth)); });
+    verifie(le200[0].enc > 0.05 && (!wk200 || win.getComputedStyle(le200[0].el).outlineStyle === "solid" && parseFloat(win.getComputedStyle(le200[0].el).outlineWidth) >= le200[0].enc * 80 - 2), "l'encre qui sort d'une lettre se voit pendant qu'elle bouge (T : " + (le200[0].enc * 80).toFixed(1) + " px)");
+    verifie(Math.max(...ec200) < 1.6, "chaque lettre est à la place qu'elle a dans le mot d'un seul tenant (" + ec200.map(x => x.toFixed(1)).join(", ") + ")"); MepTextes.recolle(de200);
+    const fe200 = mepEncre(doc, en200); verifie(!wk200 || fe200 && win.getComputedStyle(en200).outlineStyle === "solid", "l'encre qui sort d'un objet entier aussi"); if (fe200) fe200(); verifie(!en200.style.outline, "et il n'en reste rien"); en200.remove(); pl200.remove();
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
 }
@@ -2559,6 +2567,30 @@ if (Teintes.la()) {
     win.dispatchEvent(new win.Event("blur")); passeMode("edit"); await dort203(150);
   } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
+}
+// 204. Les concepts visuels (anime-concepts.js) : chaque scène du catalogue posée, prête pour le site, annulée ; l'aperçu d'une case la fait jouer et n'en laisse rien ; un texte animé à l'envers garde ses lignes
+{
+  choisit(null); const P204 = JSON.stringify(P), n204 = pile.length, e204 = erreursJs.length, dort204 = ms => new Promise(f => setTimeout(f, ms)), calme204 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const l204 = Object.keys(MODELES).filter(k => /^con-/.test(k)), reste204 = () => doc.querySelectorAll("mep-lum,mep-cur,mep-tx").length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); const rates = []; verifie(l204.length >= 32 && l204.every(k => VIGNETTES[k]), "les concepts visuels sont au catalogue, chacun avec son image (" + l204.length + ")");
+    for (const k of l204) {
+      try {
+        const J = JSON.stringify(P), N = P.sec.length, H = pile.length; NOUVEAUX["mod:" + k](); await dort204(0); const S = P.sec[P.sec.length - 1], e = P.sec.length === N + 1 && trouve(cleSection(S)), out = e && JSON.stringify(compile(P.el, P.aj, P.ord, P.sec, P.cop));
+        if (!e || e.getBoundingClientRect().height < 200 || e.querySelectorAll("mep-a").length < 2) rates.push(k + " : pas posée"); else if (/undefined|NaN|\[object/.test(out)) rates.push(k + " : un réglage vide");
+        while (pile.length > H) recule(pile, avenir); if (JSON.stringify(P) !== J) rates.push(k + " : pas annulée");
+      } catch (e) { rates.push(k + " : " + e.message); }
+    }
+    verifie(!rates.length, "chaque concept visuel se pose et s'annule (" + (rates.slice(0, 5).join(", ") || l204.length) + ")");
+    apercuDebut("mod:con-poursuite"); verifie(!!apercuEnCours, "l'aperçu d'un concept s'ouvre"); const lum204 = () => doc.querySelector("mep-lum");
+    if (calme204) { await dort204(600); verifie(!!lum204() && !apercuEnCours.clot, "l'aperçu reste calme pour qui demande moins de mouvement"); }
+    else { await attends(() => apercuEnCours.clot && lum204() && parseFloat(lum204().style.getPropertyValue("--p")) > 0.3, "la scène qui joue pendant l'aperçu", 20000); verifie(true, "pendant l'aperçu, la scène joue : sa lampe se promène"); }
+    apercuFin(); verifie(JSON.stringify(P) === P204, "l'aperçu fini, la page est comme avant"); await attends(() => !reste204(), "la scène de l'aperçu qui s'efface", 20000);
+    NOUVEAUX["mod:con-envers"](); await dort204(200); const t204 = [...trouve(cleSection(P.sec[P.sec.length - 1])).querySelectorAll("mep-a")].filter(x => x.textContent.trim().length > 3), lignes204 = [];
+    for (const e of t204) { const h = e.innerHTML, droit = e.style.rotate, D0 = (e.style.setProperty("rotate", "none", "important"), MepTextes.decoupe(e, true)), a = D0 && D0.lignes.length; if (D0) MepTextes.recolle(D0); e.style.rotate = "180deg"; const D1 = MepTextes.decoupe(e, true), b = D1 && D1.lignes.length; if (D1) MepTextes.recolle(D1); if (droit) e.style.rotate = droit; else e.style.removeProperty("rotate"); if (!e.getAttribute("style")) e.removeAttribute("style"); lignes204.push(a + "/" + b + (e.innerHTML === h ? "" : " pas rendu")); }
+    verifie(lignes204.length > 1 && lignes204.every(x => /^(\d+)\/\1$/.test(x)), "un texte à l'envers se découpe ligne par ligne comme à l'endroit (" + lignes204.join(", ") + ")"); bilan.concepts = l204.length;
+  } finally { apercuFin(); choisit(null); while (pile.length > n204) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort204(80); verifie(JSON.stringify(P) === P204 && !reste204() && erreursJs.length === e204, "concepts visuels : tout annulé, sans erreur (" + erreursJs.slice(e204).join(" ; ") + ")");
 }
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
