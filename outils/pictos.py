@@ -120,6 +120,7 @@ gateau|Gâteau|cake
 carotte|Carotte|carrot
 lit|Lit|bed-double
 fauteuil|Canapé|sofa
+roulant|Fauteuil roulant|tabler:disabled
 lampe|Lampe|lamp
 immeuble|Immeuble|building
 monument|Monument|landmark

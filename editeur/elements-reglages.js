@@ -247,7 +247,7 @@ function listeDe(ev) {                // la liste que vise un bouton (créée au
   return [o, +b.i, b.c];
 }
 function montreItem(i, n) {           // l'élément déplié dans le volet se montre aussi sur la page (onglet, volet d'accordéon, image du diaporama)
-  const e = trouve(sel), r = Zones.sorteDe(sel) && Zones.coque(sel); if (!e || i == null) return;
+  const e = trouve(sel), r = Zones.sorteDe(sel) && Zones.coque(sel); if (!e || i == null || ajout().type === "agenda") return;      // une date d'agenda : datesMontrees (agenda-reglages.js)
   if (r) { if (r.__mwVa) r.__mwVa(i, true); Zones.mesure(); return; }      // sur place : ce que ses onglets, ses volets contiennent ne repart pas de zéro
   e.__mwEtat = Object.assign(e.__mwEtat || {}, { i, o: [i], n }); e.__mepHtml = null; rendu();
 }
