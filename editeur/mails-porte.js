@@ -53,6 +53,7 @@ const MailsPorte = (() => {
   const bout = o => (/ : ([^:@\d]{2,80})$/.exec(o || "") || ["", ""])[1].trim();
   function nomme(f, r, args) {
     if (!r) return r; if (f === "lot") { r.forEach((x, i) => { if (x.ok) nomme(args[0][i][0], x.r, args[0][i][1]); }); return r; }
+    if (f === "ouvreTous") { r.forEach(t => nomme("ouvre", t)); return r; }
     if (f === "liste") (r.fils || []).forEach(t => { const n = t.site && bout(t.objet), i = n ? t.qui.indexOf(n) : -1; if (i < 0) return; const vrai = t.nb > 1 ? (faux.get(t.id) === n ? t.email : n) : MailsMime.nomSite(n, t.email, t.extrait); if (vrai !== n) { t.qui[i] = vrai; faux.set(t.id, n); } });
     else if (f === "ouvre") (r.mails || []).forEach(m => { if (!m.site) return; const n = m.nom; m.nom = MailsMime.nomSite(n, m.repondre || m.email, m.texte || nu_(m.html), true); if (m.nom !== n) faux.set(r.id, n); else faux.delete(r.id); });
     else if (f === "neuf") (r.arrives || []).forEach(m => { if (m.de && m.de === bout(m.objet)) m.de = MailsMime.nomSite(m.de, m.email, m.extrait); });
