@@ -8,6 +8,9 @@
      Lisible.objet(type, data, c, s)   un objet déjà dans la page (s, son repère) : ses données et son allure, corrigées sur place
    Un élément peut dire lui-même ce qui doit se lire : ELEMENTS.<type>.lisible(d, c, L), où L.corrige(o, clé, fond, min) fait le travail. */
 "use strict";
+/* Le nom du site, s'il est connu : celui de « Réglages du site », sinon celui que sait la fabrication, sinon celui du dossier (l'appli Mac). Vide : les modèles disent « Nom du site »
+   (MODELES_NEUTRES : les outils qui font leurs images le veulent toujours ainsi). */
+const nomDuSite = () => window.MODELES_NEUTRES ? "" : reglagesSite().nom || (site && fabriqueSite().nom) || ((window.ATELIER_MAC || {}).site || {}).nom || "";
 const Lisible = (() => {
   const ENCRE = "#0b0a10", CLAIR = "#ffffff", rvb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
   /* Une couleur d'un modèle, en [r, v, b, opacité] : telle qu'elle est dessinée (pur), ou telle que le thème la rend. */
@@ -107,18 +110,21 @@ const Lisible = (() => {
   }
   function place(f) {
     if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), B = banc(), e = B.e;
+    const vrai = esc(nomDuSite()), nommes = new Set();      // 0. « Nom du site » : le sien, s'il est connu
+    if (vrai) r.objets.forEach((o, i) => { const d = o[1]; if (d && /Nom du site/.test(d.html || "")) { d.html = d.html.replace(/Nom du site/g, () => vrai); nommes.add(i); } });
     try {
       [[2, f.sorte !== "section" && f.w || 1280, "h", "hb"], [3, f.sorte !== "section" && (f.wm || f.sorte === "objets" && f.w) || 390, "hm", "hbm"]].forEach(([n, W, kh, kb]) => {
         const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; };
         r.objets.forEach((o0, i) => {  // 1. les titres, et les chiffres qui montent (sur une seule ligne)
           const nb = o0[0] === "cp-compteur" && o0[1] || null, o = nb ? ["texte", { html: [nb.avant, String(nb.a).replace(/\B(?=(\d{3})+$)/g, "\u00a0"), nb.apres].join("") }, o0[2], o0[3], Object.assign({}, o0[4], { blanc: "nowrap" })] : o0;
-          const p = o[n], c = o[4] || {}; if (o[0] !== "texte" || !p || !p.w || p.hide || Math.abs(p.rot || 0) > 12 || p.accy || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
-          const [fs, lh, S] = corps(o, p, n); if (fs < (n === 2 ? 26 : 20)) return; const [a, b] = q(p);
+          const p = o[n], c = o[4] || {}, nom = nommes.has(i) && o[5] === "Nom du site" && !c.cb;      // un vrai nom plus long que « Nom du site » : il rétrécit pour garder ses lignes
+          if (o[0] !== "texte" || !p || !p.w || p.hide || Math.abs(p.rot || 0) > 12 || (p.accy && !nom) || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
+          const [fs, lh, S] = corps(o, p, n); if (fs < (n === 2 ? 26 : 20) && !nom) return; const [a, b] = q(p);
           const suite = nb || p.rot || typeof p.y === "string" ? [] : r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && typeof k[n].y === "number" && (k[n].acct || "h") === (p.acct || "h") && k[n].y >= p.y + fs * lh * .8).filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => k[n].y);
           const place = suite.length ? Math.min(...suite) - p.y + fs * lh * .16 : Infinity; B.pose(o, p.w * .98, lh, S);
           const br = (String(o[1].html).match(/<br/g) || []).length + 1, deborde = (t, lignes) => { B.taille(t); return e.offsetHeight > (lignes ? br * t * lh + 2 : place + 2) || e.scrollWidth > p.w; };
           const jusqua = (lignes, min) => { let t = fs; while (t > fs * min && deborde(t, lignes)) t = Math.round(t * .96 * 10) / 10; return deborde(t, lignes) ? 0 : t; };
-          const t = (br > 1 && jusqua(true, .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
+          const t = ((br > 1 || nom) && jusqua(true, nom ? .25 : .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
           if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh) p.lh = lh; }
         });
         const vus = {}; let prec = 0, bas = 0; const liste = x => [].concat(x).map(k => vus[k]).filter(Boolean);      // 2. les places qui se suivent

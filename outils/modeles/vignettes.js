@@ -23,7 +23,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
   cp.execSync(`python3 -c "import mep; mep.FICHIER='${TMP}/vide.json'; import build; build.build_apercu('${TMP}/apercu')"`, { cwd: DEPOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const serveur = await sert(TMP), port = serveur.address().port, b = await chromium.launch();
   const ouvre = async h => {
-    const p = await b.newPage({ viewport: { width: 1960, height: h || 846 } }); p.erreurs = [];
+    const p = await b.newPage({ viewport: { width: 1960, height: h || 846 } }); p.erreurs = []; await p.addInitScript(() => { window.MODELES_NEUTRES = true; });      // « Nom du site », et non celui du site d'essai
     p.on('pageerror', e => p.erreurs.push(e.message)); p.on('dialog', d => d.accept());
     await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => /openstreetmap/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: PLAN }) : r.abort());
     await p.goto(`http://127.0.0.1:${port}/apercu/editeur/?version=vierge`);
