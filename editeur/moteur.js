@@ -1236,7 +1236,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   aj = rangeBoites(aj);
   const zones = {}, zonees = {}; { const t = {}; aj.forEach(a => { t[cleAjout(a)] = a.type; }); aj.forEach(a => { if (a.type === "boite" && t[a.dans] && t[a.dans] !== "boite") { zones[cleAjout(a)] = a; zonees[a.dans] = 1; } }); }      // les zones des modules, et les modules qui en ont (zones.js)
-  const pousse = aj.some(a => a.data && (a.type === "galerie" ? GaleriePlus.pousse(a.data) : a.data.pousse && /^(onglets|accordeon)$/.test(a.type)));
+  const pousse = aj.some(a => a.data && (a.type === "galerie" ? GaleriePlus.pousse(a.data) : a.type === "tableau" ? TableauPlus.pousse(a.data) : a.data.pousse && /^(onglets|accordeon)$/.test(a.type)));
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
     if (zones[cleAjout(a)]) o.z = 1;

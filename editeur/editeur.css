@@ -704,3 +704,5 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 #opt-corr .corr-p{width:100%;height:8px;accent-color:var(--lav);margin:5px 0}
 #opt-corr .corr-souci{color:#ff8a95}
 #opt-corr .outils{margin-top:7px}
+.tabg{display:grid;gap:2px;max-height:230px;overflow:auto;margin:2px 0 8px}.tabg button{min-width:0;height:30px;padding:0 6px;border-radius:4px;font-size:11.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#ffffff12}.tabg button.t{font-weight:700;background:#ffffff24}.tabg button.z{box-shadow:inset 0 -2px 0 var(--lav)}.tabg button.on{background:var(--lav);color:#0b0a10}
+.tabo{display:grid;grid-template-columns:54px repeat(6,1fr);gap:4px;align-items:center;margin:6px 0}.tabo span{font-size:12px;opacity:.75}.tabo button{padding:6px 0;min-width:0}.tabo .long{grid-column:span 4}

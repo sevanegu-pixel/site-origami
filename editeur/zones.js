@@ -13,13 +13,14 @@ const Zones = (() => {
     onglets: { nom: "Onglet", le: "l'onglet", du: "de l'onglet", ce: "cet onglet", son: "son onglet", mod: "les onglets", dumod: "des onglets", p: ".mepw-ong-c", aire: ".mepw-ong-p" },
     accordeon: { nom: "Volet", le: "le volet", du: "du volet", ce: "ce volet", son: "son volet", mod: "l'accordéon", dumod: "de l'accordéon", p: ".mepw-acc-c", aire: ".mepw-acc-c" },
     blocs: { nom: "Bloc", le: "le bloc", du: "du bloc", ce: "ce bloc", son: "son bloc", mod: "les blocs", dumod: "des blocs", p: ".mepw-bloc-c", aire: ".mepw-bloc" },
+    tableau: { nom: "Case", le: "la case", du: "de la case", ce: "cette case", son: "sa case", mod: "le tableau", dumod: "du tableau", p: "th,td", aire: "th,td" },      // mod-tableau.js
   };
   const TROU = 14;                    // l'écart entre deux objets rangés l'un sous l'autre
 
   /* ---------- qui est quoi ---------- */
   const cleZ = id => cleAjout({ id });
   const sorteDe = M => { const a = ajoutDe(M); return a && SORTES.hasOwnProperty(a.type) ? SORTES[a.type] : null; };
-  const entrees = a => ((a && a.data && a.data.items) || []).filter(Boolean);
+  const entrees = a => a && a.type === "tableau" ? TableauPlus.entrees(a) : ((a && a.data && a.data.items) || []).filter(Boolean);
   const est = s => { const a = ajoutDe(s), h = a && a.type === "boite" ? ajoutDe(a.dans) : null; return !!h && h.type !== "boite"; };
   const moduleDe = Z => (ajoutDe(Z) || {}).dans || null;
   const zonesDe_ = M => P.aj.filter(a => a.type === "boite" && a.dans === M).map(cleAjout);
@@ -28,7 +29,7 @@ const Zones = (() => {
     return i < 0 ? null : { M: a.dans, i, x: l[i] };
   }
   function autourDe(s) { for (let b = s; b; b = porteurDe(b)) if (est(b)) return b; return null; }      // la zone où est un objet, même à travers des boîtes
-  const titre = (M, i) => { const x = entrees(ajoutDe(M))[i] || {}, t = (String(x.t || "").trim() || brut(x.texte).trim()).replace(/\s+/g, " "); return !t ? `n° ${i + 1}` : t.length > 28 ? t.slice(0, 28).trim() + "…" : t; };
+  const titre = (M, i) => { const A = ajoutDe(M); if (A && A.type === "tableau") { const n = TableauPlus.nc(A), t = A.data.entete !== false && i >= n ? brut((entrees(A)[i % n] || {}).texte).trim() : ""; return `${t || "colonne " + (i % n + 1)}, ligne ${Math.floor(i / n) + 1}`; } const x = entrees(ajoutDe(M))[i] || {}, t = (String(x.t || "").trim() || brut(x.texte).trim()).replace(/\s+/g, " "); return !t ? `n° ${i + 1}` : t.length > 28 ? t.slice(0, 28).trim() + "…" : t; };
   const mot = (M, i, k) => `${(sorteDe(M) || SORTES.onglets)[k]} « ${titre(M, i)} »`;
   const dit_ = (k, faute) => Z => { const q = entreeDe(Z); return q ? mot(q.M, q.i, k) : faute; }, nom = dit_("nom", "Zone"), le = dit_("le", "la zone"), du = dit_("du", "de la zone");
   const son = Z => (sorteDe(moduleDe(Z)) || { son: "sa zone" }).son, module = M => (sorteDe(M) || { mod: "le module" }).mod, duModule = M => (sorteDe(M) || { dumod: "du module" }).dumod;
@@ -63,7 +64,7 @@ const Zones = (() => {
   }
   function ouverte(M) {               // l'entrée qu'on voit : celle qui est dépliée dans le volet de droite si elle l'est aussi dans la page, sinon l'onglet choisi, le dernier volet ouvert ; -1 : aucune
     const l = panneaux(M), k = ouverts[M + "|items"]; if (k != null && l[k] && deplie(l[k])) return k;
-    if ((ajoutDe(M) || {}).type === "blocs") return -1; for (let i = l.length - 1; i >= 0; i--) if (deplie(l[i])) return i; return -1;
+    if (/^(blocs|tableau)$/.test((ajoutDe(M) || {}).type)) return -1; for (let i = l.length - 1; i >= 0; i--) if (deplie(l[i])) return i; return -1;
   }
   function entreeSous(x) {            // l'entrée dont cet élément de la page est le titre, le texte ou le panneau : { M, i, nav }
     const e = x && (x.nodeType === 1 ? x : x.parentElement), m = e && hors(e.closest("mep-a")), M = m && selecteur(m), S = M && sorteDe(M); if (!S) return null;
@@ -77,7 +78,7 @@ const Zones = (() => {
 
   /* ---------- créer, ranger ---------- */
   function cree(M, i) {               // la zone d'une entrée, neuve s'il le faut. Rend son repère
-    const a = ajoutDe(M), x = sorteDe(M) ? entrees(a)[i] : null; if (!x) return null;
+    const a = ajoutDe(M); if (a && a.type === "tableau" && !a.data.cases) TableauPlus.cases(a); const x = sorteDe(M) ? entrees(a)[i] : null; if (!x) return null;
     const la = x.z && ajoutDe(cleZ(x.z)); if (la && la.dans === M) return cleZ(x.z);
     const id = nouvelId(), Z = cleZ(id);
     if (!zonesDe_(M).length) { if (a.type === "onglets" && a.data.haut == null) a.data.haut = "max"; if (a.type === "accordeon" && a.data.pousse == null) a.data.pousse = true; }      // avec des objets, un onglet, un volet peuvent être bien plus hauts qu'un autre : rien ne doit se retrouver dessous

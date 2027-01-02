@@ -84,13 +84,16 @@ const Parties = (() => {
       { k: "vig", f: "v", n: "Les vignettes", q: G + ".mepw-vigs>button", si: d => d.mode === "diapo" && !!d.vig },
       { k: "von", f: "v", n: "La vignette montrée", q: G + ".mepw-vigs>button" + ON, etat: 1, si: d => d.mode === "diapo" && !!d.vig },
       { k: "cpt", f: "c", n: "Le compteur", q: G + ".mepw-cpt", si: d => des(d) && !!d.compteur }] },
-    tableau: { l: [
+    tableau: { un: "cette case, sa ligne ou sa colonne", l: [
       { k: "tete", f: "t", n: "L'en-tête", q: TB + "thead>tr>th", si: d => d.entete !== false },
       { k: "cel", f: "c", n: "Toutes les cases", q: TB + "tbody>tr>td" },
       { k: "pair", f: "c", n: "Une ligne sur deux", q: TB + "tbody>tr:nth-child(even)>td" },
       { k: "col1", f: "c", n: "La première colonne", q: TB + "tbody>tr>td:first-child:first-child" },
       { k: "coln", f: "c", n: "La dernière colonne", q: TB + "tbody>tr>td:last-child:last-child" },
-      { k: "lign", f: "c", n: "La dernière ligne", q: TB + "tbody>tr:last-child:last-child:last-child>td" }] },
+      { k: "lign", f: "c", n: "La dernière ligne", q: TB + "tbody>tr:last-child:last-child:last-child>td" },
+      { k: "pied", f: "c", n: "Le total", q: TB + "tfoot>tr>td", si: d => !!d.cases && !!d.pied },
+      { k: "cher", f: "q", n: "La case de recherche", q: G + ".mepw-tab-q", si: d => !!d.cases && !!d.cher },
+      { k: "plus", f: "b", n: "Le bouton « Voir plus »", q: G + ".mepw-plus>button", si: d => !!d.cases && d.max > 0 }].concat(TableauPlus.PARTS) },
     rebours: { l: [
       { k: "case", f: "u", n: "Les cases", q: G + ".mepw-reb-u" },
       { k: "ch", f: "b", n: "Les chiffres", q: G + ".mepw-reb-u>b" },
@@ -126,18 +129,19 @@ const Parties = (() => {
   const TETE = ':is(mep-a[data-id="', FORME = /^:is\((mep-a\[data-id="[^"]+"\])\)(>.*)$/, vues = {};
   const est = s => !!s && s.indexOf(TETE) === 0, la = () => est(sel);
   const listeDe = a => { const m = a && MODULES.hasOwnProperty(a.type) ? MODULES[a.type] : null; return m && !(m.si && !m.si(a.data || {})) ? m.l : []; };
-  const cle = (M, p, i) => `:is(${M})${p.par ? p.q(i + 1) : p.q}`;
+  const PLAT = ">.mepw>table>", CASES = ">.mepw>.mepw-tab-d>table>";      // un tableau dont on travaille les cases a une boîte de plus (mod-tableau.js)
+  const cle = (M, p, i, a) => `:is(${M})${p.cle ? p.cle(a || ajoutDe(M), i) : p.par ? p.q(i + 1) : p.q.indexOf(PLAT) === 0 && ((a || ajoutDe(M) || {}).data || {}).cases ? p.q.replace(PLAT, CASES) : p.q}`;
   const moduleDe = s => { const m = FORME.exec(s || ""); return m ? m[1] : null; };
   function motifs(type) {             // de quoi reconnaître une partie à son sélecteur, une fois par sorte de module
     const sur = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return vues[type] = vues[type] || MODULES[type].l.map(p => [p, new RegExp("^" + (p.par ? sur(p.q("§")).replace("§", "(\\d+)") : sur(p.q)) + "$")]);
+    return vues[type] = vues[type] || MODULES[type].l.map(p => p.lit ? [p] : [p, new RegExp("^" + (p.par ? sur(p.q("§")).replace("§", "(\\d+)") : sur(p.q)) + "$")]);
   }
   function lis(s) {                   // { M, a, p, i } : le module, son ajout, la partie, le rang de l'entrée
     const m = FORME.exec(s || ""), a = m && ajoutDe(m[1]); if (!a || !MODULES.hasOwnProperty(a.type)) return null;
-    for (const [p, re] of motifs(a.type)) { const r = re.exec(m[2]); if (r) return { M: m[1], a, p, i: p.par ? +r[1] - 1 : 0 }; }
+    const t = m[2].replace(CASES, PLAT); for (const [p, re] of motifs(a.type)) { if (p.lit) { const f = p.lit(m[2]); if (f) return { M: m[1], a, p, i: f(TableauPlus.nc(a)) }; continue; } const r = re.exec(t); if (r) return { M: m[1], a, p, i: p.par ? +r[1] - 1 : 0 }; }
     return null;
   }
-  const entrees = a => (((a || {}).data || {}).items || []).filter(Boolean);
+  const entrees = a => a && a.type === "tableau" ? TableauPlus.entrees(a) : (((a || {}).data || {}).items || []).filter(Boolean);
   const coffre = q => q.p.par ? entrees(q.a)[q.i] : q.a.data;
   const tenus = s => { const q = lis(s), o = q && coffre(q); return o && o.parts ? o.parts[q.p.k] : undefined; };
   function tient(s, it) {             // range les réglages d'une partie dans son module ; rien : les oublier
@@ -158,7 +162,7 @@ const Parties = (() => {
   function menage() {                 // les parties remises d'origine ne laissent rien derrière elles. Rend vrai si la liste a changé
     let n = 0; pose();
     Object.keys(P.el).filter(est).forEach(k => { const it = P.el[k]; delete P.el[k]; tient(k, it); n++; });      // un réglage écrit avant que P.el les connaisse
-    P.aj.forEach(a => chaque(a, (p, i, it) => { if (vide(it)) { tient(cle(cleAjout(a), p, i), null); n++; } })); return n > 0;
+    P.aj.forEach(a => chaque(a, (p, i, it) => { if (vide(it)) { tient(cle(cleAjout(a), p, i, a), null); n++; } })); return n > 0;
   }
 
   /* ---------- vers la page ---------- */
@@ -167,7 +171,7 @@ const Parties = (() => {
     (aj || []).forEach(a => chaque(a, (p, i, it) => {
       if (r === el) r = Object.assign({}, el);
       const m = Object.assign({}, it.d, it.m); if (!(it.m || {}).hide) delete m.hide;      // le téléphone suit l'ordinateur, sauf pour ce qu'on y a changé, et ce qu'on y cache
-      r[cle(cleAjout(a), p, i)] = Object.assign({}, it, { m });
+      r[cle(cleAjout(a), p, i, a)] = Object.assign({}, it, { m });
     }));
     return r;
   }

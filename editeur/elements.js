@@ -283,6 +283,7 @@ const ELEMENTS = {
   tableau: {
     nom: "Tableau", ic: "▦", texte: true, css: ["tableau"], auto: () => true,
     html(d) {
+      if (d.cases) return TableauPlus.html(d);      // dès qu'on travaille ses cases une à une (mod-tableau.js)
       const lignes = String(d.lignes || "").split("\n").filter(l => l.trim()).map(l => l.split("|").map(c => c.trim())), n = Math.max(1, ...lignes.map(l => l.length));
       if (!lignes.length) return absent("Tableau vide : écrire les lignes dans le volet de droite");
       const rang = (l, t) => `<tr>${Array.from({ length: n }, (_, i) => `<${t}>${esc(l[i] || "")}</${t}>`).join("")}</tr>`, tete = d.entete !== false && lignes.length > 1;
@@ -447,6 +448,7 @@ const TIENT = {
   onglets: t => t.replace(/ \.mepw-ong-t button/g, ">.mepw-ong-t>button").replace(/ \.mepw-ong-([tp])/g, ">.mepw-ong-$1").replace(/ \.mepw-ong-c/g, ">.mepw-ong-p>.mepw-ong-c"),
   accordeon: t => t.replace(/ details\[open\]>summary i/g, ">details[open]>summary>i").replace(/ details\[open\]>/g, ">details[open]>").replace(/ details\{/g, ">details{").replace(/ summary i/g, ">details>summary>i").replace(/ summary/g, ">details>summary").replace(/ \.mepw-acc-c/g, ">details>.mepw-acc-c"),
   blocs: t => t.replace(/ \.mepw-bloc(:hover)?( \.mepw-bloc-i img|\{)/g, (x, h, b) => `>.mepw-bloc${h || ""}${b === "{" ? "{" : ">.mepw-bloc-i img"}`).replace(/ (\.mepw-bloc-[ic])/g, ">.mepw-bloc>$1").replace(/ (h3|\.mepw-bloc-x|\.mepw-bt)/g, ">.mepw-bloc>.mepw-bloc-c>$1"),
+  tableau: t => t.replace(/([^{}]+)\{/g, (x, s) => s.split(",").flatMap(q => { const r = q.replace(/ tbody tr(\S*) td/, "§table>tbody>tr$1>td").replace(/ (thead|tbody) (t[hd])/, "§table>$1>tr>$2").replace(/ (t[hd])$/, "§table>*>tr>$1").replace(/ table$/, "§table"); return r.includes("§") ? [r.replace("§", ">"), r.replace("§", ">.mepw-tab-d>")] : [r]; }).join(",") + "{"),
 };
 /* Une zone suit le fil du module : elle prend la largeur de sa case, et sa hauteur est celle de ce qu'elle contient (vivant.js). Les variables du module
    s'arrêtent à sa porte : un accordéon posé dans un onglet ne prend ni ses couleurs ni ses coins. */

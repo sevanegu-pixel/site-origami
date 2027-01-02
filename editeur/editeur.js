@@ -884,6 +884,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   if (el.tagName === "MEP-A") {
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
+      if (el.getAttribute("data-type") === "tableau") vise = TableauPlus.pret(el, vise);
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
       if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
@@ -1200,7 +1201,7 @@ window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) 
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
-  if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
+  if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } else if (e.key === "Tab" && TableauPlus.suivante(enTexte, e.shiftKey)) e.preventDefault(); return; }
   if (dansChamp(e)) return;
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
   if (cmd && k === "z") return fait(() => e.shiftKey ? recule(avenir, pile) : recule(pile, avenir));

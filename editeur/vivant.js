@@ -115,6 +115,40 @@ function mepVit(doc) {
     win.addEventListener("click", remet);
   }
 
+  /* ----- tableau : ranger les lignes, chercher, « Voir plus » (mod-tableau.js) ----- */
+  var MOIS = "janv|fevr|mars|avri|mai|juin|juil|aout|sept|octo|nove|dece".split("|");
+  var nu = function (t) { t = String(t || "").toLowerCase(); return (t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t).replace(/\s+/g, " ").trim(); };
+  function valeur(t) {                    // ce qu'une case vaut pour se ranger : une date, un nombre, sinon ses mots
+    var s = nu(t), m = /(\d{1,2})(?:er)?\s*(janv|fevr?|mars|avr|mai|juin|juil|aout|sept?|oct|nov|dec)[a-z.]*\s*(\d{4})?(?:\D+(\d{1,2})\s*[h:]\s*(\d{2})?)?/.exec(s), d = /^(?:[a-z]+\.? )?(\d{1,2})([.\/])(\d{1,2})(?:[.\/](\d{2,4})?(?!\d)|$)/.exec(s), i, h;
+    if (m) { for (i = 0; i < 12; i++) if (MOIS[i].indexOf(m[2].slice(0, 3)) === 0 && (m[2].slice(0, 3) !== "jui" || MOIS[i].slice(0, 4) === m[2].slice(0, 4))) break; return ((+m[3] || 0) * 10000 + (i + 1) * 100 + +m[1]) + ((+m[4] || 0) * 60 + (+m[5] || 0)) / 1e4; }
+    if (d && +d[3] && +d[3] < 13 && +d[1] < 32 && (d[4] || d[2] === "/" || /^[a-z]|[.]$/.test(s)) && !/^(chf|fr|eur)/.test(s)) return (d[4] ? (d[4].length < 3 ? 2000 : 0) + +d[4] : 0) * 10000 + +d[3] * 100 + +d[1];      // « 12.03 » tout seul peut être un prix
+    h = /^(\d{1,2})\s*[h:]\s*(\d{2})?$/.exec(s); if (h) return +h[1] * 60 + (+h[2] || 0);
+    m = /-?\d[\d\s'’\u202f]*(?:[.,]\d+)?/.exec(s); if (m && s.replace(m[0], "").replace(/chf|francs?|fr\.?|euros?|eur|€|%|\.?-+|places?|[\s.]/g, "") === "") return parseFloat(m[0].replace(/[\s'’\u202f]/g, "").replace(",", "."));
+    return s;
+  }
+  function tableau(r) {
+    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0]; if (!corps || edition()) return;
+    var L = [].slice.call(corps.rows), q = miens(r, ".mepw-tab-q")[0], plus = miens(r, ".mepw-plus>button")[0], pas = parseInt(r.getAttribute("data-max"), 10) || 0, montres = pas;
+    var rang = function () { return [].slice.call(corps.rows); }, suit = function () {      // combien on en montre : en cherchant, tout ce qui convient
+      var mots = q ? nu(q.value).split(" ").filter(Boolean) : [], n = 0;
+      rang().forEach(function (l) { var s = nu(l.textContent), ok = mots.every(function (m) { return s.indexOf(m) >= 0; }); l.classList.toggle("mepw-hors", !ok); if (pas) l.classList.toggle("mepw-sup", ok && !mots.length && n >= montres); if (ok) n++; });
+      if (pas) r.classList.toggle("mepw-tout", !!mots.length || montres >= L.length); hauteurs();
+    };
+    if (q) q.addEventListener("input", suit);
+    if (plus) plus.addEventListener("click", function () { montres += pas; suit(); });
+    if (q || plus) { var h0 = 0, large = 0, pose = function () { if (large !== r.offsetWidth && !(q && q.value) && montres === pas) { large = r.offsetWidth; h0 = r.parentNode.offsetHeight; } }; pose(); r.__mwNu = function () { pose(); return !(q && q.value) && montres === pas || !h0 ? null : h0; }; }
+    if (r.hasAttribute("data-tri") && t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (th, c) {
+      var va = function () {
+        var sens = th.getAttribute("aria-sort") === "ascending" ? -1 : 1; [].forEach.call(th.parentNode.cells, function (x) { x.removeAttribute("aria-sort"); }); th.setAttribute("aria-sort", sens > 0 ? "ascending" : "descending");
+        rang().map(function (l, i) { return [valeur(l.cells[c] ? l.cells[c].textContent : ""), i, l]; }).sort(function (a, b) {
+          var x = a[0], y = b[0], vx = x === "", vy = y === "", k; if (vx || vy) return vx && vy ? a[1] - b[1] : vx ? 1 : -1;      // les cases vides à la fin
+          k = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? -1 : typeof y === "number" ? 1 : x < y ? -1 : x > y ? 1 : 0; return k * sens || a[1] - b[1];
+        }).forEach(function (x) { corps.appendChild(x[2]); }); suit();
+      };
+      th.tabIndex = 0; th.addEventListener("click", function (ev) { if (!ev.target.closest("a,button,input")) va(); }); th.addEventListener("keydown", function (ev) { if (ev.target === th && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); va(); } });
+    });
+  }
+
   /* ----- galerie, ce qu'elle a de plus (mod-galerie.js) : rangées remplies, bande sans fin, « Voir plus », tri par catégorie ----- */
   function galeriePlus(r, piste, ims, tout, mode, etat) {
     if (mode === "rangs") ims.forEach(function (f) {      // la forme de chaque image fait sa place dans la rangée
@@ -1306,7 +1340,7 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-tab", tableau]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});

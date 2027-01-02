@@ -207,16 +207,7 @@ const REGLAGES = {
         + BlocsPlus.presentation(d);      // mod-blocs.js
     },
   },
-  tableau: {
-    volet() {
-      return groupe("w-tab", "Tableau", `${zone("Lignes (les cases séparées par | )", "a.lignes", { rangs: 7, code: true })}<div class="outils">${bouton("tabLigne", "＋ Ligne")}${bouton("tabColonne", "＋ Colonne")}</div>
-        ${coche("a.entete", "La première ligne est l'en-tête", true)}${coche("a.col1", "Première colonne en gras")}${coche("a.raies", "Une ligne sur deux teintée")}
-        ${segs("Alignement", "a.al", TEXTE3)}${num("Marge ↔ des cases", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕ des cases", "a.py", { min: 0, max: 60, u: "px" })}
-        ${sous("Traits")}${choix("Tracé", "a.traits", [["", "Quadrillage"], ["h", "Lignes horizontales"], ["aucun", "Aucun"]])}${num("Épaisseur", "a.be", { min: 0, max: 8, u: "px" })}${couleur("Couleur", "a.bc")}
-        ${sous("Couleurs")}${couleur("Fond de l'en-tête", "a.tf")}${couleur("Texte de l'en-tête", "a.tc")}${couleur("Teinte des lignes", "a.rf")}
-        <p class="petit">Police, taille, couleur du texte : groupe « Texte ».</p>`, true);
-    },
-  },
+  tableau: { volet: (d, a) => TableauPlus.volet(d, a) },      // mod-tableau.js
 };
 const voletElement = a => a && REGLAGES[a.type] ? REGLAGES[a.type].volet(a.data, a) : "";
 
@@ -333,8 +324,6 @@ const FAITS_ELEMENTS = {
   sonChoisit: () => choisirFichier(src => { ecrire("a.src", src); finListe(); }, "son"),
   codeFichier: () => choisirFichier(src => { ecrire("a.url", src); finListe(); }),
   menuPages: () => { ajout().data.items = menuDuSite(); ouverts[sel + "|items"] = null; finListe(); },
-  tabLigne: () => { const d = ajout().data, L = String(d.lignes || "").split("\n").filter(l => l.trim()), n = Math.max(1, ...L.map(l => l.split("|").length)); L.push(n > 1 ? Array(n).fill("").join(" | ") : "Nouvelle ligne"); d.lignes = L.join("\n"); finListe(); },
-  tabColonne: () => { const d = ajout().data; d.lignes = String(d.lignes || "").split("\n").filter(l => l.trim()).map(l => l.replace(/\s*$/, "") + " | ").join("\n"); finListe(); },
   planCherche: async () => {
     const d = ajout().data, q = String(d.adresse || "").trim();
     if (!q) { dit("Écrire d'abord l'adresse à chercher"); return; }

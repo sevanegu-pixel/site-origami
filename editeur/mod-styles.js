@@ -1,15 +1,15 @@
 /* Origami Atelier : les styles tout faits d'un module déjà posé. Un clic change toute son allure et garde tout ce qu'il contient ; chaque réglage reste ensuite
    modifiable, et « Annuler » revient. Les vignettes sont le module lui-même, avec ses vrais titres, en petit.
    Un style, dans STYLES_MODULES.<type> : { id, n (son nom), d: C => les données (celles d'elements.js et de mod-*.js), p: C => les parties (mod-parties.js : { clé: { d, c, t, m } }),
-   x: (C, entrée, rang, combien) => ce qu'il donne à chaque entrée (ic, parts) }. C : les couleurs du site (texte, accent, sur l'accent, page), pour qu'un style aille partout.
+   x: (C, entrée, rang, combien ; pour une case de tableau, encore : ligne, colonne, nombre de colonnes) => ce qu'il donne à chaque entrée (ic, parts) }. C : les couleurs du site (texte, accent, sur l'accent, page), pour qu'un style aille partout.
    GARDE : ce qui n'est pas de l'allure, et qu'un style ne touche donc pas. « Transformer en » : le même contenu dans un autre module (TRANSFORME). */
 "use strict";
 const STYLES_MODULES = {}, MONO = "'Courier New',Courier,monospace";
 
 const Styles = (() => {
-  const GARDE = { onglets: /^(items|pousse|auto|surv|liens)$/, accordeon: /^(items|pousse|un|liens)$/, blocs: /^(items|tout|ratio)$/, galerie: /^(items|clic|max|maxt|filtres|tout|hasard|vx|legendes|duree|boucle)$/ };
+  const GARDE = { onglets: /^(items|pousse|auto|surv|liens)$/, accordeon: /^(items|pousse|un|liens)$/, blocs: /^(items|tout|ratio)$/, galerie: /^(items|clic|max|maxt|filtres|tout|hasard|vx|legendes|duree|boucle)$/, tableau: /^(cases|lignes|col|entete|pied|tri|cher|cht|max|maxt|colle|hm|tel|lg)$/ };
   const DE_ENTREE = /^(ic)$/, A_STYLE = { blocs: ["l", "r"], galerie: ["l", "r"] };      // ce que l'on garde d'une entrée si elle l'a déjà ; ce qui n'est que de l'allure
-  const ajout_ = () => sel ? ajoutDe(sel) : null, entrees = d => (d.items || []).filter(Boolean);
+  const ajout_ = () => sel ? ajoutDe(sel) : null, entrees = d => d.cases ? [].concat(...d.cases) : (d.items || []).filter(Boolean);
 
   /* ---------- les couleurs ---------- */
   const clarte = h => { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(h || ""); return m ? (parseInt(m[1], 16) * 299 + parseInt(m[2], 16) * 587 + parseInt(m[3], 16) * 114) / 255000 : 0; };
@@ -24,10 +24,11 @@ const Styles = (() => {
 
   /* ---------- poser un style ---------- */
   function donnees(type, st, d0, C) { // les données du module une fois ce style posé
-    const d = {}; Object.keys(d0).forEach(k => { if (GARDE[type].test(k)) d[k] = copie(d0[k]); });
+    if (type === "tableau") { const t = { data: copie(d0) }; TableauPlus.cases(t); d0 = t.data; }      // un style s'écrit case par case
+    const d = {}, N = d0.cases ? d0.cases[0].length : 1; Object.keys(d0).forEach(k => { if (GARDE[type].test(k)) d[k] = copie(d0[k]); });
     Object.assign(d, copie(st.d(C))); if (st.p) d.parts = copie(st.p(C));
     entrees(d).forEach((x, i, l) => { const n = l.length; delete x.parts; (A_STYLE[type] || []).forEach(k => delete x[k]); if (x.ics) { if (x.ic === x.ics) delete x.ic; delete x.ics; }      // un symbole venu d'un autre style
-      const plus = st.x ? st.x(C, x, i, n) : null; if (plus) Object.keys(plus).forEach(k => { if (plus[k] == null || (DE_ENTREE.test(k) && x[k] != null)) return; if (plus[k] === false) { delete x[k]; return; } x[k] = typeof plus[k] === "object" ? copie(plus[k]) : plus[k]; if (k === "ic") x.ics = x.ic; }); });
+      const plus = st.x ? st.x(C, x, i, n, Math.floor(i / N), i % N, N) : null; if (plus) Object.keys(plus).forEach(k => { if (plus[k] == null || (DE_ENTREE.test(k) && x[k] != null)) return; if (plus[k] === false) { delete x[k]; return; } x[k] = typeof plus[k] === "object" ? copie(plus[k]) : plus[k]; if (k === "ic") x.ics = x.ic; }); });
     return d;
   }
   const styleDe = (type, id) => (STYLES_MODULES[type] || []).find(x => x.id === id);
@@ -56,7 +57,7 @@ const Styles = (() => {
   }
 
   /* ---------- les vignettes : le module lui-même, en petit ---------- */
-  const faites = new Map(), LARGE = { onglets: 410, accordeon: 340, blocs: 460, galerie: 420 };
+  const faites = new Map(), LARGE = { onglets: 410, accordeon: 340, blocs: 460, galerie: 420, tableau: 400 };
   const court = (t, n) => { t = String(t || "").trim(); return t.length > n ? t.slice(0, n - 1).trim() + "…" : t; };
   function exemple(type, d) {         // ses vrais titres, trois au plus, un peu de texte
     const l = entrees(d).slice(0, 3), noms = ["Un", "Deux", "Trois"]; while (l.length < 3) l.push({});
@@ -64,7 +65,7 @@ const Styles = (() => {
     return l.map((x, i) => Object.assign({ t: court(x.t, 9) || noms[i], texte: "<p>Un peu de texte, pour voir l'allure de ce style.</p>" }, x.img ? { img: x.img } : {}, x.ic ? { ic: x.ic } : {}, type === "accordeon" && !i ? { ouvert: true } : {}));
   }
   function peintVignette(h, type, st, a, C) {
-    const d1 = { items: exemple(type, a.data || {}) }, d = donnees(type, st, Object.assign({}, a.data, d1), C); ["pousse", "auto", "haut", "hp"].forEach(k => delete d[k]);
+    const d1 = type === "tableau" ? { cases: TableauPlus.grille(a.data || {}).slice(0, 4).map(l => l.slice(0, 3).map(x => ({ texte: esc(court(brut(x.texte), 9)) }))) } : { items: exemple(type, a.data || {}) }, d = donnees(type, st, Object.assign({}, a.data, d1), C); ["pousse", "auto", "haut", "hp", "cher", "max", "colle", "col"].forEach(k => delete d[k]);
     const cle = JSON.stringify([type, st.id, d]); let t = faites.get(cle);
     if (!t) { let css = ""; const x = { id: "vignette", dans: "body", type, data: d }; try { const o = compile({}, [x], {}, [], []); css = o.css.split("html:not(#_):not(#_) ").join("").replace(/@media \(max-width:[^{]*\{(?:[^{}]*\{[^{}]*\})*\}/g, ""); t = `<style>${css}
 :host{display:block;position:relative;overflow:hidden}mep-a{position:absolute!important;left:14px!important;top:14px!important;display:block!important;width:${LARGE[type]}px!important;${type === "galerie" && GaleriePlus.cadre(d) ? "height:262px!important;" : ""}transform-origin:0 0!important;transform:scale(var(--k,.3));margin:0!important;font:16px/1.4 system-ui,sans-serif;color:${C.t()}}button{font:inherit;border:0}</style><mep-a data-id="vignette" data-mep-a>${ELEMENTS[type].html(d, {})}</mep-a>`; } catch (e) { console.warn("vignette", st.id, e); t = " "; } if (faites.size > 200) faites.clear(); faites.set(cle, t); }
