@@ -251,7 +251,7 @@ const Fil = (() => {
   const SORTES = [                    // les réglages d'un objet, par mot : le premier qui convient
     [/^c\.html$|^data\.html$/, "Texte"], [/^(c|data)\.(src|alt)$/, "Image"], [/^c\.(fit|posx|posy|zoom|cadre|colle)$/, "Cadrage"], [/^c\.color$/, "Couleur"], [/^c\.font$/, "Police"],
     [/^c\.(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon|bflou)$/, "Fond"], [/^c\.(bd|bordv)$/, "Bordure"], [/^c\.(rayons?|rond)$/, "Coins"], [/^c\.mgs$/, "Largeur"], [/^hm$/, "Avertissement des marges"], [/^c\.omb$/, "Ombre"], [/^c\.(opf?|mel)$/, "Transparence"],
-    [/^c\.(fil|fx\w*)$/, "Effets"], [/^c\.(an|defil|par|dep|fige|sansanim|arret|doux)$/, "Animation"], [/^(c\.)?sv(x|par)?$/, "Survol"], [/^c\.(lien|lienc|href|cible|bulle)$|^data\.(href|cible)$/, "Lien"], [/^c\.st$/, "Style de texte"],
+    [/^c\.(fil|fx\w*)$/, "Effets"], [/^c\.dec$/, "Décor animé"], [/^c\.(lum|cur)$/, "Souris et lumière"], [/^c\.(an|defil|par|dep|fige|sansanim|arret|doux)$/, "Animation"], [/^(c\.)?sv(x|par)?$/, "Survol"], [/^c\.(lien|lienc|href|cible|bulle)$|^data\.(href|cible)$/, "Lien"], [/^c\.st$/, "Style de texte"],
     [/^c\.sb$/, "Style de bouton"], [/^c\.des$/, "Dessin"], [/^c\.fen$/, "Fenêtre"], [/^c\.(pas|mnu|barr|lns|selt)$/, "Navigation"],
     [/^c\.(gras|ital|maj|ls|ws|deco|dt|alignf?|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|lmax|lmaxt|lmaxm|sensx)$|^g\.(fs|lh|al)$/, "Écriture"],
     [/^g\.(x|y|ancre|acc|accy|lib)$|^(dans|libre)$/, "Déplacement"], [/^g\.(w|h|wl|hp|minh|mh|sc)$/, "Taille"], [/^g\.(rot|incx|incy|tr)$/, "Rotation"], [/^g\.z$/, "Ordre des calques"], [/^g\.hide$/, "Visibilité"], [/^g\.(forme|bords)$/, "Découpe"],

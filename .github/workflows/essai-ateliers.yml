@@ -1,16 +1,16 @@
 name: Essai des ateliers
-# Le Studio photo, PhotoCraft et FilmCraft ont besoin d'une carte graphique : les Mac Intel de GitHub n'en ont pas, les Mac Apple Silicon en ont une.
-# Cet essai les ouvre dans l'appli Mac (donc dans WebKit), avec l'éditeur de ce commit : le Studio (ateliers/essai-studio.js) à chaque
-# changement de ses fichiers, puis les deux programmes (ateliers/essai.js).
+# Le Studio photo, le Studio vidéo, PhotoCraft et FilmCraft ont besoin d'une carte graphique : les Mac Intel de GitHub n'en ont pas, les Mac Apple Silicon en ont une.
+# Cet essai les ouvre dans l'appli Mac (donc dans WebKit), avec l'éditeur de ce commit : les Studios (ateliers/essai-studio.js pour
+# les photos, ateliers/essai-video.js pour les vidéos) à chaque changement de leurs fichiers, puis les deux programmes (ateliers/essai.js).
 on:
   push:
-    paths: ['ateliers/essai*.js', 'editeur/studio*', '.github/workflows/essai-ateliers.yml']
+    paths: ['ateliers/essai*.js', 'editeur/studio*', 'editeur/mp4.js', 'editeur/aac.js', '.github/workflows/essai-ateliers.yml']
 permissions:
   contents: read
 jobs:
   essai:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,16 +26,22 @@ jobs:
             echo "ATELIER_SOURCE=file://$RUNNER_TEMP/site/apercu/"
             echo "ATELIER_APPUI=$RUNNER_TEMP/appui"
             echo "ATELIER_SITES=$RUNNER_TEMP/Origami Atelier"; } >> "$GITHUB_ENV"
-      - name: Essayer le Studio
+      - name: Essayer le Studio photo
         shell: bash
         run: |
           set -o pipefail
           ATELIER_ESSAI="$RUNNER_TEMP/studio.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai-studio.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/studio.log" 300
-      - name: Le Studio, vu sur ce Mac (dans le journal, en base64)
+      - name: Essayer le Studio vidéo
         if: always()
         shell: bash
         run: |
-          [ ! -f "$RUNNER_TEMP/studio.png" ] || { sips -Z 1300 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/studio.png" --out "$RUNNER_TEMP/studio.jpg" > /dev/null; echo "DÉBUT IMAGE"; base64 -i "$RUNNER_TEMP/studio.jpg" -b 120; echo "FIN IMAGE"; }
+          set -o pipefail
+          ATELIER_ESSAI="$RUNNER_TEMP/video.png" ATELIER_ESSAI_JS="$PWD/ateliers/essai-video.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/video.log" 300
+      - name: Les Studios, vus sur ce Mac (dans le journal, en base64)
+        if: always()
+        shell: bash
+        run: |
+          for f in studio video; do [ ! -f "$RUNNER_TEMP/$f.png" ] || { sips -Z 1300 -s format jpeg -s formatOptions 60 "$RUNNER_TEMP/$f.png" --out "$RUNNER_TEMP/$f.jpg" > /dev/null; echo "DÉBUT IMAGE $f"; base64 -i "$RUNNER_TEMP/$f.jpg" -b 120; echo "FIN IMAGE"; }; done
       - name: Essayer PhotoCraft et FilmCraft
         if: always()
         shell: bash
@@ -46,4 +52,4 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for f in studio essai; do [ ! -f "$RUNNER_TEMP/$f.log" ] || grep -E "réussi|échoué|trop long|suite" "$RUNNER_TEMP/$f.log" | tail -n 6 | cut -c1-2500 | sed 's/%/%25/g' | while IFS= read -r ligne; do echo "::notice title=ateliers::$ligne"; done; done
+          for f in studio video essai; do [ ! -f "$RUNNER_TEMP/$f.log" ] || grep -E "réussi|échoué|trop long|suite" "$RUNNER_TEMP/$f.log" | tail -n 6 | cut -c1-2500 | sed 's/%/%25/g' | while IFS= read -r ligne; do echo "::notice title=ateliers::$ligne"; done; done
