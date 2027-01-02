@@ -87,7 +87,7 @@ html.ml-fini [data-e]{cursor:default}
     let m = M.copieDe(modele), sel = null, txt = null, sig, gardee, onglet = gouts.onglet === "plan" ? "plan" : "blocs", vue = "ordi", soir = false, fini = false, imSel = "", voit = "", mots = "";      // voit : "", "tout" ou "peu" (le mail rempli d'un exemple)
     if (!m.a) m.a = { pr: "site" };
     const U = { pile: [], avenir: [] }; let dern = {}, minute = 0, ech = 1, D = null, Fw = null, K = null, survolee = null, plusIci = null;
-    sig = JSON.stringify(m); gardee = o.neuf ? "" : sig;
+    sig = JSON.stringify(m); gardee = o.neuf ? "" : sig; const debut = sig;      // un modèle neuf n'est gardé qu'au premier changement
     R.innerHTML = `<div class="ml ml-cr" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.mot || "Modèles")}</button><input type="text" class="ml-nom" maxlength="80" aria-label="Nom du modèle" spellcheck="false"><span class="ml-etat" role="status"></span>
         <span class="ml-lot"><button type="button" data-a="annule" title="Annuler (⌘Z)">${T("annule")}</button><button type="button" data-a="refait" title="Rétablir (⇧⌘Z)">${T("refait")}</button></span>
         <span class="ml-lot"><button type="button" data-vue="ordi" title="Comme sur un ordinateur">${T("ordi")}</button><button type="button" data-vue="tel" title="Comme sur un téléphone">${T("tel")}</button><button type="button" data-a="soir" title="Comme dans une messagerie en mode sombre">${T("lune")}</button></span>
@@ -124,7 +124,7 @@ html.ml-fini [data-e]{cursor:default}
     const etat = t => { etatE.textContent = t; };
     const garde = () => { etat("…"); clearTimeout(minute); minute = setTimeout(tient, 450); };
     async function tient() {
-      clearTimeout(minute); if (sig === gardee) { etat(gardee ? "Gardé" : ""); return true; }
+      clearTimeout(minute); if (!gardee && sig === debut) return true; if (sig === gardee) { etat(gardee ? "Gardé" : ""); return true; }
       if (o.ou === "rien") { gardee = sig; etat(""); return true; } const s = sig, x = M.copieDe(m); let ok = false; try { ok = o.ou === "site" ? MM.gardeSite(x) : await MM.garde(x); } catch (e) { console.warn(e); }
       if (ok === false) { etat("Pas gardé"); return false; }
       gardee = s; if (!fini && sig === s) etat("Gardé"); return true;
