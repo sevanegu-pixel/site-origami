@@ -270,18 +270,20 @@ resaPrend_ = function (k) { return __.prend(k); }; return function (quoi, r, x) 
   const entier = (v, min, max) => { const n = Math.round(parseFloat(String(v).replace(",", "."))); return isFinite(n) ? Math.max(min, Math.min(max, n)) : ""; };
   const COMMUNS = /^(att|tel|msg|max|f|inf|pay)$/, OFFICES = { att: "oui", tel: "fac", msg: "non", f: 60 };
   function lisQuestion(q, c, v) { if (c === "l") q.l = v; else if (c === "t") { pose(q, "t", v); if (v === "choix" && !(q.o || []).length) q.o = []; } else if (c === "ob") pose(q, "ob", v ? 1 : ""); else if (c === "o") q.o = v.split("\n").map(y => y.replace(/^\s+/, "")).filter((y, i, l) => y || i === l.length - 1); return q; }
+  let serie = 0, tenue = null;        // ce qu'on tape ou qu'on glisse d'une traite fait une seule étape d'annulation ; la case quittée ou le curseur lâché, la suivante commence
   function ecrit(k, v, fini, e) {     // une case « s. » : tout de suite dans l'aperçu, et dans l'agenda
-    const [, c, i, j] = k.split("."), suite = () => { if (fini) K.repeint(); else { montre(); K.peintPied(); } };
+    if (!fini) { if (e !== tenue) { serie++; tenue = e; } } else if (e === tenue) tenue = null;
+    const [, c, i, j] = k.split("."), cle = k + ":" + serie, suite = () => { if (fini) K.repeint(); else { montre(); K.peintPied(); } };
     if (c === "cherche") { cherche = v; return peintReglages(); } if (c === "code") { code.n = v; if (!fini && v.replace(/\D/g, "").length === 6) GESTES.codeDonne(); return; }
     if (c === "al") {
-      const n = i.replace("#", ""), a = e && e.type; if (a === "color") { souleve = Date.now(); metAl(n, v, k); } else if (n === "om") metAl("om", v ? "" : 0); else if (typeof v === "boolean") metAl(n, v ? 1 : ""); else { const x = v === "" ? "" : entier(v, +e.min, a === "number" ? 2000 : +e.max); if (a === "number" && !fini && (v === "" || +v < +e.min)) return; metAl(n, n === "bo" && !x ? "" : x, "s.al." + n); const z = z$(`[data-k="s.al.${n}${/#$/.test(i) ? "" : "#"}"]`); if (z && !fini) z.value = x; }
+      const n = i.replace("#", ""), a = e && e.type; if (a === "color") { souleve = Date.now(); metAl(n, v, cle); } else if (n === "om") metAl("om", v ? "" : 0); else if (typeof v === "boolean") metAl(n, v ? 1 : ""); else { const x = v === "" ? "" : entier(v, +e.min, a === "number" ? 2000 : +e.max); if (a === "number" && !fini && (v === "" || +v < +e.min)) return; metAl(n, n === "bo" && !x ? "" : x, cle); const z = z$(`[data-k="s.al.${n}${/#$/.test(i) ? "" : "#"}"]`); if (z && !fini) z.value = x; }
       if (e) { const o = (e.closest(".rs-rg") || e).querySelector && e.closest(".rs-rg").querySelector(".rs-off"); if (o) o.hidden = false; } return suite();
     }
     if (c === "lg") { regle("Langue", r => pose(r, "lg", v)); return suite(); }
-    if (c === "m") { regle("Mots", r => { const d = office(i).split("|"), t = (r.m && r.m[i] ? r.m[i] : office(i)).split("|"); t[+j] = v.replace(/\|/g, "") || d[+j]; r.m = Object.assign({}, r.m); if (t.join("|") === d.join("|")) delete r.m[i]; else r.m[i] = t.join("|"); }, k); return suite(); }
-    if (c === "qs") { const l = qs("s"); if (!l[+i]) return; lisQuestion(l[+i], j, v); metQs("s", l, k); return suite(); }
-    if (c === "g") { reglesMails(k.split(".").slice(2), v, k); return suite(); }
-    if (COMMUNS.test(c)) { if (c === "max" && !fini) return; const x = c === "max" ? entier(v, 1, 500) : c === "f" && v !== "" ? +v : v; regle({ inf: "À savoir", pay: "Lien pour régler" }[c] || "Ce qu'on demande", r => pose(r, c, x === OFFICES[c] ? "" : x), k); return suite(); }
+    if (c === "m") { regle("Mots", r => { const d = office(i).split("|"), t = (r.m && r.m[i] ? r.m[i] : office(i)).split("|"); t[+j] = v.replace(/\|/g, "") || d[+j]; r.m = Object.assign({}, r.m); if (t.join("|") === d.join("|")) delete r.m[i]; else r.m[i] = t.join("|"); }, cle); return suite(); }
+    if (c === "qs") { const l = qs("s"); if (!l[+i]) return; lisQuestion(l[+i], j, v); metQs("s", l, cle); return suite(); }
+    if (c === "g") { reglesMails(k.split(".").slice(2), v, cle); return suite(); }
+    if (COMMUNS.test(c)) { if (c === "max" && !fini) return; const x = c === "max" ? entier(v, 1, 500) : c === "f" && v !== "" ? +v : v; regle({ inf: "À savoir", pay: "Lien pour régler" }[c] || "Ce qu'on demande", r => pose(r, c, x === OFFICES[c] ? "" : x), cle); return suite(); }
   }
   function reglesMails(p, v, cle) {
     mails("Réglages des mails", g => {

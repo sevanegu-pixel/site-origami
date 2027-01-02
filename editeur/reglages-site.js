@@ -611,7 +611,7 @@ const ReglagesSite = (() => {
     r.addEventListener("input", change(false)); r.addEventListener("change", change(true));
     const lache = () => { appui = false; if (attendue) { attendue = false; tantot(); } }, W = r.ownerDocument.defaultView;
     r.addEventListener("pointerdown", ev => { appui = !!ev.target.closest("button,[data-teinte]"); }, true);
-    ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, lache, true));
+    ["pointerup", "pointercancel"].forEach(n => W.addEventListener(n, lache, true)); W.addEventListener("blur", ev => { if (ev.target === W) lache(); }, true);      // celui de la fenêtre : quitter une case ne lâche pas le bouton qu'on presse
     r.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.tagName === "INPUT" && /^(text|number)$/.test(ev.target.type)) { ev.preventDefault(); ev.target.blur(); } });
     r.addEventListener("paste", ev => { const e = ev.target, t = ev.clipboardData ? ev.clipboardData.getData("text/plain") : ""; if (!e.matches || !e.matches("[data-de]") || !/\S\s*\r?\n\s*\S/.test(t)) return; ev.preventDefault(); colle(t, +e.closest("[data-i]").dataset.i); });
     /* l'icône à la souris : la glisser, la grossir à la molette */
