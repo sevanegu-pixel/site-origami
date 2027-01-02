@@ -76,7 +76,7 @@ const dateJadis = q => "du " + q.toLocaleDateString("fr-FR") + " à " + heureJad
 function nomsJadis() { try { const n = JSON.parse(localStorage.getItem(NOMS_JADIS) || "{}"); return n && typeof n === "object" ? n : {}; } catch (e) { return {}; } }
 const titreVersion = v => v === "*" ? "tout le site" : (site.versions.find(x => x.nom === v) || {}).titre || v;
 function nomCle(k) {                  // « Accueil », « toutes les pages »… pour une entrée "<version>/<page>" du fichier
-  if (k === CLE_SITE) return "les réglages du site"; if (k === CLE_AGD) return "l'agenda du site";
+  if (k === CLE_SITE) return "les réglages et les mails du site"; if (k === CLE_AGD) return "l'agenda du site";
   const f = k.slice(k.indexOf("/") + 1), p = (store.pages[k] || {}).page || (((jadis || {}).store || { pages: {} }).pages[k] || {}).page || {};
   return f === "*" ? "le commun à toutes les pages" : p.nom || (f === "index.html" ? "Accueil" : f.replace(/\.html$/, "").replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase()));
 }

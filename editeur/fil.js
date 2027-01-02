@@ -45,7 +45,7 @@ const Fil = (() => {
   function nu(s) {                    // ce qu'une entrée dit à la personne : sans sa traduction, sans les notes de l'appli, sans ses parts vides
     if (!s) return "";
     const g = nus.find(x => x[0] === s); if (g) return g[1];
-    const e = JSON.parse(s); delete e.out; if (e.page && e.page.theme) delete e.page.theme.css;
+    const e = JSON.parse(s); delete e.out; if (e.page && e.page.theme) delete e.page.theme.css; if (e.page) for (const m in e.page.mails) delete e.page.mails[m].fait;      // fait : le mail tout prêt (mails-modeles.js)
     for (const q in e.el) for (const n in e.el[q]) if (NOTES.test(n)) delete e.el[q][n];
     for (const q in e) if (creux(e[q])) delete e[q];
     const r = Object.keys(e).length ? JSON.stringify(e) : ""; nus.unshift([s, r]); nus.length = Math.min(nus.length, 8); return r;
@@ -313,11 +313,16 @@ const Fil = (() => {
     }
     return [1, pareil(a.evs, b.evs) && pareil(a.ags, b.ags) && !pareil(a.lieux, b.lieux) ? "Carnet de lieux de l'agenda" : "Modification de l'agenda"];
   }
+  function ditMails(a, b) {           // pareil pour les mails du site (mails-modeles.js)
+    const sans = m => m && Object.assign({}, m, { fait: 0 }), l = [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter(i => !pareil(sans((a || {})[i]), sans((b || {})[i]))), A = (a || {})[l[0]], B = (b || {})[l[0]];
+    if (l.length !== 1) return l.length ? [1, "Mails du site", "", "", "", false, "Mails"] : null;
+    const n = `mail « ${court((B || A).nom || "Sans nom")} »`; return A && B ? [1, n.replace("m", "M"), "", "", "", false, "Mails"] : [0, (B ? "Ajout" : "Suppression") + " du " + n, B ? "ajout" : "retrait", "Le " + n, "", false, "Mails"];
+  }
   function ditFiche(x) {              // ce qu'elle a changé dans la fiche d'une page, dans celle du site ou dans ses réglages : quelques mots, ou rien
     const l = [], parts = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter(c => !pareil((a || {})[c], (b || {})[c]));
     reelles(x).forEach(k => {
       const a = (lis(x.e[k][0]) || {}).page || {}, b = (lis(x.e[k][1]) || {}).page || {}, p = parts(a, b), q = ditPage(k), n = `« ${court(b.nom || a.nom || nomDePage(ditVersion(k), q))} »`;
-      if (k === CLE_SITE) { const s = parts(a.site, b.site); l.push([1, s.length === 1 ? { nom: "Nom du site", icone: "Icône du site", mail: "Adresse de contact", anciennes: "Anciennes adresses", langue: "Langue du site", adresse: "Adresse du site" }[s[0]] || "Réglages du site" : "Réglages du site"]); return; }
+      if (k === CLE_SITE) { const s = parts(a.site, b.site), m = ditMails(a.mails, b.mails); l.push(m && !s.length ? m : [1, s.length === 1 ? { nom: "Nom du site", icone: "Icône du site", mail: "Adresse de contact", anciennes: "Anciennes adresses", langue: "Langue du site", adresse: "Adresse du site" }[s[0]] || "Réglages du site" : "Réglages du site"]); return; }
       if (k === CLE_AGD) { l.push(ditAgenda(a.agenda || {}, b.agenda || {})); return; }
       if (!commune(k)) {
         if (!a.cree !== !b.cree) l.push([0, (b.cree ? "Création" : "Suppression") + " de la page " + n, b.cree ? "ajout" : "retrait", `La page ${n}`]);
@@ -342,7 +347,7 @@ const Fil = (() => {
     const d = { nom: x.nom || "", sorte: "", quoi: "", ou: "", tous: false, entier: !!x.nom, s: [], change: [] }, finit = () => (x.dit = d);      // entier : le nom dit déjà que cela vaut partout
     if (x.r) { d.nom = d.nom || "Repères"; return finit(); }
     const r = reelles(x); d.tous = r.length > 0 && r.every(commune);
-    const prend = f => { d.sorte = f[2] || ""; d.quoi = f[3] || ""; d.ou = f[4] || ""; d.pluriel = !!f[5]; d.entier = true; };
+    const prend = f => { d.sorte = f[2] || ""; d.quoi = f[3] || ""; d.ou = f[4] || ""; d.pluriel = !!f[5]; d.lieu = f[6] || ""; d.entier = true; };
     if (x.nom) { const f = x.reste ? null : ditFiche(x); if (f && !f[0]) prend(f); return finit(); }
     let t, f; try { t = detail(x); f = ditFiche(x); } catch (e) { console.warn(e); d.nom = d.nom || "Modification"; return finit(); }
     d.s = [t.plus, t.moins, t.change].map(l => l.map(y => y.s)); d.change = t.change;
@@ -435,7 +440,7 @@ const Fil = (() => {
   const ouDit = x => {                // la page, telle qu'on la lit dans la liste
     if (x.ou) return x.ou;
     const r = x.r ? [] : reelles(x), v = x.v === version ? "" : titreVersion(x.v) + " · ";
-    if (r.length && r.every(duSite)) return r.includes(CLE_SITE) ? "Tout le site" : "Agenda";
+    if (r.length && r.every(duSite)) return decrit(x).lieu || (r.includes(CLE_SITE) ? "Tout le site" : "Agenda");
     return v + (r.length && r.every(commune) ? "Toutes les pages" : nomDePage(x.v, x.vue || (r.map(ditPage).includes(x.f) || x.r || !r.length ? x.f : ditPage(r.find(k => !commune(k))))));
   };
   function peintListe() {             // les plus récentes en haut ; au-dessus de « maintenant », ce qui est annulé et peut revenir
