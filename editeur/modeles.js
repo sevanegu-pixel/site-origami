@@ -121,7 +121,7 @@ function apercuDebut(k) {             // k : la clé d'une case du catalogue (NO
   try { enApercu = true; geste(); } catch (e) { console.warn("aperçu de " + k, e); }
   finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
   apercuEnCours = { k, avant };
-  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
+  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).filter(s => !Zones.est(s)).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
   if (!neufs.length && avant.P === JSON.stringify(P)) { apercuEnCours = null; return; }
   let st = doc.getElementById("mep-apercu-css");
   if (!st) { st = doc.createElement("style"); st.id = "mep-apercu-css"; doc.head.appendChild(st); }

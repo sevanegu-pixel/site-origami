@@ -214,7 +214,7 @@ const ELEMENTS = {
   accordeon: {
     nom: "Accordéon", ic: "≡", texte: true, css: ["accordeon"], auto: () => true,
     html(d) {
-      return `<div class="mepw mepw-acc" data-signe="${/^(chevron|fleche|aucun)$/.test(d.signe) ? d.signe : "plus"}"${d.cote === "g" ? ' data-cote="g"' : ""}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}`
+      return `<div class="mepw mepw-acc" data-signe="${/^(chevron|fleche|aucun)$/.test(d.signe) ? d.signe : "plus"}"${d.cote === "g" ? ' data-cote="g"' : ""}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}${d.pousse ? ` data-pousse="${(d.items || []).filter(Boolean).map((x, i) => x.ouvert ? i : -1).filter(i => i >= 0).join(",")}"` : ""}`
         + st({ "--mw-gap": px(d.gap), "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-tf": d.tf, "--mw-ts": d.ts, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-sc": d.sc, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-ct": px(d.ct) })
         + `>${(d.items || []).filter(Boolean).map((x, i) => `<details${x.ouvert ? " open" : ""}><summary data-mepw-nav><span>${esc(x.t || "")}</span><i aria-hidden="true"></i></summary>${garnit(x, "items." + i, '<div class="mepw-acc-c"')}</details>`).join("")}</div>`;
     },
@@ -223,7 +223,7 @@ const ELEMENTS = {
     nom: "Onglets", ic: "⊓", texte: true, css: ["onglets"], auto: () => true,
     html(d) {
       const items = (d.items || []).filter(Boolean);
-      return `<div class="mepw mepw-ong" data-pos="${d.pos === "g" ? "g" : "h"}"${d.egal ? " data-egal" : ""}`
+      return `<div class="mepw mepw-ong" data-pos="${d.pos === "g" ? "g" : "h"}"${d.egal ? " data-egal" : ""}${d.haut === "max" ? ' data-haut="max"' : d.pousse ? ' data-pousse="0"' : ""}`
         + st({ "--mw-gap": px(d.gap), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-tf": d.tf, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-af": d.af, "--mw-ac": d.ac, "--mw-at": d.at, "--mw-ae": px(d.ae), "--mw-le": px(d.le), "--mw-lc": d.lc, "--mw-ll": px(d.ll), "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cp": px(d.cp), "--mw-ct": px(d.ct) })
         + `><div class="mepw-ong-t" role="tablist">${items.map((x, i) => `<button type="button" role="tab" data-mepw-nav${i ? "" : ' class="on"'}>${esc(x.t || "")}</button>`).join("")}</div>`
         + `<div class="mepw-ong-p">${items.map((x, i) => garnit(x, "items." + i, `<div class="mepw-ong-c${i ? "" : " on"}" role="tabpanel"`)).join("")}</div></div>`;
@@ -432,6 +432,12 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-tab[data-traits="h"] th,mep-a .mepw-tab[data-traits="h"] td{border-width:0 0 var(--mw-be,1px)}mep-a .mepw-tab[data-traits="aucun"] th,mep-a .mepw-tab[data-traits="aucun"] td{border:0}`
     + `mep-a .mepw-tab thead th{font-weight:700;background:var(--mw-tf,transparent);color:var(--mw-tc,inherit)}mep-a .mepw-tab[data-col1] tbody td:first-child{font-weight:700}mep-a .mepw-tab[data-raies] tbody tr:nth-child(even) td{background:var(--mw-rf,#80808026)}`,
 };
+/* Ce qu'un module ne demande qu'avec certains réglages : ces règles ne s'écrivent que sur les pages qui s'en servent, les autres gardent exactement les leurs.
+   [la clé du module dans CSS_ELEMENTS, quand, les règles] */
+const CSS_SELON = [
+  ["onglets", d => d.haut === "max", `mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-p{display:grid;grid-template-columns:minmax(0,1fr)}mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-c{display:block;grid-area:1/1;min-width:0}`
+    + `mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-c:not(.on){visibility:hidden;pointer-events:none}`],      // tous les panneaux l'un sur l'autre : la hauteur est celle du plus haut
+];
 /* Quand une page a des zones, un module peut en contenir un autre (un accordéon dans un onglet) et des objets simples (un texte, un bouton). Ses règles sont
    alors tenues à ses propres parties, et celles du socle ne touchent plus ce qui n'est pas un module. Une page sans zone garde exactement ses règles d'avant. */
 const AJOUTS_SIMPLES = ["texte", "bouton", "image", "forme", "ligne", "symbole"];
@@ -450,14 +456,14 @@ const cssZones = () => {
     + `mep-a .mepw-z>mep-a{position:relative!important;left:auto!important;top:auto!important;width:auto!important;z-index:0;visibility:inherit;overflow:visible}`
     + `mep-a .mepw-x:empty{display:none}mep-a .mepw-x:not(:empty)+.mepw-z,mep-a .mepw-z+.mepw-x:not(:empty){margin-top:14px}`;
 };
-const aZones = aj => aj.some(a => a.type === "boite" && estAjout(a.dans) && aj.some(m => m.type !== "boite" && cleAjout(m) === a.dans));
+const tientZones = aj => aj.some(a => a.type === "boite" && estAjout(a.dans) && aj.some(m => m.type !== "boite" && cleAjout(m) === a.dans));
 function cssElements(aj) {            // les règles dont ces ajouts ont besoin, chacune une seule fois
-  const vus = {}, zones = aZones(aj), regles = k => zones && TIENT[k] ? TIENT[k](CSS_ELEMENTS[k]) : CSS_ELEMENTS[k];
+  const vus = {}, zones = tientZones(aj), tenu = (k, t) => zones && TIENT[k] ? TIENT[k](t) : t, regles = k => tenu(k, CSS_ELEMENTS[k]);
   aj.forEach(a => {
     const E = ELEMENTS[a.type];
     if (E) (typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
   const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]);
-  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + (zones ? cssZones() : "") : "";
+  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("") + (zones ? cssZones() : "") : "";
 }

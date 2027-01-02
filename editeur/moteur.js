@@ -1252,10 +1252,11 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   aj = rangeBoites(aj);
   const zones = {}, zonees = {}; { const t = {}; aj.forEach(a => { t[cleAjout(a)] = a.type; }); aj.forEach(a => { if (a.type === "boite" && t[a.dans] && t[a.dans] !== "boite") { zones[cleAjout(a)] = a; zonees[a.dans] = 1; } }); }      // les zones des modules, et les modules qui en ont (zones.js)
+  const pousse = aj.some(a => a.data && a.data.pousse && /^(onglets|accordeon)$/.test(a.type));
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
     if (zones[cleAjout(a)]) o.z = 1;
-    if (zones[a.dans]) { o.zy = {}; ["d", "t", "m"].forEach(q => { const g = it[q]; if (!g) return; const [sx, sy] = echelles(g); o.zy[q] = [g.y || 0, g.rot || 0, Math.max(Math.abs(sx), Math.abs(sy))]; }); }      // dans une zone : de quoi calculer jusqu'où il descend, même pendant qu'une animation le fait bouger (vivant.js)
+    if (zones[a.dans] || (pousse && !o.z)) { o.zy = {}; ["d", "t", "m"].forEach(q => { const g = it[q]; if (!g) return; const [sx, sy] = echelles(g); o.zy[q] = FIXES[g.fixe] ? 0 : [g.y || 0, g.rot || 0, Math.max(Math.abs(sx), Math.abs(sy)), g.x || 0]; }); }      // dans une zone, ou sur une page où un module pousse les autres : sa place au repos, même pendant qu'une animation le fait bouger (vivant.js)
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; if (it.t) o.ancre.t = it.t.ancre || a.dans; }
     const acc = q => { const g = it[q] || {}; return FIXES[g.fixe] ? "gh" : (g.acc === "e" ? (etire(g) ? "e" : "g") : g.acc || "g") + (g.accy || "h"); };      // le point d'accroche de l'objet dans sa section (voir mepCale)
     if (acc("d") !== "gh" || acc("m") !== "gh" || (it.t && acc("t") !== "gh")) { o.acc = { d: acc("d"), m: acc("m") }; if (it.t) o.acc.t = acc("t"); }

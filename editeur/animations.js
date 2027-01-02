@@ -243,7 +243,7 @@ const epingleAuSite = s => { const a = ajoutDe(s); return !!(a && a.partout && a
 function epinglePartout(s, oui) {
   const a = ajoutDe(s), it = P.el[s]; if (!a || !it || !!oui === epingleAuSite(s)) return;
   if (oui) { a.dans = "body"; a.partout = it.partout = true; } else { sel = null; a.dans = selecteur(section()); sel = s; delete a.partout; delete it.partout; }
-  a.libre = true; chaqueGeo(it, g => { g.ancre = a.dans; }); if (a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
+  a.libre = true; chaqueGeo(it, g => { g.ancre = a.dans; }); enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
 }
 const NOMS_FIXES = { hg: "en haut à gauche", hc: "en haut au milieu", hd: "en haut à droite", mg: "à gauche", mc: "au centre", md: "à droite", bg: "en bas à gauche", bc: "en bas au milieu", bd: "en bas à droite" };
 function reglagesFixe(g, ou) {        // dans le groupe « Affichage » : épingler l'objet à l'écran

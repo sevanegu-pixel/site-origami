@@ -337,6 +337,6 @@ const Zones = (() => {
     + "html.mep-edit :is(.mepw-ong-c,.mepw-acc-c):empty{min-height:64px!important;position:relative}"
     + "html.mep-edit :is(.mepw-ong-c,.mepw-acc-c):empty::before{content:'Glisser ou ajouter ici n’importe quel objet';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;text-align:center;font:400 13px/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#fff;text-shadow:0 0 5px #0b0a10,0 0 2px #0b0a10;opacity:.85;pointer-events:none}";
 
-  return { SORTES, est, sorteDe, moduleDe, entreeDe, entrees, autourDe, zonesDe: zonesDe_, titre, mot, nom, le, du, son, module, duModule, hors, cache, coque, panneau, panneaux, deplie, ouvre, ouverte, devoile, enVue, mesure, cree, suitNoms, menage, note, assise, espace, logeTous, logeNeuf, logeBloc, apres, suite,
+  return { SORTES, est, miens, sorteDe, moduleDe, entreeDe, entrees, autourDe, zonesDe: zonesDe_, titre, mot, nom, le, du, son, module, duModule, hors, cache, coque, panneau, panneaux, deplie, ouvre, ouverte, devoile, enVue, mesure, cree, suitNoms, menage, note, assise, espace, logeTous, logeNeuf, logeBloc, apres, suite,
     releve, aimants: aimants_, sous: panneauSous, lieu, survole, tientTitre, finGeste, entrent, place, clic, vise, cibleAjout, pourColler, pourClic, marque, corps, rangEntree, empile, enOrdre, choisitEntree, FAITS, CSS, get glisse() { return glisse_; } };
 })();

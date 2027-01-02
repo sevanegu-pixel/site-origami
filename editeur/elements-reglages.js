@@ -143,9 +143,9 @@ const REGLAGES = {
     neuf: () => ({ t: "Nouveau volet", texte: "Le texte de ce volet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: b => champ("Titre", b + ".t", "Question", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page"), plus: "Ajouter un volet" })
-          + `<p class="petit">Sur la page : un clic sur un titre ouvre le volet ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes.</p>`, true)
-        + groupe("w-acc", "Présentation", `${coche("a.un", "Un seul volet ouvert à la fois")}${num("Écart entre les volets", "a.gap", { min: 0, max: 60, u: "px" })}
+      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Question", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page") + Zones.corps(b, x, i), plus: "Ajouter un volet" })
+          + `<p class="petit">Sur la page : un clic sur un titre ouvre le volet ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un volet : le glisser dedans, ou « Dans ce volet ».</p>`, true)
+        + groupe("w-acc", "Présentation", `${coche("a.un", "Un seul volet ouvert à la fois")}${coche("a.pousse", "Un volet qui s'ouvre pousse ce qui est dessous")}${num("Écart entre les volets", "a.gap", { min: 0, max: 60, u: "px" })}
           ${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 40, u: "px" })}
           ${sous("Signe")}${choix("Dessin", "a.signe", [["", "+ et −"], ["chevron", "Chevron ›"], ["fleche", "Triangle ▾"], ["aucun", "Aucun"]])}${segs("Côté", "a.cote", [["g", "⇤ À gauche"], ["d", "À droite ⇥"]])}${couleur("Couleur", "a.sc")}
           ${sous("Titres")}${num("Taille", "a.tt", { min: 9, max: 60, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}${couleur("Fond au survol", "a.ts")}
@@ -157,9 +157,10 @@ const REGLAGES = {
     neuf: () => ({ t: "Nouvel onglet", texte: "Le texte de cet onglet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: b => champ("Titre", b + ".t", "Onglet", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }), plus: "Ajouter un onglet" })
-          + `<p class="petit">Sur la page : un clic sur un onglet le montre ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes.</p>`, true)
+      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Onglet", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + Zones.corps(b, x, i), plus: "Ajouter un onglet" })
+          + `<p class="petit">Sur la page : un clic sur un onglet le montre ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un onglet : le glisser dedans, ou « Dans cet onglet ».</p>`, true)
         + groupe("w-ong", "Présentation", `${segs("Onglets", "a.pos", [["h", "En haut"], ["g", "À gauche"]], true)}${d.pos === "g" ? num("Largeur des onglets", "a.ll", { min: 80, max: 400, u: "px" }) : segs("Alignement", "a.al", TROIS) + coche("a.egal", "Onglets de même largeur, sur toute la ligne")}
+          ${choix("Hauteur", "a.haut", [["", "Celle de l'onglet montré"], ["max", "La même pour tous, celle du plus haut"]], true)}${d.haut === "max" ? "" : coche("a.pousse", "Un onglet plus haut pousse ce qui est dessous")}
           ${num("Écart", "a.gap", { min: 0, max: 40, u: "px" })}${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 40, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 30, u: "px" })}
           ${sous("Onglets")}${num("Taille", "a.tt", { min: 9, max: 40, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}
           ${sous("Onglet choisi")}${couleur("Couleur", "a.ac")}${couleur("Fond", "a.af")}${couleur("Trait", "a.at")}${num("Épaisseur du trait", "a.ae", { min: 0, max: 12, u: "px" })}
@@ -212,8 +213,8 @@ const REGLAGES = {
       const items = d.items || (d.items = []);
       return groupe("w-blocs-l", `Blocs (${items.length})`, liste("items", items, { nom: x => x.t || brut(x.texte).slice(0, 30), vignette: x => x.img,
           corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
-            + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un bloc" })
-          + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes.</p>`, true)
+            + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") + Zones.corps(b, x, i), plus: "Ajouter un bloc" })
+          + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un bloc : le glisser dedans, ou « Dans ce bloc ».</p>`, true)
         + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6, ph: 3 })}${numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
           ${segs("Texte", "a.al", TEXTE3)}${num("Marge intérieure", "a.pad", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
           ${couleur("Fond des blocs", "a.fond")}${couleur("Couleur du texte", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur du contour", "a.bc")}
@@ -239,13 +240,15 @@ const voletElement = a => a && REGLAGES[a.type] ? REGLAGES[a.type].volet(a.data,
 
 /* ---------- les boutons des listes et des réglages d'éléments ---------- */
 const finListe = () => { rendu(); valide(); peint(); };
+const suitListe = c => { finListe(); const i = c === "items" && Zones.sorteDe(sel) ? ouverts[sel + "|items"] : null; if (i != null) montreItem(i); };      // l'onglet, le volet qu'on vient d'ajouter ou de déplacer reste celui qu'on voit
 function listeDe(ev) {                // la liste que vise un bouton (créée au besoin), le rang et le chemin
   const b = ev.currentTarget.dataset; let o = ajout().data;
   b.c.split(".").forEach(k => { if (o[k] == null) o[k] = []; o = o[k]; });
   return [o, +b.i, b.c];
 }
 function montreItem(i, n) {           // l'élément déplié dans le volet se montre aussi sur la page (onglet, volet d'accordéon, image du diaporama)
-  const e = trouve(sel); if (!e || i == null) return;
+  const e = trouve(sel), r = Zones.sorteDe(sel) && Zones.coque(sel); if (!e || i == null) return;
+  if (r) { if (r.__mwVa) r.__mwVa(i, true); Zones.mesure(); return; }      // sur place : ce que ses onglets, ses volets contiennent ne repart pas de zéro
   e.__mwEtat = Object.assign(e.__mwEtat || {}, { i, o: [i], n }); e.__mepHtml = null; rendu();
 }
 function sousMenus() {                // dans la page de l'appli, seul reste ouvert le sous-menu du lien déplié dans le volet, pour le menu choisi
@@ -322,7 +325,7 @@ function glisseItem(ev, tete) {       // glisser un élément d'une liste du vol
     copieVue.remove(); trait.remove(); item.classList.remove("tenu"); bouclier.hidden = true; itemTenu = true; setTimeout(() => { itemTenu = false; }, 0);
     if (e.type === "pointercancel" || ici == null || ici === i || sel !== pour || !ajout()) return;
     let L = ajout().data; chemin.split(".").forEach(k => { L = L && L[k]; }); if (!Array.isArray(L)) return;
-    const k = sel + "|" + chemin, ouvert = ouverts[k] != null ? L[ouverts[k]] : null; L.splice(ici, 0, L.splice(i, 1)[0]); ouverts[k] = ouvert ? L.indexOf(ouvert) : null; finListe();
+    const k = sel + "|" + chemin, ouvert = ouverts[k] != null ? L[ouverts[k]] : null; L.splice(ici, 0, L.splice(i, 1)[0]); ouverts[k] = ouvert ? L.indexOf(ouvert) : null; suitListe(chemin);
   };
   window.addEventListener("pointermove", bouge, true); window.addEventListener("pointerup", fin, true); window.addEventListener("pointercancel", fin, true);
 }
@@ -332,15 +335,15 @@ const retoucheItem = k => { const b = atelierBoutons(k); return b ? `<div class=
 const sansCadrage = k => { const m = /^(a\.items\.\d+)\.(src|img|full)$/.exec(k); if (m) (m[2] === "full" ? ["cag"] : ["cad", "cav", "cag"]).forEach(c => { if (lire(m[1] + "." + c)) ecrire(m[1] + "." + c, undefined); }); };      // une autre image : le cadrage de l'ancienne ne va plus
 const FAITS_ELEMENTS = {
   itemOuvre: ev => { if (itemTenu) return; const [L, i, c] = listeDe(ev), k = sel + "|" + c; ouverts[k] = ouverts[k] === i ? null : i; if (c === "items" && ouverts[k] != null) montreItem(i, L.length); peint(); },
-  itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; finListe(); },
-  itemDescend: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i >= L.length - 1) return; L.splice(i + 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i + 1 : ouverts[k] === i + 1 ? i : ouverts[k]; finListe(); },
-  itemDouble: ev => { const [L, i, c] = listeDe(ev); L.splice(i + 1, 0, copie(L[i])); ouverts[sel + "|" + c] = i + 1; finListe(); },
+  itemMonte: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i < 1) return; L.splice(i - 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i - 1 : ouverts[k] === i - 1 ? i : ouverts[k]; suitListe(c); },
+  itemDescend: ev => { const [L, i, c] = listeDe(ev), k = sel + "|" + c; if (i >= L.length - 1) return; L.splice(i + 1, 0, L.splice(i, 1)[0]); ouverts[k] = ouverts[k] === i ? i + 1 : ouverts[k] === i + 1 ? i : ouverts[k]; suitListe(c); },
+  itemDouble: ev => { const [L, i, c] = listeDe(ev); L.splice(i + 1, 0, copie(L[i])); ouverts[sel + "|" + c] = i + 1; suitListe(c); },
   itemRetire: ev => { const [L, i, c] = listeDe(ev); L.splice(i, 1); ouverts[sel + "|" + c] = null; finListe(); },
   itemAjoute: ev => {
     const a = ajout(), c = ev.currentTarget.dataset.c, R = REGLAGES[a.type];
     if (R.ajoute && R.ajoute(a, c)) return;
     const [L] = listeDe(ev); L.push(R.neuf(c.replace(/\.\d+\./g, ".")));
-    ouverts[sel + "|" + c] = L.length - 1; finListe();
+    ouverts[sel + "|" + c] = L.length - 1; suitListe(c);
   },
   imageChoisit: ev => { const k = ev.currentTarget.dataset.pour; choisirPhoto(src => { sansCadrage(k); ecrire(k, /\.full$/.test(k) ? grandFichier(src) : src); finListe(); }); },
   imageRetire: ev => { const k = ev.currentTarget.dataset.pour; sansCadrage(k); ecrire(k, undefined); finListe(); },

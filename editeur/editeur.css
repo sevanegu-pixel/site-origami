@@ -607,6 +607,12 @@ body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .ds-apercu [data-i]:hover{filter:brightness(1.25) drop-shadow(0 0 1px #fff)}
 .ds-apercu.une [data-i]:not(.on){opacity:.18!important}
 .outils .long{grid-column:1/-1}
+/* ce que contient un onglet, un volet, un bloc (zones.js) */
+.zliste{margin:2px 0 4px}
+.zliste button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zplus{grid-template-columns:repeat(3,1fr)}
+.zplus button{padding:5px 2px;font-size:11.5px;line-height:1.25}
+.zplus button i{display:block;margin-bottom:2px;font-style:normal;font-size:15px;line-height:1;color:var(--lav)}
 .ds-ou{display:flex;align-items:center;gap:6px;margin:0 0 6px}
 .ds-ou b{flex:1;font-weight:600}
 .ds-ou small{color:var(--doux)}

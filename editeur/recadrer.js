@@ -30,8 +30,8 @@ function vuesDe(s, i) {               // les vues d'une image, dans l'ordre où 
 const recadrable = s => { const e = s && trouve(s), m = mediaDe(e); return !!m && !verrou(s) && !!(m.currentSrc || m.getAttribute("src") || m.querySelector("source[src]")) && !(m.tagName === "IMG" && /\.svg(\?|$)/i.test(m.getAttribute("src") || "") && !m.naturalWidth); };
 function viseImage(e, vise) {         // le rang de l'image d'une galerie ou d'un bloc qu'on a visée
   if (!e || e.tagName !== "MEP-A" || !vise || !vise.closest) return null;
-  const v = vise.closest(".mepw-vigs button"), c = vise.closest(".mepw-im,.mepw-bloc-i"); if (!v && !c) return null;
-  const a = ajoutDe(selecteur(e)), k = v ? [].indexOf.call(v.parentNode.children, v) : [...e.querySelectorAll(c.classList.contains("mepw-im") ? ".mepw-im" : ".mepw-bloc-i")].indexOf(c); if (!a || k < 0) return null;
+  const v = vise.closest(".mepw-vigs button"), c = vise.closest(".mepw-im,.mepw-bloc-i"); if ((!v && !c) || (v || c).closest("mep-a") !== e) return null;
+  const a = ajoutDe(selecteur(e)), k = v ? [].indexOf.call(v.parentNode.children, v) : Zones.miens(e, c.classList.contains("mepw-im") ? ".mepw-im" : ".mepw-bloc-i").indexOf(c); if (!a || k < 0) return null;
   const pleins = (a.data.items || []).map((x, i) => [x, i]).filter(([x]) => x && (a.type === "blocs" ? x.img : x.src));      // les entrées sans image ne sont pas dessinées
   return pleins[k] ? { i: pleins[k][1], vue: v ? "cav" : "cad" } : null;
 }
@@ -42,7 +42,7 @@ function elRec() {                    // l'image de la page dont le cadre est ce
   const e = trouve(rec.s); if (!e) return null;
   if (rec.i == null) return mediaDe(e);
   const a = ajoutDe(rec.s), rang = a.data.items.slice(0, rec.i).filter(x => x && (a.type === "blocs" ? x.img : x.src)).length;
-  return (rec.vue === "cav" ? e.querySelectorAll(".mepw-vigs img") : e.querySelectorAll(a.type === "blocs" ? ".mepw-bloc-i img" : ".mepw-cadre img"))[rang] || null;
+  return Zones.miens(e, rec.vue === "cav" ? ".mepw-vigs img" : a.type === "blocs" ? ".mepw-bloc-i img" : ".mepw-cadre img")[rang] || null;
 }
 const filmRec = () => { const a = ajoutDe(rec.s); return a && a.type === "film" ? a.data : null; };      // une vidéo ajoutée range son remplissage avec ses autres réglages (« Remplissage » de sa rubrique)
 const donneeRec = () => rec.vue === "objet" ? itemDe(rec.s) ? (c => [(filmRec() || c).fit, c.posx, c.posy, c.zoom])(itemDe(rec.s).c) : null : rec.vue === "grand" ? cagDe() : xRec()[rec.vue];
