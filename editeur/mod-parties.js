@@ -118,7 +118,7 @@ const Parties = (() => {
     defilant: { l: [
       { k: "mots", f: "m", n: "Les mots", q: G + ".mepw-def-p>span>em" },
       { k: "sep", f: "s", n: "Ce qui sépare", q: G + ".mepw-def-p>span>i", si: d => !!d.sep },
-      { k: "pairs", f: "m", n: "Un mot sur deux", q: G + ".mepw-def-p>span>em:nth-of-type(even)" }, { k: "rangs", f: "r", n: "Chaque ligne", q: G + ".mepw-def-p", si: d => d.lg > 1 }, { k: "lpair", f: "m", n: "Une ligne sur deux", q: G + ".mepw-def-p:nth-child(even)>span>em", si: d => d.lg > 1 },
+      { k: "pairs", f: "m", n: "Un mot sur deux", q: G + ".mepw-def-p>span>em:nth-of-type(even)", si: d => (d.items || String(d.texte || "").split("\n")).filter(Boolean).length > 1 }, { k: "rangs", f: "r", n: "Chaque ligne", q: G + ".mepw-def-p", si: d => d.lg > 1 }, { k: "lpair", f: "m", n: "Une ligne sur deux", q: G + ".mepw-def-p:nth-child(even)>span>em", si: d => d.lg > 1 },
       { k: "im", f: "i", n: "Les images", q: G + ".mepw-def-p>span>em>:is(img,a>img)", si: d => (d.items || []).some(x => x && x.im) }, { k: "sym", f: "i", n: "Les symboles", q: G + ".mepw-def-p>span>em :is(.mepw-ic)", si: d => (d.items || []).some(x => x && x.ic) }] },
     son: { l: [
       { k: "titre", f: "t", n: "Le titre", q: G + ".mepw-son-t", si: d => !SonPlus.lect(d) && !!d.titre }, { k: "lec", f: "l", n: "Le lecteur", q: G + "audio", si: d => !SonPlus.lect(d) },

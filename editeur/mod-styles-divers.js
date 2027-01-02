@@ -3,7 +3,7 @@
 "use strict";
 STYLES_MODULES.rebours = [
   { id: "sobre", n: "Grands chiffres fins", d: C => ({ ct: 76, cg: "300", gap: 30, cc: C.t(), lc: C.t(60), lt: 12, an: "glisse" }) },
-  { id: "cases", n: "Cases pleines", d: C => ({ ct: 46, gap: 12, cf: C.a(), cc: C.sa, lc: C.sa, cp: 16, cl: 92, rayon: 12 }) },
+  { id: "cases", n: "Cases pleines", d: C => ({ ct: 46, gap: 12, cf: C.a(), cc: C.sa, lc: C.sa, cp: 16, cl: 92, rayon: 12 }), p: C => ({ fin: { c: { color: C.t() } } }) },
   { id: "volets", n: "Volets qui tournent", d: C => ({ an: "volets", ct: 56, gap: 20, chf: "#1d1b27", chc: "#ffffff", chr: 8, chp: 6, lc: C.t(70) }), p: () => ({ un: { c: { omb: { x: 0, y: 5, f: 12, e: 0, c: "#00000066" } } } }) },
   { id: "gare", n: "Panneau de gare", d: () => ({ an: "tombe", un: true, ct: 52, gap: 16, chf: "#16161a", chc: "#ffd23c", chr: 4, chp: 5, lt: 12 }), p: () => ({ ch: { c: { font: MONO } }, mots: { c: { font: MONO, ls: 1 } } }) },
   { id: "anneaux", n: "Anneaux", d: C => ({ jauge: "anneau", ge: 6, gc: C.a(), gf: C.t(16), gr: true, cl: 118, ct: 36, gap: 18, an: "fondu", lt: 11, lc: C.t(65) }) },
@@ -16,7 +16,7 @@ STYLES_MODULES.rebours = [
   { id: "verre", n: "Verre dépoli", d: C => ({ cf: C.t(10), cp: 18, cl: 100, rayon: 22, ct: 44, gap: 12, lc: C.t(70), an: "flou" }), p: C => ({ case: { c: { bflou: 14, bd: { e: 1, s: "solid", c: C.t(24) } } } }) },
   { id: "neon", n: "Néon", d: C => ({ ct: 58, gap: 20, sep: ":", cc: C.a(), lc: C.a(70), cg: "400", an: "fondu" }), p: C => ({ ch: { c: { ombt: { x: 0, y: 0, f: 18, c: C.a() } } } }) },
   { id: "reveil", n: "Réveil", d: () => ({ sep: ":", ct: 62, gap: 10, cc: "#ff4438", lc: "#ff4438aa", lt: 11 }), p: () => ({ ch: { c: { font: MONO, ombt: { x: 0, y: 0, f: 14, c: "#ff443899" } } }, sep: { c: { color: "#ff4438" } } }) },
-  { id: "brut", n: "Brut", d: C => ({ cf: C.blanc, cc: C.noir, lc: C.noir, cp: 14, cl: 92, rayon: 0, ct: 50, cg: "900", gap: 16, an: "saute" }), p: C => ({ case: { c: { bd: { e: 3, s: "solid", c: C.noir }, omb: { x: 6, y: 6, f: 0, e: 0, c: C.a() } } } }) },
+  { id: "brut", n: "Brut", d: C => ({ cf: C.blanc, cc: C.noir, lc: C.noir, cp: 14, cl: 92, rayon: 0, ct: 50, cg: "900", gap: 16, an: "saute" }), p: C => ({ fin: { c: { color: C.t() } }, case: { c: { bd: { e: 3, s: "solid", c: C.noir }, omb: { x: 6, y: 6, f: 0, e: 0, c: C.a() } } } }) },
   { id: "contours", n: "Contours", d: C => ({ cp: 16, cl: 96, rayon: 99, ct: 38, gap: 14, lc: C.t(65), an: "glisse" }), p: C => ({ case: { c: { bd: { e: 2, s: "solid", c: C.a() } } } }) },
 ];
 
