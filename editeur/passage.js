@@ -472,8 +472,8 @@ var MepPassage = (function () {
   var STYLES = { o: "opacity", t: "transform", c: "clip-path", f: "filter", m: "mask-image" }, REPOS = { o: "1", t: "none", c: "none", f: "none", m: "none" };
   function prepare(p, w, h, q, retour) {      // rend { A(k), N(k), D(x, k), devant, fond, net } : ce qui part et ce qui arrive, au temps k. Revenir en arrière joue le film à l'envers : ce qui arrivait repart
     if (p.t === "hasard") { var l = (p.l || []).filter(function (t) { return E[t]; }); p = Object.assign({}, p, { t: l[sol(Math.random() * l.length)], g: 1 + sol(Math.random() * 9999) }); }
-    if (!E[p.t]) return null;
-    var G = contexte(p, w, h, q), e = E[p.t](G), r = RYTHMES[p.r] || RYTHMES[E[p.t].r] || doux, a = e.a || function () { return {}; }, n = e.n || function () { return {}; }, sens = function (f) { return retour ? function (k) { return f(1 - k); } : f; };
+    var F = p.e || E[p.t]; if (!F) return null;      // p.e : un dessin qui n'est pas d'ici (anime-suite.js)
+    var G = contexte(p, w, h, q), e = F(G), r = RYTHMES[p.r] || RYTHMES[F.r] || doux, a = e.a || function () { return {}; }, n = e.n || function () { return {}; }, sens = function (f) { return retour ? function (k) { return f(1 - k); } : f; };
     return { p: p, A: sens(retour ? n : a), N: sens(retour ? a : n), D: e.d ? sens(function (k) { return k; }) && function (x, k) { e.d(x, retour ? 1 - k : k); } : null, devant: !!e.dos !== !!retour ? "a" : "n", fond: e.fond || "", net: e.net, pas: e.pas, rythme: r };
   }
   var duree = function (p) { return borne(Math.round(+p.d || (E[p.t] || "").d || 800), 50, 6000); };

@@ -13,7 +13,7 @@
                      avant la section ; sinon, elle arrive, simplement. */
 var MepSuite = (function () {
   "use strict";
-  var V = typeof MepVolets !== "undefined" ? MepVolets : MepPassage, E = V.effets, PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs, max = Math.max, min = Math.min, borne = function (v, a, b) { return v < a ? a : v > b ? b : v; }, n2 = function (v) { return +v.toFixed(2); };
+  var V = typeof MepVolets !== "undefined" ? MepVolets : MepPassage, E = Object.create(V.effets), PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs, max = Math.max, min = Math.min, borne = function (v, a, b) { return v < a ? a : v > b ? b : v; }, n2 = function (v) { return +v.toFixed(2); };
   var part = function (k, a, b) { return borne((k - a) / (b - a), 0, 1); }, mele = function (a, b, k) { return a + (b - a) * k; }, sorti = function (k) { return 1 - Math.pow(1 - k, 3); };
   function carte(x0, y0, x1, y1, r) { var P = [], i, j, C = [[x1 - r, y0 + r, -PI / 2], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, PI / 2], [x0 + r, y0 + r, PI]]; for (j = 0; j < 4; j++) for (i = 0; i <= 6; i++) { var a = C[j][2] + i / 6 * PI / 2; P.push([C[j][0] + cos(a) * r, C[j][1] + sin(a) * r]); } return P; }
   var vue = 1;                         // la part de l'écran déjà remplie par la section qui arrive, pour les dessins d'ici qui s'y règlent
@@ -79,7 +79,7 @@ var MepSuite = (function () {
     if (Object.keys(S).length) I("transition", "none"); return S;
   }
   function met(el, S) { var A = el.__mepSuiteA, a = el.__mepSuiteS || {}; if (!A) { if (!Object.keys(S).length) return; A = el.__mepSuiteA = {}; CLES.forEach(function (k) { A[k] = [el.style.getPropertyValue(k), el.style.getPropertyPriority(k)]; }); } CLES.forEach(function (k) { if (S[k] === a[k]) return; if (S[k] == null) { var v = A[k]; if (v[0]) el.style.setProperty(k, v[0], v[1]); else el.style.removeProperty(k); } else el.style.setProperty(k, S[k], "important"); }); el.__mepSuiteS = S; if (!Object.keys(S).length) { delete el.__mepSuiteA; delete el.__mepSuiteS; if (!el.getAttribute("style")) el.removeAttribute("style"); } }
-  function prepare(d, w, h, y) { var J = V.prepare(d, w, h, { x: 50, y: y || 50, nom: d.x || "", police: d.po }); if (!J) return null; if (!d.r && !E[d.t].r) J.rythme = function (k) { return 0.35 * k + 0.65 * k * k * (3 - 2 * k); }; var a = J.N(0.25), b = J.N(0.75); J.deux = a.o === 0 && b.o !== 0; J.muet = J.devant === "a" || !J.D && JSON.stringify(J.N(0)) === "{}"; return J; }      // deux : tout se referme, puis s'ouvre ; muet : c'est ce qui part qui bouge, il faut que la page s'arrête
+  function prepare(d, w, h, y) { var J = V.prepare(Object.assign({ e: E[d.t] }, d), w, h, { x: 50, y: y || 50, nom: d.x || "", police: d.po }); if (!J) return null; if (!d.r && !E[d.t].r) J.rythme = function (k) { return 0.35 * k + 0.65 * k * k * (3 - 2 * k); }; var a = J.N(0.25), b = J.N(0.75); J.deux = a.o === 0 && b.o !== 0; J.muet = J.devant === "a" || !J.D && JSON.stringify(J.N(0)) === "{}"; return J; }      // deux : tout se referme, puis s'ouvre ; muet : c'est ce qui part qui bouge, il faut que la page s'arrête
 
   /* ---------- dans une page ---------- */
   function Page(doc) {
