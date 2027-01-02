@@ -81,6 +81,7 @@
 .fs-suit{position:fixed;z-index:2147483001;padding:5px 10px;border-radius:8px;background:#34295f;border:1px solid var(--lav,#9781ff);color:#fff;font:12.5px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;pointer-events:none;white-space:nowrap}
 .fs-non{display:grid;place-items:center;align-content:center;gap:12px;height:100%;padding:30px;text-align:center;color:var(--doux)}
 .fs-mail{max-width:520px;margin:0 auto 30px;padding:14px 16px;border-radius:10px;background:#f6f4fb;color:#1a1725;font-size:13px;user-select:text;-webkit-user-select:text}
+.fs-mail-vrai{display:block;width:100%;height:320px;border:0;border-radius:6px;background:#fff;color-scheme:light}
 .fs-mail h4{margin:0 0 2px!important;color:#1a1725}
 .fs-mail p{margin:0 0 8px;color:#5c5675;font-size:12px}
 .fs-mail dl{display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:4px 14px;margin:0}
