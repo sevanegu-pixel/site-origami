@@ -2,9 +2,11 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
-// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
+// Un essai qui n'avance plus (cinq minutes sans une vérification de plus) dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 1500 secondes) sans
+// rien savoir. L'essai entier prend de huit à treize minutes sur le Mac de GitHub, selon la machine, et s'allonge à chaque nouveauté : c'est son immobilité qui
+// compte, pas sa durée. Les vérifications les plus lentes sont dans le bilan (lentes).
+const marques = [Date.now()];
+return Promise.race([essai(), new Promise((oui, non) => { const t0 = Date.now(), v = setInterval(() => { if (Date.now() - marques[marques.length - 1] < 300000 && Date.now() - t0 < 1440000) return; clearInterval(v); non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications, " + Math.round((Date.now() - t0) / 1000) + " s)")); }, 2000); })]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -16,11 +18,12 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     if (r) return oui(r);
     if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
     // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
-    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst() + (/^la page /.test(quoi) ? ouPage() : ""); } catch (e) {}
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
+const ouPage = () => { try { return " (" + [doc.readyState, doc.location.pathname, page, srcPage ? "lue" : "pas lue", doc.querySelector("#mep-css") ? "réglée" : "sans ses réglages", [...doc.querySelectorAll("img,video,iframe,link,script[src]")].filter(e => e.tagName === "IMG" ? !e.complete && e.loading !== "lazy" : e.tagName === "LINK" ? /stylesheet/.test(e.rel) && !e.sheet : e.tagName === "IFRAME").map(e => e.src || e.href).slice(0, 4).join(" ")].join(", ") + ")"; } catch (e) { return " (" + e.message + ")"; } };      // ce qu'attend une page qui ne finit pas de s'ouvrir
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -3387,6 +3390,7 @@ bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
 bilan.verifications = faits.length;
+bilan.lentes = faits.map((f, i) => [Math.round((marques[i + 1] - marques[i]) / 1000), f]).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[0] + " s : " + x[1].slice(0, 60)).join(" ; ");
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
 }
