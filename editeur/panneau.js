@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.bga|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.bga|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg|c\.sui\.(?:on|u)|c\.inf\.cl)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -389,7 +389,7 @@ function peint() {
   if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${a && a.type === "bouton" ? rangBoutonSite(it) : ""}${Medias.lien(a ? "a.href" : "c.href", a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href, champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")
       + `<div class="outils">${bouton("lienFichierHref", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>`)}
     ${choixLienFen(a ? "a.href" : "c.href")}
-    ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
+    ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : aBulle(c) ? "" : champ("Étiquette du navigateur", "c.bulle", e.getAttribute("title") || "")}
     <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
   if (un && !a) h += groupeLienClic(e, G) + groupeCaches();      // un objet du site rendu cliquable (elements-site.js) ; ce qu'il ouvre ou ce qui le cache, et ses états (etats.js)
   if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
@@ -434,7 +434,6 @@ function peint() {
     <div class="rang"><label>Côtés</label><div class="duo cotes4">${[["h", "Haut"], ["d", "Droite"], ["b", "Bas"], ["g", "Gauche"]].map(x => `<label><input type="checkbox" data-k="c.bd.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
     ${O && O.bd ? `<p class="petit">Le gabarit dessine ici une bordure : épaisseur 0 l'enlève.</p>` : ""}${retour("bd", "Bordure")}${BD.bas}`);
   h += groupe("coins", "Coins", `${num("Arrondi", "c.rayon", { min: 0, max: 200, u: "px" })}${quatre("Coin par coin", ["c.rayons.0", "c.rayons.1", "c.rayons.2", "c.rayons.3"], ["↖", "↗", "↘", "↙"])}${coche("c.rond", "Tout rond (cercle ou ovale)")}${corps || enSurvol || sepa || refusForme() || (a && a.type === "ligne") ? "" : Bords.coins(g)}`);
-  if (!corps && !S && un) h += groupe("infobulle", "Bulle au survol", Objets.bulle(c));      // plus-objets-volet.js
   if (!corps && !(a && a.type === "ligne")) h += groupe("fondus", "Bords fondus", Bords.fondus());      // plus-bords-volet.js
   h += groupe("ombre", "Ombre", `${corps ? porteeRang("body", "effets") : ""}${OM.haut}${num("Décalage →", "c.omb.x", { min: -80, max: 80, u: "px" })}${num("Décalage ↓", "c.omb.y", { min: -80, max: 80, u: "px" })}${num("Flou", "c.omb.f", { min: 0, max: 120, u: "px" })}${num("Étendue", "c.omb.e", { min: -40, max: 80, u: "px" })}${couleur("Couleur", "c.omb.c")}
     ${coche("c.omb.int", "Ombre à l'intérieur")}${coche("c.omb.forme", "Suivre la découpe (bords tordus, formes, images détourées)")}
@@ -458,6 +457,7 @@ function peint() {
     ${num("Luminosité", "c.sv.lum", { min: 0, max: 200, u: "%" })}${choix("Trait", "c.sv.deco", [["", "Inchangé"], ["underline", "Souligné"], ["none", "Aucun"]])}
     ${sous("Ombre au survol")}${num("Décalage ↓", "c.sv.omb.y", { min: -40, max: 60, u: "px" })}${num("Flou", "c.sv.omb.f", { min: 0, max: 80, u: "px" })}${couleur("Couleur", "c.sv.omb.c")}
     ${sous("Passage")}${casesPassage()}`);
+  if (!corps && !S && un && !enSurvol) h += groupe("infobulle", "Bulle au survol", Objets.bulle(c));      // plus-objets-volet.js
   if (!corps && un && !estSection(sel) && !fenDe(sel)) h += groupeRevele();      // n'apparaître qu'au survol d'un autre objet (survol.js)
   if (!(O && O.anim)) h += anim;
   if (!corps) h += groupe("bords", "Bords tordus et forme", `${choix("Forme", "g.forme", [["", "Aucune (bords ci-dessous)"]].concat(O && O.decoupe && !/^inset\(0(px)?\)$/.test(O.decoupe) ? [["sans", "Sans découpe (retirer celle du gabarit)"]] : [], g.tr ? [["perso", Formes.deLaBanque(g.tr) ? "De la banque : " + Formes.deLaBanque(g.tr).nom : "Dessinée à la main"]] : [], Object.keys(FORMES).map(k => [k, FORMES[k][0]])))}
@@ -651,7 +651,7 @@ function branchePanneau() {
 // Tant qu'on se sert du volet de droite, le texte en cours d'écriture reste ouvert ; un clic ailleurs le termine.
 document.addEventListener("mousedown", e => { tientTexte = panneau.contains(e.target) || !!(e.target.closest && e.target.closest("#mep-corr")); if (enTexte && !tientTexte) finTexte(); }, true);      // la bulle du correcteur aussi (correcteur.js)
 function raccourcis() {
-  const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Découper : choisir plusieurs points, tous les points", "Maj + clic, ⌘A"], ["Découper : déplacer un côté droit en entier", "⌥ en glissant le côté"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
+  const L = [["Outils : Libre, Pousser, Texte, Découper, Main, Naviguer", "V, P, T, C, H, N"], ["La main, le temps d'un geste", "Barre d'espace tenue"], ["Découper : un point tout droit, une tige de courbe seule", "Maj, ⌥ en glissant"], ["Découper : choisir plusieurs points, tous les points", "Maj + clic, ⌘A"], ["Découper : déplacer un côté droit en entier", "⌥ en glissant le côté"], ["Annuler, rétablir", "⌘Z, ⇧⌘Z"], ["Enregistrer", "⌘S"], ["Copier, couper, coller", "⌘C, ⌘X, ⌘V"], ["Copier, coller le style", "⌥⌘C, ⌥⌘V"], ["Coller une partie du style", "⇧⌥⌘V"], ["Dupliquer", "⌘D"], ["Supprimer ou masquer", "⌫"], ["Tout choisir dans la section", "⌘A"],
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Pousser : laisser en place ce que la ligne traverse", "⌥ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"], ["Un texte : grossir ses lettres, ou son cadre seul", "Maj sur sa poignée : l'inverse de l'option"], ["Pousser : par dizaines, par-dessus ce qui est au-dessus", "Maj, ⌘ en glissant"],
     ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Entrer dans un groupe, en ressortir", "Second clic, Échap"], ["Mettre dans une boîte", "⌥⌘G"], ["Passer sur une boîte sans y entrer", "⌘ en glissant"], ["Boîte qui contient l'objet", "Échap"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],

@@ -1224,7 +1224,7 @@ function touche(e) {
     if (el && enBoite(el)) { choisit(el.parentElement, false, true); return; }      // dans une boîte : sa boîte
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
   }
-  if (cmd && k === "v") return fait(() => e.altKey ? collerStyle() : coller());
+  if (cmd && k === "v") return fait(() => e.altKey ? (e.shiftKey ? Styles.ouvre() : collerStyle()) : coller());
   if (cmd && k === "a" && !e.altKey) return fait(() => { if (!(outil === "decouper" && tousLesPoints())) toutChoisir(); });      // dans la découpe : tous les points de la forme (decouper.js)
   if (!sel) return;
   if (cmd && k === "c") return fait(() => e.altKey ? copierStyle() : copier());
@@ -1354,16 +1354,16 @@ function poseEnsemble(copies, fs, ici, B) {      // ce qui vient du site (déjà
   dit(`${k > 1 ? k + " copies posées" : "Copie posée"} ${ici ? "sur cette page" : "juste après l'original"}${c && c.partout ? ", sur toutes les pages" : ""}. ⌘Z ${k > 1 ? "les" : "la"} retire.`);
   return n + k;
 }
-function copierStyle() { const it = P.el[sel]; presse = Object.assign(presse || {}, { style: { c: copie(it && it.c), g: copie(it && geoDe(sel)) } }); dit("Style copié"); }
+function copierStyle() { if (!sel || !trouve(sel)) return; presse = Object.assign(presse || {}, { style: Styles.copieDe(sel) }); dit("Style copié. ⌥⌘V le colle en entier, ⇧⌥⌘V seulement une partie."); }
 function collerStyle() {
   if (!presse || !presse.style || !sel) { dit("Aucun style copié"); return; }
   sels.forEach(s => {
     const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
-    ["html", "src", "href", "alt", "bulle", "cible"].forEach(k => delete c[k]);
+    Styles.PAS_COPIES.forEach(k => delete c[k]);      // ce qui est à l'objet, pas à son style (plus-style.js)
     Dessins.style(c, it.c, s);        // un dessin du site : ses couleurs et ses traits passent à un autre dessin, pas ses pièces (dessins.js)
     const sens = it.c.sensx; Object.assign(it.c, c);
     if (it.c.sensx !== sens) Ecriture.ecrit(s, "c.sensx", it.c, it.c.sensx, sens);      // un texte qui passe de côté : son cadre tourne avec lui (plus-texte.js)
-    const ici = geoDe(s, true); ["fs", "lh", "rot", "pad", "forme", "tr", "bords"].forEach(k => { if (g[k] != null) ici[k] = copie({ v: g[k] }).v; });
+    const ici = geoDe(s, true); ["fs", "lh", "rot", "pad", "forme", "tr", "bords", "cn", "r3x", "r3y", "r3p", "r3o"].forEach(k => { if (g && g[k] != null) ici[k] = copie({ v: g[k] }).v; });
   });
   rendu(); valide(); peint();
 }
@@ -1545,7 +1545,7 @@ function menuObjet(x, y, dessous) {
   if (e) {
     L.push({ l: "Copier", k: "⌘C", f: copier }, { l: "Couper", k: "⌘X", f: couper }, { l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) }, { l: "Dupliquer", k: "⌘D", f: dupliquer },
       { l: a || n > 1 ? "Supprimer" : fenDe(sel) ? "Supprimer la fenêtre" : secDe(sel) ? "Supprimer la section" : motRetrait(e) || "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
-      { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, "-",
+      { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, { l: "Coller une partie du style…", k: "⇧⌥⌘V", f: () => Styles.ouvre(x, y), off: !(presse && presse.style) }, "-",
       { l: "Mettre au premier plan", k: "⇧⌘↑", f: () => plan("avant") }, { l: "Avancer d'un cran", k: "⌘↑", f: () => plan("devant") }, { l: "Reculer d'un cran", k: "⌘↓", f: () => plan("derriere") }, { l: "Mettre à l'arrière-plan", k: "⇧⌘↓", f: () => plan("arriere") }, "-");
     if (n > 1 && !Groupes.exact()) L.push({ l: "Grouper", k: "⌘G", f: grouper });
     if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });

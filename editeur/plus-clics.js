@@ -52,11 +52,15 @@ const Clics = (() => {
       change(k, x => { const M = x.m_; if (q === "verbe") { M.l[+i.dataset.i][0] = i.value; if (i.value === "c") { const s = objetDe(M.l[+i.dataset.i][1]), c = s && (P.el[s] || {}).c; if (c && c.qd && c.qd.cl && !declencheurs(s).some(d => d !== sel)) { delete c.qd.cl; if (!aMoment(c)) delete c.qd; } } } else if (q === "opt") M.o = i.checked ? M.o + i.dataset.v : M.o.replace(i.dataset.v, ""); else if (q === "souv") M.o = M.o.replace(/[12]/g, "") + i.value; });
     }; });
   }
+  function suit(s, noms) {             // un bouton et ce qu'il montre, copiés ensemble : la copie du bouton mène à la copie de l'objet (ancreNoms, boites.js)
+    const a = ajoutDe(s), c = (P.el[s] || {}).c, neuf = u => { const m = /^#mep-(montre|va)=(.*)$/.exec(String(u || "")); if (!m) return u; let v = m[2]; try { v = decodeURIComponent(v); } catch (e) {} const w = v.split(";").map((x, i) => { if (!i) return x; const t = m[1] === "montre" ? x.slice(0, 2) : "", r = x.slice(t.length); return t + (noms[r] || r); }).join(";"); return w === v ? u : Medias.ecritLien({ t: m[1], v: w }); };
+    if (a && a.data && a.data.href) a.data.href = neuf(a.data.href); if (c) ["href", "lien"].forEach(k => { if (c[k]) c[k] = neuf(c[k]); });
+  }
   const FAITS = {
     clDesigne: ev => { const { v, k } = ev.currentTarget.dataset; designe(v === "va" ? "Clique sur l'objet jusqu'où la page doit aller." : "Clique sur l'objet à montrer ou à cacher.", s => ajouteObjet(k, v, s)); },
     clRetire: ev => { const { v, k } = ev.currentTarget.dataset; change(k, x => { const q = x.m_.l.splice(+v, 1)[0], s = q && objetDe(q[1]); if (s && !declencheurs(s).some(d => d !== sel)) { const c = (P.el[s] || {}).c; if (c && c.qd && c.qd.cl) { delete c.qd.cl; if (!aMoment(c)) delete c.qd; } } }); },      // plus personne ne le montrerait : il ne reste pas caché
     clVoir: ev => { const e = trouve(ev.currentTarget.dataset.v); if (e) { montre(e); flashe(e); } },
   };
   function flashe(e) { try { e.animate([{ outline: "4px solid #ffd84a", outlineOffset: "4px" }, { outline: "4px solid #ffd84a00", outlineOffset: "14px" }], { duration: 900, iterations: 2 }); } catch (x) {} }
-  return { cases, cache, branche, designe, nomme, objetDe, declencheurs, FAITS, ARRIVEES, lis, ecris };
+  return { cases, cache, branche, designe, nomme, objetDe, declencheurs, suit, FAITS, ARRIVEES, lis, ecris };
 })();

@@ -53,24 +53,25 @@ function mepObjets(doc) {
   function pousse(e, de, h) {
     var faits = [], pose = function (x, p, v) { faits.push([x, p, x.style.getPropertyValue(p), x.style.getPropertyPriority(p)]); x.style.setProperty(p, v, "important"); };
     var va = function (e, q, h) {      // q : sa place avant ; h : de combien il grandit
-      var boite = e.parentElement && e.parentElement.closest("mep-a"), ancre = e.tagName === "MEP-A" && !boite && e.__mepAncre && (e.__mepAncre.d || e.__mepAncre), S = boite || (ancre && typeof ancre === "string" && doc.querySelector(ancre)) || e.closest("mep-s,section,footer,header"); if (!S) return;
+      var boite = e.parentElement && e.parentElement.closest("mep-a"), ancre = e.tagName === "MEP-A" && !boite && e.__mepAncre && (e.__mepAncre[win.innerWidth <= 760 ? "m" : "d"] || e.__mepAncre.d || e.__mepAncre), S = boite || (ancre && typeof ancre === "string" && doc.querySelector(ancre)) || e.closest("mep-s,section,footer,header"); if (!S) return;
+      if (!boite && q.top >= S.getBoundingClientRect().bottom - 2) S = tous("mep-s,section,footer,header,main").filter(function (x) { var r = x.getBoundingClientRect(); return r.top <= q.top && r.bottom > q.top && !x.closest("mep-a"); }).pop() || S;      // accroché à une section, posé plus bas qu'elle : c'est celle qu'on voit derrière lui qui compte
       var R = S.getBoundingClientRect(), freres = boite ? [].slice.call(boite.querySelectorAll("mep-a")).filter(function (x) { return x !== e && x.parentElement.closest("mep-a") === boite; }) : tous("mep-a").filter(function (x) { if (x === e || (x.parentElement && x.parentElement.closest("mep-a")) || x.getAttribute("data-type") === "separateur" || win.getComputedStyle(x).position === "fixed") return false; var r = x.getBoundingClientRect(); return r.height && r.top >= R.top - 2 && r.top < R.bottom; });
       var bas = q.bottom, zones = [[q.left, q.right]], reste = freres.map(function (x) { return [x, x.getBoundingClientRect()]; }).sort(function (a, b) { return a[1].top - b[1].top; }), plusBas = reste.reduce(function (m, x) { return Math.max(m, x[1].bottom); }, bas), fin = bas + h;
-      reste.forEach(function (x) { var r = x[1]; if (r.top < bas - 6) { return; } if (!zones.some(function (z) { return r.left < z[1] && r.right > z[0]; })) { return; } zones.push([r.left, r.right]); fin = Math.max(fin, r.bottom + h); pose(x[0], "margin-top", (parseFloat(win.getComputedStyle(x[0]).marginTop) || 0) + h + "px"); });
+      reste.forEach(function (x) { var r = x[1]; if (r.top < bas - Math.max(6, q.height / 2)) { return; } if (!zones.some(function (z) { return r.left < z[1] && r.right > z[0]; })) { return; } zones.push([r.left, r.right]); fin = Math.max(fin, r.bottom + h); pose(x[0], "margin-top", (parseFloat(win.getComputedStyle(x[0]).marginTop) || 0) + h + "px"); });
       var g = fin - plusBas; if (e.tagName !== "MEP-A" && !boite) g = 0; if (g > 0 && (boite || plusBas <= R.bottom + 2)) { g = Math.max(0, Math.min(g, fin + 20 - R.bottom)); if (g > 0) { pose(S, "height", S.offsetHeight + g + "px"); if (boite) va(S, R, g); } }
     };
     va(e, de, h); return faits;
   }
   function suite(e, o) {
     var T = texteDe(e), S = e.__meppSuite, cs = win.getComputedStyle(T), coupe = T.scrollHeight > T.clientHeight + 2 && cs.overflow !== "visible";
-    if (S && S.b.isConnected && S.T === T) { if (!S.la) S.b.style.display = coupe ? "" : "none"; if (S.la && !edition) return; } else { if (S) S.b.remove(); S = e.__meppSuite = { T: T, b: doc.createElement("mep-p"), la: false }; S.b.className = "mepp-suite"; if (e === T) e.parentNode.insertBefore(S.b, e.nextSibling); else e.appendChild(S.b); S.b.style.display = coupe ? "" : "none";
+    if (S && S.b.isConnected && S.T === T) { if (!S.la) S.b.style.display = coupe ? "" : "none"; } else { if (S) S.b.remove(); S = e.__meppSuite = { T: T, b: doc.createElement("mep-p"), la: false }; S.b.className = "mepp-suite"; if (e === T) e.parentNode.insertBefore(S.b, e.nextSibling); else e.appendChild(S.b); S.b.style.display = coupe ? "" : "none";
       var agit = function (ev) { if (doc.documentElement.classList.contains("mep-edit")) return; ev.preventDefault(); ev.stopPropagation(); bascule(S); }; S.b.addEventListener("click", agit); S.b.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") agit(ev); }); }
     S.o = o; S.e = e; var b = S.b; b.setAttribute("role", "button"); if (!edition) b.setAttribute("tabindex", "0"); b.setAttribute("aria-expanded", S.la ? "true" : "false"); b.textContent = S.la ? o.f || "Réduire" : o.t || "Lire la suite";
     b.style.cssText = "display:" + (coupe || S.la ? "table" : "none") + ";margin:.5em " + (/center/.test(cs.textAlign) ? "auto" : /right|end/.test(cs.textAlign) ? "0 0 auto" : "0") + " 0;cursor:pointer;font:600 1em/1.3 " + cs.fontFamily.replace(/"/g, "'") + ";font-size:" + cs.fontSize + ";color:" + (o.c || cs.color) + ";text-decoration:" + (o.n ? "none" : "underline") + ";text-underline-offset:.2em;pointer-events:auto;width:max-content;max-width:100%";
     var m = o.fd && coupe && !S.la ? "linear-gradient(#000 calc(100% - 3.2em),#0002)" : ""; ["-webkit-mask-image", "mask-image"].forEach(function (p) { if (m) T.style.setProperty(p, m); else if (S.m) T.style.removeProperty(p); }); S.m = m;
   }
   function bascule(S, net) {
-    var T = S.T, h0 = T.offsetHeight, q = S.e.getBoundingClientRect(), y0 = S.b.getBoundingClientRect().top; S.la = !S.la; var P = { display: "block", "-webkit-line-clamp": "none", "line-clamp": "none", overflow: "hidden", "max-height": "none" };
+    var T = S.T, h0 = T.offsetHeight, q = S.e.getBoundingClientRect(), y0 = S.b.getBoundingClientRect().top; S.la = !S.la; var P = { display: "block", "-webkit-line-clamp": "none", "line-clamp": "none", overflow: "visible", "max-height": "none" };
     if (S.la) { for (var k in P) T.style.setProperty(k, P[k], "important"); } else { for (k in P) T.style.removeProperty(k); (S.f || []).reverse().forEach(function (x) { if (x[2]) x[0].style.setProperty(x[1], x[2], x[3]); else x[0].style.removeProperty(x[1]); }); S.f = null; }
     var h1 = T.offsetHeight; suite(S.e, S.o); if (S.la) { S.b.style.display = S.o.u ? "none" : "table"; S.f = pousse(S.e, q, S.e.getBoundingClientRect().height - q.height); }
     if (!net && !calme() && T.animate) T.animate([{ height: h0 + "px", overflow: "hidden" }, { height: h1 + "px", overflow: "hidden" }], { duration: Math.min(500, 180 + Math.abs(h1 - h0) * 0.6), easing: "ease-in-out" });
@@ -78,19 +79,22 @@ function mepObjets(doc) {
   }
   var S_ = qui("su"); tous(".mepp-suite").forEach(function (b) { var e = b.parentNode && S_.some(function (x) { return x[0].__meppSuite && x[0].__meppSuite.b === b; }); if (!e) b.remove(); });
   (M.suites || []).forEach(function (S) { if (!S_.some(function (x) { return x[0] === S.e; })) { if (S.la) bascule(S, true); S.b.remove(); if (S.m) ["-webkit-mask-image", "mask-image"].forEach(function (p) { S.T.style.removeProperty(p); }); S.e.__meppSuite = null; } });
-  S_.forEach(function (x) { suite(x[0], x[1]); }); M.suites = S_.map(function (x) { return x[0].__meppSuite; });
+  S_.forEach(function (x) { var S = x[0].__meppSuite; if (!(S && S.la && S.b.isConnected && !edition)) suite(x[0], x[1]); });      // celui qu'on lit déplié le reste M.suites = S_.map(function (x) { return x[0].__meppSuite; });
 
   /* ----- un texte à la largeur de son cadre ----- */
   function largeur() {
     var L = []; O = doc.__mepPlusO || {}; qui("la").forEach(function (x) { L.push(x); }); var st = doc.getElementById("mepp-la"); if (!L.length) { if (st) st.remove(); return; } if (!st) { st = doc.createElement("style"); st.id = "mepp-la"; doc.head.appendChild(st); }
     var F = "html:not(#_):not(#_) ", css = "", tete = function (x) { return F + x[2] + (x[0].tagName === "MEP-A" ? ">div" : ""); }, dans = function (e, v) { var c = win.getComputedStyle(e), n = function (k) { return parseFloat(c[k]) || 0; }; return v - n("paddingLeft") - n("paddingRight") - n("borderLeftWidth") - n("borderRightWidth"); };
     var blocsDe = function (x, T) { var b = x[1].l ? [].slice.call(T.children).filter(function (n) { return /^(DIV|P|H[1-6])$/.test(n.tagName); }) : []; return [].some.call(T.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); }) ? [] : b; };
-    /* Mesuré une fois à 40 px, sur une seule ligne, sans rien pour le retenir ; sa vraie taille s'en déduit. */
-    st.textContent = L.map(function (x) { var t = tete(x); return t + "," + t + " *{white-space:nowrap!important;font-size:40px!important}" + t + "," + t + ">*{width:max-content!important;max-width:none!important;min-width:0!important}"; }).join("");
-    var M_ = L.map(function (x) { var T = texteDe(x[0]), B = blocsDe(x, T); return { x: x, T: T, l: B.length ? B.map(function (b) { return [[].indexOf.call(T.children, b) + 1, b.offsetWidth]; }) : [[0, dans(T, T.offsetWidth)]] }; });
-    st.textContent = "";
-    M_.forEach(function (m) { var o = m.x[1], W = dans(m.T, m.T.offsetWidth), t = tete(m.x); css += t + "{white-space:nowrap!important}";
-      m.l.forEach(function (p) { if (!p[1] || !(W > 0)) return; var s = t + (p[0] ? ">:nth-child(" + p[0] + ")" : ""); css += s + "," + s + " *{font-size:" + borne(Math.floor(40 * W / p[1] * 99.6) / 100, +o.min || 4, +o.max || 2000) + "px!important}" + (p[0] ? s + "{line-height:1.05!important}" : ""); }); });
+    /* Mesuré à 40 puis à 200 px, sur une seule ligne, sans rien pour le retenir : un écart entre les lettres en px ne grandit pas avec elles. Puis deux fois à la taille trouvée : certaines polices s'affinent en grandissant. */
+    var X = L.map(function (x) { var T = texteDe(x[0]), B = blocsDe(x, T); return { o: x[1], T: T, t: tete(x), W: dans(T, T.offsetWidth), l: (B.length ? B : [null]).map(function (b) { return { e: b, n: b ? [].indexOf.call(T.children, b) + 1 : 0, fs: 40 }; }) }; });
+    var ecrit = function (libre) { return X.map(function (m) { return m.t + "{white-space:nowrap!important}" + (libre ? m.t + "," + m.t + ">*{width:max-content!important;max-width:none!important;min-width:0!important}" : "") + m.l.map(function (p) { var s = m.t + (p.n ? ">:nth-child(" + p.n + ")" : ""); return p.fs ? s + "," + s + " *{font-size:" + p.fs + "px!important}" + (p.n ? s + "{line-height:1.05!important}" : "") : ""; }).join(""); }).join(""); };
+    var chaque = function (f) { X.forEach(function (m) { m.l.forEach(function (p) { f(p, m); }); }); }, mesure = function () { st.textContent = ecrit(true); chaque(function (p, m) { p.la = p.l; p.l = p.e ? p.e.offsetWidth : dans(m.T, m.T.offsetWidth); }); };
+    var taille = function (v, m) { return borne(Math.floor(v * 100) / 100, +m.o.min || 4, +m.o.max || 2000); };
+    mesure(); chaque(function (p) { p.fs = 200; }); mesure();
+    chaque(function (p, m) { p.k = (p.l - p.la) / 160; p.r = p.l - 200 * p.k; p.fs = p.k > 0 && m.W > 0 ? taille((m.W - 0.5 - p.r) / p.k * 0.998, m) : 0; });
+    for (var tour = 0; tour < 2; tour++) { mesure(); chaque(function (p, m) { if (p.fs && Math.abs(p.l / m.W - 0.997) > 0.004 && p.l > p.r) p.fs = taille(p.fs * (m.W * 0.997 - p.r) / (p.l - p.r), m); }); }
+    css = ecrit(false);
     st.textContent = css; recale();
   }
   largeur();

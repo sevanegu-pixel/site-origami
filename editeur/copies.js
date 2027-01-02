@@ -303,7 +303,7 @@ function poseFiche(f, ref, avant, change, dans, seul) {      // repose une fiche
   }, commune);
   noteOrdre(p);
   const s = cleCopie(x), n = trouve(s), noms = {};
-  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (commune) it.partout = true; return Groupes.suis(it); };
+  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (it.c && it.c.mid) { const m = Math.random().toString(36).slice(2, 8); noms[`[data-mepp-id="${it.c.mid}"]`] = `[data-mepp-id="${m}"]`; it.c.mid = m; } if (commune) it.partout = true; return Groupes.suis(it); };
   for (const k in f.refs) { const y = suisPlace(n, f.refs[k]); if (y) noms[k] = selecteur(y); }
   const neufs = f.dedans.map(d => { const y = suisPlace(n, d.v), k = y && selecteur(y); if (k) P.el[k] = regle(d.it); return k; }).filter(Boolean);
   const poses = poseContenu(f.objets, noms); if (commune) poses.forEach(k => { ajoutDe(k).partout = true; P.el[k].partout = true; });

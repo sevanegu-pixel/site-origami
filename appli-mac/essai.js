@@ -2756,6 +2756,49 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P308, "trouver un réglage : tout annulé, la page est comme avant");
 }
 
+// 309. Les coins travaillés et les bords fondus (plus-bords.js, plus-bords-volet.js) : chaque dessin coupe l'objet, la bordure le suit ; les bords s'effacent, et se rouvrent au survol
+{
+  choisit(null); range(); const P309 = JSON.stringify(P), n309 = pile.length, dort309 = ms => new Promise(f => setTimeout(f, ms)), st309 = e => win.getComputedStyle(e), defile309 = win.scrollY, css309 = () => doc.querySelector("#mep-css").textContent;
+  const clic309 = (act, v) => { const b = [...panneau.querySelectorAll(`[data-act="${act}"]`)].find(b => v == null || b.dataset.v === v); verifie(!!b, `le bouton ${act} ${v == null ? "" : v}`); b.click(); }, coupe309 = e => st309(e).clipPath || st309(e).webkitClipPath || "", masque309 = e => st309(e).webkitMaskImage || st309(e).maskImage || "";
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Un billet" }, 260, 120, { c: { bg: "#9781ff", bd: { e: 4, c: "#ffd84a" } } }); const T309 = sel; rubVoulue = "bordure"; peint(); await dort309(40); const R309 = []; let avant309 = "";
+    for (const v of Object.keys(COINS).filter(v => v !== "rond")) { clic309("coinsFaits", v); await dort309(5); const x = coupe309(trouve(T309)); if (!/polygon|path|inset/.test(x) || x === avant309 || geoDe(T309).cn.t !== v) R309.push(v); avant309 = x; }
+    verifie(!R309.length, Object.keys(COINS).length - 1 + " coins travaillés, chacun coupe l'objet à sa façon (ratés : " + R309.join(" ") + ")"); verifie(/polygon\(evenodd/.test(css309()), "la bordure suit la découpe");
+    clic309("coinsFaits", "non"); await dort309(10); verifie(!geoDe(T309).cn && !/polygon|path/.test(coupe309(trouve(T309))), "« Simples » les retire");
+    const f309 = Object.keys(Bords.FONDUS || {}).filter(v => v !== "non"), R309b = []; for (const v of f309) { const b = [...panneau.querySelectorAll('[data-g="fondus"] .al-choix button')].find(b => b.dataset.v === v); if (!b) { R309b.push(v + " absent"); continue; } b.click(); await dort309(5); if (!/gradient/.test(masque309(trouve(T309)))) R309b.push(v); }
+    verifie(f309.length >= 11 && !R309b.length, f309.length + " bords fondus tout faits (ratés : " + R309b.join(" ") + ")");
+  } finally { choisit(null); while (pile.length > n309) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile309, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P309, "coins et bords : tout annulé, la page est comme avant");
+}
+
+// 310. Un clic qui montre, cache ou mène à un objet (plus-clics.js, plus-vivant.js) : il se règle dans le volet, et marche en « Naviguer »
+{
+  choisit(null); range(); const P310 = JSON.stringify(P), n310 = pile.length, dort310 = ms => new Promise(f => setTimeout(f, ms)), defile310 = win.scrollY, vu310 = s => { const e = trouve(s); return !!e && win.getComputedStyle(e).display !== "none"; };
+  const choix310 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Caché au départ" }, 260, 50, { c: {} }); const T310 = sel; ajoute("bouton", { html: "Ouvrir", href: "" }, 180, 46, { c: {} }); const B310 = sel; rubVoulue = "contenu"; peint(); await dort310(40);
+    choix310("[data-lk-t]", "montre"); await dort310(30); choix310("[data-cl=montre]", T310); await dort310(30); const h310 = decodeURIComponent(ajoutDe(B310).data.href); verifie(h310 === "#mep-montre=;b " + T310 && P.el[T310].c.qd.cl === true, "le bouton montre l'objet, caché au départ (" + h310 + ")"); verifie(vu310(T310), "dans l'éditeur, il se voit");
+    choisit(null); passeMode("navigue"); await attends(() => !vu310(T310), "caché, en « Naviguer »", 6000); const b310 = () => trouve(B310).querySelector("a") || trouve(B310); b310().click(); await attends(() => vu310(T310), "un clic le montre", 6000); verifie(b310().getAttribute("aria-expanded") === "true", "et le dit aux lecteurs d'écran"); await dort310(700); b310().click(); await attends(() => !vu310(T310), "un autre clic le cache", 6000); verifie(true, "un clic montre, un autre cache");
+    passeMode("edit"); await attends(() => vu310(T310), "de retour dans l'éditeur, il se voit", 6000); verifie(true, "de retour dans l'éditeur, il se voit");
+  } finally { if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n310) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile310, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P310, "clics : tout annulé, la page est comme avant");
+}
+
+// 311. La bulle au survol, « Lire la suite », le texte à la largeur de son cadre (plus-objets.js), et coller une partie du style (plus-style.js)
+{
+  choisit(null); range(); const P311 = JSON.stringify(P), n311 = pile.length, dort311 = ms => new Promise(f => setTimeout(f, ms)), defile311 = win.scrollY, presse311 = presse;
+  const met311 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); if (i.type === "checkbox") i.checked = v; else i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  const large311 = e => { const r = doc.createRange(), t = e.querySelector(":scope>div"), W = t.getBoundingClientRect().width; return [...(t.children.length ? t.children : [t])].map(b => { r.selectNodeContents(b); return Math.round(r.getBoundingClientRect().width / W * 100) / 100; }); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "Une phrase assez longue pour remplir plusieurs lignes du cadre, encore et encore. ".repeat(6) }, 300, 60, { c: { color: "#ffffff" } }); const T311 = sel; rubVoulue = "anim"; peint(); await dort311(40);
+    met311('[data-k="c.inf.t"]', "Une bulle"); await attends(() => [...doc.querySelectorAll("[role=tooltip]")].some(n => n.textContent === "Une bulle"), "la bulle se montre pendant qu'on l'écrit", 4000); const B311 = doc.getElementById("mepp-bulle").getBoundingClientRect(), O311 = trouve(T311).getBoundingClientRect(); verifie(B311.bottom <= O311.top + 2 || B311.top >= O311.bottom - 2, "à côté de l'objet, pas dessus"); doc.__meppO.oteBulle();
+    rubVoulue = "texte"; peint(); met311('[data-k="c.lmax"][type=number]', "3"); await dort311(40); met311('[data-k="c.sui.on"]', true); await dort311(60); const s311 = trouve(T311).querySelector(".mepp-suite"); verifie(!!s311 && s311.textContent === "Lire la suite" && win.getComputedStyle(s311).display !== "none" && !/mepp-suite/.test(JSON.stringify(P)), "« Lire la suite » sous le texte, hors de ce qui s'enregistre");
+    ajoute("texte", { html: "UN<br>CIRQUE DE PAPIER" }, 320, 120, { c: {} }); const L311 = sel; rubVoulue = "texte"; peint(); met311('[data-k="c.lgr.m"]', "l"); await dort311(200); const l311 = large311(trouve(L311)); verifie(l311.length === 2 && l311.every(x => x > 0.94 && x < 1.02), "chaque ligne à la largeur du cadre (" + l311 + ")");
+    choisit(trouve(T311)); Object.assign(P.el[T311].c, { bg: "#ed11ff", bd: { e: 3, c: "#00ff00" }, gras: "700" }); rendu(); valide(); copierStyle(); choisit(trouve(L311)); Styles.ouvre(); const b311 = [...menu.querySelectorAll("button")].find(b => /Bordure/.test(b.textContent)); verifie(!!b311 && !menu.hidden, "les parties du style se proposent"); b311.click(); await dort311(40); fermeMenu(); const c311 = P.el[L311].c; verifie(c311.bd && c311.bd.e === 3 && !c311.bg && !c311.gras, "la bordure seule se colle");
+  } finally { fermeMenu(); if (doc.__meppO) doc.__meppO.oteBulle(); choisit(null); while (pile.length > n311) recule(pile, avenir); presse = presse311; choisit(null); peint(); win.scrollTo({ top: defile311, behavior: "instant" }); }
+  await dort311(300); verifie(JSON.stringify(P) === P311 && !doc.querySelector(".mepp-suite,[role=tooltip]"), "bulle, suite, largeur et style : tout annulé, la page est comme avant");
+}
+
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
