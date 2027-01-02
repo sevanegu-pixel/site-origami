@@ -1,7 +1,7 @@
 /* Origami Atelier : coller seulement une partie du style (⇧⌥⌘V, ou « Coller une partie du style… » au clic droit). « Copier le style » garde les réglages de l'objet (c, g)
    et ce que son gabarit dessine (o, origine.js) : une partie jamais réglée se colle aussi, telle qu'on la voit. */
 "use strict";
-const Styles = (() => {
+const StylePart = (() => {
   const pris = (x, re) => { const r = {}; Object.keys(x || {}).forEach(k => { if (re.test(k) && x[k] != null) r[k] = copie({ v: x[k] }).v; }); return r; }, n = x => Object.keys(x || {}).length > 0;
   const choisi = (o, l) => { const r = {}; l.forEach(k => { if (o[k] != null) r[k] = copie({ v: o[k] }).v; }); return r; };
   /* nom, les réglages d'allure, ceux de géométrie, et ce que le gabarit dessine quand rien n'est réglé (o : litOrigine) */

@@ -197,7 +197,7 @@ var MepTextes = (function () {
     return r;
   }
   var CSS = "mep-tx.mepl{all:unset}mep-m.mepl{all:unset;display:inline-block!important;position:relative;white-space:nowrap;text-indent:0}mep-m.mepl.mepl-i,mep-l.mepl.mepl-i{display:inline!important;position:static}[data-mepl]:not(#_):not(#_):not(#_){text-wrap:nowrap!important}[data-mepl-t]:not(#_):not(#_):not(#_){text-decoration-color:transparent!important}mep-tx>mep-m.mepl.mepl-e{display:inline!important;white-space:inherit;text-wrap:wrap}mep-tx>mep-m.mepl.mepl-r{white-space:pre}mep-l.mepl.mepl-z{width:0;height:0}@supports not (text-wrap:nowrap){[data-mepl]:not(#_):not(#_):not(#_){white-space:nowrap!important}mep-tx>mep-m.mepl.mepl-e{white-space:normal}}"
-    + "mep-l.mepl{all:unset;display:inline-block!important;position:relative;white-space:pre;text-indent:0}mep-m.mepl-q{clip-path:inset(calc(-1*var(--mepl-h,.1em)) -1.2em calc(-1*var(--mepl-b,.1em)))}mep-m.mepl-q1{clip-path:inset(-1.2em calc(-1*var(--mepl-h,.1em)) -1.2em calc(-1*var(--mepl-b,.1em)))}mep-m.mepl-q2{clip-path:inset(-1.2em calc(-1*var(--mepl-b,.1em)) -1.2em calc(-1*var(--mepl-h,.1em)))}"
+    + "mep-l.mepl{all:unset;display:inline-block!important;position:relative;white-space:pre;text-indent:0}mep-m.mepl-q{clip-path:inset(calc(-1*var(--mepl-h,.1em)) var(--mepl-c,-1.2em) calc(-1*var(--mepl-b,.1em)))}mep-m.mepl-q1{clip-path:inset(var(--mepl-c,-1.2em) calc(-1*var(--mepl-h,.1em)) var(--mepl-c,-1.2em) calc(-1*var(--mepl-b,.1em)))}mep-m.mepl-q2{clip-path:inset(var(--mepl-c,-1.2em) calc(-1*var(--mepl-b,.1em)) var(--mepl-c,-1.2em) calc(-1*var(--mepl-h,.1em)))}"
     + "mep-l[data-r]::before{content:attr(data-r);position:absolute;inset-block-end:calc(50% + .625em);inset-inline:-1em;text-align:center;white-space:pre;line-height:1.25em}mep-n.mepl{all:unset;position:absolute;display:block;pointer-events:none;z-index:2}"
     + "mep-k.mepl{all:unset;position:absolute!important;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}html.mep-edit mep-tx *{pointer-events:none!important}html.mep-let .mepl-voile:not(.mepl-pret){opacity:0!important}";
   function feuille(doc) { if (doc.getElementById("mepl-css")) return; var s = doc.createElement("style"); s.id = "mepl-css"; s.textContent = CSS; (doc.head || doc.documentElement).appendChild(s); }
@@ -205,6 +205,23 @@ var MepTextes = (function () {
     var x = 0, y = 0, d = e;
     for (; e; e = e.offsetParent) { x += e.offsetLeft + (e === d ? 0 : e.clientLeft || 0); y += e.offsetTop + (e === d ? 0 : e.clientTop || 0); }
     return [x, y];
+  }
+  /* Un texte tourné d'un quart de tour, mis à l'envers ou vu dans un miroir : ses lignes ne se lisent plus dans les rectangles de la page. Ce qui le tourne
+     s'enlève le temps de le mesurer (rien ne se peint entre-temps). → ce qui remet tout en place, ou null quand il est à peu près droit. */
+  function redresse(win, el) {
+    var L = [], m = null, M = win.DOMMatrix, p, c, r, t, x; if (!M) return null;
+    for (p = el; p && p !== win.document.documentElement; p = p.parentElement) {
+      c = win.getComputedStyle(p); r = c.rotate && c.rotate !== "none" ? c.rotate.split(/\s+/) : []; t = c.transform && c.transform !== "none" ? c.transform : ""; x = /-/.test(c.scale || "") ? "scale(" + c.scale.split(/\s+/).slice(0, 2).join(",") + ")" : "";
+      if (!r.length && !t && !x) continue;
+      try { x = new M((r.length === 1 ? "rotate(" + r[0] + ")" : r.length === 2 ? "rotate" + r[0].toUpperCase() + "(" + r[1] + ")" : r.length ? "rotate3d(" + r.join(",") + ")" : "") + x + t); } catch (e) { continue; }
+      m = m ? x.multiply(m) : x; L.push({ e: p, s: p.getAttribute("style") });
+    }
+    if (!m || (m.a > 0 && m.d > 0 && Math.abs(m.b) < 0.25 * m.a && Math.abs(m.c) < 0.25 * m.d)) return null;
+    L.forEach(function (o) { [["transition", "none"], ["rotate", "none"], ["scale", "none"], ["transform", "translate(0px,0px)"]].forEach(function (v) { o.e.style.setProperty(v[0], v[1], "important"); }); });      // translate(0) : ce qui est placé d'après lui le reste
+    return function () {
+      L.forEach(function (o) { o.e.setAttribute("style", (o.s || "") + ";transition:none!important"); }); void win.getComputedStyle(L[0].e).transform;      // il revient d'un coup, sans transition
+      L.forEach(function (o) { if (o.s === null) o.e.removeAttribute("style"); else o.e.setAttribute("style", o.s); });
+    };
   }
   var POLICE = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariantCaps", "fontVariantLigatures", "fontVariantNumeric", "fontVariantAlternates", "fontFeatureSettings", "fontVariationSettings", "fontKerning", "fontOpticalSizing", "letterSpacing", "textTransform", "textRendering"];
   /* Découpe le texte de « el ». lettres : jusqu'aux lettres (sinon, un seul morceau par mot). Rend null s'il n'y a rien à découper. */
@@ -221,7 +238,7 @@ var MepTextes = (function () {
     if (total > MAX_LETTRES) lettres = false;
     feuille(doc);
     // ce qu'il faut savoir avant de toucher à la page : la police de chaque morceau, où les lignes commencent, les mots que la page coupe en deux, ceux qui se collent au morceau d'avant
-    var styles = [], blocs = [], avant = null, blanc = true;
+    var styles = [], blocs = [], avant = null, blanc = true, remet = redresse(win, el);
     notes.forEach(function (o) {
       var k = null, c, pos = 0;
       styles.forEach(function (s) { if (s.p === o.p && !s.pose) k = s; });
@@ -247,6 +264,7 @@ var MepTextes = (function () {
       });
       o.b = suite;
     });
+    if (remet) remet();
     mesure(doc, notes, styles);
     var tous = []; notes.forEach(function (o) { o.b.forEach(function (b) { if (!b[1]) { b.r = tous.length; tous.push(b); } else b.r = tous.length - 1; }); });      // r : son rang parmi les mots (pour un blanc, celui du mot d'avant)
     var mot = -1;
@@ -292,7 +310,7 @@ var MepTextes = (function () {
       faux.forEach(function (x) { if (Math.abs(x.e[x.cote ? "offsetHeight" : "offsetWidth"] - x.l) > 1) { tient(x, { "min-inline-size": x.w }); } });      // une boîte à la taille de son texte garde sa largeur
       places(D);
     }
-    fonds(D);
+    encre(D); fonds(D);
     return D;
   }
   function boite(win, p, D, s) {       // la boîte dont les lignes portent ce texte : son bloc, ou l'élément découpé lui-même s'il est dans la ligne de quelqu'un d'autre
@@ -364,7 +382,7 @@ var MepTextes = (function () {
       var t = "", garde = /^(pre|pre-wrap|break-spaces)$/.test(o.k.c.whiteSpace);
       o.b.forEach(function (b) { if (b[1]) { var n = garde ? b[0].length : t ? 1 : 0; b.n = n; t += new Array(n + 1).join(" "); } else { b.de = t.length; t += b[0]; } });
       if (!safari) o.m = fais(o.k, t);
-      else o.b.forEach(function (b) { if (b[1]) return; var d = ""; b.m0 = b.de ? fais(o.k, t.slice(0, b.de)) : null; b.m1 = fais(o.k, t.slice(0, b.de + b[0].length)); b.ml = (b.L || [b[0]]).map(function (x) { d += x; return fais(o.k, d); }); });
+      else o.b.forEach(function (b) { if (b[1]) return; var d = ""; b.m1 = fais(o.k, t.slice(0, b.de + b[0].length)); b.ml = (b.L || [b[0]]).map(function (x) { d += x; return fais(o.k, d); }); });
     });
     doc.body.appendChild(bo);
     styles.forEach(function (k) { Object.keys(k.es).forEach(function (c) { k.seules[c] = large(k.es[c]); }); k.esp = large(k.sp); });
@@ -373,7 +391,7 @@ var MepTextes = (function () {
       o.b.forEach(function (b) {
         if (b[1]) { blanc = b.n * k.esp; return; }
         var pos = b.de, g = [], r = null, L = b.L || [b[0]];
-        if (safari) { var d = large(b.m0); g = b.ml.map(function (e, j) { return d + (j ? large(b.ml[j - 1]) : 0); }); r = { right: large(b.m1) }; b.m0 = b.m1 = b.ml = null; }
+        if (safari) { var fw = large(b.m1), d = fw - large(b.ml[b.ml.length - 1]); g = b.ml.map(function (e, j) { return j ? d + large(e) - k.seules[(k.maj ? "-" : "+") + L[j]] : d; }); r = { right: fw }; b.m1 = b.ml = null; }      // une lettre commence là où finit le texte qui va jusqu'à elle, moins elle : ce que la police rapproche se voit alors devant la bonne lettre
         else L.forEach(function (x) { rg.setStart(n, pos); pos += x.length; rg.setEnd(n, pos); r = rg.getBoundingClientRect(); g.push(r.left); });
         b.av = fin == null ? 0 : g[0] - fin - blanc; fin = r.right; blanc = 0;
         if (L.length > 1) { b.mg = [0]; L.forEach(function (x, j) { b.mg.push((j === L.length - 1 ? r.right : g[j + 1]) - g[j] - k.seules[(k.maj && j ? "-" : "+") + x]); }); }
@@ -430,10 +448,24 @@ var MepTextes = (function () {
     D.mots.forEach(function (m) { m.u = m.L.w ? (m.x + m.w / 2 - m.L.x) / m.L.w : 0.5; });
     D.lettres.forEach(function (p) { p.part = k > 1 ? p.i / (k - 1) : 0; }); D.mots.forEach(function (m) { var n = D.mots[D.mots.length - 1].i; m.part = n ? m.i / n : 0; });
   }
+  /* Ce que l'encre d'une lettre dépasse de sa boîte (em) : la barre d'un grand T, la boucle d'un f, dans une police manuscrite. Safari donne à une lettre qui bouge
+     une image de la taille de sa boîte et perd ce qui en sort ; un contour invisible agrandit cette image, sans rien déplacer ni allonger la page. */
+  function encre(D) {
+    var safari = /Apple/.test(D.el.ownerDocument.defaultView.navigator.vendor || ""), c = null, vus = {}; try { c = D.el.ownerDocument.createElement("canvas").getContext("2d"); } catch (e) {} if (!c) return;
+    D.lettres.forEach(function (p) {
+      if (p.fige || p.blanc) return; var k = p.m.k.c, j = p.m.l.indexOf(p), t = k.textTransform === "uppercase" || k.textTransform === "capitalize" && !j ? p.t.toLocaleUpperCase() : p.t, f = [k.fontStyle, k.fontWeight, k.fontSize, k.fontFamily].join(" "), cle = f + "|" + t, e = vus[cle];
+      if (e == null) {
+        c.font = f; var x = c.measureText(t), fa = x.fontBoundingBoxAscent, fd = x.fontBoundingBoxDescent, H = deCote(p.s) ? p.w : p.h, ls = parseFloat(k.letterSpacing) || 0, base = fa == null ? 0 : (H - fa - fd) / 2 + fa;
+        e = Math.max(x.actualBoundingBoxLeft, x.actualBoundingBoxRight - x.width - Math.min(0, ls), fa == null ? 0 : x.actualBoundingBoxAscent - base, fa == null ? 0 : x.actualBoundingBoxDescent - (H - base)) / p.fs || 0;
+        if (k.fontStyle !== "normal") e = Math.max(e, 0) + 0.15; e = vus[cle] = e > 0.01 ? Math.min(4, e + 0.06 + (parseFloat(k.webkitTextStrokeWidth) || 0) / p.fs) : 0;
+      }
+      if (e) { p.enc = e; if (safari) p.el.style.outline = e.toFixed(3) + "em solid transparent"; }
+    });
+  }
   function fonds(D) {                  // un dégradé à travers les lettres : chacune en porte sa part
     D.lettres.forEach(function (p) {
       var f = p.m.k.fond; if (!f) return;
-      var a = ou(p.el), b = ou(f.e), W = f.e.clientWidth || f.e.offsetWidth, H = f.e.clientHeight || f.e.offsetHeight, x = a[0] - b[0] - (f.e.clientLeft || 0), y = a[1] - b[1] - (f.e.clientTop || 0), s = p.el.style, q = 0.16 * p.fs;
+      var a = ou(p.el), b = ou(f.e), W = f.e.clientWidth || f.e.offsetWidth, H = f.e.clientHeight || f.e.offsetHeight, x = a[0] - b[0] - (f.e.clientLeft || 0), y = a[1] - b[1] - (f.e.clientTop || 0), s = p.el.style, q = Math.max(0.16, p.enc || 0) * p.fs;
       var T = [], Q = [], im = decoupeA(f.c.backgroundImage, ","), ts = decoupeA(f.c.backgroundSize, ","), ps = decoupeA(f.c.backgroundPosition, ",");
       im.forEach(function (z, i) {
         var t = (ts[i % ts.length] || "auto").trim().split(/\s+/), v = (ps[i % ps.length] || "0% 0%").trim().split(/\s+/), cote = function (c, plein) { return /%$/.test(c || "") ? plein * parseFloat(c) / 100 : /px$/.test(c || "") ? parseFloat(c) : plein; };
@@ -524,7 +556,7 @@ var MepTextes = (function () {
       n = ordre(P, E); pas = E.fixe ? E.ecart : Math.min(E.ecart, 2600 / Math.max(1, n));      // un long texte ne met pas une minute à arriver, sauf si on l'a demandé
       if (M.q) {                         // la fenêtre de chaque mot : sa ligne, et ce que ses lettres en dépassent (accents, jambages)
         hb = depasse(D); o.cache = "calc(100% + " + em(hb[0] + hb[1] + 0.02) + ")";
-        D.mots.forEach(function (m) { if (m.fige) return; m.el.classList.add(deCote(m.s) ? "mepl-q" + m.s : "mepl-q"); m.el.style.setProperty("--mepl-h", em(hb[0])); m.el.style.setProperty("--mepl-b", em(hb[1])); });
+        D.mots.forEach(function (m) { if (m.fige) return; m.el.classList.add(deCote(m.s) ? "mepl-q" + m.s : "mepl-q"); m.el.style.setProperty("--mepl-h", em(hb[0])); m.el.style.setProperty("--mepl-b", em(hb[1])); var c = m.l.reduce(function (r, p) { return Math.max(r, p.enc || 0); }, 0); if (c > 1) m.el.style.setProperty("--mepl-c", em(-c - 0.2)); });
       }
       T.arrive = true;
       D.blocs.forEach(function (x) { if (x.coupee) tient(x, { height: x.h, "-webkit-line-clamp": "none", "line-clamp": "none" }); });      // « Lignes montrées » : ses « … » attendent la fin

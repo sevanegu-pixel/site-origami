@@ -50,7 +50,7 @@ const Trouve = (() => {
     return mots(r.join(" ")).concat(menus(choix.join(" ")));
   }
   const aide = x => mots([x, ...x.querySelectorAll("[title]")].map(n => n.title || "").join(" ") + " " + (x.nextElementSibling && x.nextElementSibling.matches("p.petit") ? x.nextElementSibling.textContent : ""));
-  const GRILLES = ".al-choix,.lt-choix,.tex-choix,.mo-choix", DEDANS = ".rang,.outils,details,h3";
+  const GRILLES = ".al-choix,.lt-choix,.tex-choix,.mo-choix,.mst", DEDANS = ".rang,.outils,details,h3";
   const mots_ = id => { const m = MOTS[id]; return m ? mots(m) : []; };
   function grille(x, D, ctx) {         // des vignettes : celles dont le nom répond
     let n = 0; x.querySelectorAll("button").forEach(b => { const t = menus(propre(b)), oui = repond(ctx.concat(t), D) && D.some(d => dit1(t, d)); b.classList.toggle("tr-non", !oui); if (oui) n++; });

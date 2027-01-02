@@ -286,7 +286,7 @@ function ficheSite(s, loin) {         // un élément du site avec ce qui a ét�
   const lieu = k => { if (!vues.has(k)) { const x = k && !estAjout(k) && !estSection(k) ? trouve(k) : null, y = x && (x === e || e.contains(x)) ? N.de(x) : null; vues.set(k, y ? placeDans(N.o, y) : null); } return vues.get(k); };
   const note = k => { const v = lieu(k); if (v != null) refs[k] = v; };
   const dedans = Object.keys(P.el).filter(k => lieu(k) != null).map(k => ({ v: lieu(k), it: copie(P.el[k]) }));
-  const objets = [].concat(...P.aj.filter(a => lieu(a.dans) != null).map(a => [a].concat(a.type === "boite" ? contenuDe(cleAjout(a)) : []))).map(a => ({ a: copie(a), it: copie(P.el[cleAjout(a)]) }));
+  const objets = [].concat(...P.aj.filter(a => lieu(a.dans) != null).map(a => [a].concat(contenuDe(cleAjout(a))))).map(a => ({ a: copie(a), it: copie(P.el[cleAjout(a)]) }));
   dedans.concat(objets).forEach(f => { chaqueGeo(f.it, g => note(g.ancre)); note(f.it.svpar); note(f.it.svx); if (f.a) note(f.a.dans); });
   const zone = !section && entreeDe(e) && !/^(BODY|MAIN)$/.test(e.parentElement.tagName), y = P.cop.find(x => x.id === ((loin || estCopie(e)) && e.closest("[data-mep-c]") || e).getAttribute("data-mep-c"));
   return { site: true, s, version, nom: nomDe(e), section, tag: e.tagName, cls: classesDe(e)[0] || "", zone: zone ? zoneVide(e.parentElement) : "", h: N.o.outerHTML, c: (y && y.c) || "", allure: loin ? allureDe(e, N.o, zone ? N.o.parentElement : null, section) : [], refs, dedans, objets };

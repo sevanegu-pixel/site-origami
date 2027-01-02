@@ -103,7 +103,7 @@ function ecritFeuille(st, css) {
   st.textContent = css; if (st.sheet) { st.sheet.disabled = true; st.sheet.disabled = false; }
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
-  if (!doc) return;
+  if (!doc) return; Parties.pose();      // P.el sait lire les parties des modules (mod-parties.js)
   MepTextes.rends(doc);               // un texte animé qui joue (« Voir », « Naviguer ») redevient lui-même avant qu'on touche à la page
   marqueSeps(); mesureFonds(); porteeZones(); Marges.noteUnites();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
@@ -146,13 +146,16 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 }
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
+  if (Parties.menage()) rendu();      // une partie d'un module sans réglage ne laisse rien (mod-parties.js)
+  if (Zones.menage()) rendu();        // un onglet retiré part avec ses objets, un onglet dupliqué a les siens (zones.js)
   Filtres.ajuste();                   // les retouches faites de carreaux suivent la taille de leur objet (plus-filtres.js)
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
   if (porteeRend()) rendu();          // un réglage propre à cette page retiré d'un coup : le réglage commun revient (portee.js)
   if (Dessins.menage()) rendu();      // les pièces d'un dessin du site ne restent notées que si un réglage s'en sert (dessins.js)
   noteNatures(); oublieTablettes();   // ce que l'automatique des tablettes doit savoir (tablette.js)
-  const j = JSON.stringify(P);
+  let j = JSON.stringify(P);
   if (j === dernier) return;
+  if (Zones.note()) j = JSON.stringify(P);      // la hauteur de ce que contient un onglet, un volet, un bloc
   oublieOrigines();                   // les valeurs de départ se relisent : un réglage posé sur une zone change ce que reçoivent ses textes (origine.js)
   const pas = Fil.pas(dernier, j); dernier = j; range(pas); Fil.pose(pas); porteeAJour(); Verifie.suit();      // une étape de plus dans le fil des actions, avec ce qu'elle change dans le fichier (fil.js)
 }
@@ -292,7 +295,7 @@ function partVue(el, r) {             // ce qu'on voit d'un élément que sa sec
 }
 function estObjet(e) {                // un objet « au bout » : texte, image, bouton, ajout… (pas une zone, pas un morceau de texte)
   if (estSep(e)) return false;        // un séparateur tient au bord de sa section : ni le cadre de sélection ni les repères aimantés ne le prennent (separateurs.js)
-  if (e.tagName === "MEP-A") return true;
+  if (e.tagName === "MEP-A") return !e.__mepZ && !Zones.cache(e);      // ni la zone d'un module, ni ce que cache un onglet, un volet fermé (zones.js)
   if (bruit(e) || e.ownerSVGElement || e.closest("mep-a") || !estFeuille(e)) return false;
   for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (texteDirect(p)) return false;
   const cs = win.getComputedStyle(e);
@@ -358,7 +361,8 @@ function itemDe(s, creer) {
   if (!P.el[s] && creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
-    if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
+    if (Parties.est(s)) ;
+    else if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
     else if (communAuSite(e) && !estAjout(s) && !estSection(s) && !Entetes.aPart(e)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
@@ -382,7 +386,7 @@ function cibles() {                   // les objets choisis qu'on a le droit de 
   return es.length ? l.filter((s, i) => !es.some((e, j) => j !== i && e !== es[i] && e.contains(es[i]))) : l;
 }
 function choisit(el, plus, seul) {    // plus : ajoute à la sélection (ou retire) · seul : cet objet-là, sans emmener son groupe
-  finTexte();
+  finTexte(); el = Zones.hors(el);    // le vide d'un onglet, d'un volet : le module
   jalonSel = null;                    // un objet choisi, ou plus rien : le repère choisi ne l'est plus
   const s = el && el !== doc.documentElement ? selecteur(el) : null, u = !s ? [] : seul ? [s] : Groupes.unite(el, Groupes.contexte());      // un objet groupé emmène son groupe, tant qu'on n'y est pas entré (groupes.js)
   if (plus && s) {
@@ -502,7 +506,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   }
   if (GR.G) { Groupes.peintCadre(GR.G); return; }
   if (!p || p.rien) return;
-  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (Pareils.la() ? "⧉ Tous les pareils · " : verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
+  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (Pareils.la() ? Pareils.nom() + (Parties.la() ? "" : " · ") : verrou(sel) ? "🔒 " : "") + (Parties.la() ? "" : (P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
   const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
@@ -779,7 +783,7 @@ function suitSite(S, O) {             // { h, v, d } : l'accroche du contenu du 
   return out;
 }
 function accroche(s, force) {         // force : { h, v } choisis à la main ; sinon la règle automatique. Rend vrai si quelque chose a changé ; l'objet ne bouge pas.
-  if (svRegle(s)) return false;        // la place survolée ne change pas l'accroche de la version normale
+  if (svRegle(s) || Zones.est(s)) return false;      // la place survolée ne change pas l'accroche de la version normale ; une zone suit son module (zones.js)
   if (appareil === "t" && !force && !(P.el[s] || {}).t) return false;      // sur tablette, un objet auquel on n'a pas touché reste automatique
   const S = zoneAccroche(s), e = trouve(s), g = S && geoDe(s, true);
   if (!S || !e) return false;
@@ -818,7 +822,7 @@ function regleAccroche(axe, v) {      // depuis le volet. v vide : la règle aut
 function accroches(liste) { let n = 0; Groupes.avecLesSiens(liste).forEach(s => { if (accroche(s)) { n++; if (estBoite(s)) rendu(); } }); return n; }      // une boîte se repose tout de suite : la place de ce qu'elle contient se mesure après
 function accrocheAnciens() {          // les objets ajoutés avant les accroches étaient comptés depuis le bord gauche : on les accroche sans les bouger
   if (!doc || mode !== "edit" || depart || appareil === "t") return;      // sur tablette, ils suivent l'ordinateur
-  const vieux = P.aj.map(cleAjout).filter(s => { const g = (P.el[s] || {})[appareil]; return g && g.acc == null && zoneAccroche(s) && trouve(s); });
+  const vieux = P.aj.map(cleAjout).filter(s => { const g = (P.el[s] || {})[appareil]; return g && g.acc == null && !Zones.est(s) && zoneAccroche(s) && trouve(s); });
   if (!vieux.length) return;
   const l0 = cadre.style.width, h0 = cadre.style.height, sx = win.scrollX, sy = win.scrollY, c = cadrage(1200);      // ils ont été posés dans un cadre large de 1200 px (la largeur de travail d'alors) : on les accroche là où ils étaient à ce moment-là
   if (c.l !== l0) { cadre.style.width = c.l; cadre.style.height = c.h; previentPage(); rendu(); }
@@ -852,8 +856,9 @@ function finTexte() {                  // ce qui était en cours sur la page se 
     if (x && ou) {                      // un texte d'un élément tout fait (volet d'accordéon, onglet, bloc…) : il retourne dans ses réglages
       const p = ou.split("."); let o = x.data;
       for (let i = 0; i < p.length - 1 && o; i++) o = o[p[i]];
-      if (o) o[p[p.length - 1]] = e.hasAttribute("data-brut") ? e.textContent.replace(/\s+/g, " ").trim() || undefined : propre(e.innerHTML);      // data-brut : un titre, une ville… qui n'a pas de mise en forme à lui
-      a.__mepHtml = null;
+      const Z = Zones.zonesDe(cleAjout(x)).length, n = p[p.length - 1]; if (Z && !e.textContent.trim() && !e.querySelector("img,video,hr")) e.textContent = "";
+      if (o) o[n] = e.hasAttribute("data-brut") ? e.textContent.replace(/\s+/g, " ").trim() || undefined : propre(e.innerHTML);      // data-brut : un titre, une ville… qui n'a pas de mise en forme à lui
+      a.__mepHtml = Z && o && o[n] === e.innerHTML ? htmlAjout(x, P.el[cleAjout(x)]) : null;      // ses zones portent des objets : la page a déjà ce texte, rien n'est refait
     } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); if (texteFini(x)) return; }
   }
   else {
@@ -871,6 +876,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
       const E = ELEMENTS[el.getAttribute("data-type")]; if (E && E.ouvre && vise && vise.nodeType === 1 && !vise.closest("[data-e]") && E.ouvre(el, vise)) return;      // ce qui ne s'écrit pas sur place s'ouvre ailleurs (une date de l'agenda : agenda-reglages.js)
+      if (el.getAttribute("data-type") === "tableau") vise = TableauPlus.pret(el, vise);
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
       if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
@@ -890,7 +896,7 @@ const cible = e => {
   let t = e.target; if (t.nodeType !== 1) t = t.parentElement;
   for (let z; (z = t.closest("mep-lx,mep-v"));) t = z.parentElement;      // une lettre posée à part (plus-courbe.js), un texte qui se met à jour seul (plus-vif.js) : c'est l'objet qu'on vise
   if (t.tagName === "MEP-F" || (t.classList && t.classList.contains("mepf-x"))) t = t.closest("mep-f").querySelector("mep-s") || t;      // le voile d'une fenêtre surgissante, sa croix : c'est la fenêtre qu'on choisit
-  return viseSep(e, videoSous(e, t.closest("mep-a") || t.ownerSVGElement || t));      // les séparateurs : voir separateurs.js
+  return Zones.hors(viseSep(e, videoSous(e, t.closest("mep-a") || t.ownerSVGElement || t)));      // les séparateurs : voir separateurs.js ; le vide d'un onglet : zones.js
 };
 function videoSous(e, t) {            // pendant l'édition, les vidéos et les cadres du site laissent passer la souris (leurs boutons de lecture la prendraient), et le gabarit y rend sourdes certaines images : le clic arrive à la zone, on le rend à ce qui est sous le pointeur
   if (e.clientX == null || t === doc.body || t === doc.documentElement || estFeuille(t)) return t;
@@ -982,7 +988,7 @@ let clicNet = false;                  // le dernier appui était un simple clic 
 function lache() {
   if (!depart) return;
   const d = depart; depart = null; guides = []; bulle = null;
-  clicNet = !d.bouge && !d.cadre && !!d.deja && !d.sous;
+  clicNet = !d.bouge && !d.cadre && ((!!d.deja && !d.sous) || !!d.dedans);
   if (d.cadre) { if (d.bouge) finCadre(d); cadreSel = null; signature = ""; return; }
   if (d.cadrage) { valide(); peint(); return; }
   if (d.rang) d.rang.style.zIndex = "";
@@ -994,6 +1000,7 @@ function lache() {
   if (d.bouge && d.sv) { rendu(); valide(); peint(); }      // la place survolée : l'accroche et la section de l'objet restent celles de la version normale
   else if (d.bouge) { const pris = (d.items || []).map(i => i.s); reancre(); ancreFixes(pris); rendu(); if (accroches(pris)) rendu(); lacheBoites(d); valide(); peint(); } else if (d.deja && !d.poignee && (d.t !== d.cible || sels.length > 1)) Groupes.descend(d.t);      // un groupe : on y entre ; plusieurs objets : celui-là seul
   else if (clicNet && d.un) plantePoint({ clientX: d.x, clientY: d.y });      // sur une ligne déjà choisie : un point de plus (lignes.js)
+  if (!d.bouge && !d.cadre && !d.poignee) Zones.clic(d.e);      // un clic dans un onglet, un volet, un bloc : ce qu'on ajoute ensuite y arrive (zones.js)
 }
 function finCadre(d) {                // le cadre de sélection prend tous les objets qu'il touche
   const c = cadreSel; if (!c) return;
@@ -1048,6 +1055,7 @@ function brancheCadre() {
     + "html.mep-edit #mep-page:empty::before{content:'Page vide : y ajouter une section ou un objet (volet « Ajouter »)';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + "html.mep-edit mep-s:empty::before{content:'Section vide : y ajouter des objets (volet « Ajouter »), régler son fond à droite';position:absolute;left:0;right:0;top:50%;translate:0 -50%;text-align:center;font:400 15px/1.4 system-ui,sans-serif;color:#9781ff;pointer-events:none}"
     + CSS_EDITION_BOITES                // les boîtes se voient même vides (boites.js)
+    + Zones.CSS                         // les panneaux des modules où l'on peut poser des objets (zones.js)
     + CSS_EDITION_SEP                   // les séparateurs se cliquent là où ils sont peints (separateurs.js)
     + CSS_EDITION_LIGNE                 // les lignes, le long de leur tracé (lignes.js)
     + CSS_EDITION_FEN                   // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
@@ -1081,6 +1089,7 @@ function brancheCadre() {
     if (outilPresse(e)) return;        // un autre outil que « Libre » est en main (outils.js)
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
+    if (Parties.presse(e)) { clicNet = true; return; }      // une autre partie du module qu'on dessine (mod-parties.js)
     let t = cible(e);
     const ici = { x: e.clientX, y: e.clientY, sx: win.scrollX, sy: win.scrollY, t, bouge: false, un: e.detail < 2 };
     if (t === doc.documentElement || t === doc.body) { if (!e.shiftKey) choisit(null); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }
@@ -1093,8 +1102,9 @@ function brancheCadre() {
       if (v && e.clientX >= v.left && e.clientX <= v.left + v.width && e.clientY >= v.top && e.clientY <= v.top + v.height) { courant = F; sous = true; }
     }
     if (ici.un) dejaChoisi = !!courant && sels.length === 1;
+    const dedans = sels.length === 1 && t.tagName === "MEP-A" && dansBoite(sel, selecteur(t)); ici.e = e.target;
     if (!courant) {
-      choisit(t);
+      choisit(t); ici.dedans = dedans;      // on était dans ce module : un clic sur un de ses onglets l'ouvre du premier coup
       if (!estFeuille(t) || verrou(sel)) { depart = Object.assign(ici, { cadre: true }); return; }   // une zone : un clic la choisit ; glisser trace un cadre de sélection
     }
     depart = Object.assign(ici, { cible: courant || t, deja: !!courant, sous });
@@ -1111,7 +1121,7 @@ function brancheCadre() {
     if (mode === "edit") {
       const net = clicNet; clicNet = false;
       if (enTexte && enTexte.contains(e.target)) return;
-      if (net && e.target.closest && e.target.closest("[data-mepw-nav]")) return;      // les commandes d'un objet déjà choisi répondent : onglet, flèche de diaporama, titre d'accordéon
+      if (net && e.target.closest && e.target.closest("[data-mepw-nav]")) { setTimeout(Zones.marque, 0); return; }      // les commandes d'un objet déjà choisi répondent : onglet, flèche de diaporama, titre d'accordéon
       e.preventDefault(); e.stopPropagation(); return;
     }
     const a = e.target.closest ? e.target.closest("a[href]") : null;   // en promenade, un lien vers l'extérieur s'ouvre à part
@@ -1127,7 +1137,7 @@ function brancheCadre() {
     e.preventDefault();
     const t = cible(e), f = frame.getBoundingClientRect();
     if (t !== doc.body && t !== doc.documentElement && (Pareils.la() || !sels.map(trouve).some(c => c && c.contains(t)))) choisit(t);
-    menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
+    Parties.droit(e.target); menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true); suitCases(doc);
@@ -1169,7 +1179,7 @@ function sousLePointeur(x, y) {       // tous les objets empilés sous un point 
   zone.querySelectorAll("*").forEach(e => { if (!e.closest("mep-a")) r.push(e); });
   if (zone !== doc.body) r.push(zone);
   return r.filter(e => {
-    if (bruit(e) || e.ownerSVGElement) return false;
+    if (bruit(e) || e.ownerSVGElement || e.__mepZ || Zones.cache(e)) return false;
     for (let p = e.parentElement; p && p !== doc.body; p = p.parentElement) if (p.tagName !== "MEP-A" && texteDirect(p)) return false;
     if (e.tagName === "MEP-A" && e.getAttribute("data-type") === "ligne") return toucheLigne(selecteur(e), { clientX: x, clientY: y });
     const q = e.getBoundingClientRect();
@@ -1199,7 +1209,7 @@ window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) 
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
-  if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } return; }
+  if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } else if (e.key === "Tab" && TableauPlus.suivante(enTexte, e.shiftKey)) e.preventDefault(); return; }
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
   if (cmd && k === "f" && !e.altKey && !e.shiftKey && !(e.metaKey && e.ctrlKey) && !dlg.hasAttribute("open") && mode === "edit" && doc) return fait(Trouve.prend);      // trouver un réglage (plus-trouve.js)
   if (cmd && k === "z") { if (!enSaisie(e.target)) fait(() => defaire(e.shiftKey)); return; }      // la main sur un curseur, une liste ou une case du volet aussi
@@ -1226,7 +1236,7 @@ function touche(e) {
     if (el && enBoite(el)) { choisit(el.parentElement, false, true); return; }      // dans une boîte : sa boîte
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
   }
-  if (cmd && k === "v") return fait(() => e.altKey ? (e.shiftKey ? Styles.ouvre() : collerStyle()) : coller());
+  if (cmd && k === "v") return fait(() => e.altKey ? (e.shiftKey ? StylePart.ouvre() : collerStyle()) : coller());
   if (cmd && k === "a" && !e.altKey) return fait(() => { if (!(outil === "decouper" && tousLesPoints())) toutChoisir(); });      // dans la découpe : tous les points de la forme (decouper.js)
   if (!sel) return;
   if (cmd && k === "c") return fait(() => e.altKey ? copierStyle() : copier());
@@ -1280,7 +1290,7 @@ function enAjout(e) {                 // l'équivalent « ajouté » d'un objet 
 }
 function fiche(s) {                   // un objet choisi, prêt à être reposé ailleurs : { a, it }
   const a = ajoutDe(s), e = trouve(s);
-  if (a) return Object.assign({ a: copie(a), it: copie(P.el[s]) }, placeVue(e), a.type === "boite" ? { contenu: ficheContenu(s) } : {});      // une boîte se copie avec ce qu'elle contient
+  if (a) return Object.assign({ a: copie(a), it: copie(P.el[s]) }, placeVue(e), a.type === "boite" || enfantsBoite(s).length ? { contenu: ficheContenu(s) } : {});      // une boîte, un module se copient avec ce qu'ils contiennent
   if (secDe(s)) return ficheSection(s);
   if (e && estSepSite(e)) return ficheSepSite(e);      // un séparateur du site : son pareil en séparateur ajouté (separateurs.js)
   const x = e && enAjout(e); if (!x) return null;
@@ -1296,7 +1306,7 @@ function disposition(fs, q) {         // la place des uns par rapport aux autres
 }
 const pose = (...x) => Groupes.ensemble(() => poseFiches(...x));      // des objets groupés copiés ensemble font un nouveau groupe
 function poseFiches(fiches, dx, dy, ici, B) {      // repose des objets copiés ; ici : dans la section sous les yeux plutôt qu'à leur place d'origine ; B : dans cette boîte
-  const neufs = [], libres = [], logis = [], noms = {}, hote = ici ? section() : null, prises = new Set(fiches.filter(f => f.sec).map(f => cleSection(f.sec)));
+  const neufs = [], libres = [], logis = [], suites = [], noms = {}, hote = ici ? section() : null, prises = new Set(fiches.filter(f => f.sec).map(f => cleSection(f.sec)));
   const F = fenBoite(), cleF = F ? selecteur(F) : null, choisie = sectionChoisie();
   const bloc = fiches.filter(f => f.a && f.a.type !== "separateur" && !APPAREILS.some(q => FIXES[((f.it || {})[q] || {}).fixe]) && !prises.has(cleHote(f.a))), dispo = { d: disposition(bloc, "d"), m: disposition(bloc, "m") };      // plusieurs objets : ils gardent leur disposition
   fiches.forEach(f => {
@@ -1320,11 +1330,12 @@ function poseFiches(fiches, dx, dy, ici, B) {      // repose des objets copiés 
     if (sep) { if (!hote && !ailleurs && !vers) autreBordSep(a, it); }      // dupliqué dans sa section : il arrive sur l'autre bord
     else chaqueGeo(it, g => { g.x = (g.x || 0) + dx; g.y = (g.y || 0) + dy; });
     P.aj.push(a); P.el[s] = it; neufs.push(s); libres.push(s); noms[cleAjout(f.a)] = s;
-    if (f.contenu) { const l = poseContenu(f.contenu, noms); if (ici) l.forEach(x => { delete P.el[x].t; }); }
+    if (f.contenu) { const l = poseContenu(f.contenu, noms); if (ici) l.forEach(x => { delete P.el[x].t; }); Zones.suitNoms([s], noms); }
+    if (!nid && Zones.est(a.dans)) suites.push([s, cleAjout(f.a)]);      // dupliqué dans un onglet, un volet : sous l'original
     suitPartage(s);
   });
   ancreNoms(Object.values(noms), noms);
-  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (logis.length > 1 && logis.length === bloc.length) logeBloc(logis, dispo); else logis.forEach(s => logeNeuf(s)); if (accroches(libres)) rendu(); neufs.forEach(s => { if ((ajoutDe(s) || {}).type === "separateur") regleNiveauSep(s); }); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }      // un séparateur recopié choisit son niveau là où il arrive
+  if (neufs.length) { sels = neufs; sel = neufs[neufs.length - 1]; rendu(); if (logis.length > 1 && logis.length === bloc.length) logeBloc(logis, dispo); else logis.forEach(s => logeNeuf(s)); Zones.apres(suites); if (accroches(libres)) rendu(); neufs.forEach(s => { if ((ajoutDe(s) || {}).type === "separateur") regleNiveauSep(s); }); valide(); peint(); const n = trouve(sel); if (n && estSection(sel)) montre(n); }      // un séparateur recopié choisit son niveau là où il arrive
   return neufs.length;
 }
 const duSite = s => { const e = trouve(s); return !!e && e !== doc.body && !estAjout(s) && !estSection(s) && !estSepSite(e) && (estEntree(e) || !enAjout(e)); };      // une zone, une section, une entrée d'une liste du site : sa copie reste un morceau du site (copies.js). Un texte, une image ou un bouton du site se copie en objet libre
@@ -1339,7 +1350,7 @@ function couper() { if (Pareils.refuse("Couper")) return; copier(); if (presse.f
 function coller() {
   if (!presse || !presse.fiches || !presse.fiches.length) { dit("Rien à coller pour l'instant"); return; }
   const fs = presse.fiches.filter(f => !f.site), sites = presse.fiches.filter(f => f.site);
-  const B = sels.length === 1 && estBoite(sel) && !fs.some(f => f.sec || cleAjout(f.a) === sel) ? sel : null;      // une boîte est choisie : ce qu'on colle va dedans
+  const B = sels.length !== 1 || fs.some(f => f.sec || cleAjout(f.a) === sel) ? null : estBoite(sel) ? sel : Zones.pourColler(fs);      // une boîte est choisie : ce qu'on colle va dedans ; pareil pour l'onglet ou le volet qu'on a sous les yeux
   Groupes.ensemble(() => poseEnsemble(sites.length ? colleSite(sites) : [], fs, presse.cle !== cle(), B), presse.groupes);
 }
 function dupliquer() {
@@ -1356,12 +1367,12 @@ function poseEnsemble(copies, fs, ici, B) {      // ce qui vient du site (déjà
   dit(`${k > 1 ? k + " copies posées" : "Copie posée"} ${ici ? "sur cette page" : "juste après l'original"}${c && c.partout ? ", sur toutes les pages" : ""}. ⌘Z ${k > 1 ? "les" : "la"} retire.`);
   return n + k;
 }
-function copierStyle() { if (!sel || !trouve(sel)) return; presse = Object.assign(presse || {}, { style: Styles.copieDe(sel) }); dit("Style copié. ⌥⌘V le colle en entier, ⇧⌥⌘V seulement une partie."); }
+function copierStyle() { if (!sel || !trouve(sel)) return; presse = Object.assign(presse || {}, { style: StylePart.copieDe(sel) }); dit("Style copié. ⌥⌘V le colle en entier, ⇧⌥⌘V seulement une partie."); }
 function collerStyle() {
   if (!presse || !presse.style || !sel) { dit("Aucun style copié"); return; }
   sels.forEach(s => {
     const it = itemDe(s, true), c = copie(presse.style.c), g = presse.style.g;
-    Styles.PAS_COPIES.forEach(k => delete c[k]);      // ce qui est à l'objet, pas à son style (plus-style.js)
+    StylePart.PAS_COPIES.forEach(k => delete c[k]);      // ce qui est à l'objet, pas à son style (plus-style.js)
     Dessins.style(c, it.c, s);        // un dessin du site : ses couleurs et ses traits passent à un autre dessin, pas ses pièces (dessins.js)
     const sens = it.c.sensx; Object.assign(it.c, c);
     if (it.c.sensx !== sens) Ecriture.ecrit(s, "c.sensx", it.c, it.c.sensx, sens);      // un texte qui passe de côté : son cadre tourne avec lui (plus-texte.js)
@@ -1387,7 +1398,7 @@ function gardeTout() {                // elle ne se supprime pas et ne se masque
 function supprimer(su) {              // un ajout, une copie disparaissent ; un objet du site est masqué (il revient par l'œil des calques), une entrée d'une de ses listes retirée (listes.js)
   let masques = 0, sections = 0, partis = 0, fens = 0, copies = 0, otees = 0, communs = 0; if (Pareils.refuse("Supprimer") || gardeTout()) return;
   if (su !== "toutes" && Entetes.retire()) return;      // l'en-tête, le pied de page du site : de cette page seulement, ou de toutes ? (« toutes » : c'est répondu)
-  const tenus = new Map(sels.map(s => [s, trouve(s)])), groupes = [].concat(...sels.map(Groupes.notes));      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
+  const tenus = new Map(sels.map(s => [s, trouve(s)])), groupes = [].concat(...sels.map(Groupes.notes)), zs = P.aj.map(cleAjout).filter(Zones.est), boites = sels.every(estBoite);      // un élément du site qui s'en va change le repère de ses voisins : on suit les éléments
   sels.slice().forEach(s0 => {
     const e0 = tenus.get(s0), s = estAjout(s0) || estSection(s0) || !e0 || !e0.isConnected ? s0 : selecteur(e0), a = ajoutDe(s), x = secDe(s);
     if (e0 && !e0.isConnected && !a && !x) return;      // parti avec la copie qui le contenait
@@ -1400,11 +1411,11 @@ function supprimer(su) {              // un ajout, une copie disparaissent ; un 
     else if (copieDe(s)) { const non = refusRetrait(s); if (non) dit(non, 9000); else { retireCopie(s); copies++; } }
     else if (s !== "body" && e0) { const v = aRetirer(e0); if (!v) { geoDe(s, true).hide = true; masques++; if (P.el[s].partout) communs++; } else { const r = retireEntree(v); if (r === "copie") copies++; else if (r) otees++; } }
   });
-  const contenu = nettoieBoites();     // une boîte part avec ce qu'elle contient
+  const contenu = nettoieBoites(zs);   // une boîte part avec ce qu'elle contient
   Groupes.menage(groupes);             // d'un groupe, il ne reste peut-être qu'un objet
   sel = null; sels = []; rendu(); valide(); peint();
   const dou = communs ? ", de toutes les pages" : "";      // ce qu'on voyait partout n'est plus nulle part : le dire
-  if (contenu && !sections) dit(`Boîte supprimée avec ${contenu > 1 ? "ses " + contenu + " objets" : "son objet"}${dou}. ⌘Z la fait revenir.`);
+  if (contenu && !sections) dit(`${boites ? "Boîte supprimée" : "Supprimé"} avec ${contenu > 1 ? "ses " + contenu + " objets" : "son objet"}${dou}. ⌘Z ${boites ? "la" : "le"} fait revenir.`);
   if (sections) dit(`${fens ? "Fenêtre" : "Section"} supprimée${partis ? ` avec ${partis > 1 ? "ses " + partis + " objets" : "son objet"}` : ""}${dou}. ⌘Z la fait revenir.`);
   else if (masques) dit("Masqué sur " + NOMS_APPAREIL[appareil] + (communs ? ", sur toutes les pages" : "") + " : l'œil, dans les calques, le fait revenir.");
   else if (otees) dit(`${otees > 1 ? "Retirés" : "Retiré"} de la page, sur tous les écrans. L'œil des calques ou ⌘Z ${otees > 1 ? "les" : "le"} remet.`, 7000);
@@ -1416,7 +1427,7 @@ function toutChoisir() {              // tous les objets de la section sous les 
   const B = sel && boiteDe(sel);       // dans une boîte : tout ce qu'elle contient
   if (B) { sels = Groupes.complete(enfantsBoite(B).map(cleAjout).filter(s => trouve(s) && !verrou(s))); sel = sels[sels.length - 1] || null; peint(); return; }
   const z = section(), pris = [];
-  P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && !boiteDe(s) && a.type !== "separateur" && !verrou(s) && z.contains(trouve(geoVu(s).ancre || a.dans))) pris.push(s); });
+  P.aj.forEach(a => { const s = cleAjout(a), n = trouve(s); if (n && !boiteDe(s) && !Zones.est(s) && a.type !== "separateur" && !verrou(s) && z.contains(trouve(geoVu(s).ancre || a.dans))) pris.push(s); });
   z.querySelectorAll("*").forEach(e => { if (estObjet(e) && e.tagName !== "MEP-A") { const s = selecteur(e); if (!verrou(s)) pris.push(s); } });
   sels = Groupes.complete(sansContenu(pris)); sel = sels[sels.length - 1] || null; peint();
 }
@@ -1431,7 +1442,7 @@ const boiteQuiEnferme = e => { let r = null; for (let p = e.parentElement; p && 
 function dessus(e, sauf) {            // le plus haut niveau, dans la page, de ce qui touche cet objet hors de « sauf » ; null : rien ne le touche
   const r = rectPage(e); let haut = null;
   doc.querySelectorAll("mep-a,mep-s").forEach(x => {
-    if (x === e || sauf.contains(x) || x.contains(e) || x.closest("mep-f")) return;
+    if (x === e || x.__mepZ || sauf.contains(x) || x.contains(e) || x.closest("mep-f")) return;
     const q = rectPage(x), b = boiteQuiEnferme(x) || x; if (q.r <= r.l || q.l >= r.r || q.b <= r.t || q.t >= r.b || /fixed|sticky/.test(win.getComputedStyle(b).position)) return;
     haut = Math.max(haut == null ? -Infinity : haut, niveauDe(b));
   });
@@ -1440,7 +1451,7 @@ function dessus(e, sauf) {            // le plus haut niveau, dans la page, de c
 const plusHaut = (a, b) => niveauDe(a) - niveauDe(b) || (a.compareDocumentPosition(b) & 4 ? -1 : 1);      // positif : a est dessiné devant b (à niveau égal, le dernier de la page)
 function voisinsDePile(e) {            // les ajouts qui s'empilent avec lui, du fond vers le devant, sans lui
   const seul = !boiteQuiEnferme(e), fixe = x => { const s = selecteur(x), it = P.el[s]; return !!(it && FIXES[geoVu(s).fixe]); };
-  return [...doc.querySelectorAll("mep-a")].filter(x => x !== e && !fixe(x) && x.closest("mep-f") === e.closest("mep-f") && (x.parentElement === e.parentElement || (seul && !boiteQuiEnferme(x)))).sort(plusHaut);
+  return [...doc.querySelectorAll("mep-a")].filter(x => x !== e && !x.__mepZ && !fixe(x) && x.closest("mep-f") === e.closest("mep-f") && (x.parentElement === e.parentElement || (seul && !boiteQuiEnferme(x)))).sort(plusHaut);
 }
 function posePile(e, b, avant) {       // juste devant (avant) ou juste derrière b ; ceux du dessus ne montent d'un niveau que s'il n'y a pas de place entre eux
   const l = voisinsDePile(e), apres = (x, y) => !!(x.compareDocumentPosition(y) & 4), k = l.indexOf(b) + (avant ? 1 : 0), n = new Map(l.map(x => [x, niveauDe(x)]));
@@ -1534,6 +1545,7 @@ function ordre(sens) {                // monter ou descendre l'objet parmi ses v
 
 /* ---------- menu du clic droit ---------- */
 function ouvreMenu(x, y, lignes) {    // lignes : { l, k, f, off } · "-" (trait) · { t } (titre)
+  lignes = lignes.filter((m, i, l) => m !== "-" || (i > 0 && i < l.length - 1 && l[i - 1] !== "-"));      // jamais deux traits de suite, ni un trait au bord
   menu.innerHTML = lignes.map((m, i) => m === "-" ? "<hr>" : m.t ? `<h4>${esc(m.t)}</h4>` : `<button data-i="${i}"${m.off ? " disabled" : ""}><span>${esc(m.l)}</span><kbd>${m.k || ""}</kbd></button>`).join("");
   menu.hidden = false;
   menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + "px"; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + "px";
@@ -1547,7 +1559,7 @@ function menuObjet(x, y, dessous) {
   if (e) {
     L.push({ l: "Copier", k: "⌘C", f: copier }, { l: "Couper", k: "⌘X", f: couper }, { l: "Coller", k: "⌘V", f: coller, off: !(presse && presse.fiches && presse.fiches.length) }, { l: "Dupliquer", k: "⌘D", f: dupliquer },
       { l: a || n > 1 ? "Supprimer" : fenDe(sel) ? "Supprimer la fenêtre" : secDe(sel) ? "Supprimer la section" : motRetrait(e) || "Masquer sur " + ou, k: "⌫", f: supprimer }, "-",
-      { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, { l: "Coller une partie du style…", k: "⇧⌥⌘V", f: () => Styles.ouvre(x, y), off: !(presse && presse.style) }, "-",
+      { l: "Copier le style", k: "⌥⌘C", f: copierStyle }, { l: "Coller le style", k: "⌥⌘V", f: collerStyle, off: !(presse && presse.style) }, { l: "Coller une partie du style…", k: "⇧⌥⌘V", f: () => StylePart.ouvre(x, y), off: !(presse && presse.style) }, "-",
       { l: "Mettre au premier plan", k: "⇧⌘↑", f: () => plan("avant") }, { l: "Avancer d'un cran", k: "⌘↑", f: () => plan("devant") }, { l: "Reculer d'un cran", k: "⌘↓", f: () => plan("derriere") }, { l: "Mettre à l'arrière-plan", k: "⇧⌘↓", f: () => plan("arriere") }, "-");
     if (n > 1 && !Groupes.exact()) L.push({ l: "Grouper", k: "⌘G", f: grouper });
     if (groupe) L.push({ l: "Dégrouper", k: "⇧⌘G", f: degrouper });
@@ -1559,6 +1571,7 @@ function menuObjet(x, y, dessous) {
       if (estTexte(e, a) || (a && a.type === "bouton")) L.push({ l: "Modifier le texte", k: "double-clic", f: () => texte(e) });
       if (recadrable(sel)) L.push({ l: "Recadrer", k: "double-clic", f: () => recadre(sel) });
       L.push(...Dessins.menu());        // un dessin du site (dessins.js)
+      L.push(...Parties.menu());        // la partie du module sous la souris (mod-parties.js)
       L.push(...atelierOuvre.menu());
       if (fenDe(sel)) L.push({ l: "Voir son ouverture", f: voirFen }, { l: "Revenir à la page", k: "Échap", f: fermeFen });
       else if (secDe(sel)) L.push({ l: "Monter la section", f: () => ordre(-1) }, { l: "Descendre la section", f: () => ordre(1) }, { l: "Ajouter une section après", f: () => ajouteSection() });
@@ -1652,9 +1665,9 @@ function poseSection(f, ici) {        // dupliquée : juste après l'originale ;
 }
 function suitPartage(s) {             // un objet posé dans une section commune à toutes les pages l'est aussi ; dans une section propre à la page, il l'est comme elle
   const a = ajoutDe(s), it = P.el[s], x = a ? secDe(a.dans) || ajoutDe(a.dans) : null;      // sa section, ou sa boîte
-  if (epingleAuSite(s)) { if (a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y))); return; }      // épinglé à l'écran sur toutes les pages : il ne dépend d'aucune section (animations.js)
+  if (epingleAuSite(s)) { enfantsBoite(s).forEach(y => suitPartage(cleAjout(y))); return; }      // épinglé à l'écran sur toutes les pages : il ne dépend d'aucune section (animations.js)
   if (x && it) { if (x.partout) { a.partout = true; it.partout = true; } else { delete a.partout; delete it.partout; } }
-  if (a && a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
+  if (a) enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
 }
 function partageSection(s, oui) {     // une section commune à toutes les pages (en-tête, pied de page) : elle se range tout en haut ou tout en bas de chaque page
   const x = secDe(s), n = trouve(s); if (!x || !n) return;
@@ -1719,7 +1732,7 @@ function empileSection(s) {           // sur téléphone : range les objets d'un
   const hd = (it.d || {}).h || 520, large = S.clientWidth, vus = enfantsSection(s).filter(a => !a.libre).map(a => ({ a, k: cleAjout(a) })).filter(x => trouve(x.k) && P.el[x.k] && !(P.el[x.k].m || {}).hide && !FIXES[(P.el[x.k].m || {}).fixe] && x.a.type !== "separateur");
   vus.forEach(x => { const g = P.el[x.k].d || {}; x.px = ({ c: LARGE / 2, d: LARGE }[g.acc] || 0) + (g.x || 0); x.py = ({ m: hd / 2, b: hd }[g.accy] || 0) + (g.y || 0); });      // sa place sur ordinateur, depuis le coin de la section
   const B = boitesOrdi(S, vus), mesure = e => { const r = rectPage(e), o = rectPage(S), x = o.l + S.clientLeft, y = o.t + S.clientTop; return { l: r.l - x, r: r.r - x, t: r.t - y, b: r.b - y }; };
-  const deborde = b => { const e = trouve(b); return enfantsBoite(b).some(y => { const n = trouve(cleAjout(y)), q = n && n.offsetWidth ? placeEnBoite(n) : null; return q && (q.l < -1 || q.r > e.clientWidth + 1 || q.b > e.clientHeight + 1); }); };
+  const deborde = b => { const e = trouve(b); if (!estBoite(b)) return Zones.zonesDe(b).some(Z => Zones.enVue(Z, () => deborde(Z))); return enfantsBoite(b).some(y => { const n = trouve(cleAjout(y)), q = n && n.offsetWidth ? placeEnBoite(n) : null; return q && (q.l < -1 || q.r > e.clientWidth + 1 || q.b > e.clientHeight + 1); }); };
   const pile_ = Groupes.empile(vus.map((x, i) => ({ s: x.k, b: B[i] })), { W: large - 40, large, y: 28, trou: 18, mesure, boite: b => { if (deborde(b)) pileBoite(b); } });      // une boîte où tout ne tient plus : ses objets s'empilent aussi (boites.js)
   if (!pile_) { dit("Rien à empiler dans cette section (les bandes et les lignes restent où elles sont)"); return; }
   it.m = it.m || {}; it.m.h = pile_.bas + 28; delete it.m.hv;
@@ -1740,7 +1753,7 @@ function ajoute(type, data, w, h, plus) {
   plus = plus || {};
   const par = enSurvol ? (svPin || (estRevele(sel) ? P.el[sel].svpar : sel)) : null;      // en mode Survol, ce qu'on ajoute n'apparaîtra qu'au survol de l'objet épinglé (survol.js)
   const ici = plus.ici;                 // l'outil « Texte » : { t, x, y }, là où on a cliqué dans la page (son élément, sa place à l'écran)
-  const nid = ici ? ici.t.closest && ici.t.closest('mep-a[data-type="boite"]') : null, B = ici ? (nid && !/^(boite|separateur)$/.test(type) ? selecteur(nid) : null) : boitePour(type);      // dans la boîte choisie, ou celle où l'on a cliqué (boites.js)
+  const nid = ici ? ici.t.closest && ici.t.closest('mep-a[data-type="boite"]') : null, B = ici ? Zones.pourClic(ici.t, type) || (nid && !nid.__mepZ && !/^(boite|separateur)$/.test(type) ? selecteur(nid) : null) : boitePour(type, plus.commun);      // dans la boîte choisie, ou celle où l'on a cliqué (boites.js)
   const seul = plus.commun && !B && !ici && !fenBoite();      // épinglé à l'écran sur toutes les pages : il ne vit dans aucune section
   let hote = B ? hoteDe(B) || doc.body : ici ? sectionDe(ici.t) : seul ? doc.body : section(h);
   if (!B && !seul && doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
@@ -1894,7 +1907,7 @@ function passeMode(v) {              // « edit » : on compose ; « nav » : on
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
   if (v === "edit" && win && win.mepResa) win.mepResa.sort();
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
-  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); doc.querySelectorAll("mep-a .mepw").forEach(r => { if (r.__mwMode) r.__mwMode(); }); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
   if (v === "edit") setTimeout(() => Fil.muet(accrocheAnciens), 300);
 }

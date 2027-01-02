@@ -197,12 +197,12 @@ NOUVEAUX.onglets();
 const idOnglets = ajout().id;
 clique(hote(idOnglets).querySelectorAll(".mepw-ong-t button")[1]);
 verifie(sel === selecteur(hote(idOnglets)) && hote(idOnglets).querySelectorAll(".mepw-ong-c")[1].classList.contains("on") && style(hote(idOnglets).querySelectorAll(".mepw-ong-c")[0]).display === "none", "un clic sur le deuxième onglet d'un objet choisi montre son texte");
-NOUVEAUX.accordeon();
+choisit(null); NOUVEAUX.accordeon();      // rien de choisi : sur la page, et pas dans l'onglet où l'on vient de cliquer (500)
 const idAccordeon = ajout().id, volets = () => [...hote(idAccordeon).querySelectorAll("details")];
 clique(volets()[1].querySelector("summary"));
 await attends(() => volets()[1].open && !volets()[0].open && String((trouve(sel).__mwEtat || {}).o) === "1", "le deuxième volet de l'accordéon s'ouvre, le premier se referme");
 verifie(volets()[1].querySelector(".mepw-acc-c").getBoundingClientRect().height > 10, "un clic sur un titre de l'accordéon ouvre son volet et referme l'autre");
-NOUVEAUX.menu();
+choisit(null); NOUVEAUX.menu();
 const idMenu = ajout().id, parent = ajout().data.items.findIndex(x => x.sous && x.sous.length);
 verifie(hote(idMenu).parentElement.tagName === "MEP-C" && ajout().data.items.length >= 3 && parent >= 0, "le menu reprend les liens du site et leurs sous-menus (" + ajout().data.items.map(x => x.l + (x.sous ? " (" + x.sous.length + ")" : "")).join(", ") + ")");
 verifie(style(hote(idMenu), ".mepw-sous").display === "none" && hote(idMenu).offsetHeight < 70, "le menu tient sur une ligne, sous-menus repliés (" + hote(idMenu).offsetHeight + " px)");
@@ -2333,7 +2333,9 @@ if (Teintes.la()) {
     Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
     document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
     await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
-    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); const allure = () => (Agd.lis().resa || {}).al || {}, teinte = () => vu() ? vu().style.getPropertyValue("--rv-f").trim() : "";
+    await attends(() => allure().f && teinte() === allure().f, "l'aperçu dans l'allure choisie", 15000).catch(() => {});      // l'aperçu se redessine à l'image suivante de sa fenêtre : sur un Mac chargé, elle peut attendre
+    const al = allure(), fond = teinte(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
     clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
     const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
     ATELIER_FENETRE.ferme("resa"); await dort352(60);
@@ -2475,6 +2477,14 @@ if (Teintes.la()) {
     const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
     verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
     passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+    // l'encre qui sort d'une lettre (la barre d'un grand T, un f, dans une police manuscrite) : Safari la couperait dès que la lettre bouge
+    const pl200 = doc.createElement("link"); pl200.rel = "stylesheet"; pl200.href = new URL("polices/playball/police.css", location.href).href; doc.head.appendChild(pl200); await new Promise(f => { pl200.onload = pl200.onerror = f; setTimeout(f, 15000); }); await doc.fonts.load("80px Playball", "Touche fort");
+    const en200 = doc.createElement("div"); en200.style.cssText = "position:absolute;left:0;top:0;font:400 80px/1.2 Playball;letter-spacing:0;white-space:nowrap"; en200.textContent = "Touche fort"; doc.body.appendChild(en200); const wk200 = /Apple/.test(win.navigator.vendor);
+    const de200 = MepTextes.decoupe(en200, true), le200 = de200.lettres.filter(p => !p.blanc), ctx200 = doc.createElement("canvas").getContext("2d"); ctx200.font = "400 80px Playball";
+    const lt200 = le200.map(p => p.el.getBoundingClientRect()), ec200 = [0, 1, 2, 3].map(j => { const m = "Touche"; return Math.abs((lt200[j + 1].left - lt200[0].left) - (ctx200.measureText(m.slice(0, j + 2)).width - ctx200.measureText(m[j + 1]).width) * (lt200[0].width / le200[0].el.offsetWidth)); });
+    verifie(le200[0].enc > 0.05 && (!wk200 || win.getComputedStyle(le200[0].el).outlineStyle === "solid" && parseFloat(win.getComputedStyle(le200[0].el).outlineWidth) >= le200[0].enc * 80 - 2), "l'encre qui sort d'une lettre se voit pendant qu'elle bouge (T : " + (le200[0].enc * 80).toFixed(1) + " px)");
+    verifie(Math.max(...ec200) < 1.6, "chaque lettre est à la place qu'elle a dans le mot d'un seul tenant (" + ec200.map(x => x.toFixed(1)).join(", ") + ")"); MepTextes.recolle(de200);
+    const fe200 = mepEncre(doc, en200); verifie(!wk200 || fe200 && win.getComputedStyle(en200).outlineStyle === "solid", "l'encre qui sort d'un objet entier aussi"); if (fe200) fe200(); verifie(!en200.style.outline, "et il n'en reste rien"); en200.remove(); pl200.remove();
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
 }
@@ -2562,6 +2572,30 @@ if (Teintes.la()) {
     win.dispatchEvent(new win.Event("blur")); passeMode("edit"); await dort203(150);
   } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
+}
+// 204. Les concepts visuels (anime-concepts.js) : chaque scène du catalogue posée, prête pour le site, annulée ; l'aperçu d'une case la fait jouer et n'en laisse rien ; un texte animé à l'envers garde ses lignes
+{
+  choisit(null); const P204 = JSON.stringify(P), n204 = pile.length, e204 = erreursJs.length, dort204 = ms => new Promise(f => setTimeout(f, ms)), calme204 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const l204 = Object.keys(MODELES).filter(k => /^con-/.test(k)), reste204 = () => doc.querySelectorAll("mep-lum,mep-cur,mep-tx").length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); const rates = []; verifie(l204.length >= 32 && l204.every(k => VIGNETTES[k]), "les concepts visuels sont au catalogue, chacun avec son image (" + l204.length + ")");
+    for (const k of l204) {
+      try {
+        const J = JSON.stringify(P), N = P.sec.length, H = pile.length; NOUVEAUX["mod:" + k](); await dort204(0); const S = P.sec[P.sec.length - 1], e = P.sec.length === N + 1 && trouve(cleSection(S)), out = e && JSON.stringify(compile(P.el, P.aj, P.ord, P.sec, P.cop));
+        if (!e || e.getBoundingClientRect().height < 200 || e.querySelectorAll("mep-a").length < 2) rates.push(k + " : pas posée"); else if (/undefined|NaN|\[object/.test(out)) rates.push(k + " : un réglage vide");
+        while (pile.length > H) recule(pile, avenir); if (JSON.stringify(P) !== J) rates.push(k + " : pas annulée");
+      } catch (e) { rates.push(k + " : " + e.message); }
+    }
+    verifie(!rates.length, "chaque concept visuel se pose et s'annule (" + (rates.slice(0, 5).join(", ") || l204.length) + ")");
+    apercuDebut("mod:con-poursuite"); verifie(!!apercuEnCours, "l'aperçu d'un concept s'ouvre"); const lum204 = () => doc.querySelector("mep-lum");
+    if (calme204) { await dort204(600); verifie(!!lum204() && !apercuEnCours.clot, "l'aperçu reste calme pour qui demande moins de mouvement"); }
+    else { await attends(() => apercuEnCours.clot && lum204() && parseFloat(lum204().style.getPropertyValue("--p")) > 0.3, "la scène qui joue pendant l'aperçu", 20000); verifie(true, "pendant l'aperçu, la scène joue : sa lampe se promène"); }
+    apercuFin(); verifie(JSON.stringify(P) === P204, "l'aperçu fini, la page est comme avant"); await attends(() => !reste204(), "la scène de l'aperçu qui s'efface", 20000);
+    NOUVEAUX["mod:con-envers"](); await dort204(200); const t204 = [...trouve(cleSection(P.sec[P.sec.length - 1])).querySelectorAll("mep-a")].filter(x => x.textContent.trim().length > 3), lignes204 = [];
+    for (const e of t204) { const h = e.innerHTML, droit = e.style.rotate, D0 = (e.style.setProperty("rotate", "none", "important"), MepTextes.decoupe(e, true)), a = D0 && D0.lignes.length; if (D0) MepTextes.recolle(D0); e.style.rotate = "180deg"; const D1 = MepTextes.decoupe(e, true), b = D1 && D1.lignes.length; if (D1) MepTextes.recolle(D1); if (droit) e.style.rotate = droit; else e.style.removeProperty("rotate"); if (!e.getAttribute("style")) e.removeAttribute("style"); lignes204.push(a + "/" + b + (e.innerHTML === h ? "" : " pas rendu")); }
+    verifie(lignes204.length > 1 && lignes204.every(x => /^(\d+)\/\1$/.test(x)), "un texte à l'envers se découpe ligne par ligne comme à l'endroit (" + lignes204.join(", ") + ")"); bilan.concepts = l204.length;
+  } finally { apercuFin(); choisit(null); while (pile.length > n204) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort204(80); verifie(JSON.stringify(P) === P204 && !reste204() && erreursJs.length === e204, "concepts visuels : tout annulé, sans erreur (" + erreursJs.slice(e204).join(" ; ") + ")");
 }
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
@@ -2854,6 +2888,9 @@ if (Teintes.la()) {
     clic309("coinsFaits", "non"); await dort309(10); verifie(!geoDe(T309).cn && !/polygon|path/.test(coupe309(trouve(T309))), "« Simples » les retire");
     const f309 = Object.keys(Bords.FONDUS || {}).filter(v => v !== "non"), R309b = []; for (const v of f309) { const b = [...panneau.querySelectorAll('[data-g="fondus"] .al-choix button')].find(b => b.dataset.v === v); if (!b) { R309b.push(v + " absent"); continue; } b.click(); await dort309(5); if (!/gradient/.test(masque309(trouve(T309)))) R309b.push(v); }
     verifie(f309.length >= 11 && !R309b.length, f309.length + " bords fondus tout faits (ratés : " + R309b.join(" ") + ")");
+    { // une partie d'un module (mod-parties.js) les prend aussi, et vider son dernier réglage reste un pas comme un autre
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.onglets(); rendu(); valide(); const M = sel, K = Parties.cle(M, Parties.listeDe(ajoutDe(M)).find(p => p.k === "tous"), 0), B = [...doc.querySelectorAll(M + ">.mepw>.mepw-ong-t>button")]; rubVoulue = "bordure"; Parties.entre(K); await dort309(30); clic309("coinsFaits", "biseau"); await dort309(20);
+      verifie(sel === K && B.length > 1 && B.every(b => /polygon/.test(coupe309(b))), "tous les onglets d'un module prennent des coins travaillés (" + B.map(b => coupe309(b).slice(0, 12)).join(" ") + ")"); const n = pile.length; clic309("coinsFaits", "non"); await dort309(20); verifie(pile.length === n + 1 && B.every(b => !/polygon/.test(coupe309(b))), "et les perdent, en un pas"); }
   } finally { choisit(null); while (pile.length > n309) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile309, behavior: "instant" }); }
   verifie(JSON.stringify(P) === P309, "coins et bords : tout annulé, la page est comme avant");
 }
@@ -2881,7 +2918,7 @@ if (Teintes.la()) {
     met311('[data-k="c.inf.t"]', "Une bulle"); await attends(() => [...doc.querySelectorAll("[role=tooltip]")].some(n => n.textContent === "Une bulle"), "la bulle se montre pendant qu'on l'écrit", 4000); const B311 = doc.getElementById("mepp-bulle").getBoundingClientRect(), O311 = trouve(T311).getBoundingClientRect(); verifie(B311.bottom <= O311.top + 2 || B311.top >= O311.bottom - 2, "à côté de l'objet, pas dessus"); doc.__meppO.oteBulle();
     rubVoulue = "texte"; peint(); met311('[data-k="c.lmax"][type=number]', "3"); await dort311(40); met311('[data-k="c.sui.on"]', true); await dort311(60); const s311 = trouve(T311).querySelector(".mepp-suite"); verifie(!!s311 && s311.textContent === "Lire la suite" && win.getComputedStyle(s311).display !== "none" && !/mepp-suite/.test(JSON.stringify(P)), "« Lire la suite » sous le texte, hors de ce qui s'enregistre");
     ajoute("texte", { html: "UN<br>CIRQUE DE PAPIER" }, 320, 120, { c: {} }); const L311 = sel; rubVoulue = "texte"; peint(); met311('[data-k="c.lgr.m"]', "l"); await dort311(200); const l311 = large311(trouve(L311)); verifie(l311.length === 2 && l311.every(x => x > 0.94 && x < 1.02), "chaque ligne à la largeur du cadre (" + l311 + ")");
-    choisit(trouve(T311)); Object.assign(P.el[T311].c, { bg: "#ed11ff", bd: { e: 3, c: "#00ff00" }, gras: "700" }); rendu(); valide(); copierStyle(); choisit(trouve(L311)); Styles.ouvre(); const b311 = [...menu.querySelectorAll("button")].find(b => /Bordure/.test(b.textContent)); verifie(!!b311 && !menu.hidden, "les parties du style se proposent"); b311.click(); await dort311(40); fermeMenu(); const c311 = P.el[L311].c; verifie(c311.bd && c311.bd.e === 3 && !c311.bg && !c311.gras, "la bordure seule se colle");
+    choisit(trouve(T311)); Object.assign(P.el[T311].c, { bg: "#ed11ff", bd: { e: 3, c: "#00ff00" }, gras: "700" }); rendu(); valide(); copierStyle(); choisit(trouve(L311)); StylePart.ouvre(); const b311 = [...menu.querySelectorAll("button")].find(b => /Bordure/.test(b.textContent)); verifie(!!b311 && !menu.hidden, "les parties du style se proposent"); b311.click(); await dort311(40); fermeMenu(); const c311 = P.el[L311].c; verifie(c311.bd && c311.bd.e === 3 && !c311.bg && !c311.gras, "la bordure seule se colle");
   } finally { fermeMenu(); if (doc.__meppO) doc.__meppO.oteBulle(); choisit(null); while (pile.length > n311) recule(pile, avenir); presse = presse311; choisit(null); peint(); win.scrollTo({ top: defile311, behavior: "instant" }); }
   await dort311(300); verifie(JSON.stringify(P) === P311 && !doc.querySelector(".mepp-suite,[role=tooltip]"), "bulle, suite, largeur et style : tout annulé, la page est comme avant");
 }
@@ -3432,6 +3469,43 @@ if (Teintes.la()) {
   }
   verifie(!MailsPorte.comptes().length && erreursJs.length === err401, "la boîte se retire, sans erreur (" + erreursJs.slice(err401).slice(0, 3).join(" ; ") + ")");
 }
+// 402. Écrire à plusieurs depuis la boîte (mails-envois.js, mails-suivi.js), et les phrases toutes faites (mails-phrases.js) : programmer pour trois personnes, voir qui a répondu, relancer
+// les autres dans leur conversation ; taper « ;dates » dans un mail. Le faux script ne fait que noter.
+{
+  const err402 = erreursJs.length, vraiFetch402 = window.fetch, cles402 = ["mep-boites", "mep-boite", "mep-boites-attente", "mep-mails"].map(k => [k, localStorage.getItem(k)]), dort402 = ms => new Promise(f => setTimeout(f, ms)), URL402 = "https://script.google.com/macros/s/" + "DEUXX".repeat(9) + "/exec", N = { prog: [], n: 0, rep: [] };
+  const clair402 = raw => { const b = atob(raw.replace(/-/g, "+").replace(/_/g, "/")), x = /^Subject: (.*(?:\r\n[ \t].*)*)/m.exec(b); return { b, objet: x ? x[1] : "" }; }, garde402 = x => Object.assign({ id: "e" + ++N.n, etat: "attend", fil: x.fil || "g" + N.n, lot: x.lot, a: x.a, objet: x.objet, quand: x.quand, sauf: x.sauf || 0, cree: Date.now(), raison: "", parti: 0 }, clair402(x.raw));
+  const F402 = {
+    bonjour: () => ({ version: MailsScript.VERSION, email: "moi@compagnie.exemple", envoi: [{ email: "moi@compagnie.exemple", nom: "La Compagnie", signature: "", defaut: true }], h: "1", mails: 0 }), dossiers: () => ({ reception: 0, brouillons: 0, spam: 0, programmes: N.prog.filter(x => x.etat === "attend").length, libelles: [] }), liste: () => ({ fils: [], suite: "" }), neuf: () => ({ h: "1", fils: [], nb: 0, arrives: [] }), adresses: () => [], ouvreTous: () => [], brouillon: () => ({ brouillon: "b1", mail: "mb1", fil: "fb1" }), brouillonRetire: () => true,
+    programmes: () => N.prog.map(x => Object.assign({}, x, { b: "" })), programmeTous: l => l.map(x => { const e = garde402(x); N.prog.push(e); return { ok: true, envoi: Object.assign({}, e, { b: "" }) }; }), reponses: ids => ids.map(f => ({ fil: f, mid: "<" + f + "@exemple>", objet: "Un mot", l: N.rep.filter(r => r.fil === f) })),
+  };
+  F402.lot = l => l.map(([f, a]) => ({ ok: true, r: F402[f](...a) }));
+  window.fetch = async (u, o) => { if (!String(u.url || u).startsWith(URL402)) return vraiFetch402.call(window, u, o); await dort402(20); const d = JSON.parse(o.body); return new Response(JSON.stringify(F402[d.f] ? { ok: true, r: JSON.parse(JSON.stringify(F402[d.f](...d.args))) } : { ok: false, erreur: "inconnue" })); };
+  let c402 = null; Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+  try {
+    const R = () => Mails.racine(), q = s => R().querySelector(s), tous = s => [...R().querySelectorAll(s)], bouton = (s, t) => tous(s).find(b => b.textContent.includes(t)); c402 = await MailsPorte.relie({ url: URL402, cle: "essai" });
+    {                                                     // les gens d'une date : trois réservations, dont une sans adresse et une annulée, posées par-dessus la fenêtre « Réservations » (ou à sa place)
+      const pose402 = (n, vrai, k) => { const neuf = vrai === null, X = neuf ? (window[n] = {}) : vrai, av = Object.fromEntries(Object.keys(k).map(c => [c, X[c]])); Object.assign(X, k); return () => neuf ? void delete window[n] : void Object.assign(X, av); }, l402 = [{ d: "d1", p: "Zoé", n: "Curtat", m: "zoe@visite.exemple", s: "ok" }, { d: "d1", p: "Sans", n: "Adresse", m: "", s: "ok" }, { d: "d1", p: "Paul", n: "Roux", m: "paul@visite.exemple", s: "annule" }, { d: "d1", p: "Léa", n: "Noir", m: "lea@visite.exemple", s: "attente" }];
+      const r1 = pose402("Resa", typeof Resa !== "undefined" ? Resa : null, { deDate: d => l402.filter(r => r.d === d) }), r2 = pose402("ResaLiens", typeof ResaLiens !== "undefined" ? ResaLiens : null, { prete: async () => {}, dates: () => [{ i: "d1", t: "Une date d'essai" }], passee: () => false, nomDate: x => x.t, valeurs: r => ({ titre: "Une date d'essai" }) });
+      try {
+        await mailsOuvre({ ecrire: { a: [], modele: "mot", valeurs: {} } }); await attends(() => R() && q('.ml-gens [data-a="fichier"]'), "l'envoi à plusieurs, vide", 15000); q('.ml-gens [data-a="fichier"]').click(); await attends(() => bouton(".ml-menu button", "Les gens d'une date"), "le menu", 8000); bouton(".ml-menu button", "Les gens d'une date").click();
+        await attends(() => q(".ml-dates [data-d]"), "les dates", 8000); const t402 = q(".ml-dates [data-d]").textContent; q('.ml-dates [data-s="tous"]').click(); const u402 = q(".ml-dates [data-d]").textContent; q(".ml-dates [data-d]").click(); await attends(() => tous(".ml-g").length === 2, "les gens de la date", 8000);
+        verifie(/essai1$/.test(t402) && /essai2$/.test(u402) && /Zoé[\s\S]*Léa/.test(q(".ml-qui-liste").textContent), "les gens d'une date s'ajoutent, sans les annulées ni ceux qui n'ont pas d'adresse (" + t402 + ", " + u402 + ")");
+      } finally { r1(); r2(); }
+    }
+    await mailsOuvre({ ecrire: { a: [["ines@visite.exemple", "Inès"], ["theo@visite.exemple", "Théo"], ["nour@visite.exemple", "Nour"]].map(([email, prenom]) => ({ email, prenom })), modele: "mot", valeurs: {} } }); await attends(() => R() && tous(".ml-g").length === 3 && /3 personnes/.test(q('[data-a="envoie"]').textContent), "l'envoi à plusieurs s'ouvre", 15000);
+    q('.ml-en [data-a="heures"]').click(); await attends(() => tous(".ml-menu button").length >= 3, "les heures", 8000); tous(".ml-menu button")[0].click(); await attends(() => q(".ml-boite button[type=submit]"), "on demande avant", 15000); verifie(!N.prog.length && /Programmer ce mail à 3 personnes/.test(q(".ml-boite").textContent), "rien n'est programmé sans accord"); q(".ml-boite button[type=submit]").click();
+    await attends(() => bouton(".ml-mot button", "Suivre"), "c'est programmé", 20000); verifie(N.prog.length === 3 && new Set(N.prog.map(x => x.a)).size === 3 && N.prog.every(x => x.lot === N.prog[0].lot && x.quand > Date.now() && !/^(Cc|Bcc):/m.test(x.b)), "trois mails programmés ensemble, chacun le sien");
+    bouton(".ml-mot button", "Suivre").click(); await attends(() => tous(".ml-eu").length === 3, "le suivi s'ouvre dans la boîte", 15000); verifie(/Annuler les 3 envois/.test(q(".ml-faire").textContent), "tant qu'ils attendent, ils s'annulent");
+    N.prog.forEach(x => { x.etat = "parti"; x.parti = Date.now() - 1000; }); N.rep.push({ fil: N.prog[0].fil, de: "Inès", email: "ines@visite.exemple", date: Date.now(), extrait: "Avec plaisir !", auto: 0, refus: 0 }); q('[data-a="envoiRegarde"]').click(); await attends(() => q(".ml-eu.ok") && /Avec plaisir/.test(q(".ml-eu.ok").textContent), "la réponse se voit", 15000); verifie(/Relancer les 2 sans réponse/.test(q(".ml-faire").textContent), "on voit qui a répondu, et qui relancer");
+    q('[data-a="envoiRelance"]').click(); await attends(() => q(".ml-en") && tous(".ml-g").length === 2 && /^Re: Un mot/.test(q(".ml-objet").textContent), "la relance", 15000); verifie(!/Inès/.test(q(".ml-qui-liste").textContent), "la relance va aux deux autres, dans leur conversation"); q('.ml-en [data-a="retour"]').click(); await attends(() => tous(".ml-eu").length === 3, "retour au suivi", 15000);
+
+    q('.ml-haut [data-a="ecris"]').click(); await attends(() => q(".ml-ec .ml-feuille"), "un mail neuf", 8000); const f = q(".ml-ec .ml-feuille"), D402 = f.ownerDocument, K402 = D402.defaultView, s = K402.getSelection(), r = D402.createRange(); f.focus(); r.setStart(f.firstChild, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r); D402.execCommand("insertText", false, "Bonjour. ;dat"); await attends(() => q(".ml-phs button"), "« ;dat » propose une phrase", 8000);
+    (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).dispatchEvent(new K402.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await attends(() => /en tête/.test(f.textContent), "elle se pose", 8000); verifie(!/;dat/.test(f.textContent) && /^\[.*\]$/.test(String(s)), "« ;dat » puis Entrée pose la phrase, sa case à remplir choisie (" + s + ")"); D402.execCommand("insertText", false, "le mois de mai"); verifie(/le mois de mai/.test(f.textContent) && !/\[/.test(f.textContent), "taper remplit la case"); q('.ml-ec [data-e="jette"]').click(); await dort402(300);
+  } finally {
+    ATELIER_FENETRE.ferme("mails"); if (c402) await MailsPorte.oublie(c402.id); window.fetch = vraiFetch402; delete navigator.onLine; for (const x of await MailsPorte.ecrits.lis()) await MailsPorte.ecrits.ote(x.id); cles402.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  }
+  verifie(!MailsPorte.comptes().length && !MailsSuivi.liste().length && erreursJs.length === err402, "boîte retirée, suivi oublié, sans erreur (" + erreursJs.slice(err402).slice(0, 3).join(" ; ") + ")");
+}
 // 450. Le créateur de formulaires (formulaires-*.js) : un formulaire de départ, un champ de plus, son intitulé, ses réglages, un style, « Essayer » jusqu'au mail,
 // les façons de choisir une date, l'ancien formulaire laissé tel quel. Tout s'annule.
 {
@@ -3479,6 +3553,93 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P450 && erreursJs.length === err450, "créateur de formulaires : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err450).slice(0, 2).join(" ; ") + ")");
 }
+// 500. Tout mettre dans un onglet, un volet d'accordéon, un bloc (zones.js, vivant.js) : un formulaire ajouté par le volet de droite, un composant, un bouton
+// glissé à la souris, un accordéon garni dans un onglet ; les hauteurs suivent, un onglet fermé se cache, un volet pousse ce qui est dessous en « Naviguer », tout s'annule.
+{
+  choisit(null); range(); const P500 = JSON.stringify(P), n500 = pile.length, err500 = erreursJs.length, dort500 = n => new Promise(f => setTimeout(f, n)), vus500 = l => l.every(e => e.getClientRects().length && win.getComputedStyle(e).visibility === "visible");
+  const contenu500 = Z => enfantsBoite(Z).map(a => trouve(cleAjout(a))), tient500 = Z => { const z = trouve(Z), b = z.getBoundingClientRect(); return contenu500(Z).every(e => { const r = e.getBoundingClientRect(); return r.bottom <= b.bottom + 3 && r.right <= b.right + 3 && r.left >= b.left - 3; }); };
+  try {
+    NOUVEAUX.section(); NOUVEAUX.onglets(); const M = sel, h0 = trouve(M).offsetHeight; amene(trouve(M), "center"); await dort500(200);
+    ouverts[M + "|items"] = 0; peint(); const b0 = document.querySelector('#panneau [data-act="zoneAjoute"][data-n="formulaire"]'); verifie(!!b0, "le volet des onglets propose d'ajouter dans l'onglet"); b0.click(); await dort500(400);
+    const Z0 = ajoutDe(sel).dans; verifie(Zones.est(Z0) && Zones.entreeDe(Z0).M === M && ajoutDe(sel).type === "formulaire" && trouve(M).offsetHeight > h0 + 150 && tient500(Z0), "un formulaire entre dans l'onglet, qui prend sa hauteur (" + h0 + " puis " + trouve(M).offsetHeight + " px)");
+    choisit(trouve(M)); Zones.ouvre(M, 1); Zones.vise(M, 1, true); NOUVEAUX["cp:glitchTexte"](); await dort500(300); const Z1 = ajoutDe(sel).dans; choisit(trouve(M)); Zones.vise(M, 1, true); NOUVEAUX.bouton(); const B = sel;
+    verifie(Zones.entreeDe(Z1).i === 1 && contenu500(Z1).length === 2 && tient500(Z1) && vus500(contenu500(Z1)), "un composant animé et un bouton tiennent dans le deuxième onglet");
+    verifie(!vus500(contenu500(Z0)), "le premier onglet, fermé, cache son formulaire");
+    choisit(trouve(M)); Zones.vise(M, 2, true); Zones.ouvre(M, 2); NOUVEAUX.accordeon(); const A = sel; choisit(trouve(A)); Zones.ouvre(A, 1); Zones.vise(A, 1, true); NOUVEAUX.bouton(); await dort500(200); const ZA = ajoutDe(sel).dans;
+    verifie(Zones.entreeDe(ZA).M === A && Zones.autourDe(porteurDe(A)) === ajoutDe(A).dans && tient500(ZA) && trouve(ajoutDe(A).dans).offsetHeight >= trouve(A).offsetHeight - 1, "un accordéon garni tient dans le troisième onglet");
+    { // à la souris : le bouton du deuxième onglet en sort, puis y revient
+      choisit(trouve(M)); Zones.ouvre(M, 1); await dort500(150); choisit(trouve(B)); const ev = (t, x, y) => { const e = doc.elementFromPoint(x, y) || doc.body; e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, buttons: t === "mouseup" ? 0 : 1, detail: 1 })); };
+      const va = async (dx, dy) => { const r = trouve(B).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; ev("mousedown", x, y); for (let i = 1; i <= 10; i++) { ev("mousemove", x + dx * i / 10, y + dy * i / 10); await dort500(16); } ev("mouseup", x + dx, y + dy); await dort500(250); };
+      const pan = trouve(M).getBoundingClientRect(), r0 = trouve(B).getBoundingClientRect(), dx = pan.right + 160 - r0.left - r0.width / 2; await va(dx, 0); const dehors = !Zones.est(ajoutDe(B).dans);
+      const r1 = trouve(B).getBoundingClientRect(), p1 = Zones.panneau(M, 1).getBoundingClientRect(); await va(p1.left + p1.width / 2 - r1.left - r1.width / 2, p1.top + p1.height / 2 - r1.top - r1.height / 2);
+      verifie(dehors && ajoutDe(B).dans === Z1, "à la souris, un bouton sort de l'onglet et y revient (" + dehors + ", " + (ajoutDe(B).dans === Z1) + ")"); }
+    { // un volet qui s'ouvre pousse ce qui est dessous
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.accordeon(); const K = sel; Zones.entrees(ajoutDe(K)).forEach(x => { x.ouvert = false; }); rendu(); choisit(trouve(K)); Zones.ouvre(K, 1); Zones.vise(K, 1, true); NOUVEAUX.formulaire(); rendu(); Zones.miens(trouve(K), "details").forEach(d => { d.open = false; }); Zones.mesure();
+      choisit(null); NOUVEAUX.texte(); const T = sel; ajoutDe(T).dans = ajoutDe(K).dans; Object.assign(P.el[T].d, { y: P.el[K].d.y + trouve(K).offsetHeight + 20, x: P.el[K].d.x, acc: P.el[K].d.acc || "g" }); rendu(); valide(); peint(); amene(trouve(K), "center"); await dort500(200);
+      const y0 = rectPage(trouve(T)).t; document.querySelector('[data-v="nav"]').click(); await dort500(300); const s = Zones.miens(trouve(K), "summary")[1]; s.click(); await dort500(500); const y1 = rectPage(trouve(T)).t, k1 = rectPage(trouve(K)).b; s.click(); await dort500(500); const y2 = rectPage(trouve(T)).t; document.querySelector('[data-v="edit"]').click(); await dort500(300);
+      verifie(y1 > y0 + 150 && y1 >= k1 - 1 && Math.abs(y2 - y0) < 1.5, "un volet qui s'ouvre pousse le texte d'en dessous, et le rend en se fermant (" + [y0, y1, y2].map(Math.round).join(", ") + " px)"); }
+    { // des photos qui prennent leur taille après coup : le module, puis la section, s'allongent, sans pas de plus dans « Annuler »
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.onglets(); const G = sel, S = ajoutDe(G).dans, garde = choisirPhoto, PH = (site.photos || []).filter(p => /-900\./.test(p)).slice(-6).map(p => "../photos/" + p); choisirPhoto = f => f(PH, PH.map(() => ({ f: {} })));
+      Zones.vise(G, 1, true); Zones.ouvre(G, 1); const n = pile.length; try { NOUVEAUX.galerieMosaique(); } finally { choisirPhoto = garde; }
+      for (let i = 0; i < 30 && [...trouve(G).querySelectorAll("img")].some(i => !i.complete); i++) await dort500(100); await dort500(500); const g = rectPage(trouve(G)), b = rectPage(trouve(S));
+      verifie(PH.length > 2 && g.b - g.t > 250 && b.b >= g.b - 1 && pile.length === n + 1 && dernier === JSON.stringify(P), "des photos arrivent dans un onglet : la section s'allonge avec lui (" + [g.b - g.t, b.b - g.b].map(Math.round).join(", ") + " px)"); }
+    verifie(erreursJs.length === err500, "aucune erreur pendant qu'on garnit les modules" + (erreursJs[err500] ? " : " + erreursJs[err500] : ""));
+  } finally {
+    if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); choisit(null); while (pile.length > n500) recule(pile, avenir); choisit(null); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  const j500 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j500(JSON.stringify(P)) === j500(P500), "tout s'annule : la page est comme avant");
+}
+
+// 501. Dessiner un module (mod-parties.js, mod-styles*.js, mod-*.js) : une partie choisie, une seule entrée, le survol, une partie cliquée à la souris ; un style tout fait pour
+// chaque module sans toucher à ce qu'il dit ; un tableau trié, une galerie qui se déplie, un texte qui défile en « Naviguer » ; tout s'annule.
+{
+  choisit(null); range(); const P501 = JSON.stringify(P), n501 = pile.length, err501 = erreursJs.length, dort501 = n => new Promise(f => setTimeout(f, n)), garde501 = choisirPhoto, PH501 = (site.photos || []).filter(p => /-900\./.test(p)).slice(0, 7).map(p => "../photos/" + p);
+  const st501 = (q, k) => [...doc.querySelectorAll(q)].map(e => win.getComputedStyle(e)[k]), part501 = (M, k, i) => Parties.entre(Parties.cle(M, Parties.listeDe(ajoutDe(M)).find(p => p.k === k), i)), pose501 = () => { rendu(); valide(); peint(); };
+  choisirPhoto = (f, pl) => pl ? f(PH501, PH501.map(() => ({ f: {} }))) : f(PH501[0], { f: {} });
+  const annule501 = n => { while (pile.length > n) recule(pile, avenir); choisit(null); };
+  try {
+    NOUVEAUX.section(); NOUVEAUX.onglets(); pose501(); const M = sel, B = M + ">.mepw>.mepw-ong-t>button"; amene(trouve(M), "center"); await dort501(200);
+    document.querySelector('#panneau [data-rub="dessin"]').click(); await dort501(600); const puce = [...document.querySelectorAll("#panneau .parties button")].find(b => /Tous les onglets/.test(b.textContent)); verifie(!!puce && document.querySelectorAll("#panneau .mst-v").length >= 12, "le volet « Dessin » montre les parties et les styles d'un module (" + document.querySelectorAll("#panneau .mst-v").length + " styles)");
+    puce.click(); await dort501(150); ecrire("c.bg", "#112233"); ecrire("c.rayon", 18); pose501(); part501(M, "un", 2); ecrire("c.bg", "#00aa00"); pose501();
+    verifie(st501(B, "backgroundColor").join() === "rgb(17, 34, 51),rgb(17, 34, 51),rgb(0, 170, 0)" && st501(B, "borderTopLeftRadius").every(x => x === "18px"), "tous les onglets, puis un seul, prennent leur couleur (" + st501(B, "backgroundColor").join(" ") + ")");
+    verifie(!!ajoutDe(M).data.parts.tous && !!ajoutDe(M).data.items[2].parts && !Object.keys(P.el).some(k => k.startsWith(":is(")), "le dessin se range dans le module");
+    { const r = doc.querySelectorAll(B)[1].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; for (const t of ["mousedown", "mouseup", "click"]) { const e = doc.elementFromPoint(x, y); e.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win, clientX: x, clientY: y, button: 0, detail: 1 })); } await dort501(200); verifie(/^Onglet « /.test(Parties.nom(sel)) && doc.querySelectorAll(B)[1].classList.contains("on"), "pendant qu'on dessine, un clic sur un autre onglet le prend (" + Parties.nom(sel) + ")"); }
+    { // le clavier remonte, l'annulation rend l'onglet à ses voisins
+      const n = pile.length; part501(M, "un", 0); ecrire("g.rot", -6); pose501(); recule(pile, avenir); verifie(pile.length === n && !/-6/.test(JSON.stringify(ajoutDe(M).data.items[0].parts || 0)), "« Annuler » retire le réglage d'une partie"); }
+    { // au clic droit, la partie sous la souris
+      choisit(trouve(M)); Parties.droit(doc.querySelectorAll(B)[1]); menuObjet(200, 200, []); const b = [...document.querySelectorAll("#menu button")].find(x => /Onglet « Deuxième »/.test(x.textContent)); if (b) b.click(); await dort501(150); verifie(!!b && Parties.nom(sel) === "Onglet « Deuxième »", "au clic droit, « Dessiner » prend l'onglet sous la souris (" + (b ? Parties.nom(sel) : "absent du menu") + ")"); }
+    annule501(n501);
+    { // un réglage mis puis effacé, sur chaque partie : l'étape se range, rien ne reste, tout s'annule
+      const rate = []; for (const type of ["onglets", "accordeon", "blocs", "galerie", "rebours"]) { const n = pile.length; choisit(null); NOUVEAUX.section(); NOUVEAUX[type](); pose501(); const E = sel, d0 = JSON.stringify(ajoutDe(E).data);
+        for (const p of Parties.listeDe(ajoutDe(E))) { const k = Parties.cle(E, p, 0, ajoutDe(E)), h = pile.length; try { Parties.entre(k); ecrire("c.bg", "#112233"); pose501(); ecrire("c.bg", null); pose501(); if (JSON.stringify(ajoutDe(E).data) !== d0 || pile.length !== h + 2) rate.push(type + " " + p.k); } catch (e) { rate.push(type + " " + p.k + " : " + e.message); } while (pile.length > h) recule(pile, avenir); }
+        annule501(n); }
+      verifie(!rate.length, "effacer le dernier réglage d'une partie la rend d'origine, sans erreur" + (rate.length ? " : " + rate.slice(0, 6).join(" ; ") : "")); }
+    const faits = [];
+    for (const [type, T] of [["onglets"], ["accordeon"], ["blocs"], ["galerie"], ["tableau"], ["rebours"], ["son"], ["plan"], ["defilant"], ["reseaux"], ["partage"]]) {
+      if (!(window.STYLES_MODULES || STYLES_MODULES)[type]) { faits.push(type + " sans style"); continue; }
+      const n = pile.length; choisit(null); NOUVEAUX.section(); const e0 = P.aj.length; NOUVEAUX[type](); if (type === "son") Object.assign(ajoutDe(sel).data, { src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=", titre: "Un air" }); pose501(); const K = ajoutDe(sel) && sel; if (!K || ajoutDe(K).type !== type) { faits.push(type + " pas posé"); annule501(n); continue; }
+      const dit = () => { const d = ajoutDe(K).data; return JSON.stringify(type === "tableau" ? TableauPlus.grille(d).map(l => l.map(x => x.texte)) : type === "son" ? [Array.isArray(d.items) ? d.items.length : 1, (d.items || [{ src: d.src }])[0].src, (d.items || [{ t: d.titre }])[0].t] : Array.isArray(d.items) ? d.items.map(x => typeof x === "string" ? x : [x.t, x.texte, x.src, x.titre, x.url, x.u]) : [d.texte, d.adresse, d.date, d.src]); }, avant = dit(), L = STYLES_MODULES[type];
+      const allures = new Set(); for (const s of [L[1], L[Math.floor(L.length / 2)], L[L.length - 1]]) { choisit(trouve(K)); Styles.applique(s.id); await dort501(60); if (dit() !== avant) faits.push(type + " « " + s.id + " » change le contenu"); const e = trouve(K); if (!e || e.offsetHeight < 8 || e.offsetWidth < 8) faits.push(type + " « " + s.id + " » vide"); allures.add(JSON.stringify(ajoutDe(K).data.parts || {}) + e.firstElementChild.cloneNode(false).outerHTML); }
+      if (allures.size < 3) faits.push(type + " : styles pareils"); annule501(n); }
+    verifie(!faits.length, "trois styles sur chacun des onze modules : le contenu reste, l'allure change" + (faits.length ? " : " + faits.join(" ; ") : ""));
+    { // l'agenda, morceau par morceau : toutes les dates, puis une seule
+      const n = pile.length; choisit(null); NOUVEAUX.section(); NOUVEAUX.agenda(); ajoutDe(sel).data.vue = "cartes"; pose501(); const A = sel, E = A + " .mepw-ev"; part501(A, "ev", 0); ecrire("c.bg", "#2a1b5a"); pose501(); part501(A, "un", 1); ecrire("c.bg", "#f4c542"); pose501(); const f = st501(E, "backgroundColor"); choisit(trouve(A)); await dort501(100);
+      verifie(f.length > 2 && f.filter(x => x === "rgb(244, 197, 66)").length === 1 && f.filter(x => x === "rgb(42, 27, 90)").length === f.length - 1, "les dates d'un agenda se dessinent, toutes ou une seule (" + [...new Set(f)].join(" ") + ")"); annule501(n); }
+    { // en « Naviguer » : tri d'un tableau, galerie qui se déplie, texte qui défile sur deux lignes
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.tableau(); const T = sel; Object.assign(ajoutDe(T).data, { lignes: "Ville | Places\nGenève | 40\nAnnecy | 9\nLyon | 120", tete: true, tri: true }); TableauPlus.cases(ajoutDe(T)); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.galerie(); const G = sel; Object.assign(ajoutDe(G).data, { max: 3 }); pose501(); choisit(null); NOUVEAUX.section(); NOUVEAUX.defilant(); const D = sel; Object.assign(ajoutDe(D).data, { lg: 2 }); pose501(); choisit(null);
+      document.querySelector('[data-v="nav"]').click(); await dort501(400);
+      amene(trouve(T), "center"); const col = () => [...trouve(T).querySelectorAll("tbody tr")].map(l => l.cells[1].textContent.trim()), c0 = col(), t = trouve(T).querySelectorAll("thead th")[1]; t.click(); await dort501(150); const c1 = col(); t.click(); await dort501(150); const c2 = col();
+      verifie(c0.join() === "40,9,120" && c1.join() === "9,40,120" && c2.join() === "120,40,9", "un clic sur l'en-tête trie le tableau, un autre le retourne (" + [c0, c1, c2].map(x => x.join(" ")).join(" ; ") + ")");
+      amene(trouve(G), "center"); await dort501(300); const im = () => [...trouve(G).querySelectorAll("img")].filter(i => i.getClientRects().length).length, i0 = im(), plus = trouve(G).querySelector(".mepw-plus button"); for (let i = 0; i < 4 && plus && plus.getClientRects().length; i++) { plus.click(); await dort501(300); } verifie(i0 === 3 && im() === PH501.length, "« Voir plus » montre le reste de la galerie (" + i0 + " puis " + im() + ")");
+      amene(trouve(D), "center"); await dort501(500); const ou = () => [...trouve(D).querySelectorAll("*")].map(e => e.getBoundingClientRect().left).join(), d0 = ou(); await dort501(400); verifie(ou() !== d0, "le texte défile sur ses deux lignes");
+      document.querySelector('[data-v="edit"]').click(); await dort501(300); verifie(col().join() === c0.join(), "de retour en « Modifier », le tableau a ses lignes dans leur ordre (" + col().join(" ") + ")"); }
+    verifie(erreursJs.length === err501, "aucune erreur pendant qu'on dessine les modules" + (erreursJs[err501] ? " : " + erreursJs[err501] : ""));
+  } finally {
+    choisirPhoto = garde501; if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); annule501(n501); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  const j501 = x => { const o = JSON.parse(x); delete o.out; return JSON.stringify([o.aj, o.el, o.sec]); }; verifie(j501(JSON.stringify(P)) === j501(P501), "les modules dessinés s'annulent jusqu'au bout");
+}
+
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];

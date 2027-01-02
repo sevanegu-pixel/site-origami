@@ -1435,13 +1435,17 @@ def ecrit_sections(html, data):
     poses = [a for a in data["ajouts"] if not a.get("libre")]
     vifs, fr = set(data.get("vifs") or []), not re.search(r'<html\b[^>]*\blang="(?!fr)[a-z]', html[:2000])
 
-    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
-        dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
-        h = a.get("html", "")
+    def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien ; un module (onglets, accordéon…), celle de ses zones, chacune dans la case qu'il lui garde (editeur/zones.js)
+        siens, corps = [b for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]'], a.get("html", "")
         if f'mep-a[data-id="{a["id"]}"]' in vifs:
-            h = vivants(h, fr)
-        h = re.sub(r'^<div role="heading" aria-level="([1-3])">(.*)</div>$', r'<div><h\1 style="all:unset;display:contents">\2</h\1></div>', h, flags=re.S)      # le rôle d'un texte ajouté : une vraie balise de titre, sans rien de son allure d'origine
-        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{h}{dedans}</mep-a>'
+            corps = vivants(corps, fr)
+        corps = re.sub(r'^<div role="heading" aria-level="([1-3])">(.*)</div>$', r'<div><h\1 style="all:unset;display:contents">\2</h\1></div>', corps, flags=re.S)      # le rôle d'un texte ajouté : une vraie balise de titre, sans rien de son allure d'origine
+        if a["type"] == "boite":
+            corps += "".join(balise(b) for b in siens)
+        for b in siens if a["type"] != "boite" else []:
+            case = f'data-z="{E(b["id"])}">'
+            corps = corps.replace(case, case + balise(b), 1)
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{corps}</mep-a>'
 
     corps = ""
     for x in suite:
@@ -1459,8 +1463,9 @@ SOCLE = re.compile(r"/\*mepw-socle\*/.*?/\*mepw-socle-fin\*/", re.S)
 
 def socle_une_fois(parts):
     """Le style des entrées de la page (le site, puis la page) : le socle des éléments tout faits (elements.js), que chaque entrée écrit,
-    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait."""
-    socle = next((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), "")
+    une seule fois et en tête. Répété plus loin, il passerait après les règles propres aux éléments de l'entrée du site et les défairait.
+    Le plus long : celui d'une entrée dont un module a des zones épargne en plus les objets posés dedans (cssElements, dans elements.js)."""
+    socle = max((m.group(0) for m in (SOCLE.search(p) for p in parts) if m), key=len, default="")
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 
@@ -1642,7 +1647,7 @@ def pose(html, version, page, pages=None, commune="", la=None):
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
     if any('class="mepw mepw-agd"' in a.get("html", "") for a in data["ajouts"]):
         js = open(os.path.join(HERE, "editeur", "agenda-vit.js"), encoding="utf-8").read() + js      # un agenda : ses dates passées, ses filtres, son calendrier (vivant.js l'appelle)
-    if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
+    if data["anim"] or "@keyframes mepb" in css or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
