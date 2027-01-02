@@ -2286,6 +2286,41 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
 }
+// 400. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
+// se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
+{
+  const dort400 = ms => new Promise(f => setTimeout(f, ms)), va400 = async f => { ouvrePage(f); await la400(f); }, la400 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort400(120));
+  const mot400 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb400 = () => [...Fil.suite(true)].length, tout400 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
+  if (page !== "index.html") await va400("index.html"); await va400("contact.html"); await va400("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P400 = JSON.stringify(P), n400 = nb400(), debut400 = tout400(), sales400 = [...sales].sort().join(), err400 = erreursJs.length, regles400 = localStorage.getItem("mep-regles");
+  const fait400 = async fn => { const n = nb400(); await fn(); Fil.clos(); await dort400(30); return nb400() - n; }, couleur400 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
+  try {
+    // un en-tête commun à toutes les pages : une section ajoutée, mise partout, puis supprimée d'un ⌫
+    let s400; verifie(await fait400(() => { ajouteSection(); s400 = sel; }) === 1, "fil : une section ajoutée fait une action"); verifie(await fait400(() => { P.el[s400].alias = "En-tête"; secDe(s400).dans = "main"; partageSection(s400, true); }) === 1 && !!P.sec.find(x => cleSection(x) === s400).partout, "fil : mise sur toutes les pages");
+    await va400("contact.html"); verifie(!!trouve(s400), "fil : elle est sur l'autre page"); await va400("index.html"); const n1 = nb400();
+    choisit(trouve(s400), false, true); supprimer(); Fil.clos(); verifie(nb400() === n1 + 1 && !trouve(s400), "fil : supprimée, une action de plus"); await va400("contact.html"); verifie(!trouve(s400), "fil : elle manque aussi sur l'autre page");
+    window.atelier.annuler(); await dort400(150); verifie(page === "contact.html" && !!trouve(s400) && /« En-tête » est de retour, sur toutes les pages/.test(mot400()), "fil : « Annuler » depuis l'autre page la ramène, sans changer de page, et le dit (" + mot400() + ")");
+    document.querySelector("#mot button").click(); await dort400(150); verifie(!trouve(s400) && nb400() === n1 + 1, "fil : « Rétablir », au bout du mot, la retire de nouveau"); window.atelier.annuler(); await dort400(150); await va400("index.html"); verifie(!!trouve(s400), "fil : elle est revenue là d'où elle était partie");
+    // ce qui ne se voit que sur une page : l'appli y va, et l'entoure
+    let o400; await fait400(() => { NOUVEAUX.texte(); o400 = sel; }); await fait400(() => couleur400(o400, "#ff0000")); await va400("contact.html"); window.atelier.annuler(); await la400("index.html"); await attends(() => /outline/.test((doc.getElementById("mep-fil-css") || {}).textContent || ""), "le trait autour de ce qui a changé", 3000);
+    verifie(trouve(o400) && P.el[o400].c.color !== "#ff0000" && /sur la page « Accueil »/.test(mot400()), "fil : un réglage d'une seule page, l'appli ouvre la page et l'entoure (" + mot400() + ")");
+    // le thème, un nom de page, l'agenda : depuis n'importe où
+    const c400 = themeSite().couleurs[2], v400 = c400.v; verifie(await fait400(() => { const t = copie(themeSite()); t.couleurs[2].v = "#12ab34"; changeTheme(x => { x.couleurs[2].v = "#12ab34"; }); }) === 1, "fil : une couleur du thème"); await va400("contact.html"); window.atelier.annuler(); await dort400(120); verifie(themeSite().couleurs[2].v === v400 && page === "contact.html", "fil : elle s'annule depuis une autre page, sans en changer");
+    const nom400 = nomPage("contact.html"); verifie(await fait400(() => { nommePage("contact.html", "Nous écrire"); apresPlan(); }) === 1, "fil : une page renommée"); window.atelier.annuler(); await dort400(60); verifie(nomPage("contact.html") === nom400 && /renommée « Nous écrire »/.test(mot400()), "fil : son nom revient (" + mot400() + ")");
+    const a400 = JSON.stringify(store.pages[CLE_AGD] || null); verifie(await fait400(() => Agd.change(a => { a.evs.push({ id: "e400", ag: Agd.agendaOffice(a), t: "La Vouivre", dates: [{ id: "d400", d: "2031-03-12", h: "20:00" }] }); })) === 1, "fil : un événement de l'agenda"); window.atelier.annuler(); await dort400(60); verifie(JSON.stringify(store.pages[CLE_AGD] || null) === a400 && /La Vouivre/.test(mot400()), "fil : il s'annule comme le reste (" + mot400() + ")");
+    window.atelier.retablir(); await dort400(60); verifie(/La Vouivre » est de retour/.test(mot400()), "fil : et se rétablit"); window.atelier.annuler(); await dort400(60);
+    // la main sur un curseur du volet : ⌘Z est pour le site ; dans une case qu'on remplit, pour les lettres
+    await va400("index.html"); choisit(trouve(o400)); const cur400 = panneau.querySelector('input[type="range"][data-k]'), case400 = panneau.querySelector('input[type="number"][data-k]'); verifie(!enSaisie(cur400), "fil : un curseur n'est pas une case où l'on écrit"); case400.dispatchEvent(new Event("input", { bubbles: true })); verifie(enSaisie(case400), "fil : une case qu'on remplit en est une"); case400.dispatchEvent(new Event("change", { bubbles: true })); verifie(!enSaisie(case400), "fil : une fois validée, ⌘Z est de nouveau pour le site"); Fil.clos();
+    // la liste des dernières actions
+    const n2 = nb400(); await fait400(() => couleur400(o400, "#00ff00")); const apres1 = tout400(); await fait400(() => couleur400(o400, "#0000ff")); await va400("contact.html"); await fait400(() => NOUVEAUX.rectangle()); verifie(nb400() === n2 + 3, "fil : trois actions de plus, sur deux pages");
+    document.querySelector("#fil-actions").click(); await dort400(60); const l400 = [...document.querySelectorAll("#fil-liste [data-va]")].map(b => b.textContent); verifie(/^Ajout de « Rectangle »/.test(l400[0]) && /^Couleur de .*Accueil/.test(l400[1]) && l400.length >= 4, "fil : la liste les montre, avec leur page (" + l400.slice(0, 3).join(" | ") + ")");
+    document.querySelector('#fil-liste [data-va="2"]').click(); await la400("index.html"); verifie(nb400() === n2 + 1 && tout400() === apres1, "fil : un clic ramène le site juste après cette action (" + mot400() + ")"); document.querySelector("#mot button").click(); await la400("contact.html"); verifie(nb400() === n2 + 3, "fil : et « Rétablir » fait le chemin inverse");
+    // un geste qui ne va pas dans le fichier du site
+    let hors400 = 2; const ajoute400 = Fil.ajoute; ajoute400("Essai hors du fichier", { defait: () => { hors400 = 1; }, refait: () => { hors400 = 2; }, ou: "Ailleurs", retour: "L'essai est de retour" }); window.atelier.annuler(); verifie(hors400 === 1 && /L'essai est de retour/.test(mot400()), "fil : ce qui vit hors du fichier s'annule à son tour"); window.atelier.retablir(); verifie(hors400 === 2, "fil : et se refait"); window.atelier.annuler();
+  } finally {
+    let g = 0; while (nb400() > n400 && g++ < 60) Fil.recule(true); choisit(null); if (page !== "index.html") await va400("index.html"); if (regles400 === null) localStorage.removeItem("mep-regles"); else localStorage.setItem("mep-regles", regles400);
+  }
+  verifie(JSON.stringify(P) === P400 && tout400() === debut400 && [...sales].sort().join() === sales400 && erreursJs.length === err400, "fil : tout annulé, le site est comme avant, sans erreur (" + [...sales].join() + " ; " + erreursJs.slice(err400, err400 + 2).join(" ; ") + ")");
+}
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;

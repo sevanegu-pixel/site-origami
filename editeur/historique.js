@@ -266,7 +266,7 @@ function fenetreReprise() {           // quoi reprendre : seules les parts qui d
   dlg.innerHTML = `<h3>Reprendre la version ${esc(duJadis(jadis.v.quand))}</h3>
     ${G.length ? `<p>Que faut-il reprendre ?</p><div class="choix-reprise">${G.map(g => `<label><input type="checkbox" data-g="${g[0]}"${g[0] === coche ? " checked" : ""}><span>${g[2]}</span></label>`).join("")}</div>
     ${G.some(g => g[0] === "ici") ? "" : `<p class="petit">La page « ${esc(nomPage(page))} » est la même qu'aujourd'hui.</p>`}
-    <p class="petit">La reprise arrive comme une modification pas encore enregistrée : « Enregistrer » la garde. D'ici là, l'historique (bouton 🕘) propose « Annuler la reprise ».${E.some(k => sales.has(k)) ? " Vos modifications pas encore enregistrées sur ce qui est repris seront remplacées." : ""}</p>` : `<p>Cet enregistrement est identique à ce que vous avez maintenant : il n'y a rien à reprendre.</p>`}
+    <p class="petit">La reprise arrive comme une modification pas encore enregistrée : « Enregistrer » la garde, ⌘Z l'annule.${E.some(k => sales.has(k)) ? " Vos modifications pas encore enregistrées sur ce qui est repris seront remplacées." : ""}</p>` : `<p>Cet enregistrement est identique à ce que vous avez maintenant : il n'y a rien à reprendre.</p>`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok${coche ? "" : " disabled"}>Reprendre</button></div>`;
   const ok = $("[data-ok]", dlg), choisies = () => G.filter(g => $(`[data-g="${g[0]}"]`, dlg).checked);
   dlg.querySelectorAll("[data-g]").forEach(c => c.onchange = () => { ok.disabled = !choisies().length; });

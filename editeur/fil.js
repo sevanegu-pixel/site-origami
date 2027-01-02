@@ -322,7 +322,8 @@ const Fil = (() => {
       if (!commune(k)) {
         if (!a.cree !== !b.cree) l.push([0, (b.cree ? "Création" : "Suppression") + " de la page " + n, b.cree ? "ajout" : "retrait", `La page ${n}`]);
         else if (!a.retiree !== !b.retiree) l.push([0, (b.retiree ? "Retrait" : "Retour") + " de la page " + n, b.retiree ? "retrait" : "", `La page ${n}`]);
-        else if (p.length) l.push([1, (p.length === 1 && p[0] === "nom" ? "Nom" : "Réglages") + " de la page " + n]);
+        else if (p.length === 1 && p[0] === "nom") { const d = enVersion(ditVersion(k), () => nomParDefaut(q)); l.push([1, `Page « ${court(a.nom || d)} » renommée « ${court(b.nom || d)} »`]); }
+        else if (p.length) l.push([1, "Réglages de la page " + n]);
         return;
       }
       if (p.includes("theme")) {
@@ -413,7 +414,8 @@ const Fil = (() => {
 
   /* ---------- ⌘Z, ⇧⌘Z, ↶ et ↷ ---------- */
   function annonce(x, arriere, ailleurs) {
-    const d = decrit(x), ou = d.tous && !d.entier ? ", sur toutes les pages" : ailleurs && !/ la page /.test(d.nom) ? `, sur la page « ${nomPage(page)} »` : "";
+    const d = decrit(x), siennes = x.r ? [] : reelles(x).filter(k => !commune(k) && !duSite(k)), la = ailleurs ? nomPage(page) : siennes.length && !siennes.includes(cle()) ? nomDePage(ditVersion(siennes[0]), ditPage(siennes[0])) : "";      // siennes : les pages qu'elle a changées ; la : celle où l'on vient d'aller, ou celle dont il s'agit quand on reste où l'on est
+    const ou = d.tous && !d.entier ? ", sur toutes les pages" : la && !/(^| )page «/i.test(d.nom) ? `, sur la page « ${la} »` : "";
     const mot = arriere && x.retour ? x.retour : x.r || (x.tei && d.nom === "Couleurs du site") ? `${d.nom} : ${arriere ? "le dernier geste est annulé" : "le geste est rétabli"}`
       : d.quoi && d.sorte === (arriere ? "retrait" : "ajout") ? `${d.quoi} ${d.pluriel ? "sont" : "est"} de retour${d.ou}${ou}` : `${arriere ? "Annulé" : "Rétabli"} : ${petit(d.nom)}${ou}`;
     dit(mot, 7000, arriere ? { t: "Rétablir", aide: "Refaire ce qui vient d'être annulé (⇧⌘Z)", f: retablit } : { t: "Annuler", aide: "L'annuler de nouveau (⌘Z)", f: annule }); return mot;
@@ -453,7 +455,7 @@ const Fil = (() => {
     fermeListe(); if (!n || jadis || G) return; const x = va(n); if (!x) return;
     const y = n > 0 ? prochaine(true) : x, ailleurs = y ? amene(y, false) : false, combien_ = Math.abs(n);
     if (!y && !existe(version, page)) { page = "index.html"; listes(); window.ouvre(); }
-    dit(`${combien_ > 1 ? combien_ + " actions" : "Une action"} ${n > 0 ? "annulée" : "rétablie"}${combien_ > 1 ? "s" : ""}${y ? ` : on est juste après « ${petit(decrit(y).nom)} »` : " : le site est comme à l'ouverture"}${ailleurs ? `, sur la page « ${nomPage(page)} »` : ""}`, 8000, { t: n > 0 ? "Rétablir" : "Annuler", aide: "Revenir là où l'on était", f: () => saute(-n) });
+    dit(`${combien_ > 1 ? combien_ + " actions" : "Une action"} ${n > 0 ? "annulée" : "rétablie"}${combien_ > 1 ? "s" : ""}${y ? `. Dernière action ${n > 0 ? "gardée" : "faite"} : ${petit(decrit(y).nom)}` : " : le site est comme à l'ouverture"}${ailleurs ? `, sur la page « ${nomPage(page)} »` : ""}`, 8000, { t: n > 0 ? "Rétablir" : "Annuler", aide: "Revenir là où l'on était", f: () => saute(-n) });
   }
   bouton.onclick = () => (boite.hidden ? ouvreListe() : fermeListe());
   boite.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; if (b.dataset.va != null) saute(+b.dataset.va); else if ("plus" in b.dataset) { const L = boite.querySelector(".fil-l"), h = L.scrollTop; combien += 80; peintListe(); boite.querySelector(".fil-l").scrollTop = h; } else if ("histoire" in b.dataset) { fermeListe(); fenetreHistoire(); } });
