@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -55,7 +55,7 @@ function vide(it) {
   return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.hm && !it.apart;
 }
 function range(pas) {                 // de la page ouverte vers le fichier (et le brouillon) ; pas : le geste qui vient de finir, s'il y en a un (valide)
-  if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
+  if (jadis || hauteursSeules()) return;      // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit ; seuls des agendas ont changé de hauteur tout seuls : rien à ranger (hauteurs.js)
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
     const it = P.el[s], seule = !it.partout && (P.com || {})[s];      // seule : cette page a son propre réglage là où il y en a un commun
@@ -131,6 +131,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   eveilleCopies();                     // une copie qui vient d'arriver se montre comme ses semblables (copies.js)
   suitNavigation();                    // ce que le volet montre de la barre de défilement et du texte sélectionné (navigation.js)
   VoletVu.suit();                      // le volet ☰ montré pendant qu'on le règle suit ce qu'on y change (menu-reglages.js)
+  hauteursAJour();                     // une section s'allonge avec son agenda (hauteurs.js)
 }
 let loupes = [];
 function noteLoupes() {
@@ -850,7 +851,7 @@ function finTexte() {                  // ce qui était en cours sur la page se 
     if (x && ou) {                      // un texte d'un élément tout fait (volet d'accordéon, onglet, bloc…) : il retourne dans ses réglages
       const p = ou.split("."); let o = x.data;
       for (let i = 0; i < p.length - 1 && o; i++) o = o[p[i]];
-      if (o) o[p[p.length - 1]] = propre(e.innerHTML);
+      if (o) o[p[p.length - 1]] = e.hasAttribute("data-brut") ? e.textContent.replace(/\s+/g, " ").trim() || undefined : propre(e.innerHTML);      // data-brut : un titre, une ville… qui n'a pas de mise en forme à lui
       a.__mepHtml = null;
     } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); if (texteFini(x)) return; }
   }
@@ -868,6 +869,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   if (el.tagName === "MEP-A") {
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
+      const E = ELEMENTS[el.getAttribute("data-type")]; if (E && E.ouvre && vise && vise.nodeType === 1 && !vise.closest("[data-e]") && E.ouvre(el, vise)) return;      // ce qui ne s'écrit pas sur place s'ouvre ailleurs (une date de l'agenda : agenda-reglages.js)
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
       if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
@@ -875,9 +877,9 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   }
   else if (!texteDirect(el)) return;
   cacheSurvol();
-  finTexte(); MepTextes.rends(doc);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
+  finTexte(); MepTextes.rends(doc); MepSouris.rends(doc, el);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
-  el.setAttribute("contenteditable", "true"); el.focus();
+  el.setAttribute("contenteditable", el.hasAttribute("data-brut") ? "plaintext-only" : "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
   const quitte = () => { if (tientTexte) { el.addEventListener("blur", quitte, { once: true }); return; } if (enTexte === el) finTexte(); };
   el.addEventListener("blur", quitte, { once: true });
@@ -1035,6 +1037,7 @@ function brancheCadre() {
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
     + "html.mep-edit mep-a>[contenteditable]{-webkit-line-clamp:none!important;line-clamp:none!important;overflow:visible!important}"      // pendant qu'on écrit, toutes les lignes, même celles que « Lignes montrées » cache
+    + "html.mep-edit .mepw-ici{outline:2px dashed #9781ff;outline-offset:4px}"      // la date d'un agenda qu'on a dépliée dans le volet
     + "html.mep-edit mep-s{outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une section ajoutée se voit même vide
     + "html.mep-edit [data-mep-vu]:not(#_):not(#_){visibility:visible!important;opacity:.55!important}"      // un objet qui n'apparaît qu'au survol d'un autre, choisi en mode Normal : on le voit, en pâle (survol.js)
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence
@@ -1056,6 +1059,7 @@ function brancheCadre() {
   nommeDates(doc); doc.__mepPose = l => poseCopies(d, l);      // les copies d'éléments du site (copies.js)
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
+  setTimeout(PagesModeles.arrive, 0);          // une page neuve faite d'après une page entière (modeles-pages.js)
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
@@ -1189,7 +1193,7 @@ window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) 
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
-  if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
+  if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } return; }
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
   if (cmd && k === "z") { if (!enSaisie(e.target)) fait(() => defaire(e.shiftKey)); return; }      // la main sur un curseur, une liste ou une case du volet aussi
   if (dansChamp(e)) return;

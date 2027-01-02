@@ -182,7 +182,7 @@ function mepVit(doc) {
   function film(r) {
     var b = r.querySelector(".mepw-film-f");
     if (b) b.addEventListener("click", function () {
-      if (edition()) return;
+      if (edition() || !b.getAttribute("data-src")) return;
       var f = doc.createElement("iframe");
       f.src = b.getAttribute("data-src"); f.title = b.getAttribute("aria-label") || "Vidéo";
       f.setAttribute("allow", "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen");
@@ -1018,11 +1018,24 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  /* ----- un objet qui change de hauteur (un agenda) : sa section et ce qui est dessous le suivent (hauteurs.js a écrit les règles) ----- */
+  function suitHauteur(r) {
+    var h = r.closest("mep-a"), s = h && h.closest("mep-s"), n = h && "--mw-hd-" + h.getAttribute("data-id"), vu = 0; if (!s) return;
+    if (h.__mwHaut) { h.__mwHaut(); return; }      // redessiné dans l'éditeur : son hôte est déjà suivi
+    var voit = h.__mwHaut = function () {
+      if (!h.isConnected) return;
+      var ha = edition() ? 0 : parseFloat(win.getComputedStyle(h).getPropertyValue("--mw-ha")), d = ha > 0 && h.offsetHeight ? h.offsetHeight - ha : 0; if (Math.abs(d) < 2 || (d < 0 && [].some.call(h.querySelectorAll("img"), function (i) { return !i.complete && i.getClientRects().length && i.offsetHeight < 30; }))) d = 0;      // ses photos arrivent : il va encore grandir
+      if (d !== vu) { vu = d; if (d) s.style.setProperty(n, d + "px"); else s.style.removeProperty(n); }
+    };
+    voit(); win.addEventListener("resize", voit); if (win.ResizeObserver) new win.ResizeObserver(voit).observe(h);
+  }
+
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-agd", function (r, etat) { if (typeof mepAgenda === "function") mepAgenda(r, doc, etat); suitHauteur(r); }]];      // un agenda : agenda-vit.js
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});
     sortes.forEach(function (s) { if (r.classList.contains(s[0])) { try { s[1](r, etat); } catch (e) { if (win.console) win.console.error(e); } } });
+    if (!hote.__mwHaut && !edition() && win.getComputedStyle(hote).getPropertyValue("--mw-ha")) suitHauteur(r);      // un accordéon, une mosaïque, des blocs que leur section suit
   });
   tous(doc, "mep-a img.mepw-zoom").forEach(function (im) {      // une image seule qui s'agrandit au clic
     if (im.__mw) return; im.__mw = 1;

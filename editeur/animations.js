@@ -164,7 +164,7 @@ function animCompile(s, it, L) {        // L : ses places par appareil (voir com
   if (d.e || d.d || d.f || d.l) r.donnee = d;
   return r;
 }
-const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || ["d", "m", "t"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
+const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || aGeste(c.an) || ["d", "m", "t"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
 const CSS_ANIM = "html.mep-anim .mepe-j{animation-play-state:running!important}.mepe-pin{transition:opacity .35s ease}html:not(.mep-edit) .mepe-attend{opacity:0!important;pointer-events:none!important}";
 
 /* ---------- les animations que le gabarit donne lui-même ----------
