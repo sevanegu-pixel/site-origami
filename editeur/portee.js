@@ -6,6 +6,8 @@
    Sur la page ouverte, P.el garde ce qui vaut pour elle. Ce qui est commun y porte « partout » (pour body : « tp », rubrique par rubrique).
    P.com garde ce que la page cache du commun en ayant le sien : l'entrée commune s'écrit toujours entière, et la page peut le reprendre.
    « px » note une exception qui ne contient rien (comme dans le gabarit) : { rubrique: 1 } pour body, 1 pour un autre élément.
+   « cache » note une exception qui ne dit qu'une chose : ici, cet élément commun est caché (une page sans en-tête, entetes.js). Le fichier ne garde
+   que ça. Ouverte, la page a le réglage commun entier, caché : le montrer de nouveau la remet sur le commun, même s'il a changé entre-temps.
    Les pages fabriquées reçoivent (sortieCommune, lue par pose() dans mep.py) out.corps, une part par rubrique de body, et out.apart, les
    éléments qu'une page au moins règle à part ; l'entrée d'une page dit dans out.propres les rubriques de body qui sont à elle. */
 "use strict";
@@ -63,17 +65,22 @@ function porteeFermeCorps(it, com) {  // l'inverse : ce qui est à cette page (A
 }
 
 /* ---------- entre la page ouverte et ses deux entrées ---------- */
+const porteeMasque = (it, oui) => { ["d", "m"].concat(it.t ? "t" : []).forEach(q => { const g = it[q] = it[q] || {}; if (oui) g.hide = true; else delete g.hide; }); return it; };      // caché, ou montré, sur tous les écrans
+const porteeMasquee = it => !!it && ["d", "m"].concat(it.t ? "t" : []).every(q => it[q] && it[q].hide);
+const porteeAucun = nom => porteeMasque(Object.assign({ d: {}, m: {}, c: {} }, nom ? { nom } : {}, { cache: 1 }), true);      // l'exception « cachée ici », telle que le fichier la garde
+const porteeVue = it => porteeDit(porteeMasque(copie(it), false));      // ses réglages, qu'il se montre ou non
 function porteeOuvre(A, B) {          // à l'ouverture d'une page (ouvre, editeur.js) : A, ses réglages à elle ; B, ceux de toutes les pages
   const el = {}, com = {};
   for (const s in B) if (s !== "body") { if (s in A) com[s] = copie(B[s]); else el[s] = Object.assign(copie(B[s]), { partout: true }); }
   const C = A.body || B.body ? porteeOuvreCorps(A.body, B.body) : null; if (C && C.com) com.body = C.com;
   if (C && !A.body) el.body = C.it;
-  for (const s in A) el[s] = s === "body" ? C.it : copie(A[s]);
+  for (const s in A) el[s] = s === "body" ? C.it : A[s].cache && B[s] ? Object.assign(porteeMasque(copie(B[s]), true), { cache: 1 }) : copie(A[s]);
   const c = (el.body || {}).c; zonesSans = aFondPage(c) && c.zon == null;
   return { el, com };
 }
 function porteeRange(moi, tous) {     // au moment d'écrire (range, editeur.js) : « Toute la page » partagée entre ses deux entrées, et ce que la page cache du commun
   const com = P.com || {}, C = P.el.body || com.body ? porteeFermeCorps(P.el.body, com.body) : null, el = {};
+  for (const s in moi.el) if (moi.el[s].cache) moi.el[s] = porteeAucun(moi.el[s].nom);
   if (C && C.A) { for (const s in P.el) if (s === "body") el.body = porteeTelle(cle(), C.A); else if (s in moi.el) el[s] = moi.el[s]; moi.el = el; }
   if (C && C.B) { tous.el.body = porteeTelle(clePartout(), C.B); porteeAnciennes(); }
   for (const s in com) if (s !== "body" && !(P.el[s] && P.el[s].partout)) tous.el[s] = copie(com[s]);
@@ -89,6 +96,11 @@ function porteeAnciennes() {          // une page réglée à part avant ce part
 }
 function porteeRend() {               // à la fin d'un geste : un réglage propre à la page vient d'être retiré d'un coup, le commun qu'il cachait revient. Rend « oui » si la page est à reposer
   let n = 0; const com = P.com || {};
+  for (const s in P.el) {             // « cachée ici » : dès qu'elle se montre ou se règle autrement, c'est une exception comme une autre, ou plus rien
+    const it = P.el[s]; if (!it.cache) continue;
+    if (it.partout || !porteeMasquee(it) || porteeVue(it) !== porteeVue(com[s])) delete it.cache;
+    if (!it.cache && !it.partout && porteeDit(it) === porteeDit(com[s])) delete P.el[s];
+  }
   for (const s in com) {
     if (P.el[s]) { if (s !== "body" && P.el[s].partout) delete com[s]; continue; }
     P.el[s] = s === "body" ? porteeOuvreCorps(null, com[s]).it : Object.assign(copie(com[s]), { partout: true });
@@ -121,7 +133,7 @@ function sortieCommune(k, e) {        // l'entrée commune d'une version, tradui
 function porteeSait(s, p) {           // où en est ce réglage : commun (cette page le suit), cache (il y en a un commun, et la page a le sien), propre (elle en a un), sauf (les autres pages qui ont le leur)
   const it = P.el[s], com = (P.com || {})[s];
   if (s === "body") { const tp = !!(it && it.tp && it.tp[p]) || porteeLibre(it, p); return { commun: tp, cache: !tp && porteePleines(com).includes(p), propre: !tp && porteeRubs(it).includes(p), plein: porteePleines(it).includes(p), sauf: porteeSauf(s, p) }; }
-  const commun = it ? !!it.partout : Pareils.est(s) || communAuSite(trouve(s));
+  const commun = Entetes.aPart(trouve(s)) ? false : it ? !!it.partout : Pareils.est(s) || communAuSite(trouve(s));
   return { commun, cache: !commun && !!com, propre: !commun && !!it && (!vide(it) || !!com), plein: !!it && !vide(it), sauf: porteeSauf(s) };
 }
 function porteeSauf(s, p) {           // les autres pages de la version qui ont leur propre réglage
@@ -142,7 +154,7 @@ function porteeVers(s, p, tous) {     // « Vaut pour : toutes les pages » : ce
     if (tous) (C.it.tp = C.it.tp || {})[p] = 1; else if (C.it.tp) { delete C.it.tp[p]; if (!Object.keys(C.it.tp).length) delete C.it.tp; }      // rien de choisi encore : le premier réglage ira là
     if (C.it.px) { delete C.it.px[p]; if (!Object.keys(C.it.px).length) delete C.it.px; }
     if (!tous && PORTEE[p].tous && !porteePleines(C.it).includes(p)) (C.it.px = C.it.px || {})[p] = 1;      // à part avant d'avoir rien réglé : sans cette marque, son premier réglage irait à toutes les pages
-  } else if (tous) { it.partout = true; delete it.px; delete com[s]; }
+  } else if (tous) { it.partout = true; delete it.px; delete it.cache; delete com[s]; }
   else { if (it.partout && !vide(it)) { com[s] = copie(it); delete com[s].partout; } delete it.partout; }
 }
 function porteeSuit(s, p) {           // cette page laisse son propre réglage et suit de nouveau le commun
@@ -159,7 +171,7 @@ function porteeOublie(s) {            // « Remettre d'origine » : ce que cette
   else delete P.el[s];
   if (com) dit("Cette page n'a plus de réglage à elle ici : elle suit de nouveau celui de toutes les pages.");
 }
-function porteeAutre(f, s, change) {  // une autre page que celle ouverte : change(son réglage à elle, ou rien) rend le nouveau (rien : elle suit le commun). Ne passe pas par « Annuler »
+function porteeAutre(f, s, change) {  // une autre page que celle ouverte : change(son réglage à elle, ou rien) rend le nouveau (rien : elle suit le commun)
   const k = `${version}/${f}`, e = store.pages[k] = store.pages[k] || { el: {}, aj: [] }, neuf = change(copie((e.el = e.el || {})[s] || null));
   if (neuf && (s !== "body" ? true : !porteeRien(neuf))) e.el[s] = neuf; else delete e.el[s];
   e.aj = e.aj || []; nettoie(k); if (store.pages[k]) e.out = sortie(k, e); marque(k);
@@ -284,7 +296,7 @@ function fenetreFonds() {
       <h3>Page par page</h3>
       <div class="fpg-liste">${pagesVersion().map(f => `<div class="fpg" data-f="${esc(f)}">${fondCarre("page", "Donner une couleur à cette page")}<div><b>${esc(nomPage(f))}</b><small></small></div><button data-suit title="Oublier le fond de cette page : elle suit de nouveau les autres">↺ Suivre les autres</button><button data-regle title="Ouvrir cette page, et régler son fond dans le volet de droite">Régler…</button></div>`).join("")}</div>
     </div>
-    <p class="petit">⌘Z annule ce qui est changé pour toutes les pages ou pour la page ouverte. Le fond d'une autre page se reprend ici même, avec « Suivre les autres ».</p>
+    <p class="petit">⌘Z annule ce qu'on y change. « Suivre les autres » rend une page au fond commun.</p>
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
   const R = $(".fonds-pages", dlg), haut = $(".fpg.commun", R);
   const suit = () => {
@@ -308,7 +320,7 @@ function fenetreFonds() {
     $("[data-regle]", r).onclick = () => { fermeDlg(); porteeRegleFond(f); };
   });
   $("[data-x]", dlg).onclick = () => { fermeDlg(); peint(); };
-  suit(); if (!dlg.hasAttribute("open")) ouvreDlg();
+  suit(); filDlg(fenetreFonds); if (!dlg.hasAttribute("open")) ouvreDlg();
 }
 function porteeRegleFond(f) {               // le fond en détail, dans le volet de droite : celui de la page f, ou (rien) celui de toutes les pages, sur une page qui le suit
   const la = f || (!fondPropre(page) ? page : pagesVersion().find(x => !fondPropre(x)));

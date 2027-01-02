@@ -25,6 +25,7 @@ const Resa = (() => {
   const mots = s => nu(s).replace(/['’]/g, " ").replace(/[^a-z0-9@.+]+/g, " ").trim();
   const nomDe = r => [r.p, r.n].filter(Boolean).join(" ") || r.m || r.tel || "Sans nom";
   const nomListe = r => [r.n, r.p].filter(Boolean).join(" ") || r.m || r.tel || "Sans nom";      // le nom d'abord : on cherche par là
+  const de = n => (/^([aeiouàâäéèêëîïôöûüh]|y[^aeiouàâéèê])/i.test(n) ? "d'" : "de ") + n, deQui = r => de(Array.isArray(r) ? (r.length === 1 ? nomDe(r[0]) : r.length + " personnes") : nomDe(r));      // « de Marie Dupont », « d'Anne Martin », « de 3 personnes »
   const du = r => (r.pl || []).reduce((s, t) => s + t[1] * (+t[2] || 0), 0);
   const argent = (n, x) => n ? (Math.round(n * 100) / 100).toLocaleString("fr-CH", { minimumFractionDigits: n % 1 ? 2 : 0 }).replace(/[\u202f\u00a0]/g, " ") + " " + ((x || {}).ch || "CHF") : "";
   const places = n => n + (n > 1 ? " places" : " place");
@@ -73,10 +74,19 @@ const Resa = (() => {
 
   /* ---------- changer ---------- */
   /* fait(libellé, fn, clé) : un geste, qui s'annule d'un coup. fn reçoit de quoi changer : pose(id, champs), neuve(champs) → id, ote(id), mail(id, modèle, valeurs).
-     clé : la même case, dans la foulée (« + » trois fois de suite), ne fait qu'un geste. */
+     clé : la même case, dans la foulée (« + » trois fois de suite), ne fait qu'un geste ; retour : ce qu'on dit quand il est annulé.
+     Dans l'appli, ces gestes prennent leur rang dans le fil des actions de tout le site (fil.js), que lui donne resa-liens.js : O.fil = { note(g, suite), dernier(g),
+     annule(), refait(), peut(arriere) }. Sans lui, sur le téléphone, ils s'annulent dans l'ordre où ils sont empilés ici. */
   let fond = "", quandFond = 0;
-  function fait(t, fn, cle) {
-    const g = { t, l: [], mails: [] }, avant = carte();
+  function suiteDe(cle, bon) {        // le geste que celui-ci prolonge, s'il y en a un
+    const d = pile[pile.length - 1]; return cle && cle === fond && d && Date.now() - quandFond < FRAPPE && bon(d) && (!O.fil || O.fil.dernier(d)) ? d : null;
+  }
+  function empile(g, cle, prolonge) {
+    if (!prolonge) { pile.push(g); if (pile.length > GESTES_GARDES) pile.shift(); }
+    fond = cle || ""; quandFond = Date.now(); avenir.length = 0; if (O.fil) O.fil.note(g, !!prolonge);
+  }
+  function fait(t, fn, cle, retour) {
+    const g = { t, l: [], mails: [], retour: retour || "" }, avant = carte();
     fn({
       pose(id, k) {
         const r = carte().get(id); if (!r) return; const av = {}, ap = {}; Object.keys(k).forEach(c => { if (JSON.stringify(r[c]) !== JSON.stringify(k[c])) { av[c] = r[c]; ap[c] = k[c]; } }); if (!Object.keys(ap).length) return;
@@ -88,10 +98,9 @@ const Resa = (() => {
       mail(id, quoi, v) { const r = carte().get(id); if (!r || !r.m) return false; const i = hasard(10, LETTRES); g.mails.push(i); file.push({ i, r: id, k: {}, ml: quoi, v, apres: Date.now() + ATTENTE_MAIL }); return true; },
     });
     if (!g.l.length && !g.mails.length) return null;
-    const der = pile[pile.length - 1];
-    if (cle && cle === fond && der && Date.now() - quandFond < FRAPPE && !g.mails.length) g.l.forEach(x => { const y = der.l.find(z => z.r === x.r); if (y && y.ap && x.ap) { Object.keys(x.av || {}).forEach(c => { if (y.av && !(c in y.av)) y.av[c] = x.av[c]; }); Object.assign(y.ap, x.ap); } else der.l.push(x); });
-    else { pile.push(g); if (pile.length > GESTES_GARDES) pile.shift(); }
-    fond = cle || ""; quandFond = Date.now(); avenir.length = 0; suite(avant); return g;
+    const der = g.mails.length ? null : suiteDe(cle, d => !d.f);
+    if (der) { der.t = t; g.l.forEach(x => { const y = der.l.find(z => z.r === x.r); if (y && y.ap && x.ap) { Object.keys(x.av || {}).forEach(c => { if (y.av && !(c in y.av)) y.av[c] = x.av[c]; }); Object.assign(y.ap, x.ap); } else der.l.push(x); }); }
+    empile(der || g, cle, der); suite(avant); return g;
   }
   function met(id, k, neuf) {         // dans la file : ce qui n'est pas encore parti pour la même personne se complète au lieu de s'ajouter
     if (neuf && base.has(id)) { const o = file.find(y => y.r === id && y.k === null && !y.vole); if (o) { file = file.filter(y => y !== o); neuf = false; } }      // effacée puis remise avant que le script l'ait su
@@ -101,26 +110,25 @@ const Resa = (() => {
     else file.push(Object.assign({ i: hasard(10, LETTRES), r: id, k: copie_(k), t: maintenant() }, neuf ? { neuf: 1 } : {}));
     vue = null;
   }
-  /* un geste fait ailleurs (l'état d'une date ou sa jauge, dans l'agenda) prend son rang parmi les autres ; f : { av() le défait, ap() le refait } */
+  /* un geste qui ne touche à aucune réservation (les réglages des mails) prend son rang parmi les autres ; f : { av() le défait, ap() le refait } */
   function dehors(t, f, cle) {
-    const der = pile[pile.length - 1];
-    if (cle && cle === fond && der && der.f && Date.now() - quandFond < FRAPPE) der.f = { av: der.f.av, ap: f.ap };
-    else { pile.push({ t, l: [], mails: [], f }); if (pile.length > GESTES_GARDES) pile.shift(); }
-    fond = cle || ""; quandFond = Date.now(); avenir.length = 0; avise("change");
+    const der = suiteDe(cle, d => d.f); if (der) der.f = { av: der.f.av, ap: f.ap };
+    empile(der || { t, l: [], mails: [], f, retour: "" }, cle, der); avise("change");
   }
   const copie_ = o => JSON.parse(JSON.stringify(o));
   function suite() { vue = null; garde(); avise("change"); pousse(); }
-  function recule(de, vers, sens) {   // sens « av » : annuler ; « ap » : rétablir
-    const g = de.pop(); if (!g) return null; if (g.f) g.f[sens]();
+  function reprend(g, sens) {         // sens « av » : annuler ; « ap » : rétablir. Rend { t, mail (combien étaient déjà partis) }, ou rien quand ce n'est plus possible
+    if (!g || (g.l.length && !g.l.some(x => x[sens === "av" ? "ap" : "av"] === null || carte().has(x.r)))) return null; if (g.f) g.f[sens]();      // effacées entre-temps, d'un autre ordinateur
     const partis = g.mails.filter(i => !file.some(o => o.i === i)); file = file.filter(o => !g.mails.includes(o.i) || o.vole);
     (sens === "av" ? [...g.l].reverse() : g.l).forEach(x => {
       const k = x[sens], autre = x[sens === "av" ? "ap" : "av"];
       if (k === null) met(x.r, null); else if (autre === null) met(x.r, k, true); else met(x.r, k);
     });
-    vers.push(sens === "av" ? Object.assign({}, g, { mails: [] }) : g); fond = ""; suite();
-    return { t: g.t, mail: sens === "av" && partis.length };
+    [pile, avenir].forEach(l => { const i = l.indexOf(g); if (i >= 0) l.splice(i, 1); }); (sens === "av" ? avenir : pile).push(g); if (sens === "av") g.mails = []; fond = ""; suite();
+    return { t: g.t, retour: g.retour, mail: sens === "av" ? partis.length : 0 };
   }
-  const annule = () => recule(pile, avenir, "av"), refait = () => recule(avenir, pile, "ap");
+  const tour = (l, sens) => { while (l.length) { const g = l[l.length - 1], r = reprend(g, sens); if (r) return r; l.pop(); } return null; };
+  const annule = () => O.fil ? O.fil.annule() : tour(pile, "av"), refait = () => O.fil ? O.fil.refait() : tour(avenir, "ap");
 
   /* les gestes de tous les jours */
   function repartit(r, q, x) {        // un autre nombre de places : les tarifs suivent, le premier prend ce qui change
@@ -131,18 +139,18 @@ const Resa = (() => {
     for (let i = pl.length - 1; n < 0 && i >= 0; i--) { const k = Math.min(pl[i][1], -n); pl[i][1] -= k; n += k; }
     return { q, pl: pl.filter(t => t[1] > 0) };
   }
-  const metPlaces = (id, q) => { const r = une(id); return r && fait(`${nomDe(r)} : ${places(q)}`, t => t.pose(id, Object.assign(repartit(r, q, date(r.d)), r.vu > q ? { vu: q } : {})), "q" + id); };
+  const metPlaces = (id, q) => { const r = une(id); return r && fait(`Places ${deQui(r)} : ${q}`, t => t.pose(id, Object.assign(repartit(r, q, date(r.d)), r.vu > q ? { vu: q } : {})), "q" + id); };
   function metTarif(id, nom, n) {     // tant de places à ce tarif
     const r = une(id); if (!r) return null; const x = date(r.d) || {}, y = (x.tf || []).find(t => t[0] === nom) || [nom, 0];
     const pl = (r.pl || []).map(t => t.slice()), i = pl.findIndex(t => t[0] === nom); n = Math.max(0, Math.min(999, n));
     if (i >= 0) pl[i][1] = n; else pl.push([nom, n, +y[1] || 0]);
     const l = pl.filter(t => t[1] > 0), q = l.reduce((s, t) => s + t[1], 0); if (!q) return null;
-    return fait(`${nomDe(r)} : ${places(q)}`, t => t.pose(id, { pl: l, q }), "q" + id);
+    return fait(`Places ${deQui(r)} : ${q}`, t => t.pose(id, { pl: l, q }), "q" + id);
   }
 
   /* les noms d'une date passée n'ont plus à être gardés : les chiffres restent, pour le bilan */
   const connue = r => !!(r.n || r.p || r.m || r.tel || r.msg || r.note);
-  function oublie(l) { l = l.filter(connue); return l.length ? fait(`${l.length} nom${l.length > 1 ? "s" : ""} oublié${l.length > 1 ? "s" : ""}`, t => l.forEach(r => t.pose(r.id, { n: "", p: "", m: "", tel: "", msg: "", note: "", ml: "" }))) && l.length : 0; }
+  function oublie(l) { l = l.filter(connue); return l.length ? fait(`Oubli de ${l.length} nom${l.length > 1 ? "s" : ""}`, t => l.forEach(r => t.pose(r.id, { n: "", p: "", m: "", tel: "", msg: "", note: "", ml: "" }))) && l.length : 0; }
 
   /* ---------- lire une ligne : « Marie Dupont 3 places samedi marie@exemple.ch 079 123 45 67 » ---------- */
   const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10 };
@@ -284,6 +292,6 @@ const Resa = (() => {
   function lacheMails(l) { const avant = file.length; file = file.filter(o => !o.ml || o.vole || (l && !l.includes(o.i))); vue = null; garde(); avise("change"); return avant - file.length; }      // « Ne pas l'envoyer »
 
   return { ETATS, SOURCES, branche, charge, garde, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, jalon: carte, toutes, une, deDate, dates, date, compte, attente, rang, repechables, neuve, neuves, vus, tient,
-    fait, dehors, annule, refait, peutAnnuler: () => pile.length > 0, peutRefaire: () => avenir.length > 0, dernier: () => pile[pile.length - 1] || null, repartit, connue, oublie, metPlaces, metTarif, lit, litListe, memes, trouve, gens, csv, alpha, nomDe, nomListe, du, argent, places, chiffres, mots, maintenant, neufId, secret,
+    fait, dehors, annule, refait, reprend, peutAnnuler: () => O.fil ? O.fil.peut(true) : pile.length > 0, peutRefaire: () => O.fil ? O.fil.peut(false) : avenir.length > 0, deQui, repartit, connue, oublie, metPlaces, metTarif, lit, litListe, memes, trouve, gens, csv, alpha, nomDe, nomListe, du, argent, places, chiffres, mots, maintenant, neufId, secret,
     synchro, pousse, veille, regles, etat, relie, lacheMails, oublieSync: () => { E.v = E.sd = E.sg = E.sm = ""; E.fin = 0; } };
 })();

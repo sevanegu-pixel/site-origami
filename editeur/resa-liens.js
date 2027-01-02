@@ -53,13 +53,11 @@ const ResaLiens = (() => {
   const quand = x => x.d ? A.jourCourt(x.d) + (x.h ? ", " + A.heure(x.h) : "") : "", quandLong = x => x.d ? A.jourLong(x.d) + (x.h ? ", " + A.heure(x.h) : "") : "", ou = x => [x.l, x.v].filter(Boolean).join(", ");
   const nomDate = x => [quand(x), x.t].filter(Boolean).join(" · ");
 
-  /* ---------- changer un réglage, dans l'agenda ; le geste prend son rang dans « Annuler » ---------- */
+  /* ---------- changer un réglage, dans l'agenda ; c'est un geste de l'agenda, nommé, dans le fil des actions ---------- */
+  const court = t => { t = String(t || "").trim(); return t.length > 42 ? t.slice(0, 42) + "…" : t; };
   function regle(t, id, portee, fn, cle) {      // portee « ev » : toutes les dates de l'événement ; « date » : elle seule. fn(ce qui change, la date, l'événement)
-    const prend = a => { const y = A.trouveDate(id, a); return y && { e: copie(y.e.resa || null), x: y.e.dates.map(z => [z.id, copie(z.resa || null), z.etat || ""]), ev: y.e.id }; }, avant = prend(A.lis()); if (!avant) return false;
-    const remet = s => () => A.change(a => { const e = A.evDe(s.ev, a); if (!e) return false; e.resa = copie(s.e); s.x.forEach(([i, r, et]) => { const z = e.dates.find(y => y.id === i); if (z) { z.resa = copie(r); z.etat = et; } }); });
-    if (!A.change(a => { const y = A.trouveDate(id, a), o = portee === "ev" ? y.e : y.x; o.resa = Object.assign({}, o.resa); return fn(o.resa, y.x, y.e); }, cle)) return false;
-    const apres = prend(A.lis()); if (JSON.stringify(apres) !== JSON.stringify(avant)) Resa.dehors(t, { av: remet(avant), ap: remet(apres) }, cle);
-    return true;
+    const la = A.trouveDate(id); if (!la) return false;
+    return A.change(a => { const y = A.trouveDate(id, a), o = portee === "ev" ? y.e : y.x; o.resa = Object.assign({}, o.resa); return fn(o.resa, y.x, y.e); }, cle, { nom: `${t}, « ${court(la.e.t)} »`, ou: "Réservations" });
   }
   const metEtat = (id, e) => regle("État de la date", id, "date", (r, x) => { x.etat = e; });
 
@@ -88,7 +86,21 @@ const ResaLiens = (() => {
   }
   if (canal) canal.onmessage = ev => { if (ev.data !== ICI && !aGarder) charge(); };      // un autre onglet vient d'en changer
   addEventListener("pagehide", () => { ecrit(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) ecrit(); });
-  Resa.branche({ dates, garde });
+  /* ---------- « Annuler » : un seul fil pour tout le site (fil.js) ; chaque geste sur les réservations y prend son rang, et ne se défait qu'à son tour ---------- */
+  const rangs = new WeakMap(); let repris = null;      // repris : le dernier geste défait ou refait, pour montrer la bonne date
+  const fil = {
+    note(g, suite) {
+      const y = rangs.get(g); if (suite) { if (y) { y.nom = g.t; y.dit = null; y.quand = Date.now(); } return; }
+      const dit_ = r => r.mail ? (g.l.length ? `${g.retour || "Annulé : " + g.t.replace(/^./, c => c.toLowerCase())}. Le mail, lui, est déjà parti` : "Le mail est déjà parti : il ne se reprend pas") : g.retour || "";
+      const o = { ou: "Réservations", retour: g.retour || "", defait: () => { const r = Resa.reprend(g, "av"), x = rangs.get(g); if (!r) return false; repris = g; if (x) x.retour = dit_(r); }, refait: () => { if (!Resa.reprend(g, "ap")) return false; repris = g; } };
+      Fil.ajoute(g.t, o); const x = Fil.prochaine(true); if (x && x.hors && x.hors.includes(o)) rangs.set(g, x);
+    },
+    dernier: g => { const x = Fil.prochaine(true); return !!x && rangs.get(g) === x; }, peut: arriere => !jadis && !!Fil.prochaine(arriere), annule: () => Fil.annule(), refait: () => Fil.retablit(),
+  };
+  function reprise() {                // la date dont parle ce qui vient d'être défait ou refait, une fois
+    const g = repris, l = g ? g.l.map(x => Resa.une(x.r) || x.av || x.ap) : []; repris = null; return l.length && l[0] && l.every(r => r && r.d === l[0].d) ? l[0].d : "";
+  }
+  Resa.branche({ dates, garde, fil });
   const prete = () => pret || (pret = charge());      // à la première ouverture de la fenêtre, ou un instant après celle de l'appli, pour la pastille
 
   /* ---------- en sortir : la liste à imprimer, des mots pour quelqu'un ---------- */
@@ -129,7 +141,7 @@ ${ids.map(id => {
     const x = Resa.date(l[0].d) || {}, t = l.length === 1 ? mots(quoi, l[0]) : { objet: [x.t, quand(x)].filter(Boolean).join(", "), texte: "" };
     messagerie(`mailto:${l.length === 1 ? m[0] : ""}?${l.length > 1 ? "bcc=" + m.map(encodeURIComponent).join(",") + "&" : ""}subject=${encodeURIComponent(t.objet)}${t.texte ? "&body=" + encodeURIComponent(t.texte.replace(/\n/g, "\r\n")) : ""}`); return m.length;
   }
-  return { dates, donnees, essai, lis_, met_, prete, regle, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
+  return { dates, donnees, essai, lis_, met_, prete, regle, reprise, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
 })();
 
 /* pour les autres fichiers : les réservations de quelqu'un (le module « Mails » les montre à côté de son adresse), et la fenêtre sur l'une d'elles */

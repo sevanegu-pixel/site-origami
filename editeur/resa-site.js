@@ -16,10 +16,8 @@ const ResaSite = (() => {
   const z$ = s => Z && Z.querySelector(s), G = () => A.lis().resa || {}, al = () => G().al || {};
 
   /* ---------- changer ---------- */
-  function regle(t, fn, cle) {        // ce qui vaut pour toutes les dates ; prend son rang dans « Annuler » de la fenêtre
-    const lis = () => JSON.stringify(A.lis().resa || null), remet = s => () => A.change(a => { const r = JSON.parse(s); if (r) a.resa = r; else delete a.resa; }), avant = lis();
-    if (!A.change(a => { a.resa = a.resa && typeof a.resa === "object" ? a.resa : {}; return fn(a.resa); }, cle)) return false;
-    const apres = lis(); if (apres !== avant) Resa.dehors(t, { av: remet(avant), ap: remet(apres) }, cle); return true;
+  function regle(t, fn, cle) {        // ce qui vaut pour toutes les dates : un geste de l'agenda, nommé, dans le fil des actions
+    return A.change(a => { a.resa = a.resa && typeof a.resa === "object" ? a.resa : {}; return fn(a.resa); }, cle, { nom: t + ", réservations du site", ou: "Réservations" });
   }
   const pose = (o, k, v) => { if (v === "" || v == null || v === false) delete o[k]; else o[k] = v; };
   const metAl = (k, v, cle) => regle("Allure", r => { r.al = Object.assign({}, r.al); pose(r.al, k, v); }, cle);

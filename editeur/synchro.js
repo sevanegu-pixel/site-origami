@@ -263,6 +263,7 @@ const synchro = (() => {
   function prends(cles, pages) {      // ce qui vient d'arriver dans le dossier se montre dans l'éditeur, sauf là où il y a des modifications pas enregistrées
     const s = S(), faits = cles.filter(k => !sales.has(k) && !pareil(s.pages[k], pages[k]));
     faits.forEach(k => { if (pages[k]) { s.pages[k] = copie(pages[k]); base[k] = JSON.stringify(s.pages[k]); } else { delete s.pages[k]; delete base[k]; } });
+    Fil.dehors(faits);                // ce n'est pas une action de la personne : « Annuler » n'y touche pas
     if (!faits.length || jadis) return;
     if (!pagesVersion().includes(page)) page = "index.html";
     listes();

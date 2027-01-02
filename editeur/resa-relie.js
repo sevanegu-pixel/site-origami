@@ -77,7 +77,7 @@ const ResaRelie = (() => {
   /* ---------- le rythme : souvent quand la fenêtre est ouverte, rarement sinon (Google compte le temps) ---------- */
   let ouverte_ = false;
   function veille(ouverte) { ouverte_ = !!ouverte; Resa.veille(ouverte ? OUVERTE : FERMEE); }
-  Agd.ecoute(quoi => { if (quoi === "relit") return; if (passe()) return; L.t = Date.now(); clearTimeout(garder); garder = setTimeout(ecris, 800); if (relie()) Resa.pousse(5000); });      // l'agenda a changé ici : le script l'apprend. Le plus récent des ordinateurs a raison
+  Agd.ecoute(() => { if (passe()) return; L.t = Date.now(); clearTimeout(garder); garder = setTimeout(ecris, 800); if (relie()) Resa.pousse(5000); });      // l'agenda a changé ici : le script l'apprend. Le plus récent des ordinateurs a raison
   /* les mails dessinés dans « Mails » (mails-modeles.js) partent avec le reste : le script n'attend pas que le site soit publié. Ceux qui n'y sont pas restent simples (resaSimple_) */
   let faits = { k: "", o: null };
   function modeles() {

@@ -166,30 +166,33 @@ const ResaFenetre = (() => {
   }
   function choisit(ids, o) { choix = ids; if (ids.length) ancre = ids[ids.length - 1]; repeint(); if (ids.length && !(o || {}).sansVoir) { const e = r$(`.rs-corps [data-id="${ids[ids.length - 1]}"]`); if (e) e.scrollIntoView({ block: "nearest" }); } }
   function vaDate(id) { if (id !== jour) fraiches.clear(); jour = id; q = ""; choix = []; colle = null; const z = r$(".rs-corps"); if (z) z.scrollTop = 0; const x = date(); if (x && L.passee(x)) passees = true; else if (x && !suivie(x)) autres = true; repeint(); }
-  function change(t, ids, fn, cle) { return Resa.fait(t, y => ids.forEach(i => fn(y, Resa.une(i), i)), cle); }
+  function change(t, ids, fn, cle, retour) { return Resa.fait(t, y => ids.forEach(i => fn(y, Resa.une(i), i)), cle, retour); }
+  function recule(fn) {               // annuler, rétablir : la fenêtre montre la date dont il s'agit
+    L.reprise(); const t = fn(); if (!t) return; const d = vue === "site" ? "" : L.reprise(); if (!K) return; if (d && d !== jour && !q && Resa.date(d)) vaDate(d); else if (choix.length) choix = choix.filter(Resa.une); K.parle(t); repeint();
+  }
   function vaVue(v) { if (v === vue) return; vue = v; if (v === "porte") vaCeSoir(); repeint(); K.foyer(); }
   const datesPorte = () => { const l = Resa.dates().filter(x => x.d && (x.i === jour || suivie(x))).sort((a, b) => (a.d + (a.h || "")) < (b.d + (b.h || "")) ? -1 : 1), n = l.filter(L.passee).length; return n > 12 ? l.filter((x, i) => i >= n - 12 || x.i === jour) : l; };
   function vaCeSoir() { const x = date(); if (x && x.d === A.auj()) return; const l = datesPorte().filter(y => y.d === A.auj()); if (l.length) vaDate(l[0].i); }      // la billetterie s'ouvre sur la date du jour
   function metEtats(ids, e) {
     const l = gensDe(ids).filter(r => r.s !== e); if (!l.length) return; const avant = l[0].s, c = Resa.compte(l[0].d);
-    change(`${qui(l)} : ${Resa.ETATS[e].toLowerCase()}`, l.map(r => r.id), (y, r, i) => y.pose(i, { s: e })); const a = Resa.compte(l[0].d), trop = e === "ok" && a.libres !== null && a.libres < 0;
+    const plus = l.length > 1; change({ ok: "Confirmation ", attente: "Mise en attente ", annule: plus ? "Annulation " : "Annulation de la réservation " }[e] + Resa.deQui(l), l.map(r => r.id), (y, r, i) => y.pose(i, { s: e }), "", e === "annule" ? (plus ? `Les réservations ${Resa.deQui(l)} sont de retour` : `La réservation ${Resa.deQui(l)} est de retour`) : ""); const a = Resa.compte(l[0].d), trop = e === "ok" && a.libres !== null && a.libres < 0;
     dis(`${qui(l)} : ${{ ok: l.length > 1 ? "confirmées" : "confirmée", attente: "sur la liste d'attente", annule: l.length > 1 ? "annulées" : "annulée" }[e]}${trop ? `, ${-a.libres} place${s_(-a.libres)} de trop` : ""}`, l.map(r => r.id), e === "annule" ? "annulation" : e === "ok" ? (avant === "attente" || avant === "propose" ? "liberee" : "confirmation") : "attente");
     if (e === "annule" && !annulees && choix.length === 1 && l.length === 1 && !q) { choix = []; repeint(); } void c;
   }
   function places(r, n) { const q0 = r.q; if (n < 1 || n > 999 || n === q0) return; Resa.metPlaces(r.id, n); const c = Resa.compte(r.d); dis(`${Resa.nomDe(r)} : ${Resa.places(n)}${c.libres !== null && c.libres < 0 && Resa.tient(r) ? `, ${-c.libres} de trop` : ""}`, [r.id], "change"); }
   function deplace(ids, d) {
-    const l = gensDe(ids).filter(r => r.d !== d), x = Resa.date(d); if (!l.length || !x) return; change(`${qui(l)} déplacée${s_(l.length)}`, l.map(r => r.id), (y, r, i) => y.pose(i, { d })); const c = Resa.compte(d);
+    const l = gensDe(ids).filter(r => r.d !== d), x = Resa.date(d); if (!l.length || !x) return; change(`Changement de date ${Resa.deQui(l)}`, l.map(r => r.id), (y, r, i) => y.pose(i, { d })); const c = Resa.compte(d);
     if (!q) choix = choix.filter(i => Resa.une(i).d === jour); dis(`${qui(l)} : ${L.quand(x) || x.t}${c.libres !== null && c.libres < 0 ? `, où il y a ${-c.libres} place${s_(-c.libres)} de trop` : ""}`, l.map(r => r.id), "change");
   }
   function ajoute(att) {
     const r = luVite(); if (!r || r.vide) return; const s = r.s || (att ? "attente" : "ok"), ailleurs = r.d !== jour, k = { d: r.d, n: r.n, p: r.p, q: r.q, pl: r.pl, m: r.m, tel: r.tel, note: r.note, o: r.o, s, src: "appli" }; let id = ""; if (r.paye) k.paye = Resa.du(k) || 0;
-    Resa.fait(`${[r.p, r.n].filter(Boolean).join(" ") || "Réservation"} ajoutée`, y => { id = y.neuve(k); }); vite = ""; peintLu(); if (ailleurs) vaDate(r.d); choix = [id]; const c = Resa.compte(jour);
+    Resa.fait(`Réservation ${Resa.deQui(k)}`, y => { id = y.neuve(k); }); vite = ""; peintLu(); if (ailleurs) vaDate(r.d); choix = [id]; const c = Resa.compte(jour);
     dis(`${Resa.nomDe(Resa.une(id))} : ${Resa.places(r.q)}${ailleurs ? ", " + L.quand(date()) : ""}${s === "attente" ? " en attente" : c.libres !== null && c.libres < 0 ? `, ${-c.libres} de trop` : ""}`, [id], s === "attente" ? "attente" : "confirmation");
     const e = r$(`.rs-corps [data-id="${id}"]`); if (e) e.scrollIntoView({ block: "nearest" }); const i = r$("[data-champ=vite]"); if (i) i.focus();
   }
   function previens(ids, quoi) {      // par le script du site quand il est relié, sinon dans la messagerie de la personne
     const l = gensDe(ids).filter(r => r.m); if (!l.length) return K.parle("Aucune adresse e-mail");
-    if (Resa.relie()) { Resa.fait("Mail", y => l.forEach(r => y.mail(r.id, quoi))); K.parle(l.length > 1 ? `${l.length} mails partent dans un instant` : "Le mail part dans un instant", [["Ne pas l'envoyer", "sansMail"]], 8000); return repeint(); }
+    if (Resa.relie()) { Resa.fait(`Mail à ${qui(l)}`, y => l.forEach(r => y.mail(r.id, quoi))); K.parle(l.length > 1 ? `${l.length} mails partent dans un instant` : "Le mail part dans un instant", [["Ne pas l'envoyer", "sansMail"]], 8000); return repeint(); }
     L.ecrisA(l, quoi); K.parle(l.length > 1 ? "Ta messagerie s'ouvre, les adresses en copie cachée" : "Ta messagerie s'ouvre avec le mail déjà écrit");
   }
   async function litFichier(f) {      // un .csv, parfois écrit par un vieil Excel : si l'UTF-8 ne passe pas, c'est du Windows
@@ -209,17 +212,17 @@ const ResaFenetre = (() => {
   const vieilles = () => Resa.toutes().filter(r => { const x = Resa.date(r.d); return x && x.d && L.passee(x); });
   const GESTES = {
     vue: b => vaVue(b.dataset.v), vueSite: () => vaVue("site"),
-    annule: () => { const g = Resa.annule(); if (g) { K.parle(g.mail ? "Annulé. Le mail, lui, est déjà parti." : "Annulé"); repeint(); } }, refait: () => { if (Resa.refait()) { K.parle("Rétabli"); repeint(); } },
+    annule: () => recule(Resa.annule), refait: () => recule(Resa.refait),      // la dernière chose faite sur le site, ici ou ailleurs (fil.js)
     videQ: () => { q = ""; repeint(); const c = r$("[data-champ=q]"); if (c) c.focus(); }, passees: () => { passees = !passees; repeint(); }, autres: () => { autres = !autres; repeint(); }, annulees: () => { annulees = !annulees; repeint(); },
     vaDate: b => vaDate(b.dataset.date), va: b => { const r = Resa.une(b.dataset.id); if (r) { vaDate(r.d); if (r.s === "annule") annulees = true; choisit([r.id]); } }, ferme: () => { choix = []; repeint(); K.foyer(); },
     vite: (b, ev) => ajoute(ev && ev.altKey), prendGens: b => { const g = Resa.gens(vite.replace(/\d+\s*(places?|pl|x)\b.*$/i, ""), 4)[+b.dataset.i]; prendGens(g); },
     moins: b => { const r = Resa.une(sur(b)[0]); if (r) places(r, r.q - 1); }, plus: b => { const r = Resa.une(b.closest("[data-id]").dataset.id); if (r) places(r, r.q + 1); },
-    pas: b => { const r = Resa.une(choix[0]), n = +b.dataset.n, v = b.dataset.v; if (!r) return; if (v === "q") places(r, r.q + n); else if (v === "vu") { change("Arrivées", [r.id], (y, z, i) => y.pose(i, { vu: Math.max(0, Math.min(z.q, z.vu + n)) }), "vu" + r.id); repeint(); }
+    pas: b => { const r = Resa.une(choix[0]), n = +b.dataset.n, v = b.dataset.v; if (!r) return; if (v === "q") places(r, r.q + n); else if (v === "vu") { change(`Arrivées ${Resa.deQui(r)}`, [r.id], (y, z, i) => y.pose(i, { vu: Math.max(0, Math.min(z.q, z.vu + n)) }), "vu" + r.id); repeint(); }
       else { const x = Resa.date(r.d) || {}, nom = [...new Set((x.tf || []).map(t => t[0]).concat(r.pl.map(t => t[0])))][+v.slice(2)], m = r.pl.find(t => t[0] === nom), av = r.q; if (!Resa.metTarif(r.id, nom, (m ? m[1] : 0) + n)) return K.parle("Il reste au moins une place. Pour l'enlever : « Annulée »."); const z = Resa.une(r.id); dis(`${Resa.nomDe(r)} : ${z.pl.map(t => t[1] + " " + t[0]).join(", ")}`, [r.id], z.q !== av ? "change" : ""); } },
     etatUn: b => metEtats(choix.slice(), b.dataset.e), annuleUn: b => metEtats(sur(b), "annule"), remet: b => metEtats(sur(b), "ok"), confirme: b => metEtats([b.dataset.id || b.closest("[data-id]").dataset.id], "ok"), confirmeTous: () => metEtats(Resa.repechables(jour).map(r => r.id), "ok"),
-    efface: b => { const ids = sur(b), l = gensDe(ids); if (!l.length) return; Resa.fait(`${qui(l)} effacée${s_(l.length)}`, y => ids.forEach(i => y.ote(i))); choix = []; dis(`${qui(l)} : effacée${s_(l.length)}`); K.foyer(); },
+    efface: b => { const ids = sur(b), l = gensDe(ids); if (!l.length) return; Resa.fait(`Suppression de ${l.length > 1 ? `${l.length} réservations` : "la réservation " + Resa.deQui(l)}`, y => ids.forEach(i => y.ote(i)), "", l.length > 1 ? `${l.length} réservations sont de retour` : `La réservation ${Resa.deQui(l)} est de retour`); choix = []; dis(`${qui(l)} : effacée${s_(l.length)}`); K.foyer(); },
     arrive: b => { const r = Resa.une(b.closest("[data-id]").dataset.id); arrive([r.id]); }, arriveTous: () => arrive(choix.slice()),
-    paye: () => { const r = Resa.une(choix[0]); change("Payé", [r.id], (y, z, i) => y.pose(i, { paye: Resa.du(z) })); dis(`${Resa.nomDe(r)} : ${Resa.argent(Resa.du(r), Resa.date(r.d))} payés`); },
+    paye: () => { const r = Resa.une(choix[0]); change(`Paiement ${Resa.deQui(r)}`, [r.id], (y, z, i) => y.pose(i, { paye: Resa.du(z) })); dis(`${Resa.nomDe(r)} : ${Resa.argent(Resa.du(r), Resa.date(r.d))} payés`); },
     ecrisUn: b => { const r = Resa.une(sur(b)[0]); if (r) { L.ecrisA([r], ""); } }, confirmation: () => previens(choix.slice(), Resa.une(choix[0]).s === "attente" ? "attente" : Resa.une(choix[0]).s === "annule" ? "annulation" : "confirmation"),
     previens: () => { const p = prevenir; if (p) previens(p.ids, p.quoi); prevenir = null; }, previensTous: () => previens(Resa.deDate(jour).filter(r => r.s !== "annule" && r.m).map(r => r.id), "annule"), sansMail: () => { Resa.lacheMails(); K.parle("Le mail ne partira pas"); repeint(); },
     ecrire: b => {
@@ -231,7 +234,7 @@ const ResaFenetre = (() => {
     csv: () => { const l = Resa.deDate(jour).sort(Resa.alpha); ResaCadre.telecharge(Resa.csv(l), nomFichier(date()) + ".csv", "text/csv"); K.parle(`${l.length} réservation${s_(l.length)} dans le tableau`); },
     csvTout: () => { const l = Resa.toutes(); ResaCadre.telecharge(Resa.csv(l), nomFichier() + ".csv", "text/csv"); K.parle(`${l.length} réservation${s_(l.length)} dans le tableau`); },
     colle: () => { if (!date()) return K.parle("Choisir d'abord une date"); colle = { t: "", l: [], sauf: new Set() }; repeint(); const c = r$("[data-champ=colle]"); if (c) c.focus(); }, colleFerme: () => { colle = null; repeint(); K.foyer(); }, colleFichier: () => { const i = K.D().createElement("input"); i.type = "file"; i.accept = ".csv,.tsv,.txt,text/csv,text/plain"; i.onchange = () => litFichier(i.files[0]); i.click(); },
-    colleAjoute: () => { const l = colle.l.filter((r, i) => !r.vide && !colle.sauf.has(i)), ids = []; Resa.fait(`${l.length} réservations ajoutées`, y => l.forEach(r => ids.push(y.neuve({ d: r.d || jour, n: r.n, p: r.p, q: r.q, pl: r.pl, m: r.m, tel: r.tel, note: r.note, o: r.o, s: r.s || "ok", src: "appli", paye: r.paye || 0 })))); colle = null; const c = Resa.compte(jour); dis(`${ids.length} réservation${s_(ids.length)} ajoutée${s_(ids.length)}${c.libres !== null && c.libres < 0 ? `, ${-c.libres} place${s_(-c.libres)} de trop` : ""}`); K.foyer(); },
+    colleAjoute: () => { const l = colle.l.filter((r, i) => !r.vide && !colle.sauf.has(i)), ids = []; Resa.fait(`Ajout de ${l.length} réservation${s_(l.length)}`, y => l.forEach(r => ids.push(y.neuve({ d: r.d || jour, n: r.n, p: r.p, q: r.q, pl: r.pl, m: r.m, tel: r.tel, note: r.note, o: r.o, s: r.s || "ok", src: "appli", paye: r.paye || 0 })))); colle = null; const c = Resa.compte(jour); dis(`${ids.length} réservation${s_(ids.length)} ajoutée${s_(ids.length)}${c.libres !== null && c.libres < 0 ? `, ${-c.libres} place${s_(-c.libres)} de trop` : ""}`); K.foyer(); },
     menu: b => { const n = Resa.deDate(jour).length, t = Resa.toutes().length; K.ouvrePop({ t: "menu", droite: true, l: [{ t: "Coller une liste de réservations…", s: "une personne par ligne, ou un tableau", a: "colle", non: !date() }, "-", { t: "Copier cette liste en texte", s: "pour un message", a: "copieTexte", non: !n }, { t: "Tableau de cette date (.csv)", s: "pour Excel, Numbers, Google Sheets", a: "csv", non: !n }, { t: "Tableau de toutes les dates (.csv)", a: "csvTout", non: !t }, "-", { t: "Oublier les noms des dates passées", s: "les chiffres restent ; noms, adresses et numéros s'effacent", a: "oublie", non: !vieilles().some(Resa.connue) }].concat(typeof resaMenu === "function" ? ["-"].concat(resaMenu()) : []) }, b); },
     oublie: () => { const n = Resa.oublie(vieilles()); if (n) dis(`${n} réservation${s_(n)} passée${s_(n)} : les noms sont effacés, les chiffres restent`); },
     etat: b => K.ouvrePop({ t: "etat", droite: true }, b), etatPop: b => { K.fermePop(); L.metEtat(jour, b.dataset.e); dis(`${A.etatDit(b.dataset.e)} : le site suivra après « Enregistrer »`); },
@@ -241,7 +244,7 @@ const ResaFenetre = (() => {
     optionPlus: () => { const l = courants("op"); l.push(""); surRegle("Options", r => { r.op = l; return "op"; }); repeint(); const c = r$(`[data-k="r.op.${l.length - 1}"]`); if (c) c.focus(); }, optionOte: b => { const l = courants("op"); l.splice(+b.dataset.i, 1); surRegle("Options", r => { r.op = l.length ? l : ""; return "op"; }); dis("Option enlevée"); },
     commeAutres: () => { L.regle("Comme les autres dates", jour, "date", (r, x) => { x.resa = null; }); dis("Cette date suit les autres"); },
   };
-  function arrive(ids) { const l = gensDe(ids).filter(r => r.s !== "annule"); if (!l.length) return; const la = l.every(r => r.vu >= r.q); change("Arrivées", l.map(r => r.id), (y, r, i) => y.pose(i, { vu: la ? 0 : r.q })); K.parle(`${qui(l)} : ${la ? "pas encore là" : l.length > 1 ? "arrivées" : "arrivée"}`, [["Annuler", "annule"]]); repeint(); }
+  function arrive(ids) { const l = gensDe(ids).filter(r => r.s !== "annule"); if (!l.length) return; const la = l.every(r => r.vu >= r.q); change(`Arrivée${s_(l.length)} ${Resa.deQui(l)}`, l.map(r => r.id), (y, r, i) => y.pose(i, { vu: la ? 0 : r.q })); K.parle(`${qui(l)} : ${la ? "pas encore là" : l.length > 1 ? "arrivées" : "arrivée"}`, [["Annuler", "annule"]]); repeint(); }
   function prendGens(g) { if (!g) return; const r = luVite() || {}; vite = [[g.p, g.n].filter(Boolean).join(" "), g.m, g.tel].filter(Boolean).join(" ") + " " + (r.dit && r.dit.q ? r.q + (r.q > 1 ? " places" : " place") : ""); peintLu(); const c = r$("[data-champ=vite]"); if (c) { c.focus(); c.setSelectionRange(vite.length, vite.length); } }
   function parMails(l) {              // le module « Mails » : ses modèles, rempli pour chacun ; l'envoi passe par le script des réservations quand il est relié
     mailsOuvre({ ecrire: { a: l.map(r => ({ email: r.m, prenom: r.p, nom: r.n, valeurs: L.valeurs(r) })), modele: "", valeurs: {} } });
@@ -253,9 +256,9 @@ const ResaFenetre = (() => {
     const [o, c, i, j] = k.split("."); if (o === "s") return ResaSite.ecrit(k, v, fini, e);
     if (o === "p") {
       if (c === "d") return v && deplace(choix.slice(), v); const r = Resa.une(choix[0]); if (!r) return;
-      if (c === "paye") { change("Payé", [r.id], (y, z, n) => y.pose(n, { paye: nombre(v) }), "paye" + r.id); return repeint(fini ? "" : "frappe"); }
-      if (c === "o") { const nom = e.dataset.o; change("Options", [r.id], (y, z, n) => y.pose(n, { o: v ? z.o.concat(nom) : z.o.filter(t => t !== nom) })); return repeint(); }
-      change(`${Resa.nomDe(r)} : ${{ n: "nom", p: "prénom", m: "e-mail", tel: "téléphone", note: "note" }[c]}`, [r.id], (y, z, n) => y.pose(n, { [c]: c === "m" ? v.trim().toLowerCase() : c === "note" ? v : v.replace(/\s+/g, " ") }), c + r.id); return repeint(fini ? "" : "frappe");
+      if (c === "paye") { change(`Paiement ${Resa.deQui(r)}`, [r.id], (y, z, n) => y.pose(n, { paye: nombre(v) }), "paye" + r.id); return repeint(fini ? "" : "frappe"); }
+      if (c === "o") { const nom = e.dataset.o; change(`Options ${Resa.deQui(r)}`, [r.id], (y, z, n) => y.pose(n, { o: v ? z.o.concat(nom) : z.o.filter(t => t !== nom) })); return repeint(); }
+      change(`${{ n: "Nom", p: "Prénom", m: "Adresse", tel: "Téléphone", note: "Note" }[c]} ${Resa.deQui(r)}`, [r.id], (y, z, n) => y.pose(n, { [c]: c === "m" ? v.trim().toLowerCase() : c === "note" ? v : v.replace(/\s+/g, " ") }), c + r.id); return repeint(fini ? "" : "frappe");
     }
     if (o === "r") {
       if (c === "tf") { const l = courants("tf"); if (!l[i]) return; l[i][+j] = +j ? (v.trim() ? nombre(v) : "") : v; surRegle("Tarifs", r => { r.tf = l; return "tf"; }, k + jour); return repeint(fini ? "" : "frappe"); }
@@ -355,8 +358,9 @@ const ResaFenetre = (() => {
     o = o || {}; if (o.site || o.porte) vue = o.site ? "site" : "porte"; else if (o.date || o.id) vue = "gens"; const un = o.id && Resa.une(o.id); if (o.date || un) { vaDate(o.date || un.d); if (un) { if (un.s === "annule") annulees = true; choisit([un.id]); } } else if (!date()) { const x = premiere(); jour = x ? x.i : ""; } if (o.porte) vaCeSoir();
     repeint(); K.foyer(); ResaRelie.prete().then(() => { if (!R) return; ResaRelie.veille(true); if (ResaRelie.relie()) Resa.synchro(); else if (envoiSite()) ResaRelie.verifie(); }); clearInterval(horloge); horloge = setInterval(() => { if (R && A.lis() !== vu) repeint(); }, 700); if (K && o.ajoute) { const c = r$("[data-champ=vite]"); if (c) c.focus(); } return r;
   }
-  /* « Annuler » et « Rétablir » des menus du Mac : dans cette fenêtre, ils défont les réservations */
+  /* « Annuler » et « Rétablir » des menus du Mac, cette fenêtre devant : elle dit elle-même ce qui vient d'être défait */
   if (window.atelier) { const page_ = window.atelier, ici = () => R && R.ownerDocument !== document && R.ownerDocument.hasFocus(); window.atelier = Object.assign({}, page_, { annuler: () => ici() ? GESTES.annule() : page_.annuler(), retablir: () => ici() ? GESTES.refait() : page_.retablir() }); }
+  A.ecoute(() => { if (R) repeint(); });
   Resa.ecoute(quoi => { pastille(); if (quoi === "envol" || quoi === "vus") return; if (R) repeint(); if (AgdFenetre.racine()) AgdFenetre.repeint(); });
   function pastille() {               // combien de nouvelles, sur le bouton du bord gauche
     const b = document.querySelector("#rail-resa"); if (!b) return; const n = Resa.neuves(); let p = b.querySelector("em"); if (!n) { if (p) p.remove(); return; } if (!p) { p = document.createElement("em"); b.appendChild(p); } p.textContent = n;

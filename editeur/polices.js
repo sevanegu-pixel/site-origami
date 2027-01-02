@@ -134,7 +134,7 @@ const Polices = (() => {
       if ((site.fichiers || []).includes(nom) && synchro.poids["fichiers/" + nom] === b.size) { venus[x.u] = "../fichiers/" + nom; continue; }      // déjà venue une autre fois
       const r = await xpMedias.importe([{ fichier: new File([b], nom, { type: b.type }), fiche: { nom: p.n, mots: ["police"] } }]); if (r.par[0]) venus[x.u] = "../" + r.par[0];
     }
-    const l = lues(); l.forEach(([, x]) => { if (venus[x.u]) x.u = venus[x.u]; }); if (l.length) posePolices();
+    const l = lues(); l.forEach(([, x]) => { if (venus[x.u]) x.u = venus[x.u]; }); if (l.length) { posePolices(); Fil.relis(); }
   }
   async function oublie(n) {          // plus proposée dans les autres sites ; ceux qui s'en servent ont ses fichiers
     if (!confirm(`Retirer « ${n} » de tes polices ? Elle ne sera plus proposée dans tes autres sites. Ceux qui s'en servent déjà la gardent.`)) return;
@@ -185,10 +185,12 @@ const Polices = (() => {
   function donne(n) {
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour changer une police."); return; }
     const c = cible(); if (c && c.hors) { c.met(`"${n}"`); liste(); return; }      // hors du site (l'icône, qui n'en garde que le dessin) : le site n'a pas à la porter
-    const avant = essayee, la = policesSite().some(p => p.n === n) || dansPage(n);
-    if (c) c.met(`"${n}"`);
-    const retire = avant && avant !== n && !sert(avant) ? avant : "";
-    if (!la || retire) policeSite(l => { if (retire) { const i = l.findIndex(p => p.n === retire); if (i >= 0) l.splice(i, 1); } if (!la) l.push(entree(n)); });
+    const avant = essayee, la = policesSite().some(p => p.n === n) || dansPage(n); let retire = "";
+    Fil.geste("", () => {             // la police donnée, et celle qui arrive dans le site ou en repart : un seul pas pour « Annuler »
+      if (c) c.met(`"${n}"`);
+      retire = avant && avant !== n && !sert(avant) ? avant : "";
+      if (!la || retire) policeSite(l => { if (retire) { const i = l.findIndex(p => p.n === retire); if (i >= 0) l.splice(i, 1); } if (!la) l.push(entree(n)); });
+    });
     if (c) essayee = la ? (avant === n ? n : "") : n; else if (!la) dit(`« ${n} » est ajoutée au site : elle est maintenant dans la liste « Police » du volet de droite.`);
     if (c) { peint(); peintTextesTheme(); }
     liste();
@@ -221,7 +223,7 @@ const Polices = (() => {
   function bas() { const m = R && R.querySelector("[data-mot]"); if (!m) return; m.textContent = occupe || "Fichiers .ttf, .otf, .woff, .woff2. " + (D ? "Une fois ajoutées, elles se retrouvent dans tous tes sites. " : "") + "À vérifier : leur licence doit permettre un usage sur un site."; R.querySelector("[data-ajoute]").disabled = !!occupe; }
   function apercu() { if (phrase.trim()) return phrase.trim(); if (pour && pour.texte) return pour.texte; const e = !pour && sel && trouve(sel), t = e && panneau.querySelector('[data-k="c.font"]') ? e.textContent.replace(/\s+/g, " ").trim() : ""; return t && t.length < 200 ? t.slice(0, 42) : "Compagnie Origami"; }
   function liste() {
-    const L = R && R.querySelector(".pol-liste"); if (!L || !cat) return;
+    const L = R && R.querySelector(".pol-liste"); if (!L || !cat) return; ausite = etatSite();
     const c = cible(), actuelle = c && c.actuelle ? String(c.actuelle).split(",")[0].replace(/["']/g, "").trim() : "", site_ = policesSite(), noms = new Set(site_.map(p => p.n)), mie = miennes(), nmie = new Set(mie.map(p => p.n));
     R.querySelector("[data-cible]").textContent = c ? `Un clic donne la police à ${c.nom}.` : "Aucun texte choisi : un clic ajoute la police au site.";
     const gab = doc ? [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].filter(n => !noms.has(n)).sort() : [];
@@ -264,17 +266,18 @@ const Polices = (() => {
     r.addEventListener("dragover", ev => { if ([...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); r.classList.add("lache"); } });
     r.addEventListener("dragleave", ev => { if (!r.contains(ev.relatedTarget)) r.classList.remove("lache"); });
     r.addEventListener("drop", ev => { r.classList.remove("lache"); if (!ev.dataTransfer.files.length) return; ev.preventDefault(); ev.stopPropagation(); ajoute(ev.dataTransfer.files); });
-    r.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.target.matches("input")) { ev.preventDefault(); if (ev.shiftKey) recule(avenir, pile); else recule(pile, avenir); } });
+    r.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && ev.key === "z" && !ev.target.matches("input")) { ev.preventDefault(); if (ev.shiftKey) Fil.retablit(); else Fil.annule(); } });
   }
-  let suivie = "";
+  let suivie = "", ausite = "";
   const policeChoisie = () => sel && String(((P.el[sel] || {}).c || {}).font || "").replace(/^"([^"]+)"$/, "$1"), etatChoix = () => sels.join() + "|" + policeChoisie() + "|" + version;
+  const etatSite = () => policesSite().map(p => p.n).join() + "|" + ((cible() || {}).actuelle || "");      // ce que « Annuler » a pu changer sous la fenêtre
   function suit() {                   // à chaque dessin du volet : la fenêtre suit l'objet choisi, et une police du logiciel que porte un texte (collé d'ailleurs, revenu par « Annuler ») est bien dans le site
     if (!cat || jadis) return;
     const n = policeChoisie();
-    if (n && auCatalogue(n) && !policesSite().some(p => p.n === n) && !dansPage(n)) policeSite(l => l.push({ n }));
+    if (n && auCatalogue(n) && !policesSite().some(p => p.n === n) && !dansPage(n)) Fil.muet(() => policeSite(l => l.push({ n })));      // l'appli s'en charge : ce n'est pas une action à annuler
     if (!R) return;
-    const s = etatChoix(); if (s === suivie) return; suivie = s;
-    if (sel && pour) pour = null;
+    const s = etatChoix(), t = etatSite(); if (s === suivie && t === ausite) return;
+    if (s !== suivie && sel && pour) pour = null; suivie = s;
     liste();
   }
   return { charge, poseTout, fenetre, suit, ajoute, partage, rapatrie, lisPolice, devine, miennes, montre, dans: (d, n) => amene(d, n, miennes()), quitte, catalogue: () => cat };
