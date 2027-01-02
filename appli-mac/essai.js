@@ -10,19 +10,24 @@ return Promise.race([essai(), new Promise((oui, non) => { const t0 = Date.now(),
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
+  let vus = 0, avant = debut, trou = 0;
   (function voir() {
-    let r = false;
+    let r = false, ou = "";
+    vus++; trou = Math.max(trou, Date.now() - avant); avant = Date.now();
     try { r = ok(); } catch (e) {}
-    if (r) oui(r); else if (Date.now() - debut > (limite || 40000)) non(new Error("trop long : " + quoi + (/^la page /.test(quoi) ? ouPage() : ""))); else setTimeout(voir, 100);
+    if (r) return oui(r);
+    if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
+    // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
+    non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
-const ouPage = () => { try { return " (" + [doc.readyState, doc.location.pathname, page, srcPage ? "lue" : "pas lue", doc.querySelector("#mep-css") ? "réglée" : "sans ses réglages", [...doc.querySelectorAll("img,video,iframe,link,script[src]")].filter(e => e.tagName === "IMG" ? !e.complete && e.loading !== "lazy" : e.tagName === "LINK" ? /stylesheet/.test(e.rel) && !e.sheet : e.tagName === "IFRAME").map(e => e.src || e.href).slice(0, 4).join(" ")].join(", ") + ")"; } catch (e) { return " (" + e.message + ")"; } };      // ce qu'attend une page qui ne finit pas de s'ouvrir
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
 // Le Mac de GitHub met parfois plus de 40 s à charger la page (deux fois le 26.12.2026, la même page y réussissant juste avant) : la première attente est
-// plus longue que les autres. Elle dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
+// plus longue que les autres. Une attente qui dépasse dit ce qu'elle voit : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
 const erreursJs = [];
 window.addEventListener("error", e => erreursJs.push((e.message || "erreur") + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
 window.addEventListener("unhandledrejection", e => erreursJs.push("promesse refusée : " + ((e.reason && e.reason.message) || e.reason)));
@@ -42,7 +47,7 @@ const ouEnEst = () => {
   if (erreursJs.length) vu.push("erreurs : " + erreursJs.slice(0, 4).join(" ; "));
   return vu.join(" ; ");
 };
-await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000).catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
+await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000);
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
@@ -2284,6 +2289,84 @@ if (Teintes.la()) {
     ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); Fil.dehors([CLE_AGD]); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
+}
+// 351. Les réservations (resa-coeur.js, resa-liens.js, resa-fenetre.js) : une personne écrite en une ligne, la jauge, la liste d'attente, un jour dit dans la phrase,
+// un tableau collé, annuler, la liste à imprimer ; les noms ne vont jamais dans le site. L'agenda et les réservations sont remis comme ils étaient.
+{
+  choisit(null); range(); const P351 = JSON.stringify(P), e351 = JSON.stringify(store.pages[CLE_AGD] || null), sales351 = [...sales], vue351 = localStorage.getItem("mep-resa-vue"), dort351 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant351 = null; Resa.branche({ garde: o => { avant351 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });      // rien de l'essai ne va sur le disque
+  const an = new Date().getFullYear() + 1, R351 = () => ATELIER_FENETRE.ouverte("resa"), q = s => R351().querySelector(s), gens = () => [...R351().querySelectorAll(".rs-corps .rs-l")].map(e => e.querySelector(".rs-t b").textContent + " " + e.querySelector(".rs-q b").textContent + (e.classList.contains("att") ? " attend" : "")).join(", ");
+  const appuie = (e, k, o) => e.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, o || {}))), ecris = (c, v) => { c.focus(); c.value = v; c.dispatchEvent(new Event("input", { bubbles: true })); };
+  const clic = e => { ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); }, ajoute = async (t, o) => { const c = q("[data-champ=vite]"); ecris(c, t); await dort351(30); const lu = q(".rs-lu").textContent; appuie(c, "Enter", o); await dort351(60); return lu; };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", prix: "25 / 15 CHF", dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    document.querySelector("#rail-resa").click(); await attends(() => R351() && q(".rs-tout") && q("[data-champ=vite]") && q(".rs-j.on"), "la fenêtre « Réservations »", 8000); await dort351(60);
+    verifie(/12 mars/.test(q(".rs-tete").textContent) && R351().querySelectorAll(".rs-j").length === 2, "les dates de l'agenda sont à gauche, la prochaine est ouverte (" + q(".rs-tete").textContent.replace(/\s+/g, " ").trim().slice(0, 90) + ")");
+    const lu = await ajoute("Marie Dupont 3 places marie@exemple.ch 079 123 45 67"); verifie(/Marie Dupont3 placesmarie@exemple.ch079 123 45 67/.test(lu) && gens() === "Dupont Marie 3" && /3 \/ 10/.test(q(".rs-dates").textContent), "une réservation écrite en une ligne, lue avant d'être ajoutée, et la jauge du lieu suit (" + lu + " ; " + gens() + ")");
+    await ajoute("Zoé Curtat 6"); await ajoute("famille Roux 4", { altKey: true }); verifie(gens() === "Curtat Zoé 6, Dupont Marie 3, famille Roux 4 attend" && /4 en attente/.test(q(".rs-tete").textContent), "⌥↩ met sur la liste d'attente (" + gens() + ")");
+    const lus = ["DUPONT Marie x2", "Jean-Luc de la Tour 2 places samedi", "Théâtre du Loup 8", `Paul Martin 2 13 mars`, "Marie et Paul Roux 2"].map(t => { const r = Resa.lit(t, Resa.date("d1")); return [r.p, r.n, r.q, r.d || ""].join("/"); }); const sam = new Date(an + "-03-12T12:00").getDay() === 6 ? "d1" : new Date(an + "-03-13T12:00").getDay() === 6 ? "d2" : "";
+    verifie(lus[0] === "Marie/Dupont/2/" && (!sam || lus[1] === "Jean-Luc/de la Tour/2/" + sam) && lus[2] === "/Théâtre du Loup/8/" && lus[3] === "Paul/Martin/2/d2" && lus[4] === "Marie et Paul/Roux/2/", "une ligne se lit comme on la dirait, jour compris (" + lus.join(" ; ") + ")");
+    clic([...R351().querySelectorAll(".rs-corps .rs-l")].find(e => /Curtat/.test(e.textContent)).querySelector("[data-a=annuleUn]")); await dort351(60); const b = q(".rs-annonce [data-a=confirme]"); verifie(!!b && /famille Roux/.test(b.textContent), "une annulation libère des places : la première qui attend est proposée"); if (b) clic(b); await dort351(60);
+    verifie(gens() === "Dupont Marie 3, famille Roux 4" && /7 \/ 10/.test(q(".rs-dates").textContent), "un clic la confirme (" + gens() + ")"); clic(q(".rs-haut [data-a=annule]")); await dort351(40); clic(q(".rs-haut [data-a=annule]")); await dort351(60); verifie(gens() === "Curtat Zoé 6, Dupont Marie 3, famille Roux 4 attend", "annulé deux fois, tout est revenu (" + gens() + ")");
+    const cap = (appuie(q(".rs-tout"), "Escape"), await dort351(50), q('[data-k="r.cap"]')); cap.focus(); cap.value = "20"; cap.dispatchEvent(new Event("change", { bubbles: true })); await dort351(60); verifie(Agd.lis().evs[0].resa.cap === 20 && /9 \/ 20/.test(q(".rs-dates").textContent), "la jauge se change à droite, pour toutes les dates (" + q(".rs-dates").textContent.replace(/\s+/g, " ").trim() + ")");
+    await ajoute("Anna Keller 2"); Agd.change(a => { a.evs[0].t = "Autre titre"; }); const dit351 = []; dit351.push(Fil.annule()); dit351.push(Agd.lis().evs[0].t, Resa.toutes().length); dit351.push(Fil.annule(), Resa.toutes().length); await dort351(60); verifie(dit351[1] === "Des pâtes au seum" && dit351[2] === 4 && dit351[4] === 3 && !/Keller/.test(gens()), "⌘Z depuis la page défait le titre changé dans l'agenda, puis la réservation notée avant lui (" + dit351.join(" ; ") + ")");
+    dit351.length = 0; dit351.push(Fil.retablit(), Resa.toutes().length, Fil.annule()); await dort351(60); verifie(dit351[1] === 4 && Resa.toutes().length === 3, "⇧⌘Z la remet (" + dit351.join(" ; ") + ")");
+    const l = Resa.litListe(`Nom\tPrénom\tPlaces\tDate\nMartin\tPaul\t2\t13.03.${an}\nKeller\tAnna\t\t`, Resa.date("d1")); verifie(l.length === 2 && l[0].d === "d2" && l[0].q === 2 && l[1].n === "Keller" && l[1].q === 1, "un tableau collé se lit avec ses titres de colonnes");
+    const f = ResaLiens.feuille(["d1"]), csv = Resa.csv(Resa.toutes()); verifie(/Dupont Marie/.test(f) && /Liste d'attente/.test(f) && Resa.litListe(csv, Resa.date("d1")).map(r => r.n + r.q).sort().join() === Resa.toutes().map(r => r.n + r.q).sort().join(), "la liste à imprimer, et un tableau qui se relit tel quel");
+    verifie(!/exemple\.ch|Dupont/.test(JSON.stringify(store)) && resaDe("MARIE@exemple.ch")[0].places === 3, "les noms ne sont pas dans le site");
+  } finally {
+    ATELIER_FENETRE.ferme("resa"); await dort351(60); if (e351 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e351); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant351 ? JSON.parse(avant351) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales351); vue351 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue351); await dort351(300); sales = new Set(sales351); peint();
+  }
+  verifie(JSON.stringify(P) === P351 && JSON.stringify(store.pages[CLE_AGD] || null) === e351, "l'agenda et les réservations sont comme avant");
+}
+// 352. Réserver sur le site (resa-site.js, resa-vit.js) : l'aperçu de la fenêtre des visiteurs suit les réglages, les mails se lisent, et en « Naviguer » un bouton
+// de la page l'ouvre. Rien ne part. L'agenda, la page et les réservations sont remis comme ils étaient.
+{
+  choisit(null); range(); const P352 = JSON.stringify(P), n352 = pile.length, e352 = JSON.stringify(store.pages[CLE_AGD] || null), sales352 = [...sales], vue352 = localStorage.getItem("mep-resa-vue"), dort352 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant352 = null; Resa.branche({ garde: o => { avant352 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, vu = () => { const f = q(".rs-ss iframe:not(.ml)"), h = f && f.contentDocument && f.contentDocument.querySelector("mep-resa"); return h && h.shadowRoot && h.shadowRoot.querySelector("dialog"); };
+  const mots = b => b ? b.textContent.replace(/\s+/g, " ") : "", clic = e => { ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); }, page = () => { const h = doc.querySelector("mep-resa"); return h && h.shadowRoot.querySelector("dialog"); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
+    await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
+    const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
+    ATELIER_FENETRE.ferme("resa"); await dort352(60);
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("bouton", { html: "Je réserve", href: "#resa-e1" }, 200, 50, { nom: "Réserver" }); rendu(); valide(); peint(); await dort352(60);
+    const c = document.querySelector("#panneau [data-fen-lien]"); verifie([...document.querySelectorAll("#panneau [data-fen-lien]")].some(x => x.value === "#resa-e1" && /pâtes/.test(x.selectedOptions[0].textContent)), "le volet du bouton dit qu'il mène à cette réservation (" + (c && c.value) + ")");
+    const b = doc.querySelector('mep-a a[href="#resa-e1"]'); clic(b); await dort352(150); verifie(!page(), "en « Éditer », le bouton n'ouvre rien");
+    passeMode("nav"); clic(b); await attends(() => page() && page().open, "la fenêtre des visiteurs sur la page", 8000); verifie(/Des pâtes au seum/.test(mots(page())) && /Réduit/.test(mots(page())), "en « Naviguer », il ouvre la réservation comme chez le visiteur");
+    passeMode("edit"); verifie(!doc.querySelector("mep-resa"), "revenir à « Éditer » la ferme");
+  } finally {
+    passeMode("edit"); ATELIER_FENETRE.ferme("resa"); choisit(null); while (pile.length > n352) Fil.recule(true); await dort352(60); if (e352 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e352); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant352 ? JSON.parse(avant352) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales352); vue352 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue352); await dort352(300); sales = new Set(sales352); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P352 && JSON.stringify(store.pages[CLE_AGD] || null) === e352, "la page, l'agenda et les réservations sont comme avant");
+}
+// 353. La billetterie du soir (resa-porte.js) : un appui fait entrer, l'argent et la monnaie, une vente sur place, le bilan, et le panneau « Sur un téléphone » (resa-tel.js). Rien ne part
+{
+  choisit(null); range(); const P353 = JSON.stringify(P), e353 = JSON.stringify(store.pages[CLE_AGD] || null), sales353 = [...sales], vue353 = localStorage.getItem("mep-resa-vue"), dort353 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant353 = null; Resa.branche({ garde: o => { avant353 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, mots = s => { const e = q(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }, clic = s => { const e = q(s); if (!e) throw new Error("pas de " + s); ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); return dort353(60); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 6 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    Resa.fait("essai", t => { t.neuve({ id: "R-P1", n: "Dupont", p: "Marie", q: 3, d: "d1", pl: [["Plein tarif", 2, 25], ["Réduit", 1, 15]] }); t.neuve({ id: "R-P2", n: "Martin", p: "Paul", q: 2, d: "d1" }); });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=porte]"), "la fenêtre « Réservations »", 8000); await clic("[data-a=vue][data-v=porte]"); await attends(() => q('[data-l="R-P1"]'), "la billetterie", 8000);
+    verifie(q(".rp").offsetHeight > 200 && q('[data-l="R-P1"] .rp-p').offsetHeight >= 44 && /0 entrée 5 attendues 1 libre/.test(mots(".rp-compte").replace(/(\d)(?=[a-zé])/g, "$1 ").replace(/(ée|ues)(?=\d)/g, "$1 ").replace(/\s+/g, " ")), "la billetterie montre qui est attendu (" + mots(".rp-compte") + ")");
+    await clic('[data-l="R-P1"] .rp-p'); verifie(Resa.une("R-P1").vu === 3 && /65 CHF à encaisser/.test(mots(".rs-pied")), "un appui : les trois sont entrées (" + mots(".rs-pied") + ")");
+    await clic('[data-a=p-rendu][data-v="100"]'); verifie(/à rendre 35 CHF/.test(mots(".rp-liste")), "elle donne 100 : 35 à rendre"); await clic("[data-a=p-paye]"); verifie(Resa.une("R-P1").paye === 65, "la somme est notée");
+    if (!q(".rp.large")) await clic(".rp-bas button"); await clic('.rp-tp[data-i="0"]'); await clic("[data-a=p-vend]"); const v353 = Resa.toutes().find(r => r.src === "porte"); verifie(v353 && v353.q === 1 && v353.vu === 1 && v353.paye === 25, "une place vendue sur place, entrée et payée"); await clic(".rs-pied [data-a=annule]"); verifie(!Resa.toutes().some(r => r.src === "porte"), "« Annuler » la reprend");
+    await clic("[data-a=p-filtre][data-f=bilan]"); verifie(/Entrées ?3/.test(mots(".rp-bilan")) && /65 CHF/.test(mots(".rp-bilan")), "le bilan compte les entrées et la caisse (" + mots(".rp-bilan").slice(0, 80) + ")");
+    await clic(".rp-titre [data-a=p-volet][data-v=plus]"); verifie(/Sur un téléphone/.test(mots(".rp-cote")) && !q(".rp-qr"), "« Sur un téléphone » s'ouvre, sans rien donner tant que le script n'est pas relié (" + mots(".rp-cote").slice(0, 60) + ")");
+    const t353 = await (await fetch("billetterie.html")).text(); verifie(/resa-porte\.js/.test(t353) && /billetterie\.js/.test(t353), "la page du téléphone est à côté de l'éditeur");
+  } finally {
+    ATELIER_FENETRE.ferme("resa"); await dort353(60); if (e353 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e353); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant353 ? JSON.parse(avant353) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales353); vue353 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue353); await dort353(300); sales = new Set(sales353); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P353 && JSON.stringify(store.pages[CLE_AGD] || null) === e353, "la page, l'agenda et les réservations sont comme avant");
 }
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
