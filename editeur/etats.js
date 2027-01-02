@@ -95,6 +95,7 @@ function suitDevoile() {              // la sélection change (choisit, editeur.
   if (mode !== "edit") { fermeDevoiles(); return; }
   const e = sel && trouve(sel);
   fermeDevoiles(x => e && (x.e.contains(e) || (x.par && x.par.isConnected && (x.par === e || x.par.contains(e) || e.contains(x.par)))));
+  if (e) Zones.devoile(e);            // dans un onglet, un volet fermé d'un module ajouté : il s'ouvre (zones.js)
   if (e && !vu(e)) devoile(e);
   if (etatEdite) montreEtat(etatEdite);
 }
