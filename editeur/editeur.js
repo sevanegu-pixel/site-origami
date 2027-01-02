@@ -322,13 +322,13 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
 }
 /* Pour bordSuitDecoupe (moteur.js), de quoi peindre une bordure qui suit la découpe d'un élément du site. it.pa : 1 son ::after est libre, 2 son ::before l'est,
    4 un calque y demande « position:relative », 8 un filtre peut s'y poser (pas d'objet fixé à l'écran dedans, qu'un filtre décrocherait) ; it.tb : sa taille ;
-   it.gf : les filtres que le gabarit lui donne, que le filtre de la bordure ne doit pas chasser. */
+   it.gf : les filtres que le gabarit lui donne, que le filtre de la bordure ne doit pas chasser ; it.rx : les coins qu'il lui donne. */
 function calquesLibres(e, avant) {
   if (!e) return 0; if (e.tagName === "MEP-A") return 3;
   if (SANS_CALQUE.test(e.tagName)) return 8;      // une image, une vidéo : pas de calque à elles, un filtre
   let fixe = false, pose = false;
   [...e.querySelectorAll("*")].forEach(x => { const p = win.getComputedStyle(x).position; if (p === "fixed") fixe = true; else if (p === "absolute" && x.offsetParent !== e) pose = true; });
-  const filtre = fixe ? 0 : 8, libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000"; };      // 2147483000 : le calque est déjà le nôtre
+  const filtre = fixe ? 0 : 8, libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000" || p.getPropertyValue("--mep-q").trim() === "1"; };      // le calque est déjà le nôtre (bordSuitDecoupe, calqueVide)
   const cs = win.getComputedStyle(e); if (!/^visible( visible)?$/.test(cs.overflow)) return filtre;      // il couperait le calque au ras de la bordure
   let r = (libre("::after") ? 1 : 0) | (libre("::before") ? 2 : 0);
   if (r && (cs.position === "static" || (avant & 4))) { if (pose) return filtre; r |= 4; }      // « position:relative » décrocherait les objets posés dedans
@@ -337,7 +337,8 @@ function calquesLibres(e, avant) {
 function noteCalques(it, e) {
   it.pa = calquesLibres(e, it.pa); if (e.tagName === "MEP-A") return;
   if (e.offsetWidth > 0 && e.offsetHeight > 0) it.tb = [e.offsetWidth, e.offsetHeight];
-  const f = win.getComputedStyle(e).filter, c = it.c || {};
+  const cs = win.getComputedStyle(e), f = cs.filter, c = it.c || {}, r = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(k => cs[`border${k}Radius`] || "");
+  if (!c.rond && !c.rayons && c.rayon == null) { if (r.every(v => /^\d+%$/.test(v) && parseFloat(v) >= 50)) it.rx = "50%"; else if (r.some(v => parseFloat(v) > 0) && r.every(v => /^[\d.]+px$/.test(v))) it.rx = r.map(parseFloat); else delete it.rx; }      // les coins que le gabarit lui donne
   if (!/mep-/.test(f) && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) && !(c.omb && c.omb.forme)) { if (f && f !== "none") it.gf = f; else delete it.gf; }
 }
 /* Dans une rangée ou une colonne du gabarit (« flex »), c'est elle qui partage la place : une largeur (une hauteur dans une colonne) réglée n'y ferait rien,
@@ -1173,7 +1174,7 @@ function touche(e) {
     choisit(el && el.parentElement && el.parentElement !== doc.documentElement && el !== doc.body && el.tagName !== "MEP-A" && el.parentElement.tagName !== "MEP-F" ? el.parentElement : null); return;
   }
   if (cmd && k === "v") return fait(() => e.altKey ? collerStyle() : coller());
-  if (cmd && k === "a") return fait(() => { if (!(outil === "decouper" && tousLesPoints())) toutChoisir(); });      // dans la découpe : tous les points de la forme (decouper.js)
+  if (cmd && k === "a" && !e.altKey) return fait(() => { if (!(outil === "decouper" && tousLesPoints())) toutChoisir(); });      // dans la découpe : tous les points de la forme (decouper.js)
   if (!sel) return;
   if (cmd && k === "c") return fait(() => e.altKey ? copierStyle() : copier());
   if (cmd && k === "x") return fait(couper);

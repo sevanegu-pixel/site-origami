@@ -289,7 +289,7 @@ function defaitBoite() {              // « Défaire la boîte » : ses objets r
     changeBoite(ss, boiteDe(B)); Groupes.herite(ss, groupes);
     ss.forEach((s, i) => { chaqueGeo(P.el[s], g => { g.z = zB + z[i] - bas; }); });      // devant ce qui reste de la boîte, dans le même ordre
     const a = ajoutDe(B);
-    if (fondPeint(c) || (c.bd && c.bd.e) || aOmbre(c.omb) || c.bflou) { a.type = "forme"; a.data = {}; if (P.el[B].nom === "Boîte") P.el[B].nom = TYPES.forme; pris.push(B); }
+    if (fondPeint(c) || aBordure(c.bd) || aOmbres(c) || c.bflou || orneVu(c) || (c.filet && c.filet.e)) { a.type = "forme"; a.data = {}; if (P.el[B].nom === "Boîte") P.el[B].nom = TYPES.forme; pris.push(B); }
     else { P.aj.splice(P.aj.indexOf(a), 1); delete P.el[B]; }
     pris = pris.concat(ss);
   });

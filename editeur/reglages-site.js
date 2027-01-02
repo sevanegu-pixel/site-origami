@@ -61,7 +61,8 @@ function suisMail(avant) {            // l'adresse du site n'est plus « avant �
   Object.keys(store.pages).forEach(k => {
     const e = store.pages[k]; if (k === CLE_SITE || !la(JSON.stringify(parts.map(q => e[q])))) return;
     parts.forEach(q => { if (e[q]) changeTextes(e[q], f); });
-    e.out = sortie(k, e); marque(k);
+    if (k === CLE_AGD) Agd.relit(); else e.out = sortie(k, e);
+    marque(k);
   });
   changeTextes(P, f); srcCopies.clear(); dernier = JSON.stringify(P); sels = sels.map(f); sel = sel && f(sel);
 }
@@ -650,6 +651,7 @@ const ReglagesSite = (() => {
 function fenetreSite(rubrique) { return ReglagesSite.fenetre(rubrique); }
 const peintSite = () => ReglagesSite.repeint();
 async function avantSortie() {        // ce qui doit être dans les fichiers du site avant qu'il s'enregistre, se montre dans le navigateur ou s'exporte
+  Agd.refaitPages();
   await ReglagesSite.iconeAJour().catch(e => { console.warn(e); dit("L'icône du site n'a pas pu être faite : " + e.message, 9000); });
   await Polices.rapatrie();
 }
