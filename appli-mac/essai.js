@@ -2889,15 +2889,16 @@ if (Teintes.la()) {
     const c110 = b110.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .pv img`));
     verifie(c110.every((i, n) => i && i.getAttribute("src").includes("/" + b110[n] + ".webp")), "chaque case montre la vraie image de son bouton (sans : " + b110.filter((k, n) => !c110[n]).join(", ") + ")");
     win.scrollTo({ top: 0, behavior: "instant" });
-    const ratesB = []; let neon110 = "";
+    const ratesB = [], polices110 = new Set(); let neon110 = "";
     for (const k of b110) {
       choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, c = (P.el[s] || {}).c || {}, an = c.an || {};
       if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !(c.sv ? css110().includes(s + ":hover") : an.m || (an.l || {}).s)) ratesB.push(k);      // son survol est une règle de la page, ou un geste de la souris (anime-souris.js, anime-texte.js)
       if (k === "bout-neon") neon110 = win.getComputedStyle(trouve(s)).color;
+      policesSite().forEach(p => polices110.add(p.n)); choisit(null); recule(pile, avenir);      // la page ne garde pas cent boutons : chaque geste la relit en entier
     }
     verifie(!ratesB.length, "les " + b110.length + " boutons se posent, chacun avec son effet sous la souris (ratés : " + ratesB.join(", ") + ")");
     verifie(/57, 255, 20/.test(neon110), "le bouton « Néon » a sa couleur (" + neon110 + ")");
-    verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
+    verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => polices110.has(n)), "leurs polices du logiciel rejoignent le site (" + [...polices110].join(", ") + ")");
     choisit(null); NOUVEAUX["mod:bout-verre"](); const v110 = win.getComputedStyle(trouve(sel)), r110 = css110().split("}").find(x => x.includes(sel + "{")) || "";
     bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r110) ? "flou 12 px" : "sans flou") + " ; lu : " + v110.webkitBackdropFilter + " / " + v110.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
     verifie(/-webkit-backdrop-filter:blur\(12px\)/.test(r110) && /[;{]backdrop-filter:blur\(12px\)/.test(r110), "le bouton « Verre » floute ce qui est derrière : la règle est dans la page (" + bilan.verre + ")");
@@ -2908,6 +2909,7 @@ if (Teintes.la()) {
       if (MODELES[k].photos) poseModele(k, ph110); else NOUVEAUX["mod:" + k]();
       const f = [...doc.querySelectorAll("mep-f")].pop();
       if (doc.querySelectorAll("mep-f").length !== n + 1 || !f || f.querySelectorAll("mep-a").length !== attendu) ratesF.push(k + " (" + (f ? f.querySelectorAll("mep-a").length : 0) + "/" + attendu + ")");
+      choisit(null); recule(pile, avenir);
     }
     verifie(!ratesF.length, "les " + f110.length + " fenêtres se posent avec tous leurs objets (ratés : " + ratesF.join(", ") + ")");
   } finally { choisit(null); while (pile.length > n110) recule(pile, avenir); fenId = null; fenAJour(); choisit(null);
