@@ -250,7 +250,7 @@ const Fil = (() => {
   /* ---------- dire ce qu'une étape a fait ---------- */
   const SORTES = [                    // les réglages d'un objet, par mot : le premier qui convient
     [/^c\.html$|^data\.html$/, "Texte"], [/^(c|data)\.(src|alt)$/, "Image"], [/^c\.(fit|posx|posy|zoom|cadre|colle)$/, "Cadrage"], [/^c\.color$/, "Couleur"], [/^c\.font$/, "Police"],
-    [/^c\.(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon|bflou)$/, "Fond"], [/^c\.(bd|bordv)$/, "Bordure"], [/^c\.(rayons?|rond)$/, "Coins"], [/^c\.omb$/, "Ombre"], [/^c\.(opf?|mel)$/, "Transparence"],
+    [/^c\.(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon|bflou)$/, "Fond"], [/^c\.(bd|bordv)$/, "Bordure"], [/^c\.(rayons?|rond)$/, "Coins"], [/^c\.mgs$/, "Largeur"], [/^hm$/, "Avertissement des marges"], [/^c\.omb$/, "Ombre"], [/^c\.(opf?|mel)$/, "Transparence"],
     [/^c\.(fil|fx\w*)$/, "Effets"], [/^c\.(an|defil|par|dep|fige|sansanim|arret|doux)$/, "Animation"], [/^(c\.)?sv(x|par)?$/, "Survol"], [/^c\.(lien|lienc|href|cible|bulle)$|^data\.(href|cible)$/, "Lien"], [/^c\.st$/, "Style de texte"],
     [/^c\.sb$/, "Style de bouton"], [/^c\.des$/, "Dessin"], [/^c\.fen$/, "Fenêtre"], [/^c\.(pas|mnu|barr|lns|selt)$/, "Navigation"],
     [/^c\.(gras|ital|maj|ls|ws|deco|dt|alignf?|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|lmax|lmaxt|lmaxm|sensx)$|^g\.(fs|lh|al)$/, "Écriture"],
@@ -372,6 +372,7 @@ const Fil = (() => {
     }
     else if (t.change.length) {
       const c = new Set([].concat(...t.change.map(y => y.c)).map(sorteDe)), ou = [...new Set([].concat(...t.change.map(y => y.ou)))]; if (c.size === 2 && c.has("Taille")) c.delete("Déplacement");      // agrandir par la gauche déplace aussi
+      if (c.has("Largeur")) c.delete("Coins");      // une largeur de section toute faite vient avec ses coins (plus-marges.js)
       if (c.has("Groupe")) c.forEach(y => y === "Groupe" || c.delete(y));      // grouper renote aussi la place de chacun
       d.nom = d.nom || (c.size === 1 ? [...c][0] : "Réglages") + " " + de(t.change) + (ou.length === 1 && ou[0] === "m" ? " sur téléphone" : ou.length === 1 && ou[0] === "t" ? " sur tablette" : "");
     } else d.nom = d.nom || (t.ordre ? "Ordre des sections" : f ? f[1] : "Modification");
