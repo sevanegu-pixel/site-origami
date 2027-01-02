@@ -1,0 +1,46 @@
+{
+ "id": "route",
+ "ordre": 10,
+ "special": false,
+ "nom": "Sur la route",
+ "idee": "Une route à ligne jaune traverse toute la page et passe d'un panneau à l'autre : chaque ville est un panneau, chaque nouvelle une borne kilométrique.",
+ "pour": "Tournée, théâtre de rue, camion, voyage",
+ "couleurs": [
+  "#f6e7c8",
+  "#1f2340",
+  "#ffc400",
+  "#0b6b4a",
+  "#f0572b",
+  "#8fd0d6"
+ ],
+ "polices": [
+  "Overpass"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "La route",
+   "idee": "La route part de l'horizon et descend toute la page, de panneau en panneau."
+  },
+  {
+   "f": "etapes.html",
+   "nom": "Étapes",
+   "idee": "Un grand panneau d'autoroute avec toutes les villes, et le trajet en pointillé."
+  },
+  {
+   "f": "camion.html",
+   "nom": "Le camion",
+   "idee": "Le camion qui s'ouvre, ses pièces numérotées, et sa fiche en plaque d'immatriculation."
+  },
+  {
+   "f": "carnet.html",
+   "nom": "Carnet de bord",
+   "idee": "Les nouvelles, rangées par kilomètre : une borne, une image, quelques lignes."
+  },
+  {
+   "f": "arreter.html",
+   "nom": "Nous arrêter",
+   "idee": "Un vrai panneau STOP et le formulaire pour faire venir le camion."
+  }
+ ]
+}

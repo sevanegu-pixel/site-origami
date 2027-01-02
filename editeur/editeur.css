@@ -752,6 +752,11 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 .ms-pastilles{display:flex;gap:3px;margin-top:2px}
 .ms-pastilles i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff33}
 .ms-idee{min-height:3em}
+.ms-sites{max-height:max(210px,calc(100vh - 470px));overflow:auto;padding:2px 4px 2px 2px;margin:8px 0}
+.ms-sites .ms-rien{grid-column:1/-1}
+.ms-vue{flex:0 0 118px;font-size:11px;color:var(--doux)}
+.ms-vue img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:5px;display:block;margin-bottom:3px}
+.ms-vue:hover{color:var(--txt)}
 .ms-pages{max-height:46vh;overflow:auto;margin:6px 0 0;padding-right:4px}
 .ms-cherche{position:sticky;top:0;z-index:1;width:100%;box-sizing:border-box;margin-bottom:4px;padding:7px 9px;background:var(--fond);color:inherit;border:1px solid var(--trait);border-radius:6px;color-scheme:dark}
 .ms-groupe{margin:8px 0 10px}

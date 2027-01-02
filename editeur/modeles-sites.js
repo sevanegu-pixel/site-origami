@@ -27,6 +27,7 @@ const ModelesSites = (() => {
     bulle.style.top = Math.max(10, Math.min(innerHeight - H - 10, r.top + r.height / 2 - H / 2)) + "px";
     const ou = dlg.open ? dlg : document.body; if (bulle.parentNode !== ou) ou.appendChild(bulle);      // au-dessus de la fenêtre ouverte (showModal la met à part), sinon dans la page
     bulle.hidden = false;
+    const im = new Image(), b = bulle.firstChild; im.onload = () => { if (bulle.firstChild !== b) return; const h = Math.min(H, Math.round(L * im.naturalHeight / im.naturalWidth)); bulle.style.height = h + "px"; bulle.style.top = Math.max(10, Math.min(innerHeight - h - 10, r.top + r.height / 2 - h / 2)) + "px"; }; im.src = src;      // une page courte : pas de blanc dessous
   }
   const cache = () => { if (bulle) bulle.hidden = true; };
   function survols(boite) {
@@ -37,23 +38,34 @@ const ModelesSites = (() => {
   }
 
   /* ---------- « Nouveau site… » ---------- */
+  const VIDE = "Un site d'une seule page, vide, avec les styles de base.";
   async function nouveauSite() {
     if (dlg.hasAttribute("open")) return dit("Finir d'abord ce que demande la fenêtre ouverte");
     const l = (await charge()).filter(m => !m.special);
     dlg.innerHTML = `<h3>Nouveau site</h3>
       <p class="petit">Partir d'une page vierge, ou d'un modèle : ses pages, ses couleurs, ses polices et ses images arrivent dans le nouveau site, et tout s'y change ensuite. Les images des modèles sont des dessins faits pour eux, libres de droits.</p>
-      <div class="ms-grille">
-        <button class="ms-carte choisie" data-m=""><span class="ms-vide">+</span><b>Page vierge</b><span class="petit">Tout se compose ici, section par section</span></button>
-        ${l.map(m => `<button class="ms-carte" data-m="${esc(m.id)}" data-long="${esc(apercu(m, "index.html", true))}"><img src="${esc(apercu(m, "index.html"))}" alt="" loading="lazy"><b>${esc(m.nom)}</b><span class="petit">${esc(m.pour || "")}</span>${pastilles(m)}</button>`).join("")}
+      <input type="search" class="ms-cherche" placeholder="Chercher un modèle : cirque, boutique, film…" aria-label="Chercher un modèle de site">
+      <div class="ms-grille ms-sites">
+        <button class="ms-carte choisie" data-m="" data-mots="page vierge vide blanche"><span class="ms-vide">+</span><b>Page vierge</b><span class="petit">Tout se compose ici, section par section</span></button>
+        ${l.map(m => `<button class="ms-carte" data-m="${esc(m.id)}" data-long="${esc(apercu(m, "index.html", true))}" data-mots="${esc(nu([m.nom, m.pour, m.idee, m.pages.map(p => p.nom).join(" ")].join(" ")))}"><img src="${esc(apercu(m, "index.html"))}" alt="" loading="lazy"><b>${esc(m.nom)}</b><span class="petit">${esc(m.pour || "")}</span>${pastilles(m)}</button>`).join("")}
+        <p class="petit ms-rien" hidden>Aucun modèle ne porte ce mot.</p>
       </div>
-      <p class="petit ms-idee" data-idee>Un site d'une seule page, vide, avec les styles de base.</p>
+      <p class="petit ms-idee" data-idee>${VIDE}</p>
+      <div class="ms-rang ms-vues" data-vues hidden></div>
       <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Créer le site…</button></div>`;
     let choix = "";
     dlg.querySelectorAll(".ms-carte").forEach(b => b.onclick = () => {
       choix = b.dataset.m; dlg.querySelectorAll(".ms-carte").forEach(x => x.classList.toggle("choisie", x === b));
       const m = l.find(x => x.id === choix);
-      $("[data-idee]", dlg).innerHTML = m ? `<b>${esc(m.nom)}</b> : ${esc(m.idee)}<br>Pages : ${m.pages.map(p => esc(p.nom)).join(", ")}. Polices : ${esc((m.polices || []).join(", "))}.` : "Un site d'une seule page, vide, avec les styles de base.";
+      $("[data-idee]", dlg).innerHTML = m ? `<b>${esc(m.nom)}</b> : ${esc(m.idee)}<br>Polices : ${esc((m.polices || []).join(", "))}.` : VIDE;
+      const vues = $("[data-vues]", dlg); cache(); vues.hidden = !m;      // toutes ses pages, avant de choisir : chacune défile en entier sous la souris
+      vues.innerHTML = m ? m.pages.map(p => `<span class="ms-vue" data-long="${esc(apercu(m, p.f, true))}" title="${esc(p.idee || "")}"><img src="${esc(apercu(m, p.f))}" alt=""><span>${esc(p.nom)}</span></span>`).join("") : "";
+      survols(vues);
     });
+    $(".ms-cherche", dlg).oninput = ev => {      // ne garde que les modèles dont le nom, l'usage, l'idée ou une page contient ce qu'on tape
+      const q = nu(ev.target.value.trim()); let vu = 0; cache();
+      dlg.querySelectorAll(".ms-sites .ms-carte").forEach(b => { b.hidden = !!q && !b.dataset.mots.includes(q); if (!b.hidden) vu++; }); $(".ms-rien", dlg).hidden = !!vu;
+    };
     dlg.querySelectorAll(".ms-carte").forEach(b => b.ondblclick = () => { b.onclick(); $("[data-ok]", dlg).onclick(); });
     survols(dlg);
     $("[data-x]", dlg).onclick = () => { cache(); fermeDlg(); };
