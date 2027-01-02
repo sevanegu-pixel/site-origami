@@ -60,9 +60,9 @@ function StudioOutils(E) {
     },
   };
   const FONDS = [["flou", "Flou", "La vidéo elle-même, agrandie et floue"], ["#000000", "Noir"], ["couleur", "Couleur"]];
-  function sousFormes(seul) {         // remplir le film, ou rester entier dedans
-    const c = visee("c", E.P()); if (!c) return ""; const r = c.r || {}, f = r.bord && r.bord.fond || "#000000", on = f === "flou" ? "flou" : f === "#000000" ? "#000000" : "couleur"; const debut = `<div class="st-seg" role="group"><button data-entier="" class="${c.entier ? "" : "on"}" title="L'image couvre tout le film ; ce qui dépasse est coupé">Remplir</button><button data-entier="1" class="${c.entier ? "on" : ""}" title="On voit toute l'image, avec un fond autour">Entier, avec un fond</button></div>${c.entier ? `<div class="st-seg" role="group">${FONDS.map(([v, n, t]) => `<button data-fond="${v}" class="${on === v ? "on" : ""}"${t ? ` title="${esc(t)}"` : ""}>${n}</button>`).join("")}</div>${on === "couleur" ? Z().teinte("bord.fond", f, "Couleur", true) : ""}` : ""}`;
-    return seul ? debut : `${E.P().c.length > 1 ? `<p>La forme vaut pour tout le film ; chaque morceau garde son cadrage.</p>` : ""}${debut}${sect("mouvement", "Le cadre bouge", ["c.mv"], mouvement)}`;
+  function sousFormes(quoi) {         // remplir le film, ou rester entier dedans ; quoi : 1, ce choix seul ; "bouge", le cadre qui bouge
+    const c = visee("c", E.P()); if (!c) return ""; if (quoi === "bouge") return sect("mouvement", "Le cadre bouge", ["c.mv"], mouvement); const r = c.r || {}, f = r.bord && r.bord.fond || "#000000", on = f === "flou" ? "flou" : f === "#000000" ? "#000000" : "couleur"; const debut = `<div class="st-seg" role="group"><button data-entier="" class="${c.entier ? "" : "on"}" title="L'image couvre tout le film ; ce qui dépasse est coupé">Remplir</button><button data-entier="1" class="${c.entier ? "on" : ""}" title="On voit toute l'image, avec un fond autour">Entier, avec un fond</button></div>${c.entier ? `<div class="st-seg" role="group">${FONDS.map(([v, n, t]) => `<button data-fond="${v}" class="${on === v ? "on" : ""}"${t ? ` title="${esc(t)}"` : ""}>${n}</button>`).join("")}</div>${on === "couleur" ? Z().teinte("bord.fond", f, "Couleur", true) : ""}` : ""}`;
+    return quoi ? debut : `${E.P().c.length > 1 ? `<p>La forme vaut pour tout le film ; chaque morceau garde son cadrage.</p>` : ""}${debut}`;
   }
 
   /* ---------- Son ---------- */

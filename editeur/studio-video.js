@@ -63,7 +63,7 @@ const StudioVideo = (() => {
     };
     const VIDE = { t: 1, l: [], fin: [], pl: { P: { f: {}, t: [] }, l: [], duree: 1e9, boucle: 0 } }; let boiteDe = null, Pa = null;
     const V = E.V = StudioVue(E, q(".st-hote")), O = StudioOutils(E), formeVue = V.forme;
-    Object.assign(E, { outils: O.outils, traces: O.traces, pied: O.pied, sousFormes: seul => { const v = vise(); return v && v.i ? "" : O.sousFormes(seul); }, borneDe: O.borneDe, lis: O.lis, ecris: O.ecris, clic: O.clic, essaie: O.essaie, champ: O.champ, ouverts: O.ouverts, P_: () => Pa, choisit, pose, va, joue: () => lecture(), image, joint: O.joint, entete });
+    Object.assign(E, { outils: O.outils, traces: O.traces, pied: O.pied, sousFormes: quoi => { const v = vise(); return v && v.i ? "" : O.sousFormes(quoi); }, borneDe: O.borneDe, lis: O.lis, ecris: O.ecris, clic: O.clic, essaie: O.essaie, champ: O.champ, ouverts: O.ouverts, P_: () => Pa, choisit, pose, va, joue: () => lecture(), image, joint: O.joint, entete });
     Pa = StudioPanneaux(E, q(".st-rail"), volet, ["morceau", "recadrer", "filtres", "regler", "effets", "local", "bords", "son", "textes", "passages", "film"]); E.ic = Pa.ic; E.menu = menuMorceau; E.ouvre = ouvre;
     volet.addEventListener("pointerdown", O.tire); volet.addEventListener("dblclick", O.doubleClic);
     E.gestes = gestes(); const TT = E.TT = StudioTemps(E, q(".st-temps")); Object.assign(S, { E, V, P: Pa, F, TT, sources, projet: () => P, plan: () => pl });
@@ -131,6 +131,7 @@ const StudioVideo = (() => {
     /* ---------- choisir ---------- */
     function choisit(s, o) {
       const meme = JSON.stringify(s) === JSON.stringify(sel); sel = s; const outil = Pa.outil(), partage = /^(filtres|recadrer|regler|effets|local|bords)$/.test(outil); if (o && o.va && s && s.g === "t") { const i = P.t.find(y => y.id === s.id); if (T < i.de || T >= i.de + i.d) va(i.de + Math.min((i.in && i.in.d || 0) + .05, i.d / 2)); }
+      if (s && s.g === "p" && !meme && !joue) { const x = pl.l.find(y => y.c.id === s.id); if (x && (T < x.a - x.ts - .02 || T > x.a + .02)) va(x.a - x.ts / 2); }      // on voit le passage qu'on règle
       if (!meme || !s) { TT.dessine(); V.peint(); } const i = objet(), v = !s ? outil : s.g === "s" ? "son" : s.g === "p" ? "passages" : s.g === "t" ? partage && i && (i.g === "image" || i.g === "video") ? outil : i && i.g === "video" && outil === "son" ? "son" : "textes" : partage || outil === "son" ? outil : "morceau"; if (!meme || v !== outil) Pa.montre(v);
     }
     function ouvre(s) { if (s.g === "c") { const x = pl.l.find(y => y.c.id === s.id); if (x && (T < x.de || T > x.a)) va(x.de + x.te); choisit(s); Pa.montre("recadrer"); } else if (s.g === "t") { choisit(s, { va: 1 }); E.ouvreBoite(s.id); } else choisit(s); }

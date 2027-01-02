@@ -231,7 +231,7 @@ function StudioVue(E, hote) {
     if (pip || !outil || !E.img() || V.essai && !outil.cadre || E.film && V.joue) { dessus.hidden = true; return; } dessus.hidden = tient || (V.essai && !!outil.cadre) || false;
     if (outil.cadre) marqueCadre(r); else if (outil.zone && outil.zone()) marqueZone(); else if (outil.point) marquePoint(); else dessus.replaceChildren();
   }
-  V.outil = o => { const c0 = enCadre(); outil = o || null; rogne = null; dessus.replaceChildren(); hote.classList.toggle("cadre", enCadre()); if (c0 !== enCadre()) ditZoom(); V.peint(); }; V.ouFilm = ouFilm;
+  V.outil = o => { const c0 = enCadre(); outil = o || null; rogne = null; dessus.replaceChildren(); hote.classList.toggle("cadre", enCadre()); if (c0 !== enCadre()) ditZoom(); else if (c0 && V.R && V.R.l) marqueCadre(E.r()); V.peint(); };      // le cadre reste là d'une image à l'autre, sans clignoter V.ouFilm = ouFilm;
   V.enCadre = enCadre; V.couleur = couleur;
 
   const veille = new F.ResizeObserver(() => { V.peint(); if (!z) F.requestAnimationFrame(ditZoom); }); veille.observe(hote);
