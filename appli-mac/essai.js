@@ -8,10 +8,16 @@ return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
+  let vus = 0, avant = debut, trou = 0;
   (function voir() {
-    let r = false;
+    let r = false, ou = "";
+    vus++; trou = Math.max(trou, Date.now() - avant); avant = Date.now();
     try { r = ok(); } catch (e) {}
-    if (r) oui(r); else if (Date.now() - debut > (limite || 40000)) non(new Error("trop long : " + quoi)); else setTimeout(voir, 100);
+    if (r) return oui(r);
+    if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
+    // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
+    non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
@@ -19,7 +25,7 @@ const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEve
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
 // Le Mac de GitHub met parfois plus de 40 s à charger la page (deux fois le 26.12.2026, la même page y réussissant juste avant) : la première attente est
-// plus longue que les autres. Elle dit ce qu'elle voit quand la page n'arrive pas : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
+// plus longue que les autres. Une attente qui dépasse dit ce qu'elle voit : sans cela, un Mac trop lent ou coupé du réseau ne se distingue pas d'un défaut de l'appli.
 const erreursJs = [];
 window.addEventListener("error", e => erreursJs.push((e.message || "erreur") + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")"));
 window.addEventListener("unhandledrejection", e => erreursJs.push("promesse refusée : " + ((e.reason && e.reason.message) || e.reason)));
@@ -39,7 +45,7 @@ const ouEnEst = () => {
   if (erreursJs.length) vu.push("erreurs : " + erreursJs.slice(0, 4).join(" ; "));
   return vu.join(" ; ");
 };
-await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000).catch(e => { throw new Error(e.message + " (" + ouEnEst() + ")"); });
+await attends(() => typeof doc !== "undefined" && doc && doc.querySelector("#mep-css") && doc.readyState === "complete", "la page dans le cadre", 120000);
 const bilan = { moteur: navigator.userAgent, page: win.location.pathname };
 // Les barres de défilement qui prennent de la place (Mac avec une souris, Windows) : [verticale, horizontale], en pixels ; et ce qui dépasse à droite de la page.
 const barres = () => [win.innerWidth - doc.documentElement.clientWidth, win.innerHeight - doc.documentElement.clientHeight];
@@ -2282,6 +2288,84 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
 }
+// 351. Les réservations (resa-coeur.js, resa-liens.js, resa-fenetre.js) : une personne écrite en une ligne, la jauge, la liste d'attente, un jour dit dans la phrase,
+// un tableau collé, annuler, la liste à imprimer ; les noms ne vont jamais dans le site. L'agenda et les réservations sont remis comme ils étaient.
+{
+  choisit(null); range(); const P351 = JSON.stringify(P), e351 = JSON.stringify(store.pages[CLE_AGD] || null), sales351 = [...sales], vue351 = localStorage.getItem("mep-resa-vue"), dort351 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant351 = null; Resa.branche({ garde: o => { avant351 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });      // rien de l'essai ne va sur le disque
+  const an = new Date().getFullYear() + 1, R351 = () => ATELIER_FENETRE.ouverte("resa"), q = s => R351().querySelector(s), gens = () => [...R351().querySelectorAll(".rs-corps .rs-l")].map(e => e.querySelector(".rs-t b").textContent + " " + e.querySelector(".rs-q b").textContent + (e.classList.contains("att") ? " attend" : "")).join(", ");
+  const appuie = (e, k, o) => e.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, o || {}))), ecris = (c, v) => { c.focus(); c.value = v; c.dispatchEvent(new Event("input", { bubbles: true })); };
+  const clic = e => { ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); }, ajoute = async (t, o) => { const c = q("[data-champ=vite]"); ecris(c, t); await dort351(30); const lu = q(".rs-lu").textContent; appuie(c, "Enter", o); await dort351(60); return lu; };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", prix: "25 / 15 CHF", dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    document.querySelector("#rail-resa").click(); await attends(() => R351() && q(".rs-tout") && q("[data-champ=vite]") && q(".rs-j.on"), "la fenêtre « Réservations »", 8000); await dort351(60);
+    verifie(/12 mars/.test(q(".rs-tete").textContent) && R351().querySelectorAll(".rs-j").length === 2, "les dates de l'agenda sont à gauche, la prochaine est ouverte (" + q(".rs-tete").textContent.replace(/\s+/g, " ").trim().slice(0, 90) + ")");
+    const lu = await ajoute("Marie Dupont 3 places marie@exemple.ch 079 123 45 67"); verifie(/Marie Dupont3 placesmarie@exemple.ch079 123 45 67/.test(lu) && gens() === "Dupont Marie 3" && /3 \/ 10/.test(q(".rs-dates").textContent), "une réservation écrite en une ligne, lue avant d'être ajoutée, et la jauge du lieu suit (" + lu + " ; " + gens() + ")");
+    await ajoute("Zoé Curtat 6"); await ajoute("famille Roux 4", { altKey: true }); verifie(gens() === "Curtat Zoé 6, Dupont Marie 3, famille Roux 4 attend" && /4 en attente/.test(q(".rs-tete").textContent), "⌥↩ met sur la liste d'attente (" + gens() + ")");
+    const lus = ["DUPONT Marie x2", "Jean-Luc de la Tour 2 places samedi", "Théâtre du Loup 8", `Paul Martin 2 13 mars`, "Marie et Paul Roux 2"].map(t => { const r = Resa.lit(t, Resa.date("d1")); return [r.p, r.n, r.q, r.d || ""].join("/"); }); const sam = new Date(an + "-03-12T12:00").getDay() === 6 ? "d1" : new Date(an + "-03-13T12:00").getDay() === 6 ? "d2" : "";
+    verifie(lus[0] === "Marie/Dupont/2/" && (!sam || lus[1] === "Jean-Luc/de la Tour/2/" + sam) && lus[2] === "/Théâtre du Loup/8/" && lus[3] === "Paul/Martin/2/d2" && lus[4] === "Marie et Paul/Roux/2/", "une ligne se lit comme on la dirait, jour compris (" + lus.join(" ; ") + ")");
+    clic([...R351().querySelectorAll(".rs-corps .rs-l")].find(e => /Curtat/.test(e.textContent)).querySelector("[data-a=annuleUn]")); await dort351(60); const b = q(".rs-annonce [data-a=confirme]"); verifie(!!b && /famille Roux/.test(b.textContent), "une annulation libère des places : la première qui attend est proposée"); if (b) clic(b); await dort351(60);
+    verifie(gens() === "Dupont Marie 3, famille Roux 4" && /7 \/ 10/.test(q(".rs-dates").textContent), "un clic la confirme (" + gens() + ")"); clic(q(".rs-haut [data-a=annule]")); await dort351(40); clic(q(".rs-haut [data-a=annule]")); await dort351(60); verifie(gens() === "Curtat Zoé 6, Dupont Marie 3, famille Roux 4 attend", "annulé deux fois, tout est revenu (" + gens() + ")");
+    const cap = (appuie(q(".rs-tout"), "Escape"), await dort351(50), q('[data-k="r.cap"]')); cap.focus(); cap.value = "20"; cap.dispatchEvent(new Event("change", { bubbles: true })); await dort351(60); verifie(Agd.lis().evs[0].resa.cap === 20 && /9 \/ 20/.test(q(".rs-dates").textContent), "la jauge se change à droite, pour toutes les dates (" + q(".rs-dates").textContent.replace(/\s+/g, " ").trim() + ")");
+    await ajoute("Anna Keller 2"); Agd.change(a => { a.evs[0].t = "Autre titre"; }); const dit351 = []; dit351.push(Fil.annule()); dit351.push(Agd.lis().evs[0].t, Resa.toutes().length); dit351.push(Fil.annule(), Resa.toutes().length); await dort351(60); verifie(dit351[1] === "Des pâtes au seum" && dit351[2] === 4 && dit351[4] === 3 && !/Keller/.test(gens()), "⌘Z depuis la page défait le titre changé dans l'agenda, puis la réservation notée avant lui (" + dit351.join(" ; ") + ")");
+    dit351.length = 0; dit351.push(Fil.retablit(), Resa.toutes().length, Fil.annule()); await dort351(60); verifie(dit351[1] === 4 && Resa.toutes().length === 3, "⇧⌘Z la remet (" + dit351.join(" ; ") + ")");
+    const l = Resa.litListe(`Nom\tPrénom\tPlaces\tDate\nMartin\tPaul\t2\t13.03.${an}\nKeller\tAnna\t\t`, Resa.date("d1")); verifie(l.length === 2 && l[0].d === "d2" && l[0].q === 2 && l[1].n === "Keller" && l[1].q === 1, "un tableau collé se lit avec ses titres de colonnes");
+    const f = ResaLiens.feuille(["d1"]), csv = Resa.csv(Resa.toutes()); verifie(/Dupont Marie/.test(f) && /Liste d'attente/.test(f) && Resa.litListe(csv, Resa.date("d1")).map(r => r.n + r.q).sort().join() === Resa.toutes().map(r => r.n + r.q).sort().join(), "la liste à imprimer, et un tableau qui se relit tel quel");
+    verifie(!/exemple\.ch|Dupont/.test(JSON.stringify(store)) && resaDe("MARIE@exemple.ch")[0].places === 3, "les noms ne sont pas dans le site");
+  } finally {
+    ATELIER_FENETRE.ferme("resa"); await dort351(60); if (e351 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e351); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant351 ? JSON.parse(avant351) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales351); vue351 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue351); await dort351(300); sales = new Set(sales351); peint();
+  }
+  verifie(JSON.stringify(P) === P351 && JSON.stringify(store.pages[CLE_AGD] || null) === e351, "l'agenda et les réservations sont comme avant");
+}
+// 352. Réserver sur le site (resa-site.js, resa-vit.js) : l'aperçu de la fenêtre des visiteurs suit les réglages, les mails se lisent, et en « Naviguer » un bouton
+// de la page l'ouvre. Rien ne part. L'agenda, la page et les réservations sont remis comme ils étaient.
+{
+  choisit(null); range(); const P352 = JSON.stringify(P), n352 = pile.length, e352 = JSON.stringify(store.pages[CLE_AGD] || null), sales352 = [...sales], vue352 = localStorage.getItem("mep-resa-vue"), dort352 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant352 = null; Resa.branche({ garde: o => { avant352 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, vu = () => { const f = q(".rs-ss iframe:not(.ml)"), h = f && f.contentDocument && f.contentDocument.querySelector("mep-resa"); return h && h.shadowRoot && h.shadowRoot.querySelector("dialog"); };
+  const mots = b => b ? b.textContent.replace(/\s+/g, " ") : "", clic = e => { ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); }, page = () => { const h = doc.querySelector("mep-resa"); return h && h.shadowRoot.querySelector("dialog"); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
+    await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
+    const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
+    ATELIER_FENETRE.ferme("resa"); await dort352(60);
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("bouton", { html: "Je réserve", href: "#resa-e1" }, 200, 50, { nom: "Réserver" }); rendu(); valide(); peint(); await dort352(60);
+    const c = document.querySelector("#panneau [data-fen-lien]"); verifie([...document.querySelectorAll("#panneau [data-fen-lien]")].some(x => x.value === "#resa-e1" && /pâtes/.test(x.selectedOptions[0].textContent)), "le volet du bouton dit qu'il mène à cette réservation (" + (c && c.value) + ")");
+    const b = doc.querySelector('mep-a a[href="#resa-e1"]'); clic(b); await dort352(150); verifie(!page(), "en « Éditer », le bouton n'ouvre rien");
+    passeMode("nav"); clic(b); await attends(() => page() && page().open, "la fenêtre des visiteurs sur la page", 8000); verifie(/Des pâtes au seum/.test(mots(page())) && /Réduit/.test(mots(page())), "en « Naviguer », il ouvre la réservation comme chez le visiteur");
+    passeMode("edit"); verifie(!doc.querySelector("mep-resa"), "revenir à « Éditer » la ferme");
+  } finally {
+    passeMode("edit"); ATELIER_FENETRE.ferme("resa"); choisit(null); while (pile.length > n352) Fil.recule(true); await dort352(60); if (e352 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e352); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant352 ? JSON.parse(avant352) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales352); vue352 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue352); await dort352(300); sales = new Set(sales352); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P352 && JSON.stringify(store.pages[CLE_AGD] || null) === e352, "la page, l'agenda et les réservations sont comme avant");
+}
+// 353. La billetterie du soir (resa-porte.js) : un appui fait entrer, l'argent et la monnaie, une vente sur place, le bilan, et le panneau « Sur un téléphone » (resa-tel.js). Rien ne part
+{
+  choisit(null); range(); const P353 = JSON.stringify(P), e353 = JSON.stringify(store.pages[CLE_AGD] || null), sales353 = [...sales], vue353 = localStorage.getItem("mep-resa-vue"), dort353 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant353 = null; Resa.branche({ garde: o => { avant353 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, mots = s => { const e = q(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }, clic = s => { const e = q(s); if (!e) throw new Error("pas de " + s); ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); return dort353(60); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 6 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    Resa.fait("essai", t => { t.neuve({ id: "R-P1", n: "Dupont", p: "Marie", q: 3, d: "d1", pl: [["Plein tarif", 2, 25], ["Réduit", 1, 15]] }); t.neuve({ id: "R-P2", n: "Martin", p: "Paul", q: 2, d: "d1" }); });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=porte]"), "la fenêtre « Réservations »", 8000); await clic("[data-a=vue][data-v=porte]"); await attends(() => q('[data-l="R-P1"]'), "la billetterie", 8000);
+    verifie(q(".rp").offsetHeight > 200 && q('[data-l="R-P1"] .rp-p').offsetHeight >= 44 && /0 entrée 5 attendues 1 libre/.test(mots(".rp-compte").replace(/(\d)(?=[a-zé])/g, "$1 ").replace(/(ée|ues)(?=\d)/g, "$1 ").replace(/\s+/g, " ")), "la billetterie montre qui est attendu (" + mots(".rp-compte") + ")");
+    await clic('[data-l="R-P1"] .rp-p'); verifie(Resa.une("R-P1").vu === 3 && /65 CHF à encaisser/.test(mots(".rs-pied")), "un appui : les trois sont entrées (" + mots(".rs-pied") + ")");
+    await clic('[data-a=p-rendu][data-v="100"]'); verifie(/à rendre 35 CHF/.test(mots(".rp-liste")), "elle donne 100 : 35 à rendre"); await clic("[data-a=p-paye]"); verifie(Resa.une("R-P1").paye === 65, "la somme est notée");
+    if (!q(".rp.large")) await clic(".rp-bas button"); await clic('.rp-tp[data-i="0"]'); await clic("[data-a=p-vend]"); const v353 = Resa.toutes().find(r => r.src === "porte"); verifie(v353 && v353.q === 1 && v353.vu === 1 && v353.paye === 25, "une place vendue sur place, entrée et payée"); await clic(".rs-pied [data-a=annule]"); verifie(!Resa.toutes().some(r => r.src === "porte"), "« Annuler » la reprend");
+    await clic("[data-a=p-filtre][data-f=bilan]"); verifie(/Entrées ?3/.test(mots(".rp-bilan")) && /65 CHF/.test(mots(".rp-bilan")), "le bilan compte les entrées et la caisse (" + mots(".rp-bilan").slice(0, 80) + ")");
+    await clic(".rp-titre [data-a=p-volet][data-v=plus]"); verifie(/Sur un téléphone/.test(mots(".rp-cote")) && !q(".rp-qr"), "« Sur un téléphone » s'ouvre, sans rien donner tant que le script n'est pas relié (" + mots(".rp-cote").slice(0, 60) + ")");
+    const t353 = await (await fetch("billetterie.html")).text(); verifie(/resa-porte\.js/.test(t353) && /billetterie\.js/.test(t353), "la page du téléphone est à côté de l'éditeur");
+  } finally {
+    ATELIER_FENETRE.ferme("resa"); await dort353(60); if (e353 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e353); Agd.relit(); Fil.dehors([CLE_AGD]); Resa.charge(avant353 ? JSON.parse(avant353) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales353); vue353 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue353); await dort353(300); sales = new Set(sales353); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P353 && JSON.stringify(store.pages[CLE_AGD] || null) === e353, "la page, l'agenda et les réservations sont comme avant");
+}
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
 {
@@ -2961,9 +3045,54 @@ if (Teintes.la()) {
 
     const choix = mailsChoisit({ pour: "form" }); await attends(() => q(".ml-bi.choix .ml-c"), "choisir un modèle pour un formulaire", 10000); tous(".ml-c")[0].click(); await attends(() => q('.ml-fiche [data-a="prend"]'), "sa fiche", 5000); q('.ml-fiche [data-a="prend"]').click(); const pris = await choix; verifie(/^(form|infolettre)-/.test(pris) && !!MailsModeles.duSite()[pris] && !ATELIER_FENETRE.ouverte("mails"), "un formulaire choisit son mail (" + pris + ")");
   } finally {
-    window.removeEventListener("mails-change", note400); ATELIER_FENETRE.ferme("mails"); if (e400 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e400); sales = new Set(sales400); g400.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); peint();
+    window.removeEventListener("mails-change", note400); ATELIER_FENETRE.ferme("mails"); if (e400 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e400); Fil.dehors([CLE_SITE]); sales = new Set(sales400); g400.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); peint();
   }
   verifie(erreursJs.length === err400, "les mails ne font aucune erreur (" + erreursJs.slice(err400).slice(0, 3).join(" ; ") + ")");
+}
+// 401. La boîte de réception (mails-boite.js, mails-ecrire.js, mails-lecture.js), reliée à un faux script : lire, un mail piégé, archiver puis annuler, répondre, envoyer puis se raviser,
+// envoyer pour de bon, chercher, et tout relire sans connexion. Aucun vrai compte n'est touché : les adresses finissent par .exemple.
+{
+  const err401 = erreursJs.length, vraiFetch401 = window.fetch, cles401 = ["mep-boites", "mep-boite", "mep-boites-attente", "mep-mails"].map(k => [k, localStorage.getItem(k)]), dort401 = ms => new Promise(f => setTimeout(f, ms)), URL401 = "https://script.google.com/macros/s/" + "ESSAI".repeat(9) + "/exec", H401 = 36e5, t401 = Date.now();
+  const G = { n: 0, h: 1, mails: [], coupe: 0, envois: [] }, met401 = (fil, de, objet, html, age, lab, o) => G.mails.push(Object.assign({ id: "m" + ++G.n, fil, de, objet, html, date: t401 - age * H401, lab: lab || ["INBOX"] }, o));
+  met401("f1", "Camille Dupont <camille@theatre.exemple>", "Deux dates en mai", "<p>Bonjour,</p><p>Le 14 et le 15 vous iraient ?</p>", 50); met401("f1", "Moi <moi@compagnie.exemple>", "Re: Deux dates en mai", "<p>Oui, avec plaisir.</p>", 40, ["SENT"]); met401("f1", "Camille Dupont <camille@theatre.exemple>", "Re: Deux dates en mai", "<p>Parfait ! Voici le plan de la salle.</p>" + "<p>Une ligne de plus.</p>".repeat(8), 2, ["INBOX", "UNREAD"]);
+  met401("f2", "Zoé Ballester · formulaire du site <moi@compagnie.exemple>", "Message depuis le site : Zoé Ballester", "<p>Message : le spectacle est-il accessible en fauteuil ?</p>", 1, ["INBOX", "UNREAD"], { site: 1, rep: "zoe@visite.exemple" });
+  met401("f3", "piege@mechant.exemple", "Ta facture", '<p id="p" onclick="top.PIEGE401=1">Clique ici</p><script>top.PIEGE401=1<\/script><img src="x" onerror="top.PIEGE401=1"><a href="javascript:top.PIEGE401=1">lien</a><style>body{background:rgb(255,0,0)}</style>', 30); met401("f4", "Marc Oberson <marc@transport.exemple>", "Transport du décor", "<p>Le camion est réservé.</p>", 28);
+  const nomDe401 = s => s.replace(/\s*<.*/, "").replace(/ · formulaire.*/, ""), mailDe401 = s => (/<(.*)>/.exec(s) || [0, s])[1], moi401 = m => /moi@compagnie/.test(m.de) && !m.site, a401 = (l, x) => l.some(m => m.lab.includes(x)) ? 1 : 0, du401 = id => G.mails.filter(m => m.fil === id);
+  const fil401 = id => { const l = du401(id), autre = l.find(m => !moi401(m)) || l[0]; return { id, h: String(G.h), objet: l[0].objet, email: autre.rep || mailDe401(autre.de), nonLu: a401(l, "UNREAD"), suivi: a401(l, "STARRED"), recu: a401(l, "INBOX"), spam: 0, corbeille: a401(l, "TRASH"), lib: [] }; };
+  const ouvre401 = id => Object.assign(fil401(id), { mails: du401(id).map(m => ({ id: m.id, de: m.de, nom: nomDe401(m.de), email: m.rep || mailDe401(m.de), a: moi401(m) ? "Camille Dupont <camille@theatre.exemple>" : "Moi <moi@compagnie.exemple>", cc: "", cci: "", repondre: m.rep || "", objet: m.objet, date: m.date, html: m.html, texte: "", extrait: m.html.replace(/<[^>]*>/g, " ").trim().slice(0, 90), pieces: m.id === "m3" ? [{ nom: "plan.pdf", type: "application/pdf", taille: 4, id: "p1", part: "1", cid: "", dedans: 0 }] : [], moi: moi401(m) ? 1 : 0, site: m.site || 0, nonLu: m.lab.includes("UNREAD") ? 1 : 0, brouillon: m.lab.includes("DRAFT") ? 1 : 0, bid: "", auto: 0, mid: "<" + m.id + "@exemple>", refs: "<" + m.id + "@exemple>", stop: "" })) });
+  const resume401 = id => { const l = du401(id), fin = l[l.length - 1]; return Object.assign(fil401(id), { date: fin.date, nb: l.length, qui: [...new Set(l.map(m => moi401(m) ? "Moi" : nomDe401(m.de)))], vers: "", autres: 0, extrait: fin.html.replace(/<[^>]*>/g, " ").trim().slice(0, 90), brouillon: a401(l, "DRAFT"), fb: "", pieces: 0, auto: 0, site: l.some(m => m.site) ? 1 : 0 }); };
+  const change401 = { archive: ["", "INBOX"], reception: ["INBOX", ""], lu: ["", "UNREAD"], nonLu: ["UNREAD", ""], corbeille: ["TRASH", "INBOX"], restaure: ["INBOX", "TRASH"], suit: ["STARRED", ""], neSuitPlus: ["", "STARRED"] };
+  const F401 = {
+    bonjour: () => ({ version: MailsScript.VERSION, email: "moi@compagnie.exemple", envoi: [{ email: "moi@compagnie.exemple", nom: "La Compagnie", signature: "<b>La Compagnie</b>", defaut: true }], h: "1", mails: G.mails.length }), dossiers: () => ({ reception: new Set(G.mails.filter(m => m.lab.includes("INBOX") && m.lab.includes("UNREAD")).map(m => m.fil)).size, brouillons: 0, spam: 0, programmes: 0, libelles: [] }),
+    liste: o => { const d = { reception: "INBOX", envoyes: "SENT", brouillons: "DRAFT", corbeille: "TRASH", suivis: "STARRED" }[o.dossier], q = String(o.q || "").toLowerCase(); return { fils: [...new Set(G.mails.filter(m => d ? m.lab.includes(d) : o.dossier === "tous" && (m.objet + m.html).toLowerCase().includes(q)).map(m => m.fil))].map(resume401).sort((x, y) => y.date - x.date), suite: "" }; },
+    ouvre: (id, o) => { if (o && o.lu) du401(id).forEach(m => { m.lab = m.lab.filter(x => x !== "UNREAD"); }); return ouvre401(id); }, ouvreTous: l => l.map(ouvre401), agit: (l, quoi) => { const [plus, moins] = change401[quoi]; G.h++; l.forEach(id => du401(id).forEach(m => { m.lab = m.lab.filter(x => x !== moins); if (plus && !m.lab.includes(plus)) m.lab.push(plus); })); return true; }, agitMail: () => true,
+    neuf: () => ({ h: String(G.h), fils: [], nb: 0, arrives: [] }), adresses: () => [["camille@theatre.exemple", "Camille Dupont", 3]], programmes: () => [], brouillon: () => ({ brouillon: "b1", mail: "mb1", fil: "fb1" }), brouillonRetire: () => true, piece: () => ({ base64: btoa("%PDF") }),
+    envoie: m => { const b = atob(m.raw.replace(/-/g, "+").replace(/_/g, "/")), fil = m.fil || "f" + (90 + G.envois.length); G.envois.push({ b, fil: m.fil }); G.h++; met401(fil, "Moi <moi@compagnie.exemple>", "Re: envoyé", "<p>envoyé</p>", 0, ["SENT"]); return { mail: "m" + G.n, fil }; },
+  };
+  F401.lot = l => l.map(([f, a]) => ({ ok: true, r: F401[f](...a) }));
+  window.fetch = async (u, o) => { if (!String(u.url || u).startsWith(URL401)) return vraiFetch401.call(window, u, o); await dort401(20); if (G.coupe) throw new TypeError("Load failed"); const d = JSON.parse(o.body); if (!F401[d.f]) return new Response(JSON.stringify({ ok: false, erreur: "inconnue" })); return new Response(JSON.stringify({ ok: true, r: JSON.parse(JSON.stringify(F401[d.f](...d.args))) })); };
+  let c401 = null;
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });      // un Mac d'essai sans réseau se croit hors connexion : ici, c'est le faux script qui coupe
+  try {
+    MailsPorte.comptes().length && verifie(false, "aucune boîte n'est reliée avant l'essai"); const R = () => Mails.racine(), q = s => R().querySelector(s), tous = s => [...R().querySelectorAll(s)], rang = t => tous(".ml-fl").find(e => e.textContent.includes(t)), K = () => R().ownerDocument.defaultView;
+    c401 = await MailsPorte.relie({ url: URL401, cle: "essai" }); await Mails.ouvre({ boite: 1 }); await attends(() => R() && tous(".ml-fl").length === 4, "la réception se remplit", 15000); verifie(/Zoé/.test(tous(".ml-fl")[0].textContent) && /Camille, moi/.test(rang("Deux dates").textContent) && tous(".ml-fl.neuf").length === 2, "la réception montre les conversations, la plus récente en haut, les non lues en gras"); verifie(/2/.test((document.querySelector("#rail-mails") || {}).textContent || ""), "le rail dit combien attendent");
+    const cadre = () => { const f = tous(".ml-carte:not(.plie) .ml-cz iframe").pop(); return f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.textContent.trim() ? f : null; };
+    rang("Deux dates").click(); await attends(() => cadre() && /Parfait/.test(cadre().contentDocument.body.textContent), "le mail s'ouvre", 15000); await attends(() => cadre().getBoundingClientRect().height > 180, "et prend sa hauteur", 8000); verifie(tous(".ml-carte").length === 3 && tous(".ml-carte.plie").length === 2, "les mails d'avant sont repliés"); await attends(() => !rang("Deux dates").classList.contains("neuf") && !du401("f1").some(m => m.lab.includes("UNREAD")), "ouvrir marque comme lu", 8000);
+    rang("Ta facture").click(); await attends(() => cadre() && /Clique ici/.test(cadre().contentDocument.body.textContent), "le mail piégé s'ouvre", 15000); await dort401(500); const X = cadre().contentDocument; X.getElementById("p") && X.getElementById("p").click(); [...X.querySelectorAll("a")].forEach(a => a.click()); await dort401(300);
+    verifie(window.PIEGE401 === undefined && K().PIEGE401 === undefined && !X.querySelector("script,[onclick],[onerror]"), "un mail piégé ne fait rien, même en cliquant dedans"); verifie(getComputedStyle(R().querySelector(".ml")).backgroundColor !== "rgb(255, 0, 0)", "et ne peint pas l'appli");
+    rang("Transport").querySelector('[data-g="archive"]').click(); await attends(() => !rang("Transport") && !du401("f4")[0].lab.includes("INBOX"), "archiver", 8000); q(".ml-bo>.ml-mot button").click(); await attends(() => rang("Transport") && du401("f4")[0].lab.includes("INBOX"), "« Annuler » la ramène", 8000); verifie(true, "une conversation s'archive, et « Annuler » la ramène");
+
+    rang("Zoé").click(); await attends(() => cadre() && /fauteuil/.test(cadre().contentDocument.body.textContent) && q(".ml-rep [data-a]"), "le message du site", 15000); q('.ml-rep [data-a="repond"]').click(); await attends(() => q(".ml-ec .ml-feuille"), "la réponse", 8000); verifie(/zoe@visite\.exemple/.test(q('.ml-ec [data-gens="a"]').outerHTML), "répondre à un message du site écrit au visiteur");
+    const feuille = q(".ml-ec .ml-feuille"), ecrit = t => { const Fw = K(), d = feuille.ownerDocument, s = Fw.getSelection(), r = d.createRange(); feuille.focus(); r.setStart(feuille.firstChild, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r); d.execCommand("insertText", false, t); }; ecrit("Oui, l'entrée est de plain-pied."); await dort401(150); verifie(/plain-pied/.test(feuille.textContent) && /La Compagnie/.test(feuille.textContent), "on écrit au-dessus de la signature");
+    q('.ml-ec [data-e="envoie"]').click(); await attends(() => q(".ml-bo>.ml-mot button") && MailsPorte.sortie().length === 1, "le mail attend quelques secondes", 10000); verifie(!G.envois.length, "rien ne part tout de suite"); q(".ml-bo>.ml-mot button").click(); await attends(() => q(".ml-ec .ml-feuille") && /plain-pied/.test(q(".ml-ec .ml-feuille").textContent), "se raviser rouvre le mail", 8000); verifie(!G.envois.length && !MailsPorte.sortie().length, "« Annuler » reprend le mail entier, rien n'est parti");
+    q('.ml-ec [data-e="envoie"]').click(); await attends(() => G.envois.length === 1, "le mail part", 20000); const env = G.envois[0], txt = env.b.split(/\r\n\r\n/).slice(1).map(p => { try { return decodeURIComponent(escape(atob(p.split("\r\n--")[0].replace(/\s+/g, "")))); } catch (e) { return p; } }).join(" "); verifie(env.fil === "f2" && /^To: .*zoe@visite\.exemple/m.test(env.b) && /^In-Reply-To: <m4@exemple>/m.test(env.b) && /plain-pied/.test(txt), "il part dans la même conversation, à la bonne personne (" + env.b.slice(0, 160) + ")");
+
+    const ch = q("[data-q]"); ch.value = "camion"; ch.dispatchEvent(new (K().Event)("input", { bubbles: true })); await attends(() => tous(".ml-fl").length === 1 && /Transport/.test(tous(".ml-fl")[0].textContent), "chercher", 10000); q('[data-a="finCherche"]').click(); await attends(() => tous(".ml-fl").length >= 3, "revenir", 8000); verifie(true, "chercher trouve dans le texte des mails");
+    await attends(async () => !!await MailsPorte.filCopie(c401.id, "f1"), "les conversations se gardent ici", 20000); G.coupe = 1; q('[data-a="relis"]').click(); rang("Ta facture").click(); await dort401(300); rang("Deux dates").click(); await attends(() => cadre() && /Parfait/.test(cadre().contentDocument.body.textContent), "sans connexion, le mail s'ouvre", 10000); await attends(() => /Hors connexion/.test(q(".ml-etat").textContent), "l'appli dit qu'elle est hors connexion", 8000); verifie(true, "sans connexion, tout ce qui est gardé se lit"); G.coupe = 0;
+  } finally {
+    G.coupe = 0; ATELIER_FENETRE.ferme("mails"); if (c401) await MailsPorte.oublie(c401.id); window.fetch = vraiFetch401; delete navigator.onLine; for (const x of await MailsPorte.ecrits.lis()) await MailsPorte.ecrits.ote(x.id); cles401.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  }
+  verifie(!MailsPorte.comptes().length && erreursJs.length === err401, "la boîte se retire, sans erreur (" + erreursJs.slice(err401).slice(0, 3).join(" ; ") + ")");
 }
 // 450. Le créateur de formulaires (formulaires-*.js) : un formulaire de départ, un champ de plus, son intitulé, ses réglages, un style, « Essayer » jusqu'au mail,
 // les façons de choisir une date, l'ancien formulaire laissé tel quel. Tout s'annule.
@@ -2984,7 +3113,15 @@ if (Teintes.la()) {
     S.style("bonbon"); await dort450(300); verifie(D450().cr >= 20 || /pilule|souple/.test((D450().s || {}).f || ""), "un style tout fait change l'allure (" + [D450().cr, (D450().s || {}).f] + ")"); verifie(/Votre humeur/.test(I450().textContent), "et garde les champs");
     S.nouveau("rappel"); if (q450(".fs-tiroir [data-ferme]")) q450(".fs-tiroir [data-ferme]").click(); await attends(() => I450() && I450().querySelectorAll(".mepw-ch").length === D450().champs.length && D450().champs.length < 6, "« Être rappelé »"); D450().mail = "essai@exemple.ch"; q450('[data-fait="essai"]').click(); await dort450(500);
     I450().querySelector("[type=submit]").click(); await dort450(300); verifie(I450().querySelectorAll(".mepw-faux").length >= 2, "« Essayer » : vide, il dit ce qui manque"); [...I450().querySelectorAll("input[type=text]:not(.mepw-miel),input[type=tel]")].filter(i => !i.hidden).forEach(i => ecrit450(i, i.type === "tel" ? "079 123 45 67" : "Camille")); I450().querySelector("[type=submit]").click();
-    await attends(() => /essai@exemple\.ch/.test(R450().textContent) && /Camille/.test(R450().textContent), "le mail que reçoit la compagnie", 9000); verifie(true, "rempli, il montre le mail qui arriverait"); ATELIER_FENETRE.ferme("formstudio"); verifie(!R450(), "la fenêtre se referme");
+    await attends(() => /essai@exemple\.ch/.test(R450().textContent) && /Camille/.test(R450().textContent), "le mail que reçoit la compagnie", 9000); verifie(true, "rempli, il montre le mail qui arriverait");
+    { const e451 = JSON.stringify(store.pages[CLE_SITE] || null), s451 = [...sales];        // le même, avec un modèle de mail : sa mise en page, et le nom écrit une seule fois
+      try {
+        regleSite(r => { r.envoi = "https://script.google.com/macros/s/essai/exec"; }); D450().b = Object.assign(D450().b || {}, { rem: mailsPrend("form-recu") }); q450('[data-fait="rejoue"]').click(); await dort450(400);
+        [...I450().querySelectorAll("input[type=text]:not(.mepw-miel),input[type=tel]")].filter(i => !i.hidden).forEach(i => ecrit450(i, i.type === "tel" ? "079 123 45 67" : "Camille")); I450().querySelector("[type=submit]").click();
+        const mail451 = () => { const f = q450(".fs-mail-vrai"); return f && f.contentDocument && f.contentDocument.body ? f.contentDocument.body.textContent.replace(/\s+/g, " ") : ""; }; await attends(() => /a écrit/.test(mail451()), "le modèle de mail dans « Essayer »", 9000);
+        verifie(/Camille a écrit/.test(mail451()) && !/Camille Camille|\{\{/.test(mail451()) && q450(".fs-mail-vrai").offsetHeight > 100, "avec un modèle de mail, « Essayer » montre le vrai mail");
+      } finally { delete D450().b.rem; if (e451 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e451); Fil.dehors([CLE_SITE]); sales = new Set(s451); peint(); } }
+    ATELIER_FENETRE.ferme("formstudio"); verifie(!R450(), "la fenêtre se referme");
     // vivant, dans la page : « Naviguer »
     choisit(null); ajoute("formulaire", accentsTheme({ fx: 1, s: {}, b: {}, cf: "#ffffff", cc: "#111111", cb: "#111111", champs: [{ id: "a", type: "date", l: "Date de naissance", sd: "cal", req: 1 }, { id: "b", type: "date", l: "Né le", sd: "molettes" }, { id: "c", type: "texte", l: "Parent", si: { r: [["a", "a<", "18"]] } }] }), 420, 420, { nom: "Dates" });
     const c450 = P.aj[P.aj.length - 1], v450 = s => trouve(cleAjout(c450)).querySelector(s), dv450 = k => v450(`[data-c="${k}"] .mepw-dv`).value, montre450 = () => trouve(cleAjout(c450)).scrollIntoView({ block: "center", behavior: "instant" });

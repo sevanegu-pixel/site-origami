@@ -4,12 +4,13 @@
    L'agenda vit à part des pages, dans store.pages["*\/agenda"].page : { nom: "Agenda", agenda: {
      tz,                                                      le fuseau des heures écrites
      ags: [{ id, nom, c }],                                   les agendas et leur couleur ; le premier est celui d'office
-     lieux: [{ id, nom, adr, ville, pays, plan, note }],      le carnet : une adresse corrigée l'est pour toutes ses dates
+     lieux: [{ id, nom, adr, ville, pays, plan, note, cap (la jauge) }],      le carnet : une adresse corrigée l'est pour toutes ses dates
      evs: [{ id, ag, t, st, cat, cie, txt, long, distrib, duree (en minutes), age, prix, img, alt, href, slug, l (lieu d'office), cache, resa,
              dates: [{ id, d, h, h2, d2, l, cadre, note, prix, etat, cache, lab, plc, resa }] }],
-     gab: { slug: [[jour, libellé, lieu]] } } }               les dates des pages que le gabarit écrit, quand l'agenda les tient (mep.py)
+     gab: { slug: [[jour, libellé, lieu]] },               les dates des pages que le gabarit écrit, quand l'agenda les tient (mep.py)
+     resa: { … } } }                                          ce que les dates qu'on réserve sur le site ont en commun (resa-site.js)
    d, d2 : « 2027-03-12 » ; h, h2 : « 20:00 » ; etat : "" complet, attente, dernieres, gratuit, bientot, annule, reporte ; cache : brouillon, pas sur le
-   site ; lab, plc : un libellé ou un lieu repris tel quel du gabarit, tant qu'on n'y touche pas ; resa : { m: "lien" | "mail" | "tel" | "site" | "non", u }.
+   site ; lab, plc : un libellé ou un lieu repris tel quel du gabarit, tant qu'on n'y touche pas ; resa : { m: "lien" | "mail" | "tel" | "site" | "non", u, et pour les réservations : cap, g, tf, op… (resa-liens.js) }.
    Ce que les autres fichiers appellent : agendaDates(), agendaListe(), agendaBouton(x), ouvreAgenda(id) ; et Agd pour le reste. */
 "use strict";
 const CLE_AGD = "*/agenda";
@@ -36,10 +37,10 @@ const Agd = (() => {
   let fond = "", quandFond = 0, frappe = 0, minuteur = 0;
   const avise = quoi => ecoutes.forEach(f => f(quoi));
   function pose(a) {                  // écrit l'agenda entier (rien : il disparaît)
-    if (a && (a.evs.length || a.lieux.length || a.ags.length > 1 || a.gab)) store.pages[CLE_AGD] = { page: { nom: "Agenda", agenda: a } }; else delete store.pages[CLE_AGD];
+    if (a && (a.evs.length || a.lieux.length || a.ags.length > 1 || a.gab || (a.resa && Object.keys(a.resa).length))) store.pages[CLE_AGD] = { page: { nom: "Agenda", agenda: a } }; else delete store.pages[CLE_AGD];
     marque(CLE_AGD); prevois(); avise();
   }
-  function change(fn, cle_) {         // fn(a) change une copie de l'agenda ; rendre false n'écrit rien. cle_ : la case où l'on tape
+  function change(fn, cle_, dit_) {   // fn(a) change une copie de l'agenda ; rendre false n'écrit rien. cle_ : la case où l'on tape ; dit_ : { nom, ou }, ce qu'en dit la liste des dernières actions
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour toucher à l'agenda."); return false; }
     const avant = JSON.stringify(garde()), a = forme(copie(garde() || { tz: fuseau() }));
     if (fn(a) === false) return false;
@@ -47,11 +48,11 @@ const Agd = (() => {
     if (JSON.stringify(a) === avant) return true;
     if (!(cle_ && cle_ === fond && Date.now() - quandFond < FRAPPE)) frappe++;
     fond = cle_ || ""; quandFond = Date.now();
-    Fil.tient("agenda-" + frappe, () => pose(a));      // une étape dans le fil des actions du site (fil.js) : ⌘Z la défait à son tour, d'ici ou de la page
+    Fil.tient("agenda-" + frappe, () => pose(a), false, dit_ && Object.assign({ reste: 1 }, dit_));      // une étape dans le fil des actions du site (fil.js) : ⌘Z la défait à son tour, d'ici ou de la page
     return true;
   }
   const annule = () => Fil.annule(), refait = () => Fil.retablit();      // rendent ce qui vient d'être fait, en mots, ou rien
-  function relit() { fond = ""; luDe = undefined; prevois(); avise(); }      // il a changé sans passer par change() (« Annuler », une reprise de l'historique, une adresse changée partout) : les pages qui le montrent se refont
+  function relit() { fond = ""; luDe = undefined; prevois(); avise("relit"); }      // il a changé sans passer par change() (« Annuler », une reprise de l'historique, une adresse changée partout) : les pages qui le montrent se refont
 
   const CHAMPS_DATE = ["id", "d", "h", "h2", "d2", "l", "cadre", "note", "prix", "etat", "cache", "lab", "plc", "resa"];
   const trie = (x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : (x.h || "") < (y.h || "") ? -1 : (x.h || "") > (y.h || "") ? 1 : 0;
@@ -63,6 +64,7 @@ const Agd = (() => {
       if (e.resa) sans(e.resa); const d = e.dates; delete e.dates; sans(e); e.dates = d;
     });
     a.lieux.forEach(sans); a.ags.forEach(sans);
+    if (a.resa) { ["al", "m"].forEach(k => { if (a.resa[k]) sans(a.resa[k]); }); sans(a.resa); if (!Object.keys(a.resa).length) delete a.resa; }
     if (a.gab) a.gab = gabarit(a);
   }
   const neufId = (p, a) => { const t = JSON.stringify(a || lis()); let i; do i = p + Math.random().toString(36).slice(2, 8); while (i.length < 5 || t.includes(`"${i}"`)); return i; };
