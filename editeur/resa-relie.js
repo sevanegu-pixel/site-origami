@@ -77,8 +77,16 @@ const ResaRelie = (() => {
   let ouverte_ = false;
   function veille(ouverte) { ouverte_ = !!ouverte; Resa.veille(ouverte ? OUVERTE : FERMEE); }
   Agd.ecoute(quoi => { if (quoi === "relit") return; if (passe()) return; L.t = Date.now(); clearTimeout(garder); garder = setTimeout(ecris, 800); if (relie()) Resa.pousse(5000); });      // l'agenda a changé ici : le script l'apprend. Le plus récent des ordinateurs a raison
+  /* les mails dessinés dans « Mails » (mails-modeles.js) partent avec le reste : le script n'attend pas que le site soit publié. Ceux qui n'y sont pas restent simples (resaSimple_) */
+  let faits = { k: "", o: null };
+  function modeles() {
+    if (typeof mailsModeles !== "function") return null; const l = mailsModeles("resa").filter(m => /^resa-(?!change$)[a-z]+$/.test(m.id)), base = (fabriqueSite().adresse || reglagesSite().adresse || "").replace(/\/+$/, "") + "/", k = base + JSON.stringify(l.map(m => MailsModeles.duSite()[m.id])) + JSON.stringify(MailsModeles.identite() || "");
+    if (k !== faits.k) { const o = {}; l.forEach(m => { const f = mailsFait(m.id); if (f) o[m.id.slice(5)] = { objet: f.objet, html: base.length > 1 ? f.html.split(MailsModeles.BASE).join(base) : f.html, texte: f.texte.split(MailsModeles.BASE).join(base) }; }); if (o.confirmation) o.change = o.confirmation; faits = { k, o }; }      // une réservation corrigée : le même billet, à jour (« resa-change » dit autre chose : la date elle-même a changé)
+    return faits.o;
+  }
+  window.addEventListener("mails-change", () => { if (relie()) Resa.pousse(6000); });
   const passe = () => typeof jadis !== "undefined" && !!jadis;      // on regarde une version d'avant du site : son agenda n'est pas celui d'aujourd'hui
-  Resa.branche({ relie: () => relie() && !passe(), appelle, donnees: ResaLiens.donnees, modeles: () => typeof mailsPourResa === "function" ? mailsPourResa() : null });
+  Resa.branche({ relie: () => relie() && !passe(), appelle, donnees: ResaLiens.donnees, modeles });
   addEventListener("online", () => { if (relie()) Resa.synchro(); });
   (function depart() {                // l'appli ouverte, un instant après la page : les nouvelles réservations se comptent sur le bouton sans qu'on ouvre la fenêtre
     if (typeof doc === "undefined" || !doc || !doc.body) return void setTimeout(depart, 1500);
