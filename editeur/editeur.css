@@ -199,7 +199,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .rang input[type=number].alpha{width:54px}
 .rang input[type=range]{flex:1;min-width:40px;accent-color:var(--lav)}
 .rang input[type=color]{width:28px;height:24px;padding:0;border:1px solid var(--trait);border-radius:5px;background:none;flex:none}
-.rang select,.rang input[type=text]{width:100%}
+.rang select,.rang input[type=text]{width:100%}.rang select{contain:paint}      /* un choix au nom long ne pousse pas le volet (Safari) */
 .rang.seul{grid-template-columns:1fr}.rang.seul label{color:var(--txt)}
 .quatre{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%}
 .quatre input{width:100%!important}
