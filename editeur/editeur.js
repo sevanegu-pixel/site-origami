@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-LX|MEP-LC|MEP-LV|MEP-LM|MEP-LL|MEP-LB|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-LX|MEP-LC|MEP-LV|MEP-LM|MEP-LL|MEP-LB|MEP-N|MEP-K|MEP-RESA|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -1064,6 +1064,7 @@ function brancheCadre() {
   rendu();
   setTimeout(PagesModeles.arrive, 0);          // une page neuve faite d'après une page entière (modeles-pages.js)
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
+  ResaSite.suitLiens(d);              // et ce qui se réserve ouvre la fenêtre des visiteurs (resa-site.js)
   Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
   Entetes.arrive();                   // ou pour recevoir un en-tête, un pied de page à elle (entetes.js)
@@ -1890,6 +1891,7 @@ function listes() {
 function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); }); }
 function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
+  if (v === "edit" && win && win.mepResa) win.mepResa.sort();
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
   if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();

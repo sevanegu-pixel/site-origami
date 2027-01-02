@@ -77,6 +77,7 @@
 .agd-l:hover .agd-e.e-ouvert,.agd-l.on .agd-e.e-ouvert,.agd-etats .agd-e.e-ouvert,.agd-e.e-ouvert:focus-visible{opacity:1}
 .agd-e.e-dernieres{--e:#ffb45e}.agd-e.e-attente{--e:#ecd268}.agd-e.e-complet{--e:#ff8d73}.agd-e.e-gratuit{--e:#5fe08a}.agd-e.e-bientot{--e:#6fc3ff}.agd-e.e-reporte{--e:#d0a8ff}.agd-e.e-annule{--e:#ff6f83}
 .agd-etats{display:flex;flex-wrap:wrap;gap:5px}
+.agd-gens{padding:1px 8px;border-radius:99px;border-color:transparent;background:#2c2840;font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}.agd-gens.plein{color:#5fe08a}.agd-gens.trop{color:#ff8d9b}
 .agd-etats .agd-e{padding:3px 10px;border-color:#3a3454;--e:var(--txt)}
 .agd-etats .agd-e.on{background:var(--lav);border-color:var(--lav);color:#0b0a10;font-weight:600}
 
@@ -160,11 +161,11 @@
 .agd-coche input{margin:1px 0 0;accent-color:var(--lav)}
 .agd-gestes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:18px 0 0}.agd-gestes.un{margin:0}
 .agd-plus{display:block;width:100%;margin:16px 0 0;border-color:transparent;background:none;padding:4px 0;text-align:left;color:var(--doux)}
-.agd-modes{display:flex;flex-direction:column;gap:4px}
-.agd-modes button{text-align:left;padding:7px 10px}
+.agd-modes{display:flex;flex-wrap:wrap;gap:6px}
+.agd-modes button{padding:6px 10px}
 .agd-modes button.on{border-color:var(--lav);background:#1d1930}
 .agd-lf{display:block;width:100%;margin:3px 0 0;padding:6px 9px;text-align:left;border-color:transparent;background:var(--creux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.agd-lf.on{border-color:var(--lav)}.agd-lf b{font-weight:600}.agd-lf small{margin-left:6px}.agd-lf .agd-e{margin-left:6px;padding:0 7px}
+.agd-lf.on{border-color:var(--lav)}.agd-lf b{font-weight:600}.agd-lf small{margin-left:6px}.agd-lf small.vif{color:#ecd268}.agd-lf .agd-e{margin-left:6px;padding:0 7px}
 .agd-pa{margin:10px 0 0;color:var(--doux);font-size:12px}.agd-pa summary{cursor:pointer}.agd-pa p{margin:4px 0 0}
 .agd-tout.lecture .agd-f-corps,.agd-tout.lecture .agd-g{pointer-events:none;opacity:.7}.agd-tout.lecture .agd-vite{display:none}
 
@@ -173,7 +174,7 @@
 .agd-pied span{overflow:hidden;text-overflow:ellipsis}
 .agd-pied .agd-mot{color:var(--txt);flex:0 1 auto}
 .agd-pied button.lien.on{color:var(--txt);text-decoration:none}
-.agd-avert{color:#ffb3a1}
+.agd-avert{color:#ffb3a1}.agd-dire{color:#ecd268}
 
 /* ce qui s'ouvre dessus */
 .agd-pop{position:absolute;z-index:20;min-width:150px;max-width:340px;max-height:330px;overflow:auto;padding:6px;background:#1a1726;border:1px solid #3a3454;border-radius:11px;box-shadow:0 18px 50px #000c}
