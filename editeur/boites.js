@@ -346,7 +346,7 @@ function groupeBoite(a) {
     ${coche("a.tient", "Ses objets n'en sortent pas quand on les glisse")}
     ${num("Marge autour", "a.marge", { min: 0, max: 200, u: "px", ph: 20, aide: "La place laissée autour du contenu par « Ajuster au contenu »" })}
     <div class="outils">${bouton("ajusteBoite", "Ajuster au contenu", ' title="La boîte prend juste la place de ses objets, plus la marge. Eux ne bougent pas."')}${appareil === "m" ? bouton("empileBoite", "Empiler ses objets", ' title="Les uns sous les autres, dans l\'ordre où ils se lisent sur ordinateur, et la boîte à leur hauteur"') : ""}${bouton("defaitBoite", "Défaire la boîte", ' title="Ses objets restent à leur place, sans elle"')}</div>
-    ${sous("Toute la boîte est un lien")}${champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages")}${choixLienFen("a.href")}${coche("a.cible", "Ouvrir le lien dans un nouvel onglet")}${a.data.href ? champ("Ce que dit le lien", "a.nomLien", "pour les personnes malvoyantes") : ""}
+    ${sous("Toute la boîte est un lien")}${Medias.lien("a.href", a.data.href, champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages"))}${choixLienFen("a.href")}${coche("a.cible", "Ouvrir le lien dans un nouvel onglet")}${a.data.href ? champ("Ce que dit le lien", "a.nomLien", "pour les personnes malvoyantes") : ""}
     <p class="petit">Couleur, dégradé, image : rubrique « Fond ». Contour et coins : « Bordure ». Bords tordus, formes, forme dessinée point par point : « Découpe ». Au survol, toute la boîte réagit, avec ce qu'elle contient.</p>`, true);
 }
 function rangDansBoite() {            // en tête de « Place et taille » : dans quelle boîte est l'objet, et de quoi l'en sortir ou l'y mettre

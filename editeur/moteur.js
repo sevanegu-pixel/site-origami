@@ -1243,7 +1243,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   aj = rangeBoites(aj);
   out.ajouts = aj.map(a => {
-    const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
+    const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlMedias(a, it, htmlAjout(a, it)) };
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; if (it.t) o.ancre.t = it.t.ancre || a.dans; }
     const acc = q => { const g = it[q] || {}; return FIXES[g.fixe] ? "gh" : (g.acc === "e" ? (etire(g) ? "e" : "g") : g.acc || "g") + (g.accy || "h"); };      // le point d'accroche de l'objet dans sa section (voir mepCale)
     if (acc("d") !== "gh" || acc("m") !== "gh" || (it.t && acc("t") !== "gh")) { o.acc = { d: acc("d"), m: acc("m") }; if (it.t) o.acc.t = acc("t"); }
@@ -1254,7 +1254,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
-  const sortes = {}, donnees = {}; aj.forEach(a => { sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
+  const sortes = {}, donnees = {}, ajouts = {}; aj.forEach(a => { ajouts[cleAjout(a)] = a; sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
   const filtres = {};
   for (const s in el) {
@@ -1329,6 +1329,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
+    commun += cssMedias(s, sortes[s], ajouts[s], it, c, sur, L);      // un symbole, une légende, une seconde image, l'enfoncement au clic… (plus-medias.js)
     commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (s === "body") commun += declNavigation(c);
@@ -1344,7 +1345,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     [["tab", c.colst], ["petit", c.colsm]].forEach(([q, n]) => { if (+n > 0) sur[q] += `${s}{column-count:${+n}${I}}`; });      // un texte en colonnes peut en avoir moins sur tablette ou sur téléphone
     if (sv) {
-      const v = declSurvol(sv, c); if (v) commun += `${hors}{${v}}`;
+      const v = declSurvol(remplit(c) ? Object.assign({}, sv, { bg: undefined }) : sv, c); if (v) commun += `${hors}{${v}}`;      // la couleur du survol peut arriver d'un côté : elle est alors peinte à part (cssRemplit, plus-medias.js)
       if (+sv.retard > 0) commun += `${hors}{transition-delay:${Math.round(+sv.retard)}ms!important}`;      // le retard : la souris arrive, le passage attend ; elle repart, l'objet revient tout de suite
       const ret = Math.max(0, Math.round(+sv.retard || 0)), u = `${sv.duree == null ? 200 : sv.duree}ms ${sv.courbe || "ease"}`;
       L.forEach(x => { const vq = declSurvolGeo(x.g, sv); if (vq) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover{${vq}}`; const z = zone && zoneSurvol(x.g, sv); if (z) sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover::after{${z}${ret ? `transition-delay:${ret}ms!important;` : ""}}`; });
@@ -1381,6 +1382,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
     if (c.ote && it.d && it.d.hide && it.m && it.m.hide) attr(s, "data-mep-ote", "1");      // une entrée retirée d'une liste ou d'une galerie du site (listes.js) : la visionneuse la saute (vivant.js)
     attrsSite(s, c, attr);              // vidéo, cadre intégré, formulaire, champ, lien au clic d'un élément du site (lot 20)
+    attrsMedias(s, c, attr);            // quand une vidéo joue, à quelle vitesse, la seconde image, la loupe (plus-medias.js) : ce choix-là l'emporte sur la lecture automatique
     if (c.fige) (out.fige = out.fige || []).push(typeof c.fige === "string" ? [s, c.fige] : s);      // ses animations faites par le script du gabarit : coupées (mep.py, figeScript)
     if (c.lien) commun += `${s}{cursor:pointer}`;
   }

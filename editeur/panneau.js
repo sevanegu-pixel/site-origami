@@ -216,7 +216,7 @@ const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], [
   ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["bouts", "▤", "Haut et bas", "L'en-tête et le pied de page de cette page (ceux du site, les siens, ou aucun), et le passage en y arrivant"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", seclarge: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
-  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
+  bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", bouton: "contenu", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
   passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
@@ -369,7 +369,8 @@ function peint() {
     ${!a && mediaDeFond(e) ? `<p class="petit">Image de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
-      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages") + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
+      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : Medias.lien("a.href", a.data.href, champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages")) + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
+    ${Medias.image(e, a, c)}${a && a.data.href ? Medias.pression(c) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : rubrique « Effets ». Bords tordus : rubrique « Découpe ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}${atelierBoutons()}</div>
     ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
@@ -378,12 +379,12 @@ function peint() {
     ${num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%" })}${zoomFond()}
     ${!a && bandeDe(e) ? num("Hauteur de la bande", "s.bande", { u: "px", aide: "La hauteur de la section dont cette vidéo est le fond. Se règle aussi en tirant le bas du cadre en pointillés, sur la page" }) : ""}
     ${!a && mediaDeFond(e) ? `<p class="petit">Vidéo de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
-    ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}`, true);
-  if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${a && a.type === "bouton" ? rangBoutonSite(it) : ""}${champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")}
+    ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}${Medias.video(e, null, c)}`, true);
+  if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${a && a.type === "bouton" ? rangBoutonSite(it) : ""}${Medias.lien(a ? "a.href" : "c.href", a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href, champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")
+      + `<div class="outils">${bouton("lienFichierHref", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>`)}
     ${choixLienFen(a ? "a.href" : "c.href")}
-    <div class="outils">${bouton("lienFichierHref", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>
     ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : champ("Bulle au survol", "c.bulle", e.getAttribute("title") || "")}
-    <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true);
+    <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
   if (un && !a) h += groupeLienClic(e, G) + groupeCaches();      // un objet du site rendu cliquable (elements-site.js) ; ce qu'il ouvre ou ce qui le cache, et ses états (etats.js)
   if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
@@ -409,7 +410,8 @@ function peint() {
     ${Ecriture.suite({ e, a, G, c, cs, contient, corps })}`, lettres);
   const sepa = (a && a.type === "separateur") || G === "sepsite";      // un séparateur : son fond remplit sa forme
   const propre = svRegle() ? (it.c || {})[svCle()] || {} : c, degMontre = !!(propre.deg && propre.deg.c1);      // un dégradé remplace la couleur : sa case ne se montre pas (au survol, une couleur peut encore venir à la place du dégradé de tous les jours)
-  h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg") + (un && !a && !corps && !c.bg ? Teintes.bouton(hexRgb(cs.backgroundColor)) : "")}
+  const coulArrive = svRegle() && svCle() === "sv" && !/^(lien|bouton)$/.test(G) ? Medias.arrivee(c, true) : "";      // au survol, la couleur du fond peut arriver d'un côté (plus-medias.js)
+  h += groupe("fond", "Fond", `${corps ? porteeRang("body", "fond") : ""}${sepa ? `<p class="petit">Une image ou des textures dans la forme du séparateur. Sa couleur et son dégradé : rubrique « Séparateur ».</p>${c.bg ? couleur("Couleur derrière, dans tout le cadre", "c.bg") : ""}` : degMontre ? "" : couleur("Couleur", "c.bg") + coulArrive + (un && !a && !corps && !c.bg ? Teintes.bouton(hexRgb(cs.backgroundColor)) : "")}
     ${!sepa && O && (O.bgi || O.bg) && !c.bg && !c.bgi && !(c.deg && c.deg.c1) ? `<p class="petit">Le gabarit pose ici ${O.bgi === "img" ? "une image de fond" : O.bgi ? "un dégradé" : "cette couleur"}. Une couleur, un dégradé ou une image choisis ici le remplacent.</p><div class="outils">${bouton("sansfond", "Retirer le fond du gabarit")}</div>` : ""}
     ${sepa ? "" : blocDegrade(c, degMontre ? "Il remplace la couleur, qui revient si on le retire. Là où il est transparent, on voit ce qui est derrière l'objet." : "")}
     ${sous("Image de fond")}<div class="outils">${bouton("bgphoto", c.bgi ? "Changer l'image…" : "Choisir une image…")}${c.bgi ? bouton("bgretire", "Retirer") + atelierBoutons("c.bgi") : ""}</div>
@@ -616,8 +618,8 @@ function branchePanneau() {
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
-  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS);
-  brancheReplis(); Fonds.branche(); Filtres.branche(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
+  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS, Medias.FAITS);
+  brancheReplis(); Fonds.branche(); Filtres.branche(); Medias.branche(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });
   // mise en forme d'un passage du texte en cours d'écriture

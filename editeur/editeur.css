@@ -256,6 +256,10 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .al-choix.al-sombres button i{width:24px;height:18px;border-radius:3px}
 .al-choix.al-cadres button b{height:42px;background:none}
 .al-choix.al-cadres button u{display:block;width:46px;height:34px;background:var(--lav)}
+.al-choix.al-images button b{position:relative;height:60px;background:#3a3550}      /* les allures d'une image (plus-medias-volet.js) : sur un gris violet, une ombre noire et un bord blanc se voient */
+.al-choix.al-images button i{width:46px;height:34px;background-position:center;background-size:cover;background-origin:border-box}
+.al-choix.al-images button s{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none}
+.al-choix.al-images button s u{display:block;width:54px;height:42px;background:currentColor}
 .al-choix button span{display:block;margin-top:3px;padding:0 2px;font-size:10px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .al-choix button:hover:not(:disabled){border-color:var(--lav)}
 .al-choix button.on,.al-choix:not(:has(button.on)) button[data-v=non]{border-color:var(--lav);background:#34295f}
