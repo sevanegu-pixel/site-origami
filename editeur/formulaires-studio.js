@@ -56,7 +56,7 @@ const FormStudio = (() => {
       if (rien) { delete o[z]; while (pas.length) { const [a, x] = pas.pop(); if (Object.keys(a[x]).length) break; delete a[x]; } } else o[z] = v;
       if (p === "d.nom") { const it = P.el[cleAjout(lui())]; if (it) { if (v) it.alias = String(v).slice(0, 60); else delete it.alias; } }      // son nom se lit aussi dans les calques
     }
-    const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length, avenir.length].join("|"); };
+    const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length + pileJ.length, avenir.length + avenirJ.length].join("|"); };
     const laPage = () => { clearTimeout(minuteur); if (sale) { sale = false; rendu(); } };
     const bouge = () => { sale = true; if (!tour) tour = Fn.requestAnimationFrame(() => { tour = 0; if (!fini) { apercu(); peintListe(); } }); clearTimeout(minuteur); minuteur = setTimeout(laPage, 200); };      // pendant le geste : l'aperçu suit tout de suite, la page un peu après
     const deborde = () => {            // il a grandi : une section du site coupe ce qui dépasse d'elle, et son bouton avec. Il passe alors par-dessus (« Peut dépasser de sa section »)
