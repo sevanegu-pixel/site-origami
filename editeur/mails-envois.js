@@ -13,7 +13,7 @@ const MailsEnvois = (() => {
 
   function ouvre(R, o) {
     o = o || {}; const Dd = R.ownerDocument, Fn = Dd.defaultView || window;
-    let m = M.copieDe(typeof o.modele === "string" ? MM.lit(o.modele) || MM.neuf(o.modele, { photos: 1 }) : o.modele || MM.neuf("mot", { photos: 1 })), fini = false, vue = "ordi", enCours = null, D = null, Fw = null;
+    let m = M.copieDe(typeof o.modele === "string" ? MM.lit(o.modele) || MM.neuf(o.modele, { photos: 1 }) : o.modele || MM.neuf("mot", { photos: 1 })), fini = false, vue = "ordi", enCours = null, attente = null, D = null, Fw = null;
     let gens = (o.a || []).map(p => ({ email: String(p.email || p.a || "").trim(), prenom: p.prenom || "", nom: p.nom || "", valeurs: Object.assign({}, p.valeurs), etat: p.etat || "", erreur: p.erreur || "" })), la = 0;
     const communes = {}; Object.entries(o.valeurs || {}).forEach(([k, v]) => { communes[MX.cle(k)] = v; });
     R.innerHTML = `<div class="ml ml-en" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.motRetour || "Modèles")}</button><b class="ml-titre"></b><span class="ml-etat" role="status"></span>
@@ -87,6 +87,7 @@ const MailsEnvois = (() => {
       const n = aFaire().length, partis = gens.filter(p => p.etat === "ok").length, B = q('[data-a="envoie"]'), un = gens.length === 1, R_ = rates().length;
       q(".ml-titre").textContent = o.titre || (un ? `Écrire à ${nomDe(gens[0])}` : gens.length ? `Écrire à ${gens.length} personnes` : "Écrire un mail");
       q(".ml-etat").textContent = enCours ? `${enCours.fait} sur ${enCours.n}…` : partis ? `${nb(partis, "mail parti", "mails partis")}${R_ ? `, ${R_} à refaire` : ""}` : "";
+      if (attente) { q(".ml-etat").textContent = "Les images se mettent en ligne, l'envoi suivra…"; B.textContent = "Ne plus attendre"; B.disabled = false; return; }
       if (enCours) { B.textContent = "Arrêter"; B.disabled = false; return; }
       if (!porte()) { B.textContent = "Copier ce mail"; B.disabled = false; B.title = "Mis en forme, à coller dans Gmail ou dans une autre messagerie"; return; }
       B.disabled = !n; B.textContent = !n && partis ? "C'est envoyé" : R_ && R_ === n ? `Réessayer ${R_ > 1 ? `les ${R_}` : "ce mail"}` : n === 1 ? "Envoyer" : n ? `Envoyer à ${n} personnes` : "Envoyer"; B.title = n ? "" : gens.length ? "" : "Choisir d'abord à qui écrire";
@@ -94,12 +95,17 @@ const MailsEnvois = (() => {
     const enLigne = u => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(false), 9000); i.onload = () => { clearTimeout(t); ok(true); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = u; });
     async function images() {         // avant d'envoyer : les images du mail sont-elles en ligne ? rend le mail prêt, ou null si on renonce
       const manque = []; let c = MM.compile(m, { manque }), soucis = [];
-      if (manque.length) { soucis = await MI.range(manque); c = MM.compile(m, {}); }      // dessinées ici, elles rejoignent les fichiers du site
+      if (manque.length) { soucis = await MI.range(manque, !sales.size).catch(e => [e.message]); c = MM.compile(m, {}); }      // dessinées ici, elles rejoignent les fichiers du site
       const U = [...new Set([...c.html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map(x => x[1].replace(/&amp;/g, "&")))].filter(u => !/\{\{/.test(u)), vues = await Promise.all(U.map(enLigne)), non = U.filter((u, i) => !vues[i]); if (!non.length && !soucis.length) return c;
-      const n = non.length || soucis.length, hors = Fn.navigator && Fn.navigator.onLine === false, v = await EC.question(W, { titre: n > 1 ? `${n} images ne sont pas encore en ligne` : "Une image n'est pas encore en ligne", texte: hors ? "L'ordinateur n'a pas de connexion : les images du mail ne peuvent pas être vérifiées." : soucis[0] || "Elles partent avec le site : l'enregistrer maintenant, puis attendre deux minutes et envoyer. Envoyé tout de suite, le mail montrerait des cadres vides.".replace(/^Elles partent/, n > 1 ? "Elles partent" : "Elle part"), ok: "Enregistrer le site", non: "Annuler" });
-      if (v) enregistre(); return null;
+      if (!MM.baseImages()) { if (await EC.question(W, { titre: "Ce site n'a pas encore d'adresse", texte: "Les images d'un mail se lisent sur le site en ligne. Il faut donc donner son adresse dans les réglages du site, ou choisir un mail sans image.", ok: "Ouvrir les réglages", non: "Annuler" })) fenetreSite("site"); return null; }
+      const n = non.length || soucis.length, hors = Fn.navigator && Fn.navigator.onLine === false, v = await EC.question(W, { titre: n > 1 ? `${n} images ne sont pas encore en ligne` : "Une image n'est pas encore en ligne", texte: hors ? "L'ordinateur n'a pas de connexion : les images du mail ne peuvent pas être vérifiées." : soucis[0] || (n > 1 ? "Elles arrivent" : "Elle arrive") + " avec le site, deux ou trois minutes après son enregistrement. Envoyé tout de suite, le mail montrerait des cadres vides.", ok: hors || soucis.length ? "Vérifier de nouveau" : "Enregistrer et attendre", non: "Annuler" });
+      if (!v || fini) return null; if (hors || soucis.length) return images(); if (!await enregistre() || fini) return null;
+      const A_ = attente = { stop: false }; haut();      // le site se met en ligne : on regarde toutes les dix secondes, et l'envoi reprend tout seul
+      try { for (let i = 0; i < 48 && !A_.stop && !fini; i++) { await new Promise(x => setTimeout(x, 1e4)); if (A_.stop || fini) return null; if ((await Promise.all(non.map(u => enLigne(u + (u.includes("?") ? "&" : "?") + "v=" + i)))).every(Boolean)) return c; } } finally { if (attente === A_) attente = null; if (!fini) haut(); }
+      if (!A_.stop && !fini) dit("Les images ne sont toujours pas en ligne. Rien n'est parti : réessayer un peu plus tard.", { ms: 9000 }); return null;
     }
     async function envoie() {
+      if (attente) { attente.stop = true; attente = null; haut(); return; }
       if (enCours) { enCours.stop = true; q(".ml-etat").textContent = "Un instant : les mails déjà confiés finissent de partir…"; return; }
       const P_ = porte(); if (!P_) return copieMail(); const l = aFaire(); if (!l.length) return; const S = sansRepli(), V = variables(), creux = l.filter(p => trous(p, S, V).length);
       const ou = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(l[0])).objet; q('[data-a="envoie"]').disabled = true; let c; try { c = await images(); } finally { if (!fini) haut(); } if (!c || fini) return;
@@ -117,7 +123,7 @@ const MailsEnvois = (() => {
 
     /* ---------- sans boîte reliée : copier, ou en faire un fichier ---------- */
     async function copieMail() { const c = MM.remplit(await compileIci(), valeursDe(aMoi())); dit(await EC.copie(Dd, c.texte, c.html) ? "Copié : il se colle dans un nouveau mail, avec sa mise en forme." : "Le presse-papiers n'est pas accessible ici."); }
-    async function compileIci() { const manque = []; let c = MM.compile(m, { manque }); if (manque.length) { const x = await MI.range(manque); if (x.length) dit(x[0]); c = MM.compile(m, {}); } return c; }
+    async function compileIci() { const manque = []; let c = MM.compile(m, { manque }); if (manque.length) { const x = await MI.range(manque, !sales.size).catch(e => [e.message]); if (x.length) dit(x[0]); c = MM.compile(m, {}); } return c; }
     async function fichier() {
       const p = aMoi(), c = await MM.compileJoint(m), x = MM.remplit(c, valeursDe(p)), images_ = await Promise.all(c.images.map(async i => ({ cid: i.n, nom: i.n, type: i.b.type, octets: new Uint8Array(await i.b.arrayBuffer()) })));
       EC.telecharge(EC.sansAccent(`${m.nom || "mail"} ${nomDe(p)}`.trim()) + ".eml", MX.ecrit({ de: { email: MM.identite().mail, nom: MM.identite().nom }, a: p.email ? [p] : [], objet: enTexte(x.objet), html: x.html, texte: x.texte, images: images_, brouillon: true }), "message/rfc822");
@@ -137,15 +143,18 @@ const MailsEnvois = (() => {
     const vues = () => W.querySelectorAll("[data-vue]").forEach(b => b.classList.toggle("on", b.dataset.vue === vue));
     const A = q("[data-ajout]"); q(".ml-ajout").addEventListener("submit", ev => { ev.preventDefault(); if (A.value.trim() && ajoute(A.value)) A.value = ""; A.focus(); });
     A.addEventListener("paste", ev => { const t = ev.clipboardData.getData("text/plain"); if (MX.gens(t).length > 1 || /[\n\t]/.test(t.trim())) { ev.preventDefault(); if (ajoute(t)) A.value = ""; } });
-    async function importe(f) { if (f) ajoute(await f.text()); }
+    async function importe(f) {        // un .csv d'Excel n'est pas toujours en utf-8
+      if (!f) return; const b = new Uint8Array(await f.arrayBuffer()); if (b[0] === 80 && b[1] === 75) return dit("Ce fichier est un classeur : l'enregistrer d'abord en .csv depuis le tableur, ou copier ses colonnes et les coller ici.", { ms: 9000 });
+      let t; if ((b[0] === 255 && b[1] === 254) || (b[0] === 254 && b[1] === 255)) t = new TextDecoder(b[0] === 255 ? "utf-16le" : "utf-16be").decode(b); else { try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (e) { t = new TextDecoder("windows-1252").decode(b); } } ajoute(t.replace(/^\ufeff/, ""));
+    }
     q("input[type=file]").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; importe(f); });
     const G = q(".ml-gens"), deFichier = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes("Files"); G.addEventListener("dragover", ev => { if (deFichier(ev)) { ev.preventDefault(); G.classList.add("vise"); } }); G.addEventListener("dragleave", ev => { if (!G.contains(ev.relatedTarget)) G.classList.remove("vise"); }); G.addEventListener("drop", ev => { if (!deFichier(ev)) return; ev.preventDefault(); G.classList.remove("vise"); importe(ev.dataTransfer.files[0]); });
     W.addEventListener("keydown", ev => {
       if (ev.target.closest(".ml-voile,.ml-bulle")) return; const cas = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName); if (cas) { if (ev.key === "Escape") ev.target.blur(); return; }
       if (/^Arrow(Up|Down)$/.test(ev.key)) { ev.preventDefault(); va(la + (ev.key === "ArrowDown" ? 1 : -1)); } else if (/^(Backspace|Delete)$/.test(ev.key) && gens[la] && !enCours && gens[la].etat !== "ok") { ev.preventDefault(); ote(la); }
     });
-    const oeil = new Fn.ResizeObserver(() => mesure()); oeil.observe(scn); const pretes = MI.ecoute(() => { if (!fini) bientot(); });
-    cadre.pret.then(d => { if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = "html{overflow:hidden}a{cursor:default}"; D.head.appendChild(s); D.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("a")) ev.preventDefault(); }, true); lettre(); new Fw.ResizeObserver(() => mesure()).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); W.classList.add("la"); });
+    const oeil = EC.surTaille(Fn, mesure); oeil.observe(scn); const pretes = MI.ecoute(() => { if (!fini) bientot(); });
+    cadre.pret.then(d => { if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = "html{overflow:hidden}a{cursor:default}"; D.head.appendChild(s); D.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("a")) ev.preventDefault(); }, true); lettre(); EC.surTaille(Fw, mesure).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); W.classList.add("la"); });
     vues(); tout(); if (!gens.length) A.focus();
     return { nom: "envoi", W, gens: () => gens, modele: () => m, enCours: () => !!enCours, ferme() { if (fini) return; fini = true; clearTimeout(minute); oeil.disconnect(); if (typeof pretes === "function") pretes(); EC.ferme(W); } };
   }

@@ -662,10 +662,10 @@ html.ml-fini [data-e]{cursor:default}
 
     /* ---------- c'est parti ---------- */
     const pretes = MI.ecoute(() => { if (!fini) { clearTimeout(pretes_.t); pretes_.t = setTimeout(rend, 60); } }), pretes_ = {};
-    const oeilS = new Fn.ResizeObserver(() => mesure()); oeilS.observe(scn);
+    const oeilS = EC.surTaille(Fn, mesure); oeilS.observe(scn);
     cadre.pret.then(d => {
       if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = AIDE; D.head.appendChild(s); K = D.createElement("div"); K.id = "ml-k"; K.innerHTML = `<div class="s" hidden><b></b></div><div class="c" hidden></div><div class="b" hidden></div><div class="p" hidden><button title="Ajouter un bloc ici">${T("plus")}</button></div><div class="l" hidden></div><div class="v" hidden></div>`; D.documentElement.appendChild(K);
-      brancheMail(); rend(); new Fw.ResizeObserver(() => mesure()).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); outils(); W.classList.add("la");
+      brancheMail(); rend(); EC.surTaille(Fw, mesure).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); outils(); W.classList.add("la");
     });
     nomI.value = m.nom || ""; peintTete(); gauche(); volet(); gestes(); vues_(); verifs(); etat("");
     const moi = ici = {

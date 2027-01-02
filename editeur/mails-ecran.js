@@ -98,6 +98,7 @@ const MailsEcran = (() => {
   const rempli = (m, valeurs) => MM.remplit(MM.compile(m, { but: "voir" }), Object.assign(MM.exemple(m.pour), valeurs));
 
   /* ---------- les vignettes : le vrai mail, en petit, dessiné quand il arrive à l'écran (un cadre déplacé dans la page se recharge, vide : il est redessiné) ---------- */
+  const surTaille = (Fn, f) => { let a = 0; return new Fn.ResizeObserver(() => { clearTimeout(a); a = setTimeout(f, 0); }); };      // f change lui-même des tailles : il passe après la mesure du navigateur, jamais dedans
   const vues = new Set(); let minute = 0;
   function dessine(E) {
     const v = E.__vig; if (!v || !v.vue) return;
@@ -116,7 +117,7 @@ const MailsEcran = (() => {
     if (neuve) {
       vues.add(E);
       new Fn.IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { E.__vig.vue = true; dessine(E); } }), { rootMargin: "240px" }).observe(E);
-      new Fn.ResizeObserver(() => cale(E)).observe(E);
+      surTaille(Fn, () => cale(E)).observe(E);
     } else dessine(E);
     return E;
   }
@@ -130,7 +131,7 @@ const MailsEcran = (() => {
       if (!ancre.isConnected) return;
       const e = W.ownerDocument.createElement("div"); e.className = "ml-apercu"; e.innerHTML = `<div></div>${o && o.mot ? `<p>${esc(o.mot)}</p>` : ""}`; W.appendChild(e); bulleVue = e;
       const z = e.firstChild; z.style.height = "10px"; vignette(z, m, { larg: (o && o.larg) || 620, entier: (o && o.haut) || 420 });
-      const suit = new (W.ownerDocument.defaultView.ResizeObserver)(() => { if (e.isConnected) situe(W, e, ancre, { cote: 1 }); else suit.disconnect(); }); suit.observe(e); situe(W, e, ancre, { cote: 1 });
+      const suit = surTaille(W.ownerDocument.defaultView, () => { if (e.isConnected) situe(W, e, ancre, { cote: 1 }); else suit.disconnect(); }); suit.observe(e); situe(W, e, ancre, { cote: 1 });
     }, (o && o.delai) != null ? o.delai : 260);
   }
   function apercuFin() { clearTimeout(attente); if (bulleVue) { bulleVue.remove(); bulleVue = null; } }
@@ -173,5 +174,5 @@ const MailsEcran = (() => {
   const sansAccent = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim() || "mail";      // un nom de fichier qui passe partout
   function telecharge(nom, contenu, type) { const a = document.createElement("a"), u = URL.createObjectURL(contenu instanceof Blob ? contenu : new Blob([contenu], { type: type || "application/octet-stream" })); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 
-  return { bulle, menu, ferme, question, mot, cadre, lis, morphe, montre, hauteurDe, rempli, vignette, repeint, apercu, apercuFin, picto, trait, copie: copie_, telecharge, sansAccent, situe };
+  return { bulle, menu, ferme, question, mot, cadre, lis, morphe, montre, hauteurDe, rempli, vignette, repeint, surTaille, apercu, apercuFin, picto, trait, copie: copie_, telecharge, sansAccent, situe };
 })();

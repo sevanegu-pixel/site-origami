@@ -199,14 +199,14 @@ const MailsImages = (() => {
       decoupe: (b, larg, c1, c2) => note(cleDecoupe(b, c1, c2), () => decoupe(b, c1, c2)) || { u: "" },
     };
   }
-  async function range(manque) {      // les fichiers qui manquent rejoignent ceux du site ; rend ceux qui n'ont pas pu
+  async function range(manque, seul) {      // les fichiers qui manquent rejoignent ceux du site ; rend ceux qui n'ont pas pu. seul : aucun enregistrement ne suit
     const rates = [], lot = [], vus = new Set();
     for (const m of manque) {
       const x = await m.fabrique(); if (x.mal) { rates.push(x.mal); continue; }
       m.note(x); if (vus.has(x.n) || (site.fichiers || []).includes(x.n)) continue;
       vus.add(x.n); lot.push({ fichier: new File([x.b], x.n, { type: x.b.type }), tel: true });
     }
-    if (lot.length) { const r = await xpMedias.importe(lot, { suite: true }); r.rates.forEach(x => rates.push(x.raison)); }
+    if (lot.length) { const r = await xpMedias.importe(lot, { suite: !seul }); r.rates.forEach(x => rates.push(x.raison)); }
     return rates;
   }
   return { image, decoupe, pourVoir, pourEnvoi, pourJoindre, range, lis, ici, plusGrande, anime, dehors, rapport, DECOUPES, profil, mesures, attente: () => encours.size, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); } };
