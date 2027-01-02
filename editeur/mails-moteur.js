@@ -30,7 +30,12 @@ function mailsRemplir_(modele, valeurs) {
     v = lit(ou, m[1]);
     return (cle(vide(v) ? '' : brut(v)) === cle(m[3])) === (m[2] === '=');
   }
+  function unNom(t) {      // un seul champ « Nom », donc prénom et nom pareils : « {{prenom}} {{nom}} » ne l'écrit qu'une fois
+    var p = lit(ou, 'prenom'), n = lit(ou, 'nom'), v = '\\{\\{\\s*', f = '\\s*(?:\\|[^{}]*)?\\}\\}', P = v + 'pr(?:e|é|&eacute;)nom' + f, N = v + 'nom' + f, e = '(?:\\s|\u00a0|&nbsp;)+';
+    return vide(p) || vide(n) || brut(p).trim() !== brut(n).trim() ? t : t.replace(new RegExp(P + e + N + '|' + N + e + P, 'gi'), '{{nom}}');
+  }
   function arbre(t) {
+    t = unNom(t);
     var r = /<!--\s*\{\{([^{}]*)\}\}\s*-->|\{\{([^{}]*)\}\}/g, racine = { f: [] }, pile = [racine], i = 0, m, c, x, n, b;
     while ((m = r.exec(t))) {
       if (m.index > i) pile[pile.length - 1].f.push(t.slice(i, m.index));
