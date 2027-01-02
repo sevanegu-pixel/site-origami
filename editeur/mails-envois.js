@@ -33,6 +33,7 @@ const MailsEnvois = (() => {
     const variables = () => M.variablesDe(m).map(v => ({ v, k: MX.cle(v), nom: MailsCreateur.nomVar("{{" + v + "}}", m.pour) })).filter((x, i, l) => !/^(champ|valeur|reponses|site|lien_site|email)$/.test(x.k) && l.findIndex(y => y.k === x.k) === i);
     const perso = x => /^(prenom|nom)$/.test(x.k) || gens.some(p => Object.keys(p.valeurs).some(k => MX.cle(k) === x.k));
     const sansRepli = () => { const s = new Set(); JSON.stringify([m.objet, m.avant, m.b]).replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\}\}/g, (t, v) => { s.add(MX.cle(v)); return ""; }); return s; };      // celles qui laisseraient un trou ; « {{prenom|toi}} » a de quoi faire
+    const replis = () => { const r = {}; JSON.stringify([m.objet, m.avant, m.b]).replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\|([^{}]*)\}\}/g, (t, v, x) => { r[MX.cle(v)] = M.entites(x.trim()); return ""; }); return r; };
     const trous = (p, S, V) => { const v = valeursDe(p); return V.filter(x => S.has(x.k) && !plein(v[x.k])); };
 
     /* ---------- à gauche : à qui ---------- */
@@ -68,10 +69,10 @@ const MailsEnvois = (() => {
     const champ = (x, v, ou, d) => `<div class="rang haut"><label>${esc(x.nom)}</label>${LONGUES.test(x.k) ? `<textarea rows="3" data-${ou}="${esc(x.k)}" placeholder="${esc(d || "")}">${esc(v == null ? "" : String(v))}</textarea>` : `<input type="text" data-${ou}="${esc(x.k)}" value="${esc(v == null ? "" : String(v))}" placeholder="${esc(d || "")}">`}</div>`;
     function volet() {
       const p = aMoi(), V = variables(), pourTous = V.filter(x => !perso(x)), aElle = V.filter(perso), ch = (l, t) => l.length ? `<optgroup label="${t}">${l.map(x => `<option value="${esc(x.id)}"${x.id === m.id ? " selected" : ""}>${esc(x.nom)}</option>`).join("")}</optgroup>` : "", site_ = Object.values(MM.duSite()), miens = MM.miens(), connu = site_.concat(miens).some(x => x.id === m.id) || MM.DEPARTS.some(d => d.id === m.id);
-      const avis = MM.controle(m).filter(x => x.g === "mal"), lis = (t, k) => { const c = Object.keys(t).find(y => MX.cle(y) === k); return c ? t[c] : ""; }, vides = pourTous.filter(x => !plein(communes[x.k]));
+      const avis = MM.controle(m).filter((x, i, l) => x.g === "mal" && l.findIndex(y => y.m === x.m) === i).map(x => x.reste ? { m: `Il reste du texte d'exemple : « ${x.reste} ».` } : x), lis = (t, k) => { const c = Object.keys(t).find(y => MX.cle(y) === k); return c ? t[c] : ""; }, rep = replis(), vides = pourTous.filter(x => !plein(communes[x.k]) && !rep[x.k]);
       P.innerHTML = `<h5>Le mail</h5><select data-modele>${connu ? "" : `<option value="" selected>${esc(m.nom || "Ce mail")}</option>`}${ch(miens, "Mes modèles")}${ch(site_, "Mails automatiques")}${ch(MM.DEPARTS.filter(d => !MM.duSite()[d.id]), "Modèles de départ")}</select><button type="button" data-a="modifie" class="ml-large">Retoucher ce mail…</button>${avis.slice(0, 4).map(x => `<p class="ml-avis2">${esc(x.m)}</p>`).join("")}`
-        + (pourTous.length ? `<h5>Pareil pour tout le monde</h5>${vides.length ? `<p class="petit">${vides.length > 1 ? `${vides.length} cases sont vides : dans le mail, elles disparaissent.` : "Une case vide disparaît du mail."}</p>` : ""}${pourTous.map(x => champ(x, communes[x.k], "tous", "rien")).join("")}` : "")
-        + (gens.length ? `<h5>${esc(nomDe(p))}</h5>${champ({ k: "email", nom: "Adresse" }, p.email, "elle")}${champ({ k: "prenom", nom: "Prénom" }, p.prenom, "elle", "rien")}${champ({ k: "nom", nom: "Nom" }, p.nom, "elle", "rien")}${aElle.filter(x => !/^(prenom|nom)$/.test(x.k)).map(x => champ(x, lis(p.valeurs, x.k), "elle", plein(communes[x.k]) ? String(communes[x.k]) : "rien")).join("")}` : "");
+        + (pourTous.length ? `<h5>Pareil pour tout le monde</h5>${vides.length ? `<p class="petit">${vides.length > 1 ? `${vides.length} cases sont vides : dans le mail, elles disparaissent.` : "Une case vide disparaît du mail."}</p>` : ""}${pourTous.map(x => champ(x, communes[x.k], "tous", rep[x.k] || "rien")).join("")}` : "")
+        + (gens.length ? `<h5>${esc(nomDe(p))}</h5>${champ({ k: "email", nom: "Adresse" }, p.email, "elle")}${champ({ k: "prenom", nom: "Prénom" }, p.prenom, "elle", rep.prenom || "rien")}${champ({ k: "nom", nom: "Nom" }, p.nom, "elle", rep.nom || "rien")}${aElle.filter(x => !/^(prenom|nom)$/.test(x.k)).map(x => champ(x, lis(p.valeurs, x.k), "elle", plein(communes[x.k]) ? String(communes[x.k]) : rep[x.k] || "rien")).join("")}` : "");
     }
     let minute = 0; const bientot = () => { clearTimeout(minute); minute = setTimeout(() => { if (!fini) lettre(); }, 120); };
     P.addEventListener("input", ev => {
@@ -109,8 +110,8 @@ const MailsEnvois = (() => {
       if (enCours) { enCours.stop = true; q(".ml-etat").textContent = "Un instant : les mails déjà confiés finissent de partir…"; return; }
       const P_ = porte(); if (!P_) return copieMail(); const l = aFaire(); if (!l.length) return; const S = sansRepli(), V = variables(), creux = l.filter(p => trous(p, S, V).length);
       const ou = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(l[0])).objet; q('[data-a="envoie"]').disabled = true; let c; try { c = await images(); } finally { if (!fini) haut(); } if (!c || fini) return;
-      const autres = [...new Set(creux.flatMap(p => trous(p, S, V).map(x => x.nom.toLowerCase())))].slice(0, 3).join(", ");
-      if (!await EC.question(W, { titre: l.length > 1 ? `Envoyer ce mail à ${l.length} personnes ?` : `Envoyer ce mail à ${nomDe(l[0])} ?`, texte: `« ${enTexte(ou) || "sans objet"} ». ${l.length > 1 ? "Chacun reçoit le sien, sans voir les adresses des autres." : ""}${creux.length ? ` Pour ${creux.length > 1 ? `${creux.length} personnes` : nomDe(creux[0])}, il manque : ${autres}.` : ""}`, ok: l.length > 1 ? `Envoyer les ${l.length} mails` : "Envoyer" })) return;
+      const reste = MM.controle(m).find(x => x.reste), autres = [...new Set(creux.flatMap(p => trous(p, S, V).map(x => x.nom.toLowerCase())))].slice(0, 3).join(", ");
+      if (!await EC.question(W, { titre: l.length > 1 ? `Envoyer ce mail à ${l.length} personnes ?` : `Envoyer ce mail à ${nomDe(l[0])} ?`, texte: `« ${enTexte(ou) || "sans objet"} ». ${l.length > 1 ? "Chacun reçoit le sien, sans voir les adresses des autres." : ""}${creux.length ? ` Pour ${creux.length > 1 ? `${creux.length} personnes` : nomDe(creux[0])}, il manque : ${autres}.` : ""}${reste ? ` Attention : il reste du texte d'exemple (« ${reste.reste} »).` : ""}`, ok: l.length > 1 ? `Envoyer les ${l.length} mails` : "Envoyer" })) return;
       enCours = { fait: 0, n: l.length, stop: false }; const moi = enCours; l.forEach(p => { p.erreur = ""; p.etat = ""; }); tout();
       for (let i = 0; i < l.length && !moi.stop; i += LOT) {
         const lot = l.slice(i, i + LOT); lot.forEach(p => { p.etat = "part"; }); if (!fini) peintGens(); let r;
@@ -122,7 +123,8 @@ const MailsEnvois = (() => {
     }
 
     /* ---------- sans boîte reliée : copier, ou en faire un fichier ---------- */
-    async function copieMail() { const c = MM.remplit(await compileIci(), valeursDe(aMoi())); dit(await EC.copie(Dd, c.texte, c.html) ? "Copié : il se colle dans un nouveau mail, avec sa mise en forme." : "Le presse-papiers n'est pas accessible ici."); }
+    const manque1 = () => { const t = gens.length ? trous(aMoi(), sansRepli(), variables()) : []; return t.length ? ` Il y manque : ${t.map(x => x.nom.toLowerCase()).join(", ")}.` : ""; };
+    async function copieMail() { const c = MM.remplit(await compileIci(), valeursDe(aMoi())); dit(await EC.copie(Dd, c.texte, c.html) ? "Copié : il se colle dans un nouveau mail, avec sa mise en forme." + manque1() : "Le presse-papiers n'est pas accessible ici."); }
     async function compileIci() { const manque = []; let c = MM.compile(m, { manque }); if (manque.length) { const x = await MI.range(manque, !sales.size).catch(e => [e.message]); if (x.length) dit(x[0]); c = MM.compile(m, {}); } return c; }
     async function fichier() {
       const p = aMoi(), c = await MM.compileJoint(m), x = MM.remplit(c, valeursDe(p)), images_ = await Promise.all(c.images.map(async i => ({ cid: i.n, nom: i.n, type: i.b.type, octets: new Uint8Array(await i.b.arrayBuffer()) })));
