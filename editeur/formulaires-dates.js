@@ -112,7 +112,7 @@ var mepDates = (function () {
       if (HE) mq[2] = v && !h ? "dheure" : h && !v ? "dpart" : "";
       k.change();
     }
-    function relit(force) { V.forEach(function (x, i) { if (!force && x.value === vu[i]) return; vu[i] = x.value; mq[i] = mq[2] = ""; var l = x.value.split("T"); cru[i] = l[0]; if (HE && l[1]) { if (HE.tagName === "DIV") tous(HE, "input").forEach(function (y) { y.checked = y.value === l[1].slice(0, 5); }); else HE.value = l[1].slice(0, 5); } if (relire[i]) relire[i](l[0]); }); }
+    function relit(force) { V.forEach(function (x, i) { if (!force && x.value === vu[i]) return; vu[i] = x.value; mq[i] = mq[2] = ""; var l = x.value.split("T"); cru[i] = l[0]; if (HE && l[1]) { if (HE.tagName === "DIV") tous(HE, "input").forEach(function (y) { y.checked = y.value === l[1].slice(0, 5); }); else HE.value = l[1].slice(0, 5); if (heure() !== l[1].slice(0, 5)) { if (HE.tagName === "SELECT") HE.value = ""; vu[i] = x.value = ""; mq[2] = "dheure"; } } if (relire[i]) relire[i](l[0]); }); }
     if (HE) HE.addEventListener("change", function () { if (!k.edition()) dit(0, cru[0]); });
     var doigt = win.matchMedia && win.matchMedia("(pointer: coarse)").matches; if (doigt && d.t && /^(cal|saisie)$/.test(S)) telephone();
 

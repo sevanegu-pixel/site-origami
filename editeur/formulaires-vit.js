@@ -203,6 +203,7 @@ function mepFormulaire(f, doc, etat) {
       cases(id).forEach(function (x) { ["min", "max"].forEach(function (k) { if (c[k]) x.setAttribute(k, jour(c[k]) + (t === "dateheure" ? k === "min" ? "T00:00" : "T23:59" : "")); }); });
     } else if (t === "zone" && c.gr) {
       var z = e.querySelector("textarea"); e.__mx = function () { z.style.height = "auto"; if (z.scrollHeight) z.style.height = z.scrollHeight + 2 + "px"; };
+      if (win.ResizeObserver) { var larg = 0; new win.ResizeObserver(function () { var l = z.offsetWidth; if (l !== larg) { larg = l; if (l) e.__mx(); } }).observe(z); }      // un onglet qui s'ouvre, une étape, une page plus étroite : les lignes ne sont plus les mêmes
     } else if (t === "cache") {
       var h = cases(id)[0]; if (h && c.de === "page") h.value = win.location.href.split("#")[0]; else if (h && c.de === "param") h.value = parametre(c.cle) || h.value; else if (h && c.de === "venu") h.value = doc.referrer || "";
     }

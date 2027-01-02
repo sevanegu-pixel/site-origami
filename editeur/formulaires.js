@@ -90,11 +90,12 @@ const Formu = (() => {
   const idNeuf = L => { const pris = new Set((L || []).map(c => c && c.id)); let i = 1; while (pris.has("c" + i)) i++; return "c" + i; };
   const ident = (c, i) => String(c.id || "r" + i).replace(/[^\w-]/g, "");
   function prepare(d) {               // un formulaire d'avant entre dans le créateur : mêmes champs, mêmes couleurs, et de quoi les régler plus loin
-    if (d.fx) { (d.champs || []).forEach(c => { if (c && !c.id) c.id = idNeuf(d.champs); }); d.s = d.s || {}; d.b = d.b || {}; if (d.b.fete === 1 || d.b.fete === true) d.b.fete = "papier"; return d; }
+    if (d.fx) { (d.champs || []).forEach(c => { if (c && !c.id) c.id = idNeuf(d.champs); if (c && !SORTES[c.type]) c.type = "texte"; }); d.s = d.s || {}; d.b = d.b || {}; if (d.b.fete === 1 || d.b.fete === true) d.b.fete = "papier"; return d; }
     d.fx = 1; d.champs = (d.champs || []).filter(Boolean); d.s = d.s || {}; d.b = d.b || {};
     const cols = bornes(d.cols, 1, 3, 1), colst = aPartTab(d.colst, 1, 3), colsm = aPartTab(d.colsm, 1, 3);
     d.champs.forEach(c => {
       if (!c.id) c.id = idNeuf(d.champs);
+      if (!SORTES[c.type]) c.type = "texte";
       if (c.type === "titre") return;      // un titre prend toute la largeur
       const part = n => !n || n === 1 || c.large ? 12 : 12 / n;
       if (part(cols) !== 12) c.w = part(cols); if (colst && part(colst) !== part(cols)) c.wt = part(colst); if (colsm && part(colsm) !== 12) c.wm = part(colsm);
