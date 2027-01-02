@@ -97,9 +97,13 @@ const Parties = (() => {
     rebours: { l: [
       { k: "case", f: "u", n: "Les cases", q: G + ".mepw-reb-u" },
       { k: "ch", f: "b", n: "Les chiffres", q: G + ".mepw-reb-u>b" },
+      { k: "un", f: "d", n: "Le carton de chaque chiffre", q: G + ".mepw-reb-u>b>.mepw-ch", si: d => ReboursPlus.cases(d) },
       { k: "mots", f: "m", n: "Les mots", q: G + ".mepw-reb-u>span", si: d => !d.sansLibelles },
       { k: "sep", f: "s", n: "Ce qui sépare", q: G + "i", si: d => !!d.sep },
-      { k: "fin", f: "f", n: "Le texte de la fin", q: G + ".mepw-reb-fin", etat: 1, si: d => d.fin === "texte" }] },
+      { k: "av", f: "h", n: "La phrase au-dessus", q: G + ".mepw-reb-a", si: d => !!String(d.avant || "").trim() },
+      { k: "ap", f: "h", n: "La phrase en dessous", q: G + ".mepw-reb-z", si: d => !!String(d.apres || "").trim() },
+      { k: "tot", f: "j", n: "La barre", q: G + ".mepw-reb-t", si: d => ReboursPlus.jauge(d) === "total" },
+      { k: "fin", f: "f", n: "Le texte de la fin", q: G + ".mepw-reb-fin", etat: 1, si: d => d.fin === "texte" || d.pd > 0 }] },
     reseaux: { un: "celui-ci", l: [
       { k: "tous", f: "p", n: "Toutes les pastilles", q: ">.mepw>li>a" },
       { k: "un", f: "p", n: "Pastille", q: i => `>.mepw>li:nth-of-type(${i})>a`, par: 1 }] },

@@ -732,7 +732,38 @@ function mepVit(doc) {
   }
 
   /* ----- compte à rebours ----- */
+  /* ----- compte à rebours, ce qu'il a de plus (mod-rebours.js) ----- */
+  function reboursPlus(r) {
+    var D0 = new Date(Date.parse(r.getAttribute("data-date"))), fin = r.getAttribute("data-fin"), rep = r.getAttribute("data-rep"), depuis = r.getAttribute("data-sens") === "depuis", pd = (parseFloat(r.getAttribute("data-pd")) || 0) * 6e4, deb = Date.parse(r.getAttribute("data-deb")), jm = parseFloat(r.getAttribute("data-jm")) || 30, hote = r.closest("mep-a"), nul = isNaN(D0), h = 0;
+    var cases = tous(r, "[data-u]").map(function (b) { return { k: b.getAttribute("data-u"), b: b, n: +b.getAttribute("data-n") || 1, mot: b.parentNode.querySelector("span[data-un]"), v: null }; }), a_ = function (k) { return cases.some(function (c) { return c.k === k; }); }, total = miens(r, ".mepw-reb-t")[0];
+    var saute = function (q, n) {         // la même date, n fois plus loin ; le 31 d'un mois court est son dernier jour
+      var t = new Date(D0.getTime()); if (q === "jour") t.setDate(t.getDate() + n); else if (q === "sem") t.setDate(t.getDate() + 7 * n); else { t.setDate(1); t.setMonth(t.getMonth() + (q === "an" ? 12 : 1) * n); t.setDate(Math.min(D0.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); } return t; };
+    var mois = function (de, n) { var t = new Date(de.getTime()); t.setDate(1); t.setMonth(t.getMonth() + n); t.setDate(Math.min(de.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); return t; };
+    var autour = function (m) {           // la fois d'avant et la fois d'après
+      if (!rep) return D0 <= m ? [D0, null] : [null, D0]; var n = Math.floor((m - D0) / 864e5 / { jour: 1, sem: 7, mois: 30.44, an: 365.25 }[rep]) - 1; while (saute(rep, n + 1) <= m) n++; while (saute(rep, n) > m) n--; return [saute(rep, n), saute(rep, n + 1)];
+    };
+    var temps = function (de, a) {        // un écart, réparti dans les cases qu'on montre
+      var u = {}, n = 0, s; if (a_("a") || a_("mo")) { n = (a.getFullYear() - de.getFullYear()) * 12 + a.getMonth() - de.getMonth(); while (n > 0 && mois(de, n) > a) n--; if (!a_("mo")) n -= n % 12; u.a = a_("a") ? Math.floor(n / 12) : 0; u.mo = n - u.a * 12; de = mois(de, n); }
+      s = Math.max(0, Math.floor((a - de) / 1000)); u.w = a_("w") ? Math.floor(s / 604800) : 0; s -= u.w * 604800; u.j = Math.floor(s / 86400); u.h = Math.floor(s % 86400 / 3600); u.m = Math.floor(s % 3600 / 60); u.s = s % 60; if (!a_("j")) u.h += u.j * 24; if (!a_("j") && !a_("h")) u.m += u.h * 60; if (!a_("j") && !a_("h") && !a_("m")) u.s += u.m * 60; return u;
+    };
+    var ecrit = function (c, v) {         // un chiffre ne bouge que s'il change
+      var t = String(v), l = [].filter.call(c.b.children, function (x) { return x.classList.contains("mepw-ch"); }), vif = c.v !== null; while (t.length < c.n) t = "0" + t; if (c.mot) c.mot.textContent = c.mot.getAttribute(v < 2 ? "data-un" : "data-pl"); if (c.v === t) return; c.v = t;
+      if (!l.length) { c.b.textContent = t; return; }
+      while (l.length < t.length) { l.unshift(c.b.insertBefore(l[0].cloneNode(true), l[0])); } while (l.length > t.length) c.b.removeChild(l.shift());
+      l.forEach(function (x, i) { var e = x.firstElementChild, avant = e.textContent; if (avant === t[i]) return; x.setAttribute("data-av", avant); tous(x, "em,i").forEach(function (y) { y.textContent = t[i]; }); x.classList.remove("mepw-t"); if (!vif || doc.hidden) return; void x.offsetWidth; x.classList.add("mepw-t"); });
+    };
+    var bat = function () {
+      if (!r.isConnected) return; var m = new Date(), q = nul ? [null, null] : autour(m), encours = !depuis && rep && pd && q[0] && m - q[0] < pd, passe = !depuis && !rep && !!q[0], u = depuis ? (q[0] ? temps(q[0], m) : {}) : encours || passe || nul ? {} : temps(m, q[1]), plein = { a: 10, mo: 12, w: 4, j: jm, h: 24, m: 60, s: 60 };
+      cases.forEach(function (c) { var v = u[c.k] || 0; ecrit(c, v); c.b.parentNode.style.setProperty("--mw-p", Math.min(1, v / plein[c.k]).toFixed(4)); });
+      if (total) { var d = isNaN(deb) ? (q[1] || q[0] || m).getTime() - 2592e6 : deb, f = depuis ? m.getTime() : (q[1] || q[0] || m).getTime(); if (rep && q[0]) d = q[0].getTime(); total.style.setProperty("--mw-p", passe || encours ? 1 : Math.max(0, Math.min(1, (m - d) / Math.max(1, f - d))).toFixed(4)); }
+      r.classList.toggle("mepw-fini", !!(encours || (passe && fin === "texte"))); if (hote && !edition()) hote.style.display = passe && fin === "cacher" ? "none" : "";
+      h = win.setTimeout(bat, 1010 - Date.now() % 1000);      // juste après chaque seconde
+    };
+    bat();
+  }
+
   function rebours(r) {
+    if (r.hasAttribute("data-rb")) { reboursPlus(r); return; }
     var but = Date.parse(r.getAttribute("data-date")), fin = r.getAttribute("data-fin"), hote = r.closest("mep-a");
     var cases = {}; tous(r, "[data-u]").forEach(function (b) { cases[b.getAttribute("data-u")] = b; });
     var deux = function (v) { return (v < 10 ? "0" : "") + v; };

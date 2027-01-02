@@ -157,19 +157,7 @@ const REGLAGES = {
         + OngletsPlus.presentation(d);      // mod-onglets.js
     },
   },
-  rebours: {
-    volet(d) {
-      return groupe("w-reb", "Compte à rebours", `<div class="rang"><label>Jusqu'au</label><div class="duo"><input type="datetime-local" data-k="a.date"></div></div>
-        <div class="rang"><label>Montrer</label><div class="duo cotes4">${[["j", "Jours"], ["h", "Heures"], ["m", "Minutes"], ["s", "Secondes"]].map(x => `<label><input type="checkbox" data-k="a.u.${x[0]}" data-faux="1"> ${x[1]}</label>`).join("")}</div></div>
-        ${choix("Une fois la date passée", "a.fin", [["", "Rester à zéro"], ["texte", "Montrer un texte"], ["cacher", "Faire disparaître le compte à rebours"]], true)}${d.fin === "texte" ? champ("Texte", "a.finTexte", "C'est parti !") : ""}
-        ${sous("Chiffres")}${num("Taille", "a.ct", { min: 12, max: 200, u: "px", ph: 48 })}${numTab("Taille", "a.ctt", ["a.ct", 48], { min: 12, max: 200, u: "px" })}${num("Taille, téléphone", "a.ctm", { min: 10, max: 120, u: "px", suit: ["a.ct", 48, 0.5], aide: "Vide : la moitié de la taille de l'ordinateur" })}${choix("Graisse", "a.cg", [["", "Grasse"], ["300", "Fine"], ["400", "Normale"], ["900", "Très grasse"]])}${couleur("Couleur", "a.cc")}
-        ${couleur("Fond des cases", "a.cf")}${num("Marge des cases", "a.cp", { min: 0, max: 60, u: "px" })}${num("Largeur des cases", "a.cl", { min: 0, max: 300, u: "px", aide: "Largeur minimale : les chiffres ne font pas bouger les cases" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
-        ${num("Écart", "a.gap", { min: 0, max: 80, u: "px", ph: 14 })}${numTab("Écart", "a.gapt", ["a.gap", 14], { min: 0, max: 80, u: "px" })}${num("Écart, téléphone", "a.gapm", { min: 0, max: 60, u: "px", suit: ["a.gap", 14, 0.5], aide: "Vide : la moitié de l'écart de l'ordinateur" })}${champ("Séparateur", "a.sep", "aucun ( : · / )")}${segs("Alignement", "a.al", TROIS)}
-        ${sous("Mots sous les chiffres")}${coche("a.sansLibelles", "Ne pas les montrer", false, true)}${d.sansLibelles ? "" : champ("Jours", "a.libelles.j", "jours") + champ("Heures", "a.libelles.h", "heures") + champ("Minutes", "a.libelles.m", "minutes") + champ("Secondes", "a.libelles.s", "secondes")
-          + num("Taille", "a.lt", { min: 8, max: 40, u: "px" }) + couleur("Couleur", "a.lc") + choix("Casse", "a.lm", [["", "MAJUSCULES"], ["none", "Telle qu'écrite"], ["lowercase", "minuscules"]])}
-        <p class="petit">L'heure est celle de cet ordinateur ; le compte est le même pour tous les visiteurs, où qu'ils soient.</p>`, true);
-    },
-  },
+  rebours: { volet: d => ReboursPlus.volet(d) },      // mod-rebours.js
   reseaux: {
     neuf: () => ({ r: "", nom: "Lien", href: "https://" }),
     volet(d) {

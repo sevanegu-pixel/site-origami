@@ -232,6 +232,7 @@ const ELEMENTS = {
   rebours: {
     nom: "Compte à rebours", ic: "⏱", texte: true, css: ["rebours"], auto: () => true,
     html(d) {
+      if (ReboursPlus.plus(d)) return ReboursPlus.html(d);      // mod-rebours.js
       const quand = d.date ? new Date(d.date) : null, iso = quand && !isNaN(quand) ? quand.toISOString() : "", L = Object.assign({ j: "jours", h: "heures", m: "minutes", s: "secondes" }, d.libelles);
       const u = ["j", "h", "m", "s"].filter(k => !(d.u && d.u[k] === false));
       return `<div class="mepw mepw-reb" data-date="${iso}" data-fin="${/^(texte|cacher)$/.test(d.fin) ? d.fin : "zero"}"`
