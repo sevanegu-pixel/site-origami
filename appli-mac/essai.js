@@ -2249,6 +2249,45 @@ if (Teintes.la()) {
   } finally { if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); choisit(null); while (pile.length > n93) recule(pile, avenir); choisit(null); rendu(); peint(); }
   verifie(JSON.stringify(P) === P93 && !doc.querySelector("mep-a .mepw-cp, mep-a .mepw-wid"), "composants et widgets : tout annulé, la page est comme avant");
 }
+// 350. L'agenda du site (agenda.js, agenda-fenetre.js) : une date écrite en une ligne, la fiche, le mois, annuler, un fichier d'agenda relu tel qu'écrit,
+// les dates que les gabarits montrent déjà, et l'adresse de contact qui suit. L'agenda du site est remis comme il était.
+{
+  choisit(null); range(); const P350 = JSON.stringify(P), e350 = JSON.stringify(store.pages[CLE_AGD] || null), sales350 = [...sales], vue350 = localStorage.getItem("mep-agenda-vue"), dort350 = ms => new Promise(f => setTimeout(f, ms));
+  const annee = new Date().getFullYear() + 1, R350 = () => ATELIER_FENETRE.ouverte("agenda"), q = s => R350().querySelector(s), lignes = () => [...R350().querySelectorAll(".agd-corps .agd-l[data-id]")].map(e => e.textContent.replace(/\s+/g, " ").trim());
+  const appuie = (e, k, o) => e.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true, cancelable: true }, o || {}))), ecris = (c, v) => { c.focus(); c.value = v; c.dispatchEvent(new Event("input", { bubbles: true })); };
+  const clic = e => { ["pointerdown", "mousedown"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); ["pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); };
+  try {
+    delete store.pages[CLE_AGD]; Agd.relit(); localStorage.removeItem("mep-agenda-vue"); document.querySelector("#rail-agenda").click(); await attends(() => R350() && q(".agd-tout") && q("[data-champ=vite]"), "la fenêtre « Agenda »", 8000); await dort350(60);
+    const nb = Agd.duSite().length; bilan.agenda = nb + " dates dans les pages du site"; verifie(!!q(".agd-accueil") && nb >= 20 && new RegExp("Reprendre les " + nb + " dates").test(q(".agd-accueil").textContent), "un agenda vide propose de reprendre les dates des pages (" + nb + ")");
+
+    /* ce que le moteur comprend d'une ligne : les mêmes réponses partout */
+    const lu350 = t => { const r = Agd.litLigne(t), l = Agd.etale(r); return [l.map(x => x.d.slice(5) + (x.h ? " " + x.h : "") + (x.h2 ? "-" + x.h2 : "") + (x.d2 ? " > " + x.d2.slice(5) : "")).join(", "), r.t, r.lieu, r.ville].join(" | "); };
+    const rates = [[`12 mars ${annee} 20h Des pâtes au seum, Théâtricul, Chêne-Bourg`, "03-12 20:00 | Des pâtes au seum | Théâtricul | Chêne-Bourg"], [`sam. 5 juin ${annee} à 19h30 : Ginkgo, Parc Bertrand, Genève`, "06-05 19:30 | Ginkgo | Parc Bertrand | Genève"],
+      [`du 3 au 5 avril ${annee} Stage d'équilibre, La Julienne`, "04-03 > 04-05 | Stage d'équilibre | La Julienne | "], [`05.10.${annee} 20:15 Cabaret, Salle du Lignon`, "10-05 20:15 | Cabaret | Salle du Lignon | "], [`3, 4 et 5 mai ${annee} 20h Ronde, Le Galpon`, "05-03 20:00, 05-04 20:00, 05-05 20:00 | Ronde | Le Galpon | "]]
+      .map(([t, v]) => [t, lu350(t), v]).filter(x => x[1] !== x[2]);
+    verifie(!rates.length, "une date se lit comme on la dirait (" + (rates.slice(0, 2).map(x => x.join(" => ")).join(" ; ") || "cinq façons") + ")");
+
+    /* la ligne d'ajout, la fiche, l'état, annuler */
+    const v = q("[data-champ=vite]"); ecris(v, `12 mars ${annee} 20h Des pâtes au seum, Théâtricul, Chêne-Bourg`); await dort350(40); const lu = q(".agd-lu").textContent; appuie(v, "Enter"); await dort350(60);
+    verifie(/20h/.test(lu) && /Théâtricul/.test(lu) && lignes().length === 1 && /12.*20h.*Des pâtes au seum.*Théâtricul/.test(lignes()[0]), "une date ajoutée en une ligne, montrée avant d'être ajoutée (" + lu + " ; " + lignes() + ")");
+    ecris(q("[data-champ=vite]"), `13 mars ${annee} 20h Des pâtes au seum, Théâtricul`); appuie(q("[data-champ=vite]"), "Enter"); await dort350(60); verifie(lignes().length === 2 && Agd.lis().evs.length === 1 && Agd.lis().lieux.length === 1, "la deuxième date rejoint le même événement et le même lieu");
+    clic(q(".agd-corps .agd-l")); await dort350(50); const h = q('.agd-fiche [data-k="x.h"]'); ecris(h, "19h30"); h.dispatchEvent(new Event("change", { bubbles: true })); h.blur(); await dort350(60); verifie(agendaDates()[0].h === "19:30" && /19h30/.test(lignes()[0]), "l'heure se change dans la fiche (" + lignes()[0] + ")");
+    clic(q('.agd-fiche [data-a="etat"][data-e="complet"]')); await dort350(60); verifie(agendaDates()[0].etat === "complet" && /Complet/.test(lignes()[0]) && (agendaBouton(agendaDates()[0]) || {}).off === true, "complet d'un clic : le bouton « Complet » ne mène nulle part (" + agendaDates()[0].etat + ", " + lignes()[0] + ")");
+    clic(q('[data-a="annule"]')); await dort350(40); clic(q('[data-a="annule"]')); await dort350(60); verifie(agendaDates()[0].etat === "" && agendaDates()[0].h === "20:00", "annulé deux fois, l'état puis l'heure"); clic(q('[data-a="refait"]')); await dort350(50); verifie(agendaDates()[0].h === "19:30", "et rétabli");
+
+    /* le mois, le fichier d'agenda, les événements pour Google */
+    clic(q('[data-vue="mois"]')); await dort350(60); const case350 = q(`.agd-case[data-j="${annee}-03-12"]`); verifie(!!case350 && /19h30/.test(case350.textContent) && R350().querySelectorAll(".agd-case").length % 7 === 0, "le mois montre la date dans sa case");
+    Agd.change(a => { a.tz = "Europe/Zurich"; const l = a.lieux[0]; l.adr = "Rue de Genève 64, 1225 Chêne-Bourg"; a.evs[0].duree = 60; }); const f = Agd.ics(Agd.tout()), relu = Agd.litIcs(f); bilan.ics = f.split("\r\n").length + " lignes, fuseau " + Agd.lis().tz;
+    verifie(/BEGIN:VTIMEZONE/.test(f) && f.split("\r\n").every(l => new TextEncoder().encode(l).length <= 75) && relu.length === 2 && relu.every((x, i) => { const y = Agd.tout()[i]; return x.d === y.d && x.h === y.h && x.t === y.t && x.lieu === "Théâtricul"; }), "un fichier d'agenda écrit puis relu rend les mêmes dates (" + JSON.stringify(relu.map(x => [x.d, x.h, x.t, x.lieu])) + ")");
+
+    /* l'adresse de contact, les pages des gabarits */
+    const mail350 = mailSite(); Agd.change(a => { a.evs[0].resa = { m: "mail", u: mail350 }; }); changeMail("essai@exemple.ch"); await dort350(40); verifie(Agd.lis().evs[0].resa.u === "essai@exemple.ch" && !("out" in store.pages[CLE_AGD]), "l'adresse de contact changée suit dans l'agenda"); changeMail(mail350);
+    Agd.reprendSite(); await dort350(60); verifie(agendaDates().length === nb + 2 && !!Agd.lis().gab, "les dates des pages entrent dans l'agenda (" + agendaDates().length + " pour " + nb + " + 2)");
+  } finally {
+    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
+  }
+  verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
+}
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
