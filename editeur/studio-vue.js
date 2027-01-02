@@ -2,6 +2,8 @@
    StudioVue(E, hote) → V. E, « l'établi », vient du studio :
      E.m  le moteur (studio-moteur.js) ; E.img()  l'image chez la carte graphique, ou rien ; E.r()  la recette ; E.change(geste, nom, suite)  la change, avec un pas dans « Annuler »
      E.temps()  l'instant (vidéo), en secondes ; E.bouge(vrai ou faux)  un geste commence ou finit
+     Dans un film : E.film(o) dessine le film entier à cet instant ({ l, h, essai, nu, alerte }) et rend la toile, E.taille() sa taille, E.pret() s'il y a quelque chose à voir ; E.img() est alors l'image du morceau sous le curseur, E.r() sa recette.
+       E.boites()  ce qui est posé dessus à cet instant : [{ id, x, y (milieu), l, h (en parts du film), a, on (choisi), cotes: 1 (se tire aussi par les côtés), haut: 1 (et par le haut et le bas) }] ; E.prendBoite(id), E.poseBoite(id, { x, y, k, l, h, a }, suite), E.ouvreBoite(id)
    V.essai = une recette montrée à la place, le temps d'un survol ; V.peint() redessine ; V.outil(o) choisit ce qu'on règle sur l'image :
      { cadre: 1 }  recadrer ; { zone: () => z, pose: (z, suite) => …, sorte }  une zone ; { point: () => [x, y], pose }  un point ; rien : on regarde. V.pipette(suite) : prendre une couleur sur l'image.
    Les dessins par-dessus l'image sont en SVG ; tout se compte en parts de l'image, jamais en points de l'écran. */
@@ -15,9 +17,10 @@ function StudioVue(E, hote) {
   let z = 0, cx = .5, cy = .5, outil = null, pip = null, tient = false, partage = false, part = .5, prevu = 0, fini = false, calme = 0, cleAvant = "", geste = false, rythme = [], dernier = 0, alerte = false;
 
   /* ---------- où est l'image ---------- */
-  const cadreDe = r => StudioGeo.complet(r && r.cadre), enCadre = () => !!(outil && outil.cadre) && !V.essai;
+  const cadreDe = r => StudioGeo.complet(r && r.cadre), enCadre = () => !!(outil && outil.cadre) && !V.essai && !(E.film && (V.joue || !E.img())), pret = () => E.film ? E.pret() : !!E.img(), enFilm = () => !!E.film && !enCadre();
   const etendue = r => { const i = E.img(); return StudioGeo.etendue(i.l, i.h, cadreDe(r)); };
   function dims(r) {                  // la taille de ce qu'on montre, en points de l'image d'origine ; x, y : l'image dans sa marge
+    if (enFilm()) { const [l, h] = E.taille(), j = E.img(), p = j ? m.dansFilm(cadreDe(r), j, r.bord || null, [l, h]) : { x: 0, y: 0, l, h }; return { l, h, x: p.x, y: p.y, il: p.l, ih: p.h }; }
     const i = E.img(); if (enCadre()) { const [W, K] = StudioGeo.tourne(i.l, i.h, cadreDe(r)), e = etendue(r); return { l: e.l * W, h: e.h * K, x: 0, y: 0, il: e.l * W, ih: e.h * K }; }
     const [l, h] = StudioGeo.taille(i.l, i.h, cadreDe(r)), d = m.dims(l, h, r.bord || null); return Object.assign(d, { il: l, ih: h });
   }
@@ -32,15 +35,15 @@ function StudioVue(E, hote) {
   /* ---------- dessiner ---------- */
   const PLEIN = 2800;
   function dessine() {
-    prevu = 0; toile.hidden = !E.img(); if (fini || !E.img() || m.perdu || hote.clientWidth < 20) { if (!E.img()) avant.hidden = fente.hidden = dessus.hidden = true; return; }
-    const r = V.essai || E.r(), d = place(r), dpr = Math.min(2, F.devicePixelRatio || 1), plafond = (geste || V.joue ? PLEIN * V.qualite : PLEIN) / Math.max(d.l, d.h), k = Math.min(V.R.k * dpr, 1, plafond), L = Math.max(1, Math.round(d.il * k)), i = E.img();
+    prevu = 0; toile.hidden = !pret(); if (fini || !pret() || m.perdu || hote.clientWidth < 20) { if (!pret()) avant.hidden = fente.hidden = dessus.hidden = true; return; } const film = enFilm(); hote.classList.toggle("cadre", enCadre());
+    const r = V.essai || E.r(), d = place(r), dpr = Math.min(2, F.devicePixelRatio || 1), plafond = (geste || V.joue ? PLEIN * V.qualite : PLEIN) / Math.max(d.l, d.h), k = Math.min(V.R.k * dpr, 1, plafond), L = Math.max(1, Math.round((film ? d.l : d.il) * k)), i = E.img();
     const o = { l: L, t: E.temps ? E.temps() : 0, alerte }; if (enCadre()) { o.cadre = etendue(r); o.simple = 1; o.h = Math.max(1, Math.round(d.ih * k)); }
-    const nu = tient && !enCadre(), t = m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o);
+    const nu = tient && !enCadre(), t = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), essai: V.essai, nu, alerte }) : m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o); if (!t) return;
     if (toile.width !== t.width || toile.height !== t.height) { toile.width = t.width; toile.height = t.height; } else X.clearRect(0, 0, t.width, t.height); X.drawImage(t, 0, 0);
-    const R = nu ? { x: V.R.ix, y: V.R.iy, l: V.R.il, h: V.R.ih } : V.R; for (const [n, v] of [["left", R.x], ["top", R.y], ["width", R.l], ["height", R.h]]) toile.style[n] = v + "px"; toile.classList.toggle("gros", V.R.k * dpr > 2.5);
+    const R = nu && !film ? { x: V.R.ix, y: V.R.iy, l: V.R.il, h: V.R.ih } : V.R; for (const [n, v] of [["left", R.x], ["top", R.y], ["width", R.l], ["height", R.h]]) toile.style[n] = v + "px"; toile.classList.toggle("gros", V.R.k * dpr > 2.5);
     if (partage && !enCadre()) {
-      const cle = JSON.stringify([r.cadre, L, E.cle ? E.cle() : 0, o.t]); if (cle !== cleAvant) { cleAvant = cle; const a = m.rendre(i, { cadre: r.cadre }, { l: L, nu: 1, t: o.t }); avant.width = a.width; avant.height = a.height; XA.drawImage(a, 0, 0); }
-      for (const [n, v] of [["left", V.R.ix], ["top", V.R.iy], ["width", V.R.il], ["height", V.R.ih]]) avant.style[n] = v + "px"; avant.style.clipPath = `inset(0 ${(1 - part) * 100}% 0 0)`; fente.style.left = V.R.ix + V.R.il * part + "px"; fente.style.top = V.R.iy + "px"; fente.style.height = V.R.ih + "px";
+      const cle = JSON.stringify([r.cadre, L, E.cle ? E.cle() : 0, o.t]); if (cle !== cleAvant) { cleAvant = cle; const a = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), nu: 1 }) : m.rendre(i, { cadre: r.cadre }, { l: L, nu: 1, t: o.t }); avant.width = a.width; avant.height = a.height; XA.drawImage(a, 0, 0); }
+      const q = film ? V.R : { x: V.R.ix, y: V.R.iy, l: V.R.il, h: V.R.ih }; for (const [n, v] of [["left", q.x], ["top", q.y], ["width", q.l], ["height", q.h]]) avant.style[n] = v + "px"; avant.style.clipPath = `inset(0 ${(1 - part) * 100}% 0 0)`; fente.style.left = q.x + q.l * part + "px"; fente.style.top = q.y + "px"; fente.style.height = q.h + "px";
     }
     avant.hidden = fente.hidden = !partage || enCadre(); marques(r);
     if (geste || V.joue) { const n = performance.now(); if (dernier && n - dernier < 400) { rythme.push(n - dernier); if (rythme.length > 5) rythme.shift(); const moy = rythme.reduce((a, b) => a + b, 0) / rythme.length; if (rythme.length > 4 && moy > 42 && V.qualite > .3) { V.qualite *= .8; rythme = []; } } dernier = n; }      // une image trop lourde pour suivre la souris se dessine plus petite le temps du geste
@@ -53,17 +56,17 @@ function StudioVue(E, hote) {
 
   /* ---------- zoom ---------- */
   const ditZoom = () => { if (V.surZoom) V.surZoom(V.zoom()); };
-  V.zoom = () => { if (!E.img()) return 1; const d = dims(E.r()); return z && !enCadre() ? z : ajustee(d); };
+  V.zoom = () => { if (!pret()) return 1; const d = dims(E.r()); return z && !enCadre() ? z : ajustee(d); };
   V.ajuste = () => { z = 0; cx = cy = .5; V.peint(); F.requestAnimationFrame(ditZoom); };
   V.zoome = (k, px, py) => {          // à l'échelle k, sans que bouge le point sous la souris
-    if (!E.img() || enCadre()) return; const d = dims(E.r()), r = hote.getBoundingClientRect(), a = ajustee(d); px = px == null ? hote.clientWidth / 2 : px - r.left; py = py == null ? hote.clientHeight / 2 : py - r.top;
+    if (!pret() || enCadre()) return; const d = dims(E.r()), r = hote.getBoundingClientRect(), a = ajustee(d); px = px == null ? hote.clientWidth / 2 : px - r.left; py = py == null ? hote.clientHeight / 2 : py - r.top;
     const u = (px - V.R.x) / V.R.l, v = (py - V.R.y) / V.R.h; k = borne(k, Math.min(a, .05), 16); if (Math.abs(k / a - 1) < .02) { V.ajuste(); return; }
     z = k; cx = u - (px - hote.clientWidth / 2) / (d.l * k); cy = v - (py - hote.clientHeight / 2) / (d.h * k); V.peint(); ditZoom();
   };
   const deplace = (dx, dy) => { cx -= dx / V.R.l; cy -= dy / V.R.h; V.peint(); }, deborde = () => V.R.l > hote.clientWidth - 40 || V.R.h > hote.clientHeight - 40;
   hote.addEventListener("wheel", ev => { ev.preventDefault(); const f = ev.deltaMode === 1 ? 16 : 1; if (ev.ctrlKey || ev.metaKey) V.zoome(V.zoom() * Math.exp(-borne(ev.deltaY * f, -60, 60) * .012), ev.clientX, ev.clientY); else if (deborde()) deplace(-ev.deltaX * f, -ev.deltaY * f); }, { passive: false });
   let pince = 1; ["gesturestart", "gesturechange", "gestureend"].forEach(n => hote.addEventListener(n, ev => { ev.preventDefault(); if (n === "gesturestart") pince = V.zoom(); else if (n === "gesturechange") V.zoome(pince * ev.scale, ev.clientX, ev.clientY); }));      // Safari : deux doigts sur le pavé
-  hote.addEventListener("dblclick", ev => { if (pip || ev.target.closest(".st-dessus>*, .st-fente")) return; if (enCadre()) return; if (z) V.ajuste(); else V.zoome(V.zoom() < .99 ? 1 : 2, ev.clientX, ev.clientY); });
+  hote.addEventListener("dblclick", ev => { const bo = ev.target.closest && ev.target.closest(".st-boite"); if (bo && E.ouvreBoite) { E.ouvreBoite(bo.dataset.id); return; } if (pip || ev.target.closest(".st-dessus>*, .st-fente")) return; if (enCadre()) return; if (z) V.ajuste(); else V.zoome(V.zoom() < .99 ? 1 : 2, ev.clientX, ev.clientY); });
 
   /* ---------- l'image sous la souris ---------- */
   V.ou = ev => { const r = hote.getBoundingClientRect(); return [(ev.clientX - r.left - V.R.ix) / V.R.il, (ev.clientY - r.top - V.R.iy) / V.R.ih]; };      // en parts de l'image montrée
@@ -78,17 +81,17 @@ function StudioVue(E, hote) {
   hote.addEventListener("dragstart", ev => ev.preventDefault());
   let espace = false; V.espace = oui => { espace = oui; hote.classList.toggle("main", oui); };
   hote.addEventListener("pointerdown", ev => {
-    if (ev.button > 1 || !E.img()) return; const libre = ev.target === hote || ev.target === toile || ev.target === avant || ev.target === dessus;
+    if (ev.button > 1 || !pret()) return; const libre = ev.target === hote || ev.target === toile || ev.target === avant || ev.target === dessus;
     if (pip && !espace) { prend(ev); return; }
     if (espace || ev.button === 1) { let x = ev.clientX, y = ev.clientY; glisse(ev, e => { deplace(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; }); return; }
     if (enCadre()) { if (libre) tourneLibre(ev); return; }
-    if (!libre) return;
+    if (!libre) return; if (!ev.button && boitesLa() && !V.joue) { const b = boiteSous(ev); if (b) { E.prendBoite(b.id); tireBoite(ev, b, ""); return; } if (E.prendBoite) E.prendBoite(null); }
     let x = ev.clientX, y = ev.clientY, loin = false; const x0 = x, y0 = y, sur = ev.target === toile || ev.target === avant, t = sur && setTimeout(() => { if (!loin && !partage) { tient = true; V.peint(); if (V.surTient) V.surTient(true); } }, 200);      // garder le doigt sur l'image : l'original
     glisse(ev, e => { if (!loin && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return; if (!tient) { loin = true; if (deborde()) { deplace(e.clientX - x, e.clientY - y); hote.classList.add("tire"); } } x = e.clientX; y = e.clientY; }, () => { clearTimeout(t); hote.classList.remove("tire"); V.tient(false); });
   });
   V.tient = oui => { if (tient === oui) return; tient = oui; V.peint(); if (V.surTient) V.surTient(oui); };
   V.partage = oui => { if (oui == null) return partage; partage = !!oui; cleAvant = ""; V.peint(); };
-  fente.addEventListener("pointerdown", ev => glisse(ev, e => { part = borne(V.ou(e)[0], 0, 1); V.peint(); }));
+  fente.addEventListener("pointerdown", ev => glisse(ev, e => { part = borne(E.film ? ouFilm(e)[0] : V.ou(e)[0], 0, 1); V.peint(); }));
 
   /* ---------- la pipette ---------- */
   function couleur(u, v, nu) {        // la couleur moyenne autour d'un point ; nu : avant tout réglage
@@ -191,11 +194,44 @@ function StudioVue(E, hote) {
     let b = dessus.querySelector(".st-point"); if (!b) { b = D.createElement("button"); b.className = "st-point"; b.title = "À tirer"; dessus.replaceChildren(b); b.addEventListener("pointerdown", ev => { if (ev.button || espace) return; ev.stopPropagation(); const suite = "point" + ev.timeStamp; regle(ev, e => { const p = V.source(...V.ou(e)); outil.pose(p.map(n => +borne(n, -.5, 1.5).toFixed(4)), suite); }); }); }
     const p = outil.point(), [x, y] = p ? versEcran(p[0], p[1]) : [V.R.ix + outil.depart[0] * V.R.il, V.R.iy + outil.depart[1] * V.R.ih]; b.style.left = x + "px"; b.style.top = y + "px";
   }
+
+  /* ---------- ce qui est posé sur un film : à prendre, glisser, agrandir, tourner ---------- */
+  const ouFilm = ev => { const r = hote.getBoundingClientRect(); return [(ev.clientX - r.left - V.R.x) / V.R.l, (ev.clientY - r.top - V.R.y) / V.R.h]; }, boitesLa = () => !!E.boites && enFilm() && !(outil && (outil.zone || outil.point));
+  const tourne2 = (x, y, a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [x * c - y * s, x * s + y * c]; };
+  function boiteSous(ev) { const [u, v] = ouFilm(ev), l = E.boites(), j = 8; for (let n = l.length; n--;) { const b = l[n], [x, y] = tourne2((u - b.x) * V.R.l, (v - b.y) * V.R.h, -b.a); if (Math.abs(x) <= b.l * V.R.l / 2 + j && Math.abs(y) <= b.h * V.R.h / 2 + j) return b; } return null; }      // celle du dessus d'abord
+  const AIMANT = 7; let guides = null;
+  function tireBoite(ev, b, p) {
+    const [u0, v0] = ouFilm(ev), suite = "boite" + ev.timeStamp, L = V.R.l, H = V.R.h, l0 = b.l * L, h0 = b.h * H, cx0 = b.x * L, cy0 = b.y * H; let loin = false;
+    regle(ev, e => {
+      const [u, v] = ouFilm(e), dx = (u - u0) * L, dy = (v - v0) * H; if (!loin && Math.hypot(dx, dy) < 3) return; loin = true; guides = null;
+      if (!p) {                       // glisser : les bords et le milieu s'aimantent au film et aux autres objets
+        let x = cx0 + dx, y = cy0 + dy; if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) y = cy0; else x = cx0; }
+        if (!e.altKey) { const co = Math.abs(Math.cos(rad(b.a))), si = Math.abs(Math.sin(rad(b.a))), bl = (l0 * co + h0 * si) / 2, bh = (l0 * si + h0 * co) / 2, autres = E.boites().filter(o => o.id !== b.id && !o.a), X = [0, L / 2, L, L * .05, L * .95], Y = [0, H / 2, H, H * .05, H * .95]; autres.forEach(o => { X.push(o.x * L, (o.x - o.l / 2) * L, (o.x + o.l / 2) * L); Y.push(o.y * H, (o.y - o.h / 2) * H, (o.y + o.h / 2) * H); });
+          const colle = (c, d, l) => { let m = null; for (const t of l) for (const k of [0, -d, d]) { const q = Math.abs(c + k - t); if (q < AIMANT && (!m || q < m.q - .01)) m = { q, c: t - k, t }; } return m; }, a = colle(x, bl, X), c = colle(y, bh, Y); if (a) x = a.c; if (c) y = c.c; guides = [a ? a.t : null, c ? c.t : null]; }
+        E.poseBoite(b.id, { x: x / L, y: y / H }, suite); return;
+      }
+      if (p === "a") { let a = Math.atan2(v * H - cy0, u * L - cx0) * 180 / Math.PI - 90; a = ((a + 540) % 360) - 180; const q = Math.round(a / 45) * 45; if (e.shiftKey) a = Math.round(a / 15) * 15; else if (Math.abs(a - q) < 3) a = q; E.poseBoite(b.id, { a: Math.round(a === -180 ? 180 : a) }, suite); return; }
+      const [qx, qy] = tourne2(dx, dy, -b.a), sx = /d/.test(p) ? 1 : /g/.test(p) ? -1 : 0, sy = /b/.test(p) ? 1 : /h/.test(p) ? -1 : 0, centre = e.altKey ? 2 : 1;      // ⌥ : autour du milieu
+      if (sx && sy) { const d = Math.hypot(l0, h0), k = Math.max(.04, 1 + (qx * sx * l0 + qy * sy * h0) / d / d * centre), [mx, my] = tourne2(sx * l0 * (k - 1) / 2, sy * h0 * (k - 1) / 2, b.a); E.poseBoite(b.id, centre === 2 ? { k, x: b.x, y: b.y } : { k, x: b.x + mx / L, y: b.y + my / H }, suite); }
+      else { const l = Math.max(12, l0 + qx * sx * centre), h = Math.max(8, h0 + qy * sy * centre), [mx, my] = tourne2(sx * (l - l0) / 2, sy * (h - h0) / 2, b.a); E.poseBoite(b.id, Object.assign(sx ? { l: l / L } : { h: h / H }, centre === 2 ? null : { x: b.x + mx / L, y: b.y + my / H }), suite); }
+    }, () => { guides = null; V.peint(); });
+  }
+  let survol = null; hote.addEventListener("pointermove", ev => { if (ev.buttons || !boitesLa() || V.joue) return; const b = ev.target === toile || ev.target === hote || ev.target === dessus || ev.target.closest(".st-boite") ? boiteSous(ev) : null, n = b ? b.id : null; if (n !== survol) { survol = n; hote.classList.toggle("sur", !!n); marques(E.r()); } });
+  function marqueBoites() {
+    const l = boitesLa() && !V.joue && !V.essai ? E.boites().filter(b => b.on || b.id === survol) : []; if (!l.length && !guides) { dessus.querySelectorAll(".st-boite,.st-guide").forEach(e => e.remove()); return false; }
+    const la = new Map([...dessus.querySelectorAll(".st-boite")].map(e => [e.dataset.id, e])); [...dessus.children].forEach(e => { if (!e.matches(".st-boite,.st-guide")) e.remove(); });
+    for (const b of l) {
+      const sorte = b.on ? (b.cotes ? "cotes" : "") + (b.haut ? " haut" : "") : "non"; let e = la.get(b.id); la.delete(b.id); if (!e || e.dataset.sorte !== sorte) { const n = D.createElement("div"); n.className = "st-boite" + (b.on ? " on" : ""); n.dataset.id = b.id; n.dataset.sorte = sorte; if (b.on) n.innerHTML = ["hg", "hd", "bd", "bg"].concat(b.cotes ? ["g", "d"] : [], b.haut ? ["h", "b"] : [], ["a"]).map(p => `<i data-p="${p}"></i>`).join(""); n.addEventListener("pointerdown", ev => { if (ev.button || espace || pip) return; const c = E.boites().find(x => x.id === n.dataset.id); if (!c) return; ev.stopPropagation(); if (!c.on) E.prendBoite(c.id); tireBoite(ev, c, ev.target.dataset.p || ""); }); if (e) e.replaceWith(n); else dessus.append(n); e = n; }
+      Object.assign(e.style, { left: V.R.x + b.x * V.R.l + "px", top: V.R.y + b.y * V.R.h + "px", width: Math.max(10, b.l * V.R.l) + "px", height: Math.max(10, b.h * V.R.h) + "px", transform: `translate(-50%,-50%) rotate(${b.a}deg)` });
+    }
+    la.forEach(e => e.remove()); dessus.querySelectorAll(".st-guide").forEach(e => e.remove()); if (guides) guides.forEach((g, i) => { if (g == null) return; const e = D.createElement("i"); e.className = "st-guide"; Object.assign(e.style, i ? { left: V.R.x + "px", top: V.R.y + g + "px", width: V.R.l + "px", height: "1px" } : { left: V.R.x + g + "px", top: V.R.y + "px", width: "1px", height: V.R.h + "px" }); dessus.append(e); }); return true;
+  }
   function marques(r) {
-    if (pip || !outil || !E.img() || V.essai && !outil.cadre) { dessus.hidden = true; return; } dessus.hidden = tient || (V.essai && !!outil.cadre) || false;
+    if (boitesLa() && !pip && pret()) { dessus.hidden = false; if (marqueBoites()) return; }
+    if (pip || !outil || !E.img() || V.essai && !outil.cadre || E.film && V.joue) { dessus.hidden = true; return; } dessus.hidden = tient || (V.essai && !!outil.cadre) || false;
     if (outil.cadre) marqueCadre(r); else if (outil.zone && outil.zone()) marqueZone(); else if (outil.point) marquePoint(); else dessus.replaceChildren();
   }
-  V.outil = o => { const c0 = enCadre(); outil = o || null; rogne = null; dessus.replaceChildren(); hote.classList.toggle("cadre", enCadre()); if (c0 !== enCadre()) ditZoom(); V.peint(); };
+  V.outil = o => { const c0 = enCadre(); outil = o || null; rogne = null; dessus.replaceChildren(); hote.classList.toggle("cadre", enCadre()); if (c0 !== enCadre()) ditZoom(); V.peint(); }; V.ouFilm = ouFilm;
   V.enCadre = enCadre; V.couleur = couleur;
 
   const veille = new F.ResizeObserver(() => { V.peint(); if (!z) F.requestAnimationFrame(ditZoom); }); veille.observe(hote);

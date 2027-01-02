@@ -6,7 +6,7 @@
                  x, y: le milieu du cadre, l, h: sa taille (en parts de l'image tournée), auto: 1 tant qu'on ne l'a pas réglé à la main, vide: 1 s'il peut dépasser }
    StudioMoteur.ouvre() → m
      m.image(source, l, h) → une image chez la carte graphique ; m.change(img, source) la remplace (une vidéo) ; m.oublie(img)
-     m.rendre(img, r, { l, h, … }) → m.toile, l'image finie à cette taille (à recopier tout de suite par drawImage)
+     m.rendre(img, r, { l, h, … }) → m.toile, l'image finie à cette taille (à recopier tout de suite par drawImage) ; avec dim: [L, H], elle tient dans un film de cette taille, et avec vers: une surface (m.cible), elle y reste
      m.compte(img, r) → l'histogramme, { r, v, b, l } de 256 cases
    StudioMoteur.REGLAGES  les réglages à curseur : { nom, min, max, pas } ; absent de la recette = 0, sauf « def »
    Les effets de la pile (r.fx) sont dans studio-effets.js, les filtres tout faits dans studio-filtres.js, l'interface dans studio-photo.js. */
@@ -154,7 +154,8 @@ const StudioMoteur = (() => {
   const PROGS = {
     copie: `void main(){ sort = texture(T, uv); }`,
     // recadrer, tourner, redresser, perspective, objectif. n : 0, à sa taille ; 1, agrandie ou penchée (bicubique) ; 2, réduite (quatre prises)
-    geo: `uniform mat3 M; uniform float lent; uniform vec2 asp; uniform int n; uniform bool vide;
+    geo: `#define px (1. / vec2(textureSize(T, 0)))
+      uniform mat3 M; uniform float lent; uniform vec2 asp; uniform int n; uniform bool vide;
       vec2 ou(vec2 u){ vec3 q = M * vec3(u, 1.); vec2 p = q.xy / q.z; if (lent != 0.) { vec2 r = p * asp; p *= (1. + lent * dot(r, r)) / (1. + max(0., lent)); } return p * .5 + .5; }
       vec4 fin(vec2 s){ vec2 t = s / px - .5, i = floor(t), f = t - i; vec2 a = f * (-.5 + f * (1. - .5 * f)), b = 1. + f * f * (-2.5 + 1.5 * f), c = f * (.5 + f * (2. - 1.5 * f)), d = f * f * (-.5 + .5 * f), m = b + c, o = (i + .5 + c / m) * px, h = (i - .5) * px, k = (i + 2.5) * px;
         return max(vec4(0.), textureLod(T, vec2(o.x, h.y), 0.) * m.x * a.y + textureLod(T, vec2(h.x, o.y), 0.) * a.x * m.y + textureLod(T, o, 0.) * m.x * m.y + textureLod(T, vec2(k.x, o.y), 0.) * d.x * m.y + textureLod(T, vec2(o.x, k.y), 0.) * m.x * d.y + textureLod(T, vec2(h.x, h.y), 0.) * a.x * a.y + textureLod(T, vec2(k.x, h.y), 0.) * d.x * a.y + textureLod(T, vec2(h.x, k.y), 0.) * a.x * d.y + textureLod(T, k, 0.) * d.x * d.y); }
@@ -269,6 +270,8 @@ const StudioMoteur = (() => {
       return vers;
     }
     m.passe = passe; m.cible = cible; m.rends = rends;
+    m.surface = (l, h) => { const t = texture(l, h, null, { court: true }); t.f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, t.f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); return t; };      // à garder (m.oublie la rend), en 8 bits
+    m.lisDe = (t, octets) => { g.bindFramebuffer(g.FRAMEBUFFER, t ? t.f : null); g.readPixels(0, 0, t ? t.l : toile.width, t ? t.h : toile.height, g.RGBA, g.UNSIGNED_BYTE, octets); return octets; };
     { const u = new Uint8Array(4); passe("copie", null, { T: rien }); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, u); g.getError(); if (g.isContextLost()) throw sans(); }      // un premier dessin, relu : une carte graphique absente ou en panne se voit ici, pas au milieu d'une retouche
     function enchaine(nom, t, u, texte, l, h) { const r = cible(l || t.l, h || t.h); passe(nom, r, Object.assign({ T: t }, u), texte); return r; }
     m.enchaine = enchaine;
@@ -290,7 +293,7 @@ const StudioMoteur = (() => {
     function charge(img, source, petites) { g.bindTexture(g.TEXTURE_2D, img.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, source); reglesImage(img, petites); if (petites) g.generateMipmap(g.TEXTURE_2D); }
     m.image = (source, l, h, o) => { const img = { t: g.createTexture(), l: l || source.naturalWidth || source.videoWidth || source.displayWidth || source.width, h: h || source.naturalHeight || source.videoHeight || source.displayHeight || source.height }; charge(img, source, !(o && o.video)); return img; };
     m.change = (img, source) => charge(img, source, img.petites);
-    m.oublie = img => { if (img && img.t) { g.deleteTexture(img.t); img.t = null; } };
+    m.oublie = img => { if (img && img.t) { g.deleteTexture(img.t); img.t = null; if (img.f) { g.deleteFramebuffer(img.f); img.f = null; } } };
 
     /* ---------- de la recette aux passages ---------- */
     const TSL = ["rouge", "orange", "jaune", "vert", "turq", "bleu", "violet", "rose"];
@@ -321,12 +324,13 @@ const StudioMoteur = (() => {
     }
     m.ton = ton;
     /* o : { l, h } la taille voulue (sinon celle du cadre, en points d'origine) ; cadre: un autre cadre que celui de la recette (l'outil « Recadrer ») ;
-       nu: 1, la géométrie seule (« avant ») ; simple: 1, sans ce qui dépend des bords (effets, marge) ; t: le temps, pour ce qui bouge (vidéo). Rend la toile. */
+       nu: 1, la géométrie seule (« avant ») ; simple: 1, sans ce qui dépend des bords (effets, marge) ; t: le temps, pour ce qui bouge (vidéo) ;
+       dim: [L, H], la taille d'un film : l'image y tient en entier, le fond autour (noir, sauf avis contraire) ; vers: où dessiner, au lieu de la toile. Rend la toile, ou « vers ». */
     m.rendre = (img, r, o) => {
-      if (m.perdu || g.isContextLost()) { perdue(); return toile; } try { return rendre(img, r, o); } catch (e) { if (!g.isContextLost()) throw e; perdue(); return toile; }
+      if (m.perdu || g.isContextLost()) { perdue(); return o && o.vers || toile; } try { return rendre(img, r, o); } catch (e) { if (!g.isContextLost()) throw e; perdue(); return o && o.vers || toile; }
     };
     function rendre(img, r, o) {
-      o = o || {}; const c = StudioGeo.complet(o.cadre || r.cadre), [l0, h0] = StudioGeo.taille(img.l, img.h, c), k0 = Math.min(1, MAX / Math.max(l0, h0)), L = Math.max(1, Math.round(o.l || l0 * k0)), H = Math.max(1, Math.round(o.h || L * h0 / l0)), ech = L / l0;
+      o = o || {}; const c = StudioGeo.complet(o.cadre || r.cadre), [l0, h0] = StudioGeo.taille(img.l, img.h, c), k0 = Math.min(1, MAX / Math.max(l0, h0)), F = o.dim ? m.dansFilm(c, img, r.bord, o.dim) : null, L = F ? F.l : Math.max(1, Math.round(o.l || l0 * k0)), H = F ? F.h : Math.max(1, Math.round(o.h || L * h0 / l0)), ech = L / l0;
       const { M, lent, asp } = StudioGeo.carte(img.l, img.h, c), droit = !(c.a % 90) && !c.pv && !c.ph && !c.lent, meme = Math.abs(ech - 1) < 1e-3 && droit, t0 = Date.now();
       let faits = 1, t = cible(L, H); passe("geo", t, { T: img, M, lent, asp, n: meme ? 0 : ech < .85 ? 2 : 1, vide: !!c.vide || !!o.cadre });
       const geo = { L: img.l, H: img.h, c }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
@@ -342,21 +346,26 @@ const StudioMoteur = (() => {
           for (const e of pile) if (!e.off && typeof StudioEffets !== "undefined") suit(StudioEffets.pose(m, t, e, { ech, t: o.t || 0, ref: Math.max(L, H) / 1800, geo }));
         }
       }
-      const b = !o.simple && !o.nu && r.bord || null, D = m.dims(l0, h0, b), kx = L / l0, tl = b ? Math.max(1, Math.round(D.l * kx)) : L, th = b ? Math.max(1, Math.round(D.h * kx)) : H, net = o.nu || o.simple ? 0 : 1;
-      if (toile.width !== tl || toile.height !== th) { toile.width = tl; toile.height = th; }
+      const b = F ? Object.assign({ fond: "#000000" }, r.bord, r.bord && r.bord.fond === "vide" ? { fond: "#000000" } : null) : !o.simple && !o.nu && r.bord || null, D = F || m.dims(l0, h0, b), kx = F ? 1 : L / l0, tl = F ? o.dim[0] : b ? Math.max(1, Math.round(D.l * kx)) : L, th = F ? o.dim[1] : b ? Math.max(1, Math.round(D.h * kx)) : H, net = o.nu || o.simple || o.vers ? 0 : 1;
+      if (!o.vers && (toile.width !== tl || toile.height !== th)) { toile.width = tl; toile.height = th; }
       const u = { T: t, dim: [tl, th], boite: [Math.round(D.x * kx), Math.round(D.y * kx), L, H], coin: b && b.coin ? b.coin / 100 : 0, trame: net && faits > 1 ? 1 : 0, alerte: !!o.alerte, fond: [0, 0, 0, 0] }; let f = null;
       if (b) {
         if (b.fond === "flou") { const e = cible(Math.max(8, Math.round(tl / 4)), Math.max(8, Math.round(th / 4))); couvre(t, e, tl / th); f = flou(e, Math.max(e.l, e.h) * .035); rends(e); u.floue = true; u.F = f; }
         else if (b.fond && b.fond !== "vide") { const v = [1, 3, 5].map(i => parseInt(b.fond.substr(i, 2), 16) / 255); u.fond = [...v, 1]; }
         if (b.omb) { const q = Math.min(L, H) / 100; u.omb = b.omb / 100; u.ombf = Math.max(.5, (b.ombf == null ? 40 : b.ombf) / 100 * 14 * q); u.ombd = [0, (b.ombd == null ? 30 : b.ombd) / 100 * 8 * q]; }
       }
-      passe("fin", null, u); rends(f); rends(t); m.duree = Date.now() - t0; return toile;
+      passe("fin", o.vers || null, u); rends(f); rends(t); m.duree = Date.now() - t0; return o.vers || toile;
     }
     const couvre = (t, e, r) => { const a = t.l / t.h, sx = a > r ? r / a : 1, sy = a > r ? 1 : a / r, z = 1.12; passe("couvre", e, { T: t, k: [sx / z, sy / z] }, `uniform vec2 k; void main(){ sort = vec4(nu(texture(T, (uv - .5) * k + .5)) * .82, 1.); }`); };      // l'image, agrandie pour remplir la marge, un peu plus sombre
     m.dims = (l, h, b) => {           // la taille finie, marge et format compris ; x, y : où est l'image dedans
       if (!b) return { l, h, x: 0, y: 0 }; const q = Math.min(l, h) / 100, mg = (b.marge || 0) * q; let L = l + 2 * mg, H = h + 2 * mg + (b.bas || 0) * q; const r = +b.format || 0;
       if (r) { if (L / H < r) L = H * r; else H = L / r; }
       L = Math.round(L); H = Math.round(H); return { l: L, h: H, x: Math.round((L - l) / 2), y: Math.round((H - h - (b.bas || 0) * q) / 2) };
+    };
+    m.dansFilm = (c, img, b, [W, K]) => {      // où tombe l'image dans un film de W × K : { x, y, l, h }, marge et bas de page compris
+      const [Wo, Ko] = StudioGeo.tourne(img.l, img.h, c), l = c.l * Wo, h = c.h * Ko, q = Math.min(l, h) / 100, mg = (b && b.marge || 0) * q, bas = (b && b.bas || 0) * q, s = Math.min(W / (l + 2 * mg), K / (h + 2 * mg + bas)), x = Math.max(1, Math.round(l * s)), y = Math.max(1, Math.round(h * s));
+      if (!mg && !bas && Math.abs(x - W) < Math.max(2, W * .004) && Math.abs(y - K) < Math.max(2, K * .004)) return { x: 0, y: 0, l: W, h: K };      // la même forme, à un point près : pas de filet noir au bord
+      return { x: Math.round((W - x) / 2), y: Math.round((K - y - bas * s) / 2), l: x, h: y };
     };
     m.compte = (img, r, o) => {       // combien de points de chaque valeur, sur une petite image
       const c = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(img.l, img.h, c), k = Math.min(1, 220 / Math.max(l, h)), L = Math.max(1, Math.round(l * k)), H = Math.max(1, Math.round(h * k)); m.rendre(img, r, Object.assign({ l: L, h: H, simple: 1 }, o));
@@ -367,5 +376,13 @@ const StudioMoteur = (() => {
     m.ferme = () => { luts.forEach(t => g.deleteTexture(t.t)); luts.clear(); m.allege(); const p = g.getExtension("WEBGL_lose_context"); if (p) p.loseContext(); };
     return m;
   }
-  return { ouvre, REGLAGES, val, tableau, spline, blancs, droite };
+  /* une image de n'importe où → une toile, redressée comme l'appareil photo l'a prise, à la taille que la carte graphique accepte */
+  async function lisImage(f, max, points) {
+    const vecteur = /svg/i.test(f.type) || /\.svg$/i.test(f.name); let i = null, u = "";
+    try { if (!vecteur) i = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) { i = null; }
+    if (!i) { u = URL.createObjectURL(vecteur && !f.type ? new Blob([f], { type: "image/svg+xml" }) : f); i = new Image(); i.src = u; try { await i.decode(); } catch (e) { URL.revokeObjectURL(u); throw Object.assign(new Error("ce format ne se lit pas ici"), { format: true }); } }
+    let l = i.naturalWidth || i.width || 1600, h = i.naturalHeight || i.height || 1200; if (vecteur && Math.max(l, h) < 1600) { const k = 1600 / Math.max(l, h); l *= k; h *= k; }
+    const k = Math.min(1, max / Math.max(l, h), Math.sqrt((points || 36e6) / (l * h))), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(l * k)); c.height = Math.max(1, Math.round(h * k)); const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(i, 0, 0, c.width, c.height); if (i.close) i.close(); if (u) URL.revokeObjectURL(u); return c;
+  }
+  return { ouvre, lisImage, REGLAGES, val, tableau, spline, blancs, droite };
 })();

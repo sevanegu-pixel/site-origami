@@ -1,7 +1,8 @@
 /* Origami Atelier : les outils des studios photo et vidéo. À gauche les outils, à côté le volet de l'outil ouvert ; les deux studios ont les mêmes.
    StudioPanneaux(E, rail, volet, outils) : E est « l'établi » (voir studio-vue.js), avec en plus E.V (la vue), E.dit(mot, ms) ; outils : la liste des outils montrés.
    Un réglage se nomme par son chemin dans la recette (data-k="expo", "tsl.bleu.0", "fx.2.i", "cadre.a"…) : borneDe(chemin) dit ses bornes et son départ. Une case vidée le remet à son départ (voir cases.js).
-   Ajouter un outil : une entrée dans OUTILS, { nom, trace, html(), pose(), cles }. */
+   Ajouter un outil : une entrée dans OUTILS, { nom, trace, html(), pose(), cles }. Le Studio vidéo apporte les siens (E.outils), ce qui suit un volet (E.pied(outil)), ses gestes (E.gestes, E.clic(bouton)) et ses propres réglages :
+   un chemin qui commence par « @ » ne vise pas la recette, mais le film : E.lis, E.ecris(chemin, valeur, nom, suite) et E.borneDe s'en occupent. */
 "use strict";
 function StudioPanneaux(E, rail, volet, outils) {
   const D = volet.ownerDocument, F = D.defaultView || window, V = E.V, m = E.m, FX = StudioEffets, FI = StudioFiltres, RE = StudioMoteur.REGLAGES;
@@ -10,16 +11,18 @@ function StudioPanneaux(E, rail, volet, outils) {
   const okhex = (L, C, h) => { const a = Math.cos(h * Math.PI / 180) * C, b = Math.sin(h * Math.PI / 180) * C, l = (L + .3963377774 * a + .2158037573 * b) ** 3, M = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3; return hexaDe([4.0767416621 * l - 3.3077115913 * M + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * M - .3413193965 * s, -.0041960863 * l - .7034186147 * M + 1.707614701 * s].map(v => ecran(Math.max(0, v)))); };
   const TEINTES = [["rouge", "Rouges", 25], ["orange", "Oranges", 55], ["jaune", "Jaunes", 102], ["vert", "Verts", 145], ["turq", "Turquoises", 195], ["bleu", "Bleus", 255], ["violet", "Violets", 300], ["rose", "Roses", 345]];
   const souvenir = (k, v) => { const n = "mep-studio-" + k; try { if (v === undefined) return JSON.parse(localStorage.getItem(n)); localStorage.setItem(n, JSON.stringify(v)); } catch (e) {} return null; };
-  const mem = { outil: "", famille: "", teinte: "bleu", courbe: "t", niv: "t", fx: 0, loc: 0, ouverts: souvenir("ouverts") || { lumiere: 1, couleur: 1 } };
+  const mem = { outil: "", famille: "", teinte: "bleu", courbe: "t", niv: "t", fx: 0, loc: 0, ouverts: Object.assign({ lumiere: 1, couleur: 1 }, E.ouverts, souvenir("ouverts")) };
 
   /* ---------- la recette : lire et écrire un réglage par son chemin ---------- */
   const ROUGES = { tsl: [0, 0, 0], eta: [0, 0, 0], niv: [0, 1, 1, 0, 1] };
-  const lis = (k, r) => { let o = r || E.r(); for (const p of k.split(".")) { if (o == null) return undefined; o = o[p]; } return o; };
+  const lis = (k, r) => { if (k[0] === "@") return E.lis(k.slice(1)); let o = r || E.r(); for (const p of k.split(".")) { if (o == null) return undefined; o = o[p]; } return o; };
   function ecris(r, k, v) {
     const p = k.split("."), n = p.pop(); let o = r; p.forEach((x, i) => { if (o[x] == null) o[x] = i === 1 && ROUGES[p[0]] ? ROUGES[p[0]].slice() : /^\d+$/.test(p[i + 1] || "") ? [] : {}; o = o[x]; });
     if (v == null) { if (Array.isArray(o)) o[n] = borneDe(k, r).def; else delete o[n]; } else o[n] = v;
   }
+  const met = (k, v, nom, suite) => { if (k[0] === "@") E.ecris(k.slice(1), v, nom, suite); else change(r => ecris(r, k, v), nom, suite); };
   function borneDe(k, r) {            // { nom, min, max, pas, def, unite (ce que montre la case, pour 1 dans la recette) }
+    if (k[0] === "@") return Object.assign({ min: 0, max: 100, pas: 1, def: 0, nom: "" }, E.borneDe(k.slice(1)));
     const p = k.split("."), b = (min, max, pas, def, nom, aide) => ({ min, max, pas, def: def || 0, nom, aide }), g = p[p.length - 1];
     if (p[0] === "loc" && p[2] === "r") return borneDe(p.slice(3).join("."), r);
     if (RE[k]) return Object.assign({ def: 0 }, RE[k]);
@@ -35,7 +38,7 @@ function StudioPanneaux(E, rail, volet, outils) {
       case "bord": return { marge: b(0, 50, .5, 0, "Marge"), bas: b(0, 60, .5, 0, "Plus large en bas"), coin: b(0, 100, 1, 0, "Coins ronds"), omb: b(0, 100, 1, 0, "Ombre"), ombf: b(0, 100, 1, 40, "Flou de l'ombre"), ombd: b(0, 100, 1, 30, "Ombre vers le bas") }[g];
       case "fx": { const e = lis(p[0] + "." + p[1], r), d = e && FX.EFFETS[e.t] && FX.EFFETS[e.t].r[g]; return d && typeof d[1] === "number" ? b(d[1], d[2], d[3], d[4], d[0]) : b(0, 100, 1, 0, ""); }
     }
-    return (E.borneDe && E.borneDe(k)) || b(0, 100, 1, 0, "");
+    return b(0, 100, 1, 0, "");
   }
   function nettoie(r) {               // rien de ce qui ne change rien ne reste dans la recette
     for (const k in RE) if (r[k] != null && r[k] === (RE[k].def || 0)) delete r[k];
@@ -82,12 +85,12 @@ function StudioPanneaux(E, rail, volet, outils) {
     file = [...volet.querySelectorAll(".st-tuile")].map(t => [t, de(t)]).filter(x => x[1]); if (!roule && file.length) roule = bientot(suitV);
   }
   function suitV() {                  // quelques-unes par image de l'écran : le volet répond tout de suite
-    roule = 0; const i = E.img(); if (!i || m.perdu) { file = []; return; } if (E.occupe && E.occupe()) { roule = bientot(suitV); return; } const t0 = performance.now();
-    while (file.length && performance.now() - t0 < 9) { const [t, r] = file.shift(), c = t.querySelector("canvas"); if (!c || !t.isConnected) continue; vignette(c, r); }
+    roule = 0; const i = E.img(); if (!i && !E.film || m.perdu) { file = []; return; } if (E.occupe && E.occupe()) { roule = bientot(suitV); return; } const t0 = performance.now();
+    while (file.length && performance.now() - t0 < 9) { const [t, r] = file.shift(), c = t.querySelector("canvas"); if (!c || !t.isConnected) continue; if (typeof r === "function") r(c); else vignette(c, r); }
     if (file.length) roule = bientot(suitV);
   }
   function vignette(c, r, t) {
-    const i = E.img(), k = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(i.l, i.h, k), L = l > h ? Math.round(TAILLE_V * l / h * .8) : TAILLE_V; try { const s = m.rendre(i, r, { l: Math.min(L, 360), t: t || 0 }); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); } catch (e) { console.warn("vignette", e); }
+    const i = E.img(); if (!i) return; const k = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(i.l, i.h, k), L = l > h ? Math.round(TAILLE_V * l / h * .8) : TAILLE_V; try { const s = m.rendre(i, r, { l: Math.min(L, 360), t: t || 0 }); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); } catch (e) { console.warn("vignette", e); }
   }
   const sansBord = r => { const n = Object.assign({}, r); delete n.bord; return n; };
 
@@ -166,7 +169,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   }
 
   /* ---------- les outils ---------- */
-  const FORMES = [["", "Libre"], ["o", "Comme la photo"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.7778", "Large 16:9"], ["1.5", "Photo 3:2"], ["1.3333", "Classique 4:3"], ["2.3333", "Bandeau 21:9"], ["3", "Bannière 3:1"], ["0.7071", "Affiche A4, A3"], ["x", "Autre…"]];
+  const FORMES = [["", "Libre"], ["o", E.film ? "Comme la vidéo" : "Comme la photo"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.7778", "Large 16:9"], ["1.5", "Photo 3:2"], ["1.3333", "Classique 4:3"], ["2.3333", "Bandeau 21:9"], ["3", "Bannière 3:1"], ["0.7071", "Affiche A4, A3"], ["x", "Autre…"]];
   const TAILLES = [["", "À sa taille"], ["1080x1080", "Instagram, carré (1080 × 1080)"], ["1080x1350", "Instagram, portrait (1080 × 1350)"], ["1080x1920", "Story, réel (1080 × 1920)"], ["1200x630", "Lien partagé, Facebook (1200 × 630)"], ["1640x624", "Couverture Facebook (1640 × 624)"], ["1920x1080", "Écran (1920 × 1080)"], ["1800x1200", "Site, grande image (1800 × 1200)"], ["800x800", "Vignette (800 × 800)"]];
   const pres = (a, b) => Math.abs(a / b - 1) < .004;
   const OUTILS = {
@@ -190,12 +193,12 @@ function StudioPanneaux(E, rail, volet, outils) {
         return `<div class="st-formes">${FORMES.map(([v, n]) => `<button data-forme="${v}" class="${on(v) ? "on" : ""}">${dessin(v)}<span>${n}</span></button>`).join("")}</div>
           ${on("x") || mem.autre ? `<div class="st-champ"><span>Forme</span><span class="st-fois"><input type="number" data-autre="0" min="1" step="1" value="${mem.autre ? mem.autre[0] : Math.round(f * 100) / 100}"> × <input type="number" data-autre="1" min="1" step="1" value="${mem.autre ? mem.autre[1] : 1}"></span></div>` : ""}
           <div class="st-deux"><button data-a="bascule" ${f && !pres(f, 1) ? "" : "disabled"} title="Debout ou couché">${ic("swap")}${debout ? "Coucher" : "Mettre debout"}</button><button data-a="recadre" title="Retrouver toute l'image">${ic("remet")}Tout remettre</button></div>
-          ${rang("cadre.a")}
+          ${E.sousFormes ? E.sousFormes() : ""}${rang("cadre.a")}
           <div class="st-deux"><button data-a="niveau" title="Cherche les lignes presque droites de l'image (sol, mur, horizon) et les met d'aplomb">Redresser tout seul</button><button data-a="trace" title="Tirer un trait sur ce qui devrait être droit : un sol, un mur, un mât">Suivre une ligne</button></div>
           <div class="st-quatre"><button data-a="g" title="Un quart de tour vers la gauche">${ic("gauche")}</button><button data-a="d" title="Un quart de tour vers la droite">${ic("droite")}</button><button data-a="mh" title="Miroir : la gauche à droite">${ic("mh")}</button><button data-a="mv" title="Miroir : le haut en bas">${ic("mv")}</button></div>
           ${sect("perspective", "Perspective et objectif", ["cadre.pv", "cadre.ph", "cadre.lent"], rangs("cadre.pv", "cadre.ph", "cadre.lent"))}
-          ${sect("taille", "Taille exacte", ["taille"], `<label class="st-champ"><span>Pour</span><select data-taille>${TAILLES.map(([v, n]) => `<option value="${v}"${v === t.join("x") ? " selected" : ""}>${n}</option>`).join("")}</select></label><div class="st-champ"><span>En points</span><span class="st-fois"><input type="number" data-cote="0" min="1" max="16000" value="${t[0] || ""}" placeholder="${pl}"> × <input type="number" data-cote="1" min="1" max="16000" value="${t[1] || ""}" placeholder="${ph}"></span></div><p>Le cadre prend cette forme, et l'image sort à cette taille.</p>`)}
-          ${sect("reperes", "Repères et coins", ["cadre.vide"], choixLocal("grille", "Repères", [["tiers", "Tiers"], ["or", "Nombre d'or"], ["croix", "Milieux"], ["diago", "Diagonales"], ["fine", "Quadrillage"], ["rien", "Aucun"]], V.grille) + coche("cadre.vide", c.vide, "Laisser le cadre dépasser de l'image", "Les coins vides restent transparents, ou prennent le fond choisi dans « Bords »"))}
+          ${E.film ? "" : sect("taille", "Taille exacte", ["taille"], `<label class="st-champ"><span>Pour</span><select data-taille>${TAILLES.map(([v, n]) => `<option value="${v}"${v === t.join("x") ? " selected" : ""}>${n}</option>`).join("")}</select></label><div class="st-champ"><span>En points</span><span class="st-fois"><input type="number" data-cote="0" min="1" max="16000" value="${t[0] || ""}" placeholder="${pl}"> × <input type="number" data-cote="1" min="1" max="16000" value="${t[1] || ""}" placeholder="${ph}"></span></div><p>Le cadre prend cette forme, et l'image sort à cette taille.</p>`)}
+          ${sect("reperes", "Repères et coins", ["cadre.vide"], choixLocal("grille", "Repères", [["tiers", "Tiers"], ["or", "Nombre d'or"], ["croix", "Milieux"], ["diago", "Diagonales"], ["fine", "Quadrillage"], ["rien", "Aucun"]], V.grille) + (E.film ? "" : coche("cadre.vide", c.vide, "Laisser le cadre dépasser de l'image", "Les coins vides restent transparents, ou prennent le fond choisi dans « Bords »")))}
           <button class="st-bout fort" data-a="fini">Terminé</button>`;
       },
     },
@@ -283,11 +286,11 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (o !== undefined) { if (V.finTrace) V.finTrace(); if (V.enPipette()) V.pipette(null); if (o !== mem.outil) { if (mem.outil !== "recadrer") mem.avant = mem.outil; mem.outil = o; volet.scrollTop = 0; if (o) souvenir("outil", o); } }
     rail.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.outil === mem.outil); b.setAttribute("aria-pressed", b.dataset.outil === mem.outil); });
     const O = OUTILS[mem.outil]; file = []; volet.hidden = !O; if (!O || !E.img() && !O.sansImage) { volet.innerHTML = ""; V.outil(null); return; }
-    const h = volet.scrollTop, f = D.activeElement && volet.contains(D.activeElement) && D.activeElement.dataset.k, t = f && D.activeElement.type; volet.innerHTML = `<h3>${O.nom}</h3>` + O.html(); volet.scrollTop = h; volet.querySelectorAll("input[type=range][data-k]").forEach(i => { const d = borneDe(i.dataset.k); remplit(i, d.def * (d.unite || 1)); });
+    const h = volet.scrollTop, f = D.activeElement && volet.contains(D.activeElement) && D.activeElement.dataset.k, t = f && D.activeElement.type; volet.innerHTML = `<h3>${O.nom}</h3>` + O.html() + (E.pied ? E.pied(mem.outil) : ""); volet.scrollTop = h; volet.querySelectorAll("input[type=range][data-k]").forEach(i => { const d = borneDe(i.dataset.k); remplit(i, d.def * (d.unite || 1)); });
     if (f) { const e = volet.querySelector(`input[type=${t}][data-k="${f}"]`); if (e) e.focus({ preventScroll: true }); } marque(); V.outil(O.vue || null); if (O.pose) O.pose();
   }
   function marque() {                 // un point sur ce qui a changé : les outils, les groupes
-    const r = E.r(), a = { filtres: !!r.filtre, recadrer: !!r.cadre || !!r.taille, regler: COULEURS.some(k => k !== "fx" && r[k] != null), effets: !!r.fx, local: !!r.loc, bords: !!r.bord }; rail.querySelectorAll("button").forEach(b => b.classList.toggle("mis", !!a[b.dataset.outil] || !!(OUTILS[b.dataset.outil].mis && OUTILS[b.dataset.outil].mis())));
+    const r = E.r(), a = E.film && !E.img() ? {} : { filtres: !!r.filtre, recadrer: !!r.cadre || !!r.taille, regler: COULEURS.some(k => k !== "fx" && r[k] != null), effets: !!r.fx, local: !!r.loc, bords: !!r.bord }; rail.querySelectorAll("button").forEach(b => b.classList.toggle("mis", !!a[b.dataset.outil] || !!(OUTILS[b.dataset.outil].mis && OUTILS[b.dataset.outil].mis())));
     volet.querySelectorAll("[data-sect]").forEach(s => s.classList.toggle("mis", (s.dataset.cles || "").split(" ").some(k => k && touche(k))));
   }
   function valeurs() {                // les curseurs et les cases suivent la recette, sans que le volet se refasse
@@ -300,15 +303,16 @@ function StudioPanneaux(E, rail, volet, outils) {
   const nomDe = k => { const d = borneDe(k); return d.nom || (/^rem|^duo/.test(k) ? "Couleur" : "Réglage"); };
   function saisit(ev) {               // un curseur, une case, une couleur, un menu
     const i = ev.target, k = i.dataset.k; if (!k) return; const fini = ev.type === "change"; let v;
-    if (i.type === "checkbox") { if (!fini) return; if (k === "bn") { change(r => { if (i.checked) r.bn = { f: 100 }; else delete r.bn; }, "Noir et blanc"); montre(); return; } v = i.checked ? 1 : null; if (k === "cadre.vide") { V.pose({ vide: i.checked ? 1 : 0 }, null, null, "Laisser dépasser"); return; } change(r => ecris(r, k, v), nomDe(k)); return; }
-    if (i.tagName === "SELECT") { if (!fini) return; change(r => ecris(r, k, i.value === "" ? null : i.value), nomDe(k)); montre(); return; }
-    if (i.type === "color") { change(r => ecris(r, k, i.value), nomDe(k), fini ? null : "c" + k); if (fini && E.fige) E.fige(); return; }
+    if (i.type === "checkbox") { if (!fini) return; if (k === "bn") { change(r => { if (i.checked) r.bn = { f: 100 }; else delete r.bn; }, "Noir et blanc"); montre(); return; } v = i.checked ? 1 : null; if (k[0] === "@") { met(k, v, nomDe(k)); montre(); return; } if (k === "cadre.vide") { V.pose({ vide: i.checked ? 1 : 0 }, null, null, "Laisser dépasser"); return; } change(r => ecris(r, k, v), nomDe(k)); return; }
+    if (i.tagName === "SELECT") { if (!fini) return; met(k, i.value === "" ? null : i.value, nomDe(k)); montre(); return; }
+    if (i.tagName === "TEXTAREA" || i.type === "text") { if (fini) E.fige(); else met(k, i.value, nomDe(k), "e" + k); return; }
+    if (i.type === "color") { met(k, i.value, nomDe(k), fini ? null : "c" + k); if (fini && E.fige) E.fige(); return; }
     const d = borneDe(k), u = d.unite || 1, t = i.value === "" ? null : +i.value; if (t != null && !isFinite(t)) return; v = t == null ? null : borne(t, d.min, d.max) / u; if (u !== 1 && v != null) v = Math.round(v * 1e5) / 1e5;
     const autre = [...i.parentNode.querySelectorAll("input")].find(j => j !== i), w = v == null ? arrondi(d.def * u, d.pas) : arrondi(v * u, d.pas), def = arrondi(d.def * u, d.pas);
     if (autre) { if (autre.type === "range") { autre.value = w; remplit(autre, def); } else autre.value = w === def ? "" : w; } if (i.type === "range") remplit(i, def); i.parentNode.classList.toggle("mis", w !== def);
     if (fini) { if (E.fige) E.fige(); V.geste(false); if (k === "cadre.a") { V.penche = false; V.peint(); } const r = E.r(); if (/^(nett|bord\.omb)$/.test(k) && !!volet.querySelector(k === "nett" ? "[data-k=nettr]" : '[data-k="bord.ombf"]') !== !!lis(k, r)) montre(); return; }
     V.geste(true); if (k === "cadre.a") V.penche = true;
-    if (/^cadre\.(a|pv|ph|lent)$/.test(k)) V.pose({ [k.slice(6)]: v || 0 }, "s" + k, null, d.nom); else change(r => ecris(r, k, w === def ? null : v), nomDe(k), "s" + k); marque();
+    if (/^cadre\.(a|pv|ph|lent)$/.test(k)) V.pose({ [k.slice(6)]: v || 0 }, "s" + k, null, d.nom); else met(k, w === def ? null : v, nomDe(k), "s" + k); marque();
   }
   volet.addEventListener("input", ev => { if (ev.target.dataset.k) saisit(ev); else special(ev); }); volet.addEventListener("change", ev => { if (ev.target.dataset.k) saisit(ev); else special(ev); });
   function special(ev) {
@@ -348,8 +352,9 @@ function StudioPanneaux(E, rail, volet, outils) {
   const centre = g => { const i = E.img(), c = StudioGeo.complet(E.r().cadre), [x, y] = V.source(.5, .5), [W, K] = StudioGeo.tourne(i.l, i.h, c), k = Math.max(c.l * W, c.h * K) / Math.max(i.l, i.h); return { g, x: +x.toFixed(4), y: +y.toFixed(4), l: +(k * .2).toFixed(4), h: +(k * (g === "rond" ? .2 : .14)).toFixed(4), a: 0, d: 50 }; };      // une zone neuve, au milieu de ce qu'on voit
   volet.addEventListener("click", ev => {
     const b = ev.target.closest("button"); if (!b || b.disabled || !volet.contains(b)) return; const s = b.dataset, r0 = E.r();
-    if (s.a) { if (GESTES[s.a]) GESTES[s.a](); else if (E.gestes && E.gestes[s.a]) E.gestes[s.a](b); }
+    if (s.a) { if (GESTES[s.a]) GESTES[s.a](); else if (E.gestes && E.gestes[s.a]) E.gestes[s.a](b); } else if (E.clic && E.clic(b, ev)) return;
     else if (s.plie !== undefined) { const c = b.closest("[data-sect]"), id = c.dataset.sect; mem.ouverts[id] = mem.ouverts[id] ? 0 : 1; souvenir("ouverts", mem.ouverts); montre(); const n = volet.querySelector(`[data-sect="${id}"]`); if (n && mem.ouverts[id]) n.scrollIntoView({ block: "nearest" }); }
+    else if (s.remet && s.remet[0] === "@") { s.remet.split(" ").forEach(k => met(k, null, "Remettre : " + s.nom, "remet" + ev.timeStamp)); E.fige(); montre(); }
     else if (s.remet) { change(r => s.remet.split(" ").forEach(k => { if (k.includes(".")) ecris(r, k, null); else delete r[k]; }), "Remettre : " + s.nom); if (/^cadre/.test(s.remet)) V.pose({}, null, null, "Remettre : " + s.nom); montre(); }
     else if (s.va) { const t = volet.querySelector("#st-fam-" + s.va); if (t) volet.scrollTo({ top: t.offsetTop - 40, behavior: "smooth" }); }
     else if (s.filtre !== undefined) { V.essai = null; const id = s.filtre, f = id && filtreDe(id); change(r => { if (!f || r.filtre && r.filtre.id === id) delete r.filtre; else r.filtre = { id, nom: f.nom, r: JSON.parse(JSON.stringify(f.r)), f: 100 }; }, f ? "Filtre " + f.nom : "Sans filtre"); montre(); }
@@ -360,7 +365,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     else if (s.courbe) { const p = COURBES[s.courbe][1]; poseCourbe(p, null, "Courbe " + COURBES[s.courbe][0]); montre(); }
     else if (s.onglet) { mem[s.onglet] = s.v; montre(); }
     else if (s.teinte) { mem.teinte = s.teinte; montre(); }
-    else if (s.pipe) { const k = s.pipe; E.dit("Cliquer la couleur sur l'image", 8000); V.pipette(p => { change(r => ecris(r, k, p.hex), "Couleur"); E.dit(""); montre(); }, { nu: /^rem/.test(k) ? 1 : 0 }); }
+    else if (s.pipe) { const k = s.pipe; E.dit("Cliquer la couleur sur l'image", 8000); V.pipette(p => { met(k, p.hex, "Couleur"); E.dit(""); montre(); }, { nu: /^rem/.test(k) ? 1 : 0 }); }
     else if (s.otem) { change(r => r.rem.splice(+s.otem, 1), "Oublier un remplacement"); montre(); }
     else if (s.duode) { change(r => { r.duo = { c: FI.recette(s.duode).duo.c.slice(), f: 100 }; }, "Peindre en quelques couleurs"); montre(); }
     else if (s.duoote) { change(r => { r.duo.c.splice(+s.duoote, 1); }, "Couleurs"); montre(); }
@@ -375,7 +380,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     else if (s.locoeil) { change(r => { const e = r.loc[s.locoeil]; if (e.off) delete e.off; else e.off = 1; }, "Montrer ou cacher"); montre(); }
     else if (s.locote) { change(r => r.loc.splice(+s.locote, 1), "Retirer"); mem.loc = Math.min(mem.loc, (E.r().loc || []).length - 1); montre(); }
     else if (s.k && s.v !== undefined) {      // un bouton qui pose une valeur
-      const k = s.k; if (/^fx\.\d+\.z\.g$/.test(k)) change(r => { const e = r.fx[k.split(".")[1]]; if (!s.v) delete e.z; else e.z = e.z ? Object.assign(e.z, { g: s.v }) : centre(s.v); }, "Où agit l'effet");
+      const k = s.k; if (k[0] === "@") met(k, s.v === "" ? null : s.v, nomDe(k)); else if (/^fx\.\d+\.z\.g$/.test(k)) change(r => { const e = r.fx[k.split(".")[1]]; if (!s.v) delete e.z; else e.z = e.z ? Object.assign(e.z, { g: s.v }) : centre(s.v); }, "Où agit l'effet");
       else if (k === "bord.fond") change(r => { r.bord = r.bord || {}; if (s.v === "couleur") r.bord.fond = /^#/.test(r.bord.fond) ? r.bord.fond : "#ffffff"; else if (s.v) r.bord.fond = s.v; else delete r.bord.fond; if (!r.bord.marge && !r.bord.format && s.v) r.bord.marge = 6; }, "Fond");
       else if (k === "bord.format") change(r => { r.bord = Object.assign({}, r.bord, { format: s.v }); if (!s.v) delete r.bord.format; else if (!r.bord.fond) r.bord.fond = "flou"; }, "Forme sans couper");
       else change(r => ecris(r, k, s.v === "" ? null : /\.(inv)$/.test(k) ? 1 : s.v), nomDe(k)); montre();
@@ -387,14 +392,15 @@ function StudioPanneaux(E, rail, volet, outils) {
   });
   volet.addEventListener("pointerdown", ev => { tireCourbe(ev); tireRoue(ev); });
   let survole = null, mi = 0;         // la souris sur une vignette : l'image entière l'essaie
-  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? {} : { bord: E.r().bord }) : null; V.peint(); }, t ? 110 : 40); };
+  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? {} : { bord: E.r().bord }) : null; V.peint(); }, t ? 110 : 40); };
   volet.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") essaie(ev.target.closest(".st-tuile:not(.plus)")); }); volet.addEventListener("pointerleave", () => essaie(null)); volet.addEventListener("click", () => { clearTimeout(mi); survole = null; }, true);
   volet.addEventListener("scroll", () => { if (survole) essaie(null); }, { passive: true });
   V.apres = () => { if (mem.outil === "regler") compte(); };
   chargeMiens(); const surDisque = ev => { if (((ev.detail || {}).chemins || []).includes(COMMUN)) chargeMiens(); }; if (DISQUE) window.addEventListener("atelier-disque", surDisque);
 
   return {
+    tuile, vignettes, borneDe, mem, met, nuances,
     montre, marque, valeurs, nettoie, lis, ecris, rang, rangs, sect, suite: suite_, choix, teinte: teinte_, coche, ic, change, COULEURS, extrait, ameliore, souvenir, outil: () => mem.outil, avant: () => mem.avant, premier: () => { const o = souvenir("outil"); return outils.includes(o) ? o : outils[0]; },
-    synchro: () => { if (survole) { V.essai = null; survole = null; } montre(); }, ferme() { file = []; if (roule) F.cancelAnimationFrame(roule); window.removeEventListener("atelier-disque", surDisque); },
+    synchro: () => { if (survole) { V.essai = null; survole = null; if (E.essaie) E.essaie(null); } montre(); }, ferme() { file = []; if (roule) F.cancelAnimationFrame(roule); window.removeEventListener("atelier-disque", surDisque); },
   };
 }

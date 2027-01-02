@@ -64,13 +64,7 @@ const StudioPhoto = (() => {
     /* ---------- ouvrir des images ---------- */
     const aNoter = new Set(), note = () => { if (p()) aNoter.add(p()); clearTimeout(minuteB); minuteB = setTimeout(noteTout, 500); };
     function noteTout() { clearTimeout(minuteB); const l = [...aNoter]; aNoter.clear(); l.forEach(x => { poseB(x.cle, sale(x) && !S.jette ? x.r : null); if (!S.fini && photos.includes(x)) mini(x); }); }
-    async function decode(f) {        // l'image, redressée comme l'appareil photo l'a prise, à la taille que la carte graphique accepte
-      const vecteur = /svg/i.test(f.type) || /\.svg$/i.test(f.name); let i = null, u = "";
-      try { if (!vecteur) i = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) { i = null; }
-      if (!i) { u = URL.createObjectURL(vecteur && !f.type ? new Blob([f], { type: "image/svg+xml" }) : f); i = new Image(); i.src = u; try { await i.decode(); } catch (e) { URL.revokeObjectURL(u); throw Object.assign(new Error("ce format ne se lit pas ici"), { format: true }); } }
-      let l = i.naturalWidth || i.width || 1600, h = i.naturalHeight || i.height || 1200; if (vecteur && Math.max(l, h) < 1600) { const k = 1600 / Math.max(l, h); l *= k; h *= k; }
-      const k = Math.min(1, m.max / Math.max(l, h), Math.sqrt(POINTS / (l * h))), c = D.createElement("canvas"); c.width = Math.max(1, Math.round(l * k)); c.height = Math.max(1, Math.round(h * k)); const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(i, 0, 0, c.width, c.height); if (i.close) i.close(); if (u) URL.revokeObjectURL(u); return c;
-    }
+    const decode = f => StudioMoteur.lisImage(f, m.max, POINTS);
     async function prete(x) {         // l'image est chez la carte graphique ; les trois dernières y restent
       if (!x.img) { const c = await decode(await x.de()); x.l = c.width; x.h = c.height; x.img = m.image(c, c.width, c.height); c.width = c.height = 1; } const j = chaudes.indexOf(x); if (j >= 0) chaudes.splice(j, 1); chaudes.push(x); while (chaudes.length > 3) { const v = chaudes.shift(); m.oublie(v.img); v.img = null; }
     }
