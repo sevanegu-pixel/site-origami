@@ -272,6 +272,9 @@ const MailsModeles = (() => {
     o = o || {}; const c = contexte(m), voir = o.but === "voir", b = o.base || baseImages(), im = voir ? MailsImages.pourVoir(c.couleur) : MailsImages.pourEnvoi(b, c.couleur, o.manque);
     return M.compile(entier(m), Object.assign(c, im, { police: police(voir ? "" : b), edition: o.edition }));
   }
+  async function compileJoint(m) {    // le mail avec ses images dedans : { objet, html, texte, images: [{ n, b }] }
+    for (let i = 0; ; i++) { const L = new Map(), attend = [], c = M.compile(entier(m), Object.assign(contexte(m), MailsImages.pourJoindre(coulDe(m), L, attend), { police: police(baseImages()) })); if (!attend.length || i > 2) return Object.assign(c, { images: [...L.values()] }); await Promise.all(attend); }
+  }
   const controle = m => M.controle(entier(m), Object.assign(contexte(m), MailsImages.pourVoir(coulDe(m)), { police: () => null }), m.pour === "resa" ? variables("resa").map(v => v[0]) : null);      // un formulaire donne aussi ses champs, et un mail qu'on envoie soi-même, ce qu'on veut
   const remplit = (c, valeurs) => mailsRemplir_(c, valeurs);
 
@@ -362,7 +365,7 @@ const MailsModeles = (() => {
   /* ---------- retrouver un modèle, où qu'il soit ---------- */
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
-  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
     duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
 })();
 

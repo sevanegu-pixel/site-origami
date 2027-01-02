@@ -1,2 +1,153 @@
+/* Origami Atelier : écrire à une ou à plusieurs personnes avec un modèle (mailsOuvre({ ecrire }), ou « Écrire avec… » dans la fenêtre « Mails »). À
+   gauche, à qui ; au milieu, le mail que la personne choisie recevra, pour de vrai ; à droite, le modèle et ce qu'il reste à remplir. Chacun reçoit le
+   sien : personne ne voit les adresses des autres.
+     MailsEnvois.ouvre(R, { a: [{ email, prenom, nom, valeurs }], modele (numéro ou modèle), valeurs (les mêmes pour tous), envoie, titre, retour(), modifie(modele, etat) })
+   envoie(messages) : celui qui ouvre la fenêtre envoie lui-même (les réservations, par leur script). Il reçoit [{ a, objet, html, texte }], mails
+   remplis, et rend [{ a, ok, erreur }] dans le même ordre ; ok: null veut dire qu'on ne sait pas si le mail est parti. */
 "use strict";
-const MailsEnvois = { ouvre() { return { nom: "envoi", ferme() {} }; } };
+const MailsEnvois = (() => {
+  const M = MailsMoteur, MM = MailsModeles, EC = MailsEcran, MI = MailsImages, MX = MailsMime, T = EC.trait, LOT = 10;
+  const LONGUES = /^(mot|message|infos|texte|note|options)$/, ETATS = { part: "Il part…", ok: "Parti", mal: "Pas parti", flou: "Peut-être parti" };
+  const plein = v => v != null && v !== false && String(v).trim() !== "", nb = (n, un, des) => `${n} ${n > 1 ? des : un}`;
+  const nomDe = p => [p.prenom, p.nom].filter(Boolean).join(" ") || p.email || "Sans nom";
+
+  function ouvre(R, o) {
+    o = o || {}; const Dd = R.ownerDocument, Fn = Dd.defaultView || window;
+    let m = M.copieDe(typeof o.modele === "string" ? MM.lit(o.modele) || MM.neuf(o.modele, { photos: 1 }) : o.modele || MM.neuf("mot", { photos: 1 })), fini = false, vue = "ordi", enCours = null, D = null, Fw = null;
+    let gens = (o.a || []).map(p => ({ email: String(p.email || p.a || "").trim(), prenom: p.prenom || "", nom: p.nom || "", valeurs: Object.assign({}, p.valeurs), etat: p.etat || "", erreur: p.erreur || "" })), la = 0;
+    const communes = {}; Object.entries(o.valeurs || {}).forEach(([k, v]) => { communes[MX.cle(k)] = v; });
+    R.innerHTML = `<div class="ml ml-en" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.motRetour || "Modèles")}</button><b class="ml-titre"></b><span class="ml-etat" role="status"></span>
+        <span class="ml-lot"><button type="button" data-vue="ordi" title="Comme sur un ordinateur">${T("ordi")}</button><button type="button" data-vue="tel" title="Comme sur un téléphone">${T("tel")}</button></span><button type="button" data-a="plus" title="D'autres façons de l'envoyer" aria-label="Plus">⋯</button><button type="button" data-a="envoie" class="fort"></button></header>
+      <aside class="ml-gens"><form class="ml-ajout"><input type="text" data-ajout placeholder="Une adresse, ou coller une liste" aria-label="Ajouter des personnes" autocomplete="off" spellcheck="false"><button type="submit" title="Ajouter">＋</button></form><div class="ml-qui-liste" role="listbox" tabindex="0" aria-label="Les personnes"></div><footer><span></span><button type="button" data-a="fichier" title="Un fichier .csv, venu d'un tableur : chaque colonne devient une variable">Importer une liste…</button></footer><input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden></aside>
+      <main class="ml-centre"><div class="ml-lettre"><div class="ml-pas"><button type="button" data-a="avant" title="La personne d'avant (↑)">‹</button><span></span><button type="button" data-a="apres" title="La personne d'après (↓)">›</button></div><p class="ml-objet"></p><p class="ml-vers"></p></div><div class="ml-scn"><div class="ml-page"></div></div></main>
+      <aside class="ml-droite"><div class="ml-reg"></div></aside></div>`;
+    const W = R.firstElementChild, q = s => W.querySelector(s), L = q(".ml-qui-liste"), P = q(".ml-reg"), scn = q(".ml-scn"), page = q(".ml-page"), dit = (t, x) => EC.mot(W, t, x);
+    const cadre = EC.cadre(Dd, "ml-f"), F = cadre.f; page.appendChild(F);
+
+    /* ---------- ce que chacun lira ---------- */
+    const aMoi = () => gens[la] || { email: "", prenom: "", nom: "", valeurs: {} };
+    function valeursDe(p) {           // du plus général au plus précis : le site, tout le monde, la personne
+      const r = {}, met = t => Object.entries(t || {}).forEach(([k, v]) => { if (plein(v) || Array.isArray(v) || (v && typeof v === "object")) r[MX.cle(k)] = v; }), I = MM.identite();
+      met({ site: I.nom, lien_site: I.adresse }); met(communes); met({ prenom: p.prenom, nom: p.nom, email: p.email }); met(p.valeurs); return r;
+    }
+    const variables = () => M.variablesDe(m).map(v => ({ v, k: MX.cle(v), nom: MailsCreateur.nomVar("{{" + v + "}}", m.pour) })).filter((x, i, l) => !/^(champ|valeur|reponses|site|lien_site|email)$/.test(x.k) && l.findIndex(y => y.k === x.k) === i);
+    const perso = x => /^(prenom|nom)$/.test(x.k) || gens.some(p => Object.keys(p.valeurs).some(k => MX.cle(k) === x.k));
+    const sansRepli = () => { const s = new Set(); JSON.stringify([m.objet, m.avant, m.b]).replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\}\}/g, (t, v) => { s.add(MX.cle(v)); return ""; }); return s; };      // celles qui laisseraient un trou ; « {{prenom|toi}} » a de quoi faire
+    const trous = (p, S, V) => { const v = valeursDe(p); return V.filter(x => S.has(x.k) && !plein(v[x.k])); };
+
+    /* ---------- à gauche : à qui ---------- */
+    function peintGens() {
+      const S = sansRepli(), V = variables(), y = L.scrollTop, mauvais = gens.filter(p => !MX.valide(p.email)).length;
+      L.innerHTML = gens.map((p, i) => { const t = trous(p, S, V), mal = !MX.valide(p.email); return `<div class="ml-g${i === la ? " on" : ""} ${p.etat}" role="option" aria-selected="${i === la}" data-i="${i}"><span><b>${esc(nomDe(p))}</b><small${mal ? ' class="mal"' : ""}>${p.etat === "mal" || p.etat === "flou" ? esc(p.erreur || ETATS[p.etat]) : mal ? "Cette adresse ne convient pas" : nomDe(p) === p.email ? "" : esc(p.email)}</small></span>${p.etat ? `<i title="${ETATS[p.etat]}">${{ part: "…", ok: "✓", mal: "!", flou: "?" }[p.etat]}</i>` : t.length ? `<i class="trou" title="Il manque : ${esc(t.map(x => x.nom).join(", "))}">•</i>` : ""}${enCours || p.etat === "ok" ? "" : `<button type="button" data-x title="Ne pas lui écrire">✕</button>`}</div>`; }).join("")
+        || `<p class="ml-rien2">À qui écrire ? Taper une adresse, ou coller une liste : des adresses, « Prénom Nom &lt;adresse&gt; », ou les colonnes d'un tableur.</p>`;
+      L.scrollTop = y; const e = L.querySelector(".on"); if (e) { const a = e.offsetTop - L.offsetTop; if (a < L.scrollTop) L.scrollTop = a; else if (a + e.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTop = a + e.offsetHeight - L.clientHeight; }
+      q(".ml-gens footer span").textContent = gens.length ? nb(gens.length, "personne", "personnes") + (mauvais ? `, ${nb(mauvais, "adresse à revoir", "adresses à revoir")}` : "") : ""; haut();
+    }
+    function ajoute(texte) {
+      const l = MX.gens(texte), deja = new Set(gens.map(p => p.email.toLowerCase())), neufs = l.filter(p => !deja.has(p.email.toLowerCase())); if (!l.length) { dit("Aucune adresse dans ce texte."); return false; }
+      if (!neufs.length) { dit(l.length > 1 ? "Ces personnes y sont déjà." : "Cette personne y est déjà."); return true; }
+      la = gens.length; gens = gens.concat(neufs.map(p => Object.assign({ etat: "", erreur: "" }, p))); tout(); if (neufs.length > 1) dit(`${nb(neufs.length, "personne ajoutée", "personnes ajoutées")}${l.length > neufs.length ? `, ${l.length - neufs.length} y ${l.length - neufs.length > 1 ? "étaient" : "était"} déjà` : ""}.`); return true;
+    }
+    function ote(i) { const p = gens[i]; gens = gens.filter(x => x !== p); la = Math.max(0, Math.min(la > i ? la - 1 : la, gens.length - 1)); tout(); dit(`${nomDe(p)} ne recevra rien.`, { fait: () => { gens.splice(Math.min(i, gens.length), 0, p); la = i; tout(); } }); }
+    const va = i => { if (i < 0 || i >= gens.length || i === la) return; la = i; peintGens(); volet(); lettre(); };
+
+    /* ---------- au milieu : le mail de la personne choisie ---------- */
+    const enTexte = s => M.entites(String(s || ""));
+    function lettre() {
+      const p = aMoi(), n = gens.length; q(".ml-pas span").textContent = n ? `${la + 1} sur ${n}` : ""; q(".ml-pas").hidden = n < 2; q('[data-a="avant"]').disabled = la < 1; q('[data-a="apres"]').disabled = la >= n - 1;
+      const c = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(n ? p : Object.assign({}, p, { valeurs: Object.assign({}, MM.exemple(m.pour)) })));
+      q(".ml-objet").textContent = enTexte(c.objet) || "(sans objet)"; q(".ml-objet").classList.toggle("vide", !c.objet); q(".ml-vers").innerHTML = n ? `À <b>${esc(nomDe(p))}</b>${nomDe(p) === p.email ? "" : ` ${esc(p.email)}`}` : "Un exemple, avant de choisir à qui écrire";
+      if (D) { EC.montre(D, EC.lis(c.html)); mesure(); }
+    }
+    function mesure() {
+      if (!D || fini || !scn.clientWidth) return; const tel = vue === "tel", larg = +MM.entier(m).a.larg || 600, w = tel ? 390 : Math.max(larg + 44, scn.clientWidth), k = Math.min(1, scn.clientWidth / w), h = Math.max(EC.hauteurDe(D), Math.floor(scn.clientHeight / k));
+      W.classList.toggle("tel", tel); F.style.width = w + "px"; F.style.height = h + "px"; F.style.transform = k < 1 ? `scale(${k})` : ""; page.style.width = Math.round(w * k) + "px"; page.style.height = Math.round(h * k) + "px";
+    }
+
+    /* ---------- à droite : le mail, ce qui est pareil pour tous, ce qui est à cette personne ---------- */
+    const champ = (x, v, ou, d) => `<div class="rang haut"><label>${esc(x.nom)}</label>${LONGUES.test(x.k) ? `<textarea rows="3" data-${ou}="${esc(x.k)}" placeholder="${esc(d || "")}">${esc(v == null ? "" : String(v))}</textarea>` : `<input type="text" data-${ou}="${esc(x.k)}" value="${esc(v == null ? "" : String(v))}" placeholder="${esc(d || "")}">`}</div>`;
+    function volet() {
+      const p = aMoi(), V = variables(), pourTous = V.filter(x => !perso(x)), aElle = V.filter(perso), ch = (l, t) => l.length ? `<optgroup label="${t}">${l.map(x => `<option value="${esc(x.id)}"${x.id === m.id ? " selected" : ""}>${esc(x.nom)}</option>`).join("")}</optgroup>` : "", site_ = Object.values(MM.duSite()), miens = MM.miens(), connu = site_.concat(miens).some(x => x.id === m.id) || MM.DEPARTS.some(d => d.id === m.id);
+      const avis = MM.controle(m).filter(x => x.g === "mal"), lis = (t, k) => { const c = Object.keys(t).find(y => MX.cle(y) === k); return c ? t[c] : ""; }, vides = pourTous.filter(x => !plein(communes[x.k]));
+      P.innerHTML = `<h5>Le mail</h5><select data-modele>${connu ? "" : `<option value="" selected>${esc(m.nom || "Ce mail")}</option>`}${ch(miens, "Mes modèles")}${ch(site_, "Mails automatiques")}${ch(MM.DEPARTS.filter(d => !MM.duSite()[d.id]), "Modèles de départ")}</select><button type="button" data-a="modifie" class="ml-large">Retoucher ce mail…</button>${avis.slice(0, 4).map(x => `<p class="ml-avis2">${esc(x.m)}</p>`).join("")}`
+        + (pourTous.length ? `<h5>Pareil pour tout le monde</h5>${vides.length ? `<p class="petit">${vides.length > 1 ? `${vides.length} cases sont vides : dans le mail, elles disparaissent.` : "Une case vide disparaît du mail."}</p>` : ""}${pourTous.map(x => champ(x, communes[x.k], "tous", "rien")).join("")}` : "")
+        + (gens.length ? `<h5>${esc(nomDe(p))}</h5>${champ({ k: "email", nom: "Adresse" }, p.email, "elle")}${champ({ k: "prenom", nom: "Prénom" }, p.prenom, "elle", "rien")}${champ({ k: "nom", nom: "Nom" }, p.nom, "elle", "rien")}${aElle.filter(x => !/^(prenom|nom)$/.test(x.k)).map(x => champ(x, lis(p.valeurs, x.k), "elle", plein(communes[x.k]) ? String(communes[x.k]) : "rien")).join("")}` : "");
+    }
+    let minute = 0; const bientot = () => { clearTimeout(minute); minute = setTimeout(() => { if (!fini) lettre(); }, 120); };
+    P.addEventListener("input", ev => {
+      const i = ev.target, t = i.dataset.tous, e = i.dataset.elle, p = aMoi(); if (t) communes[t] = i.value; else if (e) { if (/^(email|prenom|nom)$/.test(e)) p[e] = i.value.trim(); else { const c = Object.keys(p.valeurs).find(k => MX.cle(k) === e) || e; p.valeurs[c] = i.value; } if (p.etat && p.etat !== "ok") { p.etat = ""; p.erreur = ""; } } else return;
+      peintGens(); bientot();
+    });
+    P.addEventListener("change", ev => { if (ev.target.dataset.modele == null || !ev.target.value) return; const id = ev.target.value, d = MM.lit(id) || MM.neuf(id, { photos: 1 }); if (d) { m = d; tout(); } });
+
+    /* ---------- envoyer ---------- */
+    const porte = () => o.envoie ? { envoie: o.envoie } : null;
+    const aFaire = () => gens.filter(p => MX.valide(p.email) && p.etat !== "ok" && p.etat !== "flou"), rates = () => gens.filter(p => p.etat === "mal");
+    function haut() {
+      const n = aFaire().length, partis = gens.filter(p => p.etat === "ok").length, B = q('[data-a="envoie"]'), un = gens.length === 1, R_ = rates().length;
+      q(".ml-titre").textContent = o.titre || (un ? `Écrire à ${nomDe(gens[0])}` : gens.length ? `Écrire à ${gens.length} personnes` : "Écrire un mail");
+      q(".ml-etat").textContent = enCours ? `${enCours.fait} sur ${enCours.n}…` : partis ? `${nb(partis, "mail parti", "mails partis")}${R_ ? `, ${R_} à refaire` : ""}` : "";
+      if (enCours) { B.textContent = "Arrêter"; B.disabled = false; return; }
+      if (!porte()) { B.textContent = "Copier ce mail"; B.disabled = false; B.title = "Mis en forme, à coller dans Gmail ou dans une autre messagerie"; return; }
+      B.disabled = !n; B.textContent = !n && partis ? "C'est envoyé" : R_ && R_ === n ? `Réessayer ${R_ > 1 ? `les ${R_}` : "ce mail"}` : n === 1 ? "Envoyer" : n ? `Envoyer à ${n} personnes` : "Envoyer"; B.title = n ? "" : gens.length ? "" : "Choisir d'abord à qui écrire";
+    }
+    const enLigne = u => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(false), 9000); i.onload = () => { clearTimeout(t); ok(true); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = u; });
+    async function images() {         // avant d'envoyer : les images du mail sont-elles en ligne ? rend le mail prêt, ou null si on renonce
+      const manque = []; let c = MM.compile(m, { manque }), soucis = [];
+      if (manque.length) { soucis = await MI.range(manque); c = MM.compile(m, {}); }      // dessinées ici, elles rejoignent les fichiers du site
+      const U = [...new Set([...c.html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map(x => x[1].replace(/&amp;/g, "&")))].filter(u => !/\{\{/.test(u)), vues = await Promise.all(U.map(enLigne)), non = U.filter((u, i) => !vues[i]); if (!non.length && !soucis.length) return c;
+      const n = non.length || soucis.length, hors = Fn.navigator && Fn.navigator.onLine === false, v = await EC.question(W, { titre: n > 1 ? `${n} images ne sont pas encore en ligne` : "Une image n'est pas encore en ligne", texte: hors ? "L'ordinateur n'a pas de connexion : les images du mail ne peuvent pas être vérifiées." : soucis[0] || "Elles partent avec le site : l'enregistrer maintenant, puis attendre deux minutes et envoyer. Envoyé tout de suite, le mail montrerait des cadres vides.".replace(/^Elles partent/, n > 1 ? "Elles partent" : "Elle part"), ok: "Enregistrer le site", non: "Annuler" });
+      if (v) enregistre(); return null;
+    }
+    async function envoie() {
+      if (enCours) { enCours.stop = true; q(".ml-etat").textContent = "Un instant : les mails déjà confiés finissent de partir…"; return; }
+      const P_ = porte(); if (!P_) return copieMail(); const l = aFaire(); if (!l.length) return; const S = sansRepli(), V = variables(), creux = l.filter(p => trous(p, S, V).length);
+      const ou = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(l[0])).objet; q('[data-a="envoie"]').disabled = true; let c; try { c = await images(); } finally { if (!fini) haut(); } if (!c || fini) return;
+      const autres = [...new Set(creux.flatMap(p => trous(p, S, V).map(x => x.nom.toLowerCase())))].slice(0, 3).join(", ");
+      if (!await EC.question(W, { titre: l.length > 1 ? `Envoyer ce mail à ${l.length} personnes ?` : `Envoyer ce mail à ${nomDe(l[0])} ?`, texte: `« ${enTexte(ou) || "sans objet"} ». ${l.length > 1 ? "Chacun reçoit le sien, sans voir les adresses des autres." : ""}${creux.length ? ` Pour ${creux.length > 1 ? `${creux.length} personnes` : nomDe(creux[0])}, il manque : ${autres}.` : ""}`, ok: l.length > 1 ? `Envoyer les ${l.length} mails` : "Envoyer" })) return;
+      enCours = { fait: 0, n: l.length, stop: false }; const moi = enCours; l.forEach(p => { p.erreur = ""; p.etat = ""; }); tout();
+      for (let i = 0; i < l.length && !moi.stop; i += LOT) {
+        const lot = l.slice(i, i + LOT); lot.forEach(p => { p.etat = "part"; }); if (!fini) peintGens(); let r;
+        try { r = await P_.envoie(lot.map(p => { const x = MM.remplit(c, valeursDe(p)); return { a: p.email, objet: enTexte(x.objet), html: x.html, texte: x.texte }; })); } catch (e) { r = lot.map(() => ({ ok: e && e.avant ? false : null, erreur: e && e.avant ? e.message : "Pas de réponse : ce mail est peut-être parti" })); }
+        lot.forEach((p, j) => { const x = (Array.isArray(r) && r[j]) || { ok: null, erreur: "Pas de réponse : ce mail est peut-être parti" }; p.etat = x.ok ? "ok" : x.ok === null ? "flou" : "mal"; p.erreur = x.erreur || ""; }); moi.fait += lot.length; if (!fini) { la = gens.indexOf(lot[lot.length - 1]); peintGens(); }
+      }
+      enCours = null; const bons = l.filter(p => p.etat === "ok").length, mal = l.filter(p => p.etat === "mal").length, flou = l.filter(p => p.etat === "flou").length, k = gens.findIndex(p => p.etat === "mal" || p.etat === "flou"); if (!fini) { if (k >= 0) la = k; tout(); }
+      (fini ? window.dit : dit)([bons && nb(bons, "mail est parti", "mails sont partis"), mal && nb(mal, "n'a pas pu partir", "n'ont pas pu partir"), flou && nb(flou, "sans réponse : vérifier avant de le refaire", "sans réponse : vérifier avant de les refaire"), l.length - bons - mal - flou > 0 && `${nb(l.length - bons - mal - flou, "n'est pas parti", "ne sont pas partis")}, l'envoi a été arrêté`].filter(Boolean).join(", ") + ".", fini ? 9000 : { ms: 9000 });      // la fenêtre fermée en route, l'envoi continue et le dit dans l'éditeur
+    }
+
+    /* ---------- sans boîte reliée : copier, ou en faire un fichier ---------- */
+    async function copieMail() { const c = MM.remplit(await compileIci(), valeursDe(aMoi())); dit(await EC.copie(Dd, c.texte, c.html) ? "Copié : il se colle dans un nouveau mail, avec sa mise en forme." : "Le presse-papiers n'est pas accessible ici."); }
+    async function compileIci() { const manque = []; let c = MM.compile(m, { manque }); if (manque.length) { const x = await MI.range(manque); if (x.length) dit(x[0]); c = MM.compile(m, {}); } return c; }
+    async function fichier() {
+      const p = aMoi(), c = await MM.compileJoint(m), x = MM.remplit(c, valeursDe(p)), images_ = await Promise.all(c.images.map(async i => ({ cid: i.n, nom: i.n, type: i.b.type, octets: new Uint8Array(await i.b.arrayBuffer()) })));
+      EC.telecharge(EC.sansAccent(`${m.nom || "mail"} ${nomDe(p)}`.trim()) + ".eml", MX.ecrit({ de: { email: MM.identite().mail, nom: MM.identite().nom }, a: p.email ? [p] : [], objet: enTexte(x.objet), html: x.html, texte: x.texte, images: images_, brouillon: true }), "message/rfc822");
+    }
+    function enClair() { const p = aMoi(), c = MM.remplit(MM.compile(m, {}), valeursDe(p)), a = Dd.createElement("a"); a.href = `mailto:${encodeURIComponent(p.email || "")}?subject=${encodeURIComponent(enTexte(c.objet))}&body=${encodeURIComponent(c.texte.replace(/\n/g, "\r\n").slice(0, 1800))}`; W.appendChild(a); a.click(); a.remove(); }
+    const GESTES = {
+      retour: () => { if (enCours) return dit("Les mails sont en train de partir."); if (o.retour) o.retour(); }, avant: () => va(la - 1), apres: () => va(la + 1), fichier: () => q("input[type=file]").click(), envoie,
+      modifie: () => { if (enCours) return; if (o.modifie) o.modifie(m, { a: gens, valeurs: communes }); },
+      plus: b => EC.menu(W, b, [porte() && ["Copier ce mail mis en forme", copieMail], ["En faire un fichier .eml", fichier], ["Ouvrir dans la messagerie, sans mise en forme", enClair], "-", ["Copier les adresses", async () => { const t = gens.map(p => p.email).filter(Boolean).join(", "); dit(t && await EC.copie(Dd, t) ? "Les adresses sont copiées." : "Il n'y a aucune adresse."); }, { non: !gens.length }], ["Vider la liste", () => { const a = gens; gens = []; la = 0; tout(); dit("La liste est vide.", { fait: () => { gens = a; tout(); } }); }, { non: !gens.length || !!enCours }]], { droite: 1 }),
+    };
+    function tout() { la = Math.max(0, Math.min(la, gens.length - 1)); peintGens(); volet(); lettre(); }
+
+    W.addEventListener("click", ev => {
+      const a = ev.target.closest("[data-a]"), v = ev.target.closest("[data-vue]"), g = ev.target.closest(".ml-g"); if (a) return void GESTES[a.dataset.a](a);
+      if (v) { vue = v.dataset.vue; vues(); mesure(); return; } if (g) { if (ev.target.closest("[data-x]")) ote(+g.dataset.i); else { va(+g.dataset.i); L.focus({ preventScroll: true }); } }
+    });
+    const vues = () => W.querySelectorAll("[data-vue]").forEach(b => b.classList.toggle("on", b.dataset.vue === vue));
+    const A = q("[data-ajout]"); q(".ml-ajout").addEventListener("submit", ev => { ev.preventDefault(); if (A.value.trim() && ajoute(A.value)) A.value = ""; A.focus(); });
+    A.addEventListener("paste", ev => { const t = ev.clipboardData.getData("text/plain"); if (MX.gens(t).length > 1 || /[\n\t]/.test(t.trim())) { ev.preventDefault(); if (ajoute(t)) A.value = ""; } });
+    async function importe(f) { if (f) ajoute(await f.text()); }
+    q("input[type=file]").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; importe(f); });
+    const G = q(".ml-gens"), deFichier = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes("Files"); G.addEventListener("dragover", ev => { if (deFichier(ev)) { ev.preventDefault(); G.classList.add("vise"); } }); G.addEventListener("dragleave", ev => { if (!G.contains(ev.relatedTarget)) G.classList.remove("vise"); }); G.addEventListener("drop", ev => { if (!deFichier(ev)) return; ev.preventDefault(); G.classList.remove("vise"); importe(ev.dataTransfer.files[0]); });
+    W.addEventListener("keydown", ev => {
+      if (ev.target.closest(".ml-voile,.ml-bulle")) return; const cas = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName); if (cas) { if (ev.key === "Escape") ev.target.blur(); return; }
+      if (/^Arrow(Up|Down)$/.test(ev.key)) { ev.preventDefault(); va(la + (ev.key === "ArrowDown" ? 1 : -1)); } else if (/^(Backspace|Delete)$/.test(ev.key) && gens[la] && !enCours && gens[la].etat !== "ok") { ev.preventDefault(); ote(la); }
+    });
+    const oeil = new Fn.ResizeObserver(() => mesure()); oeil.observe(scn); const pretes = MI.ecoute(() => { if (!fini) bientot(); });
+    cadre.pret.then(d => { if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = "html{overflow:hidden}a{cursor:default}"; D.head.appendChild(s); D.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("a")) ev.preventDefault(); }, true); lettre(); new Fw.ResizeObserver(() => mesure()).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); W.classList.add("la"); });
+    vues(); tout(); if (!gens.length) A.focus();
+    return { nom: "envoi", W, gens: () => gens, modele: () => m, enCours: () => !!enCours, ferme() { if (fini) return; fini = true; clearTimeout(minute); oeil.disconnect(); if (typeof pretes === "function") pretes(); EC.ferme(W); } };
+  }
+  return { ouvre };
+})();

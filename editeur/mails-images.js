@@ -187,6 +187,18 @@ const MailsImages = (() => {
       decoupe(b, larg, c1, c2) { const f = de(cleDecoupe(b, c1, c2), () => decoupe(b, c1, c2), x => { b.fait = { n: x.n }; }); return { u: base + "fichiers/" + f.replace(/\.jpg$/, ".png") }; },
     };
   }
+  /* pour joindre : les images voyagent dans le mail lui-même (cid:), le site n'a pas besoin d'être en ligne. L reçoit les fichiers ; attend, ce qui n'est pas encore dessiné */
+  function pourJoindre(coul, L, attend) {
+    const note = (n, fabrique) => { const x = faites.get(n); if (!x) { attend.push(fabrique()); return null; } if (x.b) L.set(x.n, x); return x.b ? { u: "cid:" + x.n, w: x.w || 0, h: x.h || 0 } : null; };
+    return {
+      image(im, larg, fond) {
+        const src = (im && im.src) || ""; if (!src) return null; if (dehors(src)) return { u: src, w: 0, h: 0 };
+        if (anime(src)) { const n = "a" + empreinte([src]); return note(n, () => prepare(n, async () => { const r = await fetch(ici(src)), b = await r.blob(); return { n: n + ".gif", b, u: ici(src) }; })); }
+        return note(cle(im, larg, fond, coul), () => image(im, larg, fond, coul));
+      },
+      decoupe: (b, larg, c1, c2) => note(cleDecoupe(b, c1, c2), () => decoupe(b, c1, c2)) || { u: "" },
+    };
+  }
   async function range(manque) {      // les fichiers qui manquent rejoignent ceux du site ; rend ceux qui n'ont pas pu
     const rates = [], lot = [], vus = new Set();
     for (const m of manque) {
@@ -197,5 +209,5 @@ const MailsImages = (() => {
     if (lot.length) { const r = await xpMedias.importe(lot, { suite: true }); r.rates.forEach(x => rates.push(x.raison)); }
     return rates;
   }
-  return { image, decoupe, pourVoir, pourEnvoi, range, lis, ici, plusGrande, anime, dehors, rapport, DECOUPES, profil, mesures, attente: () => encours.size, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); } };
+  return { image, decoupe, pourVoir, pourEnvoi, pourJoindre, range, lis, ici, plusGrande, anime, dehors, rapport, DECOUPES, profil, mesures, attente: () => encours.size, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); } };
 })();
