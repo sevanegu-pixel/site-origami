@@ -11,7 +11,7 @@ const OPTIONS_TRAVAIL = [             // [titre, lignes] ; ligne : [clé, texte,
   ]],
   ["Déplacer", [
     ["rg:obj", "S'aimanter aux autres objets", null, "Leurs bords, leurs milieux, leurs écarts égaux. ⌘ enfoncé : sans aimant."],
-    ["rg:rep", "S'aimanter aux repères et à la grille"],
+    ["rg:rep", "S'aimanter aux repères, aux marges et à la grille"],
     ["boites", "Un objet glissé sur une boîte entre dedans", null, "Et il en sort quand on le glisse dehors. ⌘ enfoncé : il passe devant sans y entrer."],
     ["pas", "Une flèche du clavier déplace de", "px"],
     ["pas10", "Avec Maj, de", "px"],
@@ -19,6 +19,7 @@ const OPTIONS_TRAVAIL = [             // [titre, lignes] ; ligne : [clé, texte,
   ["Voir", [
     ["cadres", "Montrer le cadre de tous les objets", null, "Un fin pointillé autour de chaque texte, image et bouton, pour trouver ce qui ne se voit pas."],
     ["rg:on", "Montrer les règles et les repères"],
+    ["rg:marges", "Montrer les marges du site", null, "Deux lignes en pointillés de chaque côté du milieu de la page (Maj+M). Leur largeur se règle dans le volet de droite, quand rien n'est choisi."],
     ["repli", "Replier les calques tout seuls", null, "La liste referme ce que la sélection avait ouvert quand on choisit ailleurs."],
     ["volet", "Volet de droite", [["", "Par icônes", "Une rubrique à la fois, sous son icône"], ["tout", "Tout d'un coup", "Tous les réglages à la suite"]]],
   ]],
@@ -28,7 +29,7 @@ const OPTIONS_TRAVAIL = [             // [titre, lignes] ; ligne : [clé, texte,
 ];
 const Options = (() => {
   let R = null, vu = "";
-  const lit = k => k.startsWith("rg:") ? RG[k.slice(3)] : OPT[k], etat = () => JSON.stringify([OPT, RG.on, RG.obj, RG.rep]);
+  const lit = k => k.startsWith("rg:") ? RG[k.slice(3)] : OPT[k], etat = () => JSON.stringify([OPT, RG.on, RG.obj, RG.rep, RG.marges]);
   function met(k, v) {
     if (k.startsWith("rg:")) { if (!!RG[k.slice(3)] !== !!v) basculeRegles(k.slice(3)); return; }
     regleOption(k, v);
