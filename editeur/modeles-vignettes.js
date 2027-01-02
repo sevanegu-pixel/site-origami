@@ -56,6 +56,7 @@ Object.assign(VIGNETTES, {
   "agenda-villes": [480, 300, "ad3d86"],
   "agenda-zigzag": [480, 300, "be4d48"],
   "bout-affiche": [270, 100, "4d0267"],
+  "bout-affiche-cirque": [308, 110, "05abfd"],
   "bout-ampoules": [264, 110, "4dcadb"],
   "bout-arcade": [230, 96, "c4b919"],
   "bout-arr-bas": [250, 96, "2ddabc"],

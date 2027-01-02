@@ -3162,6 +3162,7 @@ if (Teintes.la()) {
   try {
     const fam255 = (n, mini) => { const f = voletAjouter.querySelector(`section[data-fam="${n}"]`), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), nus = [...f.querySelectorAll('[data-n^="mod:"]')].filter(b => !b.querySelector("img")).length, l = f.querySelectorAll("[data-n] img").length; verifie(g.join() === ORDRE_GROUPES[n].join() && !nus && l >= mini, "« " + n + " » : rangés par genres, chacun avec sa vraie image (" + g.length + " genres, " + l + " images, " + nus + " sans)"); };
     fam255("En-têtes et pieds de page", 70); fam255("Cartes et listes", 62);
+    verifie(!MODELES_DOUBLES.length, "aucun modèle écrit deux fois sous le même nom (" + MODELES_DOUBLES.join(", ") + ")");
     // l'allure d'un bouton : montrée quand la souris passe, gardée d'un clic ; ses mots et son adresse restent
     NOUVEAUX["mod:bout-pilule"](); const b255 = sel, d255 = ajoutDe(b255).data; d255.html = "Voir toutes les dates"; d255.href = "https://exemple.ch/dates"; rendu(); valide(); peint(); const vu255 = () => JSON.stringify([P.el[b255], ajoutDe(b255).data]), a0 = vu255(), p0 = pile.length;
     panneau.querySelector('[data-act="habille"]').click(); const h255 = document.getElementById("habille"), cases = [...h255.querySelectorAll("[data-hab]")], c1 = cases.find(b => b.dataset.hab !== "bout-pilule" && /billet/i.test(b.textContent)) || cases[20]; verifie(cases.length >= 130, "« Changer l'allure… » montre tous les boutons (" + cases.length + ")");

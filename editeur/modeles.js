@@ -56,6 +56,7 @@
    connexion), sinon dans ce navigateur. Les images qu'il montre restent celles du site où il a été fait. */
 "use strict";
 const MODELES = {};                   // id → modèle
+const MODELES_DOUBLES = [];          // les id donnés deux fois : le second modèle n'est pas pris (l'essai le dit)
 const FAMILLES_MODELES = [];          // [[famille, [id, …]], …] dans l'ordre où elles arrivent
 const GROUPES_CASES = {};             // clé d'une case du catalogue → le groupe où elle se range dans sa famille
 const ORDRE_GROUPES = {};             // famille → ses groupes, dans l'ordre voulu (les autres suivent, dans l'ordre où ils arrivent)
@@ -69,7 +70,7 @@ function ajouteModeles(famille, liste, groupe) {
   let f = FAMILLES_MODELES.find(x => x[0] === famille); if (!f) FAMILLES_MODELES.push(f = [famille, []]);
   (liste || []).forEach(m => {
     if (!m || !m.id || typeof m.fait !== "function") { console.warn("modèle sans id ou sans fait()", m); return; }
-    if (MODELES[m.id]) { console.warn("deux modèles portent l'id " + m.id); return; }
+    if (MODELES[m.id]) { MODELES_DOUBLES.push(m.id); console.warn("deux modèles portent l'id " + m.id); return; }
     MODELES[m.id] = Object.assign({ famille }, m); f[1].push(m.id); if (m.groupe || groupe) GROUPES_CASES["mod:" + m.id] = m.groupe || groupe;
     NOUVEAUX["mod:" + m.id] = () => poseModele(m.id);
   });
