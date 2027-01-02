@@ -375,7 +375,7 @@ function peint() {
     ${!a && mediaDeFond(e) ? `<p class="petit">Image de fond : tant qu'elle est choisie, glisser sur sa bande la recadre (à côté du contenu, s'il y en a dessus).</p>` : ""}
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
-      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : Medias.lien("a.href", a.data.href, champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages")) + choixLienFen("a.href") + coche("a.cible", "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
+      + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : Medias.lien("a.href", a.data.href, champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages")) + choixLienFen("a.href") + Medias.onglet("a", a.data.href, "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
     ${Medias.image(e, a, c)}${a && a.data.href ? Medias.pression(c) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : rubrique « Effets ». Bords tordus : rubrique « Découpe ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}${atelierBoutons()}</div>
@@ -389,8 +389,8 @@ function peint() {
   if (G === "lien" || G === "bouton") h += groupe("lien", "Lien", `${a && a.type === "bouton" ? rangBoutonSite(it) : ""}${Medias.lien(a ? "a.href" : "c.href", a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href, champ("Adresse", a ? "a.href" : "c.href", e.getAttribute("href") || "contact.html ou https://…", "mep-pages")
       + `<div class="outils">${bouton("lienFichierHref", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>`)}
     ${choixLienFen(a ? "a.href" : "c.href")}
-    ${coche(a ? "a.cible" : "c.cible", "Ouvrir dans un nouvel onglet")}${a ? "" : aBulle(c) ? "" : champ("Étiquette du navigateur", "c.bulle", e.getAttribute("title") || "")}
-    <p class="petit">Une page du site (contact.html), une adresse complète, mailto:nom@exemple.ch ou tel:+41…</p>`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
+    ${Medias.onglet(a ? "a" : "c", a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href)}${a ? "" : aBulle(c) ? "" : champ("Étiquette du navigateur", "c.bulle", e.getAttribute("title") || "")}
+    ${Medias.lisLien(a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href).t === "adresse" ? `<p class="petit">Une page du site (contact.html), une adresse complète, ou un fichier du site.</p>` : ""}`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
   if (un && !a) h += groupeLienClic(e, G) + groupeCaches();      // un objet du site rendu cliquable (elements-site.js) ; ce qu'il ouvre ou ce qui le cache, et ses états (etats.js)
   if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>

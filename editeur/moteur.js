@@ -729,6 +729,8 @@ const LIENS_TEXTE = ':where(main,footer,mep-s) :where(p,dd,td,blockquote,figcapt
 function declNavigation(c) {
   const b = c.barr || {}, l = c.lns || {}, x = c.selt || {}, site_ = "html:not(.mep-edit)", etats = q => LIENS_TEXTE.replace(/:where\((a[^,]*)\)(?=,|$)/g, `:where($1)${q}`); let r = declMenu(c.mnu);
   if (c.doux) r += `${site_}{scroll-behavior:${+c.doux ? "smooth" : "auto"}` + I + "}" + (+c.doux ? `@media (prefers-reduced-motion:reduce){${site_}{scroll-behavior:auto` + I + "}}" : "");
+  if (c.snap) r += `${site_}{scroll-snap-type:y ${c.snap === "ferme" ? "mandatory" : "proximity"}` + I + `}${site_}::before{content:"";position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;scroll-snap-align:start}${site_} :is(main section:not(section section,mep-f *),mep-s:not(mep-f *)){scroll-snap-align:start}${site_} body>footer{scroll-snap-align:end}`;      // ::before : le tout haut de la page, sinon elle s'ouvrirait déjà défilée sous l'en-tête
+  if (c.prot) r += `${site_} :is(img,video,picture){-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}`;
   if (+c.arret > 0) r += `${site_}{scroll-padding-top:${Math.round(+c.arret)}px` + I + "}";
   if (b.l === "non") r += "html{scrollbar-width:none" + I + "}html::-webkit-scrollbar{display:none" + I + "}";
   else if (b.l || b.c || b.f) {
@@ -1074,8 +1076,9 @@ function declEffetsFond(g, c, d) {    // les effets du fond sur un appareil, par
 }
 
 /* ---------- les ajouts ---------- */
+const aFichier = u => /^(\.\.\/)?(photos|videos|fichiers)\//.test(u || "");      // un fichier du site, qu'un lien peut enregistrer (d.dl) au lieu de l'ouvrir
 function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (certains éléments s'en servent pour choisir la bonne taille de photo)
-  const d = a.data || {}, lien = d.cible ? ' target="_blank" rel="noopener"' : "";
+  const d = a.data || {}, lien = d.dl && aFichier(d.href) ? " download" : d.cible ? ' target="_blank" rel="noopener"' : "";
   if (ELEMENTS[a.type]) return ELEMENTS[a.type].html(d, a, it || {});      // les éléments tout faits : voir elements.js
   if (a.type === "texte") return `<div>${d.html || ""}</div>`;
   if (a.type === "bouton") return `<a href="${esc(d.href || "#")}"${lien}>${d.html || ""}</a>`;
@@ -1344,7 +1347,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     commun += cssMedias(s, sortes[s], ajouts[s], it, c, sur, L);      // un symbole, une légende, une seconde image, l'enfoncement au clic… (plus-medias.js)
     commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
-    if (s === "body") commun += declNavigation(c);
+    if (s === "body") { commun += declNavigation(c); if (c.prot) out.prot = 1; }
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push(Object.assign({ s, n: F.n }, F.d ? { d: F.d } : {}));
       const fxs = sv ? sv.fxs : "", u = ch ? `url(#${ch.id})` : "";
@@ -1391,7 +1394,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (c.href != null) attr(s, "href", c.href);
     if (c.alt != null) attr(s, "alt", c.alt);
     if (aBulle(c)) attr(s, "title", null); else if (c.bulle != null) attr(s, "title", c.bulle);
-    if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
+    if (c.dl) attr(s, "download", ""); else if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
     if (c.full) attr(s, "data-mep-full", c.full);      // l'image que le site ouvre en grand quand on clique sur celle-ci, et son cadrage (vivant.js)
     if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
     if (c.ote && it.d && it.d.hide && it.m && it.m.hide) attr(s, "data-mep-ote", "1");      // une entrée retirée d'une liste ou d'une galerie du site (listes.js) : la visionneuse la saute (vivant.js)

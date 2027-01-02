@@ -122,6 +122,8 @@ const Medias = (() => {
       hasard: () => petit("Une page du menu, jamais celle où l'on est. Les pages se choisissent au moment où tu règles ce bouton : les ajouter ou les retirer ici.") + T("v", "Les pages", "agenda.html, contact.html"), lien: () => petit("Une bulle dit « Lien copié »."), partage: () => petit("Ouvre le partage du téléphone ou du navigateur ; sans lui, copie l'adresse de la page."), imprime: () => "", plein: () => petit("Un second clic en sort. L'iPhone ne le permet pas."), retour: () => "" }[x.t]();
     return rang("Un clic", `<select data-lk-t="${k}">${ACTES.map(o => `<option value="${o[0]}"${o[0] === x.t ? " selected" : ""}>${o[1]}</option>`).join("")}</select>`) + plus;
   }
+  /* sous une adresse : l'ouvrir ailleurs, ou enregistrer le fichier. ou : « a » (un objet ajouté) ou « c » (un objet du site) ; rien pour un mail, un numéro, une fenêtre… */
+  const onglet = (ou, v, mot) => estLienFen(v) || lisLien(v).t !== "adresse" ? "" : (/^(\.\.\/)?(photos|videos|fichiers)\//.test(v || "") ? coche(ou + ".dl", "Enregistrer le fichier au lieu de l'ouvrir", false, true) : "") + (lire(ou + ".dl") && /\//.test(v || "") && !/^https?:/.test(v) ? "" : coche(ou + ".cible", mot || "Ouvrir dans un nouvel onglet"));
   function branche() {
     panneau.querySelectorAll("[data-enfonce]").forEach(s => { s.onchange = () => { const v = s.value.split(",").map(x => x ? +x : undefined); ecrire("c.cl", undefined); ["dy", "sc", "lum"].forEach((k, i) => { if (v[i] != null) ecrire("c.cl." + k, v[i]); }); fini(); }; });
     const met = (k, x) => { ecrire(k, ecritLien(x) || undefined); rendu(); valide(); };
@@ -151,5 +153,5 @@ const Medias = (() => {
     vdVoir: () => { const e = trouve(sel), v = e && (e.tagName === "VIDEO" ? e : e.querySelector("video")); if (!v) return; if (v.paused) { v.muted = true; const p = v.play(); if (p) p.then(peint, () => dit("Cette vidéo ne se lit pas ici.")); } else { v.pause(); peint(); } },
     icOu: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const e = trouve(s), it = itemDe(s, true), x = it.c.ic; if (!x) return; if (v === "g") delete x.ou; else x.ou = v; const t = e && (e.querySelector("a") || e), fs = t && parseFloat(win.getComputedStyle(t).fontSize); if (v === "seul" && fs > 0) x.px = +fs.toFixed(1); else if (v !== "seul") delete x.px; }); fini(); },
   };
-  return { image, video, symbole, pression, arrivee, lien, branche, bouge, FAITS, lisLien, ecritLien, ACTES };
+  return { image, video, symbole, pression, arrivee, lien, onglet, branche, bouge, FAITS, lisLien, ecritLien, ACTES };
 })();

@@ -155,7 +155,7 @@ def cree_pages(dossier, version, pages=None, coques=True):
         open(chemin, "w", encoding="utf-8").write(depart or (avec if fiche["cree"] == "gabarit" and avec else vide))
         faites.append(f)
     cachees = {c.partition("/")[2] for c in pages if c.startswith(version + "/")
-               and (((pages[c] or {}).get("page") or {}).get("cache") or ((pages[c] or {}).get("page") or {}).get("retiree"))}
+               and (((pages[c] or {}).get("page") or {}).get("cache") or ((pages[c] or {}).get("page") or {}).get("retiree") or ((pages[c] or {}).get("page") or {}).get("renvoi"))}
     plan = os.path.join(dossier, "sitemap.xml")
     if (faites or cachees) and os.path.exists(plan):      # le plan du site : les pages créées y entrent, celles qu'on ne montre pas à Google en sortent
         x = open(plan, encoding="utf-8").read()
@@ -628,7 +628,8 @@ def annexes(dossier, version, pages, r):
                      + "RewriteCond %{REQUEST_FILENAME} !-d\nRewriteCond %{REQUEST_FILENAME}.html -f\nRewriteRule ^(.+?)/?$ $1.html [L]\n</IfModule>\n",
     }
     if r.get("adresse") and not r.get("provisoire") and not s["cache"]:
-        montrees = [f for f in sorted(os.listdir(dossier)) if f.endswith(".html") and f != "404.html" and not ((pages.get(f"{version}/{f}") or {}).get("page") or {}).get("cache")]
+        fiche = lambda f: (pages.get(f"{version}/{f}") or {}).get("page") or {}
+        montrees = [f for f in sorted(os.listdir(dossier)) if f.endswith(".html") and f != "404.html" and not fiche(f).get("cache") and not fiche(f).get("renvoi")]
         adresses = "".join(f"<url><loc>{E(adresse_page(f, r))}</loc></url>" for f in montrees)
         rend["sitemap.xml"] = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n'
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
@@ -766,6 +767,30 @@ def _meta(html, attr, nom, valeur):
 
 _VARS = r"\{(?:--(?:mep|g)-[a-z0-9-]+:[^;{}<>\\]*(?:;|(?=\})))*\}"
 THEME = re.compile(r":root%s(?:@media \(min-width:761px\) and \(max-width:1100px\)\{:root%s\})?(?:@media \(max-width:760px\)\{:root%s\})?" % (_VARS, _VARS, _VARS))      # la seule forme acceptée pour la feuille d'un thème (cssTheme, dans theme.js)
+
+
+def page_propre(html, fiche, la=None):
+    """Ce que la fiche d'une page règle en plus (editeur/plus-page.js) : son titre et sa description dans un partage, sa langue, la couleur de la barre du
+    navigateur, et l'adresse où elle envoie ses visiteurs. Passe après pose_site : la page l'emporte. la : les pages du dossier, pour ne pas envoyer vers une
+    page qui n'y est plus (la page se montre alors). L'éditeur montre les pages dans un cadre : elles n'y envoient nulle part (self===top)."""
+    dit = lambda c, forme: fiche[c] if isinstance(fiche.get(c), str) and re.fullmatch(forme, fiche[c], flags=re.S) else ""
+    titre, desc, langue, teinte, vers = dit("ptitre", r".*\S.*"), dit("pdesc", r".*\S.*"), dit("langue", r"[a-z]{2,3}(-[A-Z]{2})?"), dit("teinte", r"#[0-9a-fA-F]{6}"), dit("renvoi", CIBLE)
+    if titre:
+        html = _meta(html if 'property="og:type"' in html else _meta(html, "property", "og:type", "website"), "property", "og:title", titre)
+    if desc:
+        html = _meta(html, "property", "og:description", desc)
+    if langue:
+        html = re.sub(r'(<html\b[^>]*?\blang=")[^"]*', lambda m: m.group(1) + langue, html, count=1)
+    if teinte:
+        html = _meta(html, "name", "theme-color", teinte)
+    if vers and not vers.startswith("http"):
+        page = vers.split("#")[0]
+        vers = "../" + vers if not page.endswith(".html") else vers if la is None or page in la else ""
+    if vers:
+        ou = json.dumps(vers).replace("<", "\\u003c")
+        html = html.replace("<head>", f'<head><script>if(self===top){{document.documentElement.style.visibility="hidden";setTimeout(function(){{document.documentElement.style.visibility=""}},4000);location.replace({ou})}}</script>'
+                                      f'<noscript><meta http-equiv="refresh" content="0; url={E(vers)}"></noscript>', 1)
+    return html
 
 
 def regle_page(html, fiches):
@@ -1415,14 +1440,15 @@ def pose_passage(html, version, page, pages):
     return html.replace("</head>", f"{tete}<script>{js}MepPassage.site({dit(p)},{dit(S)})</script></head>", 1)
 
 
-def pose(html, version, page, pages=None, commune=""):
-    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
+def pose(html, version, page, pages=None, commune="", la=None):
+    """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site ; la : voir page_propre."""
     pages = charge() if pages is None else pages
     entrees = [p for p in (pages.get(f"{version}/*"), pages.get(f"{version}/{page}")) if p]
     site = reglages_site(pages)["site"]
     mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
     html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
-    html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
+    fiche = (pages.get(f"{version}/{page}") or {}).get("page") or {}
+    html = page_propre(pose_site(regle_page(html, [p.get("page") for p in entrees]), page, fiche, site, commune), {} if page == "404.html" else fiche, la)
     html = pose_passage(html, version, page, pages)
     commun, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}") or {}
     outs = []
@@ -1435,7 +1461,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris", "prot")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1454,6 +1480,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("decors", []).extend(o["decors"])      # les décors qui bougent (editeur/anime-decor.js)
         if o.get("souris"):
             data.setdefault("souris", []).extend(o["souris"])      # ce qui répond à la souris (editeur/anime-souris.js)
+        if o.get("prot"):
+            data["prot"] = 1      # les images ne s'enregistrent plus d'un clic droit (applique.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("quand"):
@@ -1563,11 +1591,11 @@ def pose_dossier(dossier, version, pages=None):
     pages = charge() if pages is None else pages
     accueil = os.path.join(dossier, "index.html")
     commune = _lit(open(accueil, encoding="utf-8").read(), "property", "og:image") if os.path.exists(accueil) else ""
-    for f in os.listdir(dossier):
-        if f.endswith(".html") and not f.startswith("_"):      # les pages de départ de l'éditeur restent telles quelles
-            p = os.path.join(dossier, f)
-            s = open(p, encoding="utf-8").read()
-            open(p, "w", encoding="utf-8").write(pose(s, version, f, pages, commune))
+    la = {f for f in os.listdir(dossier) if f.endswith(".html") and not f.startswith("_")}      # les pages de départ de l'éditeur restent telles quelles
+    for f in la:
+        p = os.path.join(dossier, f)
+        s = open(p, encoding="utf-8").read()
+        open(p, "w", encoding="utf-8").write(pose(s, version, f, pages, commune, la))
 
 
 # Ce que PhotoCraft et FilmCraft ont le droit de charger : leurs propres fichiers, et rien d'autre. Ils vivent à la même

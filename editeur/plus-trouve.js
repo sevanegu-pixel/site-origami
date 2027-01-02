@@ -22,7 +22,7 @@ const Trouve = (() => {
   // D'autres objets que celui qui est choisi : ce qu'ils savent faire en plus. [ce qu'il faut choisir, ses mots]
   const AUTRES = [["une image", /^image$/, "recadrer cadrage legende loupe detourer alternatif description telephone polaroid zoom filtres"], ["une vidéo", /^(video|film)$/, "vitesse son muet boucle lecture extrait debut fin affiche attente ralenti"], ["un texte", /^(texte|lien|bouton|zone|section|page)$/, "police graisse italique interligne casse lettrine colonnes courbe puces retrait souligne lettres ligature"],
     ["un bouton ou un lien", /^(lien|bouton)$/, "clic lien adresse telephoner ecrire copier partager telecharger imprimer onglet"], ["une section", /^section$/, "hauteur separateur monter descendre entete"], ["un formulaire", /^formulaire$/, "champ champs envoi obligatoire reponse"], ["une galerie", /^galerie$/, "vignettes diaporama mosaique"], ["un menu ajouté", /^menu$/, "sous-menu hamburger entrees"], ["une boîte", /^boite$/, "ranger grille empiler"]];
-  const PAGE = "passage transition pages curseur defilement barre ascenseur selection liens entete pied fond menu hamburger";
+  const PAGE = "passage transition pages curseur defilement barre ascenseur selection liens entete pied fond menu hamburger accroche aimant plein ecran diapositives protection copie image clic droit";
 
   const net = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/[^a-z0-9]+/g, " ").trim();
   const sing = m => m.length > 3 ? m.replace(/(s|x)$/, "") : m, commence = (mot, d) => d.length < 2 ? mot === d : mot.startsWith(d) || sing(mot) === sing(d);

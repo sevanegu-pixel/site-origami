@@ -66,6 +66,8 @@ function mepApplique(doc, out, sauf) {
   mepFixes(doc, out.fixes);
   if (typeof MepDecors !== "undefined") MepDecors.pose(doc, out.decors);      // les décors qui bougent (anime-decor.js, présent seulement si la page en a)
   if (typeof MepSouris !== "undefined") MepSouris.pose(doc, out.souris);      // ce qui répond à la souris (anime-souris.js, même chose)
+  if (out.prot && doc.__mepProt === undefined) ["contextmenu", "dragstart"].forEach(function (t) { doc.addEventListener(t, function (e) { if (doc.__mepProt && !doc.documentElement.classList.contains("mep-edit") && e.target.closest && e.target.closest("img,video,picture")) e.preventDefault(); }); });
+  if (out.prot || doc.__mepProt) doc.__mepProt = !!out.prot;      // « Gêner la copie des images » (navigation.js)
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   if (typeof MepVif !== "undefined") MepVif.pose(doc, out.vifs, sauf);      // les textes qui se mettent à jour seuls : l'année, la date, les jours restants
