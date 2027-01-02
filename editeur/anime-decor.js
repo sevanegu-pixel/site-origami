@@ -83,10 +83,11 @@ var MepDecors = (function () {
   var pc = function (v) { return v == null || v === "" ? 1 : v / 100; };
 
   /* ---------- les décors posés dans une page ---------- */
+  var quand = function (d, k, v) { var s = (SCENES[d.t] || {})[k]; return (typeof s === "function" ? s(d) : s) || v; };      // S.nom.t0 (le moment de sa pose), S.nom.du : un nombre, ou ce que rend une fonction de ses réglages
   var FIN = 3.6e6;                     // pixels au plus dans une toile
   function Decor(P, hote, calque, x) {
     var doc = P.doc, win = P.win, toile = calque.firstChild, ctx = toile.getContext("2d"), d = x.d, D = Dessin(d, teintes(calque, d.cs)), f = null, I = { e: hote, m: calque, D: D, vu: false, jusqua: 0, cle: x.cle };
-    var V = d.v == null || d.v === "" ? 1 : d.v / 100, T = x.temps != null ? x.temps : (SCENES[d.t] || {}).t0 || 12 + ((d.g || 1) * 7.3) % 40, avant = 0, image = -1, finesse = 1, lent = 0, dernier = 0, defile = 0, pousse = 0, zoom = 1, moitie = false, paire = false, H = 0, corps = hote === doc.body, fixe = !!d.fixe || corps, suit = false, tic = 0, voile = null;
+    var V = d.v == null || d.v === "" ? 1 : d.v / 100, T = x.temps != null ? x.temps : quand(d, "t0", 12 + ((d.g || 1) * 7.3) % 40), avant = 0, image = -1, finesse = 1, lent = 0, dernier = 0, defile = 0, pousse = 0, zoom = 1, moitie = false, paire = false, H = 0, corps = hote === doc.body, fixe = !!d.fixe || corps, suit = false, tic = 0, voile = null;
     D.x = ctx; D.t0 = T; D.police = win.getComputedStyle(calque).fontFamily || "sans-serif";
     I.temps = function () { return T; };
     /* Tenu à l'écran : la toile ne bouge pas quand l'objet défile, il fait fenêtre sur elle. Dans un objet déplacé, tourné ou filtré, « position:fixed » se compte
@@ -159,7 +160,7 @@ var MepDecors = (function () {
     }
     /* « Quand il bouge » (d.qd) : sous la souris, une fois quand il paraît, chaque fois qu'il paraît, ou à chaque clic ; le reste du temps, il tient la pose (t0). Un dessin qui
        se trace (S.nom.du : sa durée) repart de rien ; les autres vivent, ou jouent les six secondes qui mènent à leur pose. Rend combien il avance (0 à 1), ou -1 : rien à dessiner. */
-    var S0 = SCENES[d.t] || {}, POSE = S0.t0 || 12, DUREE = S0.du || 6, court = false, parti = false, guette = false, dessus = false, elan = 0, clic = 0, essai = 0;
+    var POSE = quand(d, "t0", 12), DUREE = quand(d, "du", 6), court = false, parti = false, guette = false, dessus = false, elan = 0, clic = 0, essai = 0;
     I.repose = function () { if (!d.qd) return; T = D.t = POSE; court = parti = guette = false; elan = 0; };
     I.arrive = function () { if (!/^(une|chaque)$/.test(d.qd || "") || P.calme || P.edition() || parti && d.qd === "une") return; T = D.t = POSE - DUREE; parti = guette = true; court = false; };
     var allure = function (dt) {
@@ -258,8 +259,8 @@ var MepDecors = (function () {
   /* Un décor dans une petite toile (les cases du catalogue) : rend f(t), qui en dessine une image. w, h : la place que le décor croit avoir. */
   function vignette(toile, d, w, h) {
     var D = Dessin(Object.assign({}, d, { sk: 0 }), (d.cs || ["#9781ff"]).map(couleur)), x = toile.getContext("2d"), q = toile.width / w, f;
-    D.x = x; D.t0 = (SCENES[d.t] || {}).t0 || 12; D.police = d.po || "Barlow, sans-serif"; D.w = w; D.h = h; D.H = h; D.hv = h; D.q = q; D.marge = 0; D.dy = 0; f = SCENES[d.t](D);
+    D.x = x; D.t0 = quand(d, "t0", 12); D.police = d.po || "Barlow, sans-serif"; D.w = w; D.h = h; D.H = h; D.hv = h; D.q = q; D.marge = 0; D.dy = 0; f = SCENES[d.t](D);
     return function (t) { D.t = t; D.dt = 0.016; D.coup = Math.floor(t * 7); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, toile.width, toile.height); x.setTransform(q, 0, 0, q, 0, 0); x.lineCap = x.lineJoin = "round"; f(t, 0.016); };
   }
-  return { pose: pose, joue: joue, arrete: arrete, vignette: vignette, scenes: SCENES, outils: { TAU: TAU, borne: borne, mele: mele, doux: doux, hasard: hasard, bruit: bruit, TIRES: TIRES, couleur: couleur } };
+  return { pose: pose, joue: joue, arrete: arrete, vignette: vignette, quand: quand, scenes: SCENES, outils: { TAU: TAU, borne: borne, mele: mele, doux: doux, hasard: hasard, bruit: bruit, TIRES: TIRES, couleur: couleur } };
 })();

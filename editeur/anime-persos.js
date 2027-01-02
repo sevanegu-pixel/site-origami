@@ -27,7 +27,7 @@
     C.rend = function (p, c, o) {      // une pièce pleine ; o.s : plus claire ou plus sombre, o.g : 0, sans le fil de vide autour
       o = o || {}; var e = C.e; x.lineJoin = x.lineCap = "round";
       if (st === "contour" || st === "crayon") {
-        x.strokeStyle = teinte(c); x.lineWidth = e * (st === "crayon" ? 1.5 : 2.2); x.stroke(p); C.gomme(p); if (st === "contour") return;
+        x.strokeStyle = teinte(c === ENCRE ? 0 : c); x.lineWidth = e * (st === "crayon" ? 1.5 : 2.2); x.stroke(p); C.gomme(p); if (st === "contour" || c === ENCRE) return;      // l'encre a la couleur du fond : ici, rien que le tour
         x.save(); x.clip(p); x.strokeStyle = teinte(c); x.globalAlpha *= o.s < 0 ? 1 : 0.8; x.lineWidth = 0.55 * e; x.rotate((typeof c === "number" ? [0.7, -0.5, 1.2, 0.2][c % 4] : 0.4) + D.coup % 3 * 0.02); x.beginPath();
         for (var i = -130, d = o.s < 0 ? 1.5 : 2.2; i < 130; i++) { x.moveTo(-320, i * d + C.J(i + 200)); x.lineTo(320, i * d + C.J(i + 400)); } x.stroke(); x.restore(); return;
       }
@@ -45,7 +45,7 @@
     };
     C.rond = function (X, Y, r, c, o) { return C.ovale(X, Y, r, r, 0, c, o); };
     C.trait = function (P, c, e, o) {  // un trait ; e : son épaisseur (1 : celle du dessin)
-      o = o || {}; var p = C.chemin(P, { o: !o.f, a: o.a, i: o.i }); x.lineJoin = x.lineCap = "round"; x.strokeStyle = teinte(c, o.s); x.lineWidth = (e || 1) * C.e;
+      o = o || {}; var p = C.chemin(P, { o: !o.f, a: o.a, i: o.i }); x.lineJoin = x.lineCap = "round"; x.strokeStyle = teinte(c === ENCRE && (st === "contour" || st === "crayon") ? 0 : c, o.s); x.lineWidth = (e || 1) * C.e;
       if (st === "papier" && !o.p) { var k = C.u * D.q; x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 1.6 * k; x.shadowOffsetY = 1 * k; } x.stroke(p); x.shadowColor = "transparent"; return p;
     };
     C.anneau = function (X, Y, a, b, r, c, e, o, q0, q1) {      // un ovale en trait, ou l'arc de q0 à q1
@@ -286,7 +286,7 @@
 /*[/pe-corde]*/
 
 /*[pe-equilibre corps]*/
-  dessin("pe-equilibre", 138, 132, 13.2, function (D, C) {
+  dessin("pe-equilibre", 138, function (D) { return +D.d.a ? 166 : 132; }, 13.2, function (D, C) {
     var o = +D.d.a || 0, h = o ? 34 : 0, J = [[2.4, { jg: [0.02, 0, 0.1], jd: [-0.02, 0, 0.1], c: 0 }], [2.6, { jg: [1.28, 0, 0.1], jd: [-1.25, 0, 0.1], c: 0.05 }], [2.4, { jg: [1.15, 1.9, 0.1], jd: [-0.85, 0.1, 0.1], c: 0.1 }], [2.4, { jg: [0.35, 1.5, 0.1], jd: [0.25, 1.7, 0.1], c: -0.1 }], [2.6, { jg: [-0.95, 1.2, 0.1], jd: [-0.6, 1.5, 0.1], c: 0.34 }]];
     return function (t) {
       var P = poses(t, J, 0.45), w = bruit(t * 1.1, 2) * 0.12 + 0.02 * sin(t * 7), y = -h - 2, une = o === 2; C.sol(-52, 52); P.r = PI; P.f = 0.3; P.t = w; P.n = -0.3; P.h = [w * -40, y - 58.5];

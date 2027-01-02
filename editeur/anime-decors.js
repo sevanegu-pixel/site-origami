@@ -212,7 +212,7 @@ const MiniDecors = (() => {
     const c = d.createElement("canvas"), q = Math.min(2, w.devicePixelRatio || 1), j = J = { i, c, w, h: 0, a: 0 }; c.width = Math.round(l * q); c.height = Math.round(h * q); c.className = "dec-vif"; c.style.background = r.fond || "#0b0a10";
     j.a = setTimeout(() => {
       let f; try { f = MepDecors.vignette(c, decorNeutre(r.d), LARGE, Math.round(LARGE * h / l)); } catch (e) { console.warn(e); return; }
-      const t0 = w.performance.now(), T = MepDecors.scenes[r.d.t].t0 || 14, va = t => { if (J !== j || !c.isConnected) { if (J === j) J = null; return; } f(T + (t - t0) / 1000 * (plein(r.d.v) ? r.d.v / 100 : 1)); j.h = w.requestAnimationFrame(va); }; f(T); i.appendChild(c); j.h = w.requestAnimationFrame(va);
+      const t0 = w.performance.now(), T = MepDecors.quand(r.d, "t0", 14), va = t => { if (J !== j || !c.isConnected) { if (J === j) J = null; return; } f(T + (t - t0) / 1000 * (plein(r.d.v) ? r.d.v / 100 : 1)); j.h = w.requestAnimationFrame(va); }; f(T); i.appendChild(c); j.h = w.requestAnimationFrame(va);
     }, 130);
   }
   const de = b => { const k = b.dataset.dec || (/^mod:dec-/.test(b.dataset.n || "") ? b.dataset.n.slice(4) : ""), M = MODELES[k]; return M && M.dec ? M.dec : DECORS[k] ? miniDecor({ t: k }) : null; };

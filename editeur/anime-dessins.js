@@ -80,8 +80,9 @@ function poseDessin(d, nom, o) {
   const G = doc.createRange(); let t = r; if (!S.querySelector("img,video,canvas,svg") && S.textContent.trim()) { G.selectNodeContents(S); const q = G.getBoundingClientRect(); if (q.width > 10 && q.width < r.width) t = q; }      // un texte : ce qui est écrit, pas sa boîte
   const g = o.dessous ? { l: t.left - 4, t: t.bottom - Math.min(10, t.height * 0.1), w: t.width + 8, h: Math.max(16, Math.min(44, t.width * 0.08, t.height * 0.5)) } : { l: t.left - o.autour[0], t: t.top - o.autour[1], w: t.width + 2 * o.autour[0], h: t.height + 2 * o.autour[1] };
   const autre = { hide: true }, hote = B => B && B.closest && B.closest("mep-a[data-type=boite]"); if (hote(S)) { sel = selecteur(hote(S)); sels = [sel]; } else if (sectionDe(S)) { sel = selecteur(sectionDe(S)); sels = [sel]; }
-  pose(Math.round(g.w), Math.round(g.h), appareil === "m" ? { gd: autre } : { gm: autre });
-  const e = trouve(sel), b = e && e.getBoundingClientRect(), x = e && geoDe(sel, true), z = zoomSel(sel) || 1; if (!x) return; x.w = Math.round(g.w / z); x.h = Math.round(g.h / z); x.x = Math.round((x.x || 0) + (g.l - b.left) / z + (appareil === "m" ? 0 : 0)); x.y = Math.round((x.y || 0) + (g.t - b.top) / z); rendu(); valide(); peint();
+  const v = valide, p = peint; valide = () => {}; peint = () => {};      // posé, puis mis à sa place : un seul pas
+  try { pose(Math.round(g.w), Math.round(g.h), appareil === "m" ? { gd: autre } : { gm: autre }); } finally { valide = v; peint = p; }
+  const e = trouve(sel), b = e && e.getBoundingClientRect(), x = e && geoDe(sel, true), z = zoomSel(sel) || 1; if (!x) return; x.w = Math.round(g.w / z); x.h = Math.round(g.h / z); x.x = Math.round((x.x || 0) + (g.l - b.left) / z); x.y = Math.round((x.y || 0) + (g.t - b.top) / z); rendu(); valide(); peint();
   dit("Posé " + (o.dessous ? "sous" : "autour de") + " ce qui était choisi. " + (appareil === "m" ? "Sur ordinateur" : "Sur téléphone") + ", il est caché : l'œil, dans les calques, le montre.");
 }
 /* ---------- le catalogue ---------- */

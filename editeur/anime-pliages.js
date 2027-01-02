@@ -59,8 +59,10 @@
     { n: "baleine", P: CARRE, vue: [-14, -14, 1.6], e: [{ l: [66, -54.7, -66, 0], s: 1 }, { l: [-66, 0, 66, 54.7], s: 1 }, { l: [27.3, 66, 27.3, -66], s: 1 }, { l: [-66, 0, 66, 0], s: -1 }, { l: [-55, -17, -28.7, 0], s: 1 }],
       fin: function (C, q, t) { C.rond(15, -12, 2 * q, 3, { g: 0, i: 61 }); C.trait([24, -5.6, 19, -3.8, 13, -4.8], 3, 0.8 * q, { i: 62, p: 1 }); for (var i = -1; i < 2; i += 2) { var h = (11 + 3 * sin(t * 5)) * q; C.trait([8, -33, 8 + i * 1, -33 - h, 8 + i * 6, -36 - h, 8 + i * 10, -33 - h * 0.8], 2, 1.5 * q, { i: 63 + i, p: 1 }); } } },
   ];
-  dessin("pl-pliage", 168, 158, 11.2, function (D, C) {
-    var F = Facettes(C), choix = +D.d.a || 0, L = (choix ? [MODELES[(choix - 1) % MODELES.length]] : [1, 0, 2, 5, 6, 3, 4].map(function (i) { return MODELES[i]; })).map(function (m) { var E = [[{ P: m.P, z: 0, g: "" }]]; m.e.forEach(function (e) { E.push(applique(E[E.length - 1], e)); }); return { m: m, E: E, d: 0.5 + m.e.length * 1.02 + 3 + (m.vole ? 1.5 : 0.3 + m.e.length * 0.34) }; }), total = L.reduce(function (a, b) { return a + b.d; }, 0);
+  var ORDRE = [1, 0, 2, 5, 6, 3, 4], TEMPS = function (m) { return 0.5 + m.e.length * 1.02 + 3 + (m.vole ? 1.5 : 0.3 + m.e.length * 0.34); };      // l'ordre quand il les fait tous, et ce que chacun dure
+  var FINI = function (d) { var a = +d.a || 0, t = 1.9, m = MODELES[a ? (a - 1) % MODELES.length : 3]; if (!a) ORDRE.slice(0, 5).forEach(function (i) { t += TEMPS(MODELES[i]); }); return t + m.e.length * 1.02; };      // sa pose : plié
+  dessin("pl-pliage", 168, 158, FINI, function (D, C) {
+    var F = Facettes(C), choix = +D.d.a || 0, L = (choix ? [MODELES[(choix - 1) % MODELES.length]] : ORDRE.map(function (i) { return MODELES[i]; })).map(function (m) { var E = [[{ P: m.P, z: 0, g: "" }]]; m.e.forEach(function (e) { E.push(applique(E[E.length - 1], e)); }); return { m: m, E: E, d: TEMPS(m) }; }), total = L.reduce(function (a, b) { return a + b.d; }, 0);
     return function (t) {
       var T = tour(t, total), i = 0, e, k, n, q, x = C.x, fin = 0, part = 0; while (T >= L[i].d) T -= L[i++].d; e = L[i]; n = e.m.e.length; T -= 0.5;
       if (T < 0) { k = 0; q = 0; part = e.m.vole || choix && L[0].m.vole ? T / 0.5 : 0; } else if (T < n * 1.02) { k = sol(T / 1.02); q = borne((T / 1.02 - k) / 0.84, 0, 1); } else if (T < n * 1.02 + 3) { k = n; q = 0; fin = doux((T - n * 1.02) / 0.35) * (e.m.vole ? 1 : doux((n * 1.02 + 3 - T) / 0.25)); }
@@ -75,7 +77,7 @@
       z3.forEach(function (f) { F.pose(f[1].map(function (p) { if (vol) p = [p[0], p[1], p[2] + abs(p[0]) * 0.5 * vol]; var r = O.tourne(p, 0.22 * bal + 0.3 * my + 0.75 * vol, vy + 0.18 * bruit(t * 0.6, 8) - 0.35 * mx, 0, 1, 0, 0, 0), h = 1 / (1 - r[2] / 420); return [r[0] * h, r[1] * h, r[2]]; }), 0, 1, { z: f[0] * ordre, j: -0.3 }); }); F.peint();
       if (fin > 0.02 && e.m.fin) e.m.fin(C, fin, t); x.restore();
     };
-  }, 79);
+  }, 79); S["pl-pliage"].du = function (d) { return MODELES[+d.a ? (+d.a - 1) % MODELES.length : 3].e.length * 1.02 + 1.6; };
 /*[/pl-pliage]*/
 
 /*[pl-grue facettes]*/
@@ -127,7 +129,7 @@
 /*[/pl-bateau]*/
 
 /*[pl-papillon facettes]*/
-  dessin("pl-papillon", 150, 142, 13.27, function (D, C) {
+  dessin("pl-papillon", 150, 142, 13.87, function (D, C) {
     var F = Facettes(C);
     return function (t) {              // un papillon plié, qui volette
       var b = t * 6.5, o = 0.35 + 0.75 * (0.5 + 0.5 * sin(b)), X = bruit(t * 0.6, 1) * 30, Y = bruit(t * 0.7, 5) * 24 - 5 * sin(b - 0.6), az = 0.35 + bruit(t * 0.5, 9) * 0.6, T = O.tourne, P = function (a, b, c) { return T([a, b, c], -0.55 + 0.2 * sin(t * 0.8), 0.25 * sin(t * 0.6), az, 46, X, Y, 0); }, s, J = { j: -0.2, f: 0.6 };
@@ -172,7 +174,7 @@
 /*[/pl-fleur]*/
 
 /*[pl-cube facettes]*/
-  dessin("pl-cube", 176, 138, 15.1, function (D, C) {
+  dessin("pl-cube", 176, 138, 16, function (D, C) {
     var F = Facettes(C), c = 21;
     return function (t) {              // six carrés à plat font un cube, qui saute, tourne et se déplie
       var T = 6.4, q = tour(t / T, 1), e = q < 0.22 ? doux((q - 0.04) / 0.18) : q < 0.74 ? 1 : 1 - doux((q - 0.74) / 0.18), f = e * PI / 2, k = cos(f), z = sin(f), K = cos(2 * f), Z = sin(2 * f), d = 2 * c, g = borne((q - 0.24) / 0.48, 0, 1), ay = e * 0.62 + doux(g) * TAU + C.mp * borne(C.mx / 90, -1, 1) * 0.6, ax = mele(-0.2, -0.5, e) - C.mp * borne(C.my / 90, -1, 1) * 0.3, sa = -abs(sin(g * PI * 3)) * 15 * e, r = mele(0.86, 1.5, e);
@@ -194,7 +196,7 @@
 /*[/pl-eventail]*/
 
 /*[pl-guirlande crayon]*/
-  dessin("pl-guirlande", function (D) { return 40 * borne(rond(5 * D.n), 2, 14) + 20; }, 92, 13.9, function (D, C, L) {
+  dessin("pl-guirlande", function (D) { return 40 * borne(rond(5 * D.n), 2, 14) + 20; }, 92, 16, function (D, C, L) {
     var n = borne(rond(5 * D.n), 2, 14);
     return function (t) {              // des bonshommes découpés dans une bande pliée en accordéon
       var q = tour(t / 7, 1), o = 0.12 + 0.88 * (q < 0.25 ? doux(q / 0.25) : q < 0.78 ? 1 : 1 - doux((q - 0.78) / 0.2)), x = C.x, i, l = 40 * o, on = function (X) { return sin(X * 0.03 + t * 2) * 3 * o; }; for (i = 0; i < n; i++) {

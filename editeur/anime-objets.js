@@ -45,7 +45,7 @@
 /*[/ob-chapeau]*/
 
 /*[ob-diable crayon]*/
-  dessin("ob-diable", 120, 178, 13.9, function (D, C) {
+  dessin("ob-diable", 120, 178, function (d) { return /^(survol|clic)$/.test(d.qd || "") ? 13.9 : 16.6; }, function (D, C) {
     return function (t) {              // un diable à ressort
       var x = C.x, q = tour(t / 4.6, 1), s = q < 0.3 ? 0 : q < 0.62 ? rebond((q - 0.3) / 0.32) : q < 0.86 ? 1 : 1 - doux((q - 0.86) / 0.1), tr = q > 0.14 && q < 0.3 ? sin(t * 60) * 1.2 : 0, pe = q > 0.3 ? sin(t * 5.2) * 0.28 * Math.exp(-(q - 0.3) * 5) + 0.06 * sin(t * 2) : 0, H = mele(8, 64, s), i, P = [], c = mele(0.05, -2.2, borne(s * 1.3, 0, 1)); x.save(); x.translate(tr, 0);
       x.save(); x.translate(-24, -44); x.rotate(c); C.forme([-1, -4, 50, -4, 50, 1, -1, 1], 1, { a: 1, i: 1, s: -0.1 }); x.restore();
@@ -162,7 +162,7 @@
 /*[/ob-reveil]*/
 
 /*[ob-porte crayon]*/
-  dessin("ob-porte", 120, 150, 13.4, function (D, C) {
+  dessin("ob-porte", 120, 150, function (d) { return /^(survol|clic)$/.test(d.qd || "") ? 13.4 : 17; }, function (D, C) {
     return function (t) {              // elle s'ouvre sur le noir, où quelqu'un regarde ; la souris l'ouvre aussi
       var x = C.x, q = tour(t / 7, 1), o = max(q < 0.25 ? 0 : q < 0.42 ? doux((q - 0.25) / 0.17) : q < 0.8 ? 1 + 0.05 * sin(t * 2) : 1 - pow((q - 0.8) / 0.08, 2), C.mp * (abs(C.mx) < 50 ? 1 : 0)), i, a, w, dy; o = borne(o, 0, 1.05); C.sol(-58, 58, 1.5); C.forme([-36, -136, 36, -136, 36, 0, -36, 0], 1, { a: 1, i: 1 }); C.forme([-30, -129, 30, -129, 30, 0, -30, 0], 3, { a: 1, i: 2, g: 0 });
       if (o > 0.05) { var cl = tour(t, 2.6) < 0.14 ? 0.1 : 1, vx = C.mp ? borne(C.mx / 20, -2, 2) : 2 * sin(t * 1.1); for (i = -1; i < 2; i += 2) { C.ovale(6 + i * 9, -78 + 2 * sin(t * 1.4), 5.4, 6.6 * cl, 0, 0, { g: 0, i: 3 + i }); C.ovale(6 + i * 9 + vx, -77 + 2 * sin(t * 1.4), 2.2, 2.8 * cl, 0, 3, { g: 0, i: 6 + i }); } C.trait([0, -61 + 2 * sin(t * 1.4), 6, -58 + 2 * sin(t * 1.4), 13, -62 + 2 * sin(t * 1.4)], 0, 1.3, { i: 9, p: 1 }); }

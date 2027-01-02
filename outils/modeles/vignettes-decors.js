@@ -16,7 +16,7 @@ const SORTIE = DOS || path.join(DEPOT, 'editeur/vignettes'), LISTE = path.join(D
   for (const id of ids) {
     const u = await p.evaluate(async ({ id, W, H, Q }) => {
       await document.fonts.load('700 40px Barlow').catch(() => 0);
-      const r = MODELES[id].dec, t = MepDecors.scenes[r.d.t].t0 || 14, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * 2; c.height = H * 2; const f = MepDecors.vignette(c, decorNeutre(r.d), 620, 413); for (let i = 0; i < 30; i++) f(t - 1 + i / 30); f(t);
+      const r = MODELES[id].dec, t = MepDecors.quand(r.d, "t0", 14), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * 2; c.height = H * 2; const f = MepDecors.vignette(c, decorNeutre(r.d), 620, 413); for (let i = 0; i < 30; i++) f(t - 1 + i / 30); f(t);
       const o = document.createElement('canvas'), y = o.getContext('2d'); o.width = W; o.height = H; y.fillStyle = '#0b0a10'; y.fillRect(0, 0, W, H);
       if (r.fond) { const s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px;height:${H}px;background:${r.fond.replace(/"/g, "'")}"></div></foreignObject></svg>`; const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(s); await i.decode(); y.drawImage(i, 0, 0); }
       y.globalAlpha = r.d.op ? r.d.op / 100 : 1; y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, W, H); return o.toDataURL('image/webp', Q);
