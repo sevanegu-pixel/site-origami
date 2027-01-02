@@ -425,12 +425,13 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-tab thead th{font-weight:700;background:var(--mw-tf,transparent);color:var(--mw-tc,inherit)}mep-a .mepw-tab[data-col1] tbody td:first-child{font-weight:700}mep-a .mepw-tab[data-raies] tbody tr:nth-child(even) td{background:var(--mw-rf,#80808026)}`,
 };
 function cssElements(aj) {            // les règles dont ces ajouts ont besoin, chacune une seule fois
-  const vus = {};
+  const vus = {}; let propres = "";    // propres : celles qu'un objet est seul à avoir (un formulaire du créateur, formulaires-allure.js)
   aj.forEach(a => {
     const E = ELEMENTS[a.type];
-    if (E) (typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
+    if (E) (E.cles ? E.cles(a) : typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
+    if (E && E.cssPropre) propres += E.cssPropre(a);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
   const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]);
-  return k.length ? (k.some(x => x !== "vis") ? CSS_ELEMENTS.base : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(x => CSS_ELEMENTS[x]).join("") : "";
+  return k.length ? (k.some(x => x !== "vis") ? CSS_ELEMENTS.base : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(x => CSS_ELEMENTS[x]).join("") + propres : "";
 }
