@@ -217,7 +217,7 @@ function peintPages() {
     <div class="fil">${pol.map((p, i) => `<button data-sans="${i}" title="Retirer cette police du site">${esc(p.n)} ✕</button>`).join("") || `<span class="petit">Aucune police ajoutée pour l'instant.</span>`}</div>
     <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>
     <h4>Tout le site</h4>
-    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button><button data-passages title="Comment une page laisse la place à la suivante quand on clique sur un lien : pour tout le site, et page par page">Passages d'une page à l'autre…</button></div>`;
+    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button><button data-passages title="Comment une page laisse la place à la suivante quand on clique sur un lien : pour tout le site, et page par page">Passages d'une page à l'autre…</button><button data-verifie title="Ce qu'un visiteur trouverait cassé ou gênant : liens perdus, images sans description, textes qui se lisent mal ou dépassent au téléphone">Vérifier le site…</button></div>`;
   if (R.__html === html && R.firstChild) return;      // rien n'a changé : on ne repeint pas (un bouton remplacé entre l'appui et le relâchement de la souris perd son clic)
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
@@ -358,6 +358,7 @@ function branchePages(R) {
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
     else if (b.hasAttribute("data-polices")) fenetrePolices();
     else if (b.hasAttribute("data-site")) fenetreSite();
+    else if (b.hasAttribute("data-verifie")) Verifie.ouvre({ tout: true });
     else if (b.hasAttribute("data-passages")) Passages.fenetre("*");
     else if (b.hasAttribute("data-sans")) policeSite(l => l.splice(+b.dataset.sans, 1));
     else if (a === "erreur") { if (page !== ERREUR) ouvrePage(ERREUR); }

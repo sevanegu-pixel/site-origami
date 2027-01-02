@@ -71,7 +71,8 @@ const Medias = (() => {
         + choix("À la fin", "c.vd.fin", [["", "Elle reste sur sa dernière image"], ["debut", "Elle revient à sa première image"], ["affiche", "L'image d'attente revient"]]))
       + boite("vd-boutons", "Boutons sur la vidéo", (a ? choix("Bouton ▶ au milieu", "c.vd.bj.f", [["", "Aucun"], ["rond", "Rond"], ["contour", "Rond, en contour"], ["carre", "Carré"], ["doux", "Carré, coins doux"], ["nu", "Le triangle seul"]], true)
           + (j.f ? num("Taille", "c.vd.bj.t", { min: 32, max: 220, u: "px", ph: 74 }) + couleur("Couleur", "c.vd.bj.c") + (/^(nu|contour)$/.test(j.f) ? "" : couleur("Fond", "c.vd.bj.cf")) + (j.f === "nu" ? "" : champ("Un mot à côté", "c.vd.bj.tx", "Voir le film")) : "") : "")
-        + choix("Bouton du son", "c.vd.bs.ou", [["", "Aucun"], ["bd", "En bas à droite"], ["bg", "En bas à gauche"], ["hd", "En haut à droite"], ["hg", "En haut à gauche"]], true) + (b.ou ? couleur("Couleur", "c.vd.bs.c") + couleur("Fond", "c.vd.bs.cf") + (a ? "" : petit("Il se voit en mode « Naviguer ».")) : ""));
+        + choix("Bouton du son", "c.vd.bs.ou", [["", "Aucun"], ["bd", "En bas à droite"], ["bg", "En bas à gauche"], ["hd", "En haut à droite"], ["hg", "En haut à gauche"]], true) + (b.ou ? couleur("Couleur", "c.vd.bs.c") + couleur("Fond", "c.vd.bs.cf") + (a ? "" : petit("Il se voit en mode « Naviguer ».")) : ""))
+      + SousTitres.volet(a, c, boite, bouton);
   }
 
   /* ---------- un bouton, un lien ---------- */
@@ -150,6 +151,7 @@ const Medias = (() => {
       }); fini();
     },
     imBouge: () => { bouge(); peint(); },
+    stOuvre: () => SousTitres.ouvre(),
     vdVoir: () => { const e = trouve(sel), v = e && (e.tagName === "VIDEO" ? e : e.querySelector("video")); if (!v) return; if (v.paused) { v.muted = true; const p = v.play(); if (p) p.then(peint, () => dit("Cette vidéo ne se lit pas ici.")); } else { v.pause(); peint(); } },
     icOu: ev => { const v = ev.currentTarget.dataset.v; (sels.length ? sels : [sel]).forEach(s => { const e = trouve(s), it = itemDe(s, true), x = it.c.ic; if (!x) return; if (v === "g") delete x.ou; else x.ou = v; const t = e && (e.querySelector("a") || e), fs = t && parseFloat(win.getComputedStyle(t).fontSize); if (v === "seul" && fs > 0) x.px = +fs.toFixed(1); else if (v !== "seul") delete x.px; }); fini(); },
   };

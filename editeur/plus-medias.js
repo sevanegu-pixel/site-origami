@@ -49,6 +49,7 @@ function htmlMedias(a, it, h) {
     return h.replace(img[0], `<span class="mepp-cadre">${img[0]}${aIm2(c) ? `<img class="mepp-2" src="${esc(c.im2.src)}" alt="" aria-hidden="true">` : ""}${aLegende(a) && (c.lg || {}).ou !== "sous" ? legendeHtml(d) : ""}</span>${aLegende(a) && (c.lg || {}).ou === "sous" ? legendeHtml(d) : ""}`);
   }
   if (a.type === "film" && (d.source || "fichier") === "fichier" && d.src) {
+    const t = SousTitres.donnees(c, d, (((c.vd || {}).bs) || {}).ou); if (t) h = h.replace("<video ", `<video data-mepst="${attrTexte(JSON.stringify(t))}" `);      // plus-soustitres.js
     const v = donneesVideo(c, d); if (!v) return h; const x = c.vd;
     h = h.replace("<video ", `<video data-mepp-v="${attrTexte(JSON.stringify(v))}" `); if (v.q) { h = h.replace(" autoplay muted", d.muet ? " muted" : ""); if (v.q !== "clic" && !/ muted/.test(h)) h = h.replace(" playsinline", " muted playsinline"); }
     const plus = (v.j ? `<button type="button" class="mepp-jouer" data-f="${esc(x.bj.f)}" aria-label="Lire la vidéo">${SVG_JOUER}${x.bj.tx ? `<span>${esc(x.bj.tx)}</span>` : ""}</button>` : "") + (v.s ? `<button type="button" class="mepp-son" data-ou="${esc(v.s)}" aria-label="Mettre ou couper le son">${SVG_SON}</button>` : "");
@@ -177,5 +178,6 @@ function cssMedias(s, type, a, it, c, sur, L) {
 }
 function attrsMedias(s, c, attr) {    // un élément du site : ce que plus-vivant.js doit y lire
   const v = donneesVideo(c, null); if (v) { attr(s, "data-mepp-v", JSON.stringify(v)); if (v.q) { attr(s, "autoplay", null); if (v.q !== "clic") attr(s, "muted", ""); attr(s, "playsinline", ""); } }
+  const t = SousTitres.donnees(c, null, (((c.vd || {}).bs) || {}).ou); if (t) attr(s, "data-mepst", JSON.stringify(t));
   if (aLoupe(c)) attr(s, "data-mepp-loupe", JSON.stringify(c.loupe)); if (aIm2(c)) attr(s, "data-mepp-2", JSON.stringify({ src: c.im2.src, g: /^(droite|gauche|haut|bas)$/.test(c.im2.t) ? 1 : 0, r: c.im2.t === "retourne" ? 1 : 0 }));
 }

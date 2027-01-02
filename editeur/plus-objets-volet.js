@@ -4,7 +4,7 @@
 const aBulle = c => !!(c && c.inf && (String(c.inf.t || "").trim() || c.inf.im)), aSuite = c => !!(c && c.sui && c.sui.on && (+c.lmax > 0 || +c.lmaxt > 0 || +c.lmaxm > 0)), aLargeur = c => !!(c && c.lgr && c.lgr.m);
 const sansVides = o => { const r = {}; Object.keys(o).forEach(k => { if (o[k] != null && o[k] !== "" && o[k] !== false) r[k] = o[k]; }); return r; };
 function plusDe(c) {                  // pour plus-objets.js : ce que cet objet a en plus ; rien : null
-  const r = {}; if (aBulle(c)) r.b = sansVides(c.inf); if (aSuite(c)) { r.su = sansVides(c.sui); delete r.su.on; } if (aLargeur(c)) { r.la = sansVides({ l: c.lgr.m === "l" ? 1 : 0, min: c.lgr.min, max: c.lgr.max }); if (!r.la.l) delete r.la.l; }
+  const r = {}; if (aBulle(c)) r.b = sansVides(c.inf); if (aSuite(c)) { r.su = sansVides(c.sui); delete r.su.on; } if (aLargeur(c)) { r.la = sansVides({ l: c.lgr.m === "l" ? 1 : 0, min: c.lgr.min, max: c.lgr.max }); if (!r.la.l) delete r.la.l; } if (aFormeTexte(c)) r.cf = 1;
   return Object.keys(r).length ? r : null;
 }
 const Objets = (() => {

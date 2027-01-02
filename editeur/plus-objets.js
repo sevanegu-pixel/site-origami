@@ -1,5 +1,5 @@
-/* Origami Atelier : chez le visiteur, trois choses qu'un objet peut avoir en plus. Ce script n'est dans une page que si elle en a (mep.py). doc.__mepPlusO, posé par
-   applique.js, dit qui a quoi : { sélecteur : { b : une bulle, su : « Lire la suite », la : un texte à la largeur de son cadre } } (plus-objets-volet.js).
+/* Origami Atelier : chez le visiteur, quatre choses qu'un objet peut avoir en plus. Ce script n'est dans une page que si elle en a (mep.py). doc.__mepPlusO, posé par
+   applique.js, dit qui a quoi : { sélecteur : { b : une bulle, su : « Lire la suite », la : un texte à la largeur de son cadre, cf : un texte écrit dans une forme } } (plus-objets-volet.js).
      b   { t : le texte, im : une image, hi : sa hauteur, ou : "" dessus, b dessous, g à gauche, d à droite, bg, c, bd : couleurs, fs, l : largeur, r : arrondi, n : sans pointe, dl : délai (ms), cl : au clic }
      su  { t : « Lire la suite », f : « Réduire », u : une seule fois (le bouton s'en va), c : sa couleur, n : sans trait dessous, fd : les dernières lignes s'effacent }
      la  { l : chaque ligne à sa taille, min, max : en pixels } */
@@ -98,5 +98,25 @@ function mepObjets(doc) {
     st.textContent = css; recale();
   }
   largeur();
-  if (!M.taille) { M.taille = 1; var w0 = win.innerWidth, r = 0; win.addEventListener("resize", function () { if (win.innerWidth === w0) return; w0 = win.innerWidth; win.cancelAnimationFrame(r); r = win.requestAnimationFrame(function () { largeur(); (M.suites || []).forEach(function (S) { if (S.la) { bascule(S, true); bascule(S, true); } else suite(S.e, S.o); }); }); }); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { largeur(); (M.suites || []).forEach(function (S) { if (!S.la) suite(S.e, S.o); }); }); }
+
+  /* ----- un texte écrit dans une forme (plus-contour.js) : la forme est juste assez haute pour lui, ou prend la hauteur de son cadre quand elle est réglée plus grande ----- */
+  function formes() {
+    O = doc.__mepPlusO || {}; var L = qui("cf").map(function (x) { return x[0]; }); (M.cf || []).forEach(function (e) { if (L.indexOf(e) < 0) { e.style.removeProperty("--mep-cfh"); delete e.__mepCf; } }); M.cf = L;
+    L.forEach(function (e) {
+      var T = texteDe(e), cs = win.getComputedStyle(T), cb = win.getComputedStyle(e), nu = function (x) { return /^(none|normal)$/.test(win.getComputedStyle(x, "::before").content); }, n = function (c, k) { return parseFloat(c[k]) || 0; };
+      if (T.isContentEditable && T.contains(doc.activeElement)) return; if (nu(T) && nu(e)) { e.style.removeProperty("--mep-cfh"); return; }
+      var m = doc.createElement("mep-p"); m.style.cssText = "display:block!important;height:0!important;margin:0!important;padding:0!important;float:none!important;clear:none!important;position:static!important"; T.appendChild(m);
+      var lh = parseFloat(cs.lineHeight) || n(cs, "fontSize") * 1.3, haut = m.offsetParent === T ? n(cs, "paddingTop") : T.offsetTop + n(cs, "borderTopWidth") + n(cs, "paddingTop"), pose = function (h) { e.style.setProperty("--mep-cfh", h + "px"); }, va = function (h) { pose(h); return m.offsetTop - haut <= h + 1; };
+      pose(0); var b0 = m.offsetTop - haut, H = e.clientHeight - n(cb, "paddingTop") - n(cb, "paddingBottom"), h = e.__mepCf, lo, hi;
+      if (b0 > 0) {
+        if (H > b0 + lh * 0.6 && va(H)) h = H;
+        else if (!(h && va(h) && !va(h - lh * 0.25))) { lo = 0; hi = Math.max(b0, lh); while (!va(hi) && hi < 20000) { lo = hi; hi *= 1.4; } while (hi - lo > Math.max(1, lh * 0.1)) { h = (lo + hi) / 2; if (va(h)) hi = h; else lo = h; } h = Math.ceil(hi); }
+        e.__mepCf = h; pose(h);
+      }
+      m.remove();
+    });
+    if (L.length) recale();
+  }
+  formes(); M.formes = formes;
+  if (!M.taille) { M.taille = 1; var w0 = win.innerWidth, r = 0; win.addEventListener("resize", function () { if (win.innerWidth === w0) return; w0 = win.innerWidth; win.cancelAnimationFrame(r); r = win.requestAnimationFrame(function () { largeur(); formes(); (M.suites || []).forEach(function (S) { if (S.la) { bascule(S, true); bascule(S, true); } else suite(S.e, S.o); }); }); }); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { largeur(); formes(); (M.suites || []).forEach(function (S) { if (!S.la) suite(S.e, S.o); }); }); }
 }

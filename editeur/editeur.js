@@ -154,7 +154,7 @@ function valide() {                   // une modification est finie : on la gard
   const j = JSON.stringify(P);
   if (j === dernier) return;
   oublieOrigines();                   // les valeurs de départ se relisent : un réglage posé sur une zone change ce que reçoivent ses textes (origine.js)
-  const pas = Fil.pas(dernier, j); dernier = j; range(pas); Fil.pose(pas); porteeAJour();      // une étape de plus dans le fil des actions, avec ce qu'elle change dans le fichier (fil.js)
+  const pas = Fil.pas(dernier, j); dernier = j; range(pas); Fil.pose(pas); porteeAJour(); Verifie.suit();      // une étape de plus dans le fil des actions, avec ce qu'elle change dans le fichier (fil.js)
 }
 function recule(de) { Fil.recule(de === pile); }      // le dernier geste se défait (de : pile) ou se refait (de : avenir), sans changer de page ; ⌘Z y va d'abord, s'il le faut (Fil.annule)
 
@@ -311,7 +311,7 @@ function nomDe(el) {
   return n;
 }
 function etiquette(el) {              // un nom lisible, gardé avec les réglages (pour les retrouver si la page change)
-  const im = el.tagName === "IMG" ? el : estPhoto(el) ? el.querySelector("img") : null, t = (im ? im.getAttribute("alt") || "" : estFeuille(el) && el.getAttribute("data-type") !== "boite" ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
+  const im = el.tagName === "IMG" ? el : estPhoto(el) ? el.querySelector("img") : null, t = (im ? im.getAttribute("alt") || "" : estFeuille(el) && !/^(boite|film)$/.test(el.getAttribute("data-type")) ? el.textContent || "" : "").replace(/\s+/g, " ").trim();
   return nomDe(el) + (t ? " · " + (t.length > 36 ? t.slice(0, 36) + "…" : t) : "");
 }
 function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pour que les réglages prennent
@@ -1062,7 +1062,7 @@ function brancheCadre() {
   if (coquePage(page)) doc.querySelectorAll('nav [aria-current="page"]').forEach(a => { if (!a.closest("mep-a")) a.removeAttribute("aria-current"); });      // la page de départ d'une copie est la page copiée : son menu ne dit pas « vous êtes ici »
   nommeDates(doc); doc.__mepPose = l => poseCopies(d, l);      // les copies d'éléments du site (copies.js)
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
-  rendu();
+  rendu(); Verifie.suit();
   setTimeout(PagesModeles.arrive, 0);          // une page neuve faite d'après une page entière (modeles-pages.js)
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   ResaSite.suitLiens(d);              // et ce qui se réserve ouvre la fenêtre des visiteurs (resa-site.js)
@@ -1789,8 +1789,8 @@ const avecAlt = (o, m) => m && m.f.alt ? Object.assign(o, { alt: m.f.alt }) : o;
 const LIGNE = [[0, 55], [22, 20], [48, 78], [74, 30], [100, 60]];
 const NOUVEAUX = {
   section: () => ajouteSection(),
-  titre: () => ajoute("texte", { html: "Nouveau titre" }, 520, 80, { nom: "Titre ajouté", g: { fs: 56, lh: 1.1 }, c: { color: "#ffffff", font: policeDe("h1,h2"), gras: "700" } }),
-  soustitre: () => ajoute("texte", { html: "Nouveau sous-titre" }, 420, 50, { nom: "Sous-titre ajouté", g: { fs: 30, lh: 1.2 }, c: { color: "#ffffff", font: policeDe("h2,h3,h1") } }),
+  titre: () => ajoute("texte", { html: "Nouveau titre", niv: "2" }, 520, 80, { nom: "Titre ajouté", g: { fs: 56, lh: 1.1 }, c: { color: "#ffffff", font: policeDe("h1,h2"), gras: "700" } }),
+  soustitre: () => ajoute("texte", { html: "Nouveau sous-titre", niv: "3" }, 420, 50, { nom: "Sous-titre ajouté", g: { fs: 30, lh: 1.2 }, c: { color: "#ffffff", font: policeDe("h2,h3,h1") } }),
   texte: () => ajoute("texte", { html: "Nouveau texte. Double-clic pour l'écrire." }, 360, 60, { g: { fs: 18, lh: 1.5 }, c: { color: "#ffffff", font: policeDe("main p,p") } }),
   bouton: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { g: { rot: -2 }, c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } }),
   boutonContour: () => ajoute("bouton", { html: "Nouveau bouton", href: "#" }, 220, 54, { nom: "Bouton en contour", c: { color: "#ffffff", gras: "600", bd: { e: 2, c: "#ffffff" } } }),

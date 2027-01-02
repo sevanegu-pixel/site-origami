@@ -66,6 +66,7 @@ function ecrire(chemin, v) {          // les réglages de place et d'allure vale
     if (/^g\.r3/.test(chemin)) Espace.suit(s, k, v, avant);      // en volume : tablette et téléphone suivent, tant qu'ils disent pareil
     if (/^g\.cn\./.test(chemin)) Bords.suit(s, chemin, v, avant);      // des coins travaillés : de même (plus-bords-volet.js)
     if (/^c\.(inf|sui|lgr)\./.test(chemin)) Objets.suit(s, chemin, v);      // une bulle, « Lire la suite »… (plus-objets-volet.js)
+    if (/^c\.(tf|imt)\./.test(chemin)) Contour.suit(s, chemin, v);      // une image dans le texte, un texte dans une forme (plus-contour-volet.js)
     if (/^c\.cb\./.test(chemin)) Courbe.suit(s, chemin, v);      // les lettres posées une à une (plus-courbe-volet.js)
     if (p[0] === "c") Ecriture.ecrit(s, chemin, o, v, avant);      // un autre effet de lettres, un texte qui passe de côté (plus-texte.js)
     if (chemin === "c.align") { const e = trouve(s), b = e && win.getComputedStyle(e); if (v !== undefined && e && texteEnBoite(b, e)) o.alignf = o.alignf || (parseFloat(b.paddingLeft) < 6 ? 2 : 1); else delete o.alignf; }      // un bouton du site : c'est sa boîte qui place le texte ; 2 : il n'a pas de marge à lui
@@ -293,7 +294,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); FormStudio.suit(); Diapo.montre(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
+  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); FormStudio.suit(); Diapo.montre(); SousTitres.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus(); datesMontrees(); VoletVu.suit();
   if (!doc) { panneau.innerHTML = ""; return; }
@@ -357,7 +358,8 @@ function peint() {
     ${Espace.enVolume(g, c)}${un ? Espace.taille(e, a, g, G) : ""}
     ${!un ? "" : actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])}
     ${num("Niveau", "g.z", { ph: cs.zIndex === "auto" ? "auto" : cs.zIndex, aide: "Plus le nombre est grand, plus l'objet passe devant" })}
-    ${!a && un ? actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant son voisin du dessus"], ["1", "▼ Descendre", "Passer après son voisin du dessous"]]) : ""}`, true);
+    ${!a && un ? actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant son voisin du dessus"], ["1", "▼ Descendre", "Passer après son voisin du dessous"]]) : ""}
+    ${un ? Ranger.volet() : ""}`, true);
   if (un) h += Marges.section(e, G, it.c || {});      // une section « pleine largeur, avec marge » (plus-marges.js)
   if (un && a && a.type === "boite") h += groupeBoite(a);      // une boîte conteneur : ce qu'elle contient, ce qui en dépasse, son lien (boites.js)
   if (a && a.type === "ligne") h += groupeLigne(a);      // les lignes : voir lignes.js
@@ -376,7 +378,7 @@ function peint() {
     ${!a && mediaDeFond(e) ? reglagesFond(e) : ""}
     ${a ? choix("Au clic", "a.clic", [["", "Suivre le lien, s'il y en a un"], ["agrandir", "Agrandir l'image en plein écran"]], true)
       + (a.data.clic === "agrandir" ? champ("Légende en plein écran", "a.legende", "facultative") : Medias.lien("a.href", a.data.href, champ("Lien au clic", "a.href", "contact.html ou https://…", "mep-pages")) + choixLienFen("a.href") + Medias.onglet("a", a.data.href, "Ouvrir le lien dans un nouvel onglet")) : ""}${recadreGrand(e)}
-    ${Medias.image(e, a, c)}${a && a.data.href ? Medias.pression(c) : ""}
+    ${Medias.image(e, a, c)}${a ? Gestes.volet(e, a, c, true) : ""}${a && a.data.href ? Medias.pression(c) : ""}
     <p class="petit">Couleurs, flou, noir et blanc : rubrique « Effets ». Bords tordus : rubrique « Découpe ».</p>`, true);
   if (G === "video") h += groupe("video", "Vidéo", `<div class="outils">${bouton("video", "Changer la vidéo…")}${recadrable(sel) ? bouton("recadre", "⌗ Recadrer…", ' title="Glisser la vidéo dans son cadre, la zoomer, la rogner (ou double-clic dessus)"') : ""}${atelierBoutons()}</div>
     ${!a && mediaDeFond(e) ? "" : reglagesForme(e, c, g)}
@@ -390,7 +392,7 @@ function peint() {
       + `<div class="outils">${bouton("lienFichierHref", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>`)}
     ${choixLienFen(a ? "a.href" : "c.href")}
     ${Medias.onglet(a ? "a" : "c", a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href)}${a ? "" : aBulle(c) ? "" : champ("Étiquette du navigateur", "c.bulle", e.getAttribute("title") || "")}
-    ${Medias.lisLien(a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href).t === "adresse" ? `<p class="petit">Une page du site (contact.html), une adresse complète, ou un fichier du site.</p>` : ""}`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
+    ${Medias.lisLien(a ? a.data.href : c.href == null ? e.getAttribute("href") : c.href).t === "adresse" ? `<p class="petit">Une page du site (contact.html), une adresse complète, ou un fichier du site.</p>` : ""}`, true) + groupe("bouton", "Le bouton", Medias.symbole(e, a, c) + Gestes.volet(e, a, c) + Medias.arrivee(c) + Medias.pression(c));
   if (un && !a) h += groupeLienClic(e, G) + groupeCaches();      // un objet du site rendu cliquable (elements-site.js) ; ce qu'il ouvre ou ce qui le cache, et ses états (etats.js)
   if (lettres || contient) h += groupe("texte", contient ? (a ? "Texte (tout l'objet)" : "Texte (tout ce que contient la zone)") : "Texte", (corps ? porteeRang("body", "texte") : "") + (enTexte ? `<div class="riche">
       <button data-riche="bold" title="Gras"><b>G</b></button><button data-riche="italic" title="Italique"><i>I</i></button><button data-riche="underline" title="Souligné"><u>S</u></button><button data-riche="strikeThrough" title="Barré"><s>B</s></button>
@@ -399,6 +401,7 @@ function peint() {
       <div class="riche-lien" hidden><input type="text" placeholder="Adresse du lien (vide : retirer le lien)" list="mep-pages"><button>OK</button></div>
       <p class="petit">Choisir un passage dans le texte, puis un bouton. Échap ou un clic ailleurs termine.</p>` : lettres && !Pareils.la() ? `<p class="petit">Double-clic sur le texte pour l'écrire ; la mise en forme d'un passage (gras, couleur, lien, liste) paraît alors ici, avec de quoi insérer l'année ou la date du jour.</p>${Vif.note(e)}` : "")
     + `${rang("Style du site", `<select data-style-site title="Un style de texte du thème du site (bouton « Thème… ») : le changer là-bas change tous les textes qui le portent">${[["", "Aucun"]].concat(stylesTheme().map(x => [x.id, x.nom || x.id]), styleDe(sel) && !stylesTheme().some(x => x.id === styleDe(sel)) ? [[styleDe(sel), "(style retiré du thème)"]] : []).map(o => `<option value="${esc(o[0])}"${o[0] === styleDe(sel) ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`)}
+    ${un && a && a.type === "texte" ? choix("Son rôle", "a.niv", [["", "Un texte"], ["1", "Le titre de la page"], ["2", "Un titre"], ["3", "Un sous-titre"]]).replace("<select", `<select title="Ce que Google et les lecteurs d'écran en comprennent : son allure ne change pas"`) : ""}
     ${choix("Police", "c.font", [["", "D'origine"]].concat(polices.map(p => [`"${p}"`, p]), [["Georgia,serif", "Georgia"], ["'Times New Roman',serif", "Times"], ["'Helvetica Neue',Arial,sans-serif", "Helvetica"], ["'Courier New',monospace", "Courier"], ["Impact,sans-serif", "Impact"]]))}<div class="outils">${bouton("polices", "Toutes les polices…", ' title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres"')}</div>
     ${num("Taille", "g.fs", { min: 6, max: 220, u: "px", ph: Math.round(parseFloat(cs.fontSize)) })}
     ${choix("Graisse", "c.gras", [["", "D'origine"], ["100", "Ultra-fin"], ["200", "Très fin"], ["300", "Fin"], ["400", "Normal"], ["500", "Moyen"], ["600", "Demi-gras"], ["700", "Gras"], ["800", "Très gras"], ["900", "Noir"]])}
@@ -629,7 +632,7 @@ function branchePanneau() {
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_DECORS, FAITS_SOURIS, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
-  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS, Medias.FAITS, Espace.FAITS, Courbe.FAITS, Bords.FAITS, Clics.FAITS, Objets.FAITS, Diapo.FAITS);
+  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS, Medias.FAITS, Espace.FAITS, Courbe.FAITS, Bords.FAITS, Clics.FAITS, Objets.FAITS, Diapo.FAITS, Contour.FAITS, Gestes.FAITS, Ranger.FAITS);
   brancheReplis(); Fonds.branche(); Filtres.branche(); Medias.branche(); Espace.branche(); Courbe.branche(); Bords.branche(); Objets.branche(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

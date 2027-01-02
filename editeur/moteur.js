@@ -1080,7 +1080,7 @@ const aFichier = u => /^(\.\.\/)?(photos|videos|fichiers)\//.test(u || "");     
 function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (certains éléments s'en servent pour choisir la bonne taille de photo)
   const d = a.data || {}, lien = d.dl && aFichier(d.href) ? " download" : d.cible ? ' target="_blank" rel="noopener"' : "";
   if (ELEMENTS[a.type]) return ELEMENTS[a.type].html(d, a, it || {});      // les éléments tout faits : voir elements.js
-  if (a.type === "texte") return `<div>${d.html || ""}</div>`;
+  if (a.type === "texte") return `<div${/^[1-3]$/.test(d.niv || "") ? ` role="heading" aria-level="${d.niv}"` : ""}>${d.html || ""}</div>`;      // son rôle : mep.py en fait une vraie balise de titre
   if (a.type === "bouton") return `<a href="${esc(d.href || "#")}"${lien}>${d.html || ""}</a>`;
   if (a.type === "image") {
     if (d.clic === "agrandir") { const s = tailles(d.src); return `<img class="mepw-zoom" src="${esc(d.src || "")}" alt="${esc(d.alt || "")}"${s ? ` data-grand="${esc(d.full || `${s.base}-${s.t[s.t.length - 1]}${s.ext}`)}"` : attr("data-grand", d.full)}${d.legende ? ` data-leg="${esc(d.legende)}"` : ""}${attr("data-cag", texteCag(d.cag))}>`; }
@@ -1292,12 +1292,13 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
       if ((zone && !zoomImage(c)) || deborde) commun += `${s}>*{border-radius:${deborde ? coinsContenu(c) : "inherit"}!important;overflow:hidden!important;isolation:isolate!important}` + (zoomImage(c) ? `${s}>img{${cadreZoom({ c: Object.assign({}, c, { rayon: null, rayons: c.rond || !coinsDe(c) ? null : coinsContenu(c).split(" ").map(parseFloat) }) })}}` : "");      // ses coins se donnent à son contenu : rogné, lui-même, il rognerait aussi la zone ou le tour
       else a += "overflow:hidden!important;isolation:isolate" + I;      // une image ronde : c'est l'image qui est ronde, pas seulement le cadre autour d'elle (« isolate » : Safari découpe alors aussi une vidéo)
     }
-    let faitTour = "";
+    let faitTour = ""; const prisFond = c.fxo === "fond" && filtreChaine(c) ? (c.fxq === "a" ? 1 : 2) : 0, pris0 = prisFond | (TD ? TD.pris : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0) | (aContourImage(c) || aFormeTexte(c) ? 2 : 0);
+    const GS = cs || fens[s] ? null : calqueGeste(s, c, it, pris0); if (GS) commun += cssGeste(s, c, it, GS, sortes[s]);      // un reflet, un contour qui se dessine, un autre texte… (plus-gestes.js)
     L.forEach(x => {
       x.r = joinsFondu(x.r, c);
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
-        const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (TD ? TD.pris : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
+        const pris = pris0 | (GS ? GS.bit : 0);
         const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && aBordure(c.bd)), { loupe, sv, filtres }); sur[x.ou] += suit;
         if (tour) {
           const boite = sortes[s] === "boite", A = allureCalques(s, x, it, c, (estAjout(s) || estSection(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!suit, { ajout: estAjout(s), sv, z: estAjout(s) ? 2147482990 : estSection(s) ? 4 : 1,
@@ -1345,7 +1346,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (a) commun += `${s}{${a}}`;
     commun += cssEspace(s, it, c, L, sur); if (aMoment(c)) quands[s] = c.qd; { const o = plusDe(c); if (o) plusO[s] = o; } if (tourneAuSurvol(c)) tenus.push(s); if (aCourbe(c)) { courbes[s] = c.cb; if (c.cb.u) commun += `${s}{white-space:nowrap${I}}`; }      // en volume au survol, le curseur, quand il se montre (plus-espace.js)
     commun += cssMedias(s, sortes[s], ajouts[s], it, c, sur, L);      // un symbole, une légende, une seconde image, l'enfoncement au clic… (plus-medias.js)
-    commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
+    commun += reglesTexte(s, sortes[s], donnees[s], c, sur) + cssContour(s, sortes[s] === "texte" ? `${s}>div` : s, c, sur, L, it);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (s === "body") { commun += declNavigation(c); if (c.prot) out.prot = 1; }
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
@@ -1412,6 +1413,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
   out.css = (out.fixes ? CSS_FIXE : "") + (out.decors ? CSS_DECOR : "") + (out.souris ? CSS_SOURIS : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
+  if (out.css.includes("--mep-gs") || out.css.includes("mep-gs-")) out.css += CSS_GESTES;
   if (out.css.includes("--mep-bt)")) out.css += CSS_TOUR;
   if (out.css.includes("--mep-fdr:")) out.css += CSS_FONDU;
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)

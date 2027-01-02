@@ -73,7 +73,7 @@ const REGLAGES = {
         ${ext ? (d.auto ? "" : coche("a.auclic", `Ne charger la vidéo qu'au clic (rien ne part chez ${qui} avant)`, false, true))
             + (d.auclic && !d.auto ? sous("Bouton de lecture") + num("Taille", "a.pt", { min: 30, max: 160, u: "px" }) + couleur("Couleur", "a.pc") + couleur("Fond", "a.pf") : "")
           : choix("Remplissage", "a.fit", [["contain", "Vidéo entière"], ["cover", "Remplir le cadre (rogne)"]]) + (d.src ? num("Cadrage ↔", "c.posx", { min: 0, max: 100, u: "%", ph: 50 }) + num("Cadrage ↕", "c.posy", { min: 0, max: 100, u: "%", ph: 50 }) + zoomFond() : "")}
-        ${ext ? "" : Medias.video(trouve(sel), ajout(), (P.el[sel] || {}).c || {})}
+        ${ext ? coche("a.cc", `Montrer ses sous-titres, si elle en a sur ${qui}`, false, true) + (d.cc ? champ("Leur langue", "a.ccl", "fr", null, true) : "") : Medias.video(trouve(sel), ajout(), (P.el[sel] || {}).c || {})}
         <p class="petit">La vidéo se regarde en mode « Naviguer ».</p>`, true);
     },
   },

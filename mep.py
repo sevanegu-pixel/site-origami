@@ -1440,6 +1440,7 @@ def ecrit_sections(html, data):
         h = a.get("html", "")
         if f'mep-a[data-id="{a["id"]}"]' in vifs:
             h = vivants(h, fr)
+        h = re.sub(r'^<div role="heading" aria-level="([1-3])">(.*)</div>$', r'<div><h\1 style="all:unset;display:contents">\2</h\1></div>', h, flags=re.S)      # le rôle d'un texte ajouté : une vraie balise de titre, sans rien de son allure d'origine
         return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{h}{dedans}</mep-a>'
 
     corps = ""
@@ -1653,6 +1654,8 @@ def pose(html, version, page, pages=None, commune="", la=None):
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+    if "data-mepst" in json.dumps([data["ajouts"], data["attrs"]]):
+        js = open(os.path.join(HERE, "editeur", "plus-soustitres.js"), encoding="utf-8").read() + js      # les sous-titres d'une vidéo ; applique.js l'appelle
     if data.get("plus"):
         js = open(os.path.join(HERE, "editeur", "plus-objets.js"), encoding="utf-8").read() + js      # applique.js l'appelle
     if any(x.get("d") for x in data.get("fixes") or []):

@@ -379,9 +379,10 @@ const Groupes = (() => {
     const o = sol(G.l[0].e), c = o.de(...versPage(G.p.cx, G.p.cy)), w = G.p.w / o.k, h = G.p.h / o.k;
     return { G, o, x: c[0] - w / 2, y: c[1] - h / 2, w, h, rot: norme(o.sens * (G.p.ang - o.a) * DEG) };
   }
-  function lis(k) { if (k === "nom") { const id = exact(); return id ? nomDonne(id) : ""; } const q = ens(); return !q ? undefined : k === "rot" ? dixieme(q.rot) || undefined : Math.round(q[k]); }
+  function lis(k) { if (/^rg\./.test(k)) return Ranger.lis(k.slice(3)); if (k === "nom") { const id = exact(); return id ? nomDonne(id) : ""; } const q = ens(); return !q ? undefined : k === "rot" ? dixieme(q.rot) || undefined : Math.round(q[k]); }
   let socle = null;                   // d'où part la valeur qu'on change : pendant qu'on balaie une case, tout se recompte depuis là
   function ecris(k, v) {
+    if (/^rg\./.test(k)) { Ranger.ecris(k.slice(3), v); return; }      // la figure où ils sont rangés (plus-ranger-volet.js)
     if (k === "nom") { const id = exact(); if (id) renomme(id, String(v || "").trim()); return; }
     if (v === undefined) { if (k !== "rot") return; v = 0; }
     const cle = [k, appareil, sels.join("\n")].join("|");
@@ -397,7 +398,7 @@ const Groupes = (() => {
     const f = Math.max(8, v) / (q[k] || 1), tout = OPT.propEns !== 0; applique(T, tout || k === "w" ? f : 1, tout || k === "h" ? f : 1, tout && OPT.txt !== "non");
   }
   const motPlace = () => { const q = ens(); return q ? `${Math.round(q.x)} ; ${Math.round(q.y)}` : ""; };      // la place de l'ensemble, sous la souris
-  function pose() { const T = socle && socle.T; socle = null; if (T) finGeste(T); }      // la valeur est choisie
+  function pose() { Ranger.pose(); const T = socle && socle.T; socle = null; if (T) finGeste(T); }      // la valeur est choisie
   function retourne(axe) {            // l'ensemble en miroir : x, de gauche à droite ; y, de haut en bas. Les écritures changent de place, pas de sens
     const q = ens(), ss = q ? prises(q.G.l) : []; if (!ss.length) return;
     const A = q.G.p.ang, T = prise(ss, versPage(q.G.p.cx, q.G.p.cy), A), c = Math.cos(A), n = Math.sin(A), m = axe === "x" ? "mh" : "mv";
@@ -422,7 +423,7 @@ const Groupes = (() => {
         + (sels.every(s => zoneAccroche(s)) ? reglagesAccroche() : "")
         + num("Rotation", "ens.rot", { min: -180, max: 180, pas: 0.5, u: "°" }) + actes("Retourner", "retourne", [["x", "↔", "En miroir, de gauche à droite. Les écritures changent de place, pas de sens"], ["y", "↕", "En miroir, de haut en bas. Les écritures changent de place, pas de sens"]]) : "")
       + actes("Plan", "plan", [["avant", "⤒", "Premier plan (⇧⌘↑)"], ["devant", "↑", "Avancer d'un cran (⌘↑)"], ["derriere", "↓", "Reculer d'un cran (⌘↓)"], ["arriere", "⤓", "Arrière-plan (⇧⌘↓)"]])
-      + (us > 1 ? actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]]) + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) : "")
+      + (us > 1 ? actes("Répartir", "repartit", [["x", "↔ en largeur", "Écarts égaux de gauche à droite"], ["y", "↕ en hauteur", "Écarts égaux de haut en bas"]]) + actes("Même taille", "meme", [["w", "Largeur"], ["h", "Hauteur"], ["wh", "Les deux"]]) : "") + Ranger.volet()
       + `<div class="outils">${id ? "" : bouton("grouper", "Grouper (⌘G)")}${dansSels().length ? bouton("degrouper", "Dégrouper") : dessus() ? bouton("degrouper", "Sortir du groupe") : ""}</div>`
       + `<p class="petit">${id ? "Un second clic sur un objet du groupe entre dedans et le choisit seul ; Échap revient au groupe." : "Groupés, ils se choisissent d'un clic et tiennent en un seul calque."}</p>`, true);
   }
@@ -541,6 +542,20 @@ const Groupes = (() => {
     const autres = ids.length ? membres(ids[ids.length - 1]).filter(s => !ss.includes(s)) : [], l = new Set(ss.concat(...ids.concat(sorties).map(membres))); ss.forEach(s => { itemDe(s, true); sorties.forEach(id => ote(s, id)); if (autres.length) transmet(P.el[autres[0]], s, ids); });
     menage(sorties); raccroche([...l]);
   }
+  /* ---------- pour ranger en figure, et répéter (plus-ranger-volet.js) ---------- */
+  function unites() {                 // ce qui se range : les paquets choisis ; un groupe choisi en entier : ce qu'il contient, d'un cran
+    const id = exact(), l = cibles().filter(s => { const e = trouve(s); return e && !verrou(s) && prenable(s, e); }); if (!id) return paquets(l).map(u => u.ss);
+    const p = index().ch.get(l[0]) || []; return paquets(l, p.slice(0, p.indexOf(id) + 1)).map(u => u.ss);
+  }
+  function rejoint(modele, us) {      // des copies entrent dans les groupes où est leur modèle (ceux qui ne sont pas à lui seul)
+    const ids = notes(modele[0]).filter(i => !entier(i, modele)); us.forEach(u => u.forEach(s => { const it = P.el[s], siens = notes(s).filter(i => !ids.includes(i)); it.grp = ids.concat(siens).join("/"); ids.forEach(i => { const n = nomDonne(i); if (n) it.grn = Object.assign({}, it.grn, { [i]: n }); }); }));
+  }
+  function reunit(us, nom) {          // ces paquets ne font plus qu'un groupe ; le premier garde sa place dans ceux où il était. Rend ses objets
+    const id = "g" + nouvelId(), autour = notes(us[0][0]).filter(i => !entier(i, us[0]));
+    us.forEach((u, k) => u.forEach(s => { const it = itemDe(s, true), siens = notes(s).filter(i => !autour.includes(i)); it.grp = autour.concat(id, siens).join("/"); it.grn = Object.assign({}, it.grn, { [id]: nom }); if (k) autour.forEach(i => { const n = nomDonne(i); if (n) it.grn[i] = n; }); })); return us.flat();
+  }
+  const outil_ = { prise, remise, place, rattrape: rattrapeTout, fin: T => finGeste(T), versPage };
+
   const herite = (ss, it) => ss.forEach(s => transmet(it, s, enListe(it.grp)));      // une boîte défaite : ce qu'elle contenait prend sa place dans ses groupes
 
   /* ---------- copier ---------- */
@@ -557,5 +572,5 @@ const Groupes = (() => {
   }
 
   return { index, membres, entier, de, contexte, unite, bloc, complete, principal, exact, paquets, dansSels, prends, descend, dessus, remonte, vise, viseGroupe, choisitGroupe, entre, nom, nomDonne, renomme, ote, menage, grouper, degrouper, sortDuGroupe, cadreDe, vue, signe, peintCadre, prise, applique, pivote, finGeste, prises, anglesDe, notes, norme,
-    ens, motPlace, lis, ecris, pose, retourne, titre, volet, aligne: aligne_, repartit: repartit_, memeTaille: memeTaille_, piles, cranDe, avecLesSiens, cadreCommun, empile, quitte, emboite, herite, copies, ensemble, suis, note };
+    ens, motPlace, lis, ecris, pose, retourne, titre, volet, aligne: aligne_, repartit: repartit_, memeTaille: memeTaille_, piles, cranDe, avecLesSiens, cadreCommun, empile, quitte, emboite, herite, copies, ensemble, suis, note, unites, rejoint, reunit, outil: outil_ };
 })();

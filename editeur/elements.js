@@ -56,6 +56,7 @@ function filmAdresse(d, lance) {      // l'adresse du lecteur de YouTube ou de V
     if (d.boucle) q.push("loop=1", "playlist=" + m[1]);
     if (d.commandes === false) q.push("controls=0");
     if (d.debut) q.push("start=" + Math.round(d.debut));
+    if (d.cc) q.push("cc_load_policy=1", "cc_lang_pref=" + (/^[a-z]{2}$/.test(d.ccl || "") ? d.ccl : "fr"));
     q.push("rel=0", "playsinline=1", "hl=fr");
     return `https://www.youtube-nocookie.com/embed/${m[1]}?${q.join("&")}`;
   }

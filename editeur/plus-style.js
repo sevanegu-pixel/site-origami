@@ -7,17 +7,17 @@ const Styles = (() => {
   /* nom, les réglages d'allure, ceux de géométrie, et ce que le gabarit dessine quand rien n'est réglé (o : litOrigine) */
   const PARTS = {
     couleurs: ["Couleurs", /^(color|bg|deg|des)$/, null, o => ({ c: choisi(o, ["color", "bg"]) })],
-    texte: ["Écriture", /^(st|font|gras|ital|deco|dt|maj|alignf?|ls|ws|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|cb|sensx|bgtexte)$/, /^(fs|lh|al)$/, o => ({ c: Object.assign(choisi(o, ["gras", "ital", "deco", "maj", "align", "ls", "ombt", "contour"]), o.font ? { font: `"${o.font}"` } : {}), g: choisi(o, ["fs", "lh"]) })],
+    texte: ["Écriture", /^(st|font|gras|ital|deco|dt|maj|alignf?|ls|ws|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|cb|sensx|bgtexte|tf)$/, /^(fs|lh|al)$/, o => ({ c: Object.assign(choisi(o, ["gras", "ital", "deco", "maj", "align", "ls", "ombt", "contour"]), o.font ? { font: `"${o.font}"` } : {}), g: choisi(o, ["fs", "lh"]) })],
     fond: ["Fond", /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|dia|voile|tex|texd|texq|texpos|av|ap|zon|bflou|dec)$/, null, o => ({ c: choisi(o, ["bg", "bflou"]) })],
     bordure: ["Bordure et coins", /^(bd|bordv|filet|orne|rayons?|rond|fd)$/, null, o => ({ c: choisi(o, ["bd", "rayon", "rayons", "rond"]) })],
     forme: ["Forme et découpe", null, /^(forme|tr|bords|cn)$/],
     ombre: ["Ombre et reflet", /^(ombs?|refl)$/, null, o => ({ c: choisi(o, ["omb"]) })],
     effets: ["Effets et filtres", /^(fil|fx\w*|opf?|mel)$/, null, o => ({ c: choisi(o, ["fil", "op", "mel"]) })],
     place: ["Angle et volume", null, /^(rot|inc[xy]|r3\w)$/],
-    survol: ["Survol", /^sv$/, null], anim: ["Animation", /^(an|defil|kb|lum|cur)$/, null], bulle: ["Bulle au survol", /^inf$/, null],
+    survol: ["Survol", /^(sv|gs)$/, null], anim: ["Animation", /^(an|defil|kb|lum|cur)$/, null], bulle: ["Bulle au survol", /^inf$/, null],
     marges: ["Marges intérieures", null, /^(pad|p[tblr])$/], taille: ["Largeur et hauteur", null, /^(w|h|sc|m[nx][wh])$/],
   };
-  const PAS_COPIES = ["html", "src", "href", "alt", "bulle", "cible", "mid", "qd", "inf", "lien", "lienc", "lgt", "im2", "imph", "vd"];      // ce qui est à l'objet, pas à son style
+  const PAS_COPIES = ["html", "src", "href", "alt", "bulle", "cible", "mid", "qd", "inf", "lien", "lienc", "lgt", "im2", "imph", "vd", "imt"];      // ce qui est à l'objet, pas à son style
   const copieDe = s => { const it = P.el[s]; return { c: copie(it && it.c), g: copie(it && geoDe(s)), o: copie(origineDe(s) || null), nom: nomDe(trouve(s)) }; };
   function part(p, st) {               // ce que la partie p a à coller : { c, g } ; rien : null
     const D = PARTS[p], c = D[1] ? pris(st.c, D[1]) : {}, g = D[2] ? pris(st.g, D[2]) : {};
