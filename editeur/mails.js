@@ -1,7 +1,8 @@
-/* Origami Atelier : la fenêtre « Mails » (bouton ✉ de la barre de gauche). Elle s'ouvre sur la bibliothèque : les mails automatiques du site (ceux que
-   les réservations et les formulaires envoient), ceux de la personne, rangés en dossiers, et les modèles de départ, tous montrés pour de vrai. Un
-   double-clic ouvre le créateur (mails-createur.js) ; « Écrire avec… » mène à l'envoi (mails-envois.js).
-     mailsOuvre()                       la bibliothèque
+/* Origami Atelier : la fenêtre « Mails » (bouton ✉ de la barre de gauche). Deux onglets : « Boîte », les mails d'une ou de plusieurs boîtes reliées
+   (mails-boite.js), et « Modèles », la bibliothèque : les mails automatiques du site (ceux que les réservations et les formulaires envoient), ceux de la
+   personne, rangés en dossiers, et les modèles de départ, tous montrés pour de vrai. Un double-clic ouvre le créateur (mails-createur.js) ; « Écrire
+   avec… » mène à l'envoi (mails-envois.js).
+     mailsOuvre()                       là où on en était : la boîte si une est reliée, sinon les modèles ; { boite: 1 } ou { biblio: 1 } pour choisir
      mailsOuvre({ id })                 ce modèle dans le créateur
      mailsOuvre({ ecrire: { a, modele, valeurs, envoie } })      un mail par personne, avec un modèle (mails-envois.js)
      await mailsChoisit({ pour, id, variables, exemple })        la personne choisit un modèle : son numéro, ou null
@@ -32,8 +33,17 @@ const Mails = (() => {
   async function ouvre(x) {
     x = x || {}; const r = await fenetre(); if (!r) return null; if (!r.firstElementChild) r.innerHTML = `<div class="ml ml-bi"><p class="ml-attend">Les modèles arrivent…</p></div>`;
     await fenetre.pret; if (R !== r) return null;
-    if (x.ecrire) return ecrit(x.ecrire); if (x.id) { if (MM.lit(x.id) || mailsPrend(x.id)) return cree(x.id); }
-    if (!ecran || x.biblio) await biblio(); return ecran;
+    if (x.ecrire) return ecrit(x.ecrire); if (x.boite) return boite(typeof x.boite === "object" ? x.boite : {}); if (x.id) { if (MM.lit(x.id) || mailsPrend(x.id)) return cree(x.id); }
+    if (x.biblio) await biblio(); else if (!ecran) await (MailsPorte.comptes().length && gouts.onglet !== "modeles" ? boite() : biblio()); return ecran;
+  }
+
+  /* ---------- la boîte mail ---------- */
+  async function boite(o) {           // o : { fil: { b, id }, ecrire: un mail commencé }
+    if (!await fenetre()) return; if (!MailsPorte.comptes().length) return relie(null, o); await quitte(); gouts.onglet = "boite"; note();
+    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }) }, o)); return ecran;
+  }
+  async function relie(id, o) {       // le guide pour relier une boîte, ou mettre son script à jour
+    await quitte(); const vers = () => MailsPorte.comptes().length ? boite(o) : biblio(); ecran = MailsRelie.ouvre(R, { maj: id || null, motRetour: MailsPorte.comptes().length ? "Boîte" : "Modèles", retour: vers, fait: () => boite(o) }); return ecran;
   }
 
   /* ---------- le créateur et l'envoi, dans la même fenêtre ---------- */
@@ -43,9 +53,12 @@ const Mails = (() => {
     const s = MailsCreateur.ouvre(R, m, { ou, neuf: !!o.modele && !o.garde, retour: () => { if (ou === "site") choisi = "site:" + m.id; else if (MM.miens().some(x => x.id === m.id)) { choisi = "moi:" + m.id; } biblio(); }, ecrit: x => ecrit({ modele: x, retour: () => cree(m.id, { modele: x, ou, garde: 1 }) }), choisit: c ? x => c.fin(x.id) : null });
     ecran = { nom: "createur", ferme: s.ferme, createur: s }; return ecran;
   }
-  async function ecrit(x) { const r = await fenetre(); if (!r) return; await fenetre.pret; await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran; }
-  async function creeProvisoire(m, suite) {      // retoucher un mail pour cet envoi-là, sans changer le modèle
-    await quitte(); const s = MailsCreateur.ouvre(R, Object.assign(M.copieDe(m), { id: nouvelId() }), { ou: "rien", mot: "Envoi", motEcrire: "Revenir à l'envoi", retour: x => suite(x), ecrit: x => suite(x) }); ecran = { nom: "createur", ferme: s.ferme, createur: s };
+  async function ecrit(x) {
+    const r = await fenetre(); if (!r) return; await fenetre.pret; if (!x.envoie && !x.modele && (x.a || []).length === 1 && MailsPorte.comptes().length) return boite({ ecrire: { a: x.a, valeurs: x.valeurs || {} } });      // une seule personne, sans modèle : un mail ordinaire
+    await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
+  }
+  async function creeProvisoire(m, suite, mots_) {      // retoucher un mail pour cet envoi-là, sans changer le modèle
+    await quitte(); const s = MailsCreateur.ouvre(R, Object.assign(M.copieDe(m), { id: nouvelId() }), Object.assign({ ou: "rien", mot: "Envoi", motEcrire: "Revenir à l'envoi", retour: x => suite(x), ecrit: x => suite(x) }, mots_)); ecran = { nom: "createur", ferme: s.ferme, createur: s };
   }
 
   /* ---------- la bibliothèque ---------- */
@@ -62,8 +75,8 @@ const Mails = (() => {
     return FAMILLES.filter(f => lieu === "dep" || lieu === "fam:" + f.id).map(f => ({ titre: f.nom, l: departs().filter(f.a).map(D) }));
   }
   async function biblio() {
-    await quitte(); if (!R) return; const c = choix_;
-    R.innerHTML = `<div class="ml ml-bi${c ? " choix" : ""}" tabindex="-1"><header class="ml-haut">${c ? `<b class="ml-titre">${esc(c.titre)}</b>` : `<b class="ml-titre">Mails</b>`}<input type="search" data-q placeholder="Chercher un modèle…" aria-label="Chercher un modèle" value="${esc(mots)}"><span class="ml-etat"></span>
+    await quitte(); if (!R) return; const c = choix_; if (!c) { gouts.onglet = "modeles"; note(); }
+    R.innerHTML = `<div class="ml ml-bi${c ? " choix" : ""}" tabindex="-1"><header class="ml-haut">${c ? `<b class="ml-titre">${esc(c.titre)}</b>` : `<span class="segs ml-onglets"><button type="button" data-a="boite"></button><button type="button" class="on">Modèles</button></span>`}<input type="search" data-q placeholder="Chercher un modèle…" aria-label="Chercher un modèle" value="${esc(mots)}"><span class="ml-etat"></span>
       <button type="button" data-a="ton" title="Les modèles de départ disent vous, ou tu"></button>${c ? `<button type="button" data-a="aucun">${esc(c.aucun)}</button>` : `<button type="button" data-a="importe" title="Ouvrir un fichier de modèles (.mails.json) reçu ou exporté ailleurs">Importer…</button><button type="button" data-a="neuf" class="fort">＋ Nouveau mail</button>`}<input type="file" accept=".json,application/json" hidden></header>
       <nav class="ml-lieux" aria-label="Les modèles"></nav><div class="ml-liste"></div><aside class="ml-fiche"></aside></div>`;
     ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); peint(); return ecran;
@@ -71,7 +84,7 @@ const Mails = (() => {
   function peint() {
     if (!R || !ecran || ecran.nom !== "biblio" || !W().classList.contains("ml-bi")) return; const w = W(), D = MM.dossiers(), n = MM.miens(), q = s => w.querySelector(s);
     if (lieu.startsWith("dos:") && !D.includes(lieu.slice(4))) lieu = "miens";
-    q('[data-a="ton"]').textContent = gouts.tu ? "Tutoyer" : "Vouvoyer";
+    const o_ = q('[data-a="boite"]'); if (o_) { const u = MailsPorte.nonLus(); o_.textContent = u ? `Boîte (${u})` : "Boîte"; } q('[data-a="ton"]').textContent = gouts.tu ? "Tutoyer" : "Vouvoyer";
     const b = (v, t, c, x) => `<button type="button" data-lieu="${esc(v)}" class="${lieu === v && !mots ? "on" : ""}${x ? " " + x : ""}"><span>${t}</span><small>${c == null ? "" : c}</small></button>`;
     q(".ml-lieux").innerHTML = choix_ ? "" : b("auto", "Mails automatiques", duSite().length || "") + `<hr>` + b("miens", "Mes modèles", n.length || "") + D.map(d => b("dos:" + d, "▸ " + esc(d), n.filter(m => m.dossier === d).length, "dossier")).join("") + `<button type="button" data-a="dossier" class="ml-neuf"><span>＋ Nouveau dossier</span></button><hr>` + b("dep", "Modèles de départ", departs().length) + FAMILLES.map(f => b("fam:" + f.id, esc(f.nom), departs().filter(f.a).length, "dossier")).join("");
     const L = cartes(), Z = q(".ml-liste"), y = defile[lieu + mots] || 0, tous = L.flatMap(x => x.l); if (choisi && !tous.some(x => x.cle === choisi)) choisi = null;
@@ -99,7 +112,7 @@ const Mails = (() => {
   }
   async function agit(a) {
     const c = choisi && carte(choisi), w = W(), dos = lieu.startsWith("dos:") ? lieu.slice(4) : "";
-    if (a === "ton") { gouts.tu = gouts.tu ? 0 : 1; note(); fiches.clear(); peint(); } else if (a === "aucun") choix_.fin(null);
+    if (a === "boite") boite(); else if (a === "ton") { gouts.tu = gouts.tu ? 0 : 1; note(); fiches.clear(); peint(); } else if (a === "aucun") choix_.fin(null);
     else if (a === "importe") w.querySelector("input[type=file]").click(); else if (a === "neuf") menuNeuf(w.querySelector('[data-a="neuf"]'));
     else if (a === "dossier") { const n = await EC.question(w, { titre: "Nouveau dossier", champ: "", ph: "Son nom", ok: "Créer" }); if (n) { await MM.dossierNeuf(n); lieu = "dos:" + n; peint(); } }
     else if (a === "dos-renomme") { const n = await EC.question(w, { titre: "Renommer le dossier", champ: dos, ok: "Renommer" }); if (n && n !== dos) { await MM.dossierRenomme(dos, n); lieu = "dos:" + n; peint(); } }
@@ -161,7 +174,7 @@ const Mails = (() => {
     w.addEventListener("drop", async ev => { const b = dossierDe(ev), id = porte; porte = null; if (b) { ev.preventDefault(); await MM.range(id, b.dataset.lieu === "miens" ? "" : b.dataset.lieu.slice(4)); peint(); } else if (fichier(ev)) { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) importe(f); } });
   }
   const repeint = () => { if (ecran && ecran.nom === "biblio") { clearTimeout(repeint.t); repeint.t = setTimeout(peint, 60); } };
-  window.addEventListener("mails-change", repeint); window.addEventListener("mes-mails", repeint);
+  window.addEventListener("mails-change", repeint); window.addEventListener("mes-mails", repeint); window.addEventListener("boites-change", ev => { if (/^(dossiers|comptes)$/.test((ev.detail || {}).quoi)) repeint(); });
 
   /* ---------- choisir un modèle pour quelqu'un d'autre ---------- */
   function choisit(o) {               // une réservation, un formulaire : lequel de ces mails envoyer ?
@@ -175,6 +188,7 @@ const Mails = (() => {
 
   /* Annuler et Rétablir, venus des menus de l'appli Mac : dans le créateur, ils défont le mail ; ailleurs, la page. */
   const page_ = window.atelier, menu_ = (sens, refaire) => () => {
+    const e = MailsEcrire.actif(); if (e) return void e.execCommand(refaire ? "redo" : "undo");      // on écrit un mail : c'est lui qui se défait
     const c = MailsCreateur.ici(); if (!c || !c.actif()) return page_[sens]();
     const a = c.W.ownerDocument.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|color)$/.test(a.type)) a.ownerDocument.execCommand(refaire ? "redo" : "undo"); else c.annule(refaire);
   };

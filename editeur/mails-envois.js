@@ -13,7 +13,7 @@ const MailsEnvois = (() => {
 
   function ouvre(R, o) {
     o = o || {}; const Dd = R.ownerDocument, Fn = Dd.defaultView || window;
-    let m = M.copieDe(typeof o.modele === "string" ? MM.lit(o.modele) || MM.neuf(o.modele, { photos: 1 }) : o.modele || MM.neuf("mot", { photos: 1 })), fini = false, vue = "ordi", enCours = null, attente = null, D = null, Fw = null;
+    let m = M.copieDe(typeof o.modele === "string" && o.modele ? MM.lit(o.modele) || MM.neuf(o.modele, { photos: 1 }) : o.modele || MM.neuf("mot", { photos: 1 })), fini = false, vue = "ordi", enCours = null, attente = null, D = null, Fw = null;
     let gens = (o.a || []).map(p => ({ email: String(p.email || p.a || "").trim(), prenom: p.prenom || "", nom: p.nom || "", valeurs: Object.assign({}, p.valeurs), etat: p.etat || "", erreur: p.erreur || "" })), la = 0;
     const communes = {}; Object.entries(o.valeurs || {}).forEach(([k, v]) => { communes[MX.cle(k)] = v; });
     R.innerHTML = `<div class="ml ml-en" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.motRetour || "Modèles")}</button><b class="ml-titre"></b><span class="ml-etat" role="status"></span>
@@ -70,7 +70,7 @@ const MailsEnvois = (() => {
     function volet() {
       const p = aMoi(), V = variables(), pourTous = V.filter(x => !perso(x)), aElle = V.filter(perso), ch = (l, t) => l.length ? `<optgroup label="${t}">${l.map(x => `<option value="${esc(x.id)}"${x.id === m.id ? " selected" : ""}>${esc(x.nom)}</option>`).join("")}</optgroup>` : "", site_ = Object.values(MM.duSite()), miens = MM.miens(), connu = site_.concat(miens).some(x => x.id === m.id) || MM.DEPARTS.some(d => d.id === m.id);
       const avis = MM.controle(m).filter((x, i, l) => x.g === "mal" && l.findIndex(y => y.m === x.m) === i).map(x => x.reste ? { m: `Il reste du texte d'exemple : « ${x.reste} ».` } : x), lis = (t, k) => { const c = Object.keys(t).find(y => MX.cle(y) === k); return c ? t[c] : ""; }, rep = replis(), vides = pourTous.filter(x => !plein(communes[x.k]) && !rep[x.k]);
-      P.innerHTML = `<h5>Le mail</h5><select data-modele>${connu ? "" : `<option value="" selected>${esc(m.nom || "Ce mail")}</option>`}${ch(miens, "Mes modèles")}${ch(site_, "Mails automatiques")}${ch(MM.DEPARTS.filter(d => !MM.duSite()[d.id]), "Modèles de départ")}</select><button type="button" data-a="modifie" class="ml-large">Retoucher ce mail…</button>${avis.slice(0, 4).map(x => `<p class="ml-avis2">${esc(x.m)}</p>`).join("")}`
+      const p_ = porte(), B_ = p_ && p_.boite ? MailsPorte.comptes() : []; P.innerHTML = `${B_.length > 1 ? `<h5>Envoyer depuis</h5><select data-boite>${B_.map(c => `<option value="${esc(c.id)}"${c.id === p_.boite.id ? " selected" : ""}>${esc(c.email)}</option>`).join("")}</select>` : ""}<h5>Le mail</h5><select data-modele>${connu ? "" : `<option value="" selected>${esc(m.nom || "Ce mail")}</option>`}${ch(miens, "Mes modèles")}${ch(site_, "Mails automatiques")}${ch(MM.DEPARTS.filter(d => !MM.duSite()[d.id]), "Modèles de départ")}</select><button type="button" data-a="modifie" class="ml-large">Retoucher ce mail…</button>${avis.slice(0, 4).map(x => `<p class="ml-avis2">${esc(x.m)}</p>`).join("")}`
         + (pourTous.length ? `<h5>Pareil pour tout le monde</h5>${vides.length ? `<p class="petit">${vides.length > 1 ? `${vides.length} cases sont vides : dans le mail, elles disparaissent.` : "Une case vide disparaît du mail."}</p>` : ""}${pourTous.map(x => champ(x, communes[x.k], "tous", rep[x.k] || "rien")).join("")}` : "")
         + (gens.length ? `<h5>${esc(nomDe(p))}</h5>${champ({ k: "email", nom: "Adresse" }, p.email, "elle")}${champ({ k: "prenom", nom: "Prénom" }, p.prenom, "elle", rep.prenom || "rien")}${champ({ k: "nom", nom: "Nom" }, p.nom, "elle", rep.nom || "rien")}${aElle.filter(x => !/^(prenom|nom)$/.test(x.k)).map(x => champ(x, lis(p.valeurs, x.k), "elle", plein(communes[x.k]) ? String(communes[x.k]) : rep[x.k] || "rien")).join("")}` : "");
     }
@@ -79,10 +79,10 @@ const MailsEnvois = (() => {
       const i = ev.target, t = i.dataset.tous, e = i.dataset.elle, p = aMoi(); if (t) communes[t] = i.value; else if (e) { if (/^(email|prenom|nom)$/.test(e)) p[e] = i.value.trim(); else { const c = Object.keys(p.valeurs).find(k => MX.cle(k) === e) || e; p.valeurs[c] = i.value; } if (p.etat && p.etat !== "ok") { p.etat = ""; p.erreur = ""; } } else return;
       peintGens(); bientot();
     });
-    P.addEventListener("change", ev => { if (ev.target.dataset.modele == null || !ev.target.value) return; const id = ev.target.value, d = MM.lit(id) || MM.neuf(id, { photos: 1 }); if (d) { m = d; tout(); } });
+    P.addEventListener("change", ev => { if (ev.target.dataset.boite != null) { boite = ev.target.value; return; } if (ev.target.dataset.modele == null || !ev.target.value) return; const id = ev.target.value, d = MM.lit(id) || MM.neuf(id, { photos: 1 }); if (d) { m = d; tout(); } });
 
     /* ---------- envoyer ---------- */
-    const porte = () => o.envoie ? { envoie: o.envoie } : null;
+    let boite = o.boite || null; const porte = () => { if (o.envoie) return { envoie: o.envoie }; const l = MailsPorte.comptes(); if (!l.length) return null; const c = l.find(x => x.id === boite) || l[0]; boite = c.id; return { boite: c, joint: true, envoie: MailsPorte.envoieur(c.id) }; };      // celui qui ouvre la fenêtre envoie lui-même, ou c'est une boîte reliée
     const aFaire = () => gens.filter(p => MX.valide(p.email) && p.etat !== "ok" && p.etat !== "flou"), rates = () => gens.filter(p => p.etat === "mal");
     function haut() {
       const n = aFaire().length, partis = gens.filter(p => p.etat === "ok").length, B = q('[data-a="envoie"]'), un = gens.length === 1, R_ = rates().length;
@@ -105,17 +105,20 @@ const MailsEnvois = (() => {
       try { for (let i = 0; i < 48 && !A_.stop && !fini; i++) { await new Promise(x => setTimeout(x, 1e4)); if (A_.stop || fini) return null; if ((await Promise.all(non.map(u => enLigne(u + (u.includes("?") ? "&" : "?") + "v=" + i)))).every(Boolean)) return c; } } finally { if (attente === A_) attente = null; if (!fini) haut(); }
       if (!A_.stop && !fini) dit("Les images ne sont toujours pas en ligne. Rien n'est parti : réessayer un peu plus tard.", { ms: 9000 }); return null;
     }
+    async function avecImages() {     // par une boîte, les images voyagent dans le mail : rien n'a besoin d'être en ligne
+      const c = await MM.compileJoint(m); c.images = await Promise.all(c.images.map(async i => ({ cid: i.n, nom: i.n, type: i.b.type, base64: MX.base64(new Uint8Array(await i.b.arrayBuffer())) }))); return c;
+    }
     async function envoie() {
       if (attente) { attente.stop = true; attente = null; haut(); return; }
       if (enCours) { enCours.stop = true; q(".ml-etat").textContent = "Un instant : les mails déjà confiés finissent de partir…"; return; }
       const P_ = porte(); if (!P_) return copieMail(); const l = aFaire(); if (!l.length) return; const S = sansRepli(), V = variables(), creux = l.filter(p => trous(p, S, V).length);
-      const ou = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(l[0])).objet; q('[data-a="envoie"]').disabled = true; let c; try { c = await images(); } finally { if (!fini) haut(); } if (!c || fini) return;
+      const ou = MM.remplit(MM.compile(m, { but: "voir" }), valeursDe(l[0])).objet; q('[data-a="envoie"]').disabled = true; let c; try { c = P_.joint ? await avecImages() : await images(); } finally { if (!fini) haut(); } if (!c || fini) return;
       const reste = MM.controle(m).find(x => x.reste), autres = [...new Set(creux.flatMap(p => trous(p, S, V).map(x => x.nom.toLowerCase())))].slice(0, 3).join(", ");
-      if (!await EC.question(W, { titre: l.length > 1 ? `Envoyer ce mail à ${l.length} personnes ?` : `Envoyer ce mail à ${nomDe(l[0])} ?`, texte: `« ${enTexte(ou) || "sans objet"} ». ${l.length > 1 ? "Chacun reçoit le sien, sans voir les adresses des autres." : ""}${creux.length ? ` Pour ${creux.length > 1 ? `${creux.length} personnes` : nomDe(creux[0])}, il manque : ${autres}.` : ""}${reste ? ` Attention : il reste du texte d'exemple (« ${reste.reste} »).` : ""}`, ok: l.length > 1 ? `Envoyer les ${l.length} mails` : "Envoyer" })) return;
+      if (!await EC.question(W, { titre: l.length > 1 ? `Envoyer ce mail à ${l.length} personnes ?` : `Envoyer ce mail à ${nomDe(l[0])} ?`, texte: `« ${enTexte(ou) || "sans objet"} »${P_.boite ? `, depuis ${P_.boite.email}` : ""}. ${l.length > 1 ? "Chacun reçoit le sien, sans voir les adresses des autres." : ""}${creux.length ? ` Pour ${creux.length > 1 ? `${creux.length} personnes` : nomDe(creux[0])}, il manque : ${autres}.` : ""}${reste ? ` Attention : il reste du texte d'exemple (« ${reste.reste} »).` : ""}`, ok: l.length > 1 ? `Envoyer les ${l.length} mails` : "Envoyer" })) return;
       enCours = { fait: 0, n: l.length, stop: false }; const moi = enCours; l.forEach(p => { p.erreur = ""; p.etat = ""; }); tout();
       for (let i = 0; i < l.length && !moi.stop; i += LOT) {
         const lot = l.slice(i, i + LOT); lot.forEach(p => { p.etat = "part"; }); if (!fini) peintGens(); let r;
-        try { r = await P_.envoie(lot.map(p => { const x = MM.remplit(c, valeursDe(p)); return { a: p.email, objet: enTexte(x.objet), html: x.html, texte: x.texte }; })); } catch (e) { r = lot.map(() => ({ ok: e && e.avant ? false : null, erreur: e && e.avant ? e.message : "Pas de réponse : ce mail est peut-être parti" })); }
+        try { r = await P_.envoie(lot.map(p => { const x = MM.remplit(c, valeursDe(p)); return Object.assign({ a: p.email, objet: enTexte(x.objet), html: x.html, texte: x.texte }, P_.joint ? { a: p.email, qui: p, images: c.images, cle: p.cle || (p.cle = nouvelId() + nouvelId()) } : {}); })); } catch (e) { r = lot.map(() => ({ ok: e && e.avant ? false : null, erreur: e && e.avant ? e.message : "Pas de réponse : ce mail est peut-être parti" })); }
         lot.forEach((p, j) => { const x = (Array.isArray(r) && r[j]) || { ok: null, erreur: "Pas de réponse : ce mail est peut-être parti" }; p.etat = x.ok ? "ok" : x.ok === null ? "flou" : "mal"; p.erreur = x.erreur || ""; }); moi.fait += lot.length; if (!fini) { la = gens.indexOf(lot[lot.length - 1]); peintGens(); }
       }
       enCours = null; const bons = l.filter(p => p.etat === "ok").length, mal = l.filter(p => p.etat === "mal").length, flou = l.filter(p => p.etat === "flou").length, k = gens.findIndex(p => p.etat === "mal" || p.etat === "flou"); if (!fini) { if (k >= 0) la = k; tout(); }
