@@ -165,12 +165,12 @@ var MepDecors = (function () {
     I.arrive = function () { if (!/^(une|chaque)$/.test(d.qd || "") || P.calme || P.edition() || parti && d.qd === "une") return; T = D.t = POSE - DUREE; parti = guette = true; court = false; };
     var allure = function (dt) {
       var q = d.qd, z = P.nu, r = calque.getBoundingClientRect(), la = P.sla && P.sx >= r.left && P.sx <= r.left + r.width && P.sy >= r.top && P.sy <= r.top + r.height, vh = win.innerHeight || 1;
-      if (I.joue) { if (essai !== I.debut) { essai = I.debut; if (q !== "survol" || S0.du) { T = POSE - DUREE; court = true; } } la = true; }
+      if (I.joue) { if (essai !== I.debut) { essai = I.debut; if (q !== "survol" || quand(d, "du")) { T = POSE - DUREE; court = true; } } la = true; }
       else if (q === "survol") la = la || P.doigt;      // sur un téléphone, personne ne passe dessus : il vit
       else if (q === "clic") { var c = P.clics[P.clics.length - 1]; if (c && c.t > clic && c.x >= r.left && c.x <= r.left + r.width && c.y >= r.top && c.y <= r.top + r.height) { clic = c.t; T = POSE - DUREE; court = parti = true; } }
       else { if (!parti) I.arrive(); if (guette && r.top < vh * 0.92 && r.bottom > vh * 0.08) { guette = false; court = true; } }
-      if (q === "survol" && S0.du) { if (la && !dessus && !court) { T = POSE - DUREE; court = parti = true; } dessus = la; }
-      if (q === "survol" && !S0.du) { elan += ((la ? 1 : 0) - elan) * Math.min(1, dt * 5); parti = parti || la; return elan < 0.004 && image >= 0 ? -1 : elan; }
+      if (q === "survol" && quand(d, "du")) { if (la && !dessus && !court) { T = POSE - DUREE; court = parti = true; } dessus = la; }
+      if (q === "survol" && !quand(d, "du")) { elan += ((la ? 1 : 0) - elan) * Math.min(1, dt * 5); parti = parti || la; return elan < 0.004 && image >= 0 ? -1 : elan; }
       if (!court) return image >= 0 ? -1 : 0; if (T + dt * (V || 1) >= POSE) { T = POSE; court = false; image = -1; return 0; } return 1;
     };
     I.avance = function (nu) {
