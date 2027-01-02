@@ -732,6 +732,45 @@ function mepVit(doc) {
   }
 
   /* ----- compte à rebours ----- */
+  /* ----- la carte, ce qu'elle a de plus (mod-plan.js) ----- */
+  function plan(r) {
+    var c = miens(r, ".mepw-plan-c")[0], f = c && c.querySelector("iframe"), g = c && [].filter.call(c.children, function (x) { return x.classList.contains("mepw-plan-g"); })[0], v = c && [].filter.call(c.children, function (x) { return x.classList.contains("mepw-plan-v"); })[0]; if (!f) return;
+    if (g) g.addEventListener("click", function () { f.src = f.getAttribute("data-src"); r.classList.add("mepw-vue"); });
+    if (v && v.tagName === "BUTTON") { v.addEventListener("click", function () { if (!edition()) r.classList.add("mepw-libre"); }); r.addEventListener("mouseleave", function () { r.classList.remove("mepw-libre"); }); doc.addEventListener("pointerdown", function (ev) { if (!r.contains(ev.target)) r.classList.remove("mepw-libre"); }); }
+  }
+
+  /* ----- le lecteur de sons (mod-son.js) : un seul son à la fois dans la page ----- */
+  function son(r) {
+    var A = miens(r, "audio")[0], de = function (s) { return miens(r, ".mepw-so>" + s)[0]; }, L = miens(r, ".mepw-so-p>li>button"), ligne = de(".mepw-so-l"), tps = miens(r, ".mepw-so>.mepw-so-h>span"), B = de(".mepw-so-b>.mepw-so-j"), ici = 0, tire = false; if (!A || !B) return;
+    var mn = function (t) { if (!isFinite(t)) return ""; t = Math.floor(t); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s; };
+    var montre = function () {
+      var d = A.duration, p = d > 0 && isFinite(d) ? A.currentTime / d : 0; r.style.setProperty("--mw-p", p.toFixed(4)); if (tps[0]) tps[0].textContent = mn(A.currentTime) || "0:00"; if (tps[1]) tps[1].textContent = mn(d); if (ligne) { ligne.setAttribute("aria-valuenow", Math.round(p * 100)); ligne.setAttribute("aria-valuetext", mn(A.currentTime)); } };
+    var image = 0, suis = function () { montre(); image = A.paused ? 0 : win.requestAnimationFrame(suis); };
+    var joue = function () { tous(doc, "audio").forEach(function (x) { if (x !== A && !x.paused) x.pause(); }); var q = A.play(); if (q && q.catch) q.catch(function () {}); };
+    var va = function (i, lance) {        // une autre piste
+      var b = L[i]; if (!b) return; ici = i; L.forEach(function (x, k) { x.classList.toggle("on", k === i); if (k === i) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); }); A.src = b.getAttribute("data-src"); A.load();
+      var t = de(".mepw-so-x>.mepw-son-t"), a = de(".mepw-so-x>.mepw-so-a"), po = de(".mepw-so-i"), tel = de(".mepw-so-v>.mepw-so-t"), im = b.getAttribute("data-im"), on = b.getAttribute("data-on"); if (t) t.textContent = b.getAttribute("data-t"); if (a) a.textContent = b.getAttribute("data-a") || ""; if (tel) tel.href = A.src;
+      if (po) { po.innerHTML = ""; if (im) { var g = doc.createElement("img"); g.alt = ""; g.src = im; po.appendChild(g); } }
+      if (on && ligne) { var d = on.split("").map(function (c, k) { var h = Math.max(1.5, parseInt(c, 36) / 35 * 20); return "M" + k * 3 + " " + (10 - h / 2).toFixed(1) + "h2v" + h.toFixed(1) + "h-2z"; }).join(""); tous(ligne, "svg").forEach(function (s) { s.setAttribute("viewBox", "0 0 " + (on.length * 3 - 1) + " 20"); s.firstElementChild.setAttribute("d", d); }); }
+      montre(); if (lance) joue();
+    };
+    var clic = function (b, f) { if (b) b.addEventListener("click", function (ev) { ev.preventDefault(); f(ev); }); };
+    clic(B, function () { if (A.paused) joue(); else A.pause(); }); L.forEach(function (b, i) { clic(b, function () { if (i !== ici) va(i, true); else if (A.paused) joue(); else A.pause(); }); });
+    clic(de(".mepw-so-b>.mepw-so-n"), function () { va((ici + 1) % L.length, !A.paused); }); clic(de(".mepw-so-b>.mepw-so-r"), function () { if (A.currentTime > 4) { A.currentTime = 0; montre(); } else va((ici + L.length - 1) % L.length, !A.paused); });
+    miens(r, ".mepw-so>.mepw-so-b>[data-s]").forEach(function (b) { clic(b, function () { A.currentTime = Math.max(0, Math.min(A.duration || 0, A.currentTime + +b.getAttribute("data-s"))); montre(); }); });
+    clic(de(".mepw-so-v>.mepw-so-w"), function (ev) { var v = [1, 1.25, 1.5, 2, .75], k = (v.indexOf(A.playbackRate) + 1) % v.length; A.playbackRate = A.defaultPlaybackRate = v[k]; ev.currentTarget.textContent = "×" + String(v[k]).replace(".", ","); });
+    clic(de(".mepw-so-v>.mepw-so-m"), function () { A.muted = !A.muted; }); var vol = de(".mepw-so-v>input"); if (vol) vol.addEventListener("input", function () { A.volume = vol.value / 100; A.muted = false; });
+    if (ligne) {
+      var au = function (ev) { var q = ligne.getBoundingClientRect(); if (A.duration > 0) { A.currentTime = Math.max(0, Math.min(1, (ev.clientX - q.left) / q.width)) * A.duration; montre(); } };
+      ligne.addEventListener("pointerdown", function (ev) { if (ev.button) return; tire = true; try { ligne.setPointerCapture(ev.pointerId); } catch (e) {} au(ev); }); ligne.addEventListener("pointermove", function (ev) { if (tire) au(ev); }); ["pointerup", "pointercancel"].forEach(function (n) { ligne.addEventListener(n, function () { tire = false; }); });
+      ligne.addEventListener("keydown", function (ev) { var d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[ev.key]; if (!d) return; ev.preventDefault(); A.currentTime = Math.max(0, Math.min(A.duration || 0, A.currentTime + d)); montre(); });
+    }
+    A.addEventListener("play", function () { r.classList.add("mepw-joue"); B.setAttribute("aria-label", "Pause"); B.title = "Pause"; if (!image) suis(); }); A.addEventListener("pause", function () { r.classList.remove("mepw-joue"); B.setAttribute("aria-label", "Écouter"); B.title = "Écouter"; });
+    A.addEventListener("volumechange", function () { r.classList.toggle("mepw-muet", A.muted || !A.volume); }); ["loadedmetadata", "durationchange", "timeupdate", "seeked"].forEach(function (n) { A.addEventListener(n, montre); });
+    A.addEventListener("ended", function () { var fin = ici >= L.length - 1, boucle = r.hasAttribute("data-boucle"); if (L.length && r.getAttribute("data-suite") !== "non" && (!fin || boucle)) va(fin ? 0 : ici + 1, true); else if (boucle && !L.length) { A.currentTime = 0; joue(); } else { A.currentTime = 0; montre(); } });
+    A.addEventListener("error", function () { if (tps[0] && A.getAttribute("src")) { tps[0].textContent = "Ce son ne se lit pas"; if (tps[1]) tps[1].textContent = ""; } }); montre();
+  }
+
   /* ----- compte à rebours, ce qu'il a de plus (mod-rebours.js) ----- */
   function reboursPlus(r) {
     var D0 = new Date(Date.parse(r.getAttribute("data-date"))), fin = r.getAttribute("data-fin"), rep = r.getAttribute("data-rep"), depuis = r.getAttribute("data-sens") === "depuis", pd = (parseFloat(r.getAttribute("data-pd")) || 0) * 6e4, deb = Date.parse(r.getAttribute("data-deb")), jm = parseFloat(r.getAttribute("data-jm")) || 30, hote = r.closest("mep-a"), nul = isNaN(D0), h = 0;
@@ -797,7 +836,7 @@ function mepVit(doc) {
       b.addEventListener("click", function (ev) {
         ev.preventDefault(); if (edition()) return;
         if (p === "natif") { win.navigator.share({ title: t, url: url }).catch(function () {}); return; }
-        var s = b.querySelector("span"), avant = s.textContent, fait = function () { s.textContent = "✓"; win.setTimeout(function () { s.textContent = avant; }, 1600); };
+        var s = b.querySelector("span") || b, avant = s.innerHTML, fait = function () { if (s.textContent === "✓") return; s.textContent = "✓"; win.setTimeout(function () { s.innerHTML = avant; }, 1600); };
         if (win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(url).then(fait, function () {});
       });
     });
@@ -805,19 +844,28 @@ function mepVit(doc) {
 
   /* ----- bandeau défilant : assez de copies du texte pour ne jamais montrer de trou, et une vitesse en pixels par seconde ----- */
   function defilant(r) {
-    var p = r.querySelector(".mepw-def-p"), u = p && p.firstElementChild;
-    if (!u) return;
-    var modele = u.cloneNode(true), vitesse = parseFloat(r.getAttribute("data-v")) || 60;
+    var l = [].filter.call(r.children, function (p) { return p.classList.contains("mepw-def-p") && p.firstElementChild; }); if (!l.length) return; l.forEach(function (p, k) { rangee(r, p, k); });
+    if (r.hasAttribute("data-dp")) tous(r, "img").forEach(function (i) { if (!i.complete) i.addEventListener("load", function () { if (r.__mwCale) r.__mwCale(); }); });      // un logo arrivé tard change la largeur
+    r.__mwCale = function () { l.forEach(function (p) { if (p.__regle) p.__regle(); }); };      // posé dans un onglet fermé, il n'avait pas de largeur
+    var mv = r.getAttribute("data-mv"); if (!mv || edition()) return; var V = function () { return l.map(function (p) { return p.getAnimations ? p.getAnimations()[0] : null; }); }, y0 = win.scrollY, elan = 0, bat = 0;
+    var suit = function () { V().forEach(function (a, k) { if (!a) return; a.pause(); var d = a.effect.getTiming().duration || 1e4; a.currentTime = d + (win.scrollY * 1000 / 110) % d; }); };      // un tour de page de 110 px vaut une seconde de marche
+    var ralentit = function () { bat = 0; elan *= .93; if (elan < .05) elan = 0; V().forEach(function (a) { if (a) a.playbackRate = 1 + elan; }); if (elan && r.isConnected) bat = win.requestAnimationFrame(ralentit); };
+    win.addEventListener("scroll", function () { if (!r.isConnected) return; if (mv === "page") { suit(); return; } var y = win.scrollY; elan = Math.min(9, Math.max(elan, Math.abs(y - y0) * .12)); y0 = y; if (!bat) bat = win.requestAnimationFrame(ralentit); }, { passive: true });
+    if (mv === "page") { suit(); win.setTimeout(suit, 400); }
+  }
+  function rangee(r, p, rang) {           // une ligne du bandeau : assez de copies pour que rien ne manque, à la bonne vitesse
+    var u = p.firstElementChild, haut = r.hasAttribute("data-vert"), dim = haut ? "offsetHeight" : "offsetWidth";
+    var modele = u.cloneNode(true), vitesse = parseFloat(p.getAttribute("data-v")) || parseFloat(r.getAttribute("data-v")) || 60;
     var regle = function () {
       if (!r.isConnected) return;
       p.innerHTML = ""; p.appendChild(modele.cloneNode(true));
-      var lu = p.firstElementChild.offsetWidth, lr = r.offsetWidth;      // largeurs de mise en page : une rotation de l'objet ne les fausse pas
+      var lu = p.firstElementChild[dim], lr = r[dim];      // largeurs de mise en page : une rotation de l'objet ne les fausse pas
       if (!lu || !lr) return;
       var n = Math.min(60, Math.ceil(lr / lu) + 1);
       for (var k = 1; k < 2 * n; k++) { var c = modele.cloneNode(true); c.setAttribute("aria-hidden", "true"); p.appendChild(c); }
       p.style.setProperty("--mw-d", Math.max(2, n * lu / vitesse).toFixed(2) + "s");
     };
-    regle(); r.__mwCale = regle;      // posé dans un onglet fermé, il n'avait pas de largeur
+    p.__regle = regle; regle();
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(regle);
     var l0 = r.offsetWidth;
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
@@ -1371,7 +1419,7 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-tab", tableau]];
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-tab", tableau], ["mepw-son", son], ["mepw-plan", plan]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});

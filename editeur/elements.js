@@ -133,8 +133,9 @@ const ELEMENTS = {
     },
   },
   son: {
-    nom: "Son", ic: "♪", texte: true, css: ["son"], auto: () => true,
+    nom: "Son", ic: "♪", texte: true, css: ["son"], auto: () => true, regle: (a, it, k) => SonPlus.regle(a, it, k),
     html(d) {
+      if (SonPlus.lect(d)) return SonPlus.html(d);      // mod-son.js
       if (!d.src) return absent("Son : choisir un fichier dans le volet de droite");
       return `<div class="mepw mepw-son"${st({ "--mw-tc": d.tc, "--mw-tt": px(d.tt) })}>${d.titre ? `<p class="mepw-son-t">${esc(d.titre)}</p>` : ""}<audio src="${esc(adresse(d.src))}" controls preload="metadata"${d.boucle ? " loop" : ""}${d.sansTel ? ' controlslist="nodownload"' : ""}></audio></div>`;
     },
@@ -182,7 +183,8 @@ const ELEMENTS = {
   },
   plan: {
     nom: "Carte", ic: "⌖", css: ["plan"],
-    html(d) {
+    html(d) { const h = this.simple(d), m = PlanPlus.plus(d) ? /^<div class="mepw mepw-plan">(<iframe[^]*?<\/iframe>)([^]*)<\/div>$/.exec(h) : null; return m ? PlanPlus.html(d, m[1], m[2]) : h; },      // mod-plan.js
+    simple(d) {
       const titre = esc(d.titre || "Carte");
       if (d.source === "google") {
         const m = /https:\/\/www\.google\.com\/maps\/embed\?pb=[^"'\s<>]+/.exec(String(d.code || "").replace(/&amp;/g, "&"));
@@ -243,6 +245,7 @@ const ELEMENTS = {
   reseaux: {
     nom: "Réseaux", ic: "◎", texte: true, css: ["reseaux"], auto: () => true,
     html(d) {
+      if (PastillesPlus.plus(d)) return PastillesPlus.html(d, "reseaux");      // mod-pastilles.js
       const noms = d.aff === "nom";
       return `<ul class="mepw mepw-res" data-sens="${d.sens === "v" ? "v" : "h"}" data-aff="${noms ? "nom" : "initiales"}"${st(pastilles(d))}>${(d.items || []).filter(x => x && x.href).map(x => {
         const r = RESEAUX[x.r] || [x.nom || "Lien", "↗"], nom = x.nom || r[0];
@@ -253,6 +256,7 @@ const ELEMENTS = {
   partage: {
     nom: "Partage", ic: "↗", texte: true, css: ["reseaux"], auto: () => true,
     html(d) {
+      if (PastillesPlus.plus(d)) return PastillesPlus.html(d, "partage");      // mod-pastilles.js
       const noms = d.aff === "nom", quoi = Object.keys(PARTAGES).filter(k => d.sur && d.sur[k]);
       return `<ul class="mepw mepw-res mepw-part" data-sens="${d.sens === "v" ? "v" : "h"}" data-aff="${noms ? "nom" : "initiales"}"${attr("data-texte", d.texte)}${st(pastilles(d))}>${quoi.map(k => {
         const p = PARTAGES[k], dans = `<span>${esc(noms ? p[0] : p[1])}</span>`, nom = k === "copier" || k === "natif" ? p[0].replace("…", "") : "Partager sur " + p[0];
@@ -261,8 +265,9 @@ const ELEMENTS = {
     },
   },
   defilant: {
-    nom: "Bandeau défilant", ic: "⇠", texte: true, css: ["defilant"], auto: () => true,
+    nom: "Bandeau défilant", ic: "⇠", texte: true, css: ["defilant"], auto: d => !d.vert, regle: (a, it, k) => DefilantPlus.regle(a, it, k),
     html(d) {
+      if (DefilantPlus.plus(d)) return DefilantPlus.html(d);      // mod-defilant.js
       const phrases = String(d.texte || "").split("\n").map(s => s.trim()).filter(Boolean);
       if (!phrases.length) return absent("Bandeau défilant : écrire le texte dans le volet de droite");
       const sep = d.sep ? `<i aria-hidden="true">${esc(d.sep)}</i>` : "", unite = cache => `<span${cache ? ' aria-hidden="true"' : ""}>${phrases.map(p => `<em>${esc(p)}</em>${sep}`).join("")}</span>`;

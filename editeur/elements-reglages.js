@@ -22,11 +22,6 @@ function liste(chemin, items, o) {    // o : nom(x, i) · corps(base, x, i) · p
       + `</div>${on ? `<div class="corpsi">${o.corps(`a.${chemin}.${i}`, x, i)}</div>` : ""}</div>`;
   }).join("")}<div class="outils">${bouton("itemAjoute", "＋ " + o.plus, ` data-c="${chemin}"`)}${o.autres || ""}</div></div>`;
 }
-const pastillesVolet = d => `${segs("Montrer", "a.aff", [["initiales", "Initiales"], ["nom", "Nom entier"]])}${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]])}${segs("Alignement", "a.al", [["g", "⇤"], ["c", "↔"], ["d", "⇥"]])}
-  ${num("Taille", "a.taille", { min: 20, max: 120, u: "px" })}${num("Écart", "a.gap", { min: 0, max: 60, u: "px" })}${num("Taille du signe", "a.k", { min: 0.2, max: 0.8, pas: 0.02 })}${choix("Graisse", "a.gras", [["", "Grasse"], ["400", "Normale"], ["600", "Demi-grasse"], ["900", "Très grasse"]])}
-  ${choix("Forme", "a.forme", [["", "Ronde"], ["arrondi", "Coins arrondis"], ["carre", "Carrée"], ["libre", "Arrondi choisi"]], true)}${d.forme === "libre" ? num("Arrondi", "a.rayon", { min: 0, max: 60, u: "px" }) : ""}
-  ${couleur("Fond", "a.fond")}${couleur("Couleur", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 8, u: "px" })}${couleur("Couleur du contour", "a.bc")}
-  ${sous("Au survol")}${boutonSurvol()}${couleur("Fond", "a.fonds")}${couleur("Couleur", "a.couleurs")}`;
 const GRAISSES = [["", "Demi-grasse"], ["400", "Normale"], ["700", "Grasse"]], TROIS = [["g", "⇤"], ["c", "↔"], ["d", "⇥"]], TEXTE3 = [["left", "⇤"], ["center", "↔"], ["right", "⇥"]];
 
 /* ---------- le volet de chaque sorte : neuf(chemin) donne un nouvel élément de liste, volet(d, a) les groupes de réglages ---------- */
@@ -76,12 +71,9 @@ const REGLAGES = {
         <p class="petit">La vidéo se regarde en mode « Naviguer ».</p>`, true);
     },
   },
-  son: {
-    volet(d) {
-      return groupe("w-son", "Son", `<div class="outils">${bouton("sonChoisit", d.src ? "Changer le fichier…" : "Choisir le fichier…")}</div>${d.src ? `<p class="petit nomf">${nomFichier(d.src)}</p>` : ""}
-        ${champ("Ou une adresse", "a.src", "https://…/musique.mp3", null, true)}${champ("Titre affiché", "a.titre", "facultatif", null, true)}${num("Taille du titre", "a.tt", { min: 9, max: 60, u: "px" })}${couleur("Couleur du titre", "a.tc")}
-        ${coche("a.boucle", "En boucle")}${coche("a.sansTel", "Sans bouton de téléchargement")}<p class="petit">Le lecteur est celui du navigateur : son dessin change d'un appareil à l'autre.</p>`, true);
-    },
+  son: {                              // mod-son.js
+    ajoute(a) { SonPlus.neuve(x => { const l = a.data.items = a.data.items || []; l.push(x); ouverts[cleAjout(a) + "|items"] = l.length - 1; finListe(); }); return true; },
+    volet: (d, a) => SonPlus.volet(d, a),
   },
   ancre: {
     volet(d, a) {
@@ -126,7 +118,7 @@ const REGLAGES = {
             ${num("Latitude", "a.lat", { pas: 0.0001 })}${num("Longitude", "a.lon", { pas: 0.0001 })}<p class="petit">« Trouver » demande les coordonnées à OpenStreetMap. On peut aussi les taper soi-même.</p>
             ${num("Zoom", "a.zoom", { min: 2, max: 19 })}${choix("Dessin", "a.fond", [["", "Classique"], ["hot", "Clair"], ["cyclosm", "Vélo"], ["transportmap", "Transports"]])}
             ${coche("a.repere", "Montrer l'épingle", true)}${coche("a.lien", "Lien « Agrandir la carte » dessous", false, true)}${d.lien ? champ("Texte du lien", "a.lienTexte", "Agrandir la carte") : ""}`}
-        ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}<p class="petit">Noir et blanc, teinte : groupe « Effets ». La carte se manipule en mode « Naviguer ».</p>`, true);
+        ${champ("Titre", "a.titre", "pour les lecteurs d'écran")}<p class="petit">La carte se manipule en mode « Naviguer ».</p>`, true) + PlanPlus.volet(d);      // mod-plan.js
     },
   },
   code: {
@@ -165,25 +157,19 @@ const REGLAGES = {
       return groupe("w-res-l", `Liens (${items.length})`, liste("items", items, {
           nom: x => x.nom || de(x)[0],
           corps: (b, x) => choix("Réseau", b + ".r", Object.keys(RESEAUX).map(k => [k, RESEAUX[k][0]]).concat([["", "Autre"]]), true) + champ("Adresse", b + ".href", x.r === "mail" ? "mailto:nom@exemple.ch" : x.r === "tel" ? "tel:+4122…" : "https://…", null, true)
-            + (x.href ? "" : alerte("Sans adresse, ce lien ne paraît pas.")) + champ("Nom", b + ".nom", de(x)[0], null, true) + champ("Signe dans la pastille", b + ".txt", de(x)[1]) + image("Ou une image à vous", b + ".img", x.img),
-          plus: "Ajouter un lien" }) + `<p class="petit">Pas de logos dessinés ici : des initiales, le nom, ou vos propres images.</p>`, true)
-        + groupe("w-res", "Présentation", pastillesVolet(d));
+            + (x.href ? "" : alerte("Sans adresse, ce lien ne paraît pas.")) + champ("Nom", b + ".nom", de(x)[0], null, true) + champ("Signe dans la pastille", b + ".txt", de(x)[1]) + champSymbole("Ou un symbole", b + ".ic", x.ic) + image("Ou une image à vous", b + ".img", x.img),
+          plus: "Ajouter un lien" }) + `<p class="petit">Initiales, nom ou symbole du réseau : « Présentation », « Montrer ».</p>`, true)
+        + groupe("w-res", "Présentation", PastillesPlus.presentation(d));
     },
   },
   partage: {
     volet(d) {
       return groupe("w-part", "Partage", `<div class="rang seul"><label>Proposer</label></div><div class="coches2">${Object.keys(PARTAGES).map(k => `<label><input type="checkbox" data-k="a.sur.${k}"> ${PARTAGES[k][0]}</label>`).join("")}</div>
         ${champ("Texte proposé", "a.texte", "le titre de la page")}<p class="petit">Chaque bouton ouvre le réseau avec l'adresse de la page. « Partager… » ouvre le menu de partage du téléphone : il ne paraît que là où ce menu existe.</p>`, true)
-        + groupe("w-res", "Présentation", pastillesVolet(d));
+        + groupe("w-res", "Présentation", PastillesPlus.presentation(d));
     },
   },
-  defilant: {
-    volet() {
-      return groupe("w-def", "Bandeau défilant", `${zone("Texte (une phrase par ligne)", "a.texte", { rangs: 3 })}${champ("Signe entre les phrases", "a.sep", "aucun ( ✦ · — ★ )")}${couleur("Couleur du signe", "a.sc")}
-        ${num("Vitesse", "a.vitesse", { min: 10, max: 400, u: "px/s" })}${segs("Sens", "a.sens", [["g", "⇠ Vers la gauche"], ["d", "Vers la droite ⇢"]])}${num("Écart", "a.gap", { min: 0, max: 200, u: "px" })}
-        ${coche("a.pause", "S'arrêter quand la souris est dessus", true)}<p class="petit">Police, taille, couleur : groupe « Texte ». Fond : groupe « Fond ». Hauteur de la bande : « Marge intérieure ».</p>`, true);
-    },
-  },
+  defilant: { neuf: () => ({ t: "Des mots" }), volet: d => DefilantPlus.volet(d) },      // mod-defilant.js
   blocs: {
     neuf: () => ({ t: "Nouveau bloc", texte: "Le texte de ce bloc.", bl: "En savoir plus", href: "#" }),
     volet(d) {

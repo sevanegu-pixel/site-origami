@@ -18,7 +18,7 @@
 "use strict";
 const Parties = (() => {
   const ON = ".on.on.on.on", OUV = "[open][open][open][open]", ICI = ".mepw-ici.mepw-ici.mepw-ici.mepw-ici";
-  const O = ">.mepw>.mepw-ong-t>button", D = ">.mepw>details", BL = ">.mepw>.mepw-bloc", BC = BL + ">.mepw-bloc-c>", G = ">.mepw>", TB = ">.mepw>table>", ME = ">.mepw>.mepw-liens>li";
+  const O = ">.mepw>.mepw-ong-t>button", D = ">.mepw>details", BL = ">.mepw>.mepw-bloc", BC = BL + ">.mepw-bloc-c>", G = ">.mepw>", TB = ">.mepw>table>", ME = ">.mepw>.mepw-liens>li", SO = ">.mepw>.mepw-so>", PE = ">.mepw .mepw-plan-e";
   const des = d => /^(diapo|bande)$/.test(d.mode);      // une galerie qui défile
   const avec = k => d => (d.items || []).some(x => x && x[k]);      // au moins une entrée en a
   const MODULES = {
@@ -106,8 +106,8 @@ const Parties = (() => {
       { k: "fin", f: "f", n: "Le texte de la fin", q: G + ".mepw-reb-fin", etat: 1, si: d => d.fin === "texte" || d.pd > 0 }] },
     reseaux: { un: "celui-ci", l: [
       { k: "tous", f: "p", n: "Toutes les pastilles", q: ">.mepw>li>a" },
-      { k: "un", f: "p", n: "Pastille", q: i => `>.mepw>li:nth-of-type(${i})>a`, par: 1 }] },
-    partage: { l: [{ k: "tous", f: "p", n: "Toutes les pastilles", q: ">.mepw>li>:is(a,button)" }] },
+      { k: "un", f: "p", n: "Pastille", q: i => `>.mepw>li:nth-of-type(${i})>a`, par: 1 }, { k: "sig", f: "i", n: "Les symboles", q: ">.mepw>li>a>.mepw-ic", si: d => !!PastillesPlus.aff(d) || (d.items || []).some(x => x && x.ic) }, { k: "nom", f: "m", n: "Les noms", q: ">.mepw>li>a>span" , si: d => PastillesPlus.aff(d) !== "symbole" }, { k: "av", f: "h", n: "Le mot devant", q: ">.mepw>.mepw-res-av", si: d => !!String(d.av || "").trim() }] },
+    partage: { l: [{ k: "tous", f: "p", n: "Toutes les pastilles", q: ">.mepw>li>:is(a,button)" }, { k: "sig", f: "i", n: "Les symboles", q: ">.mepw>li>:is(a,button)>.mepw-ic", si: d => !!PastillesPlus.aff(d) }, { k: "nom", f: "m", n: "Les noms", q: ">.mepw>li>:is(a,button)>span", si: d => PastillesPlus.aff(d) !== "symbole" }, { k: "av", f: "h", n: "Le mot devant", q: ">.mepw>.mepw-res-av", si: d => !!String(d.av || "").trim() }] },
     menu: { un: "ce lien", l: [
       { k: "liens", f: "a", n: "Tous les liens", q: ME + ">a" },
       { k: "ici", f: "a", n: "Le lien de la page ouverte", q: ME + ">a" + ICI, etat: 1 },
@@ -117,10 +117,24 @@ const Parties = (() => {
       { k: "un", f: "a", n: "Lien", q: i => `${ME}:nth-of-type(${i})>a`, par: 1 }] },
     defilant: { l: [
       { k: "mots", f: "m", n: "Les mots", q: G + ".mepw-def-p>span>em" },
-      { k: "sep", f: "s", n: "Ce qui sépare", q: G + ".mepw-def-p>span>i", si: d => !!d.sep }] },
-    son: { l: [{ k: "titre", f: "t", n: "Le titre", q: G + ".mepw-son-t", si: d => !!d.titre }, { k: "lec", f: "l", n: "Le lecteur", q: G + "audio" }] },
+      { k: "sep", f: "s", n: "Ce qui sépare", q: G + ".mepw-def-p>span>i", si: d => !!d.sep },
+      { k: "pairs", f: "m", n: "Un mot sur deux", q: G + ".mepw-def-p>span>em:nth-of-type(even)" }, { k: "rangs", f: "r", n: "Chaque ligne", q: G + ".mepw-def-p", si: d => d.lg > 1 }, { k: "lpair", f: "m", n: "Une ligne sur deux", q: G + ".mepw-def-p:nth-child(even)>span>em", si: d => d.lg > 1 },
+      { k: "im", f: "i", n: "Les images", q: G + ".mepw-def-p>span>em>:is(img,a>img)", si: d => (d.items || []).some(x => x && x.im) }, { k: "sym", f: "i", n: "Les symboles", q: G + ".mepw-def-p>span>em :is(.mepw-ic)", si: d => (d.items || []).some(x => x && x.ic) }] },
+    son: { l: [
+      { k: "titre", f: "t", n: "Le titre", q: G + ".mepw-son-t", si: d => !SonPlus.lect(d) && !!d.titre }, { k: "lec", f: "l", n: "Le lecteur", q: G + "audio", si: d => !SonPlus.lect(d) },
+      { k: "so", f: "l", n: "Le lecteur", q: G + ".mepw-so", si: d => !!SonPlus.lect(d) },
+      { k: "jeu", f: "b", n: "Le bouton", q: SO + ".mepw-so-b>.mepw-so-j", si: d => !!SonPlus.lect(d) },
+      { k: "aut", f: "b", n: "Les autres boutons", q: SO + ".mepw-so-b>button:not(.mepw-so-j)", si: d => !!SonPlus.lect(d) && (!!d.saut || SonPlus.pistes(d).length > 1) },
+      { k: "ti", f: "t", n: "Le titre", q: SO + ".mepw-so-x>.mepw-son-t", si: d => !!SonPlus.lect(d) && SonPlus.pistes(d).some(x => x.t) },
+      { k: "ar", f: "t", n: "Sous le titre", q: SO + ".mepw-so-x>.mepw-so-a", si: d => !!SonPlus.lect(d) && SonPlus.pistes(d).some(x => x.a) },
+      { k: "po", f: "i", n: "La pochette", q: SO + ".mepw-so-i", si: d => !!SonPlus.lect(d) && d.lect !== "rond" && (!!d.tourne || SonPlus.pistes(d).some(x => x.im)) },
+      { k: "tps", f: "h", n: "Le temps", q: SO + ".mepw-so-h", si: d => !!SonPlus.lect(d) && d.tps !== false },
+      { k: "pis", f: "p", n: "Les pistes", q: G + ".mepw-so-p>li>button", si: d => !!SonPlus.lect(d) && d.liste !== false && SonPlus.pistes(d).length > 1 },
+      { k: "pon", f: "p", n: "La piste en cours", q: G + ".mepw-so-p>li>button" + ON, etat: 1, si: d => !!SonPlus.lect(d) && d.liste !== false && SonPlus.pistes(d).length > 1 }] },
     film: { l: [{ k: "lec", f: "l", n: "Le bouton de lecture", q: G + ".mepw-film-f>i", si: d => !!d.auclic && !d.auto && /^(youtube|vimeo)$/.test(d.source) }] },
-    plan: { l: [{ k: "carte", f: "c", n: "La carte", q: G + "iframe" }, { k: "lien", f: "l", n: "Le lien dessous", q: G + "a", si: d => !!d.lien && d.source !== "google" }] },
+    plan: { l: [{ k: "carte", f: "c", n: "La carte", q: G + ":is(iframe,.mepw-plan-c)" }, { k: "et", f: "e", n: "L'étiquette", q: PE, si: d => PlanPlus.etiq(d) }, { k: "ett", f: "t", n: "Le titre de l'étiquette", q: PE + ">strong", si: d => PlanPlus.etiq(d) && !!(d.et || {}).t },
+      { k: "etx", f: "t", n: "Ses textes", q: PE + ">p", si: d => PlanPlus.etiq(d) && !!((d.et || {}).ad || (d.et || {}).h) }, { k: "eta", f: "a", n: "Le bouton « Y aller »", q: PE + ">a", si: d => !!d.iti }, { k: "ep", f: "y", n: "L'épingle", q: G + ".mepw-plan-c>.mepw-plan-p", si: d => PlanPlus.epingle(d) },
+      { k: "gar", f: "g", n: "En attendant le clic", q: G + ".mepw-plan-c>.mepw-plan-g", si: d => !!d.auclic }, { k: "gab", f: "a", n: "Le bouton « Voir la carte »", q: G + ".mepw-plan-c>.mepw-plan-g>span", si: d => !!d.auclic }, { k: "lien", f: "l", n: "Le lien dessous", q: G + "a", si: d => !!d.lien && d.source !== "google" }] },
     formulaire: { l: [
       { k: "lib", f: "l", n: "Les intitulés", q: G + ".mepw-champs>.mepw-ch>:is(span,legend)" },
       { k: "champs", f: "c", n: "Les champs", q: G + ".mepw-champs>.mepw-ch>:is(input,textarea,select)" },
