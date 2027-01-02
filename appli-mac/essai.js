@@ -3151,7 +3151,7 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
 }
 // 255. Les boutons, les cartes, les en-têtes et pieds de page tout faits (modeles-boutons-plus.js, modeles-cartes.js, modeles-entetes.js) et « Changer l'allure… » (modeles-habille.js) : chacun rangé avec sa vraie
-// image, l'allure d'un bouton ou d'un menu changée sans toucher à ses mots ni à ses liens, le vrai nom du site écrit dans ce qu'on pose, même très long, et tout lisible dans un site clair. Tout s'annule.
+// image, l'allure d'un bouton ou d'un menu changée sans toucher à ses mots ni à ses liens, le vrai nom du site écrit dans ce qu'on pose, même très long, et tout lisible dans un site clair (lisibles.js). Tout s'annule.
 {
   choisit(null); range(); const P255 = JSON.stringify(P), n255 = pile.length, k255 = clePartout(), e255 = JSON.stringify(store.pages[k255] || null), site255 = JSON.stringify(store.pages[CLE_SITE] || null), sales255 = [...sales], err255 = erreursJs.length, dort255 = n => new Promise(f => setTimeout(f, n));
   const jusque255 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort255(100); return f(); }, css255 = (e, q) => win.getComputedStyle(e, q);
@@ -3177,7 +3177,10 @@ if (Teintes.la()) {
     verifie(!deb255.length, "un nom de quarante lettres tient dans cinq modèles, sans déborder (" + deb255.join(" ; ") + ")");
     // un site clair : le menu et le ☰ se lisent
     poseModele("amb-galerie"); await dort255(200); const n1 = pile.length, s3 = await pose255("tete-onglets"), e3 = trouve(s3), on3 = [...e3.querySelectorAll(".mepw-liens>li>a")].map(a => lisible255(css255(a).color, css255(a).backgroundColor)); verifie(on3.length >= 1 && Math.min(...on3) >= 3, "dans un site clair, les onglets du menu se lisent (" + on3.map(x => x.toFixed(1)).join(", ") + ")");
-    const bu255 = e3.querySelector(".mepw-burger"), g3 = lisible255(css255(bu255).color, css255(e3).backgroundColor); verifie(g3 >= 3, "… et son ☰ aussi, au téléphone (" + g3.toFixed(1) + ")"); pas255(n1); pas255(n255);
+    const bu255 = e3.querySelector(".mepw-burger"), g3 = lisible255(css255(bu255).color, css255(e3).backgroundColor); verifie(g3 >= 3, "… et son ☰ aussi, au téléphone (" + g3.toFixed(1) + ")"); pas255(n1);
+    // … ses boutons tout seuls, et la croix d'une fenêtre, blancs d'office
+    NOUVEAUX["mod:bout-serif"](); const b4 = trouve(sel).querySelector("a"), g4 = lisible255(css255(b4).color, css255(doc.body).backgroundColor), p4 = pile.length; verifie(g4 >= 4 && p4 === n1 + 1, "… un bouton sans fond, posé d'un seul pas (" + g4.toFixed(1) + ")"); pas255(n1); choisit(null);
+    poseModele("fen-formules"); await dort255(120); const w5 = trouve(cleSection({ id: fenId })), g5 = lisible255(css255(w5.querySelector(".mepf-x")).color, css255(w5).backgroundColor); verifie(g5 >= 3, "… et la croix d'une fenêtre (" + g5.toFixed(1) + ")"); pas255(n1); choisit(null); pas255(n255);
   } finally {
     Habille.ferme(); choisit(null); pas255(n255); choisit(null); if (site255 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(site255);
     if (e255 === "null") delete store.pages[k255]; else store.pages[k255] = JSON.parse(e255); sales = new Set(sales255); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();

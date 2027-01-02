@@ -28,7 +28,7 @@
     ] }; }),
 
     fen("lettre-ronde", "Toute ronde", "infolettre newsletter cercle rond tourne inscription mail pastille", () => ({ w: 500, h: 500, wm: 334, hm: 334, c: {}, fen: { anim: "tourbillon", xp: "coin", xc: N, xf: JAUNE, ouv: "defile", pct: 60, freq: "semaine" }, objets: [
-      F("ellipse", C(-250, 0, 500, { h: 500 }), C(-167, 0, 334, { h: 334 }), { bg: P3 }, "Rond"), T("LES NOUVELLES · UNE FOIS PAR MOIS · PAS PLUS · ".repeat(3), C(-226, 238, 452, { fs: 19, lh: 1.25, hors: 1 }), C(-155, 160, 310, { fs: 12, lh: 1.25, hors: 1 }), "t5", c(mil, NOIR, { gras: "700", ls: 1, cb: { t: "cercle", u: true } }, sansfin("tourne", { dur: 40 })), "Texte en rond"),
+      F("ellipse", C(-250, 0, 500, { h: 500 }), C(-167, 0, 334, { h: 334 }), { bg: P3 }, "Rond"), T("LES NOUVELLES · UNE FOIS PAR MOIS · PAS PLUS · ".repeat(3), C(-226, 238, 452, { fs: 19, lh: 1.25, hors: 1 }), C(-155, 160, 310, { fs: 12, lh: 1.25, hors: 1 }), "t5", c(mil, NOIR, ft("Barlow", { gras: "700", ls: 1, cb: { t: "cercle", u: true } }), sansfin("tourne", { dur: 40 })), "Texte en rond"),
       T("On t'écrit ?", C(-160, 128, 320, { fs: 56, lh: 1.02 }), C(-110, 74, 220, { fs: 38, lh: 1.02 }), "t1", c(NOIR, mil), "Titre"), X("formulaire", lettre("affiche", K(P3, 0, R), { bouton: "D'accord" }), C(-140, "+14", 280), C(-100, "+4", 200), c(NOIR, t5()), "Inscription"),
     ] })),
 
@@ -65,7 +65,7 @@
   ajouteModeles(FAM, [
     fen("invitation", "Carton d'invitation", "rsvp invitation réponse mariage fête présence anniversaire vernissage", () => ({ w: 540, h: 0, hb: 14, wm: 334, hm: 0, hbm: 7, c: { bg: "#fffdf4", tex: [GRAIN] }, fen: { anim: "deplie", xc: N }, objets: [
       F(["cadrebancal", { e: 12 }], C(-256, 14, 512, { h: 300, jusqua: "Formulaire", pad: 34 }), C(-160, 7, 320, { h: 300, jusqua: "Formulaire", pad: 31 }), { bg: P3 }, "Cadre"), T("Tu viens ?", C(-200, 62, 400, { fs: 78, lh: 1 }), C(-130, 46, 260, { fs: 58, lh: 1 }), "t1", c(mil, ft("Caveat", { color: R, gras: "700" })), "Titre"), T("Samedi dès 18 h, il y aura de la soupe, des amis et un film sur le mur du voisin.", C(-190, "+6", 380, { fs: 18, lh: 1.45 }), C(-126, "+4", 252, { fs: 16.5, lh: 1.42 }), "t5", c(NOIR, mil), "Texte"),
-      X("formulaire", form("minimal", K("#fffdf4", 0, R), [{ type: "radio", l: "Ta réponse", opts: "Oui, évidemment\nNon, je boude", req: true, st: "carte" }, { type: "compteur", l: "On sera", min: 1, max: 12, val: "2", w: 6 }, { type: "texte", l: "Prénom", req: true, w: 6 }], "Répondre", { objet: "Réponse à l'invitation", cf: P3 + "33" }, { pf: P3 + "33", cf: W, cb: P3 }), C(-190, "+22", 380), C(-126, "+18", 252), c(NOIR, t5()), "Formulaire"),
+      X("formulaire", form("minimal", K("#fffdf4", 0, R), [{ type: "radio", l: "Ta réponse", opts: "Oui, évidemment\nNon, je boude", req: true, st: "carte" }, { type: "compteur", l: "On sera", min: 1, max: 12, val: "2", w: 6 }, { type: "texte", l: "Prénom", req: true, w: 6 }], "Répondre", { objet: "Réponse à l'invitation", cf: R + "1f" }, { pf: R + "1f", cf: W, cb: R }), C(-190, "+22", 380), C(-126, "+18", 252), c(NOIR, t5()), "Formulaire"),
     ] })),
 
     fen("rappel", "On t'appelle ?", "téléphone rappel appel numéro contact parler moment", () => ({ w: 700, h: 340, hb: 46, wm: 334, hm: 0, hbm: 34, c: { bg: V, dep: "hidden" }, fen: { anim: "droite", dur: 450 }, objets: [
@@ -83,7 +83,7 @@
 
     fen("rendez-vous", "Prendre rendez-vous", "rendez-vous date heure calendrier réserver créneau visite", () => ({ w: 560, h: 0, hb: 44, wm: 334, hm: 0, hbm: 34, c: { bg: W, rayon: 20 }, fen: { anim: "bas", xc: N }, objets: [
       F("arrondi", C(-236, 44, 78, { h: 78 }), C(-150, 36, 58, { h: 58 }), { bg: R }, "Feuille de calendrier"), T(String(new Date(Date.now() + 2 * 864e5).getDate()), C(-236, 60, 78, { fs: 42, lh: 1.1, hors: 1 }), C(-150, 48, 58, { fs: 30, lh: 1.1, hors: 1 }), "t2", c(CL, mil), "Jour"), T("On se voit quand ?", C(-138, 50, 360, { fs: 38, lh: 1.05 }), C(-78, 38, 230, { fs: 28, lh: 1.05 }), "t2", NOIR, "Titre"), T("Une demi-heure, autour d'un café.", C(-138, "+4", 360, { fs: 17, lh: 1.4 }), C(-78, "+2", 210, { fs: 15.5, lh: 1.35 }), "t5", NOIR, "Texte"),
-      X("formulaire", form("galet", K(W, 0, R), [{ type: "date", l: "Le jour", min: "auj", req: true, w: 6 }, { type: "choix", l: "L'heure", opts: "9 h\n11 h\n14 h\n16 h", req: true, w: 6 }, Object.assign({}, NOM, { w: 6 }), Object.assign({}, MAIL, { w: 6 })], "Bloquer ce moment", { objet: "Rendez-vous" }), C(-236, "+28", 472), M("+24"), c(NOIR, t5()), "Formulaire"),
+      X("formulaire", form("galet", K(W, 0, R), [{ type: "date", l: "Le jour", min: "auj", req: true, w: 6 }, { type: "choix", l: "L'heure", opts: "9 h\n11 h\n14 h\n16 h", req: true, w: 6 }, Object.assign({}, NOM, { w: 6 }), Object.assign({}, MAIL, { w: 6 })], "Bloquer ce moment", { objet: "Rendez-vous", cf: R + "1a", cb: R }), C(-236, "+28", 472), M("+24"), c(NOIR, t5()), "Formulaire"),
     ] })),
 
     fen("prochaines-dates", "Les prochaines dates", "agenda dates calendrier tournée programme billets liste", () => ({ w: 720, h: 0, hb: 44, wm: 340, hm: 0, hbm: 34, c: { bg: N, bd: { e: 1, c: P3 + "66" } }, fen: { anim: "store" }, objets: [

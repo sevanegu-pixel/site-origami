@@ -92,7 +92,9 @@ function poseDecrit(f, nom) {         // pose ce que rend fait() ; un seul pas p
   if (f.sorte === "page") return PagesModeles.pose(f);
   if (f.sorte === "objet") {
     let gd = f.gd; if (f.vue && f.vue !== appareil) { if (enApercu) gd = Object.assign({}, f.gm, { w: 390 }, f.gm && f.gm.tl ? { tl: undefined, x: undefined } : {}); else document.querySelector(`#appareil [data-v="${f.vue}"]`).click(); }      // un modèle fait pour le téléphone : on passe à sa vue (l'aperçu, lui, le montre ici même, large comme un téléphone)
-    return ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, gd, gm: f.gm, gt: f.gt, c: f.c, libre: f.libre, commun: f.commun });
+    const v = valide, p = peint; valide = () => {}; peint = () => {};      // l'objet, puis ses couleurs, qui se lisent là où il tombe (lisibles.js) : un seul pas
+    try { ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, gd, gm: f.gm, gt: f.gt, c: f.c, libre: f.libre, commun: f.commun }); Lisible.ici(sel); } finally { valide = v; peint = p; }
+    rendu(); valide(); peint(); return;
   }
   if (f.sorte === "objets") return poseObjets(f, nom);
   if (f.sorte === "fiches") { if (!pose(copie(f.fiches), 0, 0, true)) dit("Ce modèle n'a rien pu poser ici"); return; }
@@ -109,7 +111,7 @@ function poseObjets(brut, nom) {      // des objets ensemble, dans une boîte in
     const wm = f.wm || (f.w <= 350 ? f.w : it.m.w); Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm, h: f.hm || (wm === f.w ? f.h : it.m.h) }); delete it.m.wl;
   }
   const cles = {}, place = o => { const k = poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]); if (o[5]) cles[o[5]] = k; return k; };
-  const faits = f.objets.map(o => [place(o), o[6]]); faits.forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
+  const faits = Lisible.section(f, Lisible.sous(B)).objets.map(o => [place(o), o[6]]); faits.forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
   sel = B; sels = [B]; rendu(); valide(); peint(); if (suit) Lisible.replace(brut, faits.map(x => x[0]), B);
 }
 

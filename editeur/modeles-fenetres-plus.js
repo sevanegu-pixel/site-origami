@@ -64,7 +64,7 @@ const MFX = (() => {
       B("Oui, garde-la-moi", C(34, 356, 220, { h: 46, fs: 24, rot: -1 }), C(-146, 490, 210, { h: 46, fs: 22, rot: -1 }), c(ft("Caveat", { gras: "700", color: N, bg: JAUNE }), HV({ dy: -2, rot: 2 })), "Bouton"),
     ] }; }),
 
-    fen("pense-bete", "Pense-bête", "note post-it pense-bête jaune papier rappel liste main", () => ({ w: 370, h: 0, hb: 0, wm: 300, hm: 0, hbm: 0, c: {}, d: { rot: -3 }, m: { rot: -2 }, fen: { anim: "feuille", xc: N }, objets: [
+    fen("pense-bete", "Pense-bête", "note post-it pense-bête jaune papier rappel liste main", () => ({ w: 370, h: 0, hb: 0, wm: 300, hm: 0, hbm: 0, c: {}, d: { rot: -3 }, m: { rot: -2 }, fen: { anim: "feuille", xc: W }, objets: [
       F("corne", C(-185, 0, 370, { h: 300, jusqua: "Lien", pad: 40 }), C(-150, 0, 300, { h: 300, jusqua: "Lien", pad: 34 }), c({ deg: { a: 170, c1: "#fff08a", c2: "#ffe14d" } }, ombre(18, 34)), "Feuille"), F("scotch", C(-60, -18, 120, { h: 38, rot: 4 }), C(-50, -16, 100, { h: 32, rot: 4 }), { bg: "#ffffffb3" }, "Scotch"),
       T("À retenir", C(-150, 40, 230, { fs: 38, lh: 1.05 }), C(-122, 36, 180, { fs: 34, lh: 1.05 }), "t2", c(NOIR, ft("Gochi Hand")), "Titre"),
       ...["Samedi, 17 h", "Un pull, il fait frais", "Un copain, ou deux"].flatMap((t, i) => [F("coche", C(-150, "+" + (i ? 20 : 22), 20, { h: 18, sous: i ? "Ligne " + i : "Titre" }), C(-122, "+" + (i ? 16 : 18), 17, { h: 15, sous: i ? "Ligne " + i : "Titre" }), { bg: R }, "Coche " + (i + 1)), T(t, C(-118, "+" + (i ? 12 : 14), 280, { fs: 25, lh: 1.2, sous: i ? "Ligne " + i : "Titre" }), C(-94, "+" + (i ? 9 : 11), 220, { fs: 22, lh: 1.2, sous: i ? "Ligne " + i : "Titre" }), "t5", c(NOIR, ft("Gochi Hand")), "Ligne " + (i + 1))]),

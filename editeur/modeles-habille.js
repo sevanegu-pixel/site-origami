@@ -52,7 +52,7 @@ const Habille = (() => {
       if ((d.icp || ex.some(x => x.ic)) && !siens.some(x => x && x.ic)) siens.forEach((x, i) => { x.ic = symbolePour(x.l, i); });
       ["d", "m", "t"].forEach(q => { const g = it[q]; if (!g) return; if (f.g && f.g.h) g.h = f.g.h; else delete g.h; if (g.w == null) return; const coin = d.burger === "toujours", w = coin ? f.w : Math.max(g.w, Math.min(f.w, q === "m" ? 350 : d.pr ? 1120 : 760)); if (coin || g.w < 200) { if ((g.acc || "g") === "c" && g.x != null) g.x = demi(g.x + (g.w - w) / 2); g.w = w; } });
     }
-    accentsTheme(a.data); accentsTheme(it.c); if (f.nom && /^(Menu|Bouton)/.test(it.alias || "")) it.alias = f.nom;
+    accentsTheme(a.data); accentsTheme(it.c); Lisible.ici(s); if (f.nom && /^(Menu|Bouton)/.test(it.alias || "")) it.alias = f.nom;
     rendu(); if (a.type === "bouton") { serre(s, f); rendu(); }
   }
   const geste = id => () => { cibles().forEach(s => habille(s, id)); valide(); peint(); };
