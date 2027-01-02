@@ -2,10 +2,13 @@
    Un décor se note dans l'allure de son objet : c.dec = { t, v, n, k, e, h, a, cs: [couleurs], g, x, sac, sk, sd, df, fixe, dev, op, mel, bo, bf, cache }
      t le décor · v vitesse, n nombre, k taille, e épaisseur, h tremblement (%, 100 : comme il est dessiné) · a direction (degrés) · g le tirage · x un mot
      sac images par seconde · sk la souris (%) · sd ce que fait le défilement (avance, seul, loin), df sa force · fixe tenu à l'écran · dev devant le contenu · lis combien il s'efface sous les textes (%)
+     qd quand il bouge (survol, une, chaque, clic ; rien : toujours) · pour un dessin : st son style, co sa coiffe, mi en miroir, ss sans la ligne du sol
      op opacité (%) · mel mélange avec le dessous · bo les bords qui s'estompent, bf sur quelle part (%) · cache gardé sans se montrer
    decorCompile et cssDecor, appelées par moteur.js, en font ce que lit le site (out.decors et du CSS) : anime-decor.js le joue, anime-scenes.js le dessine. */
 "use strict";
 const FAMILLES_DECORS = [["ciel", "Ciel et lumière"], ["cirque", "Cirque"], ["papier", "Papier"], ["trait", "Traits"], ["matiere", "Matières"], ["illusion", "Illusions"], ["ecran", "Écrans"], ["nature", "Nature"]];
+const FAMILLES_DESSINS = [["perso", "Personnages"], ["pli", "Papier plié"], ["objet", "Objets"], ["signe", "Signes"]];      // des dessins animés, posés comme des objets (anime-dessins.js)
+const estDessin = t => !!(DECORS[t] && DECORS[t][2].dessin), famillesDecor = t => estDessin(t) ? FAMILLES_DESSINS.concat(FAMILLES_DECORS) : FAMILLES_DECORS.concat(FAMILLES_DESSINS);
 /* [nom, famille, réglages de départ (cs : ses couleurs, « @c3 » : celle du thème), ce que veulent dire ses réglages (seuls ceux qui sont là se montrent ;
    une liste : un choix au lieu d'un curseur ; c : ses couleurs ; m : ce que fait la souris), mots pour le trouver] */
 const DECORS = {
@@ -131,6 +134,8 @@ function decorCompile(x) {             // c.dec → ce que lit le script du site
   d.cs = p.cs.map((c, i) => (x.cs && x.cs[i]) || couleurPret(c)); if (+x.g > 0) d.g = +x.g;
   if (p.x) d.x = String(x.x || p.x).slice(0, 60);
   if (/^(avance|seul|loin)$/.test(x.sd || "")) d.sd = x.sd;
+  if (/^(survol|une|chaque|clic)$/.test(x.qd || "")) d.qd = x.qd;
+  if (p.dessin) { if (/^(contour|crayon|serie|bd|papier)$/.test(x.st || "")) d.st = x.st; if (D[3].co && /^[a-z]+$/.test(x.co || "")) d.co = x.co; if (x.mi) d.mi = 1; if (x.ss) d.sol = 0; }
   if (x.fixe) d.fixe = 1; if (decorDevant(x)) d.dev = 1;
   return d;
 }
@@ -153,37 +158,38 @@ const decorVa = (e, G) => !!e && /^(page|section|zone|boite|forme)$/.test(G) || 
 let decorFam = "";                     // la famille de décors que montre le choix
 const decorImage = k => { const v = VIGNETTES[decorVignette(k)]; return v ? `<img src="${esc(new URL(`vignettes/${decorVignette(k)}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""; };
 function choixDecor(pris) {
-  const f = FAMILLES_DECORS.some(x => x[0] === decorFam) ? decorFam : pris ? DECORS[pris][1] : "ciel";
-  return `<div class="dec-fams">${FAMILLES_DECORS.map(x => `<button data-act="decFamille" data-v="${x[0]}"${x[0] === f ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div>
+  const F = famillesDecor(pris), f = F.some(x => x[0] === decorFam) ? decorFam : pris ? DECORS[pris][1] : "ciel";
+  return `<div class="dec-fams">${F.map(x => `<button data-act="decFamille" data-v="${x[0]}"${x[0] === f ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div>
     <div class="dec-grille">${Object.keys(DECORS).filter(k => DECORS[k][1] === f).map(k => `<button data-act="decChoisit" data-v="${k}" data-dec="${k}"${k === pris ? ' class="on"' : ""} title="${esc(DECORS[k][0])}"><i>${decorImage(k)}</i><span>${esc(DECORS[k][0])}</span></button>`).join("")}</div>`;
 }
 const pastillesDecor = cs => `<span>${cs.map(c => `<i style="background:${couleurPret(c, true)}"></i>`).join("")}</span>`;
 function groupeDecorAnime(c, corps, G) {
   const x = c.dec, D = x && DECORS[x.t];
   if (!D) return `<p class="petit">Un dessin qui bouge, derrière ${corps ? "toute la page" : "ce qu'il y a ici"}. La souris et le défilement peuvent jouer avec.</p>${choixDecor("")}`;
-  const L = D[3], k = q => "c.dec." + q, pc = (q, max, pas) => L[q] ? Array.isArray(L[q]) ? choix(q === "a" ? "Sens" : q, k(q), L[q]) : num(L[q], k(q), q === "a" ? { min: -180, max: 180, pas: 5, u: "°", ph: 0 } : { min: q === "h" ? 0 : 10, max, pas: pas || 5, u: "%", ph: D[2][q] || 100 }) : "";
-  return `<div class="dec-tete"><i data-dec="${x.t}">${decorImage(x.t)}</i><div><b>${esc(D[0])}</b><small>${esc(FAMILLES_DECORS.find(f => f[0] === D[1])[1])}</small></div></div>
+  const L = D[3], seul = !!D[2].dessin && G === "forme", k = q => "c.dec." + q, pc = (q, max, pas) => L[q] ? Array.isArray(L[q]) ? choix(L.al || "Sens", k(q), L[q]) : num(L[q], k(q), q === "a" ? { min: -180, max: 180, pas: 5, u: "°", ph: 0 } : { min: q === "h" ? 0 : 10, max, pas: pas || 5, u: "%", ph: D[2][q] || 100 }) : "";
+  return `<div class="dec-tete"><i data-dec="${x.t}">${decorImage(x.t)}</i><div><b>${esc(D[0])}</b><small>${esc(famillesDecor().find(f => f[0] === D[1])[1])}</small></div></div>
     <div class="outils">${bouton("decVoir", "▶ Voir")}${bouton("decHasard", "Autre tirage", ' title="Le même décor, tiré autrement au hasard"')}${bouton("decCache", x.cache ? "Montrer" : "Cacher", ' title="Le garder, avec ses réglages, sans le montrer"')}${bouton("decRetire", "Retirer")}</div>
-    ${x.cache ? `<p class="petit">Ce décor est caché : il ne se montre pas sur le site.</p>` : `<p class="petit">Il reste immobile pendant qu'on règle la page. « Voir » le lance, et le mode « Naviguer » le montre comme sur le site.</p>`}
+    ${x.cache ? `<p class="petit">${D[2].dessin ? "Ce dessin" : "Ce décor"} est caché : il ne se montre pas sur le site.</p>` : `<p class="petit">Il reste immobile pendant qu'on règle la page. « Voir » le lance, et le mode « Naviguer » le montre comme sur le site.</p>`}
     ${L.x ? champ(L.x, k("x"), D[2].x) + `<p class="petit">Sa police est celle ${corps ? "de la page" : "d'ici"} : rubrique « Texte ».</p>` : ""}
-    ${pc("n", 400)}${pc("k", 400)}${pc("e", 400)}${pc("h", 300)}${pc("a")}
+    ${D[2].dessin ? reglagesDessin(L, k) : ""}${pc("n", 400)}${pc("k", D[2].dessin ? 200 : 400)}${pc("e", 400)}${pc("h", 300)}${Array.isArray(L.a) && D[2].dessin ? "" : pc("a")}${D[2].dessin ? coche(k("mi"), "Retourné, comme dans un miroir") + (L.sol ? coche(k("ss"), "Sans la ligne du sol") : "") : ""}
     ${sous("Couleurs")}${L.c.map((n, i) => couleur(n, k("cs." + i))).join("")}
     <div class="dec-palettes" title="Un jeu de couleurs d'un clic">${PALETTES_DECOR.map((p, i) => `<button data-act="decPalette" data-v="${i}" title="${esc(p[0])}">${pastillesDecor(p[1])}</button>`).join("")}</div>
-    ${sous("Mouvement")}${num("Vitesse", k("v"), { min: 0, max: 400, pas: 5, u: "%", ph: 100, aide: "0 : il ne bouge que sous la souris et au défilement" })}${num("Image par image", k("sac"), { min: 0, max: 24, pas: 1, u: "/s", ph: 0, aide: "0 : fluide. 4 à 12 images par seconde : saccadé, comme un dessin animé fait à la main" })}
+    ${sous("Mouvement")}${choix("Quand il bouge", k("qd"), [["", "Toujours"], ["survol", "Quand la souris est dessus"], ["une", "Une fois, quand il paraît à l'écran"], ["chaque", "Chaque fois qu'il paraît à l'écran"], ["clic", "Quand on clique dessus"]], true)}${x.qd === "survol" ? `<p class="petit">Sur un téléphone, où personne ne passe dessus, il bouge toujours.</p>` : ""}${num("Vitesse", k("v"), { min: 0, max: 400, pas: 5, u: "%", ph: 100, aide: "0 : il ne bouge que sous la souris et au défilement" })}${num("Image par image", k("sac"), { min: 0, max: 24, pas: 1, u: "/s", ph: 0, aide: "0 : fluide. 4 à 12 images par seconde : saccadé, comme un dessin animé fait à la main" })}
     ${choix("Quand la page défile", k("sd"), [["", "Rien de plus"], ["avance", "Il s'agite"], ["seul", "Il n'avance qu'alors"]].concat(corps ? [] : [["loin", "Il glisse moins vite (au loin)"]]), true)}${x.sd ? num("Force", k("df"), { min: 10, max: 300, pas: 10, u: "%", ph: 100 }) : ""}
     ${num("Jeu de la souris", k("sk"), { min: 0, max: 300, pas: 10, u: "%", ph: 100, aide: "0 : il ne sent pas la souris" })}<p class="petit">${esc(L.m)}</p>
-    ${sous("Place")}${num("Opacité", k("op"), { min: 0, max: 100, pas: 5, u: "%", ph: 100, })}${num("S'efface sous les textes", k("lis"), { min: 0, max: 100, pas: 5, u: "%", ph: D[2].lis || 0, aide: "Il pâlit autour de ce qui est écrit, qui se lit mieux" })}
+    ${sous("Place")}${num("Opacité", k("op"), { min: 0, max: 100, pas: 5, u: "%", ph: 100, })}${seul ? "" : num("S'efface sous les textes", k("lis"), { min: 0, max: 100, pas: 5, u: "%", ph: D[2].lis || 0, aide: "Il pâlit autour de ce qui est écrit, qui se lit mieux" })}
     ${choix("Mélange", k("mel"), [["", "Normal"], ["screen", "Écran (éclaircit)"], ["multiply", "Produit (fonce)"], ["overlay", "Incrustation"], ["soft-light", "Lumière douce"], ["hard-light", "Lumière crue"], ["lighten", "Éclaircir"], ["darken", "Obscurcir"], ["difference", "Différence"], ["luminosity", "Luminosité"]])}
     ${choix("Bords qui s'estompent", k("bo"), [["", "Aucun"], ["haut", "En haut"], ["bas", "En bas"], ["hb", "En haut et en bas"], ["cotes", "À gauche et à droite"], ["tous", "Les quatre"], ["rond", "En ovale"]], true)}${x.bo ? num("Sur", k("bf"), { min: 2, max: 50, pas: 1, u: "%", ph: 20 }) : ""}
-    ${cocheAct("decDevant", decorDevant(x), corps ? "Devant toute la page" : "Devant le contenu")}${corps ? "" : coche(k("fixe"), "Tenu à l'écran : " + (G === "section" ? "la section glisse" : "l'objet glisse") + " dessus, comme une fenêtre")}
-    ${repli("decors", "Changer de décor", choixDecor(x.t), false)}`;
+    ${seul ? "" : cocheAct("decDevant", decorDevant(x), corps ? "Devant toute la page" : "Devant le contenu")}${corps || seul ? "" : coche(k("fixe"), "Tenu à l'écran : " + (G === "section" ? "la section glisse" : "l'objet glisse") + " dessus, comme une fenêtre")}
+    ${repli("decors", D[2].dessin ? "Changer de dessin" : "Changer de décor", choixDecor(x.t), false)}`;
 }
 const cadresDecor = () => (Pareils.la() ? Pareils.tous(sel).slice(0, 24) : (sels.length ? sels : [sel]).map(s => s && trouve(s))).filter(Boolean);
 function voirDecor(s) { if (doc) cadresDecor().forEach(e => MepDecors.joue(doc, e, s || 8)); }
 const chaqueDecor = fn => { (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s, true); if (it) fn(it.c, s); }); rendu(); valide(); peint(); };
 function poseDecor(c, d) {             // d : { t, et ce qu'il change à ses réglages de départ } ; ce qui place le calque reste quand on change de décor
-  const a = c.dec || {}, garde = {}; ["op", "mel", "bo", "bf", "sd", "df", "sac", "sk", "fixe", "v", "lis"].forEach(k => { if (plein(a[k])) garde[k] = a[k]; });
-  c.dec = Object.assign(garde, copie(d), { cs: couleursPret(DECORS[d.t][2].cs.map((x, i) => (d.cs || [])[i] || x)) });
+  const a = c.dec || {}, garde = {}; ["op", "mel", "bo", "bf", "sd", "df", "sac", "sk", "fixe", "v", "lis", "qd"].forEach(k => { if (plein(a[k])) garde[k] = a[k]; });
+  const pareil = estDessin(a.t) && estDessin(d.t); if (pareil) ["st", "co", "mi", "ss", "e", "h"].forEach(k => { if (plein(a[k])) garde[k] = a[k]; });      // d'un dessin à l'autre, la main et les couleurs restent
+  c.dec = Object.assign(garde, copie(d), { cs: couleursPret(DECORS[d.t][2].cs.map((x, i) => (d.cs || [])[i] || pareil && (a.cs || [])[i] || x)) });
 }
 const FAITS_DECORS = {
   decFamille: ev => { decorFam = ev.currentTarget.dataset.v; const y = panneau.scrollTop; peint(); panneau.scrollTop = y; },

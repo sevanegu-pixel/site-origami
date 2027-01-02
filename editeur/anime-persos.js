@@ -71,10 +71,12 @@
       var C = Crayon(D), L = typeof l === "function" ? l(D) : l, H = typeof h === "function" ? h(D) : h, g = f(D, C, L, H), B = b == null ? 7 : b === "c" ? H / 2 : b;
       return function (t, dt) {
         var x = D.x, u = C.u = min(D.w / L, D.h / H) * D.k, m = D.m, s = D.d.mi ? -1 : 1, X = D.w / 2, Y = D.h / 2 + (H / 2 - B) * u;
-        C.mx = (m.x - X) / u * s; C.my = (m.y - Y) / u; C.mp = m.p * m.k; x.save(); x.translate(X, Y); x.scale(s * u, u); g(t, dt); x.restore();
+        C.mx = (m.x - X) / u * s; C.my = (m.y - Y) / u; C.mp = m.p * m.k; x.save(); x.translate(X, Y);
+        for (var i = 0; i < m.clics.length; i++) { var c = m.clics[i], q = c.t / 0.55; if (q < 1 && c.x > -9 && c.y > -9 && c.x < D.w + 9 && c.y < D.h + 9) { q = sin(q * PI) * m.k; x.translate(0, -7 * q * u); x.scale(1 - 0.05 * q, 1 + 0.06 * q); } }      // un clic dessus : il saute
+        x.scale(s * u, u); g(t, dt); x.restore();
       };
     };
-    S[nom].t0 = t0; S[nom].l = l; S[nom].h = h;
+    S[nom].t0 = t0; S[nom].prop = function (d) { var D = { n: d && d.n > 0 ? d.n / 100 : 1, d: d || {} }; return [l, h].map(function (v) { return typeof v === "function" ? v(D) : v; }); };      // ses proportions, pour la boîte où il se pose
   };
 /*[/crayon]*/
 
@@ -185,7 +187,15 @@
   var defile = function (C, a, b, x0) { if (C.D.d.sol === 0) return; var i, n = 7, l = (b - a) / n, X; for (i = 0; i < n; i++) { X = a + tour(i * l - x0, b - a); var L = l * (0.35 + 0.4 * abs(C.D.j(i * 5))), q = min(1, (X - a) / 12, (b - X) / 12); C.trait([X, C.J(i) * 0.6, min(b, X + L), C.J(i + 3) * 0.6], 2, 1.1 * max(0.1, q), { p: 1, i: i + 30 }); } };      // le sol qui passe sous ses pieds
 /*[/marcher]*/
 
-/*[pe-marche corps marcher]*/
+/*[parapluie crayon]*/
+  /* Un parapluie ouvert, tenu en X, Y, penché de a. */
+  var parapluie = function (C, X, Y, a, k) {
+    var x = C.x, i, P, R = 31; x.save(); x.translate(X, Y); x.rotate(a); x.scale(k, k); C.trait([0, 5, 0, -48], 2, 1.7, { i: 41 }); C.trait([0, 5, 0, 9, 3, 11, 6, 9, 6, 7], 2, 1.7, { i: 42 });
+    for (i = 0; i < 4; i++) { var u = -R + i * R / 2, v = u + R / 2, h = function (X) { return X * 0.5; }; P = [u, -26, mele(u, v, 0.5), -30, v, -26]; C.forme(P.concat([h(v) * 1.3, -41.5 + abs(v) * 0.13, 0, -48.6, h(u) * 1.3, -41.5 + abs(u) * 0.13]), i % 2 ? 1 : 2, { i: 43 + i }); } C.trait([0, -47, 0, -52], 2, 1.6, { i: 49 }); x.restore();
+  };
+/*[/parapluie]*/
+
+/*[pe-marche corps marcher parapluie]*/
   dessin("pe-marche", 104, 118, 13.05, function (D, C) {
     var g = +D.d.a || 0;
     return function (t) {
@@ -196,11 +206,6 @@
         { co: "melon", av: function (A) { if (g === 2) parapluie(C, A.mg[0], A.mg[1], 0.16 + s * 0.03, 0.8); }, pr: mal });
     };
   });
-  /* Un parapluie ouvert, tenu en X, Y, penché de a. */
-  var parapluie = O.parapluie = function (C, X, Y, a, k) {
-    var x = C.x, i, P, R = 31; x.save(); x.translate(X, Y); x.rotate(a); x.scale(k, k); C.trait([0, 5, 0, -48], 2, 1.7, { i: 41 }); C.trait([0, 5, 0, 9, 3, 11, 6, 9, 6, 7], 2, 1.7, { i: 42 });
-    for (i = 0; i < 4; i++) { var u = -R + i * R / 2, v = u + R / 2, h = function (X) { return X * 0.5; }; P = [u, -26, mele(u, v, 0.5), -30, v, -26]; C.forme(P.concat([h(v) * 1.3, -41.5 + abs(v) * 0.13, 0, -48.6, h(u) * 1.3, -41.5 + abs(u) * 0.13]), i % 2 ? 1 : 2, { i: 43 + i }); } C.trait([0, -47, 0, -52], 2, 1.6, { i: 49 }); x.restore();
-  };
 /*[/pe-marche]*/
 
 /*[pe-course corps marcher]*/
@@ -214,7 +219,7 @@
   });
 /*[/pe-course]*/
 
-/*[pe-fil corps]*/
+/*[pe-fil corps parapluie]*/
   dessin("pe-fil", 300, 150, 16.4, function (D, C) {
     var S0 = 19, o = +D.d.a || 0;
     return function (t) {              // elle traverse, se retourne, et revient
@@ -223,7 +228,7 @@
       var ba = bruit(t * 0.6, 20) * 0.32 + 0.06 * sin(t * 2.3), hx = mele((A.x + B.x) / 2, av, 0.35), hy = creux(hx) - 47.5, i, L = []; for (i = 0; i <= 30; i++) L.push(-150 + i * 10, creux(-150 + i * 10));
       C.trait([-147, 7, -147, creux(-150) - 6], 2, 2.6, { a: 1, i: 31 }); C.trait([147, 7, 147, creux(150) - 6], 2, 2.6, { a: 1, i: 32 }); C.trait(L, 2, 1.3, { i: 33 });
       var P = { h: [hx, hy], s: s, t: ba * 0.7, n: -ba * 0.5, f: 0.25, jg: { x: A.x, y: A.y }, jd: { x: B.x, y: B.y } };
-      if (o === 1) { P.bg = [1.9 - ba, 0.5]; P.bd = [-1.25 - ba, 0.1]; corps(C, P, { co: "chignon", tutu: 1, av: function (A) { O.parapluie(C, A.mg[0], A.mg[1], -ba * 1.4, 0.62); } }); return; }
+      if (o === 1) { P.bg = [1.9 - ba, 0.5]; P.bd = [-1.25 - ba, 0.1]; corps(C, P, { co: "chignon", tutu: 1, av: function (A) { parapluie(C, A.mg[0], A.mg[1], -ba * 1.4, 0.62); } }); return; }
       if (o === 2) { P.bg = [1.5 + ba, 0.1]; P.bd = [-1.5 + ba, -0.1]; P.t *= 1.5; corps(C, P, { co: "chignon", tutu: 1 }); return; }
       var mx = hx + s * 8, my = hy - 14, pe = -ba * 0.9, bout = function (l) { return [mx + cos(pe) * l, my + sin(pe) * l + abs(l * l * l) * 0.00004]; }, g = bout(s * 9), e = bout(-s * 9); P.bg = { x: g[0], y: g[1], c: s }; P.bd = { x: e[0], y: e[1], c: s };
       corps(C, P, { co: "chignon", tutu: 1, pr: function () { for (var i = -6, L = []; i <= 6; i++) { var b = bout(i * 10); L.push(b[0], b[1]); } C.trait(L, 2, 2, { i: 34 }); } });
@@ -372,12 +377,12 @@
   }, 3);
 /*[/pe-chute]*/
 
-/*[pe-parapluie corps pe-marche]*/
+/*[pe-parapluie corps pe-marche parapluie]*/
   dessin("pe-parapluie", 128, 196, 13.5, function (D, C) {
     return function (t) {              // il se laisse porter par le vent
       var x = C.x, th = 0.2 * sin(t * 1.15), v = cos(t * 1.15), i, y = 5 * sin(t * 0.8); for (i = 0; i < 5; i++) { var q = tour(t * 0.33 + i * 0.21, 1), Y = -30 - i * 34 + D.j(i) * 10, X = -74 + q * 140; C.trait([X, Y, X + 10, Y - 3, X + 21, Y + 1, X + 27, Y - 5, X + 22, Y - 8], 2, 0.9 * sin(q * PI), { i: 31 + i, p: 1 }); }
       x.save(); x.translate(sin(t * 0.55) * 8, -176 + y); x.rotate(th); x.translate(0, 62);
-      corps(C, { h: [-5, 57], f: 0.45, t: -0.06 + v * 0.05, n: -0.24, bg: { x: 0.5, y: 2, c: 1 }, bd: [-1.0 - v * 0.35, 0.2], jg: [0.32 - v * 0.3, 0.5 + v * 0.25, 0.35], jd: [-0.18 - v * 0.34, 0.45 + v * 0.3, 0.35] }, { co: "chignon", av: function () { O.parapluie(C, 0, 0, 0, 1.15); } }); x.restore();
+      corps(C, { h: [-5, 57], f: 0.45, t: -0.06 + v * 0.05, n: -0.24, bg: { x: 0.5, y: 2, c: 1 }, bd: [-1.0 - v * 0.35, 0.2], jg: [0.32 - v * 0.3, 0.5 + v * 0.25, 0.35], jd: [-0.18 - v * 0.34, 0.45 + v * 0.3, 0.35] }, { co: "chignon", av: function () { parapluie(C, 0, 0, 0, 1.15); } }); x.restore();
     };
   }, 4);
 /*[/pe-parapluie]*/

@@ -19,6 +19,10 @@ const DU_SITE = [
   "ouverture.js",
   "anime-decor.js",
   "anime-scenes.js",
+  "anime-persos.js",
+  "anime-pliages.js",
+  "anime-objets.js",
+  "anime-signes.js",
   "anime-souris.js",
 ];
 let pret;

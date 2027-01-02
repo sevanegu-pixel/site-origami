@@ -157,14 +157,30 @@ var MepDecors = (function () {
       m.p += ((dedans ? 1 : 0) - m.p) * Math.min(1, dt * 4); m.la = dedans;
       if (P.clics.length) m.clics = P.clics.filter(function (c) { return P.nu - c.t < 4000; }).map(function (c) { return { x: (c.x - r.left) / zoom, y: (c.y - r.top) / zoom + D.marge + dec, t: (P.nu - c.t) / 1000 }; });
     }
+    /* « Quand il bouge » (d.qd) : sous la souris, une fois quand il paraît, chaque fois qu'il paraît, ou à chaque clic ; le reste du temps, il tient la pose (t0). Un dessin qui
+       se trace (S.nom.du : sa durée) repart de rien ; les autres vivent, ou jouent les six secondes qui mènent à leur pose. Rend combien il avance (0 à 1), ou -1 : rien à dessiner. */
+    var S0 = SCENES[d.t] || {}, POSE = S0.t0 || 12, DUREE = S0.du || 6, court = false, parti = false, guette = false, dessus = false, elan = 0, clic = 0, essai = 0;
+    I.repose = function () { if (!d.qd) return; T = D.t = POSE; court = parti = guette = false; elan = 0; };
+    I.arrive = function () { if (!/^(une|chaque)$/.test(d.qd || "") || P.calme || P.edition() || parti && d.qd === "une") return; T = D.t = POSE - DUREE; parti = guette = true; court = false; };
+    var allure = function (dt) {
+      var q = d.qd, z = P.nu, r = calque.getBoundingClientRect(), la = P.sla && P.sx >= r.left && P.sx <= r.left + r.width && P.sy >= r.top && P.sy <= r.top + r.height, vh = win.innerHeight || 1;
+      if (I.joue) { if (essai !== I.debut) { essai = I.debut; if (q !== "survol" || S0.du) { T = POSE - DUREE; court = true; } } la = true; }
+      else if (q === "survol") la = la || P.doigt;      // sur un téléphone, personne ne passe dessus : il vit
+      else if (q === "clic") { var c = P.clics[P.clics.length - 1]; if (c && c.t > clic && c.x >= r.left && c.x <= r.left + r.width && c.y >= r.top && c.y <= r.top + r.height) { clic = c.t; T = POSE - DUREE; court = parti = true; } }
+      else { if (!parti) I.arrive(); if (guette && r.top < vh * 0.92 && r.bottom > vh * 0.08) { guette = false; court = true; } }
+      if (q === "survol" && S0.du) { if (la && !dessus && !court) { T = POSE - DUREE; court = parti = true; } dessus = la; }
+      if (q === "survol" && !S0.du) { elan += ((la ? 1 : 0) - elan) * Math.min(1, dt * 5); parti = parti || la; return elan < 0.004 && image >= 0 ? -1 : elan; }
+      if (!court) return image >= 0 ? -1 : 0; if (T + dt * (V || 1) >= POSE) { T = POSE; court = false; image = -1; return 0; } return 1;
+    };
     I.avance = function (nu) {
       if (moitie && (paire = !paire)) return;
       var vrai = avant ? (nu - avant) / 1000 : 0.016, dt = Math.min(vrai, 0.06), sy = win.scrollY;
       if (avant && vrai < 0.0135) return; avant = nu;
       pousse += (sy - dernier) * pc(d.df); dernier = sy;
       if (d.sd === "seul") { defile += (pousse - defile) * Math.min(1, dt * 7); if (image >= 0 && Math.abs(pousse - defile) < 0.4 && !D.m.la && D.m.p < 0.01) return; T = I.t0 + defile / 170; D.t = Math.max(0, T); I.dessine(dt); image = 0; return; }
+      var va = d.qd ? allure(dt) : 1; if (va < 0) return;
       if (d.sd === "avance") { defile += Math.min(Math.abs(pousse), 400) * dt * 5; pousse *= 1 - Math.min(1, dt * 5); T += Math.min(Math.abs(pousse), 900) * dt * 0.022 * (V || 1); }
-      T += dt * V * ease(nu);
+      T += dt * (d.qd && !V ? 1 : V) * (d.qd ? va : ease(nu));
       if (d.sac) { tic += dt; if (tic < 1 / d.sac && image >= 0) return; tic %= 1 / d.sac; image = 0; D.t = T; I.dessine(V / d.sac, 1 / d.sac); return; }      // image par image, comme un dessin animé fait à la main
       image = 0; D.t = T; I.dessine(dt * V, dt);
       if (vrai < 0.25) { lent = lent * 0.95 + vrai * 0.05; if (lent > 0.029 && ++I.peine > 45) { I.peine = 0; lent = 0.016; if (finesse > 0.5) { finesse *= 0.75; I.mesure(); } else moitie = true; } }      // l'ordinateur peine : une toile moins fine, puis une image sur deux
@@ -178,11 +194,11 @@ var MepDecors = (function () {
   }
 
   function Page(doc) {                 // les décors d'une page : une seule boucle, une seule souris
-    var win = doc.defaultView, P = { doc: doc, win: win, l: [], clics: [], sx: -1e4, sy: -1e4, sla: false, h: 0, nu: 0, calme: !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches) };
+    var win = doc.defaultView, P = { doc: doc, win: win, l: [], clics: [], sx: -1e4, sy: -1e4, sla: false, h: 0, nu: 0, calme: !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches), doigt: !!(win.matchMedia && win.matchMedia("(hover: none)").matches) };
     P.edition = function () { return doc.documentElement.classList.contains("mep-edit"); };
-    var image = function (nu) { P.h = 0; P.nu = nu; var encore = false; P.l.forEach(function (I) { if (I.va(nu)) { encore = true; I.avance(nu); } else if (I.joue && nu >= I.jusqua) I.joue = false; }); if (P.clics.length && nu - P.clics[0].t > 4000) P.clics.shift(); if (encore) P.h = win.requestAnimationFrame(image); };
+    var image = function (nu) { P.h = 0; P.nu = nu; var encore = false; P.l.forEach(function (I) { if (I.va(nu)) { encore = true; I.avance(nu); } else if (I.joue && nu >= I.jusqua) { I.joue = false; if (I.D.d.qd && P.edition()) { I.repose(); I.fige(); } } }); if (P.clics.length && nu - P.clics[0].t > 4000) P.clics.shift(); if (encore) P.h = win.requestAnimationFrame(image); };
     P.reveille = function () { if (P.h) return; P.l.forEach(function (I) { I.reprend(); }); P.h = win.requestAnimationFrame(image); };
-    P.voit = win.IntersectionObserver ? new win.IntersectionObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m !== x.target) return; var avant = I.vu; I.vu = x.isIntersecting; if (I.vu && !avant) { I.fige(); I.reprend(); P.reveille(); } }); }); }, { rootMargin: "120px 0px" }) : null;
+    P.voit = win.IntersectionObserver ? new win.IntersectionObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m !== x.target) return; var avant = I.vu; I.vu = x.isIntersecting; if (I.vu && !avant) { I.arrive(); I.fige(); I.reprend(); P.reveille(); } }); }); }, { rootMargin: "120px 0px" }) : null;
     P.taille = win.ResizeObserver ? new win.ResizeObserver(function (L) { L.forEach(function (x) { P.l.forEach(function (I) { if (I.m === x.target && I.vu) I.fige(); else if (I.e === x.target && I.vu && I.D.d.lis) I.textes(); }); }); }) : null;
     var ici = function (ev) { P.sx = ev.clientX; P.sy = ev.clientY; P.sla = true; }, non = function () { P.sla = false; };
     doc.addEventListener("pointermove", ici, { passive: true }); doc.addEventListener("pointerdown", function (ev) { ici(ev); P.clics.push({ x: ev.clientX, y: ev.clientY, t: win.performance.now() }); if (P.clics.length > 12) P.clics.shift(); }, { passive: true });
@@ -190,7 +206,7 @@ var MepDecors = (function () {
     var relit = function () { P.l.forEach(function (I) { if (I.vu && I.D.d.lis) I.fige(); }); }; win.addEventListener("load", relit); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(relit);      // les lettres ont pris leur place
     win.addEventListener("resize", function () { P.l.forEach(function (I) { if (I.vu) I.fige(); }); });
     win.addEventListener("scroll", function () { P.l.forEach(function (I) { if (!I.vu) return; I.tient(); if (P.calme || P.edition() && !I.joue) I.fige(); }); }, { passive: true, capture: true });      // immobile, un décor suit quand même la fenêtre de sa toile
-    if (win.MutationObserver) new win.MutationObserver(function () { P.reveille(); if (P.edition()) P.l.forEach(function (I) { if (I.vu) I.fige(); }); }).observe(doc.documentElement, { attributes: true, attributeFilter: ["class"] });
+    if (win.MutationObserver) new win.MutationObserver(function () { P.reveille(); if (P.edition()) P.l.forEach(function (I) { I.repose(); if (I.vu) I.fige(); }); }).observe(doc.documentElement, { attributes: true, attributeFilter: ["class"] });
     return P;
   }
   var SANS = /^(IMG|VIDEO|AUDIO|IFRAME|CANVAS|SVG|INPUT|TEXTAREA|SELECT|BR|HR|P|H[1-6]|UL|OL|TABLE|TR|TD|TH|TBODY|THEAD|DL|SPAN|B|I|EM|STRONG|BUTTON|PICTURE|HTML)$/i;

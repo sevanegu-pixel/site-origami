@@ -1276,17 +1276,28 @@ def socle_une_fois(parts):
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 
-def blocs(js, garde):
-    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus. Un morceau peut dire de
-    quels autres il a besoin : « /*[nom autre…]*/ »."""
-    besoins = {n: b.split() for n, b in re.findall(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/", js)}
+def besoins_blocs(js):
+    """Les morceaux d'un script marqués « /*[nom]*/ … /*[/nom]*/ », et de quels autres chacun a besoin : « /*[nom autre…]*/ »."""
+    return {n: b.split() for n, b in re.findall(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/", js)}
+
+
+def blocs(js, garde, tous=None):
+    """Un script du site, allégé : les morceaux marqués dont le nom n'est pas dans garde n'y sont plus, sauf ceux dont les gardés ont besoin.
+    tous : les besoins, quand les morceaux sont répartis en plusieurs fichiers."""
+    besoins = besoins_blocs(js) if tous is None else tous
     garde, suite = set(), list(garde)
     while suite:
         n = suite.pop()
         if n not in garde:
             garde.add(n)
             suite += besoins.get(n, [])
+    if tous is not None and not garde & set(besoins_blocs(js)):
+        return ""      # rien de ce fichier ne sert ici
     return re.sub(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/\n?(.*?)/\*\[/\1\]\*/\n?", lambda m: m.group(3) if m.group(1) in garde else "", js, flags=re.S)
+
+
+# Les fichiers qui dessinent les décors et les dessins animés, dans l'ordre où ils se chargent (editeur/index.html, editeur/fabrique/ouvrier.mjs).
+SCENES = ("anime-scenes.js", "anime-persos.js", "anime-pliages.js", "anime-objets.js", "anime-signes.js")
 
 
 PASSAGES_RYTHMES = ("doux", "regulier", "vif", "lance", "ressort", "rebond", "saccade")
@@ -1495,8 +1506,9 @@ def pose(html, version, page, pages=None, commune=""):
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
-        scenes = open(os.path.join(HERE, "editeur", "anime-scenes.js"), encoding="utf-8").read()
-        js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + blocs(scenes, {str((d.get("d") or {}).get("t")) for d in data["decors"]}) + js
+        scenes = [open(os.path.join(HERE, "editeur", f), encoding="utf-8").read() for f in SCENES]
+        tous, montre = besoins_blocs("".join(scenes)), {str((d.get("d") or {}).get("t")) for d in data["decors"]}
+        js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + "".join(blocs(s, montre, tous) for s in scenes) + js
     if data.get("souris"):      # les effets de souris, avec les seuls gestes, lumières et curseurs que cette page montre
         prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
         js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js

@@ -35,7 +35,7 @@
           if (g.f) { var k = (b < 1 ? 1 - pow(1 - b, 3) : 1) * (1 - a), cx = 0, cy = 0, n = g.f.length, i, P; for (i = 0; i < n; i += 2) { cx += g.f[i] * 2 / n; cy += g.f[i + 1] * 2 / n; } P = g.f.map(function (v, i) { return i % 2 ? cy + (v - cy) * k : cx + (v - cx) * k; }); C.forme(P, g.c || 0, { a: g.v, i: 60 + g.n, g: 0, s: g.s }); } else trace(C, g, a, b, g.n + 1);
         }); x.restore();
       };
-    }, "c"); S[nom].l = l; S[nom].h = h; S[nom].du = S[nom].t0;
+    }, "c"); S[nom].prop = function () { return [l, h]; }; S[nom].du = S[nom].t0;
   };
   var boucle = function (cx, cy, a, b, q0, q1, n, k) { for (var i = 0, P = []; i <= n; i++) { var q = mele(q0, q1, i / n), r = 1 + (k || 0) * i / n; P.push(cx + cos(q) * a * r, cy + sin(q) * b * r); } return P; };
 /*[/signe]*/
@@ -212,7 +212,7 @@
       function () { return [{ f: [-76, -56, 74, -58, 76, 26, -16, 27, -40, 56, -38, 28, -74, 27], v: 1 }]; },
     ][a % 4]();
   });
-  (function (f) { S["si-bulle"] = Object.assign(function (D) { var g = f(D); return function (t, dt) { var x = D.x; D.apres = null; var r = x.restore; x.restore = function () { if (D.apres) { var h = D.apres; D.apres = null; h(); } r.call(x); }; try { g(t, dt); } finally { delete x.restore; } }; }, { l: f.l, h: f.h, t0: f.t0, du: f.du }); })(S["si-bulle"]);
+  (function (f) { S["si-bulle"] = Object.assign(function (D) { var g = f(D); return function (t, dt) { var x = D.x; D.apres = null; var r = x.restore; x.restore = function () { if (D.apres) { var h = D.apres; D.apres = null; h(); } r.call(x); }; try { g(t, dt); } finally { delete x.restore; } }; }, { prop: f.prop, t0: f.t0, du: f.du }); })(S["si-bulle"]);
 /*[/si-bulle]*/
 
 /*[si-meteo signe]*/
