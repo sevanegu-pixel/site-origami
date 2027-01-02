@@ -203,15 +203,18 @@ function mepAllure(n, v, r, la) {     // v : l'ancien contenu, r : le nouveau. S
   return true;
 }
 /* Les sections ajoutées dans l'éditeur : des balises <mep-s data-id>, posées dans la page parmi les sections du gabarit
-   (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour une section
-   commune à toutes les pages), fen (une fenêtre surgissante : voir mepFenetre) }]. Une page fabriquée peut les contenir déjà (mep.py) :
-   on garde alors celles qui y sont. */
+   (ou seules, sur une page vierge). sections : [{ id, dans (le repère de leur parent), place ("haut" ou "bas" pour un en-tête, un pied de
+   page : ceux de toutes les pages, ou celui d'une seule), fen (une fenêtre surgissante : voir mepFenetre) }]. Une page fabriquée peut les
+   contenir déjà (mep.py) : on garde alors celles qui y sont. */
+function mepCherche(doc, s) { try { return s ? doc.querySelector(s) : null; } catch (err) { return null; } }
+/* Le parent d'une section. Un en-tête ou un pied de page commun à toutes les pages porte le repère du contenu de la page où on l'a posé
+   (« main.home »), qui s'appelle autrement sur une autre : il va alors dans le contenu de celle-ci. */
+function mepParent(doc, x) { return mepCherche(doc, x.dans) || (x.place ? doc.querySelector("main") : null); }
 function mepSections(doc, sections) {
   var garde = {}, gardeF = {};
   (sections || []).forEach(function (x) {
     var p = null, n = null;
-    if (x.fen) { p = mepFenetre(doc, x); gardeF[x.id] = 1; }
-    else try { p = doc.querySelector(x.dans); } catch (err) {}
+    if (x.fen) { p = mepFenetre(doc, x); gardeF[x.id] = 1; } else p = mepParent(doc, x);
     doc.querySelectorAll("mep-s").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
     if (!p) { if (n) n.remove(); return; }
     if (!n || n.parentNode !== p) {
@@ -268,7 +271,7 @@ function mepCopies(doc, copies) {
    d'origine de chaque élément du gabarit, "s:<id>" pour une section ajoutée, "c:<id>" pour une copie] }. Une copie qui n'y est pas suit son
    voisin (voir mepCopies).
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
-   leur ordre et les sections ajoutées vont à la fin. Les sections communes vont tout en haut ou tout en bas. */
+   leur ordre et les sections ajoutées vont à la fin. Un en-tête, un pied de page (place) vont tout en haut ou tout en bas. */
 function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
   var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S" && !c.hasAttribute("data-mep-c") && !c.hasAttribute("data-mep-z"); });
@@ -287,7 +290,9 @@ function mepOrdonne(doc, ordre, sections, copies) {
   var zones = mepCopies(doc, copies);  // les copies d'abord : elles comptent dans les rangs que disent tous les autres repères
   mepSections(doc, sections);
   var vus = doc.__mepOrdre || (doc.__mepOrdre = []), faits = [], parents = {};
-  (sections || []).forEach(function (x) { if (!x.fen) (parents[x.dans] = parents[x.dans] || []).push(x); });      // une fenêtre surgissante n'est pas dans le fil de la page
+  var fil = (sections || []).filter(function (x) { return !x.fen; }), M = doc.querySelector("main");      // une fenêtre surgissante n'est pas dans le fil de la page
+  var nomM = Object.keys(ordre || {}).concat(fil.map(function (x) { return x.dans; })).filter(function (s) { return M && mepCherche(doc, s) === M; })[0] || "main";      // le contenu de la page sous un seul nom : rangé deux fois, le second rangement déferait le premier
+  fil.forEach(function (x) { var s = M && mepParent(doc, x) === M ? nomM : x.dans; (parents[s] = parents[s] || []).push(x); });
   Object.keys(ordre || {}).forEach(function (s) { parents[s] = parents[s] || []; });
   var range = function (p, liste, secs) {
     var origine = mepOrigine(p), noeud = {}, place = {}, vu = {};
@@ -316,7 +321,7 @@ function mepOrdonne(doc, ordre, sections, copies) {
   };
   zones.forEach(function (p) { if (!p.__mepListe) range(p, null, null); if (vus.indexOf(p) < 0) vus.push(p); });      // chaque copie à sa place avant de lire les repères, qui comptent avec elles (une zone qui a son ordre à elle est rangée juste après)
   Object.keys(parents).sort(function (x, y) { return x.split(">").length - y.split(">").length; }).forEach(function (s) {
-    var p = null; try { p = doc.querySelector(s); } catch (err) {}
+    var p = mepCherche(doc, s);
     if (!p) return;
     range(p, (ordre || {})[s], parents[s]); faits.push(p); if (vus.indexOf(p) < 0) vus.push(p);
   });
