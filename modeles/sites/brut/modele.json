@@ -1,0 +1,46 @@
+{
+ "id": "brut",
+ "ordre": 16,
+ "special": false,
+ "nom": "Brut",
+ "idee": "Une page web des débuts, grossie à l'extrême : cadres noirs, liens bleus, surligneur, textes qui défilent, et pas une seule image.",
+ "pour": "Artiste, architecte, recherche, portfolio sans image",
+ "couleurs": [
+  "#ffffff",
+  "#000000",
+  "#0000ee",
+  "#f6ff00",
+  "#ff2200"
+ ],
+ "polices": [
+  "Old Standard TT",
+  "Space Mono"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "index",
+   "idee": "Un nom énorme, des cases qui se surlignent et un texte qui défile sans fin."
+  },
+  {
+   "f": "travaux.html",
+   "nom": "travaux",
+   "idee": "Une seule grande table : l'année, le titre, la matière. Chaque ligne se surligne."
+  },
+  {
+   "f": "textes.html",
+   "nom": "textes",
+   "idee": "Un texte long, sur deux colonnes, avec ses notes dans la marge et ses ratures."
+  },
+  {
+   "f": "personne.html",
+   "nom": "personne",
+   "idee": "Une biographie en tableau, et une liste de choses qui n'ont rien donné."
+  },
+  {
+   "f": "contact.html",
+   "nom": "contact",
+   "idee": "Un formulaire tout nu, et une adresse en énorme."
+  }
+ ]
+}

@@ -19,7 +19,20 @@ window.MODELE = (() => {
     policeSite(l => { l.length = 0; t.polices.forEach(n => l.push({ n })); });
   }
   let derniere = null;                  // la section posée juste avant : la suivante vient après elle
-  function section(s) {                 // une section, puis ses objets ; rend sa clé
+  /* Les polices d'une section, avant de la poser : ses textes se mesurent (Lisible.place, lisibles.js). */
+  const gardees = new WeakMap();
+  async function polices(s) {
+    const l = new Set(), sty = id => th.textes.find(t => t.id === id) || {};
+    (s.objets || []).forEach(o => { const c = o[4] || {}, t = sty(c.st), f = c.font || t.font || (o[0] !== "texte" && sty("t5").font); if (f) l.add(`${c.ital || t.ital || "normal"} ${c.gras || t.gras || 400} 20px ${String(f).split(",")[0]}`); });
+    if (!gardees.has(doc)) gardees.set(doc, new Set()); const vues = gardees.get(doc), manque = [...l].filter(x => !vues.has(x)); if (!manque.length) return; manque.forEach(x => vues.add(x));
+    policeSite(L => manque.forEach(x => { const n = (x.match(/"([^"]+)"/) || [])[1]; if (n && !L.some(y => y.n === n)) L.push({ n }); }));
+    await Polices.charge(); Polices.poseTout(); posePolices();
+    await Promise.all([...doc.querySelectorAll("link[rel=stylesheet],link[data-mep-police]")].filter(x => !x.sheet).map(x => new Promise(r => { ["load", "error"].forEach(n => x.addEventListener(n, r, { once: true })); setTimeout(r, 4000); })));
+    await Promise.all(manque.map(x => doc.fonts.load(x).catch(() => 0)));
+    manque.forEach(x => { if (!doc.fonts.check(x)) console.warn("police absente : " + x); });
+  }
+  async function section(s) {           // une section, puis ses objets ; rend sa clé. hb, hbm : sa hauteur se trouve toute seule, ses objets se suivent
+    if (s.hb != null || s.hbm != null || (s.objets || []).some(o => [o[2], o[3]].some(p => p && (p.fb || typeof p.y === "string")))) { await polices(s); s = Lisible.place(Object.assign({ sorte: "section" }, s)); }
     const d = Object.assign({ h: s.h }, s.d || {}), m = Object.assign({ h: s.hm }, s.m || {});
     if (s.bords) { d.bords = copie(s.bords); m.bords = copie(s.mbords || s.bords); }
     const partage = s.partout ? { partout: true, place: s.place } : null;
@@ -48,11 +61,14 @@ window.MODELE = (() => {
       page_(p.f); await pret();
       if (!i && R.fond) fond(R.fond(col));
       derniere = null;
-      if (!i) { if (R.entete) section(R.entete(col)); if (R.pied) section(R.pied(col)); }
-      p.sections(col).forEach(s => section(s));
+      if (p.fond) { const e = P.el.body = P.el.body || { d: {}, m: {}, c: {}, nom: "Toute la page" }; Object.assign(e.c = e.c || {}, p.fond(col)); rendu(); }
+      if (!i) { if (R.entete) await section(R.entete(col)); if (R.pied) await section(R.pied(col)); }
+      for (const s of p.sections(col)) await section(s);
       rendu(); recadreAnciennes(); valide(); range();      // la boîte d'une ligne à la taille de son dessin, comme l'éditeur la remettrait en ouvrant la page (lignes.js) : un site neuf n'a rien à enregistrer
     }
     page_("index.html"); await pret();
+    if (R.passage) Passages.change("*", R.passage);      // d'une page à l'autre (passages.js)
+    Fil.clos(); range();
     const r = {}; Object.keys(store.pages).filter(k => k.startsWith(version + "/")).sort().forEach(k => { r[k] = store.pages[k]; });
     return JSON.parse(JSON.stringify(r));
   }

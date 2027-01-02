@@ -1,0 +1,48 @@
+{
+ "id": "film",
+ "ordre": 14,
+ "special": false,
+ "nom": "Bobine",
+ "idee": "Le site d'un film, comme un film : des plans larges avec leurs sous-titres, un générique qui déroule, une page de scénario et des séances sur pellicule.",
+ "pour": "Film, court-métrage, documentaire, vidéo",
+ "couleurs": [
+  "#f5eee0",
+  "#0b0a0f",
+  "#e5202b",
+  "#ffb454",
+  "#1c1a33"
+ ],
+ "polices": [
+  "Six Caps",
+  "Antonio",
+  "Courier Prime",
+  "Permanent Marker"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Le film",
+   "idee": "L'affiche en plan large, puis trois plans sous-titrés et la bande-annonce."
+  },
+  {
+   "f": "generique.html",
+   "nom": "Générique",
+   "idee": "Le générique de fin, centré, qui défile comme au cinéma."
+  },
+  {
+   "f": "scenario.html",
+   "nom": "Scénario",
+   "idee": "Deux pages du scénario, tapées à la machine, posées sur la table."
+  },
+  {
+   "f": "seances.html",
+   "nom": "Séances",
+   "idee": "Les projections, image par image, sur un morceau de pellicule."
+  },
+  {
+   "f": "production.html",
+   "nom": "Production",
+   "idee": "Un clap à remplir pour écrire à la production."
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "id": "classeur",
+ "ordre": 21,
+ "special": false,
+ "nom": "Le classeur",
+ "idee": "Un dossier d'enquête en carton : des onglets pour changer de page, des feuilles agrafées de travers, des tampons rouges et trois suspects.",
+ "pour": "Enquête, archives, journalisme, théâtre",
+ "couleurs": [
+  "#d8b484",
+  "#1e1a17",
+  "#b3241c",
+  "#f8f1e1",
+  "#3f6b57"
+ ],
+ "polices": [
+  "Special Elite",
+  "Courier Prime",
+  "Saira Stencil One"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Le dossier",
+   "idee": "La couverture du dossier : un parapluie disparu, son rapport tapé à la machine et ses pièces."
+  },
+  {
+   "f": "affaires.html",
+   "nom": "Affaires",
+   "idee": "Les affaires en cours sur des fiches cartonnées, avec leur tampon."
+  },
+  {
+   "f": "suspects.html",
+   "nom": "Suspects",
+   "idee": "Trois suspects devant la toise, leur alibi et la ficelle rouge qui les relie."
+  },
+  {
+   "f": "methode.html",
+   "nom": "Méthode",
+   "idee": "La méthode du bureau, dactylographiée, avec ses corrections et ses ratures."
+  },
+  {
+   "f": "deposer.html",
+   "nom": "Déposer",
+   "idee": "Un procès-verbal à remplir, pour signaler une disparition sans importance."
+  }
+ ]
+}

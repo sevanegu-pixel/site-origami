@@ -1,0 +1,46 @@
+{
+ "id": "ciel",
+ "ordre": 20,
+ "special": false,
+ "nom": "Carte du ciel",
+ "idee": "Une carte du ciel où l'on a relié d'autres étoiles : des constellations inventées, des planètes qui tournent et les nuits rangées par lunes.",
+ "pour": "Observatoire, sciences, poésie, musique",
+ "couleurs": [
+  "#0a1338",
+  "#eef1ff",
+  "#ffd98a",
+  "#6f8cff",
+  "#ff7d6b"
+ ],
+ "polices": [
+  "Megrim",
+  "Jura"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Le ciel",
+   "idee": "La voie lactée et une constellation reliée point par point, puis les trois choses à voir ce mois-ci."
+  },
+  {
+   "f": "constellations.html",
+   "nom": "Constellations",
+   "idee": "Quatre constellations inventées, chacune dans son coin de ciel, avec sa légende."
+  },
+  {
+   "f": "planetes.html",
+   "nom": "Planètes",
+   "idee": "Un système solaire de maison, dont les quatre planètes tournent vraiment."
+  },
+  {
+   "f": "nuits.html",
+   "nom": "Nuits",
+   "idee": "Les nuits d'observation rangées sous les phases de la lune."
+  },
+  {
+   "f": "ecrire.html",
+   "nom": "Écrire",
+   "idee": "Signaler une constellation : un formulaire sous la voie lactée."
+  }
+ ]
+}

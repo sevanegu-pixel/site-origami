@@ -1,0 +1,47 @@
+{
+ "id": "bureau",
+ "ordre": 9,
+ "special": false,
+ "nom": "Bureau 98",
+ "idee": "Un vieux bureau d'ordinateur : tout se passe dans des fenêtres empilées, avec des icônes, une corbeille, un lecteur et des messages d'erreur très polis.",
+ "pour": "Artiste numérique, DJ, collectif, jeu",
+ "couleurs": [
+  "#fff6da",
+  "#15123a",
+  "#6a3cff",
+  "#ff5fa8",
+  "#12a59b",
+  "#ffe14d"
+ ],
+ "polices": [
+  "Pixelify Sans",
+  "VT323"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Bureau",
+   "idee": "Le bureau : des icônes, la fenêtre de bienvenue, une erreur polie, un lecteur, le bloc-notes."
+  },
+  {
+   "f": "projets.html",
+   "nom": "Projets",
+   "idee": "Un dossier plein de fichiers à ouvrir, et la fiche du dernier projet."
+  },
+  {
+   "f": "lecteur.html",
+   "nom": "Lecteur",
+   "idee": "Un lecteur de musique et un écran de vidéo, avec la liste des morceaux."
+  },
+  {
+   "f": "corbeille.html",
+   "nom": "Corbeille",
+   "idee": "Les idées abandonnées, froissées, et la boîte qui demande si on est sûr."
+  },
+  {
+   "f": "courrier.html",
+   "nom": "Courrier",
+   "idee": "Une fenêtre de mail à remplir, et l'adresse dans une petite boîte."
+  }
+ ]
+}
