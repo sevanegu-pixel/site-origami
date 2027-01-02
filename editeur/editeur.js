@@ -127,6 +127,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   figeEditeur();                       // les animations du gabarit coupées (elements-site.js)
   eveilleCopies();                     // une copie qui vient d'arriver se montre comme ses semblables (copies.js)
   suitNavigation();                    // ce que le volet montre de la barre de défilement et du texte sélectionné (navigation.js)
+  VoletVu.suit();                      // le volet ☰ montré pendant qu'on le règle suit ce qu'on y change (menu-reglages.js)
 }
 let loupes = [];
 function noteLoupes() {
@@ -334,13 +335,13 @@ function drapeaux(it, e) {            // ce qu'il faut savoir de l'élément pou
 }
 /* Pour bordSuitDecoupe (moteur.js), de quoi peindre une bordure qui suit la découpe d'un élément du site. it.pa : 1 son ::after est libre, 2 son ::before l'est,
    4 un calque y demande « position:relative », 8 un filtre peut s'y poser (pas d'objet fixé à l'écran dedans, qu'un filtre décrocherait) ; it.tb : sa taille ;
-   it.gf : les filtres que le gabarit lui donne, que le filtre de la bordure ne doit pas chasser. */
+   it.gf : les filtres que le gabarit lui donne, que le filtre de la bordure ne doit pas chasser ; it.rx : les coins qu'il lui donne. */
 function calquesLibres(e, avant) {
   if (!e) return 0; if (e.tagName === "MEP-A") return 3;
   if (SANS_CALQUE.test(e.tagName)) return 8;      // une image, une vidéo : pas de calque à elles, un filtre
   let fixe = false, pose = false;
   [...e.querySelectorAll("*")].forEach(x => { const p = win.getComputedStyle(x).position; if (p === "fixed") fixe = true; else if (p === "absolute" && x.offsetParent !== e) pose = true; });
-  const filtre = fixe ? 0 : 8, libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000"; };      // 2147483000 : le calque est déjà le nôtre
+  const filtre = fixe ? 0 : 8, libre = q => { const p = win.getComputedStyle(e, q); return /^(none|normal)$/.test(p.content) || p.zIndex === "2147483000" || p.getPropertyValue("--mep-q").trim() === "1"; };      // le calque est déjà le nôtre (bordSuitDecoupe, calqueVide)
   const cs = win.getComputedStyle(e); if (!/^visible( visible)?$/.test(cs.overflow)) return filtre;      // il couperait le calque au ras de la bordure
   let r = (libre("::after") ? 1 : 0) | (libre("::before") ? 2 : 0);
   if (r && (cs.position === "static" || (avant & 4))) { if (pose) return filtre; r |= 4; }      // « position:relative » décrocherait les objets posés dedans
@@ -349,7 +350,8 @@ function calquesLibres(e, avant) {
 function noteCalques(it, e) {
   it.pa = calquesLibres(e, it.pa); if (e.tagName === "MEP-A") return;
   if (e.offsetWidth > 0 && e.offsetHeight > 0) it.tb = [e.offsetWidth, e.offsetHeight];
-  const f = win.getComputedStyle(e).filter, c = it.c || {};
+  const cs = win.getComputedStyle(e), f = cs.filter, c = it.c || {}, r = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(k => cs[`border${k}Radius`] || "");
+  if (!c.rond && !c.rayons && c.rayon == null) { if (r.every(v => /^\d+%$/.test(v) && parseFloat(v) >= 50)) it.rx = "50%"; else if (r.some(v => parseFloat(v) > 0) && r.every(v => /^[\d.]+px$/.test(v))) it.rx = r.map(parseFloat); else delete it.rx; }      // les coins que le gabarit lui donne
   if (!/mep-/.test(f) && !(c.fil && Object.keys(c.fil).some(k => c.fil[k] != null)) && !(c.omb && c.omb.forme)) { if (f && f !== "none") it.gf = f; else delete it.gf; }
 }
 /* Dans une rangée ou une colonne du gabarit (« flex »), c'est elle qui partage la place : une largeur (une hauteur dans une colonne) réglée n'y ferait rien,
@@ -631,6 +633,7 @@ const estTexte = (e, a) => a ? a.type === "texte" : !MEDIA.test(e.tagName) && te
 const garde = (e, a) => a ? /^(image|film)$/.test(a.type) : /^(IMG|VIDEO|SVG|CANVAS|PICTURE)$/i.test(e.tagName);   // ce qui garde ses proportions par les coins
 const tire = (hx, hy) => (ev, el, p) => {      // une poignée de taille : hx, hy disent quel bord bouge (-1, 0, 1)
   if (!enSurvol && OPT.pousse && hy > 0 && !hx && !FIXES[geo().fixe] && !tientEcran(el) && !fenDe(sel) && !boiteDe(sel)) return tirePousse(ev, el);
+  detendFixe(sel, hx, hy);              // une barre sur toute la largeur de l'écran, dont on tire un bord : elle prend cette largeur-là (animations.js)
   const g = svRegle(sel) ? geoSurvol(sel) : geo(true), a = ajout(), w0 = p.w, h0 = p.h, c = Math.cos(-p.ang), s = Math.sin(-p.ang), k = p.ech * zoom, ratio = h0 / (w0 || 1);
   const x0 = g.x || 0, y0 = g.y || 0, fs0 = parseFloat(win.getComputedStyle(el).fontSize) || 16, coin = hx && hy, avant = ["w", "h", "fs", "lh"].map(n => [n, g[n]]), lh0 = parseFloat(win.getComputedStyle(el).lineHeight) / fs0;
   const grossit = e => estTexte(el, a) && (OPT.txt === "bords" || (OPT.txt !== "non" && !!coin)) !== e.shiftKey;      // les écritures suivent-elles le cadre ? (« Options » ; Maj : l'inverse)
@@ -1049,6 +1052,7 @@ function brancheCadre() {
     + CSS_EDITION_SEP                   // les séparateurs se cliquent là où ils sont peints (separateurs.js)
     + CSS_EDITION_LIGNE                 // les lignes, le long de leur tracé (lignes.js)
     + CSS_EDITION_FEN                   // les fenêtres surgissantes pendant qu'on les compose (fenetres.js)
+    + CSS_EDITION_MENU                  // ce que fait le survol d'un lien de menu, montré sans le survoler (menu-reglages.js)
     + CSS_EDITION_OUTILS                // la souris de chaque outil (outils.js)
     + CSS_EDITION_CORRECTEUR            // les fautes soulignées pendant qu'on écrit (correcteur.js)
     + CSS_EDITION_CADRES;               // l'option « Montrer le cadre de tous les objets » (options.js)
@@ -1601,6 +1605,7 @@ function poseSection(f, ici) {        // dupliquée : juste après l'originale ;
 }
 function suitPartage(s) {             // un objet posé dans une section commune à toutes les pages l'est aussi ; dans une section propre à la page, il l'est comme elle
   const a = ajoutDe(s), it = P.el[s], x = a ? secDe(a.dans) || ajoutDe(a.dans) : null;      // sa section, ou sa boîte
+  if (epingleAuSite(s)) { if (a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y))); return; }      // épinglé à l'écran sur toutes les pages : il ne dépend d'aucune section (animations.js)
   if (x && it) { if (x.partout) { a.partout = true; it.partout = true; } else { delete a.partout; delete it.partout; } }
   if (a && a.type === "boite") enfantsBoite(s).forEach(y => suitPartage(cleAjout(y)));
 }
@@ -1687,8 +1692,9 @@ function ajoute(type, data, w, h, plus) {
   const par = enSurvol ? (svPin || (estRevele(sel) ? P.el[sel].svpar : sel)) : null;      // en mode Survol, ce qu'on ajoute n'apparaîtra qu'au survol de l'objet épinglé (survol.js)
   const ici = plus.ici;                 // l'outil « Texte » : { t, x, y }, là où on a cliqué dans la page (son élément, sa place à l'écran)
   const nid = ici ? ici.t.closest && ici.t.closest('mep-a[data-type="boite"]') : null, B = ici ? (nid && !/^(boite|separateur)$/.test(type) ? selecteur(nid) : null) : boitePour(type);      // dans la boîte choisie, ou celle où l'on a cliqué (boites.js)
-  let hote = B ? hoteDe(B) || doc.body : ici ? sectionDe(ici.t) : section(h);
-  if (!B && doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
+  const seul = plus.commun && !B && !ici && !fenBoite();      // épinglé à l'écran sur toutes les pages : il ne vit dans aucune section
+  let hote = B ? hoteDe(B) || doc.body : ici ? sectionDe(ici.t) : seul ? doc.body : section(h);
+  if (!B && !seul && doc.querySelector("#mep-page") && (hote === doc.body || hote.id === "mep-page")) hote = trouve(creeSection()) || hote;      // page composée ici : un objet vit dans une section, le premier crée la sienne
   const r = hote.getBoundingClientRect(), id = nouvelId(), s = `mep-a[data-id="${id}"]`, petit = Math.min(w, 300), hp = Math.round(h * petit / w);
   const milieu = (l, moi) => Math.round((moi ? largePage() / 2 - r.left - r.width / 2 : 0) - l / 2);      // compté depuis le milieu de la section : au milieu de l'écran ici, centré sur l'autre appareil
   const vu = (Math.max(r.top, 0) + Math.min(r.bottom, win.innerHeight)) / 2;      // le milieu de ce qu'on voit de la section (le milieu de l'écran, si elle le couvre)
@@ -1708,15 +1714,18 @@ function ajoute(type, data, w, h, plus) {
   }
   if (plus.g && plus.g.fs && petit < w) mobile.fs = Math.max(14, Math.round(plus.g.fs * Math.max(0.55, petit / w)));
   if (type === "texte" || hautAuto({ type, data })) { delete grand.h; delete mobile.h; }
-  if ((plus.libre || h > r.height + 1) && hote.tagName !== "MEP-S") { a.libre = true; grand.ancre = mobile.ancre = a.dans; }   // plus haut que sa section : il la dépasse, au lieu d'y être découpé (une section ajoutée ne coupe rien)
-  if (B) { a.dans = B; delete a.libre; delete grand.ancre; delete mobile.ancre; }
+  const aPart = (g, x) => { if (!x) return g; if (x.fixe) ["x", "y", "acc", "accy"].forEach(k => delete g[k]); return Object.assign(g, copie(x)); };      // une place à part sur chaque appareil (gd, gm, gt) : épinglé en bas du téléphone, caché sur ordinateur…
+  aPart(grand, plus.gd); aPart(mobile, plus.gm); const tablette = plus.gt ? aPart(copie(plus.gt === "m" ? mobile : grand), plus.gt === "m" ? null : plus.gt) : null;      // gt : "m", la tablette comme le téléphone
+  if ((plus.libre || h > r.height + 1) && hote.tagName !== "MEP-S") { a.libre = true; grand.ancre = mobile.ancre = a.dans; if (tablette) tablette.ancre = a.dans; }   // plus haut que sa section : il la dépasse, au lieu d'y être découpé (une section ajoutée ne coupe rien)
+  if (B) { a.dans = B; delete a.libre; delete grand.ancre; delete mobile.ancre; if (tablette) delete tablette.ancre; }
   P.aj.push(a);
-  P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] };
+  P.el[s] = { d: grand, m: mobile, c: copie(plus.c), nom: plus.nom || TYPES[type] }; if (tablette) P.el[s].t = tablette;
   if (plus.nom) P.el[s].alias = plus.nom;
   if (doc.querySelector("#mep-page")) fixeTheme();      // une page composée ici : le site a son thème dès le premier objet
   accentsTheme(a.data); accentsTheme(P.el[s].c);        // avec un thème, ses couleurs d'accent suivent celles du thème (theme.js)
   suitPartage(s);
   if (type === "ligne") recadreLigne(s);
+  if (plus.commun && !fenDe(a.dans)) epinglePartout(s, true);
   sel = s; sels = [s]; rendu();
   if (B) logeNeuf(s, ici);
   else if (appareil === "t") { const z = zoomSel(s); if (z !== 1) { grand.y = Math.round(grand.y / z); if (ici) grand.x = Math.round(grand.x / z); rendu(); } }      // posé dans une section réduite pour la tablette : sa place se compte dans l'échelle de la section

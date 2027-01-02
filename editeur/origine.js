@@ -152,7 +152,7 @@ function valeurOrigine(O, k) {        // la valeur de départ d'un réglage (« 
 
 /* Les réglages qui se décident à plusieurs cases. Une bordure, c'est une épaisseur, un trait et une couleur : en changer une seule
    ne doit pas effacer les deux autres. À la première case touchée, le groupe reprend donc tout ce que le gabarit dessinait. */
-const PRIS = { bd: /^[ec]$/, omb: /^[xyfec]$/, ombt: /^[xyfc]$/, fil: /./, contour: /^[ec]$/ };      // leurs cases à chiffre ou à couleur : vidées, elles reviennent à la valeur du gabarit
+const PRIS = { bd: /^[ec][hdbg]?$/, omb: /^[xyfec]$/, ombt: /^[xyfc]$/, fil: /./, contour: /^[ec]$/ };      // leurs cases à chiffre ou à couleur : vidées, elles reviennent à la valeur du gabarit
 function ecritPris(s, p, v) {         // écrit c.<groupe>.<case> pour l'élément s (appelée par ecrire, panneau.js)
   const O = origineDe(s), d = O && O[p[1]], c = itemDe(s, true).c, k = p[2];
   if (v === undefined && d && c[p[1]] && PRIS[p[1]].test(k) && d[k] != null) { v = d[k]; adopte = true; }      // une case vidée revient à la valeur du gabarit, pas à zéro

@@ -1,0 +1,131 @@
+// Les vraies images des modèles du catalogue (editeur/vignettes/<id>.webp, annoncées dans editeur/modeles-vignettes.js) : chaque modèle est posé
+// dans l'éditeur, sur la version « vierge » d'un aperçu sans photos (ses images sont donc les dessins d'images-exemple.js), et photographié.
+//   une section, une fenêtre       son image entière          un menu en ligne     serré autour de ses liens, trois liens courts, l'effet au survol montré
+//   un menu ☰                      son volet ouvert            épinglé à l'écran     l'écran (ou le bas du téléphone), devant une page en traits clairs
+// Un modèle peut en décider autrement : vig: { clip: [x, y, w, h] (dans l'écran), l: largeur de l'image, sur: 2 (le lien survolé), attend: ms, temps: ms (l'effet arrêté en
+// plein mouvement), n: 4 (combien de liens), tel: 1 }.
+// Usage : node outils/modeles/vignettes.js [id…] [--famille "Menus et repères"] [--groupe "Animés au survol"] [--tout] [--manquantes]
+//         [--dossier /tmp/x] (ailleurs que dans le dépôt, sans toucher à la liste) [--planche /tmp/x.png] (toutes sur une planche, pour relire)
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
+const { sert, DEPOT } = require('./fabrique.js');
+const args = process.argv.slice(2), prend = n => { const i = args.indexOf(n); if (i < 0) return null; return args.splice(i, 2)[1]; }, drapeau = n => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
+const FAM = prend('--famille'), GR = prend('--groupe'), DOS = prend('--dossier'), PLANCHE = prend('--planche'), NP = +(prend('--pages') || 6), TOUT = drapeau('--tout'), MANQUE = drapeau('--manquantes'), TMP = '/tmp/modeles-vig-' + process.pid;
+const SORTIE = DOS || path.join(DEPOT, 'editeur/vignettes'), LISTE = path.join(DEPOT, 'editeur/modeles-vignettes.js');
+const TETE = `/* Origami Atelier : les vraies images des modèles (dossier vignettes/). Fichier écrit par node outils/modeles/vignettes.js : ne pas le changer à la main. */\n"use strict";\nObject.assign(VIGNETTES, {\n`;
+const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8').matchAll(/^  "([^"]+)": \[(\d+), (\d+), "(\w+)"\]/gm)) r[m[1]] = [+m[2], +m[3], m[4]]; return r; };
+(async () => {
+  cp.execSync(`rm -rf ${TMP} && mkdir -p ${TMP}/png ${SORTIE} && echo '{"pages": {}}' > ${TMP}/vide.json`);
+  cp.execSync(`python3 -c "import mep; mep.FICHIER='${TMP}/vide.json'; import build; build.build_apercu('${TMP}/apercu')"`, { cwd: DEPOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const serveur = await sert(TMP), port = serveur.address().port, b = await chromium.launch();
+  const ouvre = async () => {
+    const p = await b.newPage({ viewport: { width: 1960, height: 846 } }); p.erreurs = [];
+    p.on('pageerror', e => p.erreurs.push(e.message)); p.on('dialog', d => d.accept());
+    await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => r.abort());
+    await p.goto(`http://127.0.0.1:${port}/apercu/editeur/?version=vierge`);
+    await p.waitForFunction(() => typeof doc !== 'undefined' && doc && doc.querySelector('#mep-css') && doc.readyState === 'complete' && typeof Polices !== 'undefined' && Polices.catalogue(), null, { timeout: 40000 });
+    await p.evaluate(() => {
+      site.photos = []; site.fabrique = Object.assign({}, site.fabrique, { mail: 'bonjour@exemple.ch' }); window.dit = () => {}; window.VIG = {};
+      const st = document.createElement('style'); st.textContent = '#calque,#bulle,.dit,#dit,#mot,#regles,#guides,#ascenseur,#fen-barre{display:none!important}'; document.head.appendChild(st);
+      zoomVoulu = 1; taille();
+      const courts = ['Accueil', 'Spectacles', 'Agenda', 'Contact', 'Presse']; VIG.n = 3;
+      window.liensModele = () => courts.slice(0, VIG.n).map(l => ({ l, href: '#' })); window.menuDuSite = () => courts.slice(0, 5).map(l => ({ l, href: '#' }));
+      VIG.decor = tel => {      // une page en traits clairs, derrière ce qui s'épingle à l'écran
+        const d = doc.createElement('div'); d.id = 'vig-decor'; d.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;color:var(--mep-c2,#fff)';
+        const r = (x, y, w, h, o) => `<i style="position:absolute;left:${x};top:${y}px;width:${w};height:${h}px;background:currentColor;opacity:${o || .13}"></i>`;
+        const H = win.innerHeight; d.innerHTML = tel ? r('24px', H - 400, '62%', 26, .3) + r('24px', H - 358, '40%', 26, .3) + r('24px', H - 308, 'calc(100% - 48px)', 130) + r('24px', H - 160, '86%', 8) + r('24px', H - 142, '78%', 8) + r('24px', H - 124, '52%', 8)
+          : r('30%', 170, '38%', 44, .3) + r('30%', 232, '26%', 44, .3) + r('30%', 312, '34%', 12) + r('30%', 338, '31%', 12) + r('30%', 364, '22%', 12) + r('30%', 430, '14%', 46, .3) + r('30%', 540, '18%', 200) + r('50%', 540, '18%', 200) + r('70%', 540, '18%', 200);
+        doc.body.appendChild(d); return d;
+      };
+      const sc = doc.createElement('style'); sc.textContent = 'html.mep-edit mep-s,html.mep-edit #mep-page{outline:none!important}html.mep-edit mep-s:empty::before,html.mep-edit #mep-page:empty::before{display:none!important}'; doc.head.appendChild(sc);
+      NOUVEAUX.section(); choisit(null);      // un objet seul se pose dans cette section, sans en créer une
+    });
+    await p.waitForTimeout(500); return p;
+  };
+  const p0 = await ouvre(), deja = lit();
+  let ids = await p0.evaluate(({ args, FAM, GR, TOUT }) => {
+    const sec = Object.keys(SECTIONS_FAITES).map(k => 'sec:' + k).concat(Object.keys(FENS_FAITES).map(k => 'fen:' + k)), tous = Object.keys(MODELES).concat(sec);
+    if (args.length) return args.filter(a => tous.includes(a) || (console.warn('inconnu', a), false));
+    return tous.filter(k => { const m = MODELES[k], f = m ? m.famille : /^sec:/.test(k) ? 'Sections' : 'Fenêtres surgissantes', g = GROUPES_CASES[m ? 'mod:' + k : k] || ''; return TOUT ? /^(Sections|Menus et repères|Fenêtres surgissantes|En-têtes et pieds de page|Cartes et listes|Galeries et images|Agendas?)$/.test(f) : (FAM || GR) && (!FAM || f === FAM) && (!GR || g === GR); });
+  }, { args, FAM, GR, TOUT });
+  if (MANQUE) ids = ids.filter(k => !deja[k]);
+  if (!ids.length) { console.log('aucun modèle'); process.exit(1); }
+  const pages = [p0]; while (pages.length < Math.min(NP, Math.ceil(ids.length / 3))) pages.push(null);
+  const file = ids.slice(), faits = {}, soucis = [];
+  await Promise.all(pages.map(async (p, i) => {
+    p = p || await ouvre(); const fr = () => p.frames().find(f => f !== p.mainFrame());
+    while (file.length) {
+      const id = file.shift(), cle = id.replace(/:/g, '_');
+      try {
+        const r = await p.evaluate(async id => {
+          const k = MODELES[id] ? 'mod:' + id : id, M = MODELES[id], v = (M && M.vig) || {}, attend = ms => new Promise(f => setTimeout(f, ms));
+          apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); let veut = v.tel ? 'm' : 'd', f = null;
+          VIG.n = 3; if (M && M.famille === 'Menus et repères') { f = M.fait(); if (f.vue === 'm') veut = 'm'; VIG.n = f.vue === 'm' || f.commun || (f.gd && f.gd.fixe) ? 5 : (f.data.burger === 'toujours' || f.data.pr) ? 4 : 3; }
+          if (v.n) VIG.n = v.n; if (appareil !== veut) { appareil = veut; taille(); await attend(500); rendu(); }
+          apercuDebut(k); clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
+          if (!apercuEnCours) return { rate: 'rien posé' };
+          const ids0 = JSON.parse(apercuEnCours.avant.P), vus = new Set(ids0.aj.map(a => a.id)), secs = new Set(ids0.sec.map(x => x.id)), ns = P.sec.find(x => !secs.has(x.id)), na = P.aj.filter(a => !vus.has(a.id)), s = ns ? cleSection(ns) : na.length ? cleAjout(na[0]) : null;
+          const e = s && trouve(s); if (!e) return { rate: 'introuvable' };
+          await doc.fonts.ready; await Promise.all([...doc.images].filter(i => !i.complete).map(i => new Promise(f => { i.onload = i.onerror = f; setTimeout(f, 2500); })));
+          doc.documentElement.classList.add('mep-passe'); await attend(v.attend || 120);
+          const cadre_ = () => { const q = frame.getBoundingClientRect(); return [q.left, q.top]; }, [X, Y] = cadre_(), W = doc.documentElement.clientWidth, H = win.innerHeight, a = ns ? null : na[0], it = P.el[s], g = it && it[appareil] || {};
+          const ecran = (x, y, w, h) => ({ x: X + x, y: Y + y, w, h });
+          if (v.clip) { if (FIXES[g.fixe]) VIG.decor(veut === 'm'); return ecran(...v.clip); }
+          if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height }; }
+          if (a.type === 'menu') {
+            if (!FIXES[g.fixe] && !a.data.pr && !a.data.sd && (a.data.eg || a.data.al === 'e' || it.c.bg && !a.data.icp || a.data.items.some(x => x.dr))) { g.w = Math.min(g.w, a.data.items.filter(x => x.bt).length > 1 ? 620 : 520); rendu(); await attend(60); }      // un menu étalé sur toute sa largeur : resserré, pour qu'on lise ses mots
+            const n = e.querySelector('.mepw-menu'), b = n.querySelector('.mepw-burger'), ouvert = b && b.getClientRects().length;
+            if (ouvert) { VIG.decor(veut === 'm'); n.__mwVolet(true); await attend(1500); doc.querySelectorAll('mep-o .x').forEach(x => x.style.outline = 'none'); return veut === 'm' ? ecran(0, H - 340, W, 340) : ecran(0, 0, 1280, 800); }
+            if (it.c && it.c.bg && a.data.icp === 'seul' && !FIXES[g.fixe]) { const q = [...n.querySelectorAll('.mepw-liens>li>a')].map(l => l.getBoundingClientRect()); g.w = Math.round(q[q.length - 1].right - q[0].left + 2 * (g.pad || 0) + 24); rendu(); await attend(60); }
+            const lis = [...trouve(s).querySelectorAll('.mepw-liens>li>a')], x = lis[v.sur != null ? v.sur : Math.min(1, lis.length - 1)];
+            if (a.data.sd) { const p_ = n.querySelector('.mepw-parent'); p_.classList.add('mepw-ouvert'); n.__mwPlace && n.__mwPlace(); await attend(500); const r1 = p_.querySelector('.mepw-sous').getBoundingClientRect(), r0 = n.getBoundingClientRect(); return ecran(Math.min(r0.left, r1.left) - 24, r0.top - 20, Math.max(r0.right, r1.right) - Math.min(r0.left, r1.left) + 48 > 860 ? 860 : Math.max(r1.width + 48, 560), r1.bottom - r0.top + 44); }
+            if (MN_EFFETS[a.data.ef] || a.data.pr || a.data.icp === 'seul') { x.classList.add('mepw-sur'); if (v.temps) { await attend(40); x.getAnimations({ subtree: true }).forEach(z => { z.pause(); z.currentTime = v.temps; }); await attend(60); } else await attend(a.data.pr ? 900 : 620); } else if (a.data.fs || a.data.cs) { x.classList.add('mepw-ici'); await attend(350); }
+            if (FIXES[g.fixe]) { VIG.decor(veut === 'm'); const q = e.getBoundingClientRect(); if (veut === 'm') return ecran(0, H - 260, W, 260); const h_ = Math.max(440, Math.min(H, q.height + 60)), w_ = Math.round(h_ * 1.5); return g.th ? ecran(0, 0, 1060, H) : ecran(q.left < W / 2 ? 0 : W - w_, Math.max(0, Math.min(H - h_, q.top + q.height / 2 - h_ / 2)), w_, h_); }
+            if (a.data.pr) { const q = e.getBoundingClientRect(); return ecran(q.left - 14, q.top - 14, q.width + 28, q.height + 28); }
+            const qs = lis.map(l => l.getBoundingClientRect()).concat([...n.querySelectorAll('.mepw-sur>.mepw-x')].map(l => l.getBoundingClientRect())); let fond = e.getBoundingClientRect(); const peint_ = !!(it.c && it.c.bg);
+            const x0 = Math.min(...qs.map(q => q.left), peint_ ? fond.left : 1e9), x1 = Math.max(...qs.map(q => q.right), peint_ ? fond.right : 0), y0 = Math.min(...qs.map(q => q.top), peint_ ? fond.top : 1e9), y1 = Math.max(...qs.map(q => q.bottom), peint_ ? fond.bottom : 0);
+            let px_ = 26, w = x1 - x0 + 2 * px_, h = Math.max(54, y1 - y0 + 24); return ecran(x0 - px_, (y0 + y1) / 2 - h / 2, w, h);
+          }
+          if (a.type === 'reperes') { if (a.data.sorte !== 'barre') for (let i = 0; i < 4; i++) {} VIG.decor(false); const q = e.getBoundingClientRect(), i = e.querySelector('.mepw-rep-b'); if (i) { i.style.width = '62%'; i.style.transform = 'none'; const bas = q.top > H / 2; return ecran(0, bas ? H - 240 : 0, 720, 240); }
+            const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
+          if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
+          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20); return ecran(q.left - 20, haut, q.width + 40, Math.min(H, q.bottom + 20) - haut);
+        }, id);
+        if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
+        const png = `${TMP}/png/${cle}.png`;
+        if (r.el) { const s = await p.evaluate(() => { const ids0 = JSON.parse(apercuEnCours.avant.P), secs = new Set(ids0.sec.map(x => x.id)); const e = trouve(cleSection(P.sec.find(x => !secs.has(x.id)))); e.setAttribute('data-vig', '1'); return 1; }); await fr().locator('[data-vig]').first().screenshot({ path: png, timeout: 9000, animations: 'disabled' }); }
+        else await p.screenshot({ path: png, clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: r.w, height: r.h } });
+        faits[id] = png;
+        await p.evaluate(() => { doc.documentElement.classList.remove('mep-passe'); apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); });
+      } catch (e) { soucis.push(id + ' : ' + e.message.slice(0, 200)); await p.evaluate(() => { try { apercuFin(); } catch (x) {} }).catch(() => {}); }
+    }
+    if (p.erreurs.length) soucis.push('page ' + i + ' : ' + [...new Set(p.erreurs)].slice(0, 4).join(' | '));
+  }));
+  await b.close(); serveur.close(); process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
+  const ok = ids.filter(k => faits[k]);
+  const r = JSON.parse(cp.execFileSync('python3', ['-c', `
+import json,sys
+from PIL import Image
+out={}
+for k,f,d in json.load(sys.stdin):
+    i=Image.open(f).convert('RGB'); w,h=i.size
+    if h>w*.9: i=i.crop((0,0,w,round(w*.9))); w,h=i.size
+    l=min(480,w); i=i.resize((l,max(1,round(h*l/w))),Image.LANCZOS); i.save(d,quality=76,method=6); out[k]=list(i.size)
+print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp')])), maxBuffer: 1e8 }).toString());
+  if (!DOS) {
+    for (const k of ok) deja[k] = [...r[k], crypto.createHash('sha1').update(fs.readFileSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))).digest('hex').slice(0, 6)];
+    for (const k in deja) if (!fs.existsSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))) delete deja[k];
+    fs.writeFileSync(LISTE, TETE + Object.keys(deja).sort().map(k => `  "${k}": [${deja[k][0]}, ${deja[k][1]}, "${deja[k][2]}"],\n`).join('') + '});\n');
+  }
+  const poids = ok.reduce((s, k) => s + fs.statSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp')).size, 0);
+  console.log(`${ok.length} images sur ${ids.length}, ${Math.round(poids / 1024)} Ko`); soucis.forEach(s => console.log('souci', s));
+  if (PLANCHE) cp.execFileSync('python3', ['-c', `
+import json,sys
+from PIL import Image,ImageDraw
+l=json.load(sys.stdin); C=${+(process.env.COLS || 4)}; W=480; y=[8]*C; pos=[]
+ims=[(k,Image.open(f)) for k,f in l]
+for k,i in ims:
+    c=min(range(C),key=lambda j:y[j]); pos.append((c*(W+12)+8,y[c])); y[c]+=i.height+30
+S=Image.new('RGB',(C*(W+12)+8,max(y)+8),'#3a3846'); d=ImageDraw.Draw(S)
+for (k,i),(x,t) in zip(ims,pos): S.paste(i,(x,t+16)); d.text((x,t+2),k,fill='#fff')
+S.save('${PLANCHE}'); print('planche',S.size)`], { input: JSON.stringify(ok.map(k => [k, path.join(SORTIE, k.replace(/:/g, '_') + '.webp')])), stdio: ['pipe', 'inherit', 'inherit'] });
+})().catch(e => { console.error(e); process.exit(1); });

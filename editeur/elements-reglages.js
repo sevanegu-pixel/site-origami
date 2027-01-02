@@ -83,32 +83,6 @@ const REGLAGES = {
         ${coche("a.boucle", "En boucle")}${coche("a.sansTel", "Sans bouton de téléchargement")}<p class="petit">Le lecteur est celui du navigateur : son dessin change d'un appareil à l'autre.</p>`, true);
     },
   },
-  menu: {
-    neuf: c => c === "items" ? { l: "Nouveau lien", href: "#" } : { l: "Sous-lien", href: "#" },
-    volet(d, a) {
-      const items = d.items || (d.items = []), coupe = !a.libre && d.sens !== "v" && items.some(x => x && (x.sous || []).length);
-      return groupe("w-liens", `Liens (${items.length})`, (coupe ? alerte("Ce menu est rangé dans sa section : un sous-menu qui en dépasse serait coupé. Pour l'éviter, cocher « Peut dépasser de sa section » dans le groupe « Affichage ».") : "") + liste("items", items, {
-          nom: x => x.l || x.href,
-          corps: (b, x, i) => champ("Texte", b + ".l", "Accueil", null, true) + champ("Adresse", b + ".href", "page.html, #ancre ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet")
-            + sous("Sous-menu") + liste(`items.${i}.sous`, x.sous || [], { nom: y => y.l || y.href, corps: c => champ("Texte", c + ".l", "", null, true) + champ("Adresse", c + ".href", "page.html", "mep-pages") + coche(c + ".cible", "Ouvrir dans un nouvel onglet"), plus: "Ajouter un sous-lien" }),
-          plus: "Ajouter un lien", autres: bouton("menuPages", "Reprendre le menu du site", ' title="Remplace ces liens par ceux du menu de la page"') }), true)
-        + groupe("w-menu", "Présentation", `${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]], true)}
-          ${segs("Alignement", "a.al", TROIS.concat(d.sens === "v" ? [] : [["e", "⇹", "Répartis sur toute la largeur"]]))}
-          ${num("Écart entre les liens", "a.gap", { min: 0, max: 120, u: "px" })}${d.sens === "v" ? "" : num("Écart entre les lignes", "a.gapv", { min: 0, max: 60, u: "px" }) + champ("Séparateur", "a.sep", "aucun ( | · / ✦ )")}
-          ${num("Marge ↔ d'un lien", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕ d'un lien", "a.py", { min: 0, max: 40, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 40, u: "px" })}${couleur("Couleur des liens", "a.c")}
-          ${sous("Au survol")}${boutonSurvol()}${couleur("Couleur", "a.cs")}${couleur("Fond", "a.fs")}
-          ${sous("Page en cours")}${couleur("Couleur", "a.ca")}${couleur("Fond", "a.fa")}${choix("Graisse", "a.ga", [["", "Inchangée"], ["400", "Normale"], ["600", "Demi-grasse"], ["700", "Grasse"]])}
-          ${sous("Trait animé")}${coche("a.trait", "Souligner au survol et sur la page en cours", false, true)}${d.trait ? num("Épaisseur", "a.te", { min: 1, max: 12, u: "px" }) + couleur("Couleur", "a.tc") : ""}
-          ${sous("Sous-menus")}${couleur("Fond", "a.sf")}${couleur("Couleur", "a.sc")}${num("Coins arrondis", "a.sr", { min: 0, max: 30, u: "px" })}${d.sens === "v" ? "" : segs("S'ouvrent", "a.sa", [["g", "⇤ Vers la droite"], ["d", "Vers la gauche ⇥"]])}
-          <p class="petit">Police et taille : groupe « Texte ». Un sous-menu se montre ici quand on déplie son lien dans la liste ; la page en cours se voit en mode « Naviguer ».</p>`, true)
-        + groupe("w-burger", "Bouton ☰ et son volet", `${choix("Remplacer les liens par ☰", "a.burger", [["", "Jamais"], ["m", "Sur téléphone"], ["t", "Sur tablette et téléphone"], ["toujours", "Toujours"]], true)}
-          ${!d.burger && d.sens !== "v" ? coche("a.def", "Au téléphone, garder les liens sur une ligne qui défile du doigt") : ""}
-          ${d.burger ? `${num("Taille du bouton", "a.bt", { min: 24, max: 100, u: "px" })}${num("Épaisseur des traits", "a.be", { min: 1, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${couleur("Fond", "a.bf")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${champ("Mot à côté", "a.bl", "aucun (Menu)")}
-            ${sous("Volet qui s'ouvre")}${choix("Arrive", "a.volet", [["", "Par la droite"], ["gauche", "Par la gauche"], ["plein", "Sur tout l'écran"]])}${num("Largeur", "a.vl", { min: 200, max: 700, u: "px" })}
-            ${couleur("Fond", "a.vf")}${couleur("Couleur des liens", "a.vc")}${couleur("Page en cours", "a.va")}${num("Taille des liens", "a.vt", { min: 12, max: 60, u: "px" })}${num("Écart", "a.vg", { min: 0, max: 60, u: "px" })}${couleur("Voile sur la page", "a.vo")}
-            <p class="petit">Le volet s'ouvre en mode « Naviguer »${d.burger === "m" ? ", vue téléphone" : d.burger === "t" ? ", vue téléphone ou tablette" : ""}.</p>` : ""}`);
-    },
-  },
   ancre: {
     volet(d, a) {
       const n = slug(d.nom) || "ancre", pris = doc.getElementById(n), double = pris && !pris.closest(`mep-a[data-id="${a.id}"]`);
@@ -285,6 +259,7 @@ function sousMenus() {                // dans la page de l'appli, seul reste ouv
   (e.__mwEtat || (e.__mwEtat = {})).menu = i;
   const liens = e.querySelector(".mepw-liens");
   if (liens) [].forEach.call(liens.children, (li, k) => li.classList.toggle("mepw-ouvert", k === i && li.classList.contains("mepw-parent")));
+  const nav = e.querySelector(".mepw-menu"); if (nav && nav.__mwPlace) nav.__mwPlace();      // un grand panneau se range sous son lien, dans l'écran (vivant.js)
 }
 function menuDuSite() {               // les liens du menu de la page, avec leurs sous-menus (sinon les pages du site), pour un menu ajouté
   const propre = e => e.textContent.replace(/\s+/g, " ").trim(), r = [];

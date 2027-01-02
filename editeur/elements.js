@@ -10,6 +10,7 @@ const sur = v => String(v == null ? "" : v).replace(/[;{}<>"\\\n\r]/g, "").trim(
 const st = o => { const r = Object.keys(o).filter(k => o[k] != null && o[k] !== "" && o[k] !== false).map(k => `${k}:${sur(o[k])}`).join(";"); return r ? ` style="${esc(r)}"` : ""; };
 const px = v => v == null || v === "" || isNaN(v) ? null : v + "px";
 const adresse = u => { u = String(u == null ? "" : u).trim(); return /^(javascript|data|vbscript):/i.test(u.replace(/[\s\u0000-\u001f]/g, "")) ? "#" : u; };
+const adresseImage = u => /^data:image\//i.test(String(u == null ? "" : u)) ? String(u) : adresse(u);      // une image peut aussi être un dessin écrit sur place (images-exemple.js)
 const ailleurs = x => x && x.cible ? ' target="_blank" rel="noopener"' : "";
 const brut = h => { const t = document.createElement("template"); t.innerHTML = String(h == null ? "" : h).replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h[1-6])>/gi, "\n"); return t.content.textContent.replace(/\n+$/, ""); };
 const riche = t => esc(t == null ? "" : t).replace(/\r?\n/g, "<br>");
@@ -34,7 +35,7 @@ function tailles(src) {               // les largeurs d'une photo du site (500, 
 }
 function img(src, alt, largeurs, plus) {      // largeurs : [largeur affichée sur ordinateur, sur téléphone, sur tablette], pour que le navigateur prenne le bon fichier
   const s = tailles(src), a = ` alt="${esc(alt || "")}" loading="lazy"${plus || ""}`;
-  if (!s) return `<img src="${esc(adresse(src))}"${a}>`;
+  if (!s) return `<img src="${esc(adresseImage(src))}"${a}>`;
   const l = (largeurs || [600, 300]).map(x => Math.max(1, Math.round(x))), f = w => `${esc(s.base)}-${w}${s.ext}`;
   return `<img src="${f(s.t.includes(900) ? 900 : s.t[0])}" srcset="${s.t.map(w => `${f(w)} ${w}w`).join(", ")}" sizes="(max-width:760px) ${l[1]}px, ${l[2] && l[2] !== l[0] ? `(max-width:${TAB.a}px) ${l[2]}px, ` : ""}${l[0]}px" data-grand="${f(s.t[s.t.length - 1])}"${a}>`;
 }
@@ -131,13 +132,15 @@ const ELEMENTS = {
     },
   },
   menu: {
-    nom: "Menu", ic: "☰", texte: true, css: ["menu"], auto: () => true,
+    nom: "Menu", ic: "☰", texte: true, css: d => cssMenu(d), auto: d => d.pr !== "bandes",      // ce qu'il a de plus (effets, symboles, images, colonnes, volets) : elements-menu.js
+    vars: d => ({ "--mw-gap": px(d.gap), "--mw-gapv": px(d.gapv), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-c": d.c, "--mw-cs": d.cs, "--mw-fs": d.fs, "--mw-ca": d.ca, "--mw-fa": d.fa, "--mw-ga": d.ga, "--mw-te": px(d.te), "--mw-tc": d.tc,
+      "--mw-sf": d.sf, "--mw-sc": d.sc, "--mw-sr": px(d.sr), "--mw-bt": px(d.bt), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-bf": d.bf, "--mw-br": px(d.br), "--mw-vf": d.vf, "--mw-vc": d.vc, "--mw-va": d.va, "--mw-vt": px(d.vt), "--mw-vl": px(d.vl), "--mw-vg": px(d.vg), "--mw-vo": d.vo }),
     html(d) {
+      if (menuRiche(d)) return htmlMenu(d, this.vars(d));
       const garde = x => x && (x.l || x.href), lien = x => `<a href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.l || "")}</a>`;
       const lis = (d.items || []).filter(garde).map(x => { const s = (x.sous || []).filter(garde); return `<li${s.length ? ' class="mepw-parent"' : ""}${attr("data-s", d.sep)}>${s.length ? lien(x).replace("<a ", '<a aria-haspopup="true" ') : lien(x)}${s.length ? `<ul class="mepw-sous">${s.map(y => `<li>${lien(y)}</li>`).join("")}</ul>` : ""}</li>`; }).join("");
       return `<nav class="mepw mepw-menu" aria-label="${esc(d.nom || "Menu")}" data-sens="${d.sens === "v" ? "v" : "h"}"${attr("data-burger", d.burger)}${attr("data-volet", d.volet)}${d.trait ? " data-trait" : ""}${d.def && !d.burger ? " data-def" : ""}${d.sep ? " data-sep" : ""}${d.sa === "d" ? ' data-sa="d"' : ""}`
-        + st({ "--mw-gap": px(d.gap), "--mw-gapv": px(d.gapv), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-c": d.c, "--mw-cs": d.cs, "--mw-fs": d.fs, "--mw-ca": d.ca, "--mw-fa": d.fa, "--mw-ga": d.ga, "--mw-te": px(d.te), "--mw-tc": d.tc,
-          "--mw-sf": d.sf, "--mw-sc": d.sc, "--mw-sr": px(d.sr), "--mw-bt": px(d.bt), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-bf": d.bf, "--mw-br": px(d.br), "--mw-vf": d.vf, "--mw-vc": d.vc, "--mw-va": d.va, "--mw-vt": px(d.vt), "--mw-vl": px(d.vl), "--mw-vg": px(d.vg), "--mw-vo": d.vo })
+        + st(this.vars(d))
         + `>${d.burger ? `<button type="button" class="mepw-burger" aria-label="Ouvrir le menu" aria-expanded="false"><b><i></i><i></i><i></i></b>${d.bl ? `<span>${esc(d.bl)}</span>` : ""}</button>` : ""}<ul class="mepw-liens">${lis}</ul></nav>`;
     },
   },
@@ -425,7 +428,7 @@ function cssElements(aj) {            // les règles dont ces ajouts ont besoin,
   const vus = {}; let propres = "";    // propres : celles qu'un objet est seul à avoir (un formulaire du créateur, formulaires-allure.js)
   aj.forEach(a => {
     const E = ELEMENTS[a.type];
-    if (E) (E.cles ? E.cles(a) : E.css).forEach(k => vus[k] = 1);
+    if (E) (E.cles ? E.cles(a) : typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
     if (E && E.cssPropre) propres += E.cssPropre(a);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
