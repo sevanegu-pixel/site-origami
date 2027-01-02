@@ -667,14 +667,20 @@ function tailleZoomee(c) {
    et un objet déplacé, tourné ou filtré la perd partout. Elle va donc dans un calque <mep-b>, posé derrière le contenu par mepFixes (applique.js), qui fait
    fenêtre sur une image tenue à l'écran ; l'objet porte alors « data-mepb » et ne garde que sa couleur et son dégradé. Sans ce calque (sans
    JavaScript, un fond de page, un texte), la propriété CSS reste. Les textures, par-dessus l'image, y vont aussi, chacune avec son mélange. */
-const fondFixe = (s, c) => !!(c && c.bgi && c.bga === "fixed" && !c.bgtexte && !passageFond(c) && !/^(body|html)$/.test(s));
-function cssFondFixe(s, c, ouverte) {      // ouverte : une section ajoutée, qui n'enferme pas ses objets (plansBas) : le calque y est le premier au plan 0, sous eux, sans l'isoler
+const fondFixe = (s, c) => aDia(c) || !!(c && c.bgi && c.bga === "fixed" && !c.bgtexte && !passageFond(c) && !/^(body|html)$/.test(s));      // un diaporama y va toujours (plus-diapo.js)
+function cssFondFixe(s, c, ouverte) {
+  if (aDia(c)) return cssFondDia(s, c, ouverte);      // ouverte : une section ajoutée, qui n'enferme pas ses objets (plansBas) : le calque y est le premier au plan 0, sous eux, sans l'isoler
   const tex = couchesTextures(c).reverse(), nu = declFond(Object.assign({}, c, { bgi: null, tex: null })), t = x => x.a === "fixed" ? 1 : 0, o = Object.assign({}, c, { deg: null, bg: null, tex: null, bga: "calque" });
   return { n: [1].concat(tex.map(t)), css: `${s}[data-mepb]{${ouverte ? "" : "isolation:isolate!important;"}${nu.includes("background-image") ? "" : "background-image:none" + I}${nu}}${ouverte ? `${s}>mep-b{z-index:0!important}` : ""}${s}>mep-b>i:nth-child(1){${declFond(o)}}`
     + tex.map((x, i) => `${s}>mep-b>i:nth-child(${i + 2}){background:${x.i} ${x.p}/${x.s} ${x.r}!important;mix-blend-mode:${x.m}}`).join("") };
 }
+function cssFondDia(s, c, ouverte) {      // le même calque : les images qui se suivent, leur voile, puis les textures. Derrière toute la page, il reste à l'écran
+  const corps = s === "body", fixe = corps || c.bga === "fixed", tex = couchesTextures(c).reverse(), nu = declFond(Object.assign({}, c, { bgi: null, tex: null, voile: null, sv: null })), v = c.voile ? 1 : 0;
+  return { n: [fixe ? 1 : 0].concat(v ? [fixe ? 1 : 0] : [], tex.map(x => corps || x.a === "fixed" ? 1 : 0)), d: diaSort(c), css: `${s}[data-mepb]{${ouverte ? "" : "isolation:isolate!important;"}${nu.includes("background-image") ? "" : "background-image:none" + I}${nu}}${ouverte ? `${s}>mep-b{z-index:0!important}` : ""}${corps ? "body>mep-b{clip-path:none!important}" : ""}`
+    + cssDia(s, c, fixe) + (v ? `${s}>mep-b>i:nth-child(2){background:${c.voile}!important}` : "") + tex.map((x, i) => `${s}>mep-b>i:nth-child(${i + 2 + v}){background:${x.i} ${x.p}/${x.s} ${x.r}!important;mix-blend-mode:${x.m}}`).join("") };
+}
 const CSS_FIXE = "mep-b{display:block!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;z-index:-9999;pointer-events:none!important;clip-path:inset(0)}"
-  + "mep-b>i{display:block;position:absolute;inset:0}mep-b>i.f{position:fixed;inset:0 auto auto 0;width:100%;height:calc(100vh/var(--mep-z,1))}mep-b.suit>i.f{position:absolute;transform-origin:0 0}";
+  + "mep-b>i{display:block;position:absolute;inset:0}mep-b>i.f{position:fixed;inset:0 auto auto 0;width:100%;height:calc(100vh/var(--mep-z,1))}mep-b.suit>i.f{position:absolute;transform-origin:0 0}mep-b>i.dia{overflow:hidden}mep-b>i.dia>b{display:block;position:absolute;inset:0;opacity:0}mep-b>i.dia>b:first-child{opacity:1}";
 function declFond(c) {
   const im = [], ta = [], po = [], re = [], at = [];
   const couche = (i, t, p, r, a) => { im.push(i); ta.push(t); po.push(p); re.push(r); at.push(a); };
@@ -1340,7 +1346,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
-      const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
+      const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push(Object.assign({ s, n: F.n }, F.d ? { d: F.d } : {}));
       const fxs = sv ? sv.fxs : "", u = ch ? `url(#${ch.id})` : "";
       commun += F.css + (ch && fxs !== "avec" ? `${s}>mep-b>i{-webkit-filter:${u};filter:${u}}` : "") + (ch && fxs ? `${hors}>mep-b>i{-webkit-filter:${fxs === "sans" ? "none" : u};filter:${fxs === "sans" ? "none" : u}}` : "");
     }

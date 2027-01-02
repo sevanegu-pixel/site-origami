@@ -6,7 +6,7 @@
 let perdus = [], masques = [], plage = null, fondsVus = [], dansZone = [];
 const plisG = (() => { try { return JSON.parse(localStorage.getItem("mep-groupes") || "{}"); } catch (e) { return {}; } })();
 const GEO = /^g\.(x|y|w|h|rot|sc|mh|mv|incx|incy)$/;      // réglages qui déplacent ou déforment : l'accroche d'un objet ajouté se choisit de nouveau après eux
-const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.bga|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg|c\.sui\.(?:on|u)|c\.inf\.cl)$/;      // réglages qui changent la liste des cases
+const REPEINT = /^(b\.type|g\.hide|g\.forme|g\.tr\.(?:trm|ron|ond)|c\.bgs|c\.bga|c\.rond|c\.deg\.t|c\.an\.[eb]\.t|c\.fen\.vdeg|c\.sui\.(?:on|u)|c\.dia\.[df]|c\.inf\.cl)$/;      // réglages qui changent la liste des cases
 
 function racine(ou, s, creer) {
   if (ou === "g") return geoDe(s, creer) || {};
@@ -293,7 +293,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); FormStudio.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
+  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); FormStudio.suit(); Diapo.montre(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus(); datesMontrees(); VoletVu.suit();
   if (!doc) { panneau.innerHTML = ""; return; }
@@ -426,6 +426,7 @@ function peint() {
       ${num("Cadrage ↔", "c.bgx", { min: 0, max: 100, u: "%" })}${num("Cadrage ↕", "c.bgy", { min: 0, max: 100, u: "%" })}
       ${choix("Répétition", "c.bgr", [["", "Une seule fois"], ["repeat", "En mosaïque"], ["repeat-x", "En frise horizontale"], ["repeat-y", "En frise verticale"]])}
       ${choix("Quand la page défile", "c.bga", [["", "Suit la page"], ["fixed", "Reste en place"]])}${c.bga === "fixed" ? aideFondFixe() : ""}${couleur("Voile par-dessus", "c.voile")}<p class="petit">Le voile est une couleur posée sur l'image : régler son opacité (la petite case en %).</p>` : ""}
+    ${!sepa && !enSurvol && !c.bgtexte && un && Diapo.va(e, a, corps) ? Diapo.volet(c, corps) : ""}
     ${groupeTextures(c, O)}
     ${corps ? cocheZones(c) : sepa ? "" : coche("c.bgtexte", "Fond visible seulement à travers les lettres")}`, contient || G === "forme" || G === "boite");
   if (!enSurvol && !sepa && sels.every(s => { const x = s && trouve(s); return x && decorVa(x, genre(x, ajoutDe(s))); })) h += groupe("decoranime", "Décor animé", groupeDecorAnime(c, corps, G), aDecor(c) || contient);      // anime-decors.js
@@ -620,7 +621,7 @@ function branchePanneau() {
     point: () => { const b = geo(true).bords[cote], p = (b.pts = b.pts || []).slice().sort((x, y) => x[0] - y[0]); let m = 0, t = 0.5; for (let i = 1; i < p.length; i++) if (p[i][0] - p[i - 1][0] > m) { m = p[i][0] - p[i - 1][0]; t = (p[i][0] + p[i - 1][0]) / 2; } b.pts.push([+t.toFixed(3), 25]); rendu(); valide(); },
     photo: () => choisirPhoto(src => changeMedia(src)), video: () => choisirVideo(src => changeMedia(src)),
     bgphoto: () => choisirPhoto(src => { ecrire("c.bgi", src); rendu(); valide(); peint(); }),
-    bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgz", "bgn", "bgr", "bga", "voile"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
+    bgretire: () => { ["bgi", "bgs", "bgsv", "bgx", "bgy", "bgz", "bgn", "bgr", "bga", "voile", "dia"].forEach(k => ecrire("c." + k, undefined)); rendu(); valide(); peint(); },
     polices: () => fenetrePolices(), degradeOuvre: () => Degrades.fenetre(DEGRADE_FOND),
     degrade: () => { const c1 = estSep(trouve(sel)) && couleurSep() || "#9781ff", d = accentsTheme({ c1, c2: /^(#ed11ff|var\(--mep-c5\b.*)$/i.test(c1) ? "#9781ff" : "#ed11ff" }); ecrire("c.deg.c1", d.c1); ecrire("c.deg.c2", d.c2); rendu(); valide(); peint(); Degrades.fenetre(DEGRADE_FOND); },
     degretire: () => { sels.forEach(s => { const it = P.el[s], q = svCle(s), c = it && it.c && (svRegle(s) ? it.c[q] : it.c); if (c) delete c.deg; if (svRegle(s) && it && it.c && it.c[q] && !plein(it.c[q])) { delete it.c[q]; if (q === "svx") lieSvx(s); } }); rendu(); valide(); peint(); },
@@ -628,7 +629,7 @@ function branchePanneau() {
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_DECORS, FAITS_SOURIS, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
-  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS, Medias.FAITS, Espace.FAITS, Courbe.FAITS, Bords.FAITS, Clics.FAITS, Objets.FAITS);
+  Object.assign(fait, Marges.FAITS, Fonds.FAITS, Filtres.FAITS, Medias.FAITS, Espace.FAITS, Courbe.FAITS, Bords.FAITS, Clics.FAITS, Objets.FAITS, Diapo.FAITS);
   brancheReplis(); Fonds.branche(); Filtres.branche(); Medias.branche(); Espace.branche(); Courbe.branche(); Bords.branche(); Objets.branche(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

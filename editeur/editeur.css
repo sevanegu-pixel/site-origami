@@ -231,6 +231,7 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 .riche button{width:30px;padding:4px 0}
 .riche input[type=color]{width:30px;height:28px;padding:0;border:1px solid var(--trait);border-radius:6px;background:none}
 .riche-lien{display:flex;gap:5px;margin:5px 0}.riche-lien input{flex:1}
+.dia-l{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.dia-l button{position:relative;padding:0;width:58px;height:42px;overflow:hidden;border-radius:6px}.dia-l img{width:100%;height:100%;object-fit:cover;display:block}.dia-l span{position:absolute;left:3px;bottom:2px;font-size:10px;line-height:1;padding:2px 4px;border-radius:4px;background:#0b0a10cc;color:#fff}.dia-l .on{outline:2px solid var(--lav);outline-offset:1px}.dia-l .plus{flex:1 1 58px;width:auto;padding:0 8px}
 .riche.vif select{flex:1;min-width:0}.riche.vif select+select{flex:0 1 84px}.vif-date{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.vif-date[hidden]{display:none}.vif-date input{flex:1;min-width:0}.vif-date p{flex:1 0 100%;margin:0}
 .riche.passage{align-items:center}.riche.passage select{flex:1;min-width:90px}.riche.passage input[type=number]{width:58px}
 /* un bloc replié dans sa rubrique (repli, plus-texte.js) ; les vignettes des effets de lettres, les puces */

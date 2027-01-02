@@ -1037,6 +1037,7 @@ function brancheCadre() {
     + "html.mep-edit iframe,html.mep-edit video{pointer-events:none}html.mep-edit mep-a{pointer-events:auto!important}html.mep-edit *{cursor:default!important}"
     + "html.mep-edit,html.mep-edit body{-webkit-user-select:none;user-select:none}"
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
+    + "html.mep-edit mep-b>i.dia:not(.joue)>b.vu{opacity:1!important;z-index:5!important}"      // l'image d'un diaporama de fond qu'on règle dans le volet (Diapo.montre)
     + "html.mep-edit mep-ll.choisie{outline:2px solid #ffd84a;outline-offset:1px}"
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
     + "html.mep-edit mep-a>[contenteditable]{-webkit-line-clamp:none!important;line-clamp:none!important;overflow:visible!important}"      // pendant qu'on écrit, toutes les lignes, même celles que « Lignes montrées » cache

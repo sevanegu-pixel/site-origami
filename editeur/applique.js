@@ -116,14 +116,15 @@ function mepFixes(doc, liste) {
   var win = doc.defaultView, F = doc.__mepB || (doc.__mepB = { l: [] }), garde = [];
   (liste || []).forEach(function (x) {
     var e = null; try { e = doc.querySelector(x.s); } catch (err) {}
-    if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN)$/.test(e.tagName) || e.closest("mep-f")) return;
-    var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = x.n.join("");
+    if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN|BODY)$/.test(e.tagName) || (e.closest("mep-f") && (!x.d || x.n[0]))) return;
+    var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = (x.d ? "d" : "") + x.n.join("");
     if (!b) { b = doc.createElement("mep-b"); b.setAttribute("aria-hidden", "true"); }
     if (e.tagName === "MEP-S") { if (b !== e.firstElementChild) e.insertBefore(b, e.firstElementChild); }      // sous les objets de la section, qui sont au même plan ou plus haut
     else if (b !== e.lastElementChild) e.appendChild(b);      // ailleurs, le dernier : le rang des autres ne change pas
-    if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); }
+    if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); if (x.d) b.firstChild.classList.add("dia"); }
+    if (x.d && typeof mepDiapo === "function") mepDiapo(doc, b, x);      // plusieurs images qui se suivent (plus-diapo-vit.js, présent seulement si la page en a)
     if (!e.hasAttribute("data-mepb")) e.setAttribute("data-mepb", "");
-    if (win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
+    if (e !== doc.body && win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
     garde.push(b);
   });
   F.l.forEach(function (b) {
@@ -151,7 +152,7 @@ function mepFixes(doc, liste) {
       if (!b.classList.contains("suit") || !b.offsetWidth) return;
       var r = b.getBoundingClientRect(), kx = r.width / b.offsetWidth || 1, ky = r.height / b.offsetHeight || 1, z = parseFloat(win.getComputedStyle(b).zoom) || 1;
       [].forEach.call(b.children, function (i) {
-        if (i.className !== "f") return;
+        if (!i.classList.contains("f")) return;
         i.style.width = doc.documentElement.clientWidth / kx + "px"; i.style.height = win.innerHeight / ky + "px";
         i.style.transform = "translate(" + -r.left / kx + "px," + -r.top / ky + "px)";
       });

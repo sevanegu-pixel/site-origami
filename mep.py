@@ -1531,6 +1531,8 @@ def pose(html, version, page, pages=None, commune=""):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     if data.get("plus"):
         js = open(os.path.join(HERE, "editeur", "plus-objets.js"), encoding="utf-8").read() + js      # applique.js l'appelle
+    if any(x.get("d") for x in data.get("fixes") or []):
+        js = open(os.path.join(HERE, "editeur", "plus-diapo-vit.js"), encoding="utf-8").read() + js      # un fond fait de plusieurs images qui se suivent ; applique.js l'appelle
     if data.get("vifs"):
         js = open(os.path.join(HERE, "editeur", "plus-vif.js"), encoding="utf-8").read() + js      # l'année, la date, les jours restants ; applique.js l'appelle
     if data.get("courbes"):

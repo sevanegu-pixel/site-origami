@@ -8,7 +8,7 @@ const Styles = (() => {
   const PARTS = {
     couleurs: ["Couleurs", /^(color|bg|deg|des)$/, null, o => ({ c: choisi(o, ["color", "bg"]) })],
     texte: ["Écriture", /^(st|font|gras|ital|deco|dt|maj|alignf?|ls|ws|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|cb|sensx|bgtexte)$/, /^(fs|lh|al)$/, o => ({ c: Object.assign(choisi(o, ["gras", "ital", "deco", "maj", "align", "ls", "ombt", "contour"]), o.font ? { font: `"${o.font}"` } : {}), g: choisi(o, ["fs", "lh"]) })],
-    fond: ["Fond", /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|texd|texq|texpos|av|ap|zon|bflou|dec)$/, null, o => ({ c: choisi(o, ["bg", "bflou"]) })],
+    fond: ["Fond", /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|dia|voile|tex|texd|texq|texpos|av|ap|zon|bflou|dec)$/, null, o => ({ c: choisi(o, ["bg", "bflou"]) })],
     bordure: ["Bordure et coins", /^(bd|bordv|filet|orne|rayons?|rond|fd)$/, null, o => ({ c: choisi(o, ["bd", "rayon", "rayons", "rond"]) })],
     forme: ["Forme et découpe", null, /^(forme|tr|bords|cn)$/],
     ombre: ["Ombre et reflet", /^(ombs?|refl)$/, null, o => ({ c: choisi(o, ["omb"]) })],
