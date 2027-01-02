@@ -391,6 +391,7 @@
   var tourne = function (P, ax, ay, az, k, X, Y, Z) {      // un point tourné autour de x, puis y, puis z, agrandi, posé
     var a = P[0], b = P[1], c = P[2], q, s, r; s = sin(ax); r = cos(ax); q = b * r - c * s; c = b * s + c * r; b = q; s = sin(ay); r = cos(ay); q = a * r + c * s; c = c * r - a * s; a = q; s = sin(az); r = cos(az); q = a * r - b * s; b = a * s + b * r; return [q * k + X, b * k + Y, c * k + (Z || 0)];
   };
+  O.tourne = tourne;      // pour anime-pliages.js
 /*[/faces]*/
 
 /*[papier]*/
