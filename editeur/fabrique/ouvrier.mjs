@@ -20,6 +20,12 @@ const DU_SITE = [
   "anime-scenes.js",
   "anime-souris.js",
   "resa-vit.js",
+  "plus-vivant.js",
+  "plus-objets.js",
+  "plus-courbe.js",
+  "plus-vif.js",
+  "plus-diapo-vit.js",
+  "plus-soustitres.js",
 ];
 let pret;
 const prepare = () => pret || (pret = (async () => {

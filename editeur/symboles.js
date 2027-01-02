@@ -118,6 +118,7 @@ const symboles = (() => {
     const note = c => { if (c && c.citer) { const g = creditGroupe({ credit: c }); r.set([g.titre, g.auteur, g.page].join("|"), g); } };
     Object.values(store.pages).concat(doc ? [P] : []).forEach(p => (p.aj || []).forEach(a => { if (a.type === "symbole" && a.data) note(a.data.credit); else if (a.type === "menu" && a.data) (a.data.items || []).forEach(x => [x].concat(x && x.sous || []).forEach(y => { if (y && y.ic && y.ic.credit) note(y.ic.credit); })); }));
     Dessins.credits().forEach(note);      // et ceux mis à la place d'un dessin du site (dessins.js)
+    Fonds.credits().forEach(note);      // et ceux semés dans un motif (plus-fonds.js)
     return [...r.values()];
   }
 

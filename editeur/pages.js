@@ -2,7 +2,7 @@
    la renommer, régler son titre et sa description, la dupliquer, la supprimer ; ranger les pages (ordre, sous-pages, pages hors du menu) :
    les menus du site suivent ; choisir les polices du site. Tout se fait dans la fenêtre « Pages », qu'on garde de côté (flottant.js).
    La fiche d'une page est rangée dans son entrée de mise-en-page.json :
-   pages["<version>/<page>"].page = { cree, de, nom, titre, desc, image, cache, retiree } (cree : "vide", "gabarit" ou "copie" (de : la page copiée),
+   pages["<version>/<page>"].page = { cree, de, nom, titre, desc, image, cache, retiree, et ce que règle plus-page.js } (cree : "vide", "gabarit" ou "copie" (de : la page copiée),
    pour une page créée ici ; retiree : une page du gabarit supprimée ici, avec la place qu'elle avait dans le plan) ;
    celle du site dans pages["<version>/*"].page = { polices: [{ n }] (voir polices.js), plan: [...] } (le plan : voir plus bas).
    mep.py écrit le fichier d'une page créée (cree_pages), ôte du vrai site ceux des pages retirées (retire_pages) et pose le titre, la description,
@@ -196,7 +196,7 @@ function peintPages() {
   const bouts = f => `<button data-a="bout" title="En-tête : ${esc(Entetes.mot(Entetes.etat(f, "haut")))}. Pied de page : ${esc(Entetes.mot(Entetes.etat(f, "bas")))}. Un clic pour changer">${Entetes.vue(f)}</button>`;      // une petite page montre ce qu'elle a en haut et en bas (entetes.js)
   const ligne = (x, i, j) => {
     const sous = j != null, f = x.f, parentHors = sous && plan[i].hors, hors = menus && (x.hors || parentHors);
-    const detail = f ? f + (estCreee(f) ? " · créée ici" : "") + ((fichePage(f) || {}).cache ? " · cachée à Google" : "") : x.href ? x.href + (x.n ? " · nouvel onglet" : "") : "titre de sous-menu";
+    const detail = f ? f + (estCreee(f) ? " · créée ici" : "") + ((fichePage(f) || {}).cache ? " · cachée à Google" : "") + ((fichePage(f) || {}).renvoi ? " · envoie vers " + fichePage(f).renvoi : "") : x.href ? x.href + (x.n ? " · nouvel onglet" : "") : "titre de sous-menu";
     return `<div class="pgs-l${sous ? " n1" : ""}${f && f === page ? " on" : ""}${hors ? " hors" : ""}" data-i="${i}" data-j="${sous ? j : ""}"${f ? ` data-f="${esc(f)}"` : ""}>
       <span class="pgs-prise" title="Glisser pour ranger. Vers la droite : la ligne devient une sous-page de celle du dessus">⠿</span>
       <button class="pgs-nom" data-a="${f ? "ouvrir" : "modifier"}" title="${f ? "Ouvrir cette page. Double-clic : la renommer" : "Modifier. Double-clic : changer le texte"}"><b>${f ? "" : x.href ? "↗ " : "▾ "}${esc(nomEntree(x))}</b><small>${esc(detail)}</small></button>
@@ -217,7 +217,7 @@ function peintPages() {
     <div class="fil">${pol.map((p, i) => `<button data-sans="${i}" title="Retirer cette police du site">${esc(p.n)} ✕</button>`).join("") || `<span class="petit">Aucune police ajoutée pour l'instant.</span>`}</div>
     <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>
     <h4>Tout le site</h4>
-    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button><button data-passages title="Comment une page laisse la place à la suivante quand on clique sur un lien : pour tout le site, et page par page">Passages d'une page à l'autre…</button></div>`;
+    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button><button data-passages title="Comment une page laisse la place à la suivante quand on clique sur un lien : pour tout le site, et page par page">Passages d'une page à l'autre…</button><button data-verifie title="Ce qu'un visiteur trouverait cassé ou gênant : liens perdus, images sans description, textes qui se lisent mal ou dépassent au téléphone">Vérifier le site…</button></div>`;
   if (R.__html === html && R.firstChild) return;      // rien n'a changé : on ne repeint pas (un bouton remplacé entre l'appui et le relâchement de la souris perd son clic)
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
@@ -358,6 +358,7 @@ function branchePages(R) {
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
     else if (b.hasAttribute("data-polices")) fenetrePolices();
     else if (b.hasAttribute("data-site")) fenetreSite();
+    else if (b.hasAttribute("data-verifie")) Verifie.ouvre({ tout: true });
     else if (b.hasAttribute("data-passages")) Passages.fenetre("*");
     else if (b.hasAttribute("data-sans")) policeSite(l => l.splice(+b.dataset.sans, 1));
     else if (a === "erreur") { if (page !== ERREUR) ouvrePage(ERREUR); }
@@ -407,19 +408,20 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     <div class="rang seul"><label>Description</label></div><textarea data-c="desc" rows="3" placeholder="${cree ? "Une ou deux phrases qui disent ce qu'on trouve sur la page." : "celle du gabarit"}">${esc(p.desc || "")}</textarea>
     <p class="petit">Google la montre sous le titre, les réseaux quand on partage la page.</p>
     <div class="rang"><label>Image de partage</label><div class="duo">${p.image ? `<img class="mini" src="${esc(p.image)}" alt="">` : `<span class="petit">${cree ? "aucune" : "celle du gabarit"}</span>`}<button data-image>Choisir…</button>${p.image ? `<button data-sans-image>Retirer</button>` : ""}</div></div>
-    ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>${Passages.rang(f, typeof p.passage === "string" ? p.passage : null)}`}
+    ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>${Passages.rang(f, typeof p.passage === "string" ? p.passage : null)}${PagePlus.rangs(f, p)}`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Valider</button></div>`;
   const lu = () => { dlg.querySelectorAll("[data-c]").forEach(c => p[c.dataset.c] = c.type === "checkbox" ? c.checked : c.value.trim()); p.bouts = Entetes.lisRangs(dlg); return p; };
   const T = $('[data-c="titre"]', dlg); ReglagesSite.titreSansLeSien(f, version).then(t => { if (t && T.isConnected) T.placeholder = t; });      // le titre qu'elle a si on n'en donne pas : il finit par le nom du site
   $("[data-x]", dlg).onclick = fermeDlg;
   $("[data-image]", dlg).onclick = () => { lu(); choisirPhoto(src => { p.image = src; fenetreReglages(f, p); ouvreDlg(); }); };
   if ($("[data-sans-image]", dlg)) $("[data-sans-image]", dlg).onclick = () => { lu(); delete p.image; fenetreReglages(f, p); };
+  if (!erreur) PagePlus.branche(f, p, cree);
   $("[data-ok]", dlg).onclick = () => {
-    lu();
+    lu(); const souci = erreur ? "" : PagePlus.net(p, f); if (souci) { dit(souci); return; }
     const g = cree && p.adresse && adresseDe(p.adresse) !== f ? adresseNeuve(p.adresse, f) : f;
     Fil.geste(g !== f ? `Adresse de la page « ${p.nom || nomPage(f)} »` : "", () => {
       const fiche = ficheDe(k, true);
-      ["titre", "desc", "image", "cache"].forEach(c => { if (plein(p[c])) fiche[c] = p[c]; else delete fiche[c]; });
+      ["titre", "desc", "image", "cache"].concat(PagePlus.CLES).forEach(c => { if (plein(p[c])) fiche[c] = p[c]; else delete fiche[c]; });
       nettoie(k); marque(k);
       if (!erreur) Passages.poseRang(f, p.passage);
       if (!erreur) nommePage(f, p.nom || "");
@@ -437,7 +439,7 @@ function renommePage(f, g) {          // change l'adresse d'une page créée ; l
   if (page === f) page = g;
   if (pl) pl.forEach(x => { if (x.f === f) x.f = g; (x.sous || []).forEach(y => { if (y.f === f) y.f = g; }); });
   Object.keys(store.pages).forEach(k => {
-    if (k.indexOf(v)) return;
+    if (k.indexOf(v)) return; PagePlus.suit(k, f, g);
     const e = store.pages[k], avant = JSON.stringify([e.el || {}, e.aj || []]), apres = avant.replace(motif, '"' + g + "$1");
     if (apres === avant) return;
     [e.el, e.aj] = JSON.parse(apres); e.out = sortie(k, e); marque(k);

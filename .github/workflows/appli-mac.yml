@@ -9,6 +9,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Plusieurs envois de suite sur une branche : seul le dernier attend son tour (celui qui tourne finit). Chaque commit de main garde le sien.
+concurrency:
+  group: appli-mac-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: false
 jobs:
   fabrique:
     # Un Mac Intel de GitHub : le 25.12.2026, les Mac Apple Silicon (macos-latest) n'étaient pas disponibles (trois fabrications annulées
