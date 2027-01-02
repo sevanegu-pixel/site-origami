@@ -150,8 +150,8 @@ function groupeFormulaire(e) {        // un formulaire du site, ou un de ses cha
 function groupeLienClic(e, G) {       // une image ou une zone du site qui mène quelque part d'un clic
   if (!e || e === doc.body || e.closest("a,button,mep-a,form,iframe") || e.querySelector("a,button,input,textarea,select,iframe") || !/^(image|zone|section|texte|dessin)$/.test(G) || (G === "image" && mediaDeFond(e))) return "";      // une image de fond est sous le contenu : elle ne reçoit pas le clic
   const c = (P.el[sel] || {}).c || {};
-  return groupe("lienclic", "Lien au clic", `${champ("Adresse", "c.lien", "contact.html ou https://…", "mep-pages", true)}
-    <div class="outils">${bouton("lienFichier", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>
+  return groupe("lienclic", "Lien au clic", `${Medias.lien("c.lien", c.lien, champ("Adresse", "c.lien", "contact.html ou https://…", "mep-pages", true)
+      + `<div class="outils">${bouton("lienFichier", "Choisir un fichier…", ' title="Un document, une image ou une vidéo du site (PDF d\'un dossier de presse…)"')}</div>`)}
     ${c.lien ? coche("c.lienc", "Ouvrir dans un nouvel onglet") : ""}
     <p class="petit">Tout l'objet devient cliquable, chez le visiteur (souris, toucher, touche Entrée). Une page du site (contact.html), une adresse complète, mailto:… ou tel:…</p>`, !!c.lien);
 }

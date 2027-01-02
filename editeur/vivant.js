@@ -29,15 +29,18 @@ function mepVit(doc) {
   var tous = function (r, s) { return [].slice.call(r.querySelectorAll(s)); };
   var edition = function () { return doc.documentElement.classList.contains("mep-edit"); };
   var borne = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var miens = function (r, s) { var h = r.closest("mep-a"); return tous(r, s).filter(function (x) { return x.closest("mep-a") === h; }); };      // les parties d'un module, sans celles des modules posés dans ses zones
 
   /* ----- une image en grand, par-dessus la page ----- */
   function visionneuse(liste, i, depuis) {
     var o = doc.createElement("mep-o"), avant = doc.documentElement.style.overflow, x0 = null;
     o.className = "mepw-vis"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "Image agrandie");
     if (depuis && depuis.style) o.style.cssText = depuis.style.cssText;
+    var vx = depuis && depuis.getAttribute ? depuis.getAttribute("data-vx") || "" : ""; if (vx) o.setAttribute("data-vx", vx);      // ce qu'on y montre (mod-galerie.js)
     o.innerHTML = '<span class="n"></span><span class="c"><img alt=""></span><p></p><button type="button" class="f" aria-label="Fermer">×</button>'
       + (liste.length > 1 ? '<button type="button" class="p" aria-label="Image précédente">‹</button><button type="button" class="s" aria-label="Image suivante">›</button>' : "");
-    var img = o.querySelector("img"), p = o.querySelector("p"), n = o.querySelector(".n");
+    var img = o.querySelector("img"), p = o.querySelector("p"), n = o.querySelector(".n"), vigs = null;
+    if (/vig/.test(vx) && liste.length > 1) { vigs = doc.createElement("div"); vigs.className = "v"; liste.forEach(function (x, k) { var b = doc.createElement("button"), m = doc.createElement("img"); b.type = "button"; b.setAttribute("aria-label", "Image " + (k + 1)); m.alt = ""; m.src = x.src; b.appendChild(m); b.addEventListener("click", function (ev) { ev.stopPropagation(); va(k); }); vigs.appendChild(b); }); o.appendChild(vigs); }
     var c = o.querySelector(".c"), cadre = function () {      // une image recadrée pour le plein écran : son cadre prend la place qu'elle aurait eue entière
       var v = cadrage(liste[i].cag), m = v && mesure(v, img);
       if (v) c.setAttribute("data-r", ""); else c.removeAttribute("data-r");
@@ -50,6 +53,7 @@ function mepVit(doc) {
       img.src = liste[i].src; img.alt = liste[i].alt || ""; cadre();
       p.textContent = liste[i].leg || ""; p.style.display = liste[i].leg ? "" : "none";
       n.textContent = liste.length > 1 ? (i + 1) + " / " + liste.length : "";
+      if (vigs) { tous(vigs, "button").forEach(function (b, j) { b.classList.toggle("on", j === i); }); var b = vigs.children[i]; vigs.scrollLeft = b.offsetLeft - (vigs.clientWidth - b.offsetWidth) / 2; }
     };
     var touche = function (ev) {
       if (ev.key === "Escape") ferme(); else if (ev.key === "ArrowRight") va(i + 1); else if (ev.key === "ArrowLeft") va(i - 1); else return;
@@ -122,13 +126,98 @@ function mepVit(doc) {
     win.addEventListener("click", remet);
   }
 
+  /* ----- tableau : ranger les lignes, chercher, « Voir plus » (mod-tableau.js) ----- */
+  var MOIS = "janv|fevr|mars|avri|mai|juin|juil|aout|sept|octo|nove|dece".split("|");
+  var nu = function (t) { t = String(t || "").toLowerCase(); return (t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t).replace(/\s+/g, " ").trim(); };
+  function valeur(t) {                    // ce qu'une case vaut pour se ranger : une date, un nombre, sinon ses mots
+    var s = nu(t), m = /(\d{1,2})(?:er)?\s*(janv|fevr?|mars|avr|mai|juin|juil|aout|sept?|oct|nov|dec)[a-z.]*\s*(\d{4})?(?:\D+(\d{1,2})\s*[h:]\s*(\d{2})?)?/.exec(s), d = /^(?:[a-z]+\.? )?(\d{1,2})([.\/])(\d{1,2})(?:[.\/](\d{2,4})?(?!\d)|$)/.exec(s), i, h;
+    if (m) { for (i = 0; i < 12; i++) if (MOIS[i].indexOf(m[2].slice(0, 3)) === 0 && (m[2].slice(0, 3) !== "jui" || MOIS[i].slice(0, 4) === m[2].slice(0, 4))) break; return ((+m[3] || 0) * 10000 + (i + 1) * 100 + +m[1]) + ((+m[4] || 0) * 60 + (+m[5] || 0)) / 1e4; }
+    if (d && +d[3] && +d[3] < 13 && +d[1] < 32 && (d[4] || d[2] === "/" || /^[a-z]|[.]$/.test(s)) && !/^(chf|fr|eur)/.test(s)) return (d[4] ? (d[4].length < 3 ? 2000 : 0) + +d[4] : 0) * 10000 + +d[3] * 100 + +d[1];      // « 12.03 » tout seul peut être un prix
+    h = /^(\d{1,2})\s*[h:]\s*(\d{2})?$/.exec(s); if (h) return +h[1] * 60 + (+h[2] || 0);
+    m = /-?\d[\d\s'’\u202f]*(?:[.,]\d+)?/.exec(s); if (m && s.replace(m[0], "").replace(/chf|francs?|fr\.?|euros?|eur|€|%|\.?-+|places?|[\s.]/g, "") === "") return parseFloat(m[0].replace(/[\s'’\u202f]/g, "").replace(",", "."));
+    return s;
+  }
+  function tableau(r, etat) {
+    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0], suite = miens(r, ".mepw-plus>button")[0]; if (!corps) return;
+    if (edition()) {      // dans l'appli, il se trie et se cherche en « Naviguer » (passeMode, editeur.js) ; en « Modifier », « Voir plus » montre tout, pour écrire dans ces lignes
+      var ouvre = function () { r.classList.toggle("mepw-tout", !!etat.tout); }; ouvre(); r.__mwSuit = ouvre; r.__mwMode = function () { if (!edition()) { etat.tout = false; ouvre(); r.__mwSuit = null; tableau(r, etat); } };
+      if (suite) suite.addEventListener("click", function () { if (edition()) { etat.tout = true; ouvre(); hauteurs(); } }); return;
+    }
+    var L = [].slice.call(corps.rows), q = miens(r, ".mepw-tab-q")[0], plus = miens(r, ".mepw-plus>button")[0], pas = parseInt(r.getAttribute("data-max"), 10) || 0, montres = pas;
+    var rang = function () { return [].slice.call(corps.rows); }, suit = function () {      // combien on en montre : en cherchant, tout ce qui convient
+      var mots = q ? nu(q.value).split(" ").filter(Boolean) : [], n = 0; if (edition()) return;
+      rang().forEach(function (l) { var s = nu(l.textContent), ok = mots.every(function (m) { return s.indexOf(m) >= 0; }); l.classList.toggle("mepw-hors", !ok); if (pas) l.classList.toggle("mepw-sup", ok && !mots.length && n >= montres); if (ok) n++; });
+      if (pas) r.classList.toggle("mepw-tout", !!mots.length || montres >= L.length); hauteurs();
+    };
+    if (q) q.addEventListener("input", suit);
+    if (plus) plus.addEventListener("click", function () { if (edition()) { etat.tout = true; r.__mwSuit(); hauteurs(); return; } montres += pas; suit(); });
+    r.__mwSuit = function () { if (edition()) r.classList.toggle("mepw-tout", !!etat.tout); };
+    r.__mwMode = function () {      // l'appli change de mode : ses lignes dans leur ordre, comme à l'arrivée
+      if (q) q.value = ""; montres = pas; etat.tout = false; r.classList.remove("mepw-tout"); if (t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (x) { x.removeAttribute("aria-sort"); });
+      L.forEach(function (l, i) { if (l.parentNode === corps) corps.appendChild(l); l.classList.remove("mepw-hors"); if (pas) l.classList.toggle("mepw-sup", i >= pas); });
+    };
+    if (q || plus) { var h0 = 0, large = 0, pose = function () { if (large !== r.offsetWidth && !(q && q.value) && montres === pas) { large = r.offsetWidth; h0 = r.parentNode.offsetHeight; } }; pose(); r.__mwNu = function () { pose(); return !(q && q.value) && montres === pas || !h0 ? null : h0; }; }
+    if (r.hasAttribute("data-tri") && t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (th, c) {
+      var va = function () {
+        if (edition()) return; var sens = th.getAttribute("aria-sort") === "ascending" ? -1 : 1; [].forEach.call(th.parentNode.cells, function (x) { x.removeAttribute("aria-sort"); }); th.setAttribute("aria-sort", sens > 0 ? "ascending" : "descending");
+        rang().map(function (l, i) { return [valeur(l.cells[c] ? l.cells[c].textContent : ""), i, l]; }).sort(function (a, b) {
+          var x = a[0], y = b[0], vx = x === "", vy = y === "", k; if (vx || vy) return vx && vy ? a[1] - b[1] : vx ? 1 : -1;      // les cases vides à la fin
+          k = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? -1 : typeof y === "number" ? 1 : x < y ? -1 : x > y ? 1 : 0; return k * sens || a[1] - b[1];
+        }).forEach(function (x) { corps.appendChild(x[2]); }); suit();
+      };
+      th.tabIndex = 0; th.addEventListener("click", function (ev) { if (!ev.target.closest("a,button,input")) va(); }); th.addEventListener("keydown", function (ev) { if (ev.target === th && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); va(); } });
+    });
+  }
+
+  /* ----- galerie, ce qu'elle a de plus (mod-galerie.js) : rangées remplies, bande sans fin, « Voir plus », tri par catégorie ----- */
+  function galeriePlus(r, piste, ims, tout, mode, etat) {
+    if (mode === "rangs") ims.forEach(function (f) {      // la forme de chaque image fait sa place dans la rangée
+      var im = f.querySelector("img"), met = function () { if (im.naturalWidth && im.naturalHeight && !f.__mwQ) f.style.setProperty("--mw-q", (im.naturalWidth / im.naturalHeight).toFixed(4)); };
+      f.__mwQ = !!f.style.getPropertyValue("--mw-q"); if (im.complete) met(); im.addEventListener("load", met);
+    });
+    if (mode === "sansfin") {
+      var vite = function () { var l = piste.scrollWidth / 2; if (l > 0) r.style.setProperty("--mw-d", Math.max(3, l / (parseFloat(r.getAttribute("data-v")) || 50)).toFixed(1) + "s"); };
+      tout.forEach(function (f) { var im = f.querySelector("img"); if (im.loading === "lazy") im.loading = "eager"; if (!im.complete) im.addEventListener("load", vite); }); vite(); r.__mwCale = vite;
+      if (edition()) piste.style.animationPlayState = "paused";
+    }
+    var plus = miens(r, ".mepw-plus>button")[0], barre = miens(r, ".mepw-tri")[0], pas = parseInt(r.getAttribute("data-max"), 10) || 0, vus = function () { hauteurs(); if (doc.__mepE && doc.__mepE.mesure) doc.__mepE.mesure(); };
+    if (plus) plus.addEventListener("click", function () {
+      var l = ims.filter(function (f) { return f.classList.contains("mepw-sup") && !f.classList.contains("mepw-hors"); }); l.slice(0, pas || l.length).forEach(function (f) { f.classList.remove("mepw-sup"); f.__mwSup = 1; });
+      if (l.length <= (pas || l.length)) r.classList.add("mepw-tout"); vus();
+    });
+    if (plus) {      // dans l'appli : elle reste dépliée pendant qu'on y écrit, et se replie en changeant de mode
+      r.__mwSuit = function () { if (!edition() || !etat.sup) return; ims.forEach(function (f, k) { if (k < etat.sup && f.classList.contains("mepw-sup")) { f.classList.remove("mepw-sup"); f.__mwSup = 1; } }); if (etat.sup >= ims.length) r.classList.add("mepw-tout"); }; r.__mwSuit();
+      plus.addEventListener("click", function () { etat.sup = ims.filter(function (f) { return !f.classList.contains("mepw-sup"); }).length; });
+      r.__mwMode = function () { etat.sup = 0; ims.forEach(function (f) { if (f.__mwSup) { f.__mwSup = 0; f.classList.add("mepw-sup"); } }); r.classList.remove("mepw-tout"); };
+    }
+    if (barre) barre.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button"), c; if (!b || b.parentNode !== barre) return; c = b.getAttribute("data-c"); etat.c = c;
+      tous(barre, "button").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      ims.forEach(function (f) { f.classList.toggle("mepw-hors", !!c && (" " + (f.getAttribute("data-cat") || "") + " ").indexOf(" " + c + " ") < 0); }); r.classList.toggle("mepw-trie", !!c); vus();
+    });
+    if (barre && etat.c) tous(barre, "button").forEach(function (b) { if (b.getAttribute("data-c") === etat.c) b.click(); });
+    if (plus || barre) r.__mwNu = function () {      // pour « pousser ce qui est dessous » (ecart) : sa hauteur comme à l'arrivée sur la page
+      var h = ims.filter(function (f) { return f.classList.contains("mepw-hors"); }), s = ims.filter(function (f) { return f.__mwSup; }), t = r.classList.contains("mepw-tout"), v;
+      if (!h.length && !s.length) return null;
+      h.forEach(function (f) { f.classList.remove("mepw-hors"); }); s.forEach(function (f) { f.classList.add("mepw-sup"); }); r.classList.remove("mepw-tout"); v = r.parentNode.offsetHeight;
+      h.forEach(function (f) { f.classList.add("mepw-hors"); }); s.forEach(function (f) { f.classList.remove("mepw-sup"); }); if (t) r.classList.add("mepw-tout"); return v;
+    };
+  }
+
   /* ----- galerie : agrandissement, diaporama, bande qui défile ----- */
   function galerie(r, etat) {
-    var piste = r.querySelector(".mepw-piste"), ims = tous(r, ".mepw-im"), n = ims.length, mode = r.getAttribute("data-mode");
+    var piste = r.querySelector(".mepw-piste"), mode = r.getAttribute("data-mode"), fx = r.getAttribute("data-fx");
+    if (r.hasAttribute("data-hasard") && piste && !edition()) {      // un autre ordre à chaque visite ; les vignettes suivent
+      var L = tous(piste, ".mepw-im:not(.mepw-dbl)"), b0 = r.querySelector(".mepw-vigs"), V = b0 ? tous(b0, "button") : [], sup = L.map(function (f) { return f.classList.contains("mepw-sup"); }), ordre = L.map(function (f, k) { return [Math.random(), k]; }).sort(function (a, b) { return a[0] - b[0]; });
+      ordre.slice().reverse().forEach(function (o, j) { var k = ordre.length - 1 - j; L[o[1]].classList.toggle("mepw-sup", sup[k]); piste.insertBefore(L[o[1]], piste.firstChild); if (V[o[1]]) b0.insertBefore(V[o[1]], b0.firstChild); });
+      tous(piste, ".mepw-dbl").forEach(function (f, j) { var m = L[ordre[j % L.length][1]].cloneNode(true); m.classList.add("mepw-dbl"); m.setAttribute("aria-hidden", "true"); piste.replaceChild(m, f); });
+    }
+    var tout = tous(r, ".mepw-im"), ims = tout.filter(function (f) { return !f.classList.contains("mepw-dbl"); }), n = ims.length;      // mepw-dbl : les doubles de la bande sans fin
     if (!piste || !n) return;
+    galeriePlus(r, piste, ims, tout, mode, etat);
     if (r.getAttribute("data-clic") === "agrandir") {
       var liste = ims.map(function (f) { var im = f.querySelector("img"); return { src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }; });
-      ims.forEach(function (f, k) { f.querySelector(".mepw-cadre").addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse(liste, k, r); }); });
+      tout.forEach(function (f, k) { f.querySelector(".mepw-cadre").addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); if (fx === "cover" && !f.classList.contains("on")) return; var vus = ims.map(function (x, j) { return j; }).filter(function (j) { return !ims[j].classList.contains("mepw-hors"); }); visionneuse(vus.map(function (j) { return liste[j]; }), Math.max(0, vus.indexOf(k % n)), r); }); });
     }
     if (mode !== "diapo" && mode !== "bande") return;
     r.classList.add("mepw-js");
@@ -155,7 +244,17 @@ function mepVit(doc) {
       if (k > m) k = boucle ? 0 : m;
       if (k < 0) k = boucle ? m : 0;
       i = etat.i = k;
-      if (fondu) ims.forEach(function (f, j) { f.classList.toggle("on", j === i); });
+      if (fondu) {
+        if (fx === "pile" || fx === "cover") ims.forEach(function (f, j) {      // à combien d'images de celle qu'on montre
+          var e = ((j - i) % n + n) % n; if (fx === "cover" && e > n / 2) e -= n;
+          f.style.setProperty("--mw-k", e);
+        });
+        if (fx && !net) ims.forEach(function (f, j) {      // celle qui s'en va : dessous le temps du passage, ou jetée de côté (pile)
+          win.clearTimeout(f.__mwT); f.classList.remove("mepw-parti"); if (j === i || !f.classList.contains("on")) return;
+          f.classList.add("mepw-parti"); f.__mwT = win.setTimeout(function () { f.classList.remove("mepw-parti"); }, (parseFloat(win.getComputedStyle(r).getPropertyValue("--mw-fd")) || .8) * (fx === "pile" ? 650 : 1000));
+        });
+        ims.forEach(function (f, j) { f.classList.toggle("on", j === i); });
+      }
       else {
         var x = ims[i].offsetLeft - ims[0].offsetLeft;
         if (piste.scrollTo && !net && !edition()) piste.scrollTo({ left: x, behavior: "smooth" }); else piste.scrollLeft = x;
@@ -166,6 +265,7 @@ function mepVit(doc) {
     if (prec) prec.addEventListener("click", function () { choisit(i - 1); });
     if (suiv) suiv.addEventListener("click", function () { choisit(i + 1); });
     vigs.forEach(function (b, k) { b.addEventListener("click", function () { choisit(k); }); });
+    if (fx === "cover") ims.forEach(function (f, k) { f.addEventListener("click", function () { if (k !== i && !edition()) win.setTimeout(function () { choisit(k); }, 0); }); });      // un clic sur une image de côté l'amène devant
     if (points) points.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) choisit([].indexOf.call(points.children, b)); });
     if (!fondu) piste.addEventListener("scroll", function () {      // on a fait glisser la bande au doigt : les points suivent
       win.clearTimeout(attente);
@@ -392,39 +492,342 @@ function mepVit(doc) {
     });
   }
 
+  /* ----- un panneau (un onglet, un volet d'accordéon) s'ouvre ou se ferme -----
+     Ce qui s'y est mis en route pendant qu'il était caché n'avait pas de taille : ses zones, ses diaporamas, ses composants se mesurent à l'ouverture.
+     Ce qui y joue se tait quand il se ferme. Chaque objet posé dedans reçoit « mep-montre » ou « mep-cache » : ce qui s'anime peut l'écouter. */
+  function seVoit(e) { return e.getClientRects().length > 0 && win.getComputedStyle(e).visibility !== "hidden"; }      // les onglets de même hauteur gardent leur place quand on ne les voit pas
+  function panneau(p, ouvert) {
+    if (!p) return;
+    hauteurs();
+    if (ouvert) {
+      tous(p, ".mepw").forEach(function (x) { if (x.__mwCale) x.__mwCale(); if (x.__mepCp && x.__mepCp.cache && seVoit(x)) x.__mepCp.refait(); });
+      if (doc.__mepE && doc.__mepE.mesure) doc.__mepE.mesure();
+      if (doc.__mepE && doc.__mepE.regarde) doc.__mepE.regarde();
+    } else {
+      tous(p, "video,audio").forEach(function (m) { if (!m.autoplay || !m.muted) try { m.pause(); } catch (e) {} });      // une vidéo muette qui tourne en boucle reprend d'elle-même
+      tous(p, "iframe").forEach(function (f) { if (f.__mepAffiche && f.parentNode) f.parentNode.replaceChild(f.__mepAffiche, f); });
+    }
+    if (typeof win.CustomEvent !== "function") return;
+    tous(p, "mep-a").forEach(function (x) { if (!ouvert || seVoit(x)) x.dispatchEvent(new win.CustomEvent(ouvert ? "mep-montre" : "mep-cache")); });
+  }
+
+  /* ----- les hauteurs : les zones, et ce qu'un module pousse en s'ouvrant -----
+     Une zone est la case d'un module où l'on pose n'importe quel objet (zones.js). Ses objets y sont posés librement : rien dans la page ne donne sa hauteur
+     au panneau. On la compte donc ici, d'après l'objet qui descend le plus bas, tourné et agrandi comme il est ; de l'intérieur vers l'extérieur, une zone
+     pouvant contenir un module qui a les siennes.
+     Un module réglé pour « pousser ce qui est dessous » (data-pousse : ses entrées ouvertes à l'arrivée) fait descendre en s'ouvrant les objets posés sous
+     lui, et s'allonger ce qui le porte : sa boîte, l'onglet où il est, sa section. Tout revient quand il se referme. On repart chaque fois de la page comme
+     elle est à l'arrivée, rien ne s'additionne ; pendant qu'on édite, rien n'est poussé. */
+  function pose(n, q, W, H, h) {      // la place d'un objet dans ce qui le porte (large de W, haut de H), au repos, haut de h : ses côtés, son haut, son bas ; v : par où il tient en hauteur
+    var Y = n.__mepZy || {}, k = q in Y ? q : "d", p = Y[k], a = String((n.__mepAcc || {})[k] || "gh");
+    if (p === 0) return null;          // épinglé à l'écran
+    p = p || [0, 0, 1, 0];
+    var w = n.offsetWidth, t = p[1] * Math.PI / 180, si = Math.abs(Math.sin(t)), co = Math.abs(Math.cos(t)), dx = (co * w + si * h) * p[2] / 2, dy = (si * w + co * h) * p[2] / 2;
+    var x = ({ c: 0.5, d: 1 }[a.charAt(0)] || 0) * W + (p[3] || 0) + w / 2, y = ({ m: 0.5, b: 1 }[a.charAt(1)] || 0) * H + p[0] + h / 2;
+    return { n: n, g: x - dx, d: x + dx, h: y - dy, b: y + dy, v: a.charAt(1), h0: h, k: co * p[2], tourne: !!p[1] || p[2] !== 1 };
+  }
+  function parLien(r, liste, montre) { // « #son-titre » dans l'adresse de la page, ou dans un lien : cette entrée s'ouvre. liste() : celles du module ; montre(j)
+    var va = function (ev) {
+      var h = ""; try { h = decodeURIComponent(win.location.hash.slice(1)); } catch (err) {}
+      var l = liste(), j = h ? l.findIndex(function (b) { return b.getAttribute("data-h") === h; }) : -1; if (j < 0 || !r.isConnected) return;
+      montre(j); var e = r.classList.contains("mepw-acc") ? l[j] : r, y = e.getBoundingClientRect().top; if (ev || y < 0 || y > win.innerHeight * 0.6) win.scrollTo({ top: Math.max(0, win.scrollY + y - 90), behavior: ev ? "smooth" : "auto" });
+    };
+    if (edition() || !liste().some(function (b) { return b.hasAttribute("data-h"); })) return;
+    win.addEventListener("hashchange", va); va();
+  }
+  function ecart(n, vrai) {               // de combien un module qui pousse est plus haut qu'à l'arrivée sur la page, par les volets qu'on a ouverts ou fermés
+    var r = edition() && !vrai ? null : [].filter.call(n.children, function (x) { return x.hasAttribute("data-pousse"); })[0], ds = r ? miens(r, "details") : [], t = 0, la, cs, on, k;
+    if (!r) return 0;
+    if (r.__mwNu) { k = r.__mwNu(); return k == null ? 0 : n.offsetHeight - k; }      // une galerie triée, ou dont on a demandé la suite
+    if (r.classList.contains("mepw-gal")) return 0;
+    la = r.getAttribute("data-pousse").split(",");
+    if (r.classList.contains("mepw-acc")) {
+      ds.forEach(function (d, i) { var o = la.indexOf(String(i)) >= 0; if (d.__mwPlein != null) t += d.clientHeight - d.firstElementChild.offsetHeight - (o ? d.__mwPlein : 0); else if (d.open !== o) t += d.open ? volet(d) : -volet(d); });      // __mwPlein : il est en train de se dérouler
+      return t;
+    }
+    if (r.hasAttribute("data-haut")) return 0;
+    cs = miens(r, ".mepw-ong-c"); k = borne(parseInt(la[0], 10) || 0, 0, cs.length - 1); on = cs.findIndex(function (c) { return c.classList.contains("on"); });
+    if (on < 0 || on === k) { r.__mwH = [r.offsetWidth, n.offsetHeight]; return 0; }
+    if (!r.__mwH || Math.abs(r.__mwH[0] - r.offsetWidth) > 1) {      // l'écran a changé de largeur depuis qu'on a vu l'onglet de l'arrivée : on le remontre, le temps de le mesurer
+      cs[on].classList.remove("on"); cs[k].classList.add("on"); r.__mwH = [r.offsetWidth, n.offsetHeight];
+      cs[k].classList.remove("on"); cs[on].classList.add("on"); cs[on].style.animation = "none";
+    }
+    return n.offsetHeight - r.__mwH[1];
+  }
+  function volet(d) {                 // la hauteur de ce que montre un volet ; fermé, celle qu'il avait, ou on l'ouvre le temps de la lire
+    var lit = function () { d.__mwH = [d.offsetWidth, d.clientHeight - d.firstElementChild.offsetHeight]; };
+    if (d.open) lit(); else if (!d.__mwH || Math.abs(d.__mwH[0] - d.offsetWidth) > 1) { d.open = true; lit(); d.open = false; }
+    return d.__mwH[1];
+  }
+  function hauteurs() {
+    var q = win.matchMedia("(max-width:760px)").matches ? "m" : win.matchMedia("(min-width:761px) and (max-width:1100px)").matches ? "t" : "d";
+    var S = doc.__mwPousse || (doc.__mwPousse = []), avant = S.length > 0, cale = null;      // ce que le dernier passage a poussé ou allongé : [élément, propriété]
+    var vu = function (n) { return n.getClientRects().length > 0; }, tient = function (n) { return n.tagName === "MEP-A" && (n.offsetWidth || n.offsetHeight); };
+    var haute = function (z, h) { var t = Math.ceil(h - 0.05) + "px"; if (z.style.getPropertyValue("height") !== t) z.style.setProperty("height", t, "important"); };
+    if (avant) {                       // la page comme à l'arrivée ; elle garde sa longueur le temps qu'on mesure, pour que le défilement ne saute pas
+      cale = doc.createElement("i"); cale.style.cssText = "position:absolute;left:0;width:1px;height:1px;top:" + (doc.documentElement.scrollHeight - 1) + "px"; doc.documentElement.appendChild(cale);
+      S.splice(0).forEach(function (x) { x[0].style.removeProperty(x[1]); });
+    }
+    tous(doc, "mep-a").filter(function (z) { return z.__mepZ && vu(z); }).reverse().forEach(function (z) {      // un panneau fermé : à son ouverture
+      var bas = 0;
+      [].filter.call(z.children, tient).forEach(function (n) { var o = pose(n, q, 0, 0, n.offsetHeight - ecart(n)); if (o) bas = Math.max(bas, o.v === "m" ? 2 * Math.max(o.b, -o.h) : o.v === "b" ? -o.h : o.b); });
+      haute(z, bas);
+    });
+    var ouverts = edition() ? [] : tous(doc, "mep-a>.mepw[data-pousse]").filter(function (r) { return vu(r) && Math.abs(ecart(r.parentNode)) > 0.5 && !(parseFloat(win.getComputedStyle(r.parentNode).getPropertyValue("--mw-ha")) > 0); });      // --mw-ha : sa section le suit déjà (suitHauteur)
+    if (ouverts.length) pousse(ouverts.map(function (r) { return r.parentNode; }), q, S, tient, haute);
+    if (cale) cale.remove();
+    if (avant || S.length) {
+      if (typeof mepCale === "function") mepCale(doc);      // les sections ont changé de hauteur : ce qui s'y accroche suit
+      if (doc.__mepE && doc.__mepE.mesure) doc.__mepE.mesure();
+    }
+  }
+  function pousse(modules, q, S, tient, haute) {      // modules : ceux qui ne sont plus comme à l'arrivée, dans une page qui, elle, l'est encore
+    var met = function (e, p, v) { e.style.setProperty(p, v, "important"); S.push([e, p]); }, px = function (v) { return Math.round(v * 10) / 10 + "px"; }, chaine = [];
+    var porteur = function (n) {       // ce qui porte un objet : sa zone (z), sa boîte (b), ou sa section (s)
+      var A = n.__mepAncre || {}, k = q === "t" && !A.t && !(n.__mepAcc && n.__mepAcc.t) ? "d" : q, e = null;
+      if (n.parentNode.tagName === "MEP-A") return { e: n.parentNode, g: n.parentNode.__mepZ ? "z" : "b" };
+      try { e = A[k] || A.d ? doc.querySelector(A[k] || A.d) : null; } catch (err) {}
+      return e && e !== doc.body && e !== doc.documentElement ? { e: e, g: "s" } : null;
+    };
+    var libres = tous(doc, "mep-a").filter(function (n) { return !n.__mepZ && n.parentNode.tagName !== "MEP-A" && tient(n); }).map(function (n) { return [n, porteur(n)]; });
+    modules.forEach(function (n) {
+      for (var c = porteur(n), p; c; c = porteur(n)) {
+        if (chaine.some(function (x) { return x.e === c.e; })) return;
+        for (c.p = 0, p = c.e; c.g !== "s" && p; p = p.parentElement) if (p.tagName === "MEP-A") c.p++;
+        chaine.push(c);
+        if (c.g === "s") return;
+        n = c.g === "z" ? c.e.parentNode.closest("mep-a") : c.e;
+      }
+    });
+    chaine.sort(function (a, b) { return b.p - a.p; }).forEach(function (c) {      // tout ce qu'ils portent, comme à l'arrivée
+      c.H = c.e.clientHeight;
+      c.l = (c.g === "s" ? libres.filter(function (x) { return x[1] && x[1].e === c.e; }).map(function (x) { return x[0]; }) : [].filter.call(c.e.children, tient))
+        .map(function (n) { return pose(n, q, c.e.clientWidth, c.H, n.offsetHeight - ecart(n)); }).filter(Boolean);
+    });
+    chaine.forEach(function (c) {      // puis, du plus profond au plus large, ce que chacun devient
+      var pied = 0, bouge = false, bas0 = -1e6, bas1 = -1e6, tout0 = -1e6, tout1 = -1e6, premier = 1e6, H1 = c.H, G, cs, v;
+      var l = c.l.filter(function (o) { if (o.n.getAttribute("data-type") !== "separateur") return true; if (o.v === "b") pied = Math.max(pied, o.n.offsetHeight); return false; }).sort(function (a, b) { return a.h - b.h; });
+      l.forEach(function (o, i) {
+        var j, p, s = null;
+        for (j = 0; j < i; j++) { p = l[j]; if (p.b - Math.min(24, (p.b - p.h) / 3) <= o.h && p.g < o.d - 1 && p.d > o.g + 1) s = s === null ? p.s + p.x : Math.max(s, p.s + p.x); }      // il descend autant que ce qui est au-dessus de lui et qui descend ou s'allonge le plus
+        o.s = s || 0; o.x = (o.n.offsetHeight - o.h0) * o.k; if (Math.abs(o.x) < 0.5) o.x = 0;
+        tout0 = Math.max(tout0, o.b); tout1 = Math.max(tout1, o.b + o.s + o.x);
+        if (!o.s && !o.x) return;
+        bouge = true; bas0 = Math.max(bas0, o.b); bas1 = Math.max(bas1, o.b + o.s + o.x); if (o.x) premier = Math.min(premier, o.b);
+      });
+      if (!bouge) return;
+      if (c.g === "z") H1 = Math.ceil(tout1 - 0.05);
+      else {
+        cs = win.getComputedStyle(c.e); v = bas1 + Math.min(60, Math.max(0, c.H - pied - bas0)) + pied;      // la place libre sert d'abord ; il en reste un peu en bas
+        if (v > c.H) H1 = v; else if (tout1 < tout0 - 1 && /^MEP-[AS]$/.test(c.e.tagName)) H1 = c.H - (tout0 - tout1);
+      }
+      G = H1 - c.H;
+      if (c.g === "z") haute(c.e, H1);
+      else if (Math.abs(G) > 0.5) {
+        v = H1 + (cs.boxSizing === "border-box" ? c.e.offsetHeight - c.H : -(parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0));
+        met(c.e, G > 0 ? "min-height" : "height", px(G > 0 ? v : Math.max(v, parseFloat(cs.minHeight) || 0)));
+      }
+      l.forEach(function (o) {         // accroché au milieu ou au bas de ce qui s'allonge, un objet bougerait tout seul : on en tient compte
+        var m = o.s - ({ m: G / 2, b: G }[o.v] || 0);
+        if (o.v === "b" && !o.s && !o.x && o.h >= premier) m = 0;      // posé au bas de la section, à côté : il y reste
+        if (Math.abs(m) > 0.4) met(o.n, "margin-top", px((parseFloat(win.getComputedStyle(o.n).marginTop) || 0) + m));
+        if (o.x && o.tourne) met(o.n, "transform-origin", "50% " + px(o.h0 / 2));      // penché, il s'allonge sans que son titre bouge sous la souris
+      });
+    });
+  }
+  function zones() {
+    var Z = tous(doc, "mep-a").filter(function (z) { return z.__mepZ; }), P = edition() ? [] : tous(doc, "mep-a>.mepw[data-pousse]"), S = doc.__mwZones;
+    doc.__mwHauteurs = hauteurs; doc.__mwEcart = function (n) { return ecart(n, true); };      // l'éditeur, où rien n'est poussé, met devant ce qui s'est allongé (zones.js)
+    if (Z.length || P.length || (doc.__mwPousse || []).length) hauteurs();
+    if (!Z.length && !P.length) { if (S) { S.ro.disconnect(); S.vus = []; } return; }
+    if (!win.ResizeObserver) return;
+    if (!S) {
+      var attend = false, demande = function () { if (!attend) { attend = true; (win.requestAnimationFrame || win.setTimeout)(function () { attend = false; hauteurs(); }); } };
+      S = doc.__mwZones = { vus: [], ro: new win.ResizeObserver(demande) };
+      win.addEventListener("resize", demande); win.addEventListener("load", demande);
+    }
+    var vise = P.slice(); Z.forEach(function (z) { vise.push(z.parentNode); [].forEach.call(z.children, function (n) { if (n.tagName === "MEP-A") vise.push(n); }); });
+    S.vus.forEach(function (e) { if (vise.indexOf(e) < 0) S.ro.unobserve(e); });
+    vise.forEach(function (e) { if (S.vus.indexOf(e) < 0) S.ro.observe(e); });
+    S.vus = vise;
+  }
+
   /* ----- accordéon : un seul volet ouvert à la fois, si on l'a demandé ----- */
   function accordeon(r, etat) {
-    var ds = tous(r, "details"), un = r.hasAttribute("data-un");
+    var ds = miens(r, "details");
     if (etat.o && etat.n === ds.length) ds.forEach(function (d, j) { d.open = etat.o.indexOf(j) >= 0; });
     var connu = ds.map(function (d) { return d.open; });      // un volet ouvert d'origine s'annonce après coup : il ne doit pas refermer celui qu'on vient d'ouvrir
     ds.forEach(function (d, j) {
       d.addEventListener("toggle", function () {
-        var souvre = d.open && !connu[j]; connu[j] = d.open;
-        if (souvre && un) ds.forEach(function (x) { if (x !== d) x.open = false; });
+        var change = d.open !== connu[j]; connu[j] = d.open;
+        if (change && d.open && r.hasAttribute("data-un") && !d.__mwAnim) ds.forEach(function (x) { if (x !== d) x.open = false; });
         etat.n = ds.length; etat.o = []; ds.forEach(function (x, k) { if (x.open) etat.o.push(k); });
+        if (change) panneau(d, d.open);
       });
     });
+    if (r.getAttribute("data-ouv") === "deroule" && ds[0] && ds[0].animate) ds.forEach(function (d) {      // il se déroule, et se referme, peu à peu
+      d.firstElementChild.addEventListener("click", function (ev) {
+        if (edition() || ev.defaultPrevented || (win.matchMedia && win.matchMedia("(prefers-reduced-motion:reduce)").matches)) return;
+        ev.preventDefault(); var ouvre = !(d.open && d.__mwSens !== -1); deroule(d, ouvre);
+        if (ouvre && r.hasAttribute("data-un")) ds.forEach(function (x) { if (x !== d && x.open && x.__mwSens !== -1) deroule(x, false); });
+      });
+    });
+    function deroule(d, ouvre) {
+      var s = d.firstElementChild, h0 = d.offsetHeight, bords = d.offsetHeight - d.clientHeight, cote = r.getAttribute("data-sens") === "h" && win.getComputedStyle(s).position === "absolute", plein, h1, a;
+      if (cote) { d.open = ouvre; return; }      // côte à côte, c'est leur largeur qui change (le css s'en charge)
+      if (d.__mwAnim) { d.__mwAnim.onfinish = null; d.__mwAnim.cancel(); }
+      if (ouvre) d.open = true;
+      plein = d.offsetHeight - bords - s.offsetHeight; d.__mwPlein = plein; h1 = s.offsetHeight + bords + (ouvre ? plein : 0); d.__mwSens = ouvre ? 1 : -1;
+      a = d.__mwAnim = d.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: parseFloat(r.getAttribute("data-od")) || 380, easing: "cubic-bezier(.3,.8,.3,1)", fill: "forwards" });
+      d.classList.toggle("mepw-ferme", !ouvre);      // son signe revient dès qu'il commence à se refermer
+      a.onfinish = function () { d.__mwAnim = null; d.__mwPlein = null; d.__mwSens = 0; if (!ouvre) d.open = false; d.classList.remove("mepw-ferme"); a.cancel(); hauteurs(); };
+    }
+    parLien(r, function () { return ds; }, function (j) { ds[j].open = true; });
+    r.__mwVa = function (k, seul) {      // montre ce volet ; seul : et ferme les autres
+      if (!ds[k]) return;
+      if (seul || r.hasAttribute("data-un")) ds.forEach(function (x, j) { if (j !== k) x.open = false; });
+      ds[k].open = true;
+    };
+  }
+
+  /* ----- blocs : ceux qui défilent sur une ligne, et les cartes qui se retournent (mod-blocs.js) ----- */
+  function blocs(r, etat) {
+    var l = miens(r, ".mepw-bloc"), nav = r.parentNode && [].filter.call(r.parentNode.children, function (x) { return x.classList.contains("mepw-bn"); })[0], minuterie = 0;
+    if (r.getAttribute("data-dispo") === "retourne") r.addEventListener("click", function (ev) {      // au doigt : un appui la retourne
+      var b = ev.target.closest(".mepw-bloc"); if (edition() || !b || l.indexOf(b) < 0 || ev.target.closest("a,button,input,select,textarea,label,video,audio,iframe") || !win.matchMedia("(hover:none)").matches) return;
+      b.classList.toggle("mepw-dos");
+    });
+    if (!r.hasAttribute("data-def") || !l.length) return;
+    var prec = nav && nav.querySelector(".mepw-prec"), suiv = nav && nav.querySelector(".mepw-suiv"), points = nav ? tous(nav, ".mepw-bp>button") : [];
+    var pas = function () { return l.length > 1 ? l[1].offsetLeft - l[0].offsetLeft : r.clientWidth; }, bout = function () { return r.scrollWidth - r.clientWidth; }, ou = function () { return Math.round(r.scrollLeft / (pas() || 1)); };
+    var dit = function () {
+      var k = ou(), fin = r.scrollLeft >= bout() - 2; if (fin && bout() > 2) points.forEach(function (p, j) { p.classList.toggle("on", j === Math.max(k, Math.ceil(bout() / (pas() || 1)))); }); else points.forEach(function (p, j) { p.classList.toggle("on", j === k); });
+      points.forEach(function (p, j) { p.style.display = j > Math.ceil((bout() - 2) / (pas() || 1)) ? "none" : ""; });      // un point par arrêt possible
+      if (prec) prec.disabled = r.scrollLeft < 2; if (suiv) suiv.disabled = fin; etat.x = r.scrollLeft;
+    };
+    var va = function (k, net) { r.scrollTo({ left: Math.max(0, Math.min(bout(), k * pas())), behavior: net ? "auto" : "smooth" }); };
+    var stop = function () { win.clearInterval(minuterie); };
+    if (prec) prec.addEventListener("click", function () { stop(); va(ou() - 1); }); if (suiv) suiv.addEventListener("click", function () { stop(); va(ou() + 1); });
+    points.forEach(function (p, j) { p.addEventListener("click", function () { stop(); va(j); }); });
+    r.addEventListener("scroll", dit, { passive: true }); if (win.ResizeObserver) new win.ResizeObserver(dit).observe(r);
+    if (etat.x) r.scrollLeft = etat.x; dit();
+    var s = parseFloat(r.getAttribute("data-auto")); if (!s) return;
+    ["pointerdown", "wheel", "touchstart"].forEach(function (t) { r.addEventListener(t, stop, { passive: true }); });
+    minuterie = win.setInterval(function () { if (!r.isConnected) { stop(); return; } if (edition() || doc.hidden || r.matches(":hover,:focus-within") || win.matchMedia("(prefers-reduced-motion:reduce)").matches) return; va(r.scrollLeft >= bout() - 2 ? 0 : ou() + 1); }, s * 1000);
   }
 
   /* ----- onglets ----- */
   function onglets(r, etat) {
-    var bs = tous(r, ".mepw-ong-t button"), cs = tous(r, ".mepw-ong-c");
-    if (!bs.length) return;
+    var barre = miens(r, ".mepw-ong-t")[0], boutons = function () { return barre ? [].filter.call(barre.children, function (b) { return b.tagName === "BUTTON"; }) : []; };
+    if (!boutons().length) return;
     r.classList.add("mepw-js");
-    var va = function (k) {
-      k = borne(k, 0, bs.length - 1); etat.i = k;
-      bs.forEach(function (b, j) { b.classList.toggle("on", j === k); b.setAttribute("aria-selected", j === k ? "true" : "false"); b.tabIndex = j === k ? 0 : -1; });
-      cs.forEach(function (c, j) { c.classList.toggle("on", j === k); });
+    var ind = [].filter.call(barre.children, function (x) { return x.tagName === "I"; })[0], minuterie = 0;
+    var place = function () {          // ce qui glisse d'un onglet à l'autre (mod-onglets.js) se pose sur celui qui est choisi
+      var b = boutons()[etat.i]; if (!b || !r.isConnected) return;
+      if (ind) [["x", b.offsetLeft], ["y", b.offsetTop], ["w", b.offsetWidth], ["h", b.offsetHeight]].forEach(function (x) { var v = x[1] + "px"; if (ind.style.getPropertyValue("--mw-i" + x[0]) !== v) ind.style.setProperty("--mw-i" + x[0], v); });
+      if (barre.scrollWidth > barre.clientWidth + 1 && win.getComputedStyle(barre).overflowX === "auto") barre.scrollLeft = b.offsetLeft - (ind || win.getComputedStyle(barre).position !== "static" ? 0 : barre.offsetLeft) - (barre.clientWidth - b.offsetWidth) / 2;
     };
-    bs.forEach(function (b, j) {
-      b.addEventListener("click", function () { va(j); });
-      b.addEventListener("keydown", function (ev) { var d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0; if (!d) return; ev.preventDefault(); va((j + d + bs.length) % bs.length); bs[etat.i].focus(); });
+    var va = function (k) {
+      var bs = boutons(), change = [];
+      k = borne(k || 0, 0, bs.length - 1);
+      if (etat.i != null && etat.i !== k && r.hasAttribute("data-tr")) r.style.setProperty("--mw-sens", k > etat.i ? 1 : -1);      // le sens du passage
+      etat.i = k;
+      bs.forEach(function (b, j) { b.classList.toggle("on", j === k); b.setAttribute("aria-selected", j === k ? "true" : "false"); b.tabIndex = j === k ? 0 : -1; });
+      miens(r, ".mepw-ong-c").forEach(function (c, j) { if (c.classList.contains("on") !== (j === k)) { c.classList.toggle("on", j === k); c.style.animation = ""; change.push([c, j === k]); } });
+      change.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (x) { panneau(x[0], x[1]); });      // celui qui se ferme d'abord
+      place();
+    };
+    var suite = function () {          // passe au suivant tout seul
+      win.clearInterval(minuterie); var s = parseFloat(r.getAttribute("data-auto")); if (!s) return;
+      minuterie = win.setInterval(function () { if (!r.isConnected) { win.clearInterval(minuterie); return; } if (edition() || doc.hidden || r.matches(":hover,:focus-within") || win.matchMedia("(prefers-reduced-motion:reduce)").matches) return; va((etat.i + 1) % boutons().length); }, s * 1000);
+    };
+    barre.addEventListener("click", function (ev) { var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0) { va(j); win.clearInterval(minuterie); } });
+    barre.addEventListener("pointerover", function (ev) { if (!r.hasAttribute("data-surv") || edition() || ev.pointerType === "touch") return; var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0 && j !== etat.i) va(j); });
+    barre.addEventListener("keydown", function (ev) {
+      var bs = boutons(), d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
+      if (!d || bs.indexOf(ev.target) < 0) return;
+      ev.preventDefault(); va((etat.i + d + bs.length) % bs.length); bs[etat.i].focus();
     });
-    va(etat.i || 0);
+    r.__mwVa = va; r.__mwSuit = function () { va(etat.i); };      // mis à jour sur place (mepMorphe, applique.js) : il reste sur le même onglet
+    if (etat.i == null) etat.i = Math.max(0, boutons().findIndex(function (b) { return b.classList.contains("on"); }));      // l'onglet ouvert à l'arrivée
+    va(etat.i);
+    if (win.ResizeObserver && (ind || r.hasAttribute("data-nw") || r.hasAttribute("data-tel"))) { var ro = new win.ResizeObserver(place); ro.observe(barre); boutons().forEach(function (b) { ro.observe(b); }); }
+    suite();
+    parLien(r, boutons, function (j) { va(j); win.clearInterval(minuterie); });
   }
 
   /* ----- compte à rebours ----- */
+  /* ----- la carte, ce qu'elle a de plus (mod-plan.js) ----- */
+  function plan(r) {
+    var c = miens(r, ".mepw-plan-c")[0], f = c && c.querySelector("iframe"), g = c && [].filter.call(c.children, function (x) { return x.classList.contains("mepw-plan-g"); })[0], v = c && [].filter.call(c.children, function (x) { return x.classList.contains("mepw-plan-v"); })[0]; if (!f) return;
+    if (g) g.addEventListener("click", function () { f.src = f.getAttribute("data-src"); r.classList.add("mepw-vue"); });
+    if (v && v.tagName === "BUTTON") { v.addEventListener("click", function () { if (!edition()) r.classList.add("mepw-libre"); }); r.addEventListener("mouseleave", function () { r.classList.remove("mepw-libre"); }); doc.addEventListener("pointerdown", function (ev) { if (!r.contains(ev.target)) r.classList.remove("mepw-libre"); }); }
+  }
+
+  /* ----- le lecteur de sons (mod-son.js) : un seul son à la fois dans la page ----- */
+  function son(r) {
+    var A = miens(r, "audio")[0], de = function (s) { return miens(r, ".mepw-so>" + s)[0]; }, L = miens(r, ".mepw-so-p>li>button"), ligne = de(".mepw-so-l"), tps = miens(r, ".mepw-so>.mepw-so-h>span"), B = de(".mepw-so-b>.mepw-so-j"), ici = 0, tire = false; if (!A || !B) return;
+    var mn = function (t) { if (!isFinite(t)) return ""; t = Math.floor(t); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s; };
+    var montre = function () {
+      var d = A.duration, p = d > 0 && isFinite(d) ? A.currentTime / d : 0; r.style.setProperty("--mw-p", p.toFixed(4)); if (tps[0]) tps[0].textContent = mn(A.currentTime) || "0:00"; if (tps[1]) tps[1].textContent = mn(d); if (ligne) { ligne.setAttribute("aria-valuenow", Math.round(p * 100)); ligne.setAttribute("aria-valuetext", mn(A.currentTime)); } };
+    var image = 0, suis = function () { montre(); image = A.paused ? 0 : win.requestAnimationFrame(suis); };
+    var joue = function () { tous(doc, "audio").forEach(function (x) { if (x !== A && !x.paused) x.pause(); }); var q = A.play(); if (q && q.catch) q.catch(function () {}); };
+    var va = function (i, lance) {        // une autre piste
+      var b = L[i]; if (!b) return; ici = i; L.forEach(function (x, k) { x.classList.toggle("on", k === i); if (k === i) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); }); A.src = b.getAttribute("data-src"); A.load();
+      var t = de(".mepw-so-x>.mepw-son-t"), a = de(".mepw-so-x>.mepw-so-a"), po = de(".mepw-so-i"), tel = de(".mepw-so-v>.mepw-so-t"), im = b.getAttribute("data-im"), on = b.getAttribute("data-on"); if (t) t.textContent = b.getAttribute("data-t"); if (a) a.textContent = b.getAttribute("data-a") || ""; if (tel) tel.href = A.src;
+      if (po) { po.innerHTML = ""; if (im) { var g = doc.createElement("img"); g.alt = ""; g.src = im; po.appendChild(g); } }
+      if (on && ligne) { var d = on.split("").map(function (c, k) { var h = Math.max(1.5, parseInt(c, 36) / 35 * 20); return "M" + k * 3 + " " + (10 - h / 2).toFixed(1) + "h2v" + h.toFixed(1) + "h-2z"; }).join(""); tous(ligne, "svg").forEach(function (s) { s.setAttribute("viewBox", "0 0 " + (on.length * 3 - 1) + " 20"); s.firstElementChild.setAttribute("d", d); }); }
+      montre(); if (lance) joue();
+    };
+    var clic = function (b, f) { if (b) b.addEventListener("click", function (ev) { ev.preventDefault(); f(ev); }); };
+    clic(B, function () { if (A.paused) joue(); else A.pause(); }); L.forEach(function (b, i) { clic(b, function () { if (i !== ici) va(i, true); else if (A.paused) joue(); else A.pause(); }); });
+    clic(de(".mepw-so-b>.mepw-so-n"), function () { va((ici + 1) % L.length, !A.paused); }); clic(de(".mepw-so-b>.mepw-so-r"), function () { if (A.currentTime > 4) { A.currentTime = 0; montre(); } else va((ici + L.length - 1) % L.length, !A.paused); });
+    miens(r, ".mepw-so>.mepw-so-b>[data-s]").forEach(function (b) { clic(b, function () { A.currentTime = Math.max(0, Math.min(A.duration || 0, A.currentTime + +b.getAttribute("data-s"))); montre(); }); });
+    clic(de(".mepw-so-v>.mepw-so-w"), function (ev) { var v = [1, 1.25, 1.5, 2, .75], k = (v.indexOf(A.playbackRate) + 1) % v.length; A.playbackRate = A.defaultPlaybackRate = v[k]; ev.currentTarget.textContent = "×" + String(v[k]).replace(".", ","); });
+    clic(de(".mepw-so-v>.mepw-so-m"), function () { A.muted = !A.muted; }); var vol = de(".mepw-so-v>input"); if (vol) vol.addEventListener("input", function () { A.volume = vol.value / 100; A.muted = false; });
+    if (ligne) {
+      var au = function (ev) { var q = ligne.getBoundingClientRect(); if (A.duration > 0) { A.currentTime = Math.max(0, Math.min(1, (ev.clientX - q.left) / q.width)) * A.duration; montre(); } };
+      ligne.addEventListener("pointerdown", function (ev) { if (ev.button) return; tire = true; try { ligne.setPointerCapture(ev.pointerId); } catch (e) {} au(ev); }); ligne.addEventListener("pointermove", function (ev) { if (tire) au(ev); }); ["pointerup", "pointercancel"].forEach(function (n) { ligne.addEventListener(n, function () { tire = false; }); });
+      ligne.addEventListener("keydown", function (ev) { var d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[ev.key]; if (!d) return; ev.preventDefault(); A.currentTime = Math.max(0, Math.min(A.duration || 0, A.currentTime + d)); montre(); });
+    }
+    A.addEventListener("play", function () { r.classList.add("mepw-joue"); B.setAttribute("aria-label", "Pause"); B.title = "Pause"; if (!image) suis(); }); A.addEventListener("pause", function () { r.classList.remove("mepw-joue"); B.setAttribute("aria-label", "Écouter"); B.title = "Écouter"; });
+    A.addEventListener("volumechange", function () { r.classList.toggle("mepw-muet", A.muted || !A.volume); }); ["loadedmetadata", "durationchange", "timeupdate", "seeked"].forEach(function (n) { A.addEventListener(n, montre); });
+    A.addEventListener("ended", function () { var fin = ici >= L.length - 1, boucle = r.hasAttribute("data-boucle"); if (L.length && r.getAttribute("data-suite") !== "non" && (!fin || boucle)) va(fin ? 0 : ici + 1, true); else if (boucle && !L.length) { A.currentTime = 0; joue(); } else { A.currentTime = 0; montre(); } });
+    A.addEventListener("error", function () { if (tps[0] && A.getAttribute("src")) { tps[0].textContent = "Ce son ne se lit pas"; if (tps[1]) tps[1].textContent = ""; } }); montre();
+  }
+
+  /* ----- compte à rebours, ce qu'il a de plus (mod-rebours.js) ----- */
+  function reboursPlus(r) {
+    var D0 = new Date(Date.parse(r.getAttribute("data-date"))), fin = r.getAttribute("data-fin"), rep = r.getAttribute("data-rep"), depuis = r.getAttribute("data-sens") === "depuis", pd = (parseFloat(r.getAttribute("data-pd")) || 0) * 6e4, deb = Date.parse(r.getAttribute("data-deb")), jm = parseFloat(r.getAttribute("data-jm")) || 30, hote = r.closest("mep-a"), nul = isNaN(D0), h = 0;
+    var cases = tous(r, "[data-u]").map(function (b) { return { k: b.getAttribute("data-u"), b: b, n: +b.getAttribute("data-n") || 1, mot: b.parentNode.querySelector("span[data-un]"), v: null }; }), a_ = function (k) { return cases.some(function (c) { return c.k === k; }); }, total = miens(r, ".mepw-reb-t")[0];
+    var saute = function (q, n) {         // la même date, n fois plus loin ; le 31 d'un mois court est son dernier jour
+      var t = new Date(D0.getTime()); if (q === "jour") t.setDate(t.getDate() + n); else if (q === "sem") t.setDate(t.getDate() + 7 * n); else { t.setDate(1); t.setMonth(t.getMonth() + (q === "an" ? 12 : 1) * n); t.setDate(Math.min(D0.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); } return t; };
+    var mois = function (de, n) { var t = new Date(de.getTime()); t.setDate(1); t.setMonth(t.getMonth() + n); t.setDate(Math.min(de.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); return t; };
+    var autour = function (m) {           // la fois d'avant et la fois d'après
+      if (!rep) return D0 <= m ? [D0, null] : [null, D0]; var n = Math.floor((m - D0) / 864e5 / { jour: 1, sem: 7, mois: 30.44, an: 365.25 }[rep]) - 1; while (saute(rep, n + 1) <= m) n++; while (saute(rep, n) > m) n--; return [saute(rep, n), saute(rep, n + 1)];
+    };
+    var temps = function (de, a) {        // un écart, réparti dans les cases qu'on montre
+      var u = {}, n = 0, s; if (a_("a") || a_("mo")) { n = (a.getFullYear() - de.getFullYear()) * 12 + a.getMonth() - de.getMonth(); while (n > 0 && mois(de, n) > a) n--; if (!a_("mo")) n -= n % 12; u.a = a_("a") ? Math.floor(n / 12) : 0; u.mo = n - u.a * 12; de = mois(de, n); }
+      s = Math.max(0, Math.floor((a - de) / 1000)); u.w = a_("w") ? Math.floor(s / 604800) : 0; s -= u.w * 604800; u.j = Math.floor(s / 86400); u.h = Math.floor(s % 86400 / 3600); u.m = Math.floor(s % 3600 / 60); u.s = s % 60; if (!a_("j")) u.h += u.j * 24; if (!a_("j") && !a_("h")) u.m += u.h * 60; if (!a_("j") && !a_("h") && !a_("m")) u.s += u.m * 60; return u;
+    };
+    var ecrit = function (c, v) {         // un chiffre ne bouge que s'il change
+      var t = String(v), l = [].filter.call(c.b.children, function (x) { return x.classList.contains("mepw-ch"); }), vif = c.v !== null; while (t.length < c.n) t = "0" + t; if (c.mot) c.mot.textContent = c.mot.getAttribute(v < 2 ? "data-un" : "data-pl"); if (c.v === t) return; c.v = t;
+      if (!l.length) { c.b.textContent = t; return; }
+      while (l.length < t.length) { l.unshift(c.b.insertBefore(l[0].cloneNode(true), l[0])); } while (l.length > t.length) c.b.removeChild(l.shift());
+      l.forEach(function (x, i) { var e = x.firstElementChild, avant = e.textContent; if (avant === t[i]) return; x.setAttribute("data-av", avant); tous(x, "em,i").forEach(function (y) { y.textContent = t[i]; }); x.classList.remove("mepw-t"); if (!vif || doc.hidden) return; void x.offsetWidth; x.classList.add("mepw-t"); });
+    };
+    var bat = function () {
+      if (!r.isConnected) return; var m = new Date(), q = nul ? [null, null] : autour(m), encours = !depuis && rep && pd && q[0] && m - q[0] < pd, passe = !depuis && !rep && !!q[0], u = depuis ? (q[0] ? temps(q[0], m) : {}) : encours || passe || nul ? {} : temps(m, q[1]), plein = { a: 10, mo: 12, w: 4, j: jm, h: 24, m: 60, s: 60 };
+      cases.forEach(function (c) { var v = u[c.k] || 0; ecrit(c, v); c.b.parentNode.style.setProperty("--mw-p", Math.min(1, v / plein[c.k]).toFixed(4)); });
+      if (total) { var d = isNaN(deb) ? (q[1] || q[0] || m).getTime() - 2592e6 : deb, f = depuis ? m.getTime() : (q[1] || q[0] || m).getTime(); if (rep && q[0]) d = q[0].getTime(); total.style.setProperty("--mw-p", passe || encours ? 1 : Math.max(0, Math.min(1, (m - d) / Math.max(1, f - d))).toFixed(4)); }
+      r.classList.toggle("mepw-fini", !!(encours || (passe && fin === "texte"))); if (hote && !edition()) hote.style.display = passe && fin === "cacher" ? "none" : "";
+      h = win.setTimeout(bat, 1010 - Date.now() % 1000);      // juste après chaque seconde
+    };
+    bat();
+  }
+
   function rebours(r) {
+    if (r.hasAttribute("data-rb")) { reboursPlus(r); return; }
     var but = Date.parse(r.getAttribute("data-date")), fin = r.getAttribute("data-fin"), hote = r.closest("mep-a");
     var cases = {}; tous(r, "[data-u]").forEach(function (b) { cases[b.getAttribute("data-u")] = b; });
     var deux = function (v) { return (v < 10 ? "0" : "") + v; };
@@ -458,7 +861,7 @@ function mepVit(doc) {
       b.addEventListener("click", function (ev) {
         ev.preventDefault(); if (edition()) return;
         if (p === "natif") { win.navigator.share({ title: t, url: url }).catch(function () {}); return; }
-        var s = b.querySelector("span"), avant = s.textContent, fait = function () { s.textContent = "✓"; win.setTimeout(function () { s.textContent = avant; }, 1600); };
+        var s = b.querySelector("span") || b, avant = s.innerHTML, fait = function () { if (s.textContent === "✓") return; s.textContent = "✓"; win.setTimeout(function () { s.innerHTML = avant; }, 1600); };
         if (win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(url).then(fait, function () {});
       });
     });
@@ -466,19 +869,29 @@ function mepVit(doc) {
 
   /* ----- bandeau défilant : assez de copies du texte pour ne jamais montrer de trou, et une vitesse en pixels par seconde ----- */
   function defilant(r) {
-    var p = r.querySelector(".mepw-def-p"), u = p && p.firstElementChild;
-    if (!u) return;
-    var modele = u.cloneNode(true), vitesse = parseFloat(r.getAttribute("data-v")) || 60;
+    var l = [].filter.call(r.children, function (p) { return p.classList.contains("mepw-def-p") && p.firstElementChild; }); if (!l.length) return; l.forEach(function (p, k) { rangee(r, p, k); });
+    if (r.hasAttribute("data-dp")) tous(r, "img").forEach(function (i) { if (!i.complete) i.addEventListener("load", function () { if (r.__mwCale) r.__mwCale(); }); });      // un logo arrivé tard change la largeur
+    r.__mwCale = function () { l.forEach(function (p) { if (p.__regle) p.__regle(); }); };      // posé dans un onglet fermé, il n'avait pas de largeur
+    var mv = r.getAttribute("data-mv"); if (!mv) return; var V = function () { return l.map(function (p) { return p.getAnimations ? p.getAnimations()[0] : null; }); }, y0 = win.scrollY, elan = 0, bat = 0;
+    var suit = function () { V().forEach(function (a, k) { if (!a) return; a.pause(); var d = a.effect.getTiming().duration || 1e4; a.currentTime = d + (win.scrollY * 1000 / 110) % d; }); };      // un tour de page de 110 px vaut une seconde de marche
+    var ralentit = function () { bat = 0; elan *= .93; if (elan < .05) elan = 0; V().forEach(function (a) { if (a) a.playbackRate = 1 + elan; }); if (elan && r.isConnected) bat = win.requestAnimationFrame(ralentit); };
+    win.addEventListener("scroll", function () { if (!r.isConnected || edition()) return; if (mv === "page") { suit(); return; } var y = win.scrollY; elan = Math.min(9, Math.max(elan, Math.abs(y - y0) * .12)); y0 = y; if (!bat) bat = win.requestAnimationFrame(ralentit); }, { passive: true });
+    r.__mwMode = function () { if (!edition()) { if (mv === "page") suit(); return; } elan = 0; l.forEach(function (p) { p.style.animation = "none"; }); void r.offsetWidth; l.forEach(function (p) { p.style.animation = ""; }); };      // l'appli passe en « Naviguer », ou en revient
+    if (mv === "page" && !edition()) { suit(); win.setTimeout(function () { if (!edition()) suit(); }, 400); }
+  }
+  function rangee(r, p, rang) {           // une ligne du bandeau : assez de copies pour que rien ne manque, à la bonne vitesse
+    var u = p.firstElementChild, haut = r.hasAttribute("data-vert"), dim = haut ? "offsetHeight" : "offsetWidth";
+    var modele = u.cloneNode(true), vitesse = parseFloat(p.getAttribute("data-v")) || parseFloat(r.getAttribute("data-v")) || 60;
     var regle = function () {
       if (!r.isConnected) return;
       p.innerHTML = ""; p.appendChild(modele.cloneNode(true));
-      var lu = p.firstElementChild.offsetWidth, lr = r.offsetWidth;      // largeurs de mise en page : une rotation de l'objet ne les fausse pas
+      var lu = p.firstElementChild[dim], lr = r[dim];      // largeurs de mise en page : une rotation de l'objet ne les fausse pas
       if (!lu || !lr) return;
       var n = Math.min(60, Math.ceil(lr / lu) + 1);
       for (var k = 1; k < 2 * n; k++) { var c = modele.cloneNode(true); c.setAttribute("aria-hidden", "true"); p.appendChild(c); }
       p.style.setProperty("--mw-d", Math.max(2, n * lu / vitesse).toFixed(2) + "s");
     };
-    regle();
+    p.__regle = regle; regle();
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(regle);
     var l0 = r.offsetWidth;
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
@@ -545,9 +958,10 @@ function mepVit(doc) {
       var guets = [], vus = false, pret = false;
       // L'objet est-il à l'écran ? On le compte à sa place d'arrivée : son départ peut être hors de l'écran
       // (« Tombe » en haut de page) ou coupé par sa section, et il ne se lancerait jamais.
+      var cachee = function (el) { for (var p = el.parentElement; p; p = p.parentElement) if (p.classList.contains("mepw-ong-c") && !p.classList.contains("on")) return true; return false; };      // dans un onglet qui garde sa place sans se montrer
       var vue = function (o) {
         var el = o.el, r = el.getBoundingClientRect(), attend = !el.classList.contains("mepe-fait");
-        if (!r.width && !r.height && !el.getClientRects().length) return null;      // pas affiché du tout
+        if ((!r.width && !r.height && !el.getClientRects().length) || cachee(el)) return null;      // pas affiché du tout
         var w = Math.max(1, el.offsetWidth || r.width), h = Math.max(1, el.offsetHeight || r.height), H = win.innerHeight, L = doc.documentElement.clientWidth;
         var x = r.left + r.width / 2 - w / 2 - (attend ? o.e.dx || 0 : 0), y = r.top + r.height / 2 - h / 2 - (attend ? o.e.dy || 0 : 0);
         var vw = Math.min(x + w, L) - Math.max(x, 0), vh = Math.min(y + h, H) - Math.max(y, 0);
@@ -586,15 +1000,19 @@ function mepVit(doc) {
       // ce qui peut faire entrer un objet à l'écran : le défilement, la taille de la fenêtre, une page qui s'allonge, un volet qui s'ouvre
       var io = win.IntersectionObserver ? new win.IntersectionObserver(demandeE, { threshold: [0, 0.25, 0.5, 0.75, 1] }) : null;
       var ro = win.ResizeObserver ? new win.ResizeObserver(demandeE) : null;
-      if (io) guets.forEach(function (o) { io.observe(o.el); });
+      if (io) guets.forEach(function (o) {
+        io.observe(o.el);
+        for (var b = o.el.parentElement; b && b !== doc.body; b = b.parentElement) if (win.getComputedStyle(b).overflowY !== "visible") { io.observe(b); break; }      // et ce qui le coupe (une fenêtre surgissante, un volet) : d'un départ hors de là, on ne le verrait jamais arriver
+      });
       if (ro && doc.body) ro.observe(doc.body);
       win.addEventListener("scroll", demandeE, { passive: true }); win.addEventListener("resize", demandeE); win.addEventListener("load", demandeE);
       // on attend les polices de la page (1,2 s au plus) : un titre ne fait pas son entrée avant d'avoir ses lettres
       var lance = function () { if (!pret) { pret = true; demandeE(); } };
       var minuteur = win.setTimeout(lance, 1200);
       if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) { void doc.documentElement.offsetHeight; doc.fonts.ready.then(lance, lance); } else lance();      // la mise en page d'abord : c'est elle qui réclame les polices
+      E.regarde = demandeE;             // un onglet, un volet qui s'ouvre
       E.defait.push(function () {
-        pret = true; guets.length = 0; win.clearTimeout(minuteur);
+        E.regarde = null; pret = true; guets.length = 0; win.clearTimeout(minuteur);
         if (io) io.disconnect(); if (ro) ro.disconnect();
         win.removeEventListener("scroll", demandeE); win.removeEventListener("resize", demandeE); win.removeEventListener("load", demandeE);
       });
@@ -655,6 +1073,7 @@ function mepVit(doc) {
     var taille = function () { mesure(); demande(); };
     win.addEventListener("scroll", demande, { passive: true }); win.addEventListener("resize", taille); win.addEventListener("load", taille);
     E.defait.push(function () { win.removeEventListener("scroll", demande); win.removeEventListener("resize", taille); win.removeEventListener("load", taille); });
+    E.mesure = taille; E.defait.push(function () { E.mesure = null; });      // un onglet qui s'ouvre montre des objets qu'on n'avait pas pu mesurer
     mesure(); maj();
   }
 
@@ -1013,7 +1432,7 @@ function mepVit(doc) {
       if (el.__mepCp) return;
       var id = el.getAttribute("data-cp"), x = { el: el, ed: ed, html: el.innerHTML, cls: el.className, fins: [] }, r = {};
       if (!CP.hasOwnProperty(id)) return;
-      el.__mepCp = x; vus.push(x);
+      el.__mepCp = x; vus.push(x); x.cache = !el.getClientRects().length;      // dans un onglet fermé : il sera refait à sa vraie taille quand on l'ouvrira
       x.refait = function () { if (!x.mort) { arrete(x); composants(); } };
       try { r = JSON.parse(el.getAttribute("data-r") || "{}") || {}; } catch (e) {}
       var f = (el.getAttribute("data-f") || "").split(" ").filter(function (n) { return /^[\w.-]+$/.test(n); });
@@ -1047,7 +1466,7 @@ function mepVit(doc) {
     voit(); win.addEventListener("resize", voit); if (win.ResizeObserver) new win.ResizeObserver(voit).observe(h);
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-agd", function (r, etat) { if (typeof mepAgenda === "function") mepAgenda(r, doc, etat); suitHauteur(r); }]];      // un agenda : agenda-vit.js
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-tab", tableau], ["mepw-son", son], ["mepw-plan", plan], ["mepw-agd", function (r, etat) { if (typeof mepAgenda === "function") mepAgenda(r, doc, etat); suitHauteur(r); }]];      // un agenda : agenda-vit.js
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});
@@ -1058,6 +1477,7 @@ function mepVit(doc) {
     if (im.__mw) return; im.__mw = 1;
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }], 0, null); });
   });
+  zones();
   liensSite();
   fonds();
   animations();

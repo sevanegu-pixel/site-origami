@@ -18,6 +18,7 @@ if (require.main === module) (async () => {
   const photos = [];
   for (const id of quels) { const d = path.join(RACINE, id, 'photos'); fs.mkdirSync(path.join(RACINE, id), { recursive: true }); if (fs.existsSync(d)) fs.readdirSync(d).forEach(f => { fs.copyFileSync(path.join(d, f), path.join(TMP, 'apercu/photos', f)); photos.push(f); }); }
   const serveur = await sert(TMP), port = serveur.address().port, b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  await p.addInitScript(() => { window.MODELES_NEUTRES = true; });      // les recettes donnent elles-mêmes son nom au site
   const erreurs = []; p.on('pageerror', e => erreurs.push(e.message)); p.on('console', m => { if (/police absente|pas de «/.test(m.text())) console.log('!', m.text()); }); p.on('dialog', d => d.accept());
   await p.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) && /^https?:/.test(u.protocol), r => r.abort());
   await p.goto(`http://127.0.0.1:${port}/apercu/editeur/?version=vierge`);

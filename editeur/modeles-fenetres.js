@@ -61,7 +61,7 @@ const MODELES_FENETRES = {
     fen: { ouv: "arrivee", freq: "ferme", libre: true, anim: "haut", marge: 0, xc: MB_N },
     objets: [
       ["texte", { html: "Nouveau : une phrase courte pour tout le monde." }, secC(-380, -12, 560, { accy: "m", fs: 16, lh: 1.5 }), secC(-150, 14, 260, { fs: 15, lh: 1.4 }), { color: MB_N, gras: "600" }, "Texte"],
-      ["bouton", { html: "Voir →", href: "#" }, secC(200, -18, 120, { accy: "m", h: 36 }), secC(-150, 56, 120, { h: 28 }), mfBouton("fleche", { color: MB_N, deco: "underline" }), null],
+      ["bouton", { html: "Voir →", href: "#" }, secC(200, -18, 120, { accy: "m", h: 36 }), secC(-154, 56, 64, { h: 28 }), mfBouton("fleche", { color: MB_N, deco: "underline" }), null],
     ] }) },
   question: { nom: "Deux choix", mots: "popup question oui non confirmer age choix demande", fait: () => ({
     w: 480, h: 300, wm: 340, hm: 330, alias: "Deux choix", c: { bg: "#1c1a24", rayon: 16 }, fen: { anim: "zoom", croix: false, dehors: false, echap: false, fond: "#0b0a10ee", ouv: "arrivee" },

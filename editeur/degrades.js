@@ -338,12 +338,13 @@ const Degrades = (() => {
     if (r.ownerDocument.defaultView.ResizeObserver) new (r.ownerDocument.defaultView.ResizeObserver)(() => { if (R === r && D && r.querySelector(".deg-vue")) peintVue(); }).observe(r);
   }
   const bande = d => `<button class="deg-apercu damier" data-act="degradeOuvre" title="Ouvrir la fenêtre « Dégradé »"><i style="background-image:${esc(enCss(ouvreD(d), 4000))};background-size:100% 100%"></i></button>`;      // le dégradé, en petit, dans le volet de droite
-  /* le thème change une couleur : un dégradé peint en image la porte en dur, il se repeint. La page ouverte tout de suite, les autres pages aussi */
+  /* le thème change une couleur : ce qui est peint en image la porte en dur et se repeint (un dégradé déformé, celui d'une bordure ou d'un cadre, un motif).
+     La page ouverte tout de suite, les autres pages aussi */
   let attente = 0;
   function themeChange() {
     clearTimeout(attente);
     attente = setTimeout(() => {
-      const peints = o => { let oui = false; JSON.stringify(o, (k, v) => { if (k === "deg" && v && v.c1 && /--mep-c/.test(JSON.stringify(v)) && degPeint(v)) oui = true; return v; }); return oui; };
+      const liee = v => /--mep-c/.test(JSON.stringify(v)), peints = o => { let oui = false; JSON.stringify(o, (k, v) => { if (v && typeof v === "object" && ((k === "deg" && v.c1 && liee(v) && degPeint(v)) || (/^(bd|orne)$/.test(k) && v.deg && liee(v.deg)) || (k === "tex" && Object.values(v).some(x => estMotif(x) && (!x.c || liee(x)))) || (k === "fx" && Object.values(v).some(x => x && /^(lisere|lueur)$/.test(x.t) && liee(x))))) oui = true; return v; }); return oui; };
       if (doc && (peints(P.el) || peints(P.aj) || peints(P.sec))) rendu();
       Object.keys(store.pages).forEach(k => { const e = store.pages[k]; if (e && e.out && (peints(e.el || {}) || peints(e.aj || []) || peints(e.sec || {}))) { e.out = sortie(k, e); marque(k); } });
     }, 60);

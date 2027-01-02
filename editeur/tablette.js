@@ -77,7 +77,7 @@ function reductions(el, aj, sec) {    // la feuille de style qui réduit juste c
 /* La place d'un élément du site sur tablette, d'après celle de l'ordinateur. etat : "" la page est rangée comme sur ordinateur, il suit la
    largeur de l'écran ; "p" : pareil, et il garde sa taille (un bouton, un logo) ; "n" : la page est rangée autrement, il reprend sa place. */
 const PLACE_SITE = ["x", "y", "w", "h", "hp", "hl", "minh", "ml", "mr"];
-const placeAuto = (s, it) => !estAjout(s) && !estSection(s) && !!it.d && !it.d.hide && !FIXES[it.d.fixe] && PLACE_SITE.some(k => it.d[k] != null);
+const placeAuto = (s, it) => !estAjout(s) && !estSection(s) && !Parties.est(s) && !!it.d && !it.d.hide && !FIXES[it.d.fixe] && PLACE_SITE.some(k => it.d[k] != null);
 const estMediaCle = (s, it) => it.nat ? !!it.nat[3] : /(^|[ >])(img|video|picture)[^ >]*$/i.test(s);
 function autoTablette(s, it, etat) {
   const g = copie(it.d); if (!placeAuto(s, it)) return g;

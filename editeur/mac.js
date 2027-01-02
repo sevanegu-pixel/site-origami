@@ -85,6 +85,7 @@
     const d = f.document;
     d.title = titre || nom; d.body.dataset.nom = nom;
     const vetue = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => new Promise(ok => { const n = d.createElement("link"); n.rel = "stylesheet"; n.onload = n.onerror = ok; n.href = l.href; d.head.appendChild(n); })));
+    document.querySelectorAll("head > style[id]").forEach(s => d.head.appendChild(d.importNode(s, true)));      // les feuilles écrites par l'éditeur (les petits dessins des ambiances, des animations…)
     const r = d.createElement("div"); r.className = "flot-corps"; d.body.appendChild(r);
     ["keydown", "keyup"].forEach(n => d.addEventListener(n, ev => ev.stopPropagation()));
     casesDans(d);                     // les gestes sur les cases à chiffre (cases.js)
