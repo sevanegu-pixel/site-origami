@@ -126,9 +126,12 @@ function mepVit(doc) {
     m = /-?\d[\d\s'’\u202f]*(?:[.,]\d+)?/.exec(s); if (m && s.replace(m[0], "").replace(/chf|francs?|fr\.?|euros?|eur|€|%|\.?-+|places?|[\s.]/g, "") === "") return parseFloat(m[0].replace(/[\s'’\u202f]/g, "").replace(",", "."));
     return s;
   }
-  function tableau(r) {
-    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0]; if (!corps) return;
-    if (edition()) { r.__mwMode = function () { if (!edition()) tableau(r); }; return; }      // dans l'appli, il se trie et se cherche en « Naviguer » (passeMode, editeur.js)
+  function tableau(r, etat) {
+    var t = r.querySelector(".mepw-tab-d>table"), corps = t && t.tBodies[0], suite = miens(r, ".mepw-plus>button")[0]; if (!corps) return;
+    if (edition()) {      // dans l'appli, il se trie et se cherche en « Naviguer » (passeMode, editeur.js) ; en « Modifier », « Voir plus » montre tout, pour écrire dans ces lignes
+      var ouvre = function () { r.classList.toggle("mepw-tout", !!etat.tout); }; ouvre(); r.__mwSuit = ouvre; r.__mwMode = function () { if (!edition()) { etat.tout = false; ouvre(); r.__mwSuit = null; tableau(r, etat); } };
+      if (suite) suite.addEventListener("click", function () { if (edition()) { etat.tout = true; ouvre(); hauteurs(); } }); return;
+    }
     var L = [].slice.call(corps.rows), q = miens(r, ".mepw-tab-q")[0], plus = miens(r, ".mepw-plus>button")[0], pas = parseInt(r.getAttribute("data-max"), 10) || 0, montres = pas;
     var rang = function () { return [].slice.call(corps.rows); }, suit = function () {      // combien on en montre : en cherchant, tout ce qui convient
       var mots = q ? nu(q.value).split(" ").filter(Boolean) : [], n = 0; if (edition()) return;
@@ -136,9 +139,10 @@ function mepVit(doc) {
       if (pas) r.classList.toggle("mepw-tout", !!mots.length || montres >= L.length); hauteurs();
     };
     if (q) q.addEventListener("input", suit);
-    if (plus) plus.addEventListener("click", function () { if (edition()) return; montres += pas; suit(); });
-    r.__mwMode = function () {      // de retour en « Modifier » : ses lignes dans leur ordre, toutes là
-      if (!edition()) return; if (q) q.value = ""; montres = pas; r.classList.remove("mepw-tout"); if (t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (x) { x.removeAttribute("aria-sort"); });
+    if (plus) plus.addEventListener("click", function () { if (edition()) { etat.tout = true; r.__mwSuit(); hauteurs(); return; } montres += pas; suit(); });
+    r.__mwSuit = function () { if (edition()) r.classList.toggle("mepw-tout", !!etat.tout); };
+    r.__mwMode = function () {      // l'appli change de mode : ses lignes dans leur ordre, comme à l'arrivée
+      if (q) q.value = ""; montres = pas; etat.tout = false; r.classList.remove("mepw-tout"); if (t.tHead) [].forEach.call(t.tHead.rows[0].cells, function (x) { x.removeAttribute("aria-sort"); });
       L.forEach(function (l, i) { if (l.parentNode === corps) corps.appendChild(l); l.classList.remove("mepw-hors"); if (pas) l.classList.toggle("mepw-sup", i >= pas); });
     };
     if (q || plus) { var h0 = 0, large = 0, pose = function () { if (large !== r.offsetWidth && !(q && q.value) && montres === pas) { large = r.offsetWidth; h0 = r.parentNode.offsetHeight; } }; pose(); r.__mwNu = function () { pose(); return !(q && q.value) && montres === pas || !h0 ? null : h0; }; }
@@ -170,6 +174,11 @@ function mepVit(doc) {
       var l = ims.filter(function (f) { return f.classList.contains("mepw-sup") && !f.classList.contains("mepw-hors"); }); l.slice(0, pas || l.length).forEach(function (f) { f.classList.remove("mepw-sup"); f.__mwSup = 1; });
       if (l.length <= (pas || l.length)) r.classList.add("mepw-tout"); vus();
     });
+    if (plus) {      // dans l'appli : elle reste dépliée pendant qu'on y écrit, et se replie en changeant de mode
+      r.__mwSuit = function () { if (!edition() || !etat.sup) return; ims.forEach(function (f, k) { if (k < etat.sup && f.classList.contains("mepw-sup")) { f.classList.remove("mepw-sup"); f.__mwSup = 1; } }); if (etat.sup >= ims.length) r.classList.add("mepw-tout"); }; r.__mwSuit();
+      plus.addEventListener("click", function () { etat.sup = ims.filter(function (f) { return !f.classList.contains("mepw-sup"); }).length; });
+      r.__mwMode = function () { etat.sup = 0; ims.forEach(function (f) { if (f.__mwSup) { f.__mwSup = 0; f.classList.add("mepw-sup"); } }); r.classList.remove("mepw-tout"); };
+    }
     if (barre) barre.addEventListener("click", function (ev) {
       var b = ev.target.closest("button"), c; if (!b || b.parentNode !== barre) return; c = b.getAttribute("data-c"); etat.c = c;
       tous(barre, "button").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
