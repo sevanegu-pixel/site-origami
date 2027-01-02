@@ -31,7 +31,7 @@ const DANS_SURVOL = ".mepw-cadre,.mepw-liens>li>a,.mepw-bt,.mepw-res a,.mepw-res
 /* Les réglages qui ont une version survolée : leur chemin en mode Survol. Ceux d'allure passent sous c.sv ; la taille du texte et l'interligne
    (réglés par appareil en temps normal) y passent aussi, communs aux deux appareils ; les réglages « Au survol » d'un élément tout fait
    (galerie, menu, pastilles…) restent les leurs. */
-const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|lt|dt|cap|op|rayon|rayons|rond|bd|omb|fil|bflou|mel|curseur|des)(\.|$)/;
+const SV_C = /^c\.(color|bg|deg|bgi|bgs|bgsv|bgx|bgy|bgz|bgr|voile|bgtexte|font|gras|ital|deco|maj|ls|ws|ombt|contour|lt|dt|cap|op|rayon|rayons|rond|bd|filet|orne\.c|omb|ombs|refl|fil|bflou|mel|curseur|des)(\.|$)/;
 const SV_G = { "g.fs": "c.sv.fs", "g.lh": "c.sv.lh" };
 const SV_A = /^a\.(fonds|couleurs|survol|cs|fs|ts|zoom|trait|te)$/;
 const SV_ANCIENS = { "c.sv.bd.c": "c.sv.bdc", "c.sv.fil.lum": "c.sv.lum" };      // deux réglages d'avant ce mode, gardés tels quels : la couleur de bordure et la luminosité au survol
@@ -157,6 +157,7 @@ function passeSurvol(on, pourquoi, etat) {  // on : vrai pour le mode Survol ; p
   if (on && (mode !== "edit" || !doc || jadis)) { if (on !== enSurvol) dit(jadis ? "Un enregistrement d'avant se regarde sans se régler" : "Le survol se règle en mode « Éditer »"); peintBoutonSurvol(); return; }
   if (on === enSurvol) { peintBoutonSurvol(); return; }
   if (on && typeof outil !== "undefined" && outil !== "libre" && outil !== "texte") prendOutil("edit");      // Pousser, Découper… règlent la version normale : on reprend « Libre »
+  const ecrit = panneau.ownerDocument.activeElement; if (ecrit && ecrit !== panneau && panneau.contains(ecrit)) ecrit.blur();      // un chiffre en cours de frappe va à l'état où il a été tapé, pas au suivant
   enSurvol = on; etatEdite = etat; montreEtat(etat); peintBoutonSurvol(); clearTimeout(voirMinute);
   svPin = on && sel && !etat ? montreQui(sel) : null;      // le premier objet choisi est le déclencheur épinglé (un état n'en a pas)
   if (doc) { if (pourquoi) cacheSurvol(); else montreSurvol(svPin); marqueVus(); }
