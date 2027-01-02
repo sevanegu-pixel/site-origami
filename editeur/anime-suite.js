@@ -16,6 +16,7 @@ var MepSuite = (function () {
   var V = typeof MepVolets !== "undefined" ? MepVolets : MepPassage, E = V.effets, PI = Math.PI, sin = Math.sin, cos = Math.cos, abs = Math.abs, max = Math.max, min = Math.min, borne = function (v, a, b) { return v < a ? a : v > b ? b : v; }, n2 = function (v) { return +v.toFixed(2); };
   var part = function (k, a, b) { return borne((k - a) / (b - a), 0, 1); }, mele = function (a, b, k) { return a + (b - a) * k; }, sorti = function (k) { return 1 - Math.pow(1 - k, 3); };
   function carte(x0, y0, x1, y1, r) { var P = [], i, j, C = [[x1 - r, y0 + r, -PI / 2], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, PI / 2], [x0 + r, y0 + r, PI]]; for (j = 0; j < 4; j++) for (i = 0; i <= 6; i++) { var a = C[j][2] + i / 6 * PI / 2; P.push([C[j][0] + cos(a) * r, C[j][1] + sin(a) * r]); } return P; }
+  var vue = 1;                         // la part de l'écran déjà remplie par la section qui arrive, pour les dessins d'ici qui s'y règlent
   var enPoly = function (P) { return "polygon(" + P.map(function (q) { return n2(q[0]) + "px " + n2(q[1]) + "px"; }).join(",") + ")"; };
 /*[deplie]*/
   /* Un rabat de papier : elle pend au bord de celle d'avant et se relève vers nous. */
@@ -42,8 +43,8 @@ var MepSuite = (function () {
   E.plonge.r = "regulier";
 /*[/plonge]*/
 /*[enroule]*/
-  /* Elle se déroule comme une affiche. */
-  E.enroule = function (G) { var q = function (k) { return G.h * k; }; return { n: function (k) { return k >= 1 ? {} : { c: enPoly([[-G.w, -G.h], [G.w * 2, -G.h], [G.w * 2, q(k)], [-G.w, q(k)]]), px: 1 }; }, d: function (x, k) {
+  /* Elle se déroule comme une affiche, jusqu'au bas de ce qu'on voit d'elle. */
+  E.enroule = function (G) { var q = function (k) { return G.h * k * vue; }; return { n: function (k) { return k >= 1 ? {} : { c: enPoly([[-G.w, -G.h], [G.w * 2, -G.h], [G.w * 2, q(k)], [-G.w, q(k)]]), px: 1 }; }, d: function (x, k) {
     if (k <= 0 || k >= 1) return; var y = q(k), r = G.h * (0.085 - 0.055 * k) * G.am + 3, g = x.createLinearGradient(0, y - r, 0, y + r * 1.15), c = G.c(0, "#f6f1e6"); x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = r; x.shadowOffsetY = r * 0.5; x.fillStyle = c; x.fillRect(0, y - r, G.w, r * 2.15); x.restore();
     g.addColorStop(0, "rgba(0,0,0,.34)"); g.addColorStop(0.3, "rgba(255,255,255,.34)"); g.addColorStop(0.62, "rgba(0,0,0,.06)"); g.addColorStop(1, "rgba(0,0,0,.5)"); x.fillStyle = g; x.fillRect(0, y - r, G.w, r * 2.15);
   } }; };
@@ -65,7 +66,7 @@ var MepSuite = (function () {
     return P;
   }
   function enPx(t, w, h) { return t.replace(/translate(X|Y|3d)?\(([^)]*)\)/g, function (x, q, a) { return "translate" + (q || "") + "(" + a.split(",").map(function (v, i) { v = v.trim(); return v.slice(-1) === "%" ? n2(parseFloat(v) * (q === "Y" || i === 1 ? h : w) / 100) + "px" : v; }).join(",") + ")"; }); }
-  var CLES = ["opacity", "transform", "transform-origin", "-webkit-clip-path", "clip-path", "filter", "-webkit-mask-image", "mask-image", "-webkit-mask-size", "mask-size", "-webkit-mask-position", "mask-position", "-webkit-mask-repeat", "mask-repeat", "will-change"];
+  var CLES = ["opacity", "transform", "transform-origin", "-webkit-clip-path", "clip-path", "filter", "-webkit-mask-image", "mask-image", "-webkit-mask-size", "mask-size", "-webkit-mask-position", "mask-position", "-webkit-mask-repeat", "mask-repeat", "will-change", "transition"];      // transition : le gabarit en a souvent une, qui ferait traîner chaque image
   /* vu : pour une section qui arrive, la part de l'écran déjà remplie : la découpe s'y joue, on ne la rate pas parce qu'elle est plus bas que l'écran.
      r : le résultat ; w, h : l'écran ; e : { x, y, w, h } l'élément dans cet écran ; b : ce que l'élément a déjà (repos) */
   function style(r, w, h, e, b, vu) {
@@ -75,7 +76,7 @@ var MepSuite = (function () {
       var P = lisPoly(r.c, w, h); if (P) { P = P.map(function (q) { return [q[0] - e.x, q[1] * (vu || 1) - e.y]; }); if (b.c) { var C = lisPoly(b.c, e.w, e.h); if (C) { var Q = convexe(C) ? commun(P, C) : convexe(P) ? commun(C, P) : null; if (Q) P = Q; } } c = P.length > 2 ? enPoly(P) : "polygon(0 0,0 0,0 0)"; } else c = r.c; I("-webkit-clip-path", c); I("clip-path", c);
     }
     if (r.m && r.m !== "none") ["-webkit-mask-", "mask-"].forEach(function (k) { I(k + "image", r.m); I(k + "size", n2(w) + "px " + n2(h) + "px"); I(k + "position", n2(-e.x) + "px " + n2(-e.y) + "px"); I(k + "repeat", "no-repeat"); });
-    return S;
+    if (Object.keys(S).length) I("transition", "none"); return S;
   }
   function met(el, S) { var A = el.__mepSuiteA, a = el.__mepSuiteS || {}; if (!A) { if (!Object.keys(S).length) return; A = el.__mepSuiteA = {}; CLES.forEach(function (k) { A[k] = [el.style.getPropertyValue(k), el.style.getPropertyPriority(k)]; }); } CLES.forEach(function (k) { if (S[k] === a[k]) return; if (S[k] == null) { var v = A[k]; if (v[0]) el.style.setProperty(k, v[0], v[1]); else el.style.removeProperty(k); } else el.style.setProperty(k, S[k], "important"); }); el.__mepSuiteS = S; if (!Object.keys(S).length) { delete el.__mepSuiteA; delete el.__mepSuiteS; if (!el.getAttribute("style")) el.removeAttribute("style"); } }
   function prepare(d, w, h, y) { var J = V.prepare(d, w, h, { x: 50, y: y || 50, nom: d.x || "", police: d.po }); if (!J) return null; if (!d.r && !E[d.t].r) J.rythme = function (k) { return 0.35 * k + 0.65 * k * k * (3 - 2 * k); }; var a = J.N(0.25), b = J.N(0.75); J.deux = a.o === 0 && b.o !== 0; J.muet = J.devant === "a" || !J.D && JSON.stringify(J.N(0)) === "{}"; return J; }      // deux : tout se referme, puis s'ouvre ; muet : c'est ce qui part qui bouge, il faut que la page s'arrête
@@ -100,33 +101,45 @@ var MepSuite = (function () {
     var bouche = function (e) { var q = e.parentElement; while (q && q !== doc.documentElement) { var c = win.getComputedStyle(q); if (q !== doc.body && (/(auto|scroll|hidden)/.test(c.overflowX + c.overflowY)) || c.transform !== "none" && q !== doc.body) return true; q = q.parentElement; } return false; };      // un parent qui défile ou qui coupe : rien ne peut y tenir en place
     P.mesure = function () {
       L.forEach(repose); W = doc.documentElement.clientWidth; var v = win.innerHeight; if (!(doigt && vh && abs(v - vh) < 160 && W === vu)) vh = v; vu = W; H = doc.documentElement.scrollHeight; var y = defile(), fin = 0, mx = H - vh;
-      var boite = function (e) { var r = e.getBoundingClientRect(); return { e: e, x: r.left + (win.scrollX || 0), y: r.top + y, w: r.width, h: r.height }; }, flux = function (e) { return e.offsetHeight > 0 && !/^(fixed|absolute)$/.test(win.getComputedStyle(e).position) && !/^MEP-(FIL|D|O|X|SUITE|LUM|CUR)$/.test(e.tagName); };
-      L.forEach(function (I) { I.avant = []; I.apres = []; I.ti = 0; Object.assign(I.X, boite(I.X.e)); }); L.sort(function (a, b) { return a.X.y - b.X.y; });
+      var boite = function (e) {     // sa place dans la page ; celle de la mise en page, pas celle que lui donne une transformation (un gabarit qui déplie ses sections les mesure en travers)
+        var r = e.getBoundingClientRect(), q = e, o = { e: e, x: r.left + (win.scrollX || 0), y: r.top + y, w: r.width, h: r.height }; if (win.getComputedStyle(e).transform === "none" || e.offsetHeight == null) return o;
+        o.w = e.offsetWidth; o.h = e.offsetHeight; o.x = o.y = 0; while (q) { o.x += q.offsetLeft + (q === e ? 0 : q.clientLeft); o.y += q.offsetTop + (q === e ? 0 : q.clientTop); q = q.offsetParent; } return o;
+      }, flux = function (e) { return e.offsetHeight > 0 && !/^(fixed|absolute)$/.test(win.getComputedStyle(e).position) && !/^MEP-(FIL|D|O|X|SUITE|LUM|CUR)$/.test(e.tagName); };
+      L.forEach(function (I) { I.avant = []; I.apres = []; I.ti = 0; I.attend = 0; Object.assign(I.X, boite(I.X.e)); }); L.sort(function (a, b) { return a.X.y - b.X.y; });
       L.forEach(function (I) {
         var q = I.X, e = q.e, d = I.d; I.ok = q.h > 8 && q.w > 8; if (!I.ok) return; q.b = repos(win.getComputedStyle(e), q); I.h = min(q.h, vh); I.J = prepare(d, q.w, I.h, 30); if (!I.J) { I.ok = false; return; }
         if ((d.ti || I.J.muet) && q.y >= vh - 2 && q.y <= mx + 1 && q.y - vh >= fin - 2 && !bouche(e)) {
           var A = [], N = [], f = e, t; while ((f = f.previousElementSibling)) if (flux(f)) { t = boite(f); if (t.y + t.h > q.y - vh + 1) A.push(t); else break; } f = e; N.push(boite(e)); var suite = function (f) { while ((f = f.nextElementSibling)) if (flux(f)) { t = boite(f); if (t.y < q.y + vh - 1) N.push(t); else return; } }; suite(e); if (e.parentElement !== doc.body) { var par = e; while (par.parentElement && par.parentElement !== doc.body) par = par.parentElement; suite(par); }
-          if (A.length && A.reduce(function (s, t) { return s + min(t.y + t.h, q.y) - max(t.y, q.y - vh); }, 0) > vh * 0.9) {
+          if (A.length && A.reduce(function (s, t) { return s + min(t.y + t.h, q.y) - max(t.y, q.y - vh); }, 0) > vh * 0.5) {
             I.ti = 1; fin = q.y; I.de = q.y - vh; I.h = vh; I.J = prepare(d, W, vh); A.concat(N).forEach(function (t) { t.b = repos(win.getComputedStyle(t.e), t); }); A.forEach(function (t) { t.ey = t.y - I.de; }); N.forEach(function (t) { t.ey = t.y - q.y; }); I.avant = A; I.apres = N; I.clairN = clair(N); I.clairA = clair(A);
             pose_(I);
           }
         }
         if (!I.ti) { if (I.J.muet) { I.ok = false; return; } I.zone = min(I.h, vh) * borne((d.z || 62) / 100, 0.1, 1.2); I.de = q.y - vh * 0.98; I.a = min(I.de + I.zone, mx); if (I.a - I.de < 30) I.de = I.a - 30; I.seuil = min(I.de + min(I.h, vh) * 0.3, mx - 2); if (q.y < vh * 0.35) I.ok = false; if (I.fait == null && d.q && y > q.y + q.h) I.fait = 1; }
       });
+      /* Une section qui arrive d'elle-même, prise dans un passage où la page s'arrête : si elle est de celles d'avant, elle a fini d'arriver quand il commence ; si elle est de celles d'après, elle attend, cachée, qu'il soit fini. */
+      L.forEach(function (T) { if (T.ti) L.forEach(function (I) { if (!I.ok || I.ti) return; var dans = function (t) { return t.e === I.X.e; }; if (T.avant.some(dans)) { I.a = max(min(I.a, T.de), I.de + 1); I.seuil = min(I.seuil, I.de + (I.a - I.de) * 0.5); } T.apres.forEach(function (t) { if (dans(t) && I.de < T.de + vh) { t.seul = 1; I.attend = T.de + vh; I.de = I.attend; I.a = min(I.de + max(120, I.zone * 0.7), mx); I.seuil = min(I.de + 20, mx - 2); if (I.a - I.de < 24) { I.ok = false; t.seul = 0; } } }); }); });
     };
-    var repos = function (c, q) { var t = c.transform && c.transform !== "none" ? c.transform : "", o = (c.transformOrigin || "0 0").split(" ").map(parseFloat); return { o: +c.opacity, t: t, ox: o[0] || 0, oy: o[1] || 0, c: c.clipPath && c.clipPath !== "none" ? c.clipPath : "", f: c.filter && c.filter !== "none" ? c.filter : "" }; };
+    /* Ce que l'élément a déjà, et que l'effet garde. Un gabarit qui fait apparaître ses sections (une transition, et pour l'instant invisible, pliée, rétrécie…) : on prend l'état où elles finiront. */
+    var repos = function (c, q) {
+      var R = { o: +c.opacity, t: c.transform && c.transform !== "none" ? c.transform : "", c: c.clipPath && c.clipPath !== "none" ? c.clipPath : "", f: c.filter && c.filter !== "none" ? c.filter : "" }, o = (c.transformOrigin || "0 0").split(" ").map(parseFloat), m, P; R.ox = o[0] || 0; R.oy = o[1] || 0;
+      if (/(^|[ ,])(all|transform|opacity|filter|clip-path|-webkit-clip-path)/.test(c.transitionProperty || "") && /[1-9]/.test(c.transitionDuration || "") || c.animationName && c.animationName !== "none") {
+        R.o = 1; if (/blur/.test(R.f)) R.f = ""; m = /^matrix\((.*)\)$/.exec(R.t); m = m && m[1].split(",").map(Number); if (!m || max(abs(Math.hypot(m[0], m[1]) - 1), abs(Math.hypot(m[2], m[3]) - 1)) > 0.3 || abs(m[4]) > q.w * 0.06 || abs(m[5]) > q.h * 0.06 + 20) R.t = "";
+        if (R.c && (P = lisPoly(R.c, q.w, q.h)) && P.reduce(function (s, a, i) { var b = P[(i + 1) % P.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2 < q.w * q.h * 0.5 && P.reduce(function (s, a, i) { var b = P[(i + 1) % P.length]; return s + b[0] * a[1] - a[0] * b[1]; }, 0) / 2 < q.w * q.h * 0.5) R.c = "";
+      } return R;
+    };
     var dessine = function (I, k, fixe) {
-      if (!I.J.D || k <= 0 || k >= 1) { if (I.boite) I.boite.style.setProperty("display", "none", "important"); return; } toile(I, true); var w = fixe ? W : I.X.w, h = I.h, q = min(1.5, win.devicePixelRatio || 1, 2200 / max(w, h)), s = I.boite.style, a = Math.round(w * q), b = Math.round(h * q);
-      s.cssText = (fixe ? "position:fixed!important;left:0!important;top:0" : "position:absolute!important;left:" + n2(I.X.x) + "px!important;top:" + n2(I.X.y) + "px") + "!important;width:" + n2(w) + "px!important;height:" + n2(h) + "px!important"; if (I.toile.width !== a || I.toile.height !== b) { I.toile.width = a; I.toile.height = b; }
-      var x = I.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, a, b); x.setTransform(q, 0, 0, q, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.lineCap = x.lineJoin = "round"; x.shadowColor = "transparent"; x.save(); I.J.D(x, k); x.restore();
+      if (!I.J.D || k <= 0 || k >= 1) { if (I.boite) I.boite.style.setProperty("display", "none", "important"); return; } toile(I, true); var w = fixe ? W : I.X.w, h = I.h, g = fixe ? 0 : max(0, -I.X.x); if (!fixe) w = min(W, I.X.x + w) - max(0, I.X.x); var q = min(1.5, win.devicePixelRatio || 1, 2200 / max(w, h)), s = I.boite.style, a = Math.round(w * q), b = Math.round(h * q);
+      s.cssText = (fixe ? "position:fixed!important;left:0!important;top:0" : "position:absolute!important;left:" + n2(max(0, I.X.x)) + "px!important;top:" + n2(I.X.y) + "px") + "!important;width:" + n2(w) + "px!important;height:" + n2(h) + "px!important"; if (I.toile.width !== a || I.toile.height !== b) { I.toile.width = a; I.toile.height = b; }
+      var x = I.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, a, b); x.setTransform(q, 0, 0, q, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.lineCap = x.lineJoin = "round"; x.shadowColor = "transparent"; x.save(); x.translate(-g, 0); I.J.D(x, k); x.restore();
     };
     var montre = function (I, k) {     // k : où en est le passage, de 0 à 1
       var J = I.J, kk;
       if (I.ti) {
         kk = J.rythme(k); var A = J.A(kk), N = J.N(kk), a = Object.assign({}, A), n = Object.assign({}, N); if (I.clairN && J.devant !== "a" && !J.deux) a.o = (a.o == null ? 1 : a.o) * (1 - part(k, 0.12, 0.7)); if (I.clairA && J.devant === "a") n.o = (n.o == null ? 1 : n.o) * part(k, 0.3, 0.85);
-        I.avant.forEach(function (t) { met(t.e, style(a, W, vh, { x: t.x, y: t.ey, w: t.w, h: t.h }, t.b)); }); I.apres.forEach(function (t) { met(t.e, style(k <= 0 && J.devant !== "a" ? { o: 0 } : n, W, vh, { x: t.x, y: t.ey, w: t.w, h: t.h }, t.b)); }); I.etat = 1; dessine(I, kk, true); return;
+        I.avant.forEach(function (t) { met(t.e, style(a, W, vh, { x: t.x, y: t.ey, w: t.w, h: t.h }, t.b)); }); I.apres.forEach(function (t) { met(t.e, style(t.seul || k <= 0 && J.devant !== "a" ? { o: 0 } : n, W, vh, { x: t.x, y: t.ey, w: t.w, h: t.h }, t.b)); }); I.etat = 1; dessine(I, kk, true); return;
       }
-      kk = J.rythme(J.deux ? 0.5 + k / 2 : k); var r = J.N(kk); met(I.X.e, style(r, I.X.w, I.h, { x: 0, y: 0, w: I.X.w, h: I.X.h }, I.X.b, J.D || r.t ? 1 : borne((vh - I.X.y + defile()) / I.h, 0.08, 1))); I.etat = 1; dessine(I, kk, false);
+      kk = J.rythme(J.deux ? 0.5 + k / 2 : k); vue = borne((vh - I.X.y + defile()) / I.h, 0.08, 1); var r = J.N(kk); if (I.attend) { r = Object.assign({}, r); r.o = (r.o == null ? 1 : r.o) * part(k, 0, 0.3); } met(I.X.e, style(r, I.X.w, I.h, { x: 0, y: 0, w: I.X.w, h: I.X.h }, I.X.b, J.D || r.t ? 1 : vue)); I.etat = 1; dessine(I, kk, false); vue = 1;
     };
     var passe = function (I, y, dt, sec) { // rend « oui » tant que ça bouge
       if (!I.ok) return false; var p, neuf = I.k == null;
@@ -138,6 +151,7 @@ var MepSuite = (function () {
         if (!la && I.colle === 1) { I.colle = 0; lache(I, "n"); I.avant.concat(I.apres).forEach(function (t) { met(t.e, {}); }); pose_(I); toile(I, false); I.etat = 0; pan(""); I.k = p; return false; }
         if (la) montre(I, I.k); return I.k !== p;
       }
+      if (I.attend && y < I.attend - 0.5) { if (I.etat) { I.etat = 0; toile(I, false); } I.k = 0; I.part = 0; if (I.d.q === "chaque") I.fait = 0; return false; }      // un autre passage la tient encore
       if (I.d.q) {                     // elle se joue d'elle-même une fois là
         if (I.fait === 1 && (I.d.q === "une" || y > I.X.y - vh)) { if (I.etat) repose(I); return false; } if (I.d.q === "chaque" && y < I.X.y - vh - 2) { I.fait = 0; I.k = 0; } if (y > I.seuil && !I.part) I.part = 1;
         if (!I.part) { I.k = 0; if (y > I.X.y - vh * 1.6) montre(I, 0); else if (I.etat) repose(I); return false; } I.k = min(1, (I.k || 0) + dt * 1000 / I.duree); if (I.k >= 1) { I.fait = 1; I.part = 0; repose(I); return false; } montre(I, I.k); return true;
@@ -150,7 +164,7 @@ var MepSuite = (function () {
       h = 0; if (!vif()) { avant = 0; return; } var dt = avant ? min(0.05, (nu - avant) / 1000) : 0.016, y = defile(), b = false; avant = nu; L.forEach(function (I) { if (passe(I, y, dt)) b = true; }); if (fond && !L.some(function (I) { return I.ti && I.colle === 1 && I.J.fond; })) pan(""); if (b) h = win.requestAnimationFrame(image); else avant = 0;
     };
     var reveille = function () { if (!h && vif()) h = win.requestAnimationFrame(image); };
-    var tout = function (sec) { if (vif()) { P.mesure(); doc.body.setAttribute("data-mepsuitel", ""); var y = defile(); L.forEach(function (I) { passe(I, y, 0.016, sec); }); reveille(); } else { L.forEach(repose); pan(""); doc.body.removeAttribute("data-mepsuitel"); } };
+    var tout = function (sec) { if (vif()) { P.mesure(); doc.body.setAttribute("data-mepsuitel", doc.body.getBoundingClientRect().bottom + defile() > H - 3 ? "b" : ""); var y = defile(); L.forEach(function (I) { passe(I, y, 0.016, sec); }); reveille(); } else { L.forEach(repose); pan(""); doc.body.removeAttribute("data-mepsuitel"); } };
     var refait = function () { win.clearTimeout(tard); tard = win.setTimeout(function () { tout(true); }, 150); };
     /* Un lien vers un endroit de la page : tout reprend sa place le temps que le navigateur y aille, sinon il viserait une section qui tient encore en haut. */
     doc.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("a[href*='#']"); if (!a || !vif() || !L.some(function (I) { return I.ti; })) return; L.forEach(function (I) { if (I.ti) { repose(I); I.k = null; } }); win.setTimeout(function () { tout(true); }, 60); }, true);
@@ -170,10 +184,10 @@ var MepSuite = (function () {
   /* ---------- la petite scène ---------- */
   /* S : { a, n : les deux petites sections, c : la toile, w, h } ; k : de 0 (celle d'avant) à 1 (la suivante) */
   function scene(S, d, k) {
-    var J = S.J && S.cle === JSON.stringify(d) ? S.J : S.J = prepare(d, S.w, S.h); S.cle = JSON.stringify(d); if (!J) return; var ti = d.ti || J.muet, kk, e = { x: 0, y: 0, w: S.w, h: S.h }, b = {}, A = {}, N, y = ti ? 0 : 1 - k; kk = ti ? J.rythme(k) : J.rythme(J.deux ? 0.5 + part(k, 0.04, 0.94) / 2 : part(k, 0.04, 0.94)); N = J.N(kk); if (ti) A = J.A(kk);
+    var J = S.J && S.cle === JSON.stringify(d) ? S.J : S.J = prepare(d, S.w, S.h); S.cle = JSON.stringify(d); if (!J) return; var ti = d.ti || J.muet, kk, e = { x: 0, y: 0, w: S.w, h: S.h }, b = {}, A = {}, N, y = ti ? 0 : 1 - k; kk = ti ? J.rythme(k) : J.rythme(J.deux ? 0.5 + part(k, 0.04, 0.94) / 2 : part(k, 0.04, 0.94)); vue = ti ? 1 : max(0.08, k); N = J.N(kk); if (ti) A = J.A(kk);
     S.a.parentNode.style.transform = ti ? "" : "translateY(" + n2(-100 * k) + "%)"; S.n.parentNode.style.transform = ti ? "" : "translateY(" + n2(100 * y) + "%)"; S.a.parentNode.style.zIndex = ti && J.devant === "a" ? 2 : 1; S.n.parentNode.style.zIndex = ti && J.devant === "a" ? 1 : 2; if (S.fond) S.fond.style.background = ti && J.fond || "";
     met(S.a, ti && k >= 1 ? { opacity: "0" } : style(A, S.w, S.h, e, b)); met(S.n, ti && k <= 0 && J.devant !== "a" ? { opacity: "0" } : style(N, S.w, S.h, e, b, ti || J.D || N.t ? 1 : max(0.08, k)));
-    var q = S.c.width / S.w, x = S.c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S.c.width, S.c.height); if (J.D && kk > 0 && kk < 1) { x.setTransform(q, 0, 0, q, 0, ti ? 0 : y * S.h * q); x.globalAlpha = 1; x.lineCap = x.lineJoin = "round"; x.save(); J.D(x, kk); x.restore(); }
+    var q = S.c.width / S.w, x = S.c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S.c.width, S.c.height); if (J.D && kk > 0 && kk < 1) { x.setTransform(q, 0, 0, q, 0, ti ? 0 : y * S.h * q); x.globalAlpha = 1; x.lineCap = x.lineJoin = "round"; x.save(); J.D(x, kk); x.restore(); } vue = 1;
   }
   return { pose: pose, force: function (doc, oui) { if (doc.__mepSuite) doc.__mepSuite.force(oui); }, scene: scene, muet: function (t) { var J = prepare({ t: t }, 1000, 700); return !!J && J.muet; }, style: style, commun: commun, lis: lisPoly };
 })();
