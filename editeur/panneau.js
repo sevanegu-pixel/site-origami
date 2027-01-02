@@ -230,9 +230,9 @@ function groupe(id, titre, corps, ouvert) {
 }
 function barreRubriques(h, contenu) { // les icônes des rubriques que ce volet contient (aucune barre s'il n'y en a qu'une)
   const vues = RUBRIQUES.filter(r => h.includes(` data-r="${r[0]}"`));
-  if (vues.length < 2) return "";
+  if (vues.length < 2) return `<div class="tr-barre">${Trouve.champ()}</div>`;
   return `<div class="rubriques">${vues.map(r => { const x = r[0] === "contenu" && contenu ? [r[0], contenu[0], contenu[1], contenu[1] + " : ce qui est propre à cet objet"] : r; return `<button data-rub="${x[0]}" title="${esc(x[3])}"><i>${esc(x[1])}</i><span>${esc(x[2])}</span></button>`; }).join("")}`
-    + `<button data-rub="tout" title="Tous les réglages à la suite, dans une seule liste à dérouler"><i>☰</i><span>Tout</span></button></div>`;
+    + `<button data-rub="tout" title="Tous les réglages à la suite, dans une seule liste à dérouler"><i>☰</i><span>Tout</span></button>${Trouve.champ()}</div>`;
 }
 function rangeRubriques(haut) {       // ne montre que la rubrique choisie ; « haut » : on vient de changer de rubrique, elle se lit depuis son début
   const barre = panneau.querySelector(".rubriques"), boutons = barre ? [...barre.querySelectorAll("[data-rub]")] : [], tout = OPT.volet === "tout";
@@ -303,7 +303,7 @@ function peint() {
   const alerte = perdus.length ? groupe("perdus", "Réglages perdus", `<p>La page a changé : ces réglages ne retrouvent plus leur élément.</p>${perdus.map((s, i) => `<div class="perdu"><span title="${esc(s)}">${esc(P.el[s].nom || s)}</span><button data-rattache="${i}"${e && !a ? "" : " disabled"} title="Donner ces réglages à l'objet choisi">Rattacher</button><button data-oublie="${i}">Retirer</button></div>`).join("")}`, true) : "";
   if (!e && mode === "edit" && jalonChoisi()) { peintJalon(); return; }      // un repère posé est choisi : sa place, ce qu'il suit, le retirer (regles.js)
   if (!e) {
-    panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div>${voletTablette([])}
+    panneau.innerHTML = `<div class="entete"><span class="ic">✎</span><div><b>Rien de choisi</b><small>Cliquer sur un objet de la page ou sur un calque</small></div></div><div class="tr-barre">${Trouve.champ()}</div>${voletTablette([])}
       <div class="bloc"><p><b>Choisir</b> : un clic. Maj-clic : plusieurs. Glisser sur une zone vide : un cadre de sélection. ⌘-clic : l'objet juste derrière. Clic droit : le menu.</p>
       <p><b>Outils</b> : la barre à gauche de la page. Libre pour placer, Pousser pour écarter tout ce qui est dessous, Texte pour écrire d'un clic, Découper pour dessiner une forme, Main pour promener la page. Tout en bas, les Options.</p>
       <p><b>Déplacer</b> : glisser. Une section choisie se range entre les autres (⌘ : elle se pose librement). Des traits roses montrent les alignements et les écarts égaux ; ⌘ enfoncé les ignore, Maj garde la ligne droite. Flèches du clavier : pas à pas (Maj : par 10).</p>
@@ -315,7 +315,7 @@ function peint() {
       <p><b>Fonds</b> : une image de fond se choisit d'un clic et se recadre en la glissant. Quand une section ou une zone est choisie, ses fonds (image, vidéo) sont proposés en haut de ce volet.</p>
       <p><b>Réglages</b> : les icônes en haut de ce volet rangent les réglages par rubrique ; « Tout » les montre à la suite.</p>
       <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${bouton("boutsPages", "En-têtes et pieds…", ' title="L\'en-tête et le pied de page de chaque page : celui du site, le sien, ou aucun"')}${Teintes.la() ? bouton("teintes", "Couleurs du site…", ' title="Les couleurs et les polices du site, changées sur toutes les pages"') : ""}${bouton("raccourcis", "Raccourcis clavier", Teintes.la() ? "" : ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? Marges.groupe() + groupeRegles() : "") + caches + alerte;
-    branchePanneau(); brancheRegles(); Marges.branche(); return;
+    branchePanneau(); brancheRegles(); Marges.branche(); Trouve.suit(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
   for (let x = e; x && x !== doc.documentElement && x.tagName !== "MEP-C"; x = x.parentElement) if (x.tagName !== "MEP-F") fil.unshift(x);      // le voile d'une fenêtre surgissante ne se choisit pas : c'est sa fenêtre qu'on règle
@@ -480,7 +480,7 @@ function peint() {
   h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : / data-g="w-dessin"/.test(h) ? ["✎", "Dessin"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : nomContenu(un && !a ? e : null, h)));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
-  marqueSurvol(); branchePanneau(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
+  marqueSurvol(); branchePanneau(); champs(); Trouve.suit();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const COURBES_SURVOL = [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]];
@@ -562,7 +562,7 @@ function branchePanneau() {
     plisG[s.dataset.g] = !ferme; try { localStorage.setItem("mep-groupes", JSON.stringify(plisG)); } catch (e) {}
   });
   q("[data-rub]").forEach(b => b.onclick = () => {      // une icône de rubrique : seule cette rubrique s'affiche ; « Tout » : la liste entière
-    const r = b.dataset.rub, etait = OPT.volet === "tout";
+    const r = b.dataset.rub, etait = OPT.volet === "tout"; Trouve.vide(true);
     if (r === "tout") { if (!etait) { regleOption("volet", "tout"); peint(); } return; }
     rubChoisie[genreVu] = r; avantEcrire = null;
     if (etait) { regleOption("volet", ""); peint(); } else rangeRubriques(true);
@@ -648,7 +648,7 @@ function raccourcis() {
     ["Ajouter à la sélection", "Maj-clic"], ["Cadre de sélection", "Glisser sur une zone vide, ou Maj-glisser"], ["L'objet juste derrière", "⌘-clic"], ["Zone qui contient l'objet", "Échap"],
     ["Déplacer pas à pas", "Flèches (Maj : par 10)"], ["Déplacer tout droit", "Maj en glissant"], ["Sans aimant", "⌘ en glissant"], ["Pousser : laisser en place ce que la ligne traverse", "⌥ en glissant"], ["Tourner par pas de 15°", "Maj sur la poignée ronde"], ["Garder ou non les proportions", "Maj sur un coin"], ["Un texte : grossir ses lettres, ou son cadre seul", "Maj sur sa poignée : l'inverse de l'option"], ["Pousser : par dizaines, par-dessus ce qui est au-dessus", "Maj, ⌘ en glissant"],
     ["Grouper, dégrouper", "⌘G, ⇧⌘G"], ["Entrer dans un groupe, en ressortir", "Second clic, Échap"], ["Mettre dans une boîte", "⌥⌘G"], ["Passer sur une boîte sans y entrer", "⌘ en glissant"], ["Boîte qui contient l'objet", "Échap"], ["Verrouiller", "⌘L"], ["Avancer, reculer d'un cran", "⌘↑, ⌘↓"], ["Premier plan, arrière-plan", "⇧⌘↑, ⇧⌘↓"], ["Zoom", "⌘+, ⌘−, ⌘0 (ajusté)"], ["Écrire un texte", "Double-clic"],
-    ["Monter, baisser une valeur du volet", "Glisser sur sa case vers le haut, vers le bas (⇧ : plus vite, ⌥ : plus finement)"], ["Valeur de départ", "Double-clic sur la case ou sur son curseur"],
+    ["Trouver un réglage de l'objet choisi", "⌘F"], ["Monter, baisser une valeur du volet", "Glisser sur sa case vers le haut, vers le bas (⇧ : plus vite, ⌥ : plus finement)"], ["Valeur de départ", "Double-clic sur la case ou sur son curseur"],
     ["Dans l'appli Mac, les fenêtres Agenda, Fichiers, Pages, Polices, Symboles", "⌥⌘A, ⌥⌘F, ⌥⌘P, ⌥⌘T, ⌥⌘Y"], ["Règles et repères", "Maj+R"], ["Grille de colonnes", "Maj+G"], ["Marges du site", "Maj+M"], ["Repère choisi : le déplacer, le retirer", "Flèches (Maj : par 10), ⌫"]];
   dlg.innerHTML = `<h3>Raccourcis</h3><table class="touches">${L.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</table><div class="pied"><button data-x>Fermer</button></div>`;
   $("[data-x]", dlg).onclick = fermeDlg; ouvreDlg();

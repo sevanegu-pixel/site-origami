@@ -107,5 +107,5 @@ const Fonds = (() => {
     motifInverse: ev => { const i = +ev.currentTarget.dataset.v; chaque((l, c) => { const x = l[i]; if (!x || !MOTIFS[x.t]) return; const a = x.c || (MOTIFS[x.t].noir ? "#000000" : M_DEF); x.c = x.cf || (/^(#[0-9a-f]{6}|var\()/i.test(c.bg || "") ? c.bg : "#ffffff"); x.cf = a; }); },
   };
   const credits = () => { const r = []; Object.values(store.pages).concat(doc ? [P] : []).forEach(p => { for (const s in p.el || {}) [].concat((((p.el[s] || {}).c || {}).tex) || []).forEach(x => { if (x && x.sy && x.sy.credit && x.sy.credit.citer) r.push(x.sy.credit); }); }); return r; };      // les auteurs des symboles semés (symboles.aCiter)
-  return { bloc, branche, ou, place, poseDoffice, couvert, reglages, nom, style, credits, FAITS, GALERIE, TOUT_FAITS, PLAT };
+  return { noms: () => PLAT.map(x => x[0]), bloc, branche, ou, place, poseDoffice, couvert, reglages, nom, style, credits, FAITS, GALERIE, TOUT_FAITS, PLAT };
 })();

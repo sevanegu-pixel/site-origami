@@ -110,8 +110,15 @@ const Filtres = (() => {
     return { h: `<svg class="fx-defs" width="0" height="0" aria-hidden="true">${Object.values(filtres).join("")}</svg>${h}`, vue: V.url };
   }
   const familles = (g, L, on) => `<div class="fx-fam">${L.map(f => `<button data-fam="${esc(f)}" data-gal="${g}" class="${f === on ? "on" : ""}">${esc(f)}</button>`).join("")}</div>`;
+  const voulus = {};                   // une recherche en cours (plus-trouve.js) : « fx », les filtres tout faits, « plus », les retouches ; ce qu'on montre, toutes familles réunies
+  function cherche(g, f) {             // f(nom, famille) : vrai si on le montre ; rien : fin de la recherche. Rend combien répondent
+    const d = panneau.querySelector(`.fx-galerie[data-galerie="fx-${g}"]`), avait = voulus[g]; delete voulus[g]; let n = 0;
+    if (f) { const L = g === "plus" ? [].concat(...Object.values(AJOUTS)).filter(t => f(defFx(t)[0], Object.keys(AJOUTS).find(F => AJOUTS[F].includes(t)))) : [].concat(...Object.keys(LISTE).map(F => LISTE[F].map((x, i) => [F, i]).filter(([, i]) => f(LISTE[F][i][0], F)))); n = L.length; if (n) voulus[g] = L; }
+    if (d && (avait || voulus[g])) { d.innerHTML = ""; const p = d.closest("details"); if (p && p.open) remplit(d); } return n;
+  }
   function galerie(g) {
     const s = sel, c = (P.el[s] || {}).c || {}, dec = decoupe(s), genreVu = dec ? "lettres" : "image", choisie = ouverts[g][genreVu];
+    if (voulus[g]) { const on = g === "plus" ? -1 : actif(c, dec), V = vignettes(s, g === "plus" ? voulus[g].map(t => ["fxAjoute", t, defFx(t)[0], [Object.assign(neuve(t, dec), MONTRE[t])], (EFFETS[t] || {}).aide || TEX_AIDES[t] || ""]) : voulus[g].map(([F, i]) => ["fxPreset", RANG[F] + i, LISTE[F][i][0], prepare(RANG[F] + i, dec), "", on === RANG[F] + i ? "on" : ""])); return [`<div class="al-choix fx-choix">${V.h}</div>`, V.vue]; }
     if (g === "plus") {
       const F = AJOUTS[choisie] ? choisie : "Simples", V = vignettes(s, AJOUTS[F].map(t => ["fxAjoute", t, defFx(t)[0], [Object.assign(neuve(t, dec), MONTRE[t])], (EFFETS[t] || {}).aide || TEX_AIDES[t] || ""]));
       return [familles(g, Object.keys(AJOUTS), F) + `<div class="al-choix fx-choix">${V.h}</div>`, V.vue];
@@ -172,5 +179,5 @@ const Filtres = (() => {
     });
     rendu(); valide(); peint();
   }
-  return { haut, bas, branche, reglages, ajuste, plie, actif, avant, FAITS, LISTE, PLAT, AJOUTS, RANG };
+  return { cherche, haut, bas, branche, reglages, ajuste, plie, actif, avant, FAITS, LISTE, PLAT, AJOUTS, RANG };
 })();

@@ -1196,8 +1196,9 @@ const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagNam
 function touche(e) {
   if (rec && toucheRec(e)) return;
   if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
-  if (dansChamp(e)) return;
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
+  if (cmd && k === "f" && !e.altKey && !e.shiftKey && !(e.metaKey && e.ctrlKey) && !dlg.hasAttribute("open") && mode === "edit" && doc) return fait(Trouve.prend);      // trouver un réglage (plus-trouve.js)
+  if (dansChamp(e)) return;
   if (cmd && k === "z") return fait(() => e.shiftKey ? recule(avenir, pile) : recule(pile, avenir));
   if (cmd && k === "s") return fait(enregistre);
   if (cmd && (k === "=" || k === "+")) return fait(() => zoome(1));

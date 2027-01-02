@@ -737,3 +737,21 @@ dialog:has(.ms-pages:not([hidden])){max-width:860px}
 #opt-corr .corr-p{width:100%;height:8px;accent-color:var(--lav);margin:5px 0}
 #opt-corr .corr-souci{color:#ff8a95}
 #opt-corr .outils{margin-top:7px}
+
+/* trouver un réglage (plus-trouve.js) */
+#panneau .tr-champ{grid-column:1/-1;position:relative;margin-top:3px}
+#panneau .tr-champ input{width:100%;height:28px;padding:0 8px 0 27px;border-radius:7px;font-size:12px;background:#171325 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a93b5' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15.2 15.2L20 20'/%3E%3C/svg%3E") 7px 50%/15px no-repeat}
+#panneau .tr-champ[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;right:28px;top:0;line-height:28px;font-size:10px;color:var(--doux);pointer-events:none}
+#panneau .tr-barre{position:sticky;top:0;z-index:3;padding:4px 10px 8px;background:#0f0d16}
+#panneau .tr-non{display:none!important}
+#panneau.trouve>:not(.entete,.rubriques,.tr-barre,.grp,.tr-ailleurs,.sv-bande){display:none!important}
+#panneau.trouve .rubriques button:not(.tr-ou){opacity:.35}
+#panneau .tr-ailleurs{padding:4px 12px 12px;border-top:1px solid var(--trait)}
+#panneau .tr-ailleurs h3{border-top:0;margin-top:4px}
+#panneau .tr-ailleurs button{display:block;width:100%;margin:3px 0;padding:6px 9px;text-align:left;white-space:normal}
+#panneau .tr-ailleurs b{display:block;font-weight:600;font-size:12px}
+#panneau .tr-ailleurs small{display:block;color:var(--doux);font-size:10.5px;line-height:1.35}
+#panneau .tr-rien{margin:8px 0}
+#panneau .tr-listes{display:flex;flex-wrap:wrap;gap:4px;margin:-1px 0 7px;justify-content:flex-end}
+#panneau .tr-listes button{width:auto;padding:3px 9px;font-size:11px;border-radius:20px}
+#panneau .tr-listes button::before{content:"→ ";color:var(--lav)}
