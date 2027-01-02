@@ -12,7 +12,7 @@
    éléments qu'une page au moins règle à part ; l'entrée d'une page dit dans out.propres les rubriques de body qui sont à elle. */
 "use strict";
 const PORTEE = {                      // les rubriques de « Toute la page » : leurs réglages, et les mots pour les dire (son : une page ; leur : plusieurs)
-  fond: { k: /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon)$/, nom: "Fond", son: "son propre fond", leur: "leur propre fond", commun: "le fond commun", ce: "Ce fond" },
+  fond: { k: /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|texd|texq|texpos|bgtexte|av|ap|zon)$/, nom: "Fond", son: "son propre fond", leur: "leur propre fond", commun: "le fond commun", ce: "Ce fond" },
   texte: { k: /^(st|font|gras|ital|deco|dt|maj|align|alignf|ls|ws|retrait|color|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
   bordure: { k: /^(bd|rayon|rayons|rond|filet|orne)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|ombs|refl|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },

@@ -605,6 +605,7 @@ function deuxTons(centre, k, f, coul) {
     + m("0 0 0 0 0  0 0 0 0 0  0 0 0 0 0 ", -1) + `<feMerge><feMergeNode in='c'/><feMergeNode/></feMerge><feComponentTransfer><feFuncA type='linear' slope='${n3(f)}'/></feComponentTransfer>`;
 }
 function coucheTexture(x, n) {         // une texture : sa couche { i : l'image, s : sa taille, p : sa place, r : la répétition }, ou rien
+  if (MOTIFS[x.t]) return coucheMotif(x, n);      // un motif (plus-motifs.js)
   const v = k => valTex(x, k), f = v("f") / 100, tl = (x.t === "trame" || x.t === "lignes") ? v("tl") : v("tl") / 100, graine = 1 + ((x.g || 0) + n * 37) % 997;
   const cou = x.c ? propreCss(x.c) : "#000000", teinte = a => `color-mix(in srgb,${cou} ${Math.round(a * 100)}%,transparent)`;
   const carreau = (w, h, filtre) => ({ i: svgTex(w, h, filtre), s: `${Math.round(w * tl)}px ${Math.round(h * tl)}px`, p: "0 0", r: "repeat", prim: filtre, tl });      // prim : les mêmes primitives, pour la chaîne des retouches (filtreChaine)
@@ -637,8 +638,8 @@ function coucheTexture(x, n) {         // une texture : sa couche { i : l'image,
   if (x.t === "vignette") return { i: `radial-gradient(${x.rond ? "circle" : "ellipse"} at ${v("x")}% ${v("y")}%,transparent ${v("tl")}%,${teinte(f)} 100%)`, s: "100% 100%", p: "0 0", r: "no-repeat" };
   return null;
 }
-function couchesTextures(c) {         // toutes les couches des textures de c, de la plus haute à la plus basse : [{ i, s, p, r, a, m }]
-  const l = [];
+function couchesTextures(c, dessus) {      // toutes les couches des textures de c, de la plus haute à la plus basse : [{ i, s, p, r, a, m }] ; dessus : celles d'un calque posé par-dessus le contenu (calqueTextures, plus-motifs.js)
+  const l = []; if (texturesDessus(c) !== !!dessus) return l;
   listeTextures(c).forEach((x, n) => {
     if (x.cache || x.t === "flou") return;
     const k = coucheTexture(x, n); if (!k) return;
@@ -692,9 +693,10 @@ function declFond(c) {
   if (tex.length) { tex.reverse().forEach(t => { im.unshift(t.i); ta.unshift(t.s); po.unshift(t.p); re.unshift(t.r); at.unshift(t.a); }); tex.reverse(); }
   let r = avant;
   if (!im.length) { if (c.bg) r += `background:${c.bg}` + I; }
-  else r += (deg || c.bg ? `background-color:${deg ? "transparent" : c.bg}` + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I
+  else r += (deg || c.bg ? `background-color:${deg ? "transparent" : c.bg}` + I : c.bgtexte && !c.bgi && listeTextures(c).some(x => !x.cache && MOTIFS[x.t]) ? "background-color:currentcolor" + I : "") + `background-image:${im.join(",")}!important;background-size:${ta.join(",")}!important;background-position:${po.join(",")}!important;background-repeat:${re.join(",")}!important;background-attachment:${at.join(",")}` + I
     + (tex.length ? `background-blend-mode:${tex.map(t => t.m).concat(im.slice(tex.length).flatMap(x => Array(nbCouches(x)).fill("normal"))).join(",")}` + I : "");      // une couche du dégradé peut en faire plusieurs : chacune a son « normal », sinon la liste recommencerait
-  // (un dégradé remplace la couleur, celle de l'objet comme celle du gabarit : là où il est transparent, on voit ce qui est derrière l'objet)
+  // (un dégradé remplace la couleur, celle de l'objet comme celle du gabarit : là où il est transparent, on voit ce qui est derrière l'objet ;
+  //  un motif seul dans des lettres laisse voir, dans ses vides, la couleur du texte, sinon on ne le lirait plus)
   if (c.bgtexte && (im.length || c.bg)) r += "-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent" + I;
   return r;
 }
@@ -1261,6 +1263,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
     const mgs = !estAjout(s) && !fens[s] && !cs && mgsDe(c);      // une section « pleine largeur, avec marge » (plus-place.js)
+    const TD = cs ? null : calqueTextures(s, c); if (TD) commun += TD.css;      // des textures par-dessus le contenu (plus-motifs.js)
     let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)) + (mgs ? cssMgs(s, c, sur, !!coinsDe(c, it)) : "");
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
       x.r = declGeo(x.g, it, loupe, x.q); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
@@ -1274,7 +1277,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     L.forEach(x => {
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
-        const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
+        const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (TD ? TD.pris : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
         const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && aBordure(c.bd)), { loupe, sv, filtres }); sur[x.ou] += suit;
         if (tour) {
           const boite = sortes[s] === "boite", A = allureCalques(s, x, it, c, (estAjout(s) || estSection(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!suit, { ajout: estAjout(s), sv, z: estAjout(s) ? 2147482990 : estSection(s) ? 4 : 1,

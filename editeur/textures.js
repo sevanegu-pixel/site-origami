@@ -22,6 +22,7 @@ const TEX_AIDES = {
   flou: "Floute ce qui se trouve derrière l'objet : il faut que son fond soit en partie transparent pour le voir (verre dépoli). Le même réglage que « Flou de ce qui est derrière », dans Effets, qui passe devant s'il est réglé.",
 };
 function styleApercuTex(x) {           // le petit aperçu d'une texture, posée sur un dégradé
+  if (estMotif(x)) return Fonds.style(x, 40);
   const l = couchesTextures({ tex: [x] }), fond = "linear-gradient(135deg,#9781ff,#2a1d55 60%,#ed11ff)";
   if (!l.length) return `background:${fond}`;
   return `background-image:${l.map(k => k.i).join(",")},${fond};background-size:${l.map(k => k.s).join(",")},auto;background-position:${l.map(k => k.p).join(",")},0 0;background-repeat:${l.map(k => k.r).join(",")},no-repeat;background-blend-mode:${l.map(k => k.m).join(",")},normal`;
@@ -42,22 +43,22 @@ function reglagesTexture(x, i, racine) {
   return h;
 }
 function carteTexture(x, i, n, racine) {      // une texture ou une retouche de la liste, avec ses boutons et ses réglages
-  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], A = racine === "fx" ? "fx" : "tex", bruitee = !FX[x.t] && !/^(trame|lignes|vignette|flou)$/.test(x.t);
+  const T = racine === "fx" ? defFx(x.t) : TEXTURES[x.t], A = racine === "fx" ? "fx" : "tex", motif = estMotif(x), bruitee = motif ? MOTIFS[x.t].g && (x.t !== "m-semis" || x.al > 0 || x.ta > 0 || x.rt || x.fo === "eclat") : !FX[x.t] && !/^(trame|lignes|vignette|flou)$/.test(x.t);
   if (!T) return "";
-  return `<div class="texture${x.cache ? " cachee" : ""}"><div class="tex-tete">${racine === "fx" ? `<i class="tex-n">${i + 1}</i>` : `<i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i>`}<b>${esc(T[0])}</b>`
+  return `<div class="texture${x.cache ? " cachee" : ""}"><div class="tex-tete">${racine === "fx" ? `<i class="tex-n">${i + 1}</i>` : `<i class="tex-vue" style="${esc(styleApercuTex(Object.assign({}, x, { cache: 0 })))}"></i>`}<b>${esc(motif ? Fonds.nom(x) : T[0])}</b>`
     + `<span class="tex-actes">${bouton(A + "Cache", x.cache ? "◌" : "◉", ` data-v="${i}" title="${x.cache ? "Montrer" : "Cacher"}"`)}${i ? bouton(A + "Monte", "↑", ` data-v="${i}" title="${racine === "fx" ? "Plus tôt dans la chaîne" : "Monter (passer au-dessus)"}"`) : ""}${i < n - 1 ? bouton(A + "Descend", "↓", ` data-v="${i}" title="${racine === "fx" ? "Plus tard dans la chaîne" : "Descendre"}"`) : ""}`
-    + `${bruitee ? bouton(A + "Tirage", "⟳", ` data-v="${i}" title="Un autre tirage du hasard (le même réglage, d'autres grains)"`) : ""}${bouton(A + "Retire", "✕", ` data-v="${i}" title="Retirer"`)}</span></div>`
-    + `${TEX_AIDES[x.t] && !(racine === "fx" && x.t === "flou") ? `<p class="petit">${TEX_AIDES[x.t]}</p>` : ""}${reglagesTexture(x, i, racine)}</div>`;
+    + `${bruitee ? bouton(A + "Tirage", "⟳", ` data-v="${i}" title="Un autre tirage du hasard${motif ? "" : " (le même réglage, d'autres grains)"}"`) : ""}${bouton(A + "Retire", "✕", ` data-v="${i}" title="Retirer"`)}</span></div>`
+    + `${TEX_AIDES[x.t] && !(racine === "fx" && x.t === "flou") ? `<p class="petit">${TEX_AIDES[x.t]}</p>` : ""}${motif ? Fonds.reglages(x, i) : reglagesTexture(x, i, racine)}</div>`;
 }
 function groupeTextures(c, O) {        // le bloc « Textures » du groupe « Fond »
   const l = Array.isArray(c.tex) ? c.tex : [];
   const gabarit = O && O.bgi && !c.bgi && !(c.deg && c.deg.c1) && l.some(x => x.t !== "flou");
-  return sous("Textures") + `<p class="petit">Par-dessus la couleur, le dégradé et l'image de fond, sous le contenu. La première est la plus haute.</p>`
+  return sous("Textures et motifs") + `<p class="petit">Par-dessus la couleur, le dégradé et l'image de fond, sous le contenu. Autant qu'on veut ; la première est la plus haute.</p>`
     + (gabarit ? `<p class="petit avert">Le gabarit pose ici ${O.bgi === "img" ? "une image" : "un dégradé"} de fond : la texture en prend la place. Pour le garder, choisir ce fond ici (dégradé ou image), ou mettre la texture sur la section.</p>` : "")
-    + l.map((x, i) => carteTexture(x, i, l.length, "tex")).join("")
+    + Fonds.ou(c) + l.map((x, i) => carteTexture(x, i, l.length, "tex")).join("")
     + `<div class="tex-choix" title="Ajouter une texture par-dessus les autres">${TEX_ORDRE.map(t => `<button data-act="texAjoute" data-v="${t}"><i class="tex-vue" style="${esc(styleApercuTex({ t }))}"></i>${esc(TEXTURES[t][0])}</button>`).join("")}</div>`
     + `<div class="tex-choix tout-fait"><span class="petit">Tout faits :</span>${TEX_TOUTES_FAITES.map((p, n) => `<button data-act="texPreset" data-v="${n}"><i class="tex-vue" style="${esc(styleApercuTex(p[1][0]))}"></i>${esc(p[0])}</button>`).join("")}</div>`
-    + (l.length ? `<div class="outils">${bouton("texTout", "Retirer toutes les textures")}</div>` : "");
+    + Fonds.bloc() + (l.length ? `<div class="outils">${bouton("texTout", "Retirer les textures et les motifs")}</div>` : "");
 }
 const FX_ORDRE = ["flou", "grain", "argentique", "papier", "fibres", "poussiere", "lum", "con", "sat", "gris", "sep", "teinte", "inv"];
 const FX_TOUTES_FAITES = [
@@ -143,7 +144,7 @@ function poseFiltres(d, svg) {         // les filtres de la chaîne des retouche
 function faitsListe(A, prendre, presets) {      // les boutons d'une liste (textures du fond, ou chaîne des retouches)
   const chaque = fn => { (sels.length ? sels : [sel]).forEach(s => { if (!s) return; const it = itemDe(s, true); if (!it) return; const l = Array.isArray(it.c[A]) ? it.c[A] : [], vide = !l.length; fn(l, it.c, s);
     if (A === "fx" && vide && l.length && !it.c.fxo && /^(section|zone)$/.test(genre(trouve(s), ajoutDe(s)))) regleCibleFx(it.c, s, "fond");      // une section ou une zone : le fond seul, d'emblée
-    if (l.length) it.c[A] = l; else { delete it.c[A]; if (A === "fx") { regleCibleFx(it.c, s, "tout"); delete it.c.fxau; } } }); rendu(); valide(); peint(); };
+    if (l.length) { it.c[A] = l; if (A === "tex" && vide) Fonds.poseDoffice(it.c, s); } else { delete it.c[A]; if (A === "fx") { regleCibleFx(it.c, s, "tout"); delete it.c.fxau; } else Fonds.place(it.c, s, false); } }); rendu(); valide(); peint(); };
   const i = ev => +ev.currentTarget.dataset.v, o = {};
   o[A + "Ajoute"] = ev => chaque(l => prendre(l, { t: ev.currentTarget.dataset.v }, 0));
   o[A + "Preset"] = ev => chaque(l => presets[i(ev)][1].forEach((x, n) => prendre(l, Object.assign({}, x), n)));

@@ -2485,6 +2485,37 @@ if (Teintes.la()) {
   } finally { Object.assign(RG, JSON.parse(RG302)); gardeRegles(); habilleRegles(); if (appareil !== "d") await vue302("d"); choisit(null); while (pile.length > n302) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P302, "marges du site : tout annulé, la page est comme avant");
 }
+// 303. Les motifs d'un fond (plus-motifs.js, plus-fonds.js) : la galerie, chaque dessin posé et vraiment peint, un symbole semé, l'inclinaison, les couleurs
+// du thème, et les textures posées par-dessus une image, ou devant la vidéo qui couvre une section.
+{
+  choisit(null); range(); const P303 = JSON.stringify(P), n303 = pile.length, dort303 = ms => new Promise(f => setTimeout(f, ms)), fond303 = (s, q) => win.getComputedStyle(trouve(s), q), replis303 = REPLIS.motifs;
+  const clic303 = (act, v) => { const b = panneau.querySelector(`[data-act="${act}"]${v != null ? `[data-v="${v}"]` : ""}`); if (!b) throw new Error("pas de bouton « " + act + " " + v + " » pour " + sel); b.click(); }, rang303 = nom => Fonds.PLAT.findIndex(x => x[0] === nom), volet303 = async () => { rubVoulue = "fond"; peint(); await dort303(60); };
+  const objet303 = (type, data, w, h, x) => { choisit(null); ajoute(type, data, w, h, { c: {} }); const q = geo(true); delete q.rot; Object.assign(q, { x, y: 40 }); rendu(); valide(); return sel; };
+  // le dessin d'une couche, peint pour de vrai : combien de teintes différentes y trouve-t-on ?
+  const peint303 = async css => { const u = /url\("(data:image\/svg[^"]+)"\)/.exec(css); if (!u) return 0; const im = new Image(); im.src = u[1]; await im.decode(); const T = document.createElement("canvas"); T.width = 160; T.height = 110; const x = T.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, im.naturalWidth || 160, im.naturalHeight || 110);
+    const d = x.getImageData(0, 0, Math.min(160, im.naturalWidth || 160), Math.min(110, im.naturalHeight || 110)).data, t = new Set(); for (let i = 0; i < d.length; i += 4) t.add([d[i] >> 4, d[i + 1] >> 4, d[i + 2] >> 4, d[i + 3] >> 4].join()); return t.size; };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); REPLIS.motifs = false;
+    const F = objet303("forme", {}, 200, 130, 20); await volet303(); const g303 = () => panneau.querySelector('[data-galerie="motifs"]');
+    verifie(g303() && !g303().firstElementChild, "repliée, la galerie des motifs ne dessine rien"); g303().closest("details").querySelector("summary").click(); await attends(() => g303() && g303().querySelectorAll("button").length === Fonds.PLAT.length, "la galerie des motifs se remplit");
+    verifie(Fonds.PLAT.length > 80 && [...g303().querySelectorAll("button b")].every(b => /url\(/.test(b.style.background || b.style.backgroundImage)), "dépliée, ses " + Fonds.PLAT.length + " vignettes sont dessinées");
+    const rates = []; for (let i = 0; i < Fonds.PLAT.length; i++) { const n = pile.length; clic303("motifPose", i); const t = P.el[F].c.tex; let k = 0; try { k = await peint303(fond303(F).backgroundImage); } catch (e) { k = -1; } if (t.length !== 1 || k < 2) rates.push(Fonds.PLAT[i][0] + " : " + k); while (pile.length > n) recule(pile, avenir); if (sel !== F) choisit(trouve(F)); if (!panneau.querySelector('[data-act="motifPose"]')) await volet303(); }
+    verifie(!rates.length, "chaque motif se pose, et se peint pour de vrai (" + (rates.slice(0, 4).join(" ; ") || Fonds.PLAT.length + " motifs") + ")");
+    clic303("motifPose", rang303("Pois")); clic303("motifForme", "symbole"); P.el[F].c.tex[0].sy = "maison"; rendu(); valide(); peint(); await dort303(40); verifie(/stroke-width/.test(decodeURIComponent(fond303(F).backgroundImage)) && await peint303(fond303(F).backgroundImage) > 1, "un symbole de l'appli, semé");
+    clic303("texTout"); clic303("motifPose", rang303("Losanges")); pose("c.tex.0.a", 30); await dort303(40); verifie(fond303(F).backgroundSize === "100% 100%" && /rotate\(30\)/.test(decodeURIComponent(fond303(F).backgroundImage)) && await peint303(fond303(F).backgroundImage) > 1, "incliné de 30°");
+    panneau.querySelector('.texture i.liee[data-k="c.tex.0.c"]').click(); await dort303(40); const c303 = String(P.el[F].c.tex[0].c), id303 = (/^var\(--mep-(c\d+)/.exec(c303) || [])[1];
+    if (id303) { const K = clePartout(), s0 = store.pages[K] && copie(store.pages[K]); changeTheme(t => { t.couleurs.find(x => x.id === id303).v = "#12ab34"; }); await dort303(80); const vu = decodeURIComponent(fond303(F).backgroundImage); if (s0) store.pages[K] = s0; else delete store.pages[K]; rendu(); verifie(/12ab34/i.test(vu), "une couleur du thème : le motif change avec elle"); } else verifie(false, "la pastille lie le motif au thème (" + c303 + ")");
+    clic303("motifInverse"); await dort303(40); verifie(P.el[F].c.tex[0].cf === c303 || P.el[F].c.tex[0].cf === P.el[F].c.tex[0].c2 || !!P.el[F].c.tex[0].cf, "le motif et son fond, inversés (" + P.el[F].c.tex[0].cf + ")");
+    // par-dessus une image
+    const im303 = [...doc.querySelectorAll("img")].map(i => i.getAttribute("src")).find(s => /\.(webp|jpe?g|png)/.test(s)), I = objet303("image", { src: im303 }, 240, 160, 260); await volet303(); clic303("motifPose", rang303("Filet"));
+    const a303 = fond303(I, "::before"); verifie(P.el[I].c.texd && /svg/.test(a303.backgroundImage) && a303.pointerEvents === "none" && a303.position === "absolute", "sur une image, le motif se pose par-dessus elle (" + [P.el[I].c.texd, a303.position, a303.backgroundImage.slice(0, 20)].join(", ") + ")");
+    clic303("texTout"); await dort303(30); verifie(!P.el[I] || !(P.el[I].c || {}).texd, "retiré, il n'en reste rien");
+    // une section que couvre une vidéo ou une image du gabarit
+    const S = [...doc.querySelectorAll("main section")].find(e => { if (sectionDe(e) !== e) return false; choisit(e); const k = Fonds.couvert(); return k && k[1]; });
+    if (S) { await volet303(); const s = sel; verifie(/couvre toute cette section/.test(panneau.textContent), "une section couverte par une vidéo le dit"); clic303("texFond"); await dort303(60); const q = P.el[sel].c.texq === "b" ? "::before" : "::after"; verifie(sel !== s && /svg/.test(fond303(sel, P.el[sel].c.texd ? q : null).backgroundImage), "un motif devant la vidéo, derrière les textes (" + sel + ")"); }
+  } finally { REPLIS.motifs = replis303; choisit(null); while (pile.length > n303) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P303, "motifs : tout annulé, la page est comme avant");
+}
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
