@@ -8,7 +8,7 @@
            c: [les morceaux : { id, s: la source, g: "video", "image" ou "fige", a, b (dans la source, en secondes), d (durée d'une image), v: vitesse, inv: à l'envers, r: recette (studio-moteur.js), mv: le cadre qui bouge, p: passage vers le suivant, … }], t: [textes et images par-dessus], s: [sons] }
    StudioFilm.film(m, source) → F, qui dessine : m, le moteur (studio-moteur.js) ; source(id) → S.
      await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur ; F.prevois(plan, t) ouvre d'avance le morceau d'après
-     Un morceau détouré (voir studio-vif.js) : F.vise = le morceau qu'on est en train de détourer ; F.detoureTout(plan, ips) cherche d'avance la forme du sujet sur toutes les images du film, F.VF.etat() dit où il en est
+     Un morceau détouré (voir studio-vif.js) : F.vise() = le morceau qu'on est en train de détourer ; F.detoureTout(plan, ips) cherche d'avance la forme du sujet sur toutes les images du film, F.VF.etat() dit où il en est
    StudioFilm.voix(plan, source) → tout ce qui s'entend, pour StudioSon ; StudioFilm.son(plan, source, { debit, arret }) → la piste de son du fichier ; StudioFilm.sors(F, plan, o) → le mp4
    StudioFilm.bouge(morceau, u, cadre, image) → le cadre, u secondes après le début du morceau, quand il avance, recule ou suit quelqu'un (c.mv ; pour « Suivre quelqu'un », voir studio-suivi.js)
    Le sommaire des fichiers est lu par mp4Ouvre (mp4.js) ; ce que l'ordinateur ne sait pas décoder image par image passe par une balise <video>, plus lente. */
@@ -223,7 +223,7 @@ const StudioFilm = (() => {
     }
     /* ---------- le sujet de chaque image : un fond, un contour, un texte derrière lui… ---------- */
     const surSujet = r => !!r && (StudioSujet.change(r.suj) || (r.loc || []).some(l => !l.off && l.r && l.z && l.z.g === "sujet") || (r.fx || []).some(e => !e.off && e.z && e.z.g === "sujet")), aSujet = c => c.g === "video" ? (c.su || []).some(s => s.l && !s.off) : !!(c.r && c.r.suj && ((c.r.suj.p || []).length || (c.r.suj.t || []).length));
-    const derriere = (pl, t) => (pl.P.t || []).some(i => i.der && !i.off && t >= i.de - 1e-6 && t < i.de + i.d - 1e-6), veut = (pl, x, t) => aSujet(x.c) && (surSujet(x.c.r) || F.vise === x.c.id || x.i != null && derriere(pl, t)), montreS = e => !!e.img && (e.img.vif ? !!e.img.vif.l : e.x.c.g !== "video" && aSujet(e.x.c));
+    const derriere = (pl, t) => (pl.P.t || []).some(i => i.der && !i.off && t >= i.de - 1e-6 && t < i.de + i.d - 1e-6), veut = (pl, x, t) => aSujet(x.c) && (surSujet(x.c.r) || F.vise() === x.c.id || x.i != null && derriere(pl, t)), montreS = e => !!e.img && (e.img.vif ? !!e.img.vif.l : e.x.c.g !== "video" && aSujet(e.x.c));
     async function habille(pl, t, x, u, S, img, f, pris, fixees) {     // ce qu'il faut à cette image avant de se montrer : son autre fond, et la forme de son sujet
       const c = x.c, s = c.r && c.r.suj, b = s && !s.off && s.fond && s.fond.g === "image" && s.fond.s ? source(s.fond.s) : null; let fond = null;
       if (b && b.sorte === "image") fond = await fixe(b, fixees); else if (b && b.sorte === "video") { const r = b.rangDe(borne(u - x.de, 0, x.d) % Math.max(.04, b.duree)), g = fil("fond " + c.id, b, r, pris); if (g.r !== r || !g.brut) { const y = await g.flux.image(r, { avance: 3 }); if (!y) return false; monte(g, y, true); } fond = g.droit || g.brut; g.vue = fond; } img.fond = fond;
@@ -250,19 +250,19 @@ const StudioFilm = (() => {
       const a = un(l[0], L, H, o, s); if (l.length < 2) return a; const b = un(l[1], L, H, o, s), x = l[0].x, p = borne((l[1].u - l[1].x.de) / x.ts, 0, 1), z = StudioPassages.pose(m, a, b, x.c.p, p, l[1].u); m.rends(a); m.rends(b); return z;
     }
     function compose(s, L, H, o) {
-      o = o || {}; const e = o.essai && o.essai.t, tx = !o.nu && typeof StudioTextes !== "undefined" && (e || s.pl.P.t && s.pl.P.t.length), der = tx && (e && e.der || derriere(s.pl, s.t)) && s.l.some(montreS) ? s : null;
+      o = o || {}; const e = o.essai && o.essai.t, tx = !o.nu && !o.seul && typeof StudioTextes !== "undefined" && (e || s.pl.P.t && s.pl.P.t.length), der = tx && (e && e.der || derriere(s.pl, s.t)) && s.l.some(montreS) ? s : null;
       let c = bande(s.l, L, H, o, der); if (s.fin.length) { const a = bande(s.fin, L, H, o, der), b = StudioPassages.pose(m, a, c, { t: "fondu" }, s.t / s.pl.boucle, s.t); m.rends(a); m.rends(c); c = b; }
       if (tx) { const n = StudioTextes.pose(m, c, s, L, H, der ? Object.assign({}, o, { der: 0 }) : o); if (n !== c) { m.rends(c); c = n; } } return c;
     }
     function voile(s) { const f = s.pl.P.f || {}, d = s.pl.duree; return { fondu: Math.max(f.fe ? 1 - borne(s.t / f.fe, 0, 1) : 0, f.fs ? 1 - borne((d - s.t) / f.fs, 0, 1) : 0), co: teinte(f.fc) }; }
-    function aDetourer(pl, ips) {     // les images qu'il faudra détourer, telles que le film les montrera
-      const R = [], voit = (x, S) => { const l = new Set(); for (let i = Math.ceil(x.de * ips - 1e-6); i / ips < x.a - 1e-6 && i / ips < pl.tout; i++) { const t = i / ips + 1e-4; if (veutPour(pl, x, t)) l.add(S.rangDe(instant(x, t, S))); } if (l.size) R.push({ c: x.c, S, rangs: [...l] }); };
-      for (const x of pl.l.concat((pl.P.t || []).filter(c => c.g === "video" && !c.off).map(c => ({ c, de: c.de, a: c.de + c.d, d: c.d })))) { const S = x.c.g === "video" && aSujet(x.c) ? source(x.c.s) : null; if (S && S.sorte === "video") voit(x, S); } return R;
+    function aDetourer(pl, ips, T) {  // les images qu'il faudra détourer, telles que le film les montrera ; d'abord celles qui suivent l'instant T
+      const R = [], voit = (x, S) => { const l = new Set(), av = new Set(); for (let i = Math.ceil(x.de * ips - 1e-6); i / ips < x.a - 1e-6 && i / ips < pl.tout; i++) { const t = i / ips + 1e-4; if (veutPour(pl, x, t)) (t < T - .2 ? av : l).add(S.rangDe(instant(x, t, S))); } if (l.size || av.size) R.push({ c: x.c, S, rangs: [...new Set([...l, ...av])], loin: l.size ? x.de : 1e6 + x.de }); };
+      for (const x of pl.l.concat((pl.P.t || []).filter(c => c.g === "video" && !c.off).map(c => ({ c, de: c.de, a: c.de + c.d, d: c.d })))) { const S = x.c.g === "video" && aSujet(x.c) ? source(x.c.s) : null; if (S && S.sorte === "video") voit(x, S); } return R.sort((a, b) => a.loin - b.loin);
     }
-    const veutPour = (pl, x, t) => surSujet(x.c.r) || x.i != null && derriere(pl, t);
+    const veutPour = (pl, x, t) => surSujet(x.c.r) || F.vise() === x.c.id || x.i != null && derriere(pl, t);
     const F = {
-      VF, vise: null, prepare, compose, rends: c => m.rends(c), vifs: pl => pl.l.some(x => x.c.g === "video" && aSujet(x.c) && (surSujet(x.c.r) || (pl.P.t || []).some(i => i.der && !i.off))) || (pl.P.t || []).some(c => c.g === "video" && !c.off && aSujet(c) && surSujet(c.r)),
-      detoureTout: (pl, ips) => VF.prevois(aDetourer(pl, ips)),
+      VF, vise: () => null, prepare, compose, rends: c => m.rends(c), vifs: pl => pl.l.some(x => x.c.g === "video" && aSujet(x.c) && (surSujet(x.c.r) || (pl.P.t || []).some(i => i.der && !i.off))) || (pl.P.t || []).some(c => c.g === "video" && !c.off && aSujet(c) && surSujet(c.r)),
+      detoureTout: (pl, ips, T) => VF.prevois(aDetourer(pl, ips, T || 0)),
       montre(s, c, o) { const t = m.toile; if (t.width !== c.l || t.height !== c.h) { t.width = c.l; t.height = c.h; } m.passe("filmfin", null, Object.assign({ T: c, trame: 1 }, o && o.nu ? null : voile(s)), FINI); return t; },
       yuv(s, c) {                     // de la carte graphique à l'encodeur : clarté et couleurs, BT.709, plage « télé »
         const L = c.l, H = c.h, W = Math.ceil(L / 8) * 8, K = H * 3 / 2, f = m.cible(L, H); m.passe("filmfin", f, Object.assign({ T: c, trame: 1 }, voile(s)), FINI); if (!F.sortie || F.sortie.l !== W / 4 || F.sortie.h !== K) { if (F.sortie) m.oublie(F.sortie); F.sortie = m.surface(W / 4, K); octets = new Uint8Array(W * K); }

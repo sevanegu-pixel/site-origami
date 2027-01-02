@@ -51,7 +51,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (r.eta) { for (const k of ["omb", "moy", "hau", "tout"]) if (r.eta[k] && !r.eta[k][1] && !r.eta[k][2]) delete r.eta[k]; if (!["omb", "moy", "hau", "tout"].some(k => r.eta[k])) delete r.eta; }
     if (r.niv) { for (const k in r.niv) if (ROUGES.niv.every((v, i) => r.niv[k][i] === v)) delete r.niv[k]; if (vide(r.niv)) delete r.niv; }
     if (r.courbe) { for (const k in r.courbe) if (StudioMoteur.droite(r.courbe[k])) delete r.courbe[k]; if (vide(r.courbe)) delete r.courbe; }
-    for (const k of ["rem", "fx", "loc", "rep", "sur"]) if (r[k] && !r[k].length) delete r[k]; if (r.suj) StudioDetoure.nettoie(r);
+    for (const k of ["rem", "fx", "loc", "rep", "sur"]) if (r[k] && !r[k].length) delete r[k]; if (r.suj) StudioDetoure.nettoie(r, !!E.film);
     if (r.filtre && !r.filtre.r) delete r.filtre;
     if (r.cadre && StudioGeo.neutre(r.cadre) && !r.cadre.r && !r.cadre.vide) delete r.cadre;
     if (r.bord) { for (const k in r.bord) if (r.bord[k] == null || r.bord[k] === 0) delete r.bord[k]; if (!r.bord.marge && !r.bord.bas && !r.bord.format && !r.bord.coin && !r.bord.omb) { if (!r.bord.fond) delete r.bord; } }

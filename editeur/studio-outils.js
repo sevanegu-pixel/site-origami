@@ -136,7 +136,7 @@ function StudioOutils(E) {
       ${sect("tplace", "Place, angle, opacité", ["t.a", "t.op", "t.m"], `<div class="st-neuf">${[.1, .5, .9].flatMap(y => [.1, .5, .9].map(x => `<button data-place="${x},${y}" title="${{ .1: "En haut", .5: "Au milieu", .9: "En bas" }[y]}, ${{ .1: "à gauche", .5: "au centre", .9: "à droite" }[x]}"></button>`)).join("")}</div>${rang("t.a", "t.op")}${texte ? "" : rang("t.l")}${choix("t.m", StudioEffets.MELANGES, i.m || "", "Mélange")}`)}
       ${E.photo ? "" : sect("tquand", "Quand", [], rang("t.de", "t.d") + `<button class="st-bout" data-o="toutlong">Tout le long du film</button>`)}
       ${E.P().t.length > 1 ? `<div class="st-deux"><button data-o="dessus" title="Passe par-dessus tous les autres">Mettre devant</button><button data-o="dessous" title="Passe derrière tous les autres">Mettre derrière</button></div>` : ""}
-      ${E.photo && E.gestes.derriere ? `<button class="st-bout${i.der ? " on" : ""}" data-o="derriere" title="La personne, l'objet qu'on voit d'abord passe par-dessus">${ic("derriere")}${i.der ? "Derrière le sujet : oui" : "Le glisser derrière le sujet"}</button>` : ""}
+      ${E.gestes.derriere ? `<button class="st-bout${i.der ? " on" : ""}" data-o="derriere" title="La personne, l'objet qu'on voit d'abord passe par-dessus">${ic("derriere")}${i.der ? "Derrière le sujet : oui" : "Le glisser derrière le sujet"}</button>` : ""}
       ${E.photo && E.autres() ? `<button class="st-bout" data-o="partout" title="Un logo, une signature : au même endroit sur chacune">Le poser aussi sur ${E.autres() > 1 ? `les ${E.autres()} autres images` : "l'autre image"}</button>` : ""}`;
   }
   const textes = {

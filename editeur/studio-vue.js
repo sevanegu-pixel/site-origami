@@ -40,7 +40,7 @@ function StudioVue(E, hote) {
     prevu = 0; toile.hidden = !pret(); if (fini || !pret() || m.perdu || hote.clientWidth < 20) { if (!pret()) avant.hidden = fente.hidden = dessus.hidden = true; return; } const film = enFilm(); hote.classList.toggle("cadre", enCadre());
     const r = V.essai || (outil && outil.nue ? outil.nue(E.r()) : E.r()), d = place(r), dpr = Math.min(2, F.devicePixelRatio || 1), plafond = (geste || V.joue ? PLEIN * V.qualite : PLEIN) / Math.max(d.l, d.h), k = Math.min(V.R.k * dpr, 1, plafond), L = Math.max(1, Math.round((film ? d.l : d.il) * k)), i = E.img();
     const o = { l: L, t: E.temps ? E.temps() : 0, alerte }; if (enCadre()) { o.cadre = etendue(r); o.simple = 1; o.h = Math.max(1, Math.round(d.ih * k)); }
-    const nu = tient && !enCadre(), t = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), essai: V.essai, nu, alerte }) : m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o); if (!t) return;
+    const nu = tient && !enCadre(), t = film ? E.film({ l: L, h: Math.max(1, Math.round(d.h * k)), essai: V.essai || (outil && outil.nue && !nu ? r : null), seul: !V.essai && !!(outil && outil.nue), nu, alerte }) : m.rendre(i, nu ? { cadre: r.cadre } : r, nu ? Object.assign({ nu: 1 }, o) : o); if (!t) return;
     if (toile.width !== t.width || toile.height !== t.height) { toile.width = t.width; toile.height = t.height; } else X.clearRect(0, 0, t.width, t.height); X.drawImage(t, 0, 0);
     const R = nu && !film ? { x: V.R.ix, y: V.R.iy, l: V.R.il, h: V.R.ih } : V.R; for (const [n, v] of [["left", R.x], ["top", R.y], ["width", R.l], ["height", R.h]]) toile.style[n] = v + "px"; toile.classList.toggle("gros", V.R.k * dpr > 2.5);
     if (partage && !enCadre()) {
