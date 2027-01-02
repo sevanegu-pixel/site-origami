@@ -173,6 +173,7 @@ function fenFaite(nom) {              // pose une fenêtre toute faite et l'ouvr
 }
 function poseFenFaite(f) {            // f : ce que rend fait() d'une fenêtre toute faite, ou d'un modèle de fenêtre (modeles.js)
   fixeTheme();
+  f = Lisible.section(Lisible.place(f));
   const d = Object.assign({ w: f.w, h: f.h }, f.d), m = Object.assign({ w: f.wm, h: f.hm }, f.m), c = accentsTheme(copie(f.c));
   if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
   c.fen = copie(f.fen);

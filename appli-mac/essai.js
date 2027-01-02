@@ -2401,7 +2401,7 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P360 && tout360() === debut360 && [...sales].sort().join() === sales360 && erreursJs.length === err360, "fil : tout annulé, le site est comme avant, sans erreur (" + [...sales].join() + " ; " + erreursJs.slice(err360, err360 + 2).join(" ; ") + ")");
 }
-// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section (ou elle le coupe), et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
@@ -2415,7 +2415,7 @@ if (Teintes.la()) {
       const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
-      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
+      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || (bas > R.height + 1 && !/hidden|clip/.test(win.getComputedStyle(e).overflowY)) || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
       choisit(null); while (pile.length > n) recule(pile, avenir);
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
@@ -2493,6 +2493,72 @@ if (Teintes.la()) {
   remet201(); const e201 = store.pages[C201] = store.pages[C201] || { el: {}, aj: [] }, b201 = e201.el.body = e201.el.body || {}; b201.c = Object.assign(b201.c || {}, { pas: { t: "couleur", c: "#ff0066", d: 700 } });
   verifie(Passages.duSite().t === "couleur", "un passage réglé avant cette fenêtre est encore là"); Passages.change("*", Object.assign({}, Passages.duSite(), { d: 900 })); verifie(!((store.pages[C201].el || {}).body || { c: {} }).c.pas && fiche201(C201).cs[0] === "#ff0066" && fiche201(C201).d === 900, "au premier changement, il passe dans la fiche du site, avec sa couleur");
   remet201(); peint(); verifie(JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]) === avant201, "passages : tout remis comme avant");
+}
+// 202. Les décors animés (anime-decor.js, anime-scenes.js, anime-decors.js) : chacun se dessine, le volet en pose un et le règle, une section, une boîte, toute la page, puis « Naviguer »
+{
+  choisit(null); const P202 = JSON.stringify(P), n202 = pile.length, e202 = erreursJs.length, dort202 = ms => new Promise(f => setTimeout(f, ms)), calme202 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lit202 = c => { const t = document.createElement("canvas"); t.width = 80; t.height = 45; const x = t.getContext("2d"); if (c && c.width) x.drawImage(c, 0, 0, 80, 45); return [...x.getImageData(0, 0, 80, 45).data]; }, plein202 = p => p.filter((v, i) => i % 4 === 3 && v > 8).length, ecart202 = (a, b) => a.filter((v, i) => Math.abs(v - b[i]) > 6).length;
+  const calque202 = e => e && e.querySelector(":scope>mep-d"), toile202 = e => (calque202(e) || e).querySelector("canvas");
+  try {
+    const vides = [], c202 = document.createElement("canvas"); c202.width = 320; c202.height = 180; const fluide202 = t => /Peintre\(/.test(String(MepDecors.scenes[t])), peint202 = () => !!(MepDecors.outils.peint && MepDecors.outils.peint()); let simples = 0;      // sans carte graphique (les Mac de GitHub), un simple dégradé immobile remplace les décors fluides
+    for (const t of Object.keys(DECORS)) { try { const f = MepDecors.vignette(c202, decorNeutre({ t }), 1280, 720), q = (MepDecors.scenes[t] || {}).t0 || 12; f(q); const a = lit202(c202); let vif = false; for (const k of [0.7, 1.9, 3.3]) { f(q + k); if (ecart202(a, lit202(c202))) { vif = true; break; } } if (!vif && fluide202(t) && !peint202()) { vif = true; simples++; } if (plein202(a) < 6 || !vif) vides.push(t); } catch (e) { vides.push(t + " : " + e.message); } await dort202(0); }
+    verifie(!vides.length, "les décors se dessinent et bougent (" + (vides.slice(0, 6).join(", ") || Object.keys(DECORS).length + (simples ? ", dont " + simples + " en simple dégradé, sans carte graphique" : "")) + ")"); bilan.decorsSimples = simples;
+    verifie(FAMILLES_MODELES.find(x => x[0] === "Décors animés")[1].every(k => k === "dec-aucun" || VIGNETTES[k]), "chaque décor du catalogue a son image");
+    win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel, s202 = trouve(S); s202.scrollIntoView({ block: "center", behavior: "instant" }); rubVoulue = "fond"; peint(); await dort202(60);
+    const g202 = () => panneau.querySelector('.grp[data-g="decoranime"]'); verifie(!!g202() && g202().querySelectorAll(".dec-fams button").length === FAMILLES_DECORS.length, "« Fond » a son groupe « Décor animé », rangé par familles");
+    g202().querySelector('[data-act="decFamille"][data-v="nature"]').click(); g202().querySelector('[data-act="decChoisit"][data-v="vagues"]').click(); verifie(P.el[S].c.dec.t === "vagues" && !!calque202(s202), "un clic pose « vagues »");
+    await attends(() => plein202(lit202(toile202(s202))) > 200, "le décor posé", 20000); const r202 = calque202(s202).getBoundingClientRect(), q202 = s202.getBoundingClientRect(); verifie(Math.abs(r202.width - q202.width) < 2 && Math.abs(r202.height - q202.height) < 2, "il couvre la section");
+    const i202 = g202().querySelector('input[type=number][data-k="c.dec.op"]'); i202.value = "60"; i202.dispatchEvent(new Event("input", { bubbles: true })); i202.dispatchEvent(new Event("change", { bubbles: true })); verifie(P.el[S].c.dec.op == 60 && win.getComputedStyle(calque202(s202)).opacity === "0.6", "son opacité se règle");
+    verifie(win.getComputedStyle(calque202(s202)).pointerEvents === "none" && calque202(s202).getAttribute("aria-hidden") === "true", "il laisse passer la souris et se tait pour les lecteurs d'écran");
+    const d202 = (compile(P.el, P.aj, P.ord, P.sec, P.cop).decors || []).find(x => x.d.t === "vagues"); verifie(!!d202 && !/undefined|NaN/.test(JSON.stringify(d202)), "le site recevra ce décor");
+    g202().querySelector('[data-act="decRetire"]').click(); verifie(!P.el[S].c.dec && !calque202(s202), "« Retirer »"); recule(pile, avenir); verifie(!!P.el[S].c.dec && !!calque202(trouve(S)), "« Annuler » le rend");
+    ajoute("boite", {}, 320, 220, {}); const B = sel; poseDecorPret({ t: "miura" }); rendu(); valide(); await attends(() => plein202(lit202(toile202(trouve(B)))) > 200, "le décor d'une boîte", 20000); verifie(true, "une boîte a le sien");
+    choisit(doc.body, false, true); chaqueDecor(c => poseDecor(c, { t: "etoiles" })); const m202 = calque202(doc.body); verifie(!!m202 && win.getComputedStyle(m202).position === "fixed", "toute la page : le décor reste à l'écran, derrière");
+    await attends(() => plein202(lit202(toile202(doc.body))) > 0, "le décor de la page", 20000);
+    passeMode("navigue"); await dort202(300); trouve(S).scrollIntoView({ block: "center", behavior: "instant" }); const a202 = lit202(toile202(trouve(S))), bouge202 = () => ecart202(a202, lit202(toile202(trouve(S)))) > 0;
+    if (calme202) { await dort202(600); const b202 = lit202(toile202(trouve(S))); await dort202(600); verifie(!ecart202(b202, lit202(toile202(trouve(S)))) && plein202(b202) > 200, "« Naviguer » : le décor est une image fixe pour qui demande moins de mouvement"); }
+    else { await attends(bouge202, "le décor vivant en « Naviguer »", 20000); verifie(true, "« Naviguer » : le décor vit comme sur le site"); } bilan.decors = calme202 ? "image fixe" : "vivant";
+    passeMode("edit"); MepDecors.arrete(doc); await dort202(150);
+  } finally { if (mode !== "edit") passeMode("edit"); MepDecors.arrete(doc); choisit(null); while (pile.length > n202) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P202 && !doc.querySelector("mep-d,[data-mepd]") && erreursJs.length === e202, "décors animés : tout annulé, sans erreur (" + erreursJs.slice(e202).join(" ; ") + ")");
+}
+// 203. Souris et lumière (anime-souris.js, anime-souris-volet.js) : chaque geste, lumière, curseur, traînée et clic joué un instant sous une souris imaginaire, le volet qui en pose et les règle,
+// une section, un texte, toute la page, puis « Naviguer » avec une souris
+{
+  choisit(null); const P203 = JSON.stringify(P), n203 = pile.length, e203 = erreursJs.length, dort203 = ms => new Promise(f => setTimeout(f, ms)), calme203 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const b203 = document.createElement("div"); b203.style.cssText = "position:fixed;left:0;top:0;width:300px;height:200px;overflow:hidden;z-index:-1;opacity:.01"; document.body.appendChild(b203);
+  const pleine203 = x => [...x.querySelectorAll("canvas")].some(c => { if (c.width < 2) return false; const t = document.createElement("canvas"); t.width = 90; t.height = 60; const k = t.getContext("2d"); k.drawImage(c, 0, 0, 90, 60); return k.getImageData(0, 0, 90, 60).data.some((v, i) => i % 4 === 3 && v > 8); });
+  const souris203 = (x, y, t) => { const e = doc.elementFromPoint(x, y) || doc.body; ["pointerover", "pointermove"].forEach(n => e.dispatchEvent(new win.PointerEvent(n, { bubbles: true, clientX: x, clientY: y, pointerType: "mouse", pointerId: 1 }))); if (t) ["pointerdown", "pointerup"].forEach(n => e.dispatchEvent(new win.PointerEvent(n, { bubbles: true, clientX: x, clientY: y, pointerType: "mouse", pointerId: 1, button: 0 }))); };
+  const lum203 = e => e && e.querySelector(":scope>mep-lum"), groupe203 = g => panneau.querySelector(`.grp[data-g="${g}"]`), change203 = (i, v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    const muets = []; let combien = 0;
+    for (const q of Object.keys(CATALOGUE_SOURIS)) for (const t of Object.keys(CATALOGUE_SOURIS[q])) {
+      combien++; try {
+        const S = MiniSouris.scene(b203, { q, t, v: { t } }), o = S.x.querySelector(".sou-objet"), l = S.x.querySelector("mep-lum"); let vif = false;
+        for (let i = 0; i < 90 && !vif; i++) { S.y.avance(0.033); if (i % 3) continue; vif = q === "m" ? o.getAnimations().length > 0 : q === "l" ? !!l && parseFloat(l.style.getPropertyValue("--p")) > 0.5 && (!l.querySelector("canvas") || pleine203(l)) : pleine203(S.x); }
+        if (!vif) muets.push(q + "-" + t); S.y.arrete(); S.x.remove();
+      } catch (e) { muets.push(q + "-" + t + " : " + e.message); b203.textContent = ""; }
+      if (!(combien % 6)) await dort203(0);
+    }
+    verifie(!muets.length && combien > 100, "chaque effet de souris se voit (" + (muets.slice(0, 6).join(", ") || combien) + ")");
+    verifie(FAMILLES_MODELES.find(x => x[0] === "Souris et lumière")[1].every(k => /aucun$/.test(k) || VIGNETTES[k]), "chaque effet du catalogue a son image");
+    win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel; trouve(S).scrollIntoView({ block: "center", behavior: "instant" }); rubVoulue = "anim"; peint(); await dort203(60);
+    verifie(!!groupe203("lumsouris") && !!groupe203("cursouris") && !groupe203("gestes"), "une section : « Lumière sous la souris » et le curseur, pas de geste");
+    groupe203("lumsouris").querySelector('[data-act="souFamille"][data-v="lumiere"]').click(); groupe203("lumsouris").querySelector('[data-act="souChoisit"][data-v="halo"]').click(); verifie(P.el[S].c.lum.t === "halo" && !!lum203(trouve(S)), "un clic pose la lumière");
+    await attends(() => parseFloat(lum203(trouve(S)).style.getPropertyValue("--p")) > 0.3, "la lumière montrée par une souris imaginaire", 20000); change203(groupe203("lumsouris").querySelector('input[type=number][data-k="c.lum.k"]'), "150"); verifie(P.el[S].c.lum.k == 150, "sa taille se règle");
+    const s203 = (compile(P.el, P.aj, P.ord, P.sec, P.cop).souris || []).find(x => x.l && x.l.t === "halo"); verifie(!!s203 && s203.l.k == 150 && !/undefined|NaN/.test(JSON.stringify(s203)), "le site la recevra");
+    groupe203("lumsouris").querySelector('[data-act="souRetire"]').click(); verifie(!P.el[S].c.lum && !doc.querySelector("mep-lum"), "« Retirer »"); recule(pile, avenir); verifie(!!P.el[S].c.lum && !!lum203(trouve(S)), "« Annuler » la rend");
+    ajoute("bouton", { html: "Un bouton" }, 200, 60, {}); const B = sel; rubVoulue = "anim"; peint(); groupe203("gestes").querySelector('[data-act="souFamille"][data-v="penche"]').click(); groupe203("gestes").querySelector('[data-act="souChoisit"][data-v="penche"]').click(); verifie(P.el[B].c.an.m.t === "penche", "un bouton se penche sous la souris");
+    const anime203 = () => trouve(B).getAnimations().some(a => a.effect.getKeyframes().some(k => /rotate/.test(k.transform || ""))); if (!calme203) { await attends(anime203, "le geste montré", 20000); verifie(true, "« Voir » le montre tout de suite"); }
+    MepSouris.arrete(doc); choisit(doc.body, false, true); rubVoulue = "anim"; peint(); verifie(!!groupe203("cursouris") && !!groupe203("cursouris").querySelector(".portee"), "toute la page : son curseur, et « Vaut pour »");
+    chaqueSouris(c => { poseSouris(c, "f", { t: "anneau" }); poseSouris(c, "q", { t: "ruban" }); poseSouris(c, "k", { t: "confettis" }); }); MepSouris.arrete(doc); verifie(!!sel && !!itemDe("body", false).c.cur.k, "un curseur, sa traînée, son clic");
+    passeMode("navigue"); await dort203(200); trouve(B).scrollIntoView({ block: "center", behavior: "instant" }); await dort203(100); let r = trouve(B).getBoundingClientRect(), i203 = 0; const passe203 = () => { i203++; souris203(r.left + r.width * (0.3 + 0.5 * Math.abs(Math.sin(i203 * 0.7))), r.top + r.height * (0.3 + 0.4 * Math.abs(Math.cos(i203 * 0.9))), !(i203 % 5)); };
+    await attends(() => { passe203(); return parseFloat(lum203(trouve(S)).style.getPropertyValue("--p")) > 0.3; }, "la lumière sous la souris, en « Naviguer »", 20000); verifie(true, "« Naviguer » : la lumière suit la souris");
+    if (calme203) { verifie(!anime203() && !doc.querySelector("mep-cur"), "« Naviguer » : ni geste ni curseur pour qui demande moins de mouvement"); }
+    else { await attends(() => { passe203(); return anime203() && !!doc.querySelector("mep-cur") && pleine203(doc.querySelector("mep-cur")); }, "le geste et le curseur, en « Naviguer »", 20000); verifie(true, "« Naviguer » : le bouton répond, le curseur se dessine"); } bilan.souris = combien + (calme203 ? " (moins de mouvement)" : "");
+    win.dispatchEvent(new win.Event("blur")); passeMode("edit"); await dort203(150);
+  } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
 }
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
@@ -2710,8 +2776,9 @@ if (Teintes.la()) {
     verifie(g250.length >= 8 && im250.length >= 100, "les menus sont rangés par genres, avec leur vraie image (" + g250.length + " genres, " + im250.length + " images)");
     const i250 = new Image(); i250.src = im250[0].src; await i250.decode().catch(() => {}); verifie(i250.naturalWidth > 20, "l'image d'un modèle se lit (" + i250.naturalWidth + " × " + i250.naturalHeight + ")");
     const x250 = new Image(); x250.src = exemple(3); await x250.decode().catch(() => {}); verifie(x250.naturalWidth > 20, "une image d'exemple, dessinée par le logiciel, se lit (" + x250.naturalWidth + " × " + x250.naturalHeight + ")");
-    const c250 = pose250("menu-centre"), l250 = trouve(c250).querySelector(".mepw-liens>li:last-child>a"); passe(4000); const avant = css250(l250, "::after").transform; l250.classList.add("mepw-sur"); await dort250(700);
-    verifie(avant === "matrix(0, 0, 0, 1, 0, 0)" && /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(css250(l250, "::after").transform), "l'effet au survol se montre dans l'appli (" + avant + " puis " + css250(l250, "::after").transform + ")");
+    const c250 = pose250("menu-centre"), l250 = trouve(c250).querySelector(".mepw-liens>li:last-child>a"); passe(4000); const avant = css250(l250, "::after").transform; l250.classList.add("mepw-sur"); const plein250 = () => /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(css250(l250, "::after").transform);
+    for (let k = 0; k < 50 && !plein250(); k++) await dort250(100);      // une machine chargée montre ses images en retard
+    verifie(avant === "matrix(0, 0, 0, 1, 0, 0)" && plein250(), "l'effet au survol se montre dans l'appli (" + avant + " puis " + css250(l250, "::after").transform + ")");
     const s250 = doc.querySelectorAll("mep-s").length, r250 = trouve(pose250("menu-rail-symboles")); ajout().data.items[1].sous = [{ l: "Un", href: "#" }, { l: "Deux", href: "#" }]; finListe(); const r2 = trouve(sel), li = r2.querySelector(".mepw-parent");
     verifie(/^(BODY|MEP-C)$/.test(r2.parentElement.tagName) && ajout().dans === "body" && doc.querySelectorAll("mep-s").length === s250 && css250(r2).position === "fixed", "la colonne de symboles se tient à l'écran, sur toutes les pages, sans ajouter de section");
     const so = li.querySelector(".mepw-sous"), ferme = css250(so).display; li.classList.add("mepw-ouvert"); const q = so.getBoundingClientRect(), qr = r2.getBoundingClientRect();
@@ -2745,6 +2812,93 @@ if (Teintes.la()) {
   const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
   verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
   choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
+// 251. Les agendas (elements-agenda.js, modeles-agendas.js) : leurs genres et leurs vraies images, la section qui suit la hauteur de son agenda (hauteurs.js), changer de modèle sans perdre
+// ses dates, moins de dates au téléphone, l'écriture qui se lit sur toutes les couleurs, et un modèle posé sur un site à fond clair (lisibles.js).
+{
+  choisit(null); range(); const P251 = JSON.stringify(P), n251 = pile.length, k251 = clePartout(), e251 = JSON.stringify(store.pages[k251] || null), sales251 = [...sales], err251 = erreursJs.length;
+  const dort251 = n => new Promise(f => setTimeout(f, n)), css251 = e => win.getComputedStyle(e), pose251 = id => { const a = new Set(P.aj.map(x => x.id)); choisit(null); NOUVEAUX["mod:" + id](); return cleAjout(P.aj.find(x => !a.has(x.id) && x.type === "agenda")); };
+  const aj251 = k => P.aj.find(a => cleAjout(a) === k), sec251 = k => trouve(aj251(k).dans), vues251 = k => [...trouve(k).querySelectorAll(".mepw-ev")].filter(e => e.getClientRects().length).length;
+  const jusque251 = async f => { for (let k = 0; k < 40 && !f(); k++) await dort251(100); return f(); };      // une machine chargée mesure en retard
+  const lum251 = v => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((s, x, i) => { x /= 255; return s + [.2126, .7152, .0722][i] * (x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); }, .05); };
+  const lu251 = (a, b) => { const x = lum251(a), y = lum251(b); return Math.round(Math.max(x, y) / Math.min(x, y) * 10) / 10; };
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Agenda"]'), g = [...f.querySelectorAll("h3[data-gr]")], im = [...f.querySelectorAll('[data-n^="mod:agenda-"] img')];
+    verifie(g.length >= 6 && im.length >= 50, "les agendas sont rangés par genres, avec leur vraie image (" + g.length + " genres, " + im.length + " images)");
+    const a1 = pose251("agenda-cartes"), tient = k => { const q = trouve(k); return q.offsetTop + q.offsetHeight <= sec251(k).offsetHeight + 1; }; await jusque251(() => tient(a1)); const h1 = sec251(a1).offsetHeight, v1 = vues251(a1);
+    verifie(v1 >= 4 && tient(a1), "la section contient son agenda (" + v1 + " dates, " + trouve(a1).offsetHeight + " px dans " + h1 + ")");
+    choisit(trouve(a1)); aj251(a1).data.n = 2; finListe(); await jusque251(() => sec251(a1).offsetHeight < h1 - 40);
+    verifie(vues251(a1) === 2 && sec251(a1).offsetHeight < h1 - 40 && tient(a1), "avec deux dates, la section raccourcit toute seule (" + h1 + " puis " + sec251(a1).offsetHeight + " px)");
+    recule(pile, avenir); await jusque251(() => Math.abs(sec251(a1).offsetHeight - h1) < 3); verifie(vues251(a1) === v1 && Math.abs(sec251(a1).offsetHeight - h1) < 3, "« Annuler » rend ses dates et sa hauteur (" + sec251(a1).offsetHeight + " px)");
+    choisit(trouve(a1)); const it1 = JSON.stringify(aj251(a1).data.items), rate251 = [];
+    for (const id of ["agenda-tampons", "agenda-departs", "agenda-affiches", "agenda-calendrier", "agenda-chemin", "agenda-billets"]) { agendaPrend(id); await jusque251(() => tient(a1)); if (JSON.stringify(aj251(a1).data.items) !== it1 || !tient(a1) || !vues251(a1)) rate251.push(id); }
+    verifie(!rate251.length, "six modèles pris l'un après l'autre gardent les dates et tiennent dans la section (" + rate251.join(" ") + ")");
+    agendaPrend("agenda-affiches"); await dort251(200); const v2 = trouve(a1).querySelector(".mepw-ev"), voile = [...v2.querySelectorAll("*")].some(e => ["", "::before", "::after"].some(q => /gradient/.test((win.getComputedStyle(e, q || null).maskImage || win.getComputedStyle(e, q || null).webkitMaskImage || "")))) || ["::before", "::after"].some(q => /gradient/.test(win.getComputedStyle(v2, q).maskImage || win.getComputedStyle(v2, q).webkitMaskImage || ""));
+    verifie(voile, "le voile des affiches se fond dans la photo");
+    // l'écriture des boutons suit la couleur d'accent, claire ou sombre
+    const c251 = []; agendaPrend("agenda-cartes"); for (const c of ["#141414", "#ffe08a", "#1f7a9e", "#f4f4f4"]) { choisit(trouve(a1)); aj251(a1).data.ca = c; delete aj251(a1).data.bco; delete aj251(a1).data.bf; finListe(); await dort251(350); const b = trouve(a1).querySelector(".mepw-ev-b"); c251.push(b ? lu251(css251(b).color, css251(b).backgroundColor) : 0); }
+    verifie(c251.every(x => x >= 3.5), "le texte des boutons se lit sur quatre couleurs (" + c251.join(" ") + ")");
+    // au téléphone : moins de dates, et la section qui suit
+    const a2 = pose251("agenda-chemin"); const d2 = vues251(a2); aj251(a2).data.nm = 2; finListe(); document.querySelector('#appareil [data-v="m"]').click(); await attends(() => appareil === "m" && doc.documentElement.clientWidth < 500, "vue téléphone", 8000); await jusque251(() => vues251(a2) === 2 && tient(a2));
+    verifie(vues251(a2) === 2 && d2 > 2 && tient(a2), "au téléphone, deux dates au lieu de " + d2 + ", et la section les contient"); document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "vue ordinateur", 8000); await jusque251(() => vues251(a2) === d2); verifie(vues251(a2) === d2, "sur ordinateur, elles y sont toutes (" + vues251(a2) + ")");
+    // un site à fond clair
+    poseAmbiance(AMBIANCES.find(a => a.id === "amb-galerie")); await dort251(600); choisit(null); const av = new Set(P.sec.map(x => x.id)); NOUVEAUX["mod:sec-appel"](); const s3 = P.sec.find(x => !av.has(x.id)), t3 = trouve(cleSection(s3)).querySelector("mep-a h2,mep-a p,mep-a .mep-t") || trouve(cleSection(s3)).querySelector("mep-a"), l3 = lu251(css251(t3).color, css251(trouve(cleSection(s3))).backgroundColor);
+    verifie(l3 >= 3, "une section toute faite se lit avec les couleurs d'un autre site (" + l3 + ")");
+  } finally {
+    if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await dort251(900); }
+    choisit(null); while (pile.length > n251) recule(pile, avenir); choisit(null);
+    if (e251 === "null") delete store.pages[k251]; else store.pages[k251] = JSON.parse(e251); sales = new Set(sales251); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P251 && erreursJs.length === err251, "agendas : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err251).slice(0, 2).join(" ; ") + ")");
+}
+// 252. Les sections toutes faites (modeles-sections-*.js) : leurs groupes et leurs vraies images, des objets qui se suivent sans se chevaucher une fois la police arrivée (lisibles.js),
+// une section qui s'allonge quand on ouvre une question, un formulaire à l'allure du créateur, un pied de page commun. Tout s'annule.
+{
+  choisit(null); range(); const P252 = JSON.stringify(P), n252 = pile.length, k252 = clePartout(), e252 = JSON.stringify(store.pages[k252] || null), sales252 = [...sales], err252 = erreursJs.length, dort252 = n => new Promise(f => setTimeout(f, n));
+  const jusque252 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort252(100); return f(); };
+  const pose252 = async id => { const a = new Set(P.sec.map(x => x.id)); choisit(null); NOUVEAUX["mod:sec-" + id](); if (dlg.hasAttribute("open")) { dlg.querySelector('[data-v="plus"]').click(); await dort252(80); } const n = P.sec.find(x => !a.has(x.id)); await dort252(60); await jusque252(() => !hautAttend); await dort252(160); return n && cleSection(n); };
+  const objets252 = s => P.aj.filter(a => a.dans === s).map(a => [(P.el[cleAjout(a)] || {}).alias || a.type, trouve(cleAjout(a)), a]), nomme252 = (s, n) => (objets252(s).find(x => x[0] === n) || [])[1];
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Sections"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), im = [...f.querySelectorAll("[data-n] img")];
+    verifie(g.length === ORDRE_GROUPES.Sections.length && g.every((x, i) => x === ORDRE_GROUPES.Sections[i]) && im.length >= 150, "les sections sont rangées en groupes, avec leur vraie image (" + g.length + " groupes, " + im.length + " images)");
+    const rates = []; for (const id of ["marches", "grand-texte", "accrochage", "cassette", "equipe-liste", "revue-de-presse", "chiffres-barres", "chemin-tordu", "fiche-technique", "trois-billets", "questions-fiches", "coup-de-pouce", "carte-postale", "partenaires-mur"]) {
+      const s = await pose252(id), e = s && trouve(s); if (!e) { rates.push(id + " : pas posée"); continue; } const b = e.getBoundingClientRect().bottom, trop = objets252(s).filter(x => /^(texte|bouton|formulaire|accordeon)$/.test(x[2].type) && x[1].getClientRects().length && x[1].getBoundingClientRect().bottom > b + 2);
+      if (trop.length) rates.push(id + " : " + trop[0][0] + " dépasse"); recule(pile, avenir);
+    }
+    verifie(!rates.length && JSON.stringify(P.sec) === JSON.stringify(JSON.parse(P252).sec), "quatorze sections posées puis annulées d'un seul pas, rien n'en dépasse (" + rates.join(" ; ") + ")");
+    const s1 = await pose252("note-d-intention"), t1 = nomme252(s1, "Texte"), g1 = nomme252(s1, "Signature"); const q1 = t1 && t1.getBoundingClientRect(), r1 = g1 && g1.getBoundingClientRect(), d1 = q1 && r1 && Math.round((r1.top + r1.bottom) / 2 - q1.bottom); verifie(d1 > 10, "la signature est sous le texte, une fois ses polices arrivées (" + d1 + " px)"); recule(pile, avenir);
+    const s2 = await pose252("questions-fiches"), a2 = objets252(s2).find(x => x[2].type === "accordeon"), h2 = trouve(s2).offsetHeight; choisit(a2[1]); a2[2].data.items[0].texte = Array(6).fill(a2[2].data.items[0].texte).join(" "); finListe(); await jusque252(() => trouve(s2).offsetHeight > h2 + 60);
+    verifie(trouve(s2).offsetHeight > h2 + 60, "une réponse six fois plus longue : la section s'allonge toute seule (" + h2 + " puis " + trouve(s2).offsetHeight + " px)"); recule(pile, avenir); await dort252(200); recule(pile, avenir);
+    const s3 = await pose252("contact-bancal"), f3 = objets252(s3).find(x => x[2].type === "formulaire"); verifie(f3 && f3[2].data.fx && f3[1].querySelectorAll("input,textarea").length >= 3, "le formulaire bancal est un vrai formulaire du créateur"); recule(pile, avenir);
+    const s4 = await pose252("pied-village"); verifie(s4 && P.sec.find(x => cleSection(x) === s4).partout && trouve(s4).querySelectorAll(".mepw-menu a").length >= 1, "le pied de page du village est commun à toutes les pages, avec le menu du site"); recule(pile, avenir);
+  } finally {
+    choisit(null); while (pile.length > n252) recule(pile, avenir); choisit(null);
+    if (e252 === "null") delete store.pages[k252]; else store.pages[k252] = JSON.parse(e252); sales = new Set(sales252); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P252 && erreursJs.length === err252, "sections : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err252).slice(0, 2).join(" ; ") + ")");
+}
+// 253. Les pages toutes faites (modeles-pages.js) : leurs groupes et leurs images, chacune se décrit sans rien chercher en vain, « Nouvelle page » (chercher, choisir, le nom qui se
+// remplit), la page qui vient de s'ouvrir se garnit, ses sections se suivent dans l'ordre et un seul « Annuler » les retire toutes.
+{
+  choisit(null); range(); const P253 = JSON.stringify(P), n253 = pile.length, sales253 = [...sales], err253 = erreursJs.length, dort253 = n => new Promise(f => setTimeout(f, n)), dit253 = console.warn, mots253 = [];
+  const jusque253 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort253(100); return f(); };
+  try {
+    const l = PagesModeles.liste(), f = voletAjouter.querySelector('section[data-fam="Pages entières"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent);
+    verifie(l.length >= 52 && g.length === ORDRE_GROUPES["Pages entières"].length && f.querySelectorAll("[data-n] img").length === l.length, "les pages entières sont dans « Ajouter », en groupes, avec leur image (" + l.length + " pages, " + g.length + " groupes)");
+    console.warn = (...a) => { mots253.push(a.join(" ")); }; const vides = l.filter(m => { const d = m.fait(); return d.sorte !== "page" || !d.sections.length || d.sections.some(x => !PagesModeles.decrit(x)); }).map(m => m.id); console.warn = dit253;
+    verifie(!vides.length && !mots253.length, "chaque page connaît toutes ses sections et tous leurs objets (" + vides.concat(mots253).slice(0, 3).join(" ; ") + ")");
+    fenetreNouvelle(); const b = dlg.querySelector("[data-ms]"); await jusque253(() => b.querySelectorAll(".ms-carte[data-v]").length === l.length); dlg.querySelector('input[name="modele"][value="modele"]').click();
+    const q = b.querySelector(".ms-cherche"); q.value = "ecole"; q.oninput({ target: q }); const vues = [...b.querySelectorAll(".ms-carte")].filter(x => !x.hidden); verifie(!b.hidden && vues.length && vues.length < 12 && vues.some(x => x.dataset.v === "page-pour-les-ecoles"), "« Nouvelle page » : chercher « ecole » garde les pages pour les écoles (" + vues.length + ")");
+    b.querySelector('[data-v="page-tarifs"]').click(); verifie(dlg.querySelector("[data-nom]").value === MODELES["page-tarifs"].nom && !/^page\.html$/.test(dlg.querySelector("[data-adresse]").textContent), "choisir une page remplit son nom et son adresse (" + dlg.querySelector("[data-adresse]").textContent + ")"); dlg.querySelector("[data-x]").click();
+    for (const id of ["page-tarifs", "page-un-article", "page-contact"]) {
+      const a = P.sec.length, aj = P.aj.length, veut = MODELES[id].fait().sections.length; PagesModeles.attend(page, id); PagesModeles.arrive(); await jusque253(() => !hautAttend); await dort253(150);
+      const R = P.sec.slice(-veut).map(x => trouve(cleSection(x))).map(e => e && e.getBoundingClientRect()), suit = R.every((r, i) => r && r.height > 40 && (!i || Math.abs(r.top - R[i - 1].bottom) < 2)), pas = pile.length - n253;
+      recule(pile, avenir); verifie(P.sec.length === a && P.aj.length === aj && suit && pas === 1, `« ${MODELES[id].nom} » : ${veut} sections à la suite, d'un seul pas, puis annulées (` + [suit, pas, P.sec.length - a].join(", ") + ")");
+    }
+  } finally {
+    console.warn = dit253; if (dlg.open) fermeDlg(); ModelesSites.cache(); choisit(null); while (pile.length > n253) recule(pile, avenir); choisit(null); sales = new Set(sales253); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
 }
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
