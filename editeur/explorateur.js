@@ -880,13 +880,14 @@ const { xpMonte, xpOuvre } = (() => {
       choisis = choisis.filter(c => connus.has(c)); peintLieux(); if (!estBanque() && !estOrdi()) peintListe(panier() ? "garde" : undefined); else peintPied();
       if (!deFiche && !(F.contains(D.activeElement) && /^(INPUT|TEXTAREA)$/.test(D.activeElement.tagName))) peintFiche();
     });
+    const auMontage = () => { if (!fini && !F.contains(D.activeElement)) peintFiche(); }; addEventListener("atelier-montages", auMontage);      // un montage gardé, ou oublié (ateliers.js)
     const largeurs = () => { const l = R.clientWidth, e = l < 760; R.classList.toggle("etroit", e); R.classList.toggle("moyen", !e && l < 980); if (!e) R.classList.remove("volet-dessus"); if (vis) vis.loupe.pose(); };
     const vitre = D.defaultView || window, retour = () => relisOrdi(); if (window.ATELIER_ORDI) vitre.addEventListener("focus", retour);
     const RO = vitre.ResizeObserver || window.ResizeObserver, regle = RO ? new RO(largeurs) : null; if (regle) regle.observe(R);
     R.addEventListener("pointerenter", () => { const o = unSeul(), g = F.querySelector(".xp-gestes"); if (o && o.m && g && !choix && !F.contains(D.activeElement)) { const r = recoit(o.m), b = g.querySelector('[data-f="remplacer"]'); if ((r ? r.mot : "") !== (b ? b.textContent : "")) peintFiche(); } });      // l'objet choisi sur la page a pu changer depuis
     const moi = {
       va, choisir, renonce, convertit, duFichier, importe: async l => { if (estBanque() || estOrdi() || lieu === "corbeille") va("tous"); return depose(l.map(duFichier)); }, apresPose, racine, R, montre: k => { const m = M.media(k); if (!m || choix) return; const cl = clM(m); if (!affiches.some(o => o.cl === cl)) va(m.dossier ? "dossier:" + m.dossier : "tous"); if (connus.has(cl)) { choisitObjets([cl], cl); montreTuile(cl); } }, enChoix: () => !!choix, occupe: () => !!envoi || !!q(".xp-dial"), cherche: t => { if (!estBanque()) va("banques"); if (t) lance(t); else setTimeout(() => saisie.focus(), 30); }, focus: () => R.focus({ preventScroll: true }), actif: () => R.contains(D.activeElement),
-      ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); vitre.removeEventListener("focus", retour); R.remove(); },
+      ferme() { if (fini) return; if (choix) renonce(); fini = true; silence(); removeEventListener("atelier-montages", auMontage); if (regle) regle.disconnect(); if (guet) guet.disconnect(); if (B.stop) B.stop.abort(); vitre.removeEventListener("focus", retour); R.remove(); },
     };
     B.genre = gouts.genre; R.classList.toggle("sans-volet", !gouts.volet); if (/^(ordi|corbeille)$/.test(lieu)) lieu = "tous"; largeurs();
     const l0 = lieu; lieu = ""; va(options.lieu || l0);

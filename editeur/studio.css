@@ -366,7 +366,7 @@ svg.st-zone{overflow:hidden}
 .at .tp-joint:hover{border-color:var(--lav);background:#2f2750;color:#fff}
 .at .tp-joint.mis{border-color:var(--lav);background:var(--lav);color:#fff}
 .at .tp-joint.on{box-shadow:0 0 0 2px #fff}
-.tp-joint.mis::before{content:"";position:absolute;z-index:-1;top:50%;left:50%;width:var(--l,0);height:62px;border-radius:4px;background:#9781ff47;transform:translate(-50%,-50%);pointer-events:none}
+.tp-joint.mis::before{content:"";position:absolute;z-index:-1;top:50%;left:50%;width:var(--l,0);height:62px;border-radius:4px;background:#9781ff47;transform:translate(-50%,calc(-50% - var(--m,0px)));pointer-events:none}
 .at .tp-plus{position:absolute;width:38px;padding:0;border-style:dashed;background:none;color:var(--doux);font-size:19px}
 .at .tp-plus:hover{border-color:var(--lav);color:#fff}
 .tp-bout{position:absolute;z-index:2;border-radius:0 7px 7px 0;background:repeating-linear-gradient(-45deg,#9781ff5c 0 5px,#0b0a1073 5px 10px);pointer-events:none!important}

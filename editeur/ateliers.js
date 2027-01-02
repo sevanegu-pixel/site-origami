@@ -462,7 +462,8 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   const SORTIES = "mep-montages", notees = () => { try { return JSON.parse(localStorage.getItem(SORTIES)) || {}; } catch (e) { return {}; } };
   let relevees = null, relance = 0;
   const sorties = () => relevees || notees();
-  function note(s) { if (relevees) relevees = s; else try { localStorage.setItem(SORTIES, JSON.stringify(s)); } catch (e) {} }
+  const annonce = () => dispatchEvent(new Event("atelier-montages"));      // « Reprendre le montage » apparaît, ou s'en va : la fiche de « Fichiers » et le volet de la page se repeignent
+  function note(s) { if (relevees) relevees = s; else try { localStorage.setItem(SORTIES, JSON.stringify(s)); } catch (e) {} annonce(); }
   function noteSortie(k, id) { note(Object.assign(sorties(), { [k]: id })); }
   async function oublie(id) { await RESERVE.retire(id); const s = sorties(); Object.keys(s).forEach(k => { if (s[k] === id) delete s[k]; }); note(s); }
   async function releve() {
@@ -471,7 +472,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     relevees = r;
   }
   if (DISQUE) {
-    const relis = () => releve().catch(e => console.warn("montages", e)); relis();
+    const relis = () => releve().then(annonce, e => console.warn("montages", e)); relis();
     addEventListener("atelier-disque", ev => { if (((ev.detail || {}).chemins || []).some(c => /^travail(\/montages|$)/.test(c))) { clearTimeout(relance); relance = setTimeout(relis, 800); } });      // rangé, retiré ou rapporté par le Finder
   }
   async function montagesGardes(S, garde) {      // la liste, pour en reprendre un ou l'oublier ; garde : celui qui est ouvert
@@ -500,7 +501,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   const QUITTE = "mep-ateliers-quitte";
   atelierOuvre.depart = async () => {
     const S = seance; if (!DISQUE || !S || S.fini || !S.ouvert || S.occupe || !S.change()) return;
-    let mot = ""; if (S.gardeMontage) { if (await S.gardeMontage()) mot = "Le montage ouvert en quittant est gardé : « Monter », puis « Montages… »"; }
+    let mot = ""; if (S.gardeMontage) { if (await S.gardeMontage()) mot = `Le montage ouvert en quittant est gardé : « Monter », puis ${S.genre === "video" ? "« ⋯ » et « Les montages gardés… »" : "« Montages… »"}`; }
     else if (S.ici) { S.abrite(); mot = "La retouche ouverte en quittant n'est pas perdue : « Retoucher » la retrouve telle quelle"; }      // ses réglages sont dans la mémoire de l'appli
     else mot = "La retouche ouverte en quittant est gardée dans le dossier du site : " + await S.abrite();
     if (mot) localStorage.setItem(QUITTE, mot);
@@ -549,6 +550,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   /* Annuler et Rétablir, venus des menus de l'appli Mac : dans un atelier ouvert, ils y vont. */
   const page_ = window.atelier, menu_ = (sens, geste) => () => (seance && !seance.fini ? seance[geste]() : page_[sens]());
   window.atelier = Object.assign({}, page_, { annuler: menu_("annuler", "annule"), retablir: menu_("retablir", "refait") });
+  addEventListener("atelier-montages", () => { const v = sel && trouve(sel) && dePage(); if (v && v.genre === "video") peint(); });
   if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "theme", titre: "Studio photo", nom: "studio-photo" }, () => atelierOuvre("photo", [])), atelierCommande({ menu: "Fenêtre", apres: "studio-photo", titre: "Studio vidéo", nom: "studio-video" }, () => atelierOuvre("video", []));      // dans les menus du haut de l'écran
   return { atelierOuvre, atelierMontage, atelierBoutons };
 })();

@@ -1310,14 +1310,14 @@ range();
   }
   verifie(JSON.stringify(P) === P32 && [...sales].sort().join() === sales32, "tout annulé : la page est comme avant");
 }
-// 40. PhotoCraft et FilmCraft : la grande fenêtre, le bouton « Monter » (« Retoucher » ouvre le Studio photo : section 140). Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
+// 40. PhotoCraft et FilmCraft : la grande fenêtre (« Retoucher » ouvre le Studio photo, « Monter » le Studio vidéo : sections 140 et 141). Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
 {
   choisit(null);
   const A40 = s => document.querySelector(".at" + (s ? " " + s : "")), X40 = s => document.querySelector(".xp " + s), doux40 = localStorage.getItem("mep-ateliers-doux"), prefs40 = localStorage.getItem("photocraft.preferences");
   try {
     await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
     const im40 = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), vi40 = xpMedias.medias().find(m => m.sorte === "video");
-    xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="montage"]'), "le bouton « Monter »");
+    xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="video"]'), "le bouton « Monter »");
     verifie(!X40('.xp-fiche [data-f="photo"]'), "une vidéo de « Fichiers » se monte, elle ne se retouche pas");
     xpOuvre.instance().montre(im40.k); atelierOuvre("retouche", [atelierOuvre.deMedia(im40)]);
     await attends(() => A40("iframe"), "la grande fenêtre"); const b40 = A40().getBoundingClientRect(), e40 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -1331,7 +1331,7 @@ range();
     xpOuvre.ferme(); const n40 = pile.length, p40 = JSON.stringify(P);
     try {
       ajoute("film", { source: "fichier", src: vi40.src, commandes: true }, 320, 180, { libre: true }); const f40 = [...panneau.querySelectorAll('[data-act="atelier"]')].map(b => b.dataset.genre).join();
-      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^montage/.test(f40) && b41 && b41.dataset.genre === "photo", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
+      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^video/.test(f40) && b41 && b41.dataset.genre === "photo", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
     } finally { choisit(null); while (pile.length > n40) recule(pile, avenir); choisit(null); peint(); }
     verifie(JSON.stringify(P) === p40, "tout annulé : la page est comme avant");
   } finally {
@@ -2536,6 +2536,49 @@ if (Teintes.la()) {
     xpOuvre.ferme(); choisit(null); while (pile.length > n140) recule(pile, avenir); choisit(null); peint(); await new Promise(f => setTimeout(f, 700)); cles140.forEach((k, i) => avant140[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant140[i]));
   }
   verifie(JSON.stringify(P) === P140, "Studio photo : tout annulé, la page est comme avant");
+}
+// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4, se garde en montage et se reprend.
+// Sans carte graphique, il dit pourquoi ; là où le moteur ne lit pas les vidéos (WebKit sous Linux), le film se fait avec des photos.
+{
+  choisit(null); const A141 = s => document.querySelector(".at" + (s ? " " + s : "")), P141 = JSON.stringify(P), avant141 = localStorage.getItem("mep-film-brouillon"); localStorage.removeItem("mep-film-brouillon");
+  const clic141 = async s => { await attends(() => A141(s), "dans le Studio vidéo : " + s, 8000); A141(s).click(); }, calme141 = async S => { await S.pret(); await attends(() => S.fini || !S.occupe && !S.etat().joue && !S.etat().enMarche && !S.etat().capture, "le Studio vidéo a fini de dessiner", 20000); };
+  const perdu141 = S => S && S.E && S.E.m && S.E.m.g.isContextLost(), adieu141 = async mot => { await attends(() => A141(".at-dial"), "la raison de s'arrêter", 15000); const t = A141(".at-dial").textContent; verifie(/ne démarre pas|s'est arrêté/.test(t) && /carte graphique/.test(t), mot + " (« " + t.slice(0, 80) + "… »)"); A141('.at-dial [data-r=""]').click(); await attends(() => !A141(), "le Studio vidéo refermé"); };
+  let S141 = null;
+  try {
+    await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
+    const vi141 = xpMedias.medias().find(m => m.sorte === "video" && /9031f0ce/.test(m.k)) || xpMedias.medias().find(m => m.sorte === "video"), im141 = xpMedias.medias().filter(m => m.sorte === "image" && m.tailles[1800]).slice(0, 2); xpOuvre.instance().montre(vi141.k); await attends(() => document.querySelector('.xp .xp-fiche [data-f="video"]'), "le bouton « Monter »"); document.querySelector('.xp .xp-fiche [data-f="video"]').click();
+    await attends(() => A141(), "le Studio vidéo"); S141 = atelierOuvre.seance(); await attends(() => A141(".at-dial") || S141.ouvert && !S141.occupe && (S141.projet().c.length || /ne s'ouvre/.test(A141(".at-dit").textContent)), "la vidéo dans le Studio, ou sa raison de ne pas s'ouvrir", 30000);
+    bilan.studioVideo = A141(".at-dial") ? "sans carte graphique" : S141.projet().c.length ? "ouvert" : "ouvert, sans lire les vidéos";
+    if (A141(".at-dial")) await adieu141("sur ce Mac sans carte graphique, le Studio vidéo dit pourquoi il s'arrête");
+    else try {
+      const S = S141, lit141 = S.projet().c.length > 0, D141 = () => S.plan().duree, pas141 = (a, b, t) => Math.abs(a - b) <= (t || .05), pt141 = async t => { await S.va(t); await calme141(S); const [L, H] = S.E.taille(), f = S.E.film({ l: L, h: H }), c = document.createElement("canvas"); c.width = 64; c.height = 36; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(f, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }, ecart141 = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length, b141 = A141().getBoundingClientRect();
+      verifie(b141.width === innerWidth && b141.height === innerHeight && !A141("iframe") && A141(".st-rail") && A141(".tp-barre"), "« Monter » ouvre le Studio vidéo par-dessus « Fichiers », sans autre programme");
+      if (lit141) {
+        const d = D141(), e = vi141.duree || d; verifie(pas141(d, e, .2) && document.querySelectorAll(".at .tp-c").length === 1, "la vidéo du site est entière sur la ligne de temps (" + d.toFixed(2) + " s)");
+        await S.va(2); await calme141(S); await clic141('[data-t="coupe"]'); await calme141(S); verifie(S.projet().c.length === 2 && pas141(S.projet().c[0].b, 2), "« Couper ici » en fait deux morceaux"); await S.va(1); S.choisit({ g: "c", id: S.projet().c[0].id }); await clic141('[data-t="retire"]'); await calme141(S); verifie(S.projet().c.length === 1 && pas141(D141(), d - 2), "« Retirer » enlève le premier"); S.annule(); S.annule(); await calme141(S); verifie(S.projet().c.length === 1 && pas141(D141(), d), "annulé deux fois : entière");
+        await S.va(2); await calme141(S); await clic141('[data-t="coupe"]'); await calme141(S); S.choisit({ g: "c", id: S.projet().c[1].id }); await clic141('[data-t="retire"]'); await calme141(S);
+      } else { verifie(/ne s'ouvre/.test(A141(".at-dit").textContent), "un moteur qui ne lit pas les vidéos : le Studio le dit (« " + A141(".at-dit").textContent.slice(0, 70) + "… »)"); await S.ajoute([atelierOuvre.deMedia(im141[0])]); await calme141(S); }
+      await S.ajoute([atelierOuvre.deMedia(im141[1])]); await calme141(S); const n = S.projet().c.length; verifie(n === 2 && document.querySelectorAll(".at .tp-c").length === 2, "une photo se met à la suite");
+      const a141 = await pt141(.5), z141 = await pt141(D141() - .5); verifie(ecart141(a141, z141) > 3, "chaque moment du film a son image (écart " + ecart141(a141, z141).toFixed(1) + ")");
+      const d0 = D141(); await clic141(".tp-joint"); await clic141('[data-passage="fondu"]'); await calme141(S); const pc = S.projet().c[0].p; verifie(pc && pc.t === "fondu" && D141() < d0, "un fondu entre les deux (" + d0.toFixed(2) + " puis " + D141().toFixed(2) + " s)"); const j = S.plan().l[1].de, m141 = await pt141(j + S.plan().l[0].ts / 2); verifie(ecart141(m141, a141) > 1 && ecart141(m141, z141) > 1, "au milieu du fondu, les deux images se mélangent (" + [ecart141(m141, a141), ecart141(m141, z141), S.temps(), j, S.plan().l[0].ts].map(x => x.toFixed(2)).join(", ") + ")");
+      const nu = await pt141(.5); await clic141('[data-outil="textes"]'); await clic141('[data-modele="titre"]'); await calme141(S); const t = S.projet().t[0]; verifie(S.projet().t.length === 1 && document.querySelectorAll(".at .tp-t").length === 1, "un titre se pose sur le film"); const te = await pt141(t.de + t.d / 2); verifie(ecart141(te, await (async () => { S.annule(); await calme141(S); const x = await pt141(t.de + t.d / 2); S.refait(); await calme141(S); return x; })()) > .3, "… et se voit dans l'image");
+      await S.va(.5); await calme141(S); S.choisit({ g: "c", id: S.projet().c[0].id }); await clic141('[data-outil="filtres"]'); await clic141(`[data-filtre="${StudioFiltres.LISTE.find(f => f.fam === "nb").id}"]`); await calme141(S); const gr = await pt141(.1); let g = 0; for (let i = 0; i < gr.length; i += 4) g = Math.max(g, Math.max(gr[i], gr[i + 1], gr[i + 2]) - Math.min(gr[i], gr[i + 1], gr[i + 2])); verifie(S.projet().c[0].r.filtre && !(S.projet().c[1].r || {}).filtre && ecart141(nu, await pt141(.5)) > .2, "un filtre sur le premier morceau seulement (écart entre les couleurs : " + g + ")");
+      const rates141 = []; Object.keys(StudioPassages.PASSAGES).forEach(k => { try { const m = S.E.m, a = m.cible(64, 36), b = m.cible(64, 36), x = StudioPassages.pose(m, a, b, Object.assign(StudioPassages.neuf(k), { d: .6 }), .5, .3); new Set([a, b, x]).forEach(m.rends); const e = S.E.m.g.getError(); if (e) throw new Error("gl " + e); } catch (e) { rates141.push(k + " " + e.message); } }); verifie(!rates141.length, Object.keys(StudioPassages.PASSAGES).length + " passages se dessinent" + (rates141.length ? " RATÉS " + rates141.slice(0, 3).join(" ; ") : ""));
+      const gl = S.E.m.g.getError(); verifie(!gl, "la carte graphique n'a rien refusé (gl " + gl + ")");
+      // la sortie
+      const fab141 = typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.640028", width: 640, height: 360, bitrate: 1e6, framerate: 10 }).catch(() => ({}))).supported; if (fab141) { const b = await S.sors({ taille: .5, qualite: "legere", ips: 10, son: true }), p = mp4Lis(new Uint8Array(await b.arrayBuffer())), v = p.find(x => x.sorte === "video"), att = Math.round(D141() * 10); verifie(v && Math.abs(v.echantillons.length - att) <= 1, "le film sort en mp4, toutes ses images comptées (" + v.echantillons.length + " pour " + D141().toFixed(2) + " s, " + Math.round(b.size / 1024) + " Ko" + (p.length > 1 ? ", avec le son" : "") + ")"); }
+      // le montage, gardé puis repris
+      verifie(S.change(), "le film se sait pas gardé"); S.demandeFerme(); await attends(() => A141(".at-dial"), "la question avant de fermer"); A141('.at-dial [data-r=""]').click(); verifie(A141(), "« Rester » : le Studio reste ouvert"); const fait141 = JSON.stringify(S.projet());
+      if (lit141) {
+        verifie(await S.gardeMontage() && !S.change(), "le montage se garde" + (S.rate ? " (" + S.rate + ")" : "")); await S.demandeFerme(); await attends(() => !A141(), "fermé sans question"); await attends(() => atelierMontage(vi141.k) && document.querySelector('.xp .xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); document.querySelector('.xp .xp-fiche [data-f="reprise"]').click();
+        await attends(() => A141() && atelierOuvre.seance() !== S && (A141(".at-dial") || atelierOuvre.seance().projet && atelierOuvre.seance().projet().c.length), "le montage rouvert", 30000); S141 = atelierOuvre.seance(); await calme141(S141); verifie(JSON.stringify(S141.projet()) === fait141, "le montage revient tel qu'il était");
+        await clic141('.at-gestes [data-a="menu"]'); await clic141('.st-menu [data-m="montages"]'); await attends(() => A141(".at-montages [data-j]"), "la liste des montages"); const q = () => [...document.querySelectorAll(".at .at-montages li")].find(l => l.textContent.includes(vi141.titre)) || A141(".at-montages li"), ou = atelierMontage(vi141.k); q().querySelector("[data-j]").click(); await new Promise(f => setTimeout(f, 200)); q().querySelector("[data-j]").click(); await attends(() => !atelierMontage(vi141.k), "oublié (" + ou + ")", 8000); const c = A141(".at-dial [data-r=\"\"]"); if (c) c.click();
+      }
+    } catch (e) { if (!perdu141(S141) || S141.fini) throw e; bilan.studioVideo = "carte graphique perdue en route"; await adieu141("la carte graphique s'en va : le Studio vidéo le dit"); }
+  } finally {
+    const s = atelierOuvre.seance(); if (s) { if (s.oublie) s.oublie(); s.ferme(); } xpOuvre.ferme(); await new Promise(f => setTimeout(f, 1100)); if (avant141 == null) localStorage.removeItem("mep-film-brouillon"); else localStorage.setItem("mep-film-brouillon", avant141);
+  }
+  verifie(JSON.stringify(P) === P141 && !atelierOuvre.seance(), "Studio vidéo : la page n'a pas bougé");
 }
 // 250. Les menus qui savent tout faire (elements-menu.js, modeles-menus-plus.js) : leurs genres et leurs vraies images dans « Ajouter », l'effet au survol, les sous-menus à côté
 // d'une colonne, le volet ☰, une barre tenue en bas du téléphone sur toutes les pages, les repères de la page, les images d'exemple dessinées par le logiciel.
