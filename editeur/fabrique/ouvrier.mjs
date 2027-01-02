@@ -7,14 +7,23 @@ const texte = async u => {
   if (!r.ok) throw new Error(u + " manque au logiciel");
   return r.text();
 };
+// Les fichiers d'editeur/ que mep.py lit pour écrire les pages du site (open(… "editeur", …)) : un de plus, une ligne de plus.
+const DU_SITE = [
+  "applique.js",
+  "vivant.js",
+  "formulaires-vit.js",
+  "formulaires-dates.js",
+  "anime-texte.js",
+  "passage.js",
+];
 let pret;
 const prepare = () => pret || (pret = (async () => {
-  const [py, mep, vrai, ici, applique, vivant, formulaires, dates, textes, polices] = await Promise.all([
+  const [py, mep, vrai, ici, polices, ...scripts] = await Promise.all([
     loadPyodide({ indexURL: new URL("pyodide/", import.meta.url).href }),
-    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../applique.js"), texte("../vivant.js"), texte("../formulaires-vit.js"), texte("../formulaires-dates.js"), texte("../anime-texte.js"), texte("../polices/catalogue.json")]);
+    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../polices/catalogue.json"), ...DU_SITE.map(f => texte("../" + f))]);
   const F = py.FS, pose = (c, t) => { F.mkdirTree(c.slice(0, c.lastIndexOf("/"))); F.writeFile(c, t); };
   pose("/atelier/mep.py", mep); pose("/atelier/vrai_site.py", vrai); pose("/atelier/ici.js", ici);
-  pose("/atelier/editeur/applique.js", applique); pose("/atelier/editeur/vivant.js", vivant); pose("/atelier/editeur/formulaires-vit.js", formulaires); pose("/atelier/editeur/formulaires-dates.js", dates); pose("/atelier/editeur/anime-texte.js", textes);
+  DU_SITE.forEach((f, i) => pose("/atelier/editeur/" + f, scripts[i]));
   JSON.parse(polices).forEach(p => pose(`/atelier/editeur/polices/${p.s}/police.css`, ""));      // mep.py regarde seulement si une police est au logiciel
   py.runPython('import sys; sys.path.insert(0, "/atelier"); import vrai_site');
   return py;
