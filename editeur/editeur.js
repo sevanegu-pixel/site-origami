@@ -803,7 +803,8 @@ function accroche(s, force) {         // force : { h, v } choisis à la main ; s
     const longe = (bord, enFace) => bord <= 60 && bord <= enFace && (vu.d == null || bord <= vu.d);      // à 60 px au plus d'un bord, et plus près de lui que de tout contenu
     const bh = gauche && droite ? (couche ? "e" : "c") : gauche ? "g" : droite ? "d" : longe(o.l - r.l, r.r - o.r) ? "g" : longe(r.r - o.r, o.l - r.l) ? "d" : "";
     const bv = o.t <= r.t + 2 ? "h" : o.b >= r.b - 2 ? "b" : longe(o.t - r.t, r.b - o.b) ? "h" : longe(r.b - o.b, o.t - r.t) ? "b" : "";      // posé sur le bas de sa section (une séparation sur la frontière) : il suit ce bas
-    h = h || bh || vu.h || "c"; v = v || bv || vu.v || "h";       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
+    const aj = ajoutDe(s), vif = aj && (ELEMENTS[aj.type] || {}).suit;      // sa hauteur change toute seule (un formulaire) : il grandit vers le bas, jamais par-dessus ce qui est au-dessus de lui
+    h = h || bh || vu.h || "c"; v = v || ((typeof vif === "function" ? vif(aj.data || {}) : vif) ? "h" : bv || vu.v || "h");       // rien à côté de lui, loin des bords : le milieu, comme une page composée sur une toile centrée
   }
   const l = S.clientWidth || Math.round(r.r - r.l), w = Math.round(e.offsetWidth);
   if (g.acc === h && (g.accy || "h") === v && (h !== "e" || (g.wl === l && g.w === w))) return false;
@@ -878,7 +879,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
-      if (!z || !el.contains(z)) { if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
+      if (!z || !el.contains(z)) { if (el.getAttribute("data-type") === "formulaire") FormStudio.ouvre({ id: el.getAttribute("data-id"), sous: vise }); else if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
     }
   }
@@ -1066,6 +1067,7 @@ function brancheCadre() {
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
+  Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
   const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
   win.addEventListener("load", () => setTimeout(anciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
@@ -1129,9 +1131,36 @@ function brancheCadre() {
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
+  win.addEventListener("wheel", molette, { passive: false });
   peint();
 }
 frame.addEventListener("load", brancheCadre);
+/* La molette et le balayage à deux doigts sur la page. Laissé au navigateur, le défilement de la page se fait à part (hors du fil de l'appli) :
+   la page bouge aussitôt, mais le cadre de sélection, ses poignées et le contour des sections, dessinés par l'appli au-dessus de la page,
+   ne suivent qu'à l'image d'après, ou plus tard quand l'appli est occupée. Ils traînaient derrière la page puis la rattrapaient.
+   En mode Édition, c'est donc l'appli qui fait défiler la page, et elle redessine le cadre dans le même temps : tout bouge ensemble.
+   Restent au navigateur : ⌘ ou Ctrl (zoom, pincement), Maj, ce qu'un objet de la page prend pour lui (loupe, recadrage…),
+   et une boîte de la page qui défile elle-même dans ce sens (galerie qui défile, fenêtre à ascenseur). */
+function defileSeule(t, dx, dy) {     // une boîte sous la souris peut-elle encore défiler dans le sens du geste ?
+  const h = Math.abs(dx) > Math.abs(dy), d = h ? dx : dy;
+  for (let e = t && t.nodeType === 1 ? t : t && t.parentElement; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
+    const o = win.getComputedStyle(e)[h ? "overflowX" : "overflowY"];
+    if (!/auto|scroll/.test(o)) continue;
+    const pos = h ? e.scrollLeft : e.scrollTop, max = h ? e.scrollWidth - e.clientWidth : e.scrollHeight - e.clientHeight;
+    if (max > 1 && (d < 0 ? pos > 0 : pos < max - 1)) return true;
+  }
+  return false;
+}
+function molette(ev) {
+  if (mode !== "edit" || !doc || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || !ev.cancelable) return;
+  const u = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? win.innerHeight * 0.875 : 1, dx = ev.deltaX * u, dy = ev.deltaY * u;
+  if (!dx && !dy) return;
+  if (defileSeule(ev.target, dx, dy)) return;
+  ev.preventDefault();
+  if (dy) win.scrollBy({ top: dy, behavior: "instant" });
+  if (dx) { if (vue.scrollWidth > vue.clientWidth + 1) vue.scrollLeft += dx * zoom; else win.scrollBy({ left: dx, behavior: "instant" }); }      // la page plus large que l'écran (zoom à 100 %) : c'est la vue qui défile de côté
+  try { calqueAJour(); ascenseurAJour(); } catch (e) {}
+}
 function sousLePointeur(x, y) {       // tous les objets empilés sous un point de la page, du dessus vers le fond
   const haut = doc.elementFromPoint(x, y), zone = haut ? sectionDe(haut.closest("mep-a") ? trouve(cleHote(ajoutDe(selecteur(haut.closest("mep-a"))))) || haut : haut) : doc.body, r = [];
   (fenBoite() || doc).querySelectorAll("mep-a").forEach(e => r.push(e));      // une fenêtre surgissante ouverte : seulement ses objets
@@ -1845,7 +1874,7 @@ function boutons(id, fn) { $(id).querySelectorAll("button").forEach(b => b.oncli
 function passeMode(v) {              // « edit » : on compose ; « nav » : on se promène dans le site comme un visiteur
   finTexte(); cacheSurvol(); mode = v; survol = null; futur = null;
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
-  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
+  if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
   if (v === "edit") setTimeout(accrocheAnciens, 300);
 }

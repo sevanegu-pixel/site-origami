@@ -2055,17 +2055,13 @@ if (Teintes.la()) {
     porteeRegleCommun(c => { c.bg = "#00aa00"; }); rendu(); verifie(fond102() === "rgb(0, 170, 0)", "un réglage se voit tout de suite, même pendant qu'une police arrive (" + fond102() + ")"); valide(); recule(pile, avenir); l.remove(); range(); verifie(fond102() === origine102, "et s'annule (" + fond102() + ")"); }
   if (!sales102) [...sales].forEach(k => { if (!sales102.split(",").includes(k)) sales.delete(k); });
 }
-// 100. « Toute la page », rubrique « Navigation » : le passage d'une page à l'autre, les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
+// 100. « Toute la page », rubrique « Navigation » : la fenêtre des passages (essayée en 201), les liens dans les textes, la barre de défilement, le menu du haut en ☰, et une page sans son en-tête (navigation.js)
 {
   choisit(null); range(); const P100 = JSON.stringify(P), n100 = pile.length, dort100 = ms => new Promise(f => setTimeout(f, ms)), css100 = () => doc.querySelector("#mep-css").textContent, vu100 = s => trouve(s).getClientRects().length > 0;
   try {
     choisit(doc.body); peint(); panneau.querySelector('.rubriques [data-rub="nav"]').click(); await dort100(60);
-    verifie(panneau.querySelectorAll('[data-act="passage"]').length === Object.keys(PASSAGES).length + 1 && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre, réglés d'office pour toutes les pages");
-    panneau.querySelector('[data-act="passage"][data-v="tordu"]').click(); await dort100(30);
-    verifie(P.el.body.c.pas.t === "tordu" && P.el.body.tp.nav === 1 && /@view-transition\{navigation:auto\}/.test(css100()), "« Volet tordu » choisi : noté, et écrit pour le site");
-    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, changer de page ne le joue pas");
-    if (doc.startViewTransition) { await attends(() => !doc.getElementById("mep-passage") && !doc.getAnimations({ subtree: true }).some(x => /^mep-vt/.test(x.animationName || "")), "le passage montré sur la page est fini", 20000); verifie(true, "il s'est montré sur la page, qui est revenue"); }
-    peint(); pose("c.pas.d", "900"); verifie(/animation:900ms/.test(css100()), "sa durée");
+    verifie(!!panneau.querySelector('[data-g="passage"] [data-act="passageFenetre"]') && porteeSait("body", "nav").commun, "« Navigation » : les passages d'une page à l'autre ont leur fenêtre, et les autres réglages valent d'office pour toutes les pages");
+    verifie([...doc.querySelectorAll("style")].some(x => /@view-transition\{navigation:none\}/.test(x.textContent)), "dans l'appli, le navigateur ne joue pas de passage de lui-même");
     ecrire("c.lns.c", "#ffd400"); ecrire("c.lns.u", "non"); ecrire("c.barr.l", "fine"); ecrire("c.barr.c", "#ed1566"); ecrire("c.selt.bg", "#ed1566"); rendu(); valide(); peint();
     ajoute("texte", { html: 'Un <a href="contact.html">lien</a> dans un texte' }, 300, 60); const l100 = win.getComputedStyle(trouve(sel).querySelector("a")), t100 = [l100.color, l100.textDecorationLine || l100.webkitTextDecorationLine || l100.textDecoration].join(" ");
     verifie(/^rgb\(255, 212, 0\) none/.test(t100), "un lien dans un texte : sa couleur, sans trait dessous (" + t100 + ")");
@@ -2360,6 +2356,25 @@ if (Teintes.la()) {
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
 }
+// 201. Les passages d'une page à l'autre (passage.js, passages.js) : leur fenêtre, tout le site et page par page, chacun joué un instant sur ses deux vignettes, « Voir en grand », et un réglage d'avant repris
+{
+  choisit(null); range(); const C201 = clePartout(), dort201 = ms => new Promise(f => setTimeout(f, ms)), f201 = pagesVersion().find(f => f !== page && f !== ERREUR), K201 = version + "/" + f201, avant201 = JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]), q201 = s => Passages.racine.querySelector(s), fiche201 = k => ((store.pages[k] || {}).page || {}).passage;
+  const remet201 = () => { const [c, k] = JSON.parse(avant201); [[C201, c], [K201, k]].forEach(([x, v]) => { if (v) store.pages[x] = v; else delete store.pages[x]; marque(x); }); };
+  await Passages.fenetre(); await attends(() => Passages.racine && !Passages.racine.querySelector(".psg-grille>button:not(:has(.psg-mini))"), "les vignettes des passages", 20000);
+  verifie(Passages.racine.querySelectorAll(".psg-grille>button").length === Object.keys(PASSAGES).length + 2 && Object.keys(PASSAGES).every(t => MepPassage.effets[t]) && Object.keys(MepPassage.effets).every(t => PASSAGES[t]), "la fenêtre « Passages » montre chaque passage (" + Object.keys(PASSAGES).length + ")");
+  verifie(Passages.racine.querySelectorAll(".psg-pages [data-f]").length === pagesVersion().length + 1, "tout le site, puis page par page");
+  q201('[data-t="tordu"]').click(); verifie((fiche201(C201) || {}).t === "tordu" && sales.has(C201), "« Volet tordu » choisi pour tout le site, à enregistrer"); verifie(!!Passages.joue, "il se joue dans l'aperçu de la fenêtre");
+  const d201 = q201('input[type=number][data-v="d"]'); d201.value = "300"; d201.dispatchEvent(new Event("change", { bubbles: true })); verifie(fiche201(C201).d === 300, "sa durée");
+  q201('.psg-pages [data-f="' + f201 + '"]').click(); q201('[data-pour="sien"]').click(); q201('[data-t="cercle"]').click(); verifie((fiche201(K201) || {}).t === "cercle" && fiche201(C201).t === "tordu" && Passages.de(page).t === "tordu" && Passages.de(f201).t === "cercle", "une page a le sien, les autres suivent le site");
+  const mal201 = [], h201 = document.createElement("div"); h201.style.cssText = "position:fixed;left:0;top:0;width:200px;height:125px;overflow:hidden;z-index:-1"; h201.innerHTML = '<div style="position:absolute;inset:0;background:#fff"></div><div style="position:absolute;inset:0;background:#9781ff"></div><canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>'; document.body.appendChild(h201);
+  for (const t of Object.keys(PASSAGES)) for (const s of ["", "h"]) { try { const j = MepPassage.joue({ a: h201.children[0], n: h201.children[1], c: h201.children[2], w: 200, h: 125 }, { t, s }, { fixe: 0, nom: "Page", police: "serif", x: 30, y: 60 }), A = h201.children[0], N = h201.children[1]; for (const k of [0.02, 0.3, 0.5, 0.7, 0.98]) { j.image(k); const cs = [A, N].map(e => e.getAttribute("style")).join(); if (/NaN|undefined|Infinity/.test(cs)) mal201.push(t + " " + k); } j.image(1); if (N.style.visibility === "hidden") mal201.push(t + " n'arrive pas"); j.arrete(); if (A.style.transform || N.style.clipPath || N.style.opacity) mal201.push(t + " laisse quelque chose"); } catch (e) { mal201.push(t + " : " + e.message); } }
+  h201.remove(); verifie(!mal201.length, "chaque passage va de la première à la dernière image et ne laisse rien" + (mal201.length ? " (" + mal201.slice(0, 5).join(", ") + ")" : ""));
+  ATELIER_FENETRE.ferme("passages"); await dort201(60); verifie(!Passages.racine, "la fenêtre se ferme");
+  const grand201 = Passages.montre(f201, { p: { t: "couvre", d: 200 } }); verifie(document.body.classList.contains("psg-joue") && await grand201 === true && !document.body.classList.contains("psg-joue") && !document.querySelector(".psg-arrive") && !frame.style.transform, "« Voir en grand » : l'autre page arrive à la place de celle-ci, puis tout revient");
+  remet201(); const e201 = store.pages[C201] = store.pages[C201] || { el: {}, aj: [] }, b201 = e201.el.body = e201.el.body || {}; b201.c = Object.assign(b201.c || {}, { pas: { t: "couleur", c: "#ff0066", d: 700 } });
+  verifie(Passages.duSite().t === "couleur", "un passage réglé avant cette fenêtre est encore là"); Passages.change("*", Object.assign({}, Passages.duSite(), { d: 900 })); verifie(!((store.pages[C201].el || {}).body || { c: {} }).c.pas && fiche201(C201).cs[0] === "#ff0066" && fiche201(C201).d === 900, "au premier changement, il passe dans la fiche du site, avec sa couleur");
+  remet201(); peint(); verifie(JSON.stringify([store.pages[C201] || null, store.pages[K201] || null]) === avant201, "passages : tout remis comme avant");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {
@@ -2611,6 +2626,100 @@ if (Teintes.la()) {
     if (e250 === "null") delete store.pages[k250]; else store.pages[k250] = JSON.parse(e250); sales = new Set(sales250); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
+}
+// 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
+// moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
+{
+  win.scrollTo({ top: 0, behavior: "instant" }); const z320 = doc.querySelector("main section");
+  choisit(z320); calqueAJour();
+  const ecart320 = () => { const f = frame.getBoundingClientRect(), r = z320.getBoundingClientRect(), q = document.querySelector("#calque .boite:not(.survol)").getBoundingClientRect(); return Math.round(q.top - (f.top + r.top * zoom)); };
+  const e0 = ecart320(), tourne320 = (cible, dy) => { const w = new win.WheelEvent("wheel", { deltaY: dy, bubbles: true, cancelable: true, view: win }); cible.dispatchEvent(w); return w.defaultPrevented; };
+  const pris320 = tourne320(z320, 300), y320 = win.scrollY, e1 = ecart320();
+  verifie(pris320 && y320 > 250 && Math.abs(e1 - e0) <= 1, "la molette fait défiler la page, et le cadre de sélection bouge avec elle au même moment (" + [pris320, y320, e0, e1] + ")");
+  const b320 = doc.createElement("div"); b320.style.cssText = "position:fixed;left:0;top:0;width:200px;height:120px;overflow:auto;z-index:9"; b320.innerHTML = '<div style="height:600px"></div>'; doc.body.appendChild(b320);
+  const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
+  verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
+  choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
+// 400. Les mails (mails*.js) : la bibliothèque montre les vrais mails, le créateur écrit dans le mail lui-même, met un bloc, change d'allure et défait tout ;
+// un modèle du site s'enregistre prêt à remplir, et un mail s'envoie à plusieurs personnes par celui qui ouvre la fenêtre.
+{
+  const e400 = JSON.stringify(store.pages[CLE_SITE] || null), sales400 = [...sales], err400 = erreursJs.length, g400 = ["mep-mails", "mep-mes-mails"].map(k => [k, localStorage.getItem(k)]), dort400 = ms => new Promise(f => setTimeout(f, ms)), vus400 = [];
+  const note400 = e => vus400.push(e.detail.id); window.addEventListener("mails-change", note400);
+  try {
+    await Mails.ouvre({ biblio: 1 }); const R = () => Mails.racine(), q = s => R().querySelector(s), tous = s => [...R().querySelectorAll(s)], va = l => q('[data-lieu="' + l + '"]').click();
+    const pleines = () => { const z = q(".ml-liste").getBoundingClientRect(), l = tous(".ml-c").filter(c => { const r = c.getBoundingClientRect(); return r.top < z.bottom && r.bottom > z.top; }); return l.length > 2 && l.every(c => { const f = c.querySelector("iframe"); return f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.textContent.trim().length > 10; }); };
+    va("auto"); await attends(pleines, "les mails automatiques se dessinent", 20000); verifie(tous('.ml-c[data-cle="dep:resa-confirmation"],.ml-c[data-cle="site:resa-confirmation"]').length === 1, "la bibliothèque des mails montre les mails automatiques (" + tous(".ml-c").length + ")");
+    va("dep"); await attends(pleines, "les modèles de départ se dessinent", 20000); va("fam:annonce"); await attends(pleines, "une famille se dessine", 20000); va("dep"); await attends(pleines, "les vignettes reviennent", 20000); verifie(tous(".ml-c").length >= 20, "les modèles de départ sont là (" + tous(".ml-c").length + ")");
+    const maux = []; for (const d of MailsModeles.DEPARTS.filter(d => d.id !== "vide")) for (const tu of [0, 1]) { const m = MailsModeles.neuf(d.id, { tu, photos: 1 }), c = mailsRemplir_(MailsModeles.compile(m, { but: "voir" }), MailsModeles.exemple(m.pour)); if (!c.html || /\{\{/.test(c.objet + c.html + c.texte) || !c.texte.trim()) maux.push(d.id + (tu ? " (tu)" : "")); }
+    verifie(!maux.length, "chaque modèle de départ donne un mail entier, en vous et en tu (" + maux.join(", ") + ")");
+
+    verifie(mailsPrend("resa-confirmation") === "resa-confirmation" && mailsModeles("resa").some(m => m.id === "resa-confirmation") && vus400.includes("resa-confirmation"), "les réservations prennent leur mail, et l'éditeur le dit");
+    await Mails.ouvre({ id: "resa-confirmation" }); const C = Mails.ecran().createur, W = C.W, f = W.querySelector(".ml-f"); await attends(() => W.classList.contains("la") && f.contentDocument && f.contentDocument.querySelectorAll("[data-b]").length > 4, "le mail s'ouvre dans le créateur", 15000);
+    const D = f.contentDocument, Fw = D.defaultView, txt = [...D.querySelectorAll('[data-e][data-r="2"]')][0], idb = txt.closest("[data-b]").dataset.b, depart = JSON.stringify(C.modele().b), ou = txt.getBoundingClientRect();
+    const appui = (e, x, y) => { for (const t of ["mousedown", "mouseup", "click"]) e.dispatchEvent(new Fw.MouseEvent(t, { bubbles: true, cancelable: true, view: Fw, clientX: x, clientY: y, button: 0, detail: 1 })); };
+    appui(txt.querySelector("p") || txt, ou.left + 20, ou.top + 6); verifie(C.choisi() === idb && C.dansTexte() && txt.isContentEditable, "un clic choisit le bloc et ouvre son texte");
+    const s = Fw.getSelection(), r = D.createRange(); Fw.focus(); txt.focus(); r.selectNodeContents(txt); r.collapse(false); s.removeAllRanges(); s.addRange(r); D.execCommand("insertText", false, " Écrit ici même."); await dort400(300);
+    verifie(JSON.stringify(C.modele().b).includes("Écrit ici même."), "ce qui est écrit dans le mail va dans le modèle"); C.annule(); await dort400(200); verifie(JSON.stringify(C.modele().b) === depart, "« Annuler » le défait");
+    const n = C.modele().b.length; W.querySelector('[data-onglet="blocs"]').click(); const bt = W.querySelector('.ml-gc [data-bloc="bouton"]') || [...W.querySelectorAll(".ml-gc button")].find(b => b.textContent.trim() === "Bouton"); verifie(!!bt, "les blocs à ajouter sont là");
+    C.annule(true); await dort400(150); C.annule(); await dort400(150); verifie(JSON.stringify(C.modele().b) === depart && C.modele().b.length === n, "« Rétablir » puis « Annuler » reviennent au même point");
+    W.querySelector(".ml-scn").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })); await dort400(100); verifie(!C.choisi(), "un clic à côté du mail ne choisit plus rien");
+    const fond = () => Fw.getComputedStyle(D.body).backgroundColor, f0 = fond(), al = [...W.querySelectorAll(".ml-droite [data-allure]")].find(b => b.dataset.allure === "papier"); verifie(!!al, "les allures sont à droite"); al.click(); await dort400(300); verifie(fond() !== f0, "une allure habille tout le mail (" + f0 + " puis " + fond() + ")"); C.annule(); await dort400(200); verifie(fond() === f0, "et se défait");
+    W.querySelector('[data-vue="tel"]').click(); await dort400(400); verifie(Fw.innerWidth <= 420, "le mail se montre comme au téléphone (" + Fw.innerWidth + " px)"); W.querySelector('[data-vue="ordi"]').click(); await dort400(200);
+
+    await MailsModeles.avantSortie(); const pret = MailsModeles.duSite()["resa-confirmation"].fait; verifie(!!pret && /\{\{prenom\}\}/.test(pret.html) && pret.texte.length > 80 && /\{\{titre\}\}/.test(pret.objet), "le mail du site s'enregistre prêt à remplir");
+    const r400 = mailsRempli("resa-confirmation", { prenom: "Zoé <i>", places: 3 }); verifie(/Zoé &lt;i&gt;/.test(r400.html) && /Zoé <i>/.test(r400.texte), "les valeurs se posent, protégées dans la page du mail");
+    const avec = MailsModeles.neuf("presentation", { photos: 1 }), j = await MailsModeles.compileJoint(avec); verifie(j.images.length > 0 && j.images.every(i => i.b.size > 400) && /cid:/.test(j.html), "les images d'un mail se préparent pour voyager avec lui (" + j.images.map(i => Math.round(i.b.size / 1e3) + " Ko").join(", ") + ")");
+
+    const recus = []; await Mails.ouvre({ ecrire: { a: [{ email: "camille@exemple.ch", prenom: "Camille", valeurs: { places: 2 } }, { email: "sam@exemple.ch", prenom: "Sam" }, { email: "pas une adresse", prenom: "Zoé" }], modele: "resa-annule", valeurs: { titre: "Le Bal", date: "samedi 12 décembre", heure: "20 h", lieu: "Théâtre" }, envoie: async l => { recus.push(...l); return l.map(x => ({ a: x.a, ok: x.a !== "sam@exemple.ch", erreur: "Boîte pleine" })); } } });
+    await attends(() => q(".ml-en.la"), "l'écran d'envoi", 10000); const lettre = () => q(".ml-en .ml-f").contentDocument.body.textContent; await attends(() => /Camille/.test(lettre()), "le mail de la première personne", 8000); tous(".ml-g")[1].click(); await attends(() => /Sam/.test(lettre()) && !/Camille/.test(lettre()), "le mail de la deuxième", 8000); verifie(/à 2 personnes/.test(q('.ml-en [data-a="envoie"]').textContent), "chacun voit son mail, une adresse fausse ne compte pas");
+    q('.ml-en [data-a="envoie"]').click(); await attends(() => q(".ml-boite"), "la question avant d'envoyer", 15000); verifie(!recus.length, "rien ne part avant la réponse"); q(".ml-boite button[type=submit]").click(); await attends(() => /à refaire/.test(q(".ml-en .ml-etat").textContent), "les mails partent", 8000);
+    verifie(recus.length === 2 && recus[0].a === "camille@exemple.ch" && /Camille/.test(recus[0].html) && !/\{\{/.test(recus[0].html + recus[1].texte) && /Boîte pleine/.test(q(".ml-qui-liste").textContent), "chacun reçoit le sien, et celui qui n'est pas parti dit pourquoi");
+
+    const choix = mailsChoisit({ pour: "form" }); await attends(() => q(".ml-bi.choix .ml-c"), "choisir un modèle pour un formulaire", 10000); tous(".ml-c")[0].click(); await attends(() => q('.ml-fiche [data-a="prend"]'), "sa fiche", 5000); q('.ml-fiche [data-a="prend"]').click(); const pris = await choix; verifie(/^(form|infolettre)-/.test(pris) && !!MailsModeles.duSite()[pris] && !ATELIER_FENETRE.ouverte("mails"), "un formulaire choisit son mail (" + pris + ")");
+  } finally {
+    window.removeEventListener("mails-change", note400); ATELIER_FENETRE.ferme("mails"); if (e400 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e400); sales = new Set(sales400); g400.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); peint();
+  }
+  verifie(erreursJs.length === err400, "les mails ne font aucune erreur (" + erreursJs.slice(err400).slice(0, 3).join(" ; ") + ")");
+}
+// 450. Le créateur de formulaires (formulaires-*.js) : un formulaire de départ, un champ de plus, son intitulé, ses réglages, un style, « Essayer » jusqu'au mail,
+// les façons de choisir une date, l'ancien formulaire laissé tel quel. Tout s'annule.
+{
+  choisit(null); range(); const P450 = JSON.stringify(P), n450 = pile.length, err450 = erreursJs.length, k450 = clePartout(), e450 = JSON.stringify(store.pages[k450] || null), sales450 = [...sales], cles450 = ["mep-form-studio", "mep-fenetres"], avant450 = cles450.map(k => localStorage.getItem(k));
+  const dort450 = n => new Promise(f => setTimeout(f, n)), R450 = () => ATELIER_FENETRE.ouverte("formstudio"), q450 = s => R450().querySelector(s), I450 = () => { const d = q450(".fs-toile iframe").contentDocument; return d && d.querySelector(".mepw-form"); };
+  const ecrit450 = (i, v) => { const K = i.ownerDocument.defaultView; i.focus(); i.value = v; i.dispatchEvent(new K.Event("input", { bubbles: true })); i.dispatchEvent(new K.Event("change", { bubbles: true })); }, groupe450 = async g => { const b = q450(`.fs-corps [data-ouvre="${g}"]`); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); await dort450(120); };
+  cles450.forEach(k => localStorage.removeItem(k));
+  try {
+    const S = await FormStudio.ouvre({ neuf: true }); await attends(() => R450() && q450(".fs-tiroir"), "les formulaires de départ"); const t450 = [...R450().querySelectorAll(".fs-tiroir *")].map(e => e.shadowRoot).filter(Boolean)[0], tf450 = t450 ? [...t450.querySelectorAll(".mepw-form")] : []; verifie(tf450.length >= 10 && tf450.every(f => f.getBoundingClientRect().height > 20), "les formulaires de départ se montrent pour de vrai (" + tf450.length + ")");
+    S.nouveau("inscription"); if (q450(".fs-tiroir [data-ferme]")) q450(".fs-tiroir [data-ferme]").click(); const D450 = () => P.aj.find(a => a.id === S.etat().id).data; await attends(() => I450() && I450().querySelectorAll(".mepw-ch").length >= 7, "l'aperçu du formulaire d'inscription");
+    const f450 = trouve(cleAjout(P.aj.find(a => a.id === S.etat().id))), nb450 = D450().champs.length; verifie(f450 && f450.querySelector(".mepw-form.mepw-fx") && f450.offsetHeight > 300, "il est aussi dans la page (" + (f450 && f450.offsetHeight) + " px)");
+    const l450 = I450().querySelectorAll(".mepw-dl select"); verifie(l450.length === 3 && l450[2].options.length > 90, "une date de naissance se choisit dans trois listes (" + (l450[2] && l450[2].options.length) + " années)");
+    const fo450 = I450().querySelector(".mepw-cx>.mepw-fo"), st450 = fo450 && I450().ownerDocument.defaultView.getComputedStyle(fo450, "::after"), m450 = st450 && (st450.maskImage || st450.webkitMaskImage || "") + st450.backgroundImage + st450.borderImageSource; verifie(fo450 && /url\(|gradient/.test(m450), "le trait « Croquis » des champs est dessiné (" + String(m450).slice(0, 40) + ")");
+    S.ajouteChamp("note"); await dort450(250); verifie(D450().champs.length === nb450 + 1 && I450().querySelectorAll(".mepw-et").length >= 5, "un champ « Étoiles » de plus"); ecrit450(q450('.fs-corps [data-p="c.l"]'), "Votre humeur"); await dort450(250); verifie(/Votre humeur/.test(I450().textContent) && /Votre humeur/.test(trouve(cleAjout(P.aj.find(a => a.id === S.etat().id))).textContent), "son intitulé s'écrit, dans l'aperçu et dans la page");
+    S.ajouteChamp("date"); await dort450(250); for (const [k, s] of [["molettes", ".mepw-mos"], ["calo", ".mepw-cal-o"], ["jours", ".mepw-jos"], ["cal", ".mepw-dj"]]) { q450(`.fs-corps [data-segs="c.sd"] [data-v="${k}"]`).click(); await dort450(250); verifie(I450().querySelector(s), "une date, autrement : " + k); }
+    S.onglet("allure"); await dort450(150); await groupe450("a-da"); await attends(() => { const c = I450().querySelector(".mepw-cal:not([hidden])"); return c && c.offsetHeight > 150; }, "le calendrier ouvert dans l'aperçu", 8000); verifie(true, "« Calendrier », dans l'allure, le montre ouvert"); S.onglet("champ");
+    S.style("bonbon"); await dort450(300); verifie(D450().cr >= 20 || /pilule|souple/.test((D450().s || {}).f || ""), "un style tout fait change l'allure (" + [D450().cr, (D450().s || {}).f] + ")"); verifie(/Votre humeur/.test(I450().textContent), "et garde les champs");
+    S.nouveau("rappel"); if (q450(".fs-tiroir [data-ferme]")) q450(".fs-tiroir [data-ferme]").click(); await attends(() => I450() && I450().querySelectorAll(".mepw-ch").length === D450().champs.length && D450().champs.length < 6, "« Être rappelé »"); D450().mail = "essai@exemple.ch"; q450('[data-fait="essai"]').click(); await dort450(500);
+    I450().querySelector("[type=submit]").click(); await dort450(300); verifie(I450().querySelectorAll(".mepw-faux").length >= 2, "« Essayer » : vide, il dit ce qui manque"); [...I450().querySelectorAll("input[type=text]:not(.mepw-miel),input[type=tel]")].filter(i => !i.hidden).forEach(i => ecrit450(i, i.type === "tel" ? "079 123 45 67" : "Camille")); I450().querySelector("[type=submit]").click();
+    await attends(() => /essai@exemple\.ch/.test(R450().textContent) && /Camille/.test(R450().textContent), "le mail que reçoit la compagnie", 9000); verifie(true, "rempli, il montre le mail qui arriverait"); ATELIER_FENETRE.ferme("formstudio"); verifie(!R450(), "la fenêtre se referme");
+    // vivant, dans la page : « Naviguer »
+    choisit(null); ajoute("formulaire", accentsTheme({ fx: 1, s: {}, b: {}, cf: "#ffffff", cc: "#111111", cb: "#111111", champs: [{ id: "a", type: "date", l: "Date de naissance", sd: "cal", req: 1 }, { id: "b", type: "date", l: "Né le", sd: "molettes" }, { id: "c", type: "texte", l: "Parent", si: { r: [["a", "a<", "18"]] } }] }), 420, 420, { nom: "Dates" });
+    const c450 = P.aj[P.aj.length - 1], v450 = s => trouve(cleAjout(c450)).querySelector(s), dv450 = k => v450(`[data-c="${k}"] .mepw-dv`).value, montre450 = () => trouve(cleAjout(c450)).scrollIntoView({ block: "center", behavior: "instant" });
+    verifie(v450('[data-c="c"]').getClientRects().length > 0, "en modification, un champ soumis à une condition se voit"); document.querySelector('#mode [data-v="nav"]').click(); await dort450(400); montre450();
+    verifie(!v450('[data-c="c"]').getClientRects().length, "en « Naviguer », le parent n'est pas demandé d'avance");
+    v450('[data-c="a"] .mepw-dj').click(); await dort450(300); const cal450 = [...doc.querySelectorAll(".mepw-cal")].find(c => !c.hidden), r450 = cal450 && cal450.getBoundingClientRect(); verifie(cal450 && cal450.querySelector(".mepw-cal-a") && r450.width > 200 && r450.left >= -1 && r450.right <= win.innerWidth + 1, "le calendrier d'une naissance s'ouvre sur les années, dans l'écran (" + (r450 && [r450.left, r450.top, r450.right, r450.bottom].map(Math.round)) + ")");
+    const an450 = new Date().getFullYear() - 10; cal450.querySelector(`[data-a="${an450}"]`).click(); await dort450(80); cal450.querySelector('[data-m="1"]').click(); await dort450(80); cal450.querySelector(`[data-j="${an450}-01-24"]`).click(); await dort450(150); verifie(dv450("a") === an450 + "-01-24" && cal450.hidden && v450('[data-c="a"] .mepw-i').value === "24/01/" + an450, "trois clics : 24 janvier " + an450 + " (" + dv450("a") + ")");
+    verifie(v450('[data-c="c"]').getClientRects().length > 0, "moins de dix-huit ans : le parent est demandé");
+    const mo450 = [...trouve(cleAjout(c450)).querySelectorAll('[data-c="b"] .mepw-mo')]; verifie(mo450.length === 3 && !dv450("b"), "trois molettes, et rien de répondu tant qu'on n'y touche pas"); mo450[2].focus(); mo450[2].dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); await dort450(900);
+    const l450b = mo450.map(c => { const b = c.getBoundingClientRect(), m = b.top + b.height / 2, x = [...c.children].find(e => { const z = e.getBoundingClientRect(); return z.top <= m && z.bottom >= m; }); return x ? x.textContent.trim() : ""; }); verifie(/^\d{4}-\d\d-\d\d$/.test(dv450("b")) && l450b[2] === dv450("b").slice(0, 4), "une molette tourne, et s'arrête sur l'année répondue (" + l450b.join(" ") + ", " + dv450("b") + ")");
+    document.querySelector('#mode [data-v="edit"]').click(); await dort450(300);
+    // un ancien formulaire : ouvrir le créateur ne le change pas
+    choisit(null); ajoute("formulaire", { champs: [{ type: "texte", l: "Nom", req: true }, { type: "date", l: "Date de naissance" }], bouton: "Envoyer" }, 400, 300, { nom: "Ancien" }); const a450 = P.aj[P.aj.length - 1], j450 = JSON.stringify(a450); await FormStudio.ouvre({ id: a450.id }); await attends(() => I450() && I450().querySelectorAll(".mepw-dl select").length === 3, "l'ancien formulaire dans le créateur"); ATELIER_FENETRE.ferme("formstudio"); verifie(JSON.stringify(a450) === j450 && trouve(cleAjout(a450)).querySelector('input[type="date"]'), "un ancien formulaire, ouvert puis refermé : il n'a pas bougé");
+    choisit(trouve(cleAjout(a450))); FAITS_ELEMENTS.formDates(); await dort450(200); verifie(trouve(cleAjout(a450)).querySelectorAll(".mepw-dl select").length === 3, "« Des dates plus pratiques » : un clic, et il a ses trois listes");
+  } finally {
+    if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); ATELIER_FENETRE.ferme("formstudio"); choisit(null); while (pile.length > n450) recule(pile, avenir); choisit(null); if (e450 === "null") delete store.pages[k450]; else store.pages[k450] = JSON.parse(e450); sales = new Set(sales450); posePolices(); peint(); cles450.forEach((k, i) => avant450[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant450[i]));
+  }
+  verifie(JSON.stringify(P) === P450 && erreursJs.length === err450, "créateur de formulaires : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err450).slice(0, 2).join(" ; ") + ")");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;

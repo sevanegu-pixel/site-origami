@@ -136,6 +136,13 @@ const autre = version + "/agenda.html", d7 = JSON.parse(await D.texte("mise-en-p
 await D.ecrit("travail/essai/mep.json", JSON.stringify(d7)); verifie(await essai("copie", "travail/essai/mep.json", "mise-en-page.json"), "la mise en page changée par une autre appli");
 await attends(() => (store.pages[autre] || {}).page && store.pages[autre].page.titre === "Changé ailleurs", "l'éditeur prend ce changement", 15000); verifie(!sales.size, "sans rien à enregistrer");
 for (const [nom, commande] of [["symboles", "Symboles"], ["polices", "Polices"]]) await ferme6(await tour6(nom, commande));
+const fm = await tour6("mails", "Mails…", ".ml-c"), lu6 = f => f && f.contentDocument && f.contentDocument.body ? f.contentDocument.body.textContent.trim() : "";
+await attends(() => lu6(fm.r.querySelector(".ml-c iframe")).length > 10, "« Mails » montre les vrais mails dans sa fenêtre", 20000);
+{ const m6 = MailsModeles.neuf("annonce", {}); m6.id = "essai-mac"; const c6m = MailsCreateur.ouvre(fm.r, m6, { ou: "rien", retour() {}, ecrit() {} }), cadre6 = fm.r.querySelector(".ml-f"); await attends(() => c6m.W.classList.contains("la") && lu6(cadre6).length > 10, "un mail s'ouvre dans le créateur, dans sa fenêtre", 15000);
+  const t6 = cadre6.contentDocument.querySelector('[data-e][data-r="2"]'), w6 = cadre6.contentDocument.defaultView, q6 = t6.getBoundingClientRect(); t6.dispatchEvent(new w6.MouseEvent("mousedown", { bubbles: true, cancelable: true, view: w6, clientX: q6.left + 9, clientY: q6.top + 9 })); verifie(c6m.dansTexte(), "un clic ouvre son texte");
+  const r6 = cadre6.contentDocument.createRange(), s6 = w6.getSelection(); t6.focus(); r6.selectNodeContents(t6); r6.collapse(false); s6.removeAllRanges(); s6.addRange(r6); cadre6.contentDocument.execCommand("insertText", false, " Écrit dans la fenêtre."); await attends(() => JSON.stringify(c6m.modele().b).includes("Écrit dans la fenêtre."), "et s'écrit", 4000);
+  atelier.annuler(); await attends(() => !JSON.stringify(c6m.modele().b).includes("Écrit dans la fenêtre."), "« Annuler » du menu défait dans le mail, pas dans la page", 4000); }
+await ferme6(fm);
 
 // 7 bis. les montages vivent dans le dossier du site ; FilmCraft passe devant les fenêtres à part, et les menus de la page s'éteignent tant qu'il est là (ce Mac n'a pas toujours la carte graphique qu'il lui faut : son vrai travail s'essaie dans ateliers/essai.js)
 const clef9 = "videos/" + film, range9 = async m => { await D.ecrit("travail/essai/montage.json", JSON.stringify(m)); return essai("copie", "travail/essai/montage.json", "travail/montages/essai.json"); };
