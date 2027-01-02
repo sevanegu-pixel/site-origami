@@ -546,6 +546,14 @@ const MailsMoteur = (() => {
   const idBloc = () => "b" + Date.now().toString(36) + (compteur++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
   function renumerote(l) { chaque(l, b => { b.id = idBloc(); }); return l; }      // des blocs copiés prennent des numéros à eux
   const neuf = (t, plus) => Object.assign({ id: idBloc(), t }, BLOCS[t].neuf(), plus);
+  const cleDe = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");      // un nom de variable, sans accents ni espaces
+  function trousDe(m) {               // celles qui laisseraient un trou, restées vides : ni « {{prenom|toi}} », ni ce qui ne se montre que si la valeur est là, ni une ligne de récapitulatif
+    const s = new Set(), va = x => {
+      if (typeof x === "string") x.replace(/\{\{\s*#\s*(si|sinon|chaque)\b[^{}]*\}\}[\s\S]*?\{\{\s*\/\s*\1\s*\}\}/gi, "").replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\}\}/g, (t, v) => { s.add(cleDe(v)); return ""; }); else if (Array.isArray(x)) x.forEach(va);
+      else if (x && typeof x === "object" && !(x.si && x.si.v)) Object.entries(x).forEach(([k, v]) => { if (!(k === "v" && x.k != null && /^\s*\{\{[^{}|#/]+\}\}\s*$/.test(v))) va(v); });
+    };
+    va([m.objet, m.avant, m.b]); return s;
+  }
   function variablesDe(m) {           // les variables dont un modèle se sert, dans l'ordre où elles arrivent
     const r = [], t = JSON.stringify([m.objet, m.avant, m.b]); t.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (x, v) => { v = v.replace(/^#\s*(si|sinon|chaque)\s+/i, "").split(/\||!?=/)[0].trim(); if (v && v[0] !== "/" && !r.includes(v)) r.push(v); return ""; });
     chaque(m.b, b => { if (b.si && b.si.v && !r.includes(b.si.v)) r.push(b.si.v); });
@@ -555,7 +563,7 @@ const MailsMoteur = (() => {
   /* ---------- ce qui peut clocher, avant d'envoyer ---------- */
   /* rend [{ g: "mal" ou "conseil", m: le mot, b: le bloc }]. connues : les variables que ce mail recevra (sans elle, on ne les vérifie pas). */
   function controle(m, o, connues) {
-    const r = [], dit = (g, t, b) => r.push({ g, m: t, b: b && b.id }), c = compile(m, o), cle = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    const r = [], dit = (g, t, b) => r.push({ g, m: t, b: b && b.id }), c = compile(m, o), cle = cleDe;
     const objet = String(m.objet || "").replace(VAR, "xxxxxxxx").trim(); let n = 0;
     if (!objet) dit("mal", "Ce mail n'a pas d'objet."); else if (objet.length > 70) dit("conseil", `L'objet est long (${objet.length} signes) : un téléphone en montre une quarantaine.`);
     if (/^[^a-zà-ÿ]{12,}$/.test(objet.replace(/xxxxxxxx/g, "")) && /[A-ZÀ-Þ]{8}/.test(objet)) dit("conseil", "Un objet tout en capitales part plus souvent dans les indésirables.");
@@ -576,6 +584,6 @@ const MailsMoteur = (() => {
     return r;
   }
 
-  return { compile, controle, BLOCS, ALLURE, NOMS_RESEAUX, allureDe, lave, enLigne, enTexte, adresse, pile, famille, SURES, coul, lisible, contraste, clarte, melange, chaque, trouve, listesDe, imagesDe, idBloc, renumerote, neuf, variablesDe, jourDe, octets, COUPE, copieDe, entites };
+  return { compile, controle, BLOCS, ALLURE, NOMS_RESEAUX, allureDe, lave, enLigne, enTexte, adresse, pile, famille, SURES, coul, lisible, contraste, clarte, melange, chaque, trouve, listesDe, imagesDe, idBloc, renumerote, neuf, variablesDe, trousDe, jourDe, octets, COUPE, copieDe, entites };
 })();
 if (typeof module !== "undefined") module.exports = { mailsRemplir_, MAILS_REMPLIR, MailsMoteur };      // pour l'essayer hors du navigateur (outils/essai-mails.js)

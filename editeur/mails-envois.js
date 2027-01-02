@@ -32,7 +32,7 @@ const MailsEnvois = (() => {
     }
     const variables = () => M.variablesDe(m).map(v => ({ v, k: MX.cle(v), nom: MailsCreateur.nomVar("{{" + v + "}}", m.pour) })).filter((x, i, l) => !/^(champ|valeur|reponses|site|lien_site|email)$/.test(x.k) && l.findIndex(y => y.k === x.k) === i);
     const perso = x => /^(prenom|nom)$/.test(x.k) || gens.some(p => Object.keys(p.valeurs).some(k => MX.cle(k) === x.k));
-    const sansRepli = () => { const s = new Set(); JSON.stringify([m.objet, m.avant, m.b]).replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\}\}/g, (t, v) => { s.add(MX.cle(v)); return ""; }); return s; };      // celles qui laisseraient un trou ; « {{prenom|toi}} » a de quoi faire
+    const sansRepli = () => M.trousDe(m);      // celles qui laisseraient un trou ; « {{prenom|toi}} » a de quoi faire
     const replis = () => { const r = {}; JSON.stringify([m.objet, m.avant, m.b]).replace(/\{\{\s*([^#/{}|][^{}|]*?)\s*\|([^{}]*)\}\}/g, (t, v, x) => { r[MX.cle(v)] = M.entites(x.trim()); return ""; }); return r; };
     const trous = (p, S, V) => { const v = valeursDe(p); return V.filter(x => S.has(x.k) && !plein(v[x.k])); };
 
