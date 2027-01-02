@@ -57,7 +57,7 @@ function vide(it) {
   return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp;
 }
 function range() {                    // de la page ouverte vers le fichier (et le brouillon)
-  if (jadis) return;                  // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit
+  if (jadis || hauteursSeules()) return;      // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit ; seuls des agendas ont changé de hauteur tout seuls : rien à ranger (hauteurs.js)
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
     const it = P.el[s], seule = !it.partout && (P.com || {})[s];      // seule : cette page a son propre réglage là où il y en a un commun
@@ -128,6 +128,7 @@ function rendu() {                    // repose toute la mise en page sur la pag
   eveilleCopies();                     // une copie qui vient d'arriver se montre comme ses semblables (copies.js)
   suitNavigation();                    // ce que le volet montre de la barre de défilement et du texte sélectionné (navigation.js)
   VoletVu.suit();                      // le volet ☰ montré pendant qu'on le règle suit ce qu'on y change (menu-reglages.js)
+  hauteursAJour();                     // une section s'allonge avec son agenda (hauteurs.js)
 }
 let loupes = [];
 function noteLoupes() {
@@ -1044,6 +1045,7 @@ function brancheCadre() {
     + "html.mep-edit:not(.mep-passe):not(#_):not(#_) *{transition:none!important}"      // pendant l'édition, rien ne traîne derrière la souris (sauf le temps de montrer un survol : survol.js)
     + "html.mep-edit [contenteditable]{outline:2px dashed #ffd84a;outline-offset:3px;cursor:text!important;-webkit-user-select:text;user-select:text}.vbar{display:none!important}"
     + "html.mep-edit mep-a>[contenteditable]{-webkit-line-clamp:none!important;line-clamp:none!important;overflow:visible!important}"      // pendant qu'on écrit, toutes les lignes, même celles que « Lignes montrées » cache
+    + "html.mep-edit .mepw-ici{outline:2px dashed #9781ff;outline-offset:4px}"      // la date d'un agenda qu'on a dépliée dans le volet
     + "html.mep-edit mep-s{outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une section ajoutée se voit même vide
     + "html.mep-edit [data-mep-vu]:not(#_):not(#_){visibility:visible!important;opacity:.55!important}"      // un objet qui n'apparaît qu'au survol d'un autre, choisi en mode Normal : on le voit, en pâle (survol.js)
     + "html.mep-edit #mep-page:empty{min-height:260px;position:relative;outline:1px dashed rgba(151,129,255,.6);outline-offset:-1px}"      // une page créée ici, encore vide, montre où elle commence

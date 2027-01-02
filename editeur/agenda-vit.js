@@ -24,9 +24,10 @@ function mepAgenda(r, doc, etat) {
     return !(F.mois && (d.slice(0, 7) > F.mois || f.slice(0, 7) < F.mois)) && !(F.jour && (d > F.jour || f < F.jour));
   }
   function peint() {
-    var l = lis.filter(function (li) { return tient(li); }), n = F.jour || !max ? l.length : Math.min(l.length, Math.max(max, etat.n || 0));
+    var l = lis.filter(function (li) { return tient(li); }), ici = edition() && etat.ici != null ? un('.mepw-ev[data-i="' + etat.ici + '"]') : null, n = F.jour || !max ? l.length : Math.min(l.length, Math.max(max, edition() ? l.indexOf(ici) + 1 : etat.n || 0));
     lis.forEach(function (li) { li.hidden = true; });
     l.slice(0, n).forEach(function (li, i) { li.hidden = false; li.style.setProperty("--i", i); li.setAttribute("data-p", i % 2 ? "p" : "i"); if (i) li.removeAttribute("data-un"); else li.setAttribute("data-un", ""); });
+    lis.forEach(function (li) { li.classList.toggle("mepw-ici", li === ici); var p = li === ici && li.querySelector("details"); if (p) p.open = true; });
     tous(".mepw-agd-g").forEach(function (g) { g.hidden = !g.querySelector(".mepw-ev:not([hidden])"); });
     if (plus) plus.hidden = n >= l.length || max === 1;
     if (vide) vide.hidden = n > 0;
@@ -152,6 +153,16 @@ function mepAgenda(r, doc, etat) {
     liste.style.setProperty("--tour", w + "px"); liste.style.setProperty("--tour-n", w); if (!calme) liste.setAttribute("data-tourne", "");
   }
 
+  /* ----- dans l'éditeur, de « Naviguer » à « Modifier » : ce que le visiteur avait trié se défait ----- */
+  var av = edition();
+  r.__mwNet = function () {
+    if (edition() === av) return; av = !av;
+    if (av) { Object.keys(F).forEach(function (k) { delete F[k]; }); etat.n = 0; etat.m = etat.s = ""; tous("input[data-fk],select[data-fk]").forEach(function (b) { b.value = ""; }); marque(); }
+    peint(); dessine();
+  };
+  if (win.MutationObserver) { var ob = new win.MutationObserver(function () { if (r.isConnected) r.__mwNet(); else ob.disconnect(); }); ob.observe(doc.documentElement, { attributes: true, attributeFilter: ["class"] }); }
+
+  r.__mwIci = peint;                   // dans l'éditeur : la date dépliée dans le volet est entourée (agenda-reglages.js)
   peint(); dessine();
   if (r.hasAttribute("data-ouvert")) { var d1 = un(".mepw-ev:not([hidden]) details"); if (d1) d1.open = true; }
   if (vue === "defile") { bandeau(); if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(bandeau); if (win.ResizeObserver) { var large = 0; new win.ResizeObserver(function () { var w = r.clientWidth; if (Math.abs(w - large) > 2) { large = w; bandeau(); } }).observe(r); } }
