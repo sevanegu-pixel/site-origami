@@ -2444,20 +2444,20 @@ if (Teintes.la()) {
 // 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
 // en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
 {
-  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, e98 = erreursJs.length;
   const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
   const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
   try {
-    window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
     verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
-    ids98.forEach(id => {
+    for (const id of ids98) {
       const m = MODELES[id], a = P.aj.length, n = pile.length;
       try { poseModele(id, m.photos ? photosPourApercu(m.photos === "plusieurs" ? 5 : 1) : undefined); } catch (e) { rates98.push(id + " : " + e.message); }
+      const q98 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q98) { q98.click(); for (let i = 0; i < 40 && pile.length === n; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête, un pied de page : celui-ci s'ajoute en plus
       if (!rates98.length && !(P.aj.length > a && pile.length === n + 1)) rates98.push(id + " : " + (P.aj.length - a) + " objet(s), " + (pile.length - n) + " pas");
       choisit(null); while (pile.length > n) recule(pile, avenir);
-    });
+    }
     verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
-  } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  } finally { choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
@@ -2538,13 +2538,13 @@ if (Teintes.la()) {
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {
   choisit(null); range(); const P320 = JSON.stringify(P), S320 = JSON.stringify(store.pages), n320 = pile.length, sales320 = [...sales], dort320 = ms => new Promise(f => setTimeout(f, ms));
-  const vu320 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat320 = (f, b) => Entetes.etat(f, b).v, phrase320 = b => Entetes.resume(b).replace(/<[^>]+>/g, "");
+  const vu320 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat320 = (f, b) => Entetes.etat(f, b).v, phrase320 = b => Entetes.resume(b).replace(/<[^>]+>/g, ""), sans320 = b => Entetes.choix(b).filter(x => x[1] !== "site").map(x => nomPage(x[0])), deja320 = sans320("bas");      // une page vierge, créée plus haut, n'en a pas
   const autre320 = pagesVersion().find(f => f !== page && f !== "404.html" && !store.pages[version + "/" + f]), clic320 = async s => { const b = panneau.querySelector(s); if (!b) throw new Error("raté : " + s + " manque dans le volet"); b.click(); await dort320(60); };
   try {
-    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat320(page, b) === "site" && vu320(b)) && phrase320("bas") === "Épinglé sur toutes les pages.", "l'en-tête et le pied du site sont épinglés sur toutes les pages");
+    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat320(page, b) === "site" && vu320(b)) && (deja320.length ? /^Épinglé sur toutes les pages, sauf ./ : /^Épinglé sur toutes les pages\.$/).test(phrase320("bas")), "l'en-tête et le pied du site sont épinglés sur toutes les pages (" + phrase320("bas") + ")");
     choisit(doc.body); peint(); await clic320('.rubriques [data-rub="bouts"]'); verifie(panneau.querySelector('[data-act="bout"][data-b="bas"][data-v="aucun"]').getClientRects().length > 0, "« Toute la page », rubrique « Haut et bas » : les trois choix");
     await clic320('[data-act="bout"][data-b="bas"][data-v="aucun"]'); verifie(etat320(page, "bas") === "aucun" && !vu320("bas") && vu320("haut") && etat320(autre320, "bas") === "site", "« Aucun » : plus de pied, sur cette page seulement");
-    verifie(phrase320("bas") === "Épinglé sur toutes les pages, sauf " + nomPage(page) + " (aucun)." && pile.length === n320 + 1, "la phrase le dit, et c'est une seule action (" + phrase320("bas") + ")"); recule(pile, avenir); verifie(vu320("bas") && etat320(page, "bas") === "site", "« Annuler » le remet");
+    verifie(phrase320("bas").startsWith("Épinglé sur toutes les pages, sauf " + nomPage(page)) && sans320("bas").length === deja320.length + 1 && pile.length === n320 + 1, "la phrase le dit, et c'est une seule action (" + phrase320("bas") + ")"); recule(pile, avenir); verifie(vu320("bas") && etat320(page, "bas") === "site", "« Annuler » le remet");
     choisit(doc.body); peint(); await clic320('[data-act="bout"][data-b="haut"][data-v="propre"]');
     const s320 = Entetes.etat(page, "haut").vues.find(s => !/pin-logo/.test(s)), com320 = () => JSON.stringify(((store.pages[clePartout()] || {}).el || {})[s320] || null), c320 = (range(), com320()); choisit(trouve(s320), false, true); ecrire("c.bg", "#123456"); rendu(); valide(); range();
     verifie(etat320(page, "haut") === "propre" && win.getComputedStyle(trouve(s320)).backgroundColor === "rgb(18, 52, 86)" && com320() === c320 && !P.el[s320].partout, "« Le sien » : ce qu'on y change ne va pas à celui du site");
@@ -2553,7 +2553,7 @@ if (Teintes.la()) {
     verifie(racinePages.querySelectorAll('.pgs-l [data-a="bout"] .bt-vue').length === pagesVersion().length && L320().querySelector('.bt-vue u').getBoundingClientRect().height > 2, "fenêtre « Pages » : une petite page par ligne");
     let m = await ouvre320(); const r320 = m.getBoundingClientRect(), w320 = racinePages.ownerDocument.defaultView; verifie(r320.height > 120 && r320.top >= 0 && r320.bottom <= w320.innerHeight + 1, "son menu tient dans la fenêtre (" + [r320.top, r320.bottom, w320.innerHeight].map(Math.round) + ")");
     m.querySelector('[data-bout="bas"][data-v="aucun"]').click(); await dort320(80); verifie(etat320(autre320, "bas") === "aucun" && L320().querySelector(".bt-vue u:last-child").className === "aucun" && page !== autre320, "une page fermée perd son pied, sans s'ouvrir, et sa petite page le montre");
-    verifie(racinePages.textContent.includes("sauf " + nomPage(autre320) + " (aucun)"), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort320(80); verifie(!store.pages[version + "/" + autre320], "remis : rien ne reste noté pour elle");
+    verifie([...racinePages.querySelectorAll(".pgs-bout")].some(x => x.textContent.split("sauf ").pop().includes(nomPage(autre320))), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort320(80); verifie(!store.pages[version + "/" + autre320], "remis : rien ne reste noté pour elle");
     window.ATELIER_FENETRE.ferme("pages"); await dort320(200);
     choisit(trouve(Entetes.zones("bas")[0].s), false, true); supprimer(); await dort320(80); verifie(dlg.hasAttribute("open") && /^Supprimer le pied de page/.test(dlg.textContent) && dlg.querySelectorAll("[data-v]").length === 2, "supprimer le pied du site demande : de toutes les pages, ou de celle-ci"); dlg.querySelector('[data-v="ici"]').click(); await dort320(120);
     verifie(!dlg.hasAttribute("open") && etat320(page, "bas") === "aucun" && etat320(autre320, "bas") === "site" && !vu320("bas"), "« De cette page seulement »"); recule(pile, avenir); verifie(vu320("bas"), "« Annuler » le remet aussi");
