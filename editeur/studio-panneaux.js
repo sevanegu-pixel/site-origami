@@ -18,7 +18,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   const lis = (k, r) => { if (/^@pin\./.test(k)) return mem.pin[k.slice(5)]; if (k[0] === "@") return E.lis(k.slice(1)); let o = r || E.r(); for (const p of k.split(".")) { if (o == null) return undefined; o = o[p]; } return o; };
   function ecris(r, k, v) {
     const p = k.split("."), n = p.pop(); let o = r; p.forEach((x, i) => { if (o[x] == null) o[x] = i === 1 && ROUGES[p[0]] ? ROUGES[p[0]].slice() : /^\d+$/.test(p[i + 1] || "") ? [] : {}; o = o[x]; });
-    if (v == null) { if (Array.isArray(o)) o[n] = borneDe(k, r).def; else delete o[n]; } else o[n] = v;
+    if (v == null) { if (Array.isArray(o) || /^rep\.\d+\.t\./.test(k)) o[n] = borneDe(k, r).def; else delete o[n]; } else o[n] = v;
   }
   const PIN = { r: [.2, 40, .1, 5, "Taille", "⌥ et la molette la changent aussi"], d: [0, 100, 1, 60, "Douceur", "Le bord du pinceau : net ou fondu"], f: [1, 100, 1, 100, "Appui", "Moins fort, il faut repasser plusieurs fois"] };
   const met = (k, v, nom, suite) => { if (/^@pin\./.test(k)) { const c = k.slice(5); mem.pin[c] = v == null ? (PIN[c] || [])[3] || 0 : v; souvenir("pinceau", mem.pin); V.peint(); } else if (k[0] === "@") E.ecris(k.slice(1), v, nom, suite); else change(r => ecris(r, k, v), nom, suite); };
@@ -26,6 +26,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (/^@pin\./.test(k)) { const q = PIN[k.slice(5)]; return { min: q[0], max: q[1], pas: q[2], def: q[3], nom: q[4], aide: q[5] }; }
     if (k[0] === "@") return Object.assign({ min: 0, max: 100, pas: 1, def: 0, nom: "" }, E.borneDe(k.slice(1)));
     const p = k.split("."), b = (min, max, pas, def, nom, aide) => ({ min, max, pas, def: def || 0, nom, aide }), g = p[p.length - 1];
+    if (p[0] === "rep") return g === "f" ? b(0, 100, 1, 100, "Force") : g === "d" ? b(0, 100, 1, 50, "Douceur") : Object.assign(b(.2, 40, .1, .03, "Taille"), { unite: 100 });
     if (p[0] === "loc" && p[2] === "r") return borneDe(p.slice(3).join("."), r);
     if (RE[k]) return Object.assign({}, RE[k], { def: RE[k].def || 0 });
     if (/\.z\.d$/.test(k)) return b(0, 100, 1, 50, "Douceur du bord"); if (/\.z\.mi$/.test(k)) return b(0, 100, 1, 0, "De"); if (/\.z\.ma$/.test(k)) return b(0, 100, 1, 35, "À"); if (/\.z\.tol$/.test(k)) return b(1, 100, 1, 35, "Tolérance", "Jusqu'où une couleur ressemble à celle qu'on a choisie"); if (/\.z\.a$/.test(k)) return b(-180, 180, 1, 0, "Angle");
@@ -49,7 +50,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (r.eta) { for (const k of ["omb", "moy", "hau", "tout"]) if (r.eta[k] && !r.eta[k][1] && !r.eta[k][2]) delete r.eta[k]; if (!["omb", "moy", "hau", "tout"].some(k => r.eta[k])) delete r.eta; }
     if (r.niv) { for (const k in r.niv) if (ROUGES.niv.every((v, i) => r.niv[k][i] === v)) delete r.niv[k]; if (vide(r.niv)) delete r.niv; }
     if (r.courbe) { for (const k in r.courbe) if (StudioMoteur.droite(r.courbe[k])) delete r.courbe[k]; if (vide(r.courbe)) delete r.courbe; }
-    for (const k of ["rem", "fx", "loc"]) if (r[k] && !r[k].length) delete r[k];
+    for (const k of ["rem", "fx", "loc", "rep", "sur"]) if (r[k] && !r[k].length) delete r[k];
     if (r.filtre && !r.filtre.r) delete r.filtre;
     if (r.cadre && StudioGeo.neutre(r.cadre) && !r.cadre.r && !r.cadre.vide) delete r.cadre;
     if (r.bord) { for (const k in r.bord) if (r.bord[k] == null || r.bord[k] === 0) delete r.bord[k]; if (!r.bord.marge && !r.bord.bas && !r.bord.format && !r.bord.coin && !r.bord.omb) { if (!r.bord.fond) delete r.bord; } }

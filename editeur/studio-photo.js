@@ -7,7 +7,7 @@
 const StudioPhoto = (() => {
   const BROUILLONS = "mep-studio-brouillons", POINTS = 36e6, SITE = 1800, attends = ms => new Promise(r => setTimeout(r, ms));
   const lisB = () => { try { return JSON.parse(localStorage.getItem(BROUILLONS)) || {}; } catch (e) { return {}; } };
-  const poseB = (k, r) => { const b = lisB(); if (r) b[k] = { r, t: Date.now() }; else delete b[k]; const l = Object.keys(b).sort((x, y) => b[y].t - b[x].t); l.slice(40).forEach(x => delete b[x]); try { localStorage.setItem(BROUILLONS, JSON.stringify(b)); } catch (e) {} };
+  const poseB = (k, r) => { const b = lisB(); if (r) b[k] = { r, t: Date.now() }; else delete b[k]; const l = Object.keys(b).sort((x, y) => b[y].t - b[x].t); l.slice(40).forEach(x => delete b[x]); for (let n = Object.keys(b).length; n; n--) try { localStorage.setItem(BROUILLONS, JSON.stringify(b)); return; } catch (e) { const v = Object.keys(b).filter(x => x !== k).sort((x, y) => b[x].t - b[y].t)[0]; if (!v) return; delete b[v]; } try { localStorage.setItem(BROUILLONS, "{}"); } catch (e) {} };      // plus de place : les plus vieux brouillons s'en vont
   const copie = o => JSON.parse(JSON.stringify(o)), texte = r => JSON.stringify(r, (k, v) => k === "v" ? undefined : v);
   let presse = null;                  // les réglages copiés d'une image, à coller sur une autre
   const enBlob = (c, type, q) => new Promise((ok, non) => c.toBlob(b => b ? ok(b) : non(new Error("image trop grande pour cet ordinateur")), type, q));
@@ -29,7 +29,8 @@ const StudioPhoto = (() => {
       },
       fini: () => P.montre(P.avant() || "regler"),
     };
-    const V = E.V = StudioVue(E, q(".st-hote")), P = StudioPanneaux(E, q(".st-rail"), q(".st-volet"), ["filtres", "recadrer", "regler", "effets", "local", "bords"]);
+    const RP = StudioRepare.outil(E); Object.assign(E, { outils: { reparer: RP.outil }, traces: RP.traces, lis: RP.lis, ecris: RP.ecris, borneDe: RP.borneDe, clic: RP.clic });
+    const V = E.V = StudioVue(E, q(".st-hote")), P = E.P = StudioPanneaux(E, q(".st-rail"), q(".st-volet"), ["filtres", "recadrer", "regler", "effets", "reparer", "local", "bords"]); m.surPiece = i => { const x = photos.find(y => y.img === i); if (!x || S.fini) return; if (x === p()) V.peint(); else mini(x); };
     Object.assign(S, { E, V, P, photos });
 
     /* ---------- la barre du haut ---------- */
@@ -85,7 +86,7 @@ const StudioPhoto = (() => {
     /* la bande du bas : les images ouvertes ensemble */
     function dessineBande() { vide(!photos.length); bande.hidden = photos.length < 2; if (bande.hidden) return; bande.innerHTML = photos.map((x, i) => `<div data-i="${i}" role="button" tabindex="0" title="${esc(x.nom)}"><canvas width="2" height="2"></canvas><span>${esc(x.nom)}</span><button data-sors="${i}" title="Retirer de la table (le fichier ne bouge pas)">×</button></div>`).join("") + `<button data-plus title="Ouvrir d'autres images">+</button>`; photos.forEach((x, i) => { if (x.mini) poseMini(x, i); }); barre(); }
     function poseMini(x, i) { const c = bande.querySelector(`[data-i="${i}"] canvas`); if (c && x.mini) { c.width = x.mini.width; c.height = x.mini.height; c.getContext("2d").drawImage(x.mini, 0, 0); } }
-    async function mini(x) { if (photos.length < 2 || S.fini) return; try { const la = !!x.img; if (!la) { const c = await decode(await x.de()); x.img = m.image(c, c.width, c.height); x.l = c.width; x.h = c.height; } const t = m.rendre(x.img, x.r, { l: 200 }), c = D.createElement("canvas"); c.width = t.width; c.height = t.height; c.getContext("2d").drawImage(t, 0, 0); x.mini = c; if (!la) { m.oublie(x.img); x.img = null; } poseMini(x, photos.indexOf(x)); } catch (e) { x.rate = true; } }
+    async function mini(x) { if (photos.length < 2 || S.fini) return; try { const la = !!x.img; if (!la) { const c = await decode(await x.de()); x.img = m.image(c, c.width, c.height); x.l = c.width; x.h = c.height; } await StudioRepare.prepare(m, x.img, x.r.rep); if (S.fini || !x.img) return; const t = m.rendre(x.img, x.r, { l: 200 }), c = D.createElement("canvas"); c.width = t.width; c.height = t.height; c.getContext("2d").drawImage(t, 0, 0); x.mini = c; if (!la) { m.oublie(x.img); x.img = null; } poseMini(x, photos.indexOf(x)); } catch (e) { x.rate = true; } }
     bande.onclick = async ev => {
       const s = ev.target.closest("[data-sors]"), b = ev.target.closest("[data-i]"); if (ev.target.closest("[data-plus]")) { MENU.ouvre(); return; }
       if (s) { const i = +s.dataset.sors, x = photos[i]; if (sale(x)) { const { r } = await A.question(S, { titre: `Retirer « ${x.nom} » ?`, corps: "<p>Sa retouche n'est pas encore enregistrée. L'original, lui, n'a pas bougé.</p>", boutons: [["", "Annuler"], ["oui", "Retirer sans enregistrer", "danger"]] }); if (!r) return; poseB(x.cle, null); } aNoter.delete(x); photos.splice(i, 1); if (x.img) m.oublie(x.img); const j = chaudes.indexOf(x); if (j >= 0) chaudes.splice(j, 1); if (i < ici) ici--; dessineBande(); if (i === ici || ici >= photos.length) await montre(Math.min(ici, photos.length - 1)); return; }
@@ -101,7 +102,7 @@ const StudioPhoto = (() => {
       return { l: exact ? t[0] : Math.max(1, Math.round(d.l * k)), h: exact ? t[1] : Math.max(1, Math.round(d.h * k)), il: exact ? t[0] : Math.max(1, Math.round(l * k)), ih: exact ? t[1] : undefined };
     }
     async function sors(x, o) {       // o : { max, type, q } ; rend une toile, ou un fichier si o.type
-      await prete(x); const t = taille(x, o.max), s = m.rendre(x.img, x.r, { l: t.il, h: t.ih }), c = D.createElement("canvas"); c.width = s.width; c.height = s.height; const g = c.getContext("2d"); if (o.type === "image/jpeg") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); } g.drawImage(s, 0, 0); m.allege(); V.peint(); return o.type ? enBlob(c, o.type, o.q) : c;
+      await prete(x); await StudioRepare.prepare(m, x.img, x.r.rep); await prete(x); const t = taille(x, o.max), s = m.rendre(x.img, x.r, { l: t.il, h: t.ih }), c = D.createElement("canvas"); c.width = s.width; c.height = s.height; const g = c.getContext("2d"); if (o.type === "image/jpeg") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); } g.drawImage(s, 0, 0); m.allege(); V.peint(); return o.type ? enBlob(c, o.type, o.q) : c;
     }
     S.sors = sors;
     const titre = x => A.nomLibre(x.nom, "retouche"); S.change = () => photos.some(sale);
@@ -149,11 +150,12 @@ const StudioPhoto = (() => {
       if (c && k === "s") return fait(() => ev.shiftKey ? surOrdinateur() : S.enregistre()); if (c && k === "o") return fait(MENU.ouvre); if (ecrit) return;
       if (c && k === "z") return fait(() => ev.shiftKey ? S.refait() : S.annule()); if (c && k === "y") return fait(S.refait); if (c && ev.altKey && ev.code === "KeyC") return fait(MENU.copie); if (c && ev.altKey && ev.code === "KeyV") return fait(MENU.colle);
       if (c && (k === "+" || k === "=")) return fait(G.plus); if (c && k === "-") return fait(G.moins); if (c && k === "0") return fait(V.ajuste); if (c && k === "1") return fait(() => V.zoome(1)); if (c && !chiffre && !/^[cvxqhw]$/.test(k)) ev.preventDefault(); if (c || chiffre && !/^(Escape|Enter)$/.test(ev.key)) return;      // les autres raccourcis ⌘ changeraient la page dessous
+      if (P.outil() === "reparer" && !chiffre && t.tagName !== "SELECT" && RP.touche(ev)) { ev.preventDefault(); return; } if (/^[+=-]$/.test(k) && !ev.altKey && !chiffre && V.grossit(k === "-" ? 1 / 1.15 : 1.15)) { ev.preventDefault(); return; }
       if (ev.key === "Escape") { if (!menu.hidden) menu.hidden = true; else if (V.finTrace) { V.finTrace(); S.dit(""); } else if (V.enPipette()) { V.pipette(null); S.dit(""); } else if (chiffre || t.type === "range") S.clavier(); else return; ev.preventDefault(); return; }
       if (ev.key === "Enter" && P.outil() === "recadrer" && !t.closest("button")) return fait(E.fini); if (ev.key === " " && !t.closest("button,select")) { ev.preventDefault(); V.espace(true); return; }
       if (V.enCadre() && /^Arrow/.test(ev.key) && !/^(range|number)$/.test(t.type || "") && t.tagName !== "SELECT") return fait(() => { const d = ev.shiftKey ? 10 : 1; V.decale({ ArrowLeft: -d, ArrowRight: d }[ev.key] || 0, { ArrowUp: -d, ArrowDown: d }[ev.key] || 0); });
       if (photos.length > 1 && /^(PageUp|PageDown)$/.test(ev.key)) return fait(() => montre((ici + (ev.key === "PageUp" ? photos.length - 1 : 1)) % photos.length)); if (t.tagName === "SELECT" || ev.altKey) return;
-      const o = { c: "recadrer", f: "filtres", r: "regler", e: "effets", l: "local", b: "bords" }[k]; if (o) fait(() => P.montre(o)); else if (k === "o" && !ev.repeat) fait(() => V.tient(true)); else if (k === "p") fait(G.partage);
+      const o = { c: "recadrer", f: "filtres", r: "regler", e: "effets", l: "local", b: "bords", g: "reparer" }[k]; if (o) fait(() => P.montre(o)); else if (k === "o" && !ev.repeat) fait(() => V.tient(true)); else if (k === "p") fait(G.partage);
     }, relache = ev => { if (ev.key === " ") V.espace(false); if (ev.key.toLowerCase() === "o") V.tient(false); };
     S.R.addEventListener("keydown", touche); S.R.addEventListener("keyup", relache);
     const perdue = ev => { if (ev.target !== D.body && ev.target !== D.documentElement || D.body.classList.contains("at-choix")) return; ev.stopImmediatePropagation(); (ev.type === "keydown" ? touche : relache)(ev); };      // le bouton qu'on vient de cliquer a disparu avec son volet, et la page a repris le clavier : il reste à nous

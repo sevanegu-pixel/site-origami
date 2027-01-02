@@ -4,7 +4,7 @@
      « repare »  prend un morceau voisin et l'accorde à la lumière de l'endroit : seuls les écarts du bord se fondent vers l'intérieur.
      « copie »   le même morceau, tel quel.
      « rouge »   les yeux rouges.
-   StudioRepare.pose(m, img, t, reps, geo) dessine les pièces sur t ; prepare(m, img, reps) attend qu'elles soient toutes prêtes ; cherche(m, img, avant, trait) trouve où prendre ; outil(E, P) est le volet « Réparer ». */
+   StudioRepare.pose(m, img, t, reps, geo) dessine les pièces sur t ; prepare(m, img, reps) attend qu'elles soient toutes prêtes ; cherche(m, img, avant, trait) trouve où prendre ; outil(E) → { outil, traces, lis, ecris, borneDe, clic, touche } est l'outil « Réparer », que le Studio photo tend au volet (ses réglages : « @rep.… »). */
 "use strict";
 const StudioRepare = (() => {
   const borne = (v, a, b) => Math.max(a, Math.min(b, v)), GRAND = 2400;
@@ -128,14 +128,14 @@ const StudioRepare = (() => {
   }
 
   /* ---------- où prendre : le voisin dont les bords ressemblent le plus ---------- */
-  function cherche(m, img, avant, t) {
+  function cherche(m, img, avant, t, sauf) {      // sauf : un trait posé là où l'on ne veut plus prendre
     const R = Math.max(img.l, img.h), r = t.r * R, b = cadre(img, t, 2); if (!b) return [.03, 0]; const g = Math.max(b[2], b[3]), ctx = cadre(img, t, Math.max(g * 1.7, r * 5, R * .03)), ks = Math.min(1, 220 / Math.max(ctx[2], ctx[3]), 9 / r), w = Math.max(12, Math.round(ctx[2] * ks)), h = Math.max(12, Math.round(ctx[3] * ks));
-    const a = bout(m, img, ctx, w, h, avant), s = m.surface(w, h), px = new Uint8Array(w * h * 4), mq = new Uint8Array(w * h * 4); m.passe("copie", s, { T: a }); m.rends(a); m.lisDe(s, px); m.oublie(s); const K = masque(m, img, t, ctx, w, h); m.lisDe(K, mq); m.oublie(K);
-    const plein = (x, y) => mq[(y * w + x) * 4] > 2, bord = [], coeur = [], grad = (x, y) => { const i = (y * w + Math.min(x, w - 2)) * 4, j = (Math.min(y, h - 2) * w + x) * 4; return Math.abs(px[i + 1] - px[i + 5]) + Math.abs(px[j + 1] - px[j + 1 + w * 4]); };
+    const a = bout(m, img, ctx, w, h, avant), s = m.surface(w, h), px = new Uint8Array(w * h * 4), mq = new Uint8Array(w * h * 4); m.passe("copie", s, { T: a }); m.rends(a); m.lisDe(s, px); m.oublie(s); const K = masque(m, img, t, ctx, w, h); m.lisDe(K, mq); let mx = null; if (sauf) { StudioMasque.vide(m, K, [0, 0, 0, 0]); StudioMasque.trace(m, K, sauf, ctx, { L: img.l, H: img.h }); mx = new Uint8Array(w * h * 4); m.lisDe(K, mx); } m.oublie(K);
+    const plein = (x, y) => mq[(y * w + x) * 4] > 2, pris = (x, y) => mq[(y * w + x) * 4] > 2 || !!mx && mx[(y * w + x) * 4] > 2, bord = [], coeur = [], grad = (x, y) => { const i = (y * w + Math.min(x, w - 2)) * 4, j = (Math.min(y, h - 2) * w + x) * 4; return Math.abs(px[i + 1] - px[i + 5]) + Math.abs(px[j + 1] - px[j + 1 + w * 4]); };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (plein(x, y)) { coeur.push([x, y]); continue; } let v = 0; for (let j = -2; j <= 2 && !v; j++) for (let i = -2; i <= 2; i++) { const u = x + i, q = y + j; if (u >= 0 && q >= 0 && u < w && q < h && plein(u, q)) { v = 1; break; } } if (v) bord.push([x, y]); }
     if (!bord.length || !coeur.length) return [.03, 0]; const moins = (l, n) => l.filter((_, i) => !(i % Math.ceil(l.length / n))), B = moins(bord, 110), C = moins(coeur, 70), gB = B.reduce((s, p) => s + grad(...p), 0) / B.length; let best = [Infinity, .03, 0];
     for (let oy = -h; oy < h; oy++) for (let ox = -w; ox < w; ox++) {
-      if (Math.abs(ox) + Math.abs(oy) < 3) continue; let ok = true; for (const [x, y] of C) { const u = x + ox, v = y + oy; if (u < 1 || v < 1 || u >= w - 1 || v >= h - 1 || plein(u, v)) { ok = false; break; } } if (!ok) continue;
+      if (Math.abs(ox) + Math.abs(oy) < 3) continue; let ok = true; for (const [x, y] of C) { const u = x + ox, v = y + oy; if (u < 1 || v < 1 || u >= w - 1 || v >= h - 1 || pris(u, v)) { ok = false; break; } } if (!ok) continue;
       let s2 = 0, n = 0; const mo = [0, 0, 0]; for (const [x, y] of B) { const u = x + ox, v = y + oy; if (u < 0 || v < 0 || u >= w || v >= h || plein(u, v)) continue; const i = (y * w + x) * 4, j = (v * w + u) * 4; n++; for (let k = 0; k < 3; k++) { const e = px[i + k] - px[j + k]; mo[k] += e; s2 += e * e; } } if (n < B.length * .6) continue;
       const m2 = (mo[0] * mo[0] + mo[1] * mo[1] + mo[2] * mo[2]) / n / n, va = s2 / n - m2; if (va + m2 * .25 > best[0]) continue; let gC = 0; for (const [x, y] of C) gC += grad(x + ox, y + oy); gC /= C.length; const e = va + m2 * .25 + Math.max(0, gC - gB * 1.1) ** 2 * .6 + Math.hypot(ox, oy) / w * 4; if (e < best[0]) best = [e, ox / w * ctx[2] / img.l, oy / h * ctx[3] / img.h];
     } return [+best[1].toFixed(5), +best[2].toFixed(5)];
@@ -143,16 +143,16 @@ const StudioRepare = (() => {
 
   /* ---------- les pièces d'une image : faites une fois, gardées tant que rien ne les change ---------- */
   function cache(m, img) { if (!img.pieces) { img.pieces = new Map(); (img.suite = img.suite || []).push(() => { img.pieces.forEach(p => { if (p.s) m.oublie(p.s); }); img.pieces = null; }); } return img.pieces; }
-  let compteur = 0;
+  let compteur = 0; const PLEIN = 48e6;
   function voit(m, img, reps, attend) {      // les pièces prêtes, dans l'ordre ; attend : la liste de ce qu'il reste à calculer
     const P = cache(m, img), l = [];
     for (const e of reps) {
       if (e.off || !e.t || !e.t.p) continue; const R = Math.max(img.l, img.h), r = e.t.r * R, b = cadre(img, e.t, Math.max(4, r * .5)) || [0, 0, 1, 1], g = Math.max(b[2], b[3]), large = e.g === "efface" ? [b[0] - g - 90, b[1] - g - 90, b[2] + 2 * g + 180, b[3] + 2 * g + 180] : b, d = e.de || [0, 0], src = [b[0] + d[0] * img.l, b[1] + d[1] * img.h, b[2], b[3]];
       const avant = l.filter(p => croise(p.rect, large) || croise(p.rect, src)), pas = avant.some(p => !p.s && !p.vide), cle = [e.g, e.t.r, e.t.d, e.t.p, e.g === "efface" ? e.n || 1 : e.g === "rouge" ? 0 : d.join(), ...avant.map(p => p.id + ":" + p.f)].join("|"); let p = P.get(cle);
       if (!p && !pas) { if (e.g === "efface") { if (attend) attend.push({ cle, e, avant: avant.filter(x => x.s) }); } else { p = voisine(m, img, e, avant.filter(x => x.s)); p.id = ++compteur; P.set(cle, p); } } else if (!p && attend) attend.push(null);
-      if (p) { p.vu = ++compteur; l.push(Object.assign(Object.create(p), { f: (e.f == null ? 100 : e.f) / 100 })); } else l.push({ rect: b, f: 1, id: 0 });
+      if (p) { p.vu = ++compteur; l.push(Object.assign(Object.create(p), { f: (e.f == null ? 100 : e.f) / 100 })); } else l.push({ rect: b, f: 1, id: 0, e });
     }
-    if (P.size > 80) { const v = [...P.entries()].sort((a, b) => a[1].vu - b[1].vu).slice(0, P.size - 80); v.forEach(([k, p]) => { if (p.s) m.oublie(p.s); P.delete(k); }); } return l;
+    let n = 0; for (const p of P.values()) n += p.s ? p.s.l * p.s.h : 0; if (n > PLEIN || P.size > 400) for (const [k, p] of [...P.entries()].sort((a, b) => a[1].vu - b[1].vu)) { if (n <= PLEIN && P.size <= 400 || l.some(x => x.id === p.id)) break; if (p.s) { n -= p.s.l * p.s.h; m.oublie(p.s); } P.delete(k); } return l;      // celles qui ne servent plus s'en vont, les plus vieilles d'abord
   }
   function pose(m, img, t, reps, geo) {
     img.reps = reps;
@@ -169,5 +169,78 @@ const StudioRepare = (() => {
       for (let i = 0; i < 400; i++) { const attend = []; voit(m, img, img.reps, attend); const a = attend.find(Boolean); if (!a) break; const p = await efface(m, img, a.e, a.avant, () => m.perdu || !img.t || !img.reps.some(x => x.t && x.t.p === a.e.t.p)); if (m.perdu || !img.t) return; if (!p) continue; p.id = ++compteur; p.vu = compteur; cache(m, img).set(a.cle, p); faits++; if (m.surPiece) m.surPiece(img); }
     })(); img.chantier = travail; try { await travail; } finally { img.chantier = null; } return faits > 0;
   }
-  return { pose, prepare, cherche, comble, voit, cadre };
+  const manque = (m, img, reps) => voit(m, img, reps || []).filter(p => p.e).map(p => p.e);      // ce qui se calcule encore
+  const pretes = (m, img, reps) => voit(m, img, reps || []).filter(p => p.s);
+
+  /* ---------- l'outil « Réparer » : son volet, son pinceau, et les ronds qui reprennent ce qui est fait ---------- */
+  function outil(E) {
+    const MODES = {
+      efface: ["Effacer", "magie", "Peindre sur ce qui gêne, un peu plus large que la chose : elle s'en va, et le reste de l'image prend sa place."],
+      repare: ["Réparer", "pansement", "Passer sur un bouton, une tache, une rayure : un morceau voisin les couvre, accordé à la lumière de l'endroit."],
+      copie: ["Copier", "tampon", "Recopier un morceau de l'image ailleurs, tel quel. ⌥ clic montre où prendre."],
+      rouge: ["Yeux rouges", "oeil", "Un clic sur chaque œil rougi par le flash."],
+    }, FAITS = { efface: "Effacé", repare: "Réparé", copie: "Copié", rouge: "Œil rouge" };
+    const traces = {
+      reparer: "M8.500 4.500 4.500 8.500a2.800 2.800 0 0 0 0 4l7 7a2.800 2.800 0 0 0 4 0l4-4a2.800 2.800 0 0 0 0-4l-7-7a2.800 2.800 0 0 0-4 0zM8.500 12.500l4-4M11.500 15.500l4-4M12 12h.01", pansement: "M8.500 4.500 4.500 8.500a2.800 2.800 0 0 0 0 4l7 7a2.800 2.800 0 0 0 4 0l4-4a2.800 2.800 0 0 0 0-4l-7-7a2.800 2.800 0 0 0-4 0zM8.500 12.500l4-4M11.500 15.500l4-4",
+      magie: "M8.500 19.500 4 15l8-8 6 6-6.500 6.500zM8.500 10.500l6 6M18 3v4M16 5h4M20.500 9v2M19.500 10h2", tampon: "M5 20h14M6 16.500h12v-2.500h-4.500c0-2.500 2-3.500 2-6a3.500 3.500 0 0 0-7 0c0 2.500 2 3.500 2 6H6z", autre: "M5 12a7 7 0 0 1 12-5l2 2M19 4v5h-5M19 12a7 7 0 0 1-12 5l-2-2M5 20v-5h5", vers: "M12 5a7 7 0 1 0 .01 0M12 2v5M12 17v5M2 12h5M17 12h5",
+    };
+    const PINCE = { efface: { r: 3, d: 15 }, repare: { r: 1.5, d: 45 }, copie: { r: 4, d: 60, f: 100 }, rouge: { r: 1.5, d: 40 } }, CLE = "mep-studio-reparer", me = { mode: "efface", voir: 1, fixe: 0, main: 0, p: JSON.parse(JSON.stringify(PINCE)) };
+    try { const v = JSON.parse(localStorage.getItem(CLE)); if (v) { for (const k in me.p) Object.assign(me.p[k], (v.p || {})[k]); Object.assign(me, v, { p: me.p }); } } catch (e) {} if (!MODES[me.mode]) me.mode = "efface"; const garde = () => { try { localStorage.setItem(CLE, JSON.stringify(me)); } catch (e) {} };
+    let sel = -1, montre_ = false, cours = null, vise = false, src = null, dec = null, de_ = null, srcDe = 0, suite0 = "", base = null, suiteB = "";
+    const Z = () => E.P, reps = () => E.r().rep || [], pin = () => me.p[me.mode], r3 = v => Math.round(v * 1e5) / 1e5, prend = () => me.mode === "copie" || me.mode === "repare", main = () => me.mode === "copie" || !!me.main;
+    const memeImage = () => { if (srcDe !== E.cle()) { srcDe = E.cle(); src = dec = null; vise = false; sel = -1; montre_ = false; } };
+    const change = (fn, nom, s) => E.change(r => { fn(r.rep = (r.rep || []).slice(), r); }, nom, s), choisie = () => reps()[sel];
+    const centres = new Map(), centre = t => { let c = centres.get(t.p); if (!c) { const q = StudioMasque.points(t.p), n = q.length / 2, i = E.img(), lg = k => Math.hypot((q[k * 2] - q[k * 2 - 2]) * i.l, (q[k * 2 + 1] - q[k * 2 - 1]) * i.h); let s = 0; for (let k = 1; k < n; k++) s += lg(k); s /= 2; c = [q[0], q[1]]; for (let k = 1; k < n; k++) { const g = lg(k), f = g ? Math.min(1, s / g) : 1; c = [q[k * 2 - 2] + (q[k * 2] - q[k * 2 - 2]) * f, q[k * 2 - 1] + (q[k * 2 + 1] - q[k * 2 - 1]) * f]; s -= g; if (s <= 0) break; } if (centres.size > 600) centres.clear(); centres.set(t.p, c); } return c; };      // à mi-chemin du trait
+    const BP = { r: { nom: "Taille", min: .2, max: 40, pas: .1, aide: "⌥ et la molette la changent aussi, ou + et −" }, d: { nom: "Douceur", min: 0, max: 100, pas: 1, aide: "Le bord : net ou fondu" }, f: { nom: "Force", min: 1, max: 100, pas: 1, aide: "Moins fort : ce qui était dessous se voit encore" } };
+    function html() {
+      memeImage(); const l = reps(), m = me.mode, K = Z(); if (sel >= l.length) sel = -1; const e = l[sel], n = l.length, ou = prend() ? `${m === "repare" ? `<div class="st-champ"><span>Où prendre</span><div class="st-seg"><button data-rep="seul" class="${me.main ? "" : "on"}" title="Le morceau voisin qui se raccorde le mieux">Tout seul</button><button data-rep="main" class="${me.main ? "on" : ""}" title="L'endroit que je montre">Je montre</button></div></div>` : ""}${main() ? `<button class="st-bout${vise ? " on" : ""}" data-rep="vise" title="Ou ⌥ clic sur l'image">${K.ic("vers")}${vise ? "Cliquer sur l'image…" : src ? "Prendre ailleurs" : "Montrer où prendre"}</button>${src ? K.coche("@rep.fixe", me.fixe, "Repartir chaque fois de cet endroit", "Sinon, l'endroit où l'on prend suit le pinceau") : m === "copie" ? "<p>Rien de montré : le morceau voisin le plus ressemblant sert.</p>" : ""}` : ""}` : "";
+      return `<div class="st-quatre">${Object.entries(MODES).map(([k, [nom, t]]) => `<button data-repmode="${k}" class="${m === k ? "on" : ""}">${K.ic(t)}<span>${nom}</span></button>`).join("")}</div><p class="st-dit">${MODES[m][2]}</p>
+        ${K.rang("@rep.r")}${K.rang("@rep.d")}${m === "copie" ? K.rang("@rep.f") : ""}${ou}
+        ${n ? `<h5 class="st-suivi"><span>${n === 1 ? "Une retouche" : n + " retouches"}</span><button class="pic" data-rep="avant" title="La précédente"${n < 2 ? " disabled" : ""}>‹</button><button class="pic" data-rep="apres" title="La suivante"${n < 2 ? " disabled" : ""}>›</button></h5>${e ? cetteUne(e, K) : "<p>Un rond sur l'image la reprend : la changer, la déplacer, l'ôter.</p>"}
+        ${K.coche("@rep.voir", me.voir, "Voir les ronds", "Un rond sur chaque endroit réparé")}<button class="st-bout" data-rep="tout">${K.ic("jette")}Tout retirer</button>` : ""}`;
+    }
+    function cetteUne(e, K) {
+      const P = `rep.${sel}.`; return `<div class="st-cette"><h4>${K.ic(MODES[e.g][1])}<b>${FAITS[e.g]}</b><small>${sel + 1} sur ${reps().length}</small><button class="pic" data-rep="oeil" title="${e.off ? "Montrer" : "Cacher"}">${K.ic(e.off ? "non" : "oeil")}</button><button class="pic" data-rep="ote" title="Retirer (⌫)">${K.ic("jette")}</button></h4>
+        ${e.g === "rouge" ? "" : `<div class="st-seg">${["efface", "repare", "copie"].map(g => `<button data-rep="en" data-v="${g}" class="${e.g === g ? "on" : ""}">${MODES[g][0]}</button>`).join("")}</div>`}${e.g === "efface" ? `<button class="st-bout fort" data-rep="autre" title="D'autres morceaux de l'image, tirés au sort">${K.ic("autre")}Autre essai</button>` : e.g === "rouge" ? "" : `<button class="st-bout" data-rep="trouve" title="Le morceau voisin qui se raccorde le mieux. Sur l'image, le second rond se tire à la main">${K.ic("autre")}Prendre ailleurs, tout seul</button>`}
+        ${K.rangs(P + "t.r", P + "t.d", P + "f")}</div>`;
+    }
+    const pris = s => { const q = StudioMasque.points(s.p.slice(0, 6)); return [q[0], q[1]]; };      // d'où part un trait
+    function dou(t) {                 // où prendre, pour un trait qui commence
+      if (!prend() || !main() || !src) return null; if (!me.fixe && dec) return dec; const a = pris(t); return dec = [r3(src[0] - a[0]), r3(src[1] - a[1])];
+    }
+    const cherche_ = (t, l) => cherche(E.m, E.img(), pretes(E.m, E.img(), l), t);
+    function finit() {                // le bouton de la souris est lâché : ce qui est peint devient une retouche
+      const t = cours; cours = null; suite0 = ""; if (!t) return; const m = me.mode; if (m === "copie") { sel = reps().length - 1; montre_ = false; Z().montre(); return; }
+      const e = { g: m, t }; if (m === "repare") e.de = de_ || cherche_(t, reps()); change(l => { l.push(e); }, { efface: "Effacer", repare: "Réparer", rouge: "Yeux rouges" }[m]); sel = reps().length - 1; montre_ = false; Z().montre();
+    }
+    const vue = {
+      zone() { const i = E.img(); if (cours && me.mode !== "copie") return { g: "pinceau", t: [cours] }; const l = reps().length ? manque(E.m, i, reps()) : []; return l.length ? { g: "pinceau", t: l.map(e => Object.assign({}, e.t, { f: 100 })) } : null; }, voile: () => true, attend: () => !cours,
+      pinceau: () => { const q = pin(); return { r: q.r / 100, d: q.d, f: 100, e: 0, c: 0,
+        grossit: k => { q.r = borne(Math.round(q.r * k * 100) / 100, .2, 40); garde(); Z().valeurs(); E.V.peint(); },
+        trait: (t, s) => { const u = { p: t.p, r: r3(t.r), d: t.d }; if (s !== suite0) { suite0 = s; de_ = dou(u); if (me.mode === "copie" && !de_) de_ = cherche_(u, reps()); } cours = u; if (me.mode !== "copie") { E.V.peint(); return; } const e = { g: "copie", t: u, de: de_ }; if (q.f < 100) e.f = q.f; change(l => { if (vue.sien === s) l.pop(); l.push(e); vue.sien = s; }, "Copier", s); }, fini: finit }; },
+      vise: () => vise, prend: () => prend(), montre([x, y]) { src = [r3(x), r3(y)]; dec = null; vise = false; if (me.mode === "repare" && !me.main) me.main = 1; garde(); Z().montre(); },
+      depuis([x, y]) { if (!prend() || !main() || !src) return null; const d = cours ? de_ : me.fixe ? null : dec; return d ? [x + d[0], y + d[1]] : src; },
+      reperes: () => cours || !me.voir ? [] : reps().map((e, i) => { const c = centre(e.t); return { i, x: c[0], y: c[1], on: i === sel && montre_, g: e.g, off: !!e.off, nom: FAITS[e.g], de: i === sel && montre_ && e.de ? [c[0] + e.de[0], c[1] + e.de[1]] : null, t: e.t }; }),
+      reprend(i) { if (sel === i && montre_) return; sel = i; montre_ = true; const e = choisie(); if (e && e.g !== me.mode) { me.mode = e.g; garde(); } Z().montre(); },
+      tire(i, quoi, dx, dy, s) {
+        if (s !== suiteB) { suiteB = s; base = JSON.parse(JSON.stringify(reps()[i])); } const e = JSON.parse(JSON.stringify(base)); if (quoi === "de") e.de = [r3(e.de[0] + dx), r3(e.de[1] + dy)]; else { const q = StudioMasque.points(e.t.p); let p = ""; for (let k = 0; k < q.length; k += 2) p += StudioMasque.code(q[k] + dx, q[k + 1] + dy); e.t.p = p; } change(l => { l[i] = e; }, quoi === "de" ? "Prendre ailleurs" : "Déplacer une retouche", s);
+      },
+    };
+    const GESTES = {
+      seul: () => { me.main = 0; vise = false; garde(); }, main: () => { me.main = 1; if (!src) vise = true; garde(); }, vise: () => { vise = !vise; }, avant: () => { sel = sel < 0 ? reps().length - 1 : (sel + reps().length - 1) % reps().length; montre_ = true; }, apres: () => { sel = (sel + 1) % reps().length; montre_ = true; },
+      autre: () => change(l => { l[sel] = Object.assign({}, l[sel], { n: (l[sel].n || 1) + 1 }); }, "Autre essai"), trouve: () => { const e = choisie(), d = trouveAutre(e); change(l => { l[sel] = Object.assign({}, e, { de: d }); }, "Prendre ailleurs"); montre_ = true; },
+      oeil: () => change(l => { const e = Object.assign({}, l[sel]); if (e.off) delete e.off; else e.off = 1; l[sel] = e; }, "Montrer ou cacher"), ote: () => { const i = sel; sel = -1; change(l => { l.splice(i, 1); }, "Retirer une retouche"); }, tout: () => { sel = -1; change((l, r) => { delete r.rep; }, "Retirer les réparations"); },
+      en: b => { const e = Object.assign({}, choisie(), { g: b.dataset.v }); if (e.g !== "efface" && !e.de) e.de = cherche_(e.t, reps().slice(0, sel)); change(l => { l[sel] = e; }, MODES[e.g][0]); },
+    };
+    function trouveAutre(e) {         // un autre endroit que celui d'avant : on fait comme si celui-ci était déjà pris
+      const q = StudioMasque.points(e.t.p); let p = ""; const d = e.de || [0, 0]; for (let k = 0; k < q.length; k += 2) p += StudioMasque.code(q[k] + d[0], q[k + 1] + d[1]); return cherche(E.m, E.img(), pretes(E.m, E.img(), reps().slice(0, sel)), e.t, { p, r: e.t.r, d: 0 });
+    }
+    return {
+      traces, lis: k => { const c = k.slice(4); return c === "voir" || c === "fixe" ? me[c] : pin()[c]; }, ecris(k, v) { const c = k.slice(4); if (c === "voir" || c === "fixe") me[c] = v ? 1 : 0; else pin()[c] = v == null ? PINCE[me.mode][c] : v; garde(); E.V.peint(); }, borneDe: k => { const c = k.slice(4); return Object.assign({ def: PINCE[me.mode][c] || 0 }, BP[c]); },
+      outil: { nom: "Réparer", trace: "reparer", mis: () => reps().length > 0, html, get vue() { memeImage(); return vue; } },
+      clic(b) { const d = b.dataset; if (d.repmode) { me.mode = d.repmode; vise = false; sel = -1; garde(); } else if (d.rep) GESTES[d.rep](b); else return false; Z().montre(); return true; },
+      touche(ev) { if (/^(Backspace|Delete)$/.test(ev.key) && choisie()) { GESTES.ote(); Z().montre(); return true; } if (ev.key === "Escape" && (vise || sel >= 0)) { vise = false; sel = -1; Z().montre(); return true; } return false; },
+    };
+  }
+  return { pose, prepare, cherche, comble, voit, cadre, manque, outil };
 })();
