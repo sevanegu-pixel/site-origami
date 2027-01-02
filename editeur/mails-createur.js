@@ -15,8 +15,9 @@ const MailsCreateur = (() => {
   /* ---------- les variables et les noms ---------- */
   const nomDe = b => (M.BLOCS[b.t] || {}).nom || b.t, cle = s => nu(s).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   const dedans = v => String(v).replace(/^\{\{\s*|\s*\}\}$/g, "");
-  function nomVar(v, pour) {          // « {{prenom|toi}} » → « Prénom »
-    const d = dedans(v), n = d.replace(/\|.*$/, "").trim(), x = MM.variables(pour).concat(MM.variables("libre")).find(y => y[0] === cle(n)); return /^[#/]/.test(d) ? d : x ? x[1] : n;
+  function nomVar(v, pour) {          // « {{prenom|toi}} » → « Prénom » ; « {{#si places = 1}} » → « si nombre de places = 1 »
+    const d = dedans(v), c = /^#(si|sinon)\s+(.+)$/i.exec(d); if (c) { const [, x, op] = /^([^=<>!]+?)\s*([=<>!].*)?$/.exec(c[2]) || [0, c[2]]; return (c[1].toLowerCase() === "si" ? "si " : "sauf si ") + nomVar(x, pour).toLowerCase() + (op ? " " + op : ""); } if (/^\/(si|sinon)$/i.test(d)) return "fin"; if (/^#chaque/i.test(d)) return "pour chaque réponse"; if (/^\/chaque$/i.test(d)) return "fin";
+    const n = d.replace(/\|.*$/, "").trim(), x = MM.variables(pour).concat(MM.variables("libre")).find(y => y[0] === cle(n)); return /^[#/]/.test(d) ? d : x ? x[1] : n;
   }
   const exempleDe = (v, pour) => { const d = dedans(v), n = cle(d.replace(/\|.*$/, "")), E = MM.exemple(pour), k = Object.keys(E).find(x => cle(x) === n), r = k != null ? E[k] : ""; return typeof r === "string" || typeof r === "number" ? String(r) || (/\|/.test(d) ? d.split("|")[1] : "") : ""; };
   function extrait(b, pour) {         // les premiers mots d'un bloc, pour le reconnaître dans le plan
@@ -28,7 +29,7 @@ const MailsCreateur = (() => {
   const AIDE = `html{overflow:hidden;-webkit-user-select:none;user-select:none}body,a{cursor:default}
 [data-e]{cursor:text;-webkit-user-select:text;user-select:text;outline:0;min-width:8px}
 [data-e]:empty::before{content:attr(data-ph);opacity:.42}
-.ml-var{background:rgba(151,129,255,.2);box-shadow:0 0 0 1px rgba(151,129,255,.7);border-radius:4px;padding:0 .28em;margin:0 1px;cursor:pointer;white-space:nowrap}
+.ml-var{background:rgba(151,129,255,.2);box-shadow:0 0 0 1px rgba(151,129,255,.7);border-radius:4px;padding:0 .28em;margin:0 1px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .ml-depot{height:58px;border:2px dashed rgba(151,129,255,.75);border-radius:6px;text-align:center;color:#8b78e6;font:13px/1.3 -apple-system,"Helvetica Neue",Arial,sans-serif}
 .ml-vide{cursor:pointer}.ml-pale{opacity:.34}
 html.ml-nuit body{filter:invert(.92) hue-rotate(180deg)}html.ml-nuit img,html.ml-nuit .ml-var{filter:invert(1) hue-rotate(180deg)}
@@ -350,6 +351,12 @@ html.ml-fini [data-e]{cursor:default}
     }
     function reglePuce(p) {           // un clic sur une variable : ce qu'on met quand elle est vide, en changer, l'enlever
       const v = dedans(p.dataset.v), n = v.replace(/\|.*$/, "").trim(), rempl = /\|/.test(v) ? v.slice(v.indexOf("|") + 1) : "", r = p.getBoundingClientRect(), f = p.ownerDocument === D ? F.getBoundingClientRect() : { left: 0, top: 0 }, k = p.ownerDocument === D ? ech : 1, el = p.closest("[data-e]"); if (!el) return;
+      if (/^[#/]/.test(v)) {          // une condition : elle va par deux, le début et la fin ; on dit ce qu'elle fait, et on l'enlève entière
+        const pile_ = []; let paire = [p]; el.querySelectorAll(".ml-var").forEach(x => { const t = dedans(x.dataset.v); if (/^#/.test(t)) pile_.push(x); else if (/^\//.test(t) && pile_.length) { const y = pile_.pop(); if (x === p || y === p) paire = [y, x]; } });
+        const debut = dedans(paire[0].dataset.v), dit_ = /^#chaque/i.test(debut) ? "Ce qui suit, jusqu'à « fin », s'écrit une fois par réponse." : /^#/.test(debut) ? `Ce qui suit, jusqu'à « fin », ne s'écrit ${/^#sinon/i.test(debut) ? "pas " : "que "}${nomVar(paire[0].dataset.v, m.pour).replace(/^sauf /, "")}.` : "La fin d'une condition dont le début n'est plus là.";
+        const c = EC.bulle(W, { x: f.left + r.left * k, y: f.top + r.top * k, w: r.width * k, h: r.height * k }, { cls: "ml-vb", html: `<h6>${/^#chaque/i.test(debut) ? "Une fois par réponse" : "Une condition"}</h6><p class="petit">${esc(dit_)}</p><footer><button type="button" data-x class="danger">Enlever la condition, garder le texte</button></footer>` });
+        c.e.querySelector("[data-x]").addEventListener("click", () => { c.ferme(); if (!p.isConnected) return; if (!txt || txt.el !== el) entre(el); paire.forEach(x => x.remove()); bords(el); ecris(); }); return;
+      }
       const b = EC.bulle(W, { x: f.left + r.left * k, y: f.top + r.top * k, w: r.width * k, h: r.height * k }, { cls: "ml-vb", html: `<h6>${esc(nomVar(p.dataset.v, m.pour))}</h6><p class="petit">Chaque personne y lit la sienne. Exemple : ${esc(exempleDe(p.dataset.v, m.pour) || "vide")}.</p><label>Si elle est vide, écrire <input type="text" value="${esc(rempl)}" placeholder="rien" maxlength="60"></label><footer><button type="button" data-c>Changer…</button><button type="button" data-x class="danger">Enlever</button></footer>` });
       const change = nv => { if (!p.isConnected) return; if (!txt || txt.el !== el) entre(el); if (nv) { p.dataset.v = nv; p.textContent = nomVar(nv, m.pour); } else p.remove(); bords(el); ecris(); };
       b.e.querySelector("input").addEventListener("input", ev => change(`{{${n}${ev.target.value.trim() ? "|" + ev.target.value.replace(/[{}|]/g, "") : ""}}}`));
