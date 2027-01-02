@@ -143,14 +143,9 @@ const REGLAGES = {
     neuf: () => ({ t: "Nouveau volet", texte: "Le texte de ce volet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Question", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page") + Zones.corps(b, x, i), plus: "Ajouter un volet" })
+      return groupe("w-volets", `Volets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Question", null, true) + OngletsPlus.entree(b, x) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + coche(b + ".ouvert", "Ouvert à l'arrivée sur la page") + Zones.corps(b, x, i), plus: "Ajouter un volet" })
           + `<p class="petit">Sur la page : un clic sur un titre ouvre le volet ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un volet : le glisser dedans, ou « Dans ce volet ».</p>`, true)
-        + groupe("w-acc", "Présentation", `${coche("a.un", "Un seul volet ouvert à la fois")}${coche("a.pousse", "Un volet qui s'ouvre pousse ce qui est dessous")}${num("Écart entre les volets", "a.gap", { min: 0, max: 60, u: "px" })}
-          ${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 40, u: "px" })}
-          ${sous("Signe")}${choix("Dessin", "a.signe", [["", "+ et −"], ["chevron", "Chevron ›"], ["fleche", "Triangle ▾"], ["aucun", "Aucun"]])}${segs("Côté", "a.cote", [["g", "⇤ À gauche"], ["d", "À droite ⇥"]])}${couleur("Couleur", "a.sc")}
-          ${sous("Titres")}${num("Taille", "a.tt", { min: 9, max: 60, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}${couleur("Fond au survol", "a.ts")}
-          ${sous("Textes")}${num("Taille", "a.ct", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.cc")}${couleur("Fond des volets", "a.cf")}
-          ${sous("Traits")}${num("Épaisseur", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur", "a.bc")}${coche("a.traits", "Seulement un trait sous chaque volet")}`);
+        + AccordeonPlus.presentation(d);      // mod-accordeon.js
     },
   },
   onglets: {
@@ -206,17 +201,10 @@ const REGLAGES = {
     volet(d) {
       const items = d.items || (d.items = []);
       return groupe("w-blocs-l", `Blocs (${items.length})`, liste("items", items, { nom: x => x.t || brut(x.texte).slice(0, 30), vignette: x => x.img,
-          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + zone("Texte", b + ".texte", { rangs: 4, html: true })
+          corps: (b, x, i) => image("Image", b + ".img", x.img) + recadreItem(sel, i) + retoucheItem(b + ".img") + champ("Description de l'image", b + ".alt", "facultative") + champ("Titre", b + ".t", "Titre", null, true) + BlocsPlus.entree(b, x, d) + zone("Texte", b + ".texte", { rangs: 4, html: true })
             + champ("Texte du bouton", b + ".bl", "aucun bouton") + champ("Lien du bouton", b + ".href", "page.html ou https://…", "mep-pages") + coche(b + ".cible", "Ouvrir dans un nouvel onglet") + Zones.corps(b, x, i), plus: "Ajouter un bloc" })
           + `<p class="petit">Un double-clic sur le texte d'un bloc, dans la page, permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un bloc : le glisser dedans, ou « Dans ce bloc ».</p>`, true)
-        + groupe("w-blocs", "Présentation", `${num("Colonnes", "a.cols", { min: 1, max: 6, ph: 3 })}${numTab("Colonnes", "a.colst", ["a.cols", 3], { min: 1, max: 6 })}${num("Colonnes, téléphone", "a.colsm", { min: 1, max: 3, ph: 1 })}${num("Écart", "a.gap", { min: 0, max: 80, u: "px" })}
-          ${segs("Texte", "a.al", TEXTE3)}${num("Marge intérieure", "a.pad", { min: 0, max: 60, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 60, u: "px" })}
-          ${couleur("Fond des blocs", "a.fond")}${couleur("Couleur du texte", "a.couleur")}${num("Contour", "a.be", { min: 0, max: 10, u: "px" })}${couleur("Couleur du contour", "a.bc")}
-          ${sous("Images")}${segs("Place", "a.img", [["h", "En haut"], ["g", "À gauche"]], true)}${d.img === "g" ? num("Largeur", "a.il", { min: 10, max: 80, u: "%" }) : choix("Format", "a.ratio", [["", "Paysage 4:3"], ["1/1", "Carré"], ["3/2", "Paysage 3:2"], ["16/9", "Large 16:9"], ["3/4", "Portrait 3:4"]])}
-          ${choix("Remplissage", "a.fit", [["", "Remplir (rogne)"], ["contain", "Image entière"]])}${coche("a.zoom", "Léger zoom au survol")}${boutonSurvol()}
-          ${sous("Titres")}${num("Taille", "a.tt", { min: 10, max: 80, u: "px" })}${couleur("Couleur", "a.tc")}${sous("Textes")}${num("Taille", "a.xt", { min: 9, max: 40, u: "px" })}
-          ${sous("Boutons")}${couleur("Fond", "a.bf")}${couleur("Texte", "a.bco")}${num("Coins arrondis", "a.br", { min: 0, max: 60, u: "px" })}${num("Marge intérieure", "a.bp", { min: 2, max: 30, u: "px" })}${num("Taille du texte", "a.bt", { min: 9, max: 40, u: "px" })}
-          ${segs("Place", "a.bal", TROIS.concat([["e", "⇹", "Toute la largeur"]]))}${coche("a.tout", "Tout le bloc est cliquable")}`);
+        + BlocsPlus.presentation(d);      // mod-blocs.js
     },
   },
   tableau: {

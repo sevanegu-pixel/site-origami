@@ -416,12 +416,21 @@ function mepVit(doc) {
     var x = ({ c: 0.5, d: 1 }[a.charAt(0)] || 0) * W + (p[3] || 0) + w / 2, y = ({ m: 0.5, b: 1 }[a.charAt(1)] || 0) * H + p[0] + h / 2;
     return { n: n, g: x - dx, d: x + dx, h: y - dy, b: y + dy, v: a.charAt(1), h0: h, k: co * p[2], tourne: !!p[1] || p[2] !== 1 };
   }
+  function parLien(r, liste, montre) { // « #son-titre » dans l'adresse de la page, ou dans un lien : cette entrée s'ouvre. liste() : celles du module ; montre(j)
+    var va = function (ev) {
+      var h = ""; try { h = decodeURIComponent(win.location.hash.slice(1)); } catch (err) {}
+      var l = liste(), j = h ? l.findIndex(function (b) { return b.getAttribute("data-h") === h; }) : -1; if (j < 0 || !r.isConnected) return;
+      montre(j); var e = r.classList.contains("mepw-acc") ? l[j] : r, y = e.getBoundingClientRect().top; if (ev || y < 0 || y > win.innerHeight * 0.6) win.scrollTo({ top: Math.max(0, win.scrollY + y - 90), behavior: ev ? "smooth" : "auto" });
+    };
+    if (edition() || !liste().some(function (b) { return b.hasAttribute("data-h"); })) return;
+    win.addEventListener("hashchange", va); va();
+  }
   function ecart(n, vrai) {               // de combien un module qui pousse est plus haut qu'à l'arrivée sur la page, par les volets qu'on a ouverts ou fermés
     var r = edition() && !vrai ? null : [].filter.call(n.children, function (x) { return x.hasAttribute("data-pousse"); })[0], ds = r ? miens(r, "details") : [], t = 0, la, cs, on, k;
     if (!r) return 0;
     la = r.getAttribute("data-pousse").split(",");
     if (r.classList.contains("mepw-acc")) {
-      ds.forEach(function (d, i) { var o = la.indexOf(String(i)) >= 0; if (d.open !== o) t += d.open ? volet(d) : -volet(d); });
+      ds.forEach(function (d, i) { var o = la.indexOf(String(i)) >= 0; if (d.__mwPlein != null) t += d.clientHeight - d.firstElementChild.offsetHeight - (o ? d.__mwPlein : 0); else if (d.open !== o) t += d.open ? volet(d) : -volet(d); });      // __mwPlein : il est en train de se dérouler
       return t;
     }
     if (r.hasAttribute("data-haut")) return 0;
@@ -539,16 +548,60 @@ function mepVit(doc) {
     ds.forEach(function (d, j) {
       d.addEventListener("toggle", function () {
         var change = d.open !== connu[j]; connu[j] = d.open;
-        if (change && d.open && r.hasAttribute("data-un")) ds.forEach(function (x) { if (x !== d) x.open = false; });
+        if (change && d.open && r.hasAttribute("data-un") && !d.__mwAnim) ds.forEach(function (x) { if (x !== d) x.open = false; });
         etat.n = ds.length; etat.o = []; ds.forEach(function (x, k) { if (x.open) etat.o.push(k); });
         if (change) panneau(d, d.open);
       });
     });
+    if (r.getAttribute("data-ouv") === "deroule" && ds[0] && ds[0].animate) ds.forEach(function (d) {      // il se déroule, et se referme, peu à peu
+      d.firstElementChild.addEventListener("click", function (ev) {
+        if (edition() || ev.defaultPrevented || (win.matchMedia && win.matchMedia("(prefers-reduced-motion:reduce)").matches)) return;
+        ev.preventDefault(); var ouvre = !(d.open && d.__mwSens !== -1); deroule(d, ouvre);
+        if (ouvre && r.hasAttribute("data-un")) ds.forEach(function (x) { if (x !== d && x.open && x.__mwSens !== -1) deroule(x, false); });
+      });
+    });
+    function deroule(d, ouvre) {
+      var s = d.firstElementChild, h0 = d.offsetHeight, bords = d.offsetHeight - d.clientHeight, cote = r.getAttribute("data-sens") === "h" && win.getComputedStyle(s).position === "absolute", plein, h1, a;
+      if (cote) { d.open = ouvre; return; }      // côte à côte, c'est leur largeur qui change (le css s'en charge)
+      if (d.__mwAnim) { d.__mwAnim.onfinish = null; d.__mwAnim.cancel(); }
+      if (ouvre) d.open = true;
+      plein = d.offsetHeight - bords - s.offsetHeight; d.__mwPlein = plein; h1 = s.offsetHeight + bords + (ouvre ? plein : 0); d.__mwSens = ouvre ? 1 : -1;
+      a = d.__mwAnim = d.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: parseFloat(r.getAttribute("data-od")) || 380, easing: "cubic-bezier(.3,.8,.3,1)", fill: "forwards" });
+      d.classList.toggle("mepw-ferme", !ouvre);      // son signe revient dès qu'il commence à se refermer
+      a.onfinish = function () { d.__mwAnim = null; d.__mwPlein = null; d.__mwSens = 0; if (!ouvre) d.open = false; d.classList.remove("mepw-ferme"); a.cancel(); hauteurs(); };
+    }
+    parLien(r, function () { return ds; }, function (j) { ds[j].open = true; });
     r.__mwVa = function (k, seul) {      // montre ce volet ; seul : et ferme les autres
       if (!ds[k]) return;
       if (seul || r.hasAttribute("data-un")) ds.forEach(function (x, j) { if (j !== k) x.open = false; });
       ds[k].open = true;
     };
+  }
+
+  /* ----- blocs : ceux qui défilent sur une ligne, et les cartes qui se retournent (mod-blocs.js) ----- */
+  function blocs(r, etat) {
+    var l = miens(r, ".mepw-bloc"), nav = r.parentNode && [].filter.call(r.parentNode.children, function (x) { return x.classList.contains("mepw-bn"); })[0], minuterie = 0;
+    if (r.getAttribute("data-dispo") === "retourne") r.addEventListener("click", function (ev) {      // au doigt : un appui la retourne
+      var b = ev.target.closest(".mepw-bloc"); if (edition() || !b || l.indexOf(b) < 0 || ev.target.closest("a,button,input,select,textarea,label,video,audio,iframe") || !win.matchMedia("(hover:none)").matches) return;
+      b.classList.toggle("mepw-dos");
+    });
+    if (!r.hasAttribute("data-def") || !l.length) return;
+    var prec = nav && nav.querySelector(".mepw-prec"), suiv = nav && nav.querySelector(".mepw-suiv"), points = nav ? tous(nav, ".mepw-bp>button") : [];
+    var pas = function () { return l.length > 1 ? l[1].offsetLeft - l[0].offsetLeft : r.clientWidth; }, bout = function () { return r.scrollWidth - r.clientWidth; }, ou = function () { return Math.round(r.scrollLeft / (pas() || 1)); };
+    var dit = function () {
+      var k = ou(), fin = r.scrollLeft >= bout() - 2; if (fin && bout() > 2) points.forEach(function (p, j) { p.classList.toggle("on", j === Math.max(k, Math.ceil(bout() / (pas() || 1)))); }); else points.forEach(function (p, j) { p.classList.toggle("on", j === k); });
+      points.forEach(function (p, j) { p.style.display = j > Math.ceil((bout() - 2) / (pas() || 1)) ? "none" : ""; });      // un point par arrêt possible
+      if (prec) prec.disabled = r.scrollLeft < 2; if (suiv) suiv.disabled = fin; etat.x = r.scrollLeft;
+    };
+    var va = function (k, net) { r.scrollTo({ left: Math.max(0, Math.min(bout(), k * pas())), behavior: net ? "auto" : "smooth" }); };
+    var stop = function () { win.clearInterval(minuterie); };
+    if (prec) prec.addEventListener("click", function () { stop(); va(ou() - 1); }); if (suiv) suiv.addEventListener("click", function () { stop(); va(ou() + 1); });
+    points.forEach(function (p, j) { p.addEventListener("click", function () { stop(); va(j); }); });
+    r.addEventListener("scroll", dit, { passive: true }); if (win.ResizeObserver) new win.ResizeObserver(dit).observe(r);
+    if (etat.x) r.scrollLeft = etat.x; dit();
+    var s = parseFloat(r.getAttribute("data-auto")); if (!s) return;
+    ["pointerdown", "wheel", "touchstart"].forEach(function (t) { r.addEventListener(t, stop, { passive: true }); });
+    minuterie = win.setInterval(function () { if (!r.isConnected) { stop(); return; } if (edition() || doc.hidden || r.matches(":hover,:focus-within") || win.matchMedia("(prefers-reduced-motion:reduce)").matches) return; va(r.scrollLeft >= bout() - 2 ? 0 : ou() + 1); }, s * 1000);
   }
 
   /* ----- onglets ----- */
@@ -576,11 +629,6 @@ function mepVit(doc) {
       win.clearInterval(minuterie); var s = parseFloat(r.getAttribute("data-auto")); if (!s) return;
       minuterie = win.setInterval(function () { if (!r.isConnected) { win.clearInterval(minuterie); return; } if (edition() || doc.hidden || r.matches(":hover,:focus-within") || win.matchMedia("(prefers-reduced-motion:reduce)").matches) return; va((etat.i + 1) % boutons().length); }, s * 1000);
     };
-    var parAdresse = function (ev) {   // « #son-titre » dans l'adresse de la page, ou dans un lien : cet onglet s'ouvre
-      var h = ""; try { h = decodeURIComponent(win.location.hash.slice(1)); } catch (err) {}
-      var j = h ? boutons().findIndex(function (b) { return b.getAttribute("data-h") === h; }) : -1; if (j < 0 || !r.isConnected) return;
-      va(j); win.clearInterval(minuterie); var y = r.getBoundingClientRect().top; if (ev || y < 0 || y > win.innerHeight * 0.6) win.scrollTo({ top: Math.max(0, win.scrollY + y - 90), behavior: ev ? "smooth" : "auto" });
-    };
     barre.addEventListener("click", function (ev) { var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0) { va(j); win.clearInterval(minuterie); } });
     barre.addEventListener("pointerover", function (ev) { if (!r.hasAttribute("data-surv") || edition() || ev.pointerType === "touch") return; var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0 && j !== etat.i) va(j); });
     barre.addEventListener("keydown", function (ev) {
@@ -593,7 +641,7 @@ function mepVit(doc) {
     va(etat.i);
     if (win.ResizeObserver && (ind || r.hasAttribute("data-nw") || r.hasAttribute("data-tel"))) { var ro = new win.ResizeObserver(place); ro.observe(barre); boutons().forEach(function (b) { ro.observe(b); }); }
     suite();
-    if (!edition() && boutons().some(function (b) { return b.hasAttribute("data-h"); })) { win.addEventListener("hashchange", parAdresse); parAdresse(); }
+    parLien(r, boutons, function (j) { va(j); win.clearInterval(minuterie); });
   }
 
   /* ----- compte à rebours ----- */
@@ -1205,7 +1253,7 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-blocs", blocs], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});

@@ -1,14 +1,14 @@
 /* Origami Atelier : les styles tout faits d'un module déjà posé. Un clic change toute son allure et garde tout ce qu'il contient ; chaque réglage reste ensuite
    modifiable, et « Annuler » revient. Les vignettes sont le module lui-même, avec ses vrais titres, en petit.
    Un style, dans STYLES_MODULES.<type> : { id, n (son nom), d: C => les données (celles d'elements.js et de mod-*.js), p: C => les parties (mod-parties.js : { clé: { d, c, t, m } }),
-   x: (C, entrée, rang) => ce qu'il donne à chaque entrée (ic, parts) }. C : les couleurs du site (texte, accent, sur l'accent, page), pour qu'un style aille partout.
+   x: (C, entrée, rang, combien) => ce qu'il donne à chaque entrée (ic, parts) }. C : les couleurs du site (texte, accent, sur l'accent, page), pour qu'un style aille partout.
    GARDE : ce qui n'est pas de l'allure, et qu'un style ne touche donc pas. « Transformer en » : le même contenu dans un autre module (TRANSFORME). */
 "use strict";
 const STYLES_MODULES = {}, MONO = "'Courier New',Courier,monospace";
 
 const Styles = (() => {
   const GARDE = { onglets: /^(items|pousse|auto|surv|liens)$/, accordeon: /^(items|pousse|un|liens)$/, blocs: /^(items|tout|ratio)$/ };
-  const DE_ENTREE = /^(ic)$/;
+  const DE_ENTREE = /^(ic)$/, A_STYLE = { blocs: ["l", "r"] };      // ce que l'on garde d'une entrée si elle l'a déjà ; ce qui n'est que de l'allure
   const ajout_ = () => sel ? ajoutDe(sel) : null, entrees = d => (d.items || []).filter(Boolean);
 
   /* ---------- les couleurs ---------- */
@@ -26,7 +26,8 @@ const Styles = (() => {
   function donnees(type, st, d0, C) { // les données du module une fois ce style posé
     const d = {}; Object.keys(d0).forEach(k => { if (GARDE[type].test(k)) d[k] = copie(d0[k]); });
     Object.assign(d, copie(st.d(C))); if (st.p) d.parts = copie(st.p(C));
-    entrees(d).forEach((x, i) => { delete x.parts; const plus = st.x ? st.x(C, x, i) : null; if (plus) Object.keys(plus).forEach(k => { if (!DE_ENTREE.test(k) || x[k] == null) x[k] = copie(plus[k]); }); else if (st.ic === false) delete x.ic; });
+    entrees(d).forEach((x, i, l) => { const n = l.length; delete x.parts; (A_STYLE[type] || []).forEach(k => delete x[k]); if (x.ics) { if (x.ic === x.ics) delete x.ic; delete x.ics; }      // un symbole venu d'un autre style
+      const plus = st.x ? st.x(C, x, i, n) : null; if (plus) Object.keys(plus).forEach(k => { if (plus[k] == null || (DE_ENTREE.test(k) && x[k] != null)) return; if (plus[k] === false) { delete x[k]; return; } x[k] = typeof plus[k] === "object" ? copie(plus[k]) : plus[k]; if (k === "ic") x.ics = x.ic; }); });
     return d;
   }
   const styleDe = (type, id) => (STYLES_MODULES[type] || []).find(x => x.id === id);

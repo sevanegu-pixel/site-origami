@@ -53,7 +53,8 @@ const OngletsPlus = (() => {
   const R = "mep-a .mepw-ong", T = ">.mepw-ong-t", B = T + ">button", K = ">.mepw-ong-p", C = K + ">.mepw-ong-c", TEL = "@media (max-width:760px)", CALME = "@media (prefers-reduced-motion:reduce)";
   const q = (a, l) => l.map(([x, r]) => `${R}${a}${x}{${r}}`).join("");
   const LE = "var(--mw-le,1px) solid var(--mw-lc,#80808066)", AE = "var(--mw-ae,3px)", AT = "var(--mw-at,var(--mep-c3,#9781ff))", r_ = "var(--mw-r,0px)";
-  const defile = a => q(a, [[T, "flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain"], [T + "::-webkit-scrollbar", "display:none"], [B, "flex:none;white-space:nowrap"]]) + q("[data-egal]" + a, [[B, "flex:1 0 auto"]]);
+  const defile = a => q(a, [[T, "flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain"], [T + "::-webkit-scrollbar", "display:none"], [B, "flex:none;white-space:nowrap"]]) + q("[data-egal]" + a, [[B, "flex:1 0 auto"]])
+    + q(a, [[T, "justify-content:flex-start"]]) + q(a + '[style*="--mw-al:center"]', [[B + ":first-child", "margin-left:auto"], [B + ":last-of-type", "margin-right:auto"]]) + q(a + '[style*="--mw-al:flex-end"]', [[B + ":first-child", "margin-left:auto"]]);      // centrés tant qu'ils tiennent, depuis le début sinon
   const SELON = [
     [d => pos(d) === "d", q('[data-pos="d"]', [["", "flex-direction:row-reverse"], [T, `flex:0 0 var(--mw-ll,180px);flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;border-bottom:0;border-left:${LE}`],
       [B, `margin:0 0 0 calc(var(--mw-le,1px)*-1);border-radius:0 ${r_} ${r_} 0;border-bottom:0;border-left:${AE} solid transparent`], [B + ".on", `border-left-color:${AT}`]])
@@ -115,5 +116,5 @@ const OngletsPlus = (() => {
     ongVoir: () => { const M = sel, n = Zones.entrees(ajoutDe(M)).length, r = Zones.coque(M), k = Math.max(0, Zones.ouverte(M)); if (!r || !r.__mwVa || n < 2) return; doc.documentElement.classList.add("mep-passe"); r.__mwVa((k + 1) % n); setTimeout(() => { if (r.isConnected) r.__mwVa(k); setTimeout(() => doc.documentElement.classList.remove("mep-passe"), 900); }, 1100); },
   };
   function branche() { const c = panneau.querySelector("[data-ong-dep]"); if (c) c.addEventListener("change", () => { Zones.entrees(ajout()).forEach((x, i) => { if (i === +c.value && i) x.dep = true; else delete x.dep; }); rendu(); valide(); peint(); }); }
-  return { attrs, vars, rang, titre, adresse: adresse_, bulle, fin, pos, arrivee, garni, ind, entree, presentation, branche, pose, FAITS };
+  return { attrs, vars, rang, titre, numero, adresse: adresse_, bulle, fin, pos, arrivee, garni, ind, entree, presentation, branche, pose, FAITS };
 })();

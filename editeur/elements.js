@@ -214,9 +214,9 @@ const ELEMENTS = {
   accordeon: {
     nom: "Accordéon", ic: "≡", texte: true, css: ["accordeon"], auto: () => true,
     html(d) {
-      return `<div class="mepw mepw-acc" data-signe="${/^(chevron|fleche|aucun)$/.test(d.signe) ? d.signe : "plus"}"${d.cote === "g" ? ' data-cote="g"' : ""}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}${d.pousse ? ` data-pousse="${(d.items || []).filter(Boolean).map((x, i) => x.ouvert ? i : -1).filter(i => i >= 0).join(",")}"` : ""}`
-        + st({ "--mw-gap": px(d.gap), "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-tf": d.tf, "--mw-ts": d.ts, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-sc": d.sc, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-ct": px(d.ct) })
-        + `>${(d.items || []).filter(Boolean).map((x, i) => `<details${x.ouvert ? " open" : ""}><summary data-mepw-nav><span>${esc(x.t || "")}</span><i aria-hidden="true"></i></summary>${garnit(x, "items." + i, '<div class="mepw-acc-c"')}</details>`).join("")}</div>`;
+      return `<div class="mepw mepw-acc" data-signe="${AccordeonPlus.signe(d)}"${d.cote === "g" ? ' data-cote="g"' : ""}${AccordeonPlus.attrs(d)}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}${d.pousse ? ` data-pousse="${(d.items || []).filter(Boolean).map((x, i) => x.ouvert ? i : -1).filter(i => i >= 0).join(",")}"` : ""}`
+        + st({ "--mw-gap": px(d.gap), "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-tf": d.tf, "--mw-ts": d.ts, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-sc": d.sc, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-ct": px(d.ct), ...AccordeonPlus.vars(d) })      // AccordeonPlus : ce qu'il a de plus (mod-accordeon.js)
+        + `>${(d.items || []).filter(Boolean).map((x, i) => `<details${x.ouvert ? " open" : ""}${AccordeonPlus.adresse(x, i, d)}><summary data-mepw-nav><span>${AccordeonPlus.titre(x, i, d)}</span><i aria-hidden="true"${AccordeonPlus.signes(d)}></i></summary>${garnit(x, "items." + i, '<div class="mepw-acc-c"')}</details>`).join("")}</div>`;
     },
   },
   onglets: {
@@ -273,10 +273,11 @@ const ELEMENTS = {
     html(d, a, it) {
       const items = (d.items || []).filter(Boolean), cols = bornes(d.cols, 1, 6, 3), colst = aPartTab(d.colst, 1, 6), colsm = bornes(d.colsm, 1, 3, 1), k = d.img === "g" ? bornes(d.il, 10, 80, 40) / 100 : 1;
       const wd = (it && it.d && it.d.w) || 900, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd;
-      return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}`
+      const X = BlocsPlus;             // ce qu'ils ont de plus (mod-blocs.js)
+      return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}${X.attrs(d)}`
         + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-gap": px(d.gap), "--mw-f": d.fond, "--mw-co": d.couleur, "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-al": d.al, "--mw-ratio": d.ratio, "--mw-fit": d.fit, "--mw-il": d.img === "g" ? bornes(d.il, 10, 80, 40) + "%" : null, "--mw-p": px(d.pad),
-          "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal] })
-        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k, wt / (colst || cols) * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}${x.zh ? caseZone(x) : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.zh ? "" : caseZone(x)}${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
+          "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal], ...X.vars(d) })
+        + `>${items.map((x, i) => `<article class="mepw-bloc"${X.taille(x)}>${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k, wt / (colst || cols) * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}${X.devant(x, i, d)}<div class="mepw-bloc-c">${X.tete(x, i, d)}${x.t ? `<h3>${esc(x.t)}</h3>` : ""}${x.zh ? caseZone(x) : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.zh ? "" : caseZone(x)}${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>${X.suite(d, items)}`;
     },
   },
   tableau: {
@@ -450,9 +451,10 @@ const TIENT = {
 /* Une zone suit le fil du module : elle prend la largeur de sa case, et sa hauteur est celle de ce qu'elle contient (vivant.js). Les variables du module
    s'arrêtent à sa porte : un accordéon posé dans un onglet ne prend ni ses couleurs ni ses coins. */
 let varsModules = "";
-const cssZones = () => {
+const cssZones = plus => {             // plus : les règles de CSS_SELON que la page demande ; leurs variables aussi s'arrêtent là
   if (!varsModules) varsModules = [...new Set(Object.values(CSS_ELEMENTS).join("").match(/--mw-[a-z0-9-]+/g))].sort().map(v => v + ":initial").join(";");
-  return `mep-a .mepw-z{display:block;position:relative;min-width:0;margin:0;padding:0;${varsModules}}`
+  const v = [...new Set((plus || "").match(/--mw-[a-z0-9-]+/g) || [])].filter(x => !varsModules.split(";").includes(x + ":initial")).sort().map(x => ";" + x + ":initial").join("");
+  return `mep-a .mepw-z{display:block;position:relative;min-width:0;margin:0;padding:0;${varsModules}${v}}`
     + `mep-a .mepw-z>mep-a{position:relative!important;left:auto!important;top:auto!important;width:auto!important;z-index:0;visibility:inherit;overflow:visible}`
     + `mep-a .mepw-x:empty{display:none}mep-a .mepw-x:not(:empty)+.mepw-z,mep-a .mepw-z+.mepw-x:not(:empty){margin-top:14px}`;
 };
@@ -466,6 +468,6 @@ function cssElements(aj) {            // les règles dont ces ajouts ont besoin,
     if (E && E.cssPropre) propres += E.cssPropre(a);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
-  const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]);
-  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("") + (zones ? cssZones() : "") + propres : "";
+  const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]), selon = CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("");
+  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + selon + (zones ? cssZones(selon) : "") + propres : "";
 }
