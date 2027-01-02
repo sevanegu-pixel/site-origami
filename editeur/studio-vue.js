@@ -242,7 +242,7 @@ function StudioVue(E, hote) {
   function boiteSous(ev) { const [u, v] = ouFilm(ev), l = E.boites(), j = 8; for (let n = l.length; n--;) { const b = l[n], [x, y] = tourne2((u - b.x) * V.R.l, (v - b.y) * V.R.h, -b.a); if (Math.abs(x) <= b.l * V.R.l / 2 + j && Math.abs(y) <= b.h * V.R.h / 2 + j) return b; } return null; }      // celle du dessus d'abord
   const AIMANT = 7; let guides = null;
   function tireBoite(ev, b, p) {
-    const tete = !!ev.target.parentNode.classList && ev.target.parentNode.classList.contains("tete");
+    const tete = !!ev.target.closest(".st-boite.tete");
     const [u0, v0] = ouFilm(ev), suite = "boite" + ev.timeStamp, L = V.R.l, H = V.R.h, l0 = b.l * L, h0 = b.h * H, cx0 = b.x * L, cy0 = b.y * H; let loin = false;
     regle(ev, e => {
       const [u, v] = ouFilm(e), dx = (u - u0) * L, dy = (v - v0) * H; if (!loin && Math.hypot(dx, dy) < 3) return; loin = true; guides = null;
