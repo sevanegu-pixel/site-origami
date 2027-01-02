@@ -12,11 +12,12 @@
    éléments qu'une page au moins règle à part ; l'entrée d'une page dit dans out.propres les rubriques de body qui sont à elle. */
 "use strict";
 const PORTEE = {                      // les rubriques de « Toute la page » : leurs réglages, et les mots pour les dire (son : une page ; leur : plusieurs)
-  fond: { k: /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|texd|texq|texpos|bgtexte|av|ap|zon)$/, nom: "Fond", son: "son propre fond", leur: "leur propre fond", commun: "le fond commun", ce: "Ce fond" },
+  fond: { k: /^(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|texd|texq|texpos|bgtexte|av|ap|zon|dec)$/, nom: "Fond", son: "son propre fond", leur: "leur propre fond", commun: "le fond commun", ce: "Ce fond" },
   texte: { k: /^(st|font|gras|ital|deco|dt|maj|align|alignf|ls|ws|retrait|color|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|fs|lh|al)$/, nom: "Texte", son: "ses propres réglages de texte", leur: "leurs propres réglages de texte", commun: "le texte commun", ce: "Ce texte" },
   bordure: { k: /^(bd|rayon|rayons|rond|filet|orne)$/, nom: "Bordure", son: "sa propre bordure", leur: "leur propre bordure", commun: "la bordure commune", ce: "Cette bordure" },
   effets: { k: /^(omb|ombs|refl|op|opf|mel|sansmasque|fil|bflou|fx|fxo|fxq|fxpos|fxau|fxf|fxr)$/, nom: "Effets", son: "ses propres effets", leur: "leurs propres effets", commun: "les effets communs", ce: "Ces effets" },
   nav: { k: /^(mnu|doux|arret|barr|lns|selt)$/, nom: "Navigation", son: "ses propres réglages de navigation", leur: "leurs propres réglages de navigation", commun: "les réglages communs", ce: "Ces réglages", tous: true },      // tous : d'office pour toutes les pages (navigation.js)
+  souris: { k: /^(cur|lum)$/, nom: "Souris", son: "ses propres effets de souris", leur: "leurs propres effets de souris", commun: "la souris commune", ce: "Ces effets de souris", tous: true },      // anime-souris-volet.js
   plus: { k: /./, nom: "Plus", son: "ses propres réglages", leur: "leurs propres réglages", commun: "les réglages communs", ce: "Ces réglages" },
 };
 const PORTEE_ELEMENT = { nom: "Réglages", son: "ses propres réglages pour cet élément", leur: "leurs propres réglages pour cet élément", commun: "les réglages communs", ce: "Ces réglages" };
@@ -228,7 +229,7 @@ function porteeArrive() {             // une page vient de s'afficher (brancheCa
    de la page ne se verrait presque pas. Leurs feuilles de style écrivent donc cette couleur var(--mep-fp,#000) dans le cours de la page, et
    var(--mep-fo,#000) pour ce qui passe par-dessus (un menu ouvert), qui doit rester plein. « zon » (1 : oui, 0 : non) dit s'ils suivent le fond de la
    page : oui dès qu'un fond est choisi dans l'appli, sauf si on décoche la case. Traduit par declZones (moteur.js). */
-const aFondPage = c => !!c && (plein(c.bg) || plein(c.bgi) || plein(c.deg) || plein(c.tex));
+const aFondPage = c => !!c && (plein(c.bg) || plein(c.bgi) || plein(c.deg) || plein(c.tex) || plein(c.dec));
 let zonesSans = false;                // un fond choisi avant que ce réglage existe : on n'y ajoute rien
 function porteeZones() {              // avant chaque rendu : le premier fond choisi emmène les zones de sa couleur ; un fond retiré n'en laisse pas la trace
   const it = P.el.body, c = it && it.c; if (!c) { zonesSans = false; return; }
@@ -248,7 +249,7 @@ const FOND_IMAGE = ["bgi", "bgs", "bgsv", "bgz", "bgn", "bgx", "bgy", "bgr", "bg
 const porteeFondDe = it => { const c = (porteePrend(it, p => p === "fond") || {}).c; return aFondPage(c) ? c : null; };
 const fondCommun = () => porteeFondDe(porteeFermeCorps(P.el.body, (P.com || {}).body).B);
 const fondVue = c => c ? declFond(Object.assign({}, c, { bga: "", bgtexte: null })).replace(/!important/g, "") : "";      // un carré qui montre ce fond
-const fondDit = c => !c ? "" : c.bgi ? "une image" : plein(c.deg) ? "un dégradé" : c.bg ? (plein(c.tex) ? "une couleur et une texture" : "une couleur") : "une texture";
+const fondDit = c => !c ? "" : c.bgi ? "une image" : plein(c.deg) ? "un dégradé" : c.bg ? (plein(c.tex) ? "une couleur et une texture" : "une couleur") : plein(c.tex) ? "une texture" : "un décor animé";
 function fondColore(c, v) {           // une couleur seule à la place de ce fond
   FOND_IMAGE.concat("deg", "tex", "bgtexte").forEach(k => delete c[k]); if (v) { c.bg = v; if (c.zon == null) c.zon = 1; } else { delete c.bg; delete c.zon; }
 }

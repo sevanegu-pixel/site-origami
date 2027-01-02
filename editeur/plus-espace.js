@@ -5,7 +5,7 @@
      c.qd             quand il se montre : { de, a : deux dates ; tz ; j : jours de la semaine (1 à 7) ; h1, h2 : heures ; inv : il se cache au lieu de se montrer ;
                       ap : secondes ; df : part de la page descendue ; vi : 1 première visite, 2 les suivantes ; sy : appareils ; lg : langues ; g : sa place reste vide ;
                       cl : caché jusqu'à un clic (plus-clics.js) ; ar : comment il arrive ; dr : en combien de temps }
-     c.cur            le curseur de la souris dessiné : { n : symbole, c, t : taille en px, o : le point qui clique }      c.trav : la souris passe à travers
+     c.dcur           le curseur de la souris dessiné : { n : symbole, c, t : taille en px, o : le point qui clique }      c.trav : la souris passe à travers
      c.nosel          le texte ne se sélectionne pas, l'image ne s'attrape pas                     c.pasimp : ne s'imprime pas
    Ce qui demande un script chez le visiteur (c.qd) est dans plus-vivant.js. */
 "use strict";
@@ -35,7 +35,7 @@ function cssEspace(s, it, c, L, sur) {
     if (!A3D(G)) sur[x.ou] += `${s}${x.sel}{transform:${nu}${I}}`;      // de quoi partir : les deux transformations ont les mêmes étapes, le passage est donc en 3D
     sur[x.ou] += `html:not(.mep-edit) ${s}${x.sel}:hover,html:not(.mep-edit) ${s}${x.sel}.mepp-tenu{transform:${transfoGeo(G, it, loupe, dx, dy) || nu}${I}}`;
   });
-  if (c.cur && c.cur.n) { const u = curseurDessine(c.cur); if (u) r += `${s},${s} *{cursor:${u}${I}}`; } else if (c.curseur && !estAjout(s)) r += `${s} a,${s} button{cursor:inherit${I}}`;
+  if (c.dcur && c.dcur.n) { const u = curseurDessine(c.dcur); if (u) r += `${s},${s} *{cursor:${u}${I}}`; } else if (c.curseur && !estAjout(s)) r += `${s} a,${s} button{cursor:inherit${I}}`;
   if (c.trav) r += `html:not(.mep-edit) ${s},html:not(.mep-edit) ${s} *{pointer-events:none${I}}`;
   if (c.nosel) r += `html:not(.mep-edit) ${s},html:not(.mep-edit) ${s} *{-webkit-user-select:none${I}user-select:none${I}-webkit-user-drag:none${I}-webkit-touch-callout:none${I}}`;
   if (c.pasimp) r += `@media print{${s}{display:none${I}}}`;
@@ -92,8 +92,8 @@ const Espace = (() => {
     return (t ? vu ? "◉ En ce moment, un visiteur le voit" + (d ? ", s'il remplit les autres conditions." : ".") : "◌ En ce moment, un visiteur ne le voit pas." : vu ? "◉ Un visiteur le voit dès que ces conditions sont remplies." : "◌ Un visiteur le voit tant que ces conditions ne sont pas remplies.") + " Ici, il reste toujours visible.";
   }
   function curseur(c) {
-    const x = c.cur || {};
-    return champSymbole("Ou un dessin", "c.cur.n", x.n) + (x.n ? couleur("Sa couleur", "c.cur.c") + num("Sa taille", "c.cur.t", { min: 16, max: 96, u: "px", ph: 32 }) + choix("Il clique", "c.cur.o", [["", "par son milieu"], ["hg", "par son coin en haut à gauche"], ["h", "par sa pointe, en haut"]]) : "")
+    const x = c.dcur || {};
+    return champSymbole("Ou un dessin", "c.dcur.n", x.n) + (x.n ? couleur("Sa couleur", "c.dcur.c") + num("Sa taille", "c.dcur.t", { min: 16, max: 96, u: "px", ph: 32 }) + choix("Il clique", "c.dcur.o", [["", "par son milieu"], ["hg", "par son coin en haut à gauche"], ["h", "par sa pointe, en haut"]]) : "")
       + coche("c.trav", "La souris passe à travers (ce qui est dessous se clique)") + coche("c.nosel", "On ne peut ni le sélectionner ni l'attraper") + coche("c.pasimp", "Ne s'imprime pas");
   }
   const CURSEURS = [["text", "Trait de texte"], ["move", "Déplacer"], ["grabbing", "Main fermée"], ["zoom-out", "Loupe, moins"], ["help", "Point d'interrogation"], ["wait", "Attente"], ["progress", "Attente et flèche"], ["copy", "Flèche avec un plus"], ["alias", "Flèche recourbée"], ["cell", "Croix épaisse"], ["ew-resize", "Flèches ↔"], ["ns-resize", "Flèches ↕"], ["nwse-resize", "Flèches ⤡"], ["col-resize", "Colonne"]];

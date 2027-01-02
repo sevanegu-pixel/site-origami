@@ -1277,8 +1277,16 @@ def socle_une_fois(parts):
 
 
 def blocs(js, garde):
-    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus."""
-    return re.sub(r"/\*\[([\w-]+)\]\*/.*?/\*\[/\1\]\*/\n?", lambda m: m.group(0) if m.group(1) in garde else "", js, flags=re.S)
+    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus. Un morceau peut dire de
+    quels autres il a besoin : « /*[nom autre…]*/ »."""
+    besoins = {n: b.split() for n, b in re.findall(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/", js)}
+    garde, suite = set(), list(garde)
+    while suite:
+        n = suite.pop()
+        if n not in garde:
+            garde.add(n)
+            suite += besoins.get(n, [])
+    return re.sub(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/\n?(.*?)/\*\[/\1\]\*/\n?", lambda m: m.group(3) if m.group(1) in garde else "", js, flags=re.S)
 
 
 PASSAGES_RYTHMES = ("doux", "regulier", "vif", "lance", "ressort", "rebond", "saccade")
@@ -1358,7 +1366,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1373,6 +1381,10 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("dessins", {}).update(o["dessins"])      # les dessins du gabarit redessinés ou remplacés (mepDessin, dans applique.js)
         if o.get("fixes"):
             data.setdefault("fixes", []).extend(o["fixes"])      # les images de fond qui restent en place : le script pose leur calque (mepFixes, dans applique.js)
+        if o.get("decors"):
+            data.setdefault("decors", []).extend(o["decors"])      # les décors qui bougent (editeur/anime-decor.js)
+        if o.get("souris"):
+            data.setdefault("souris", []).extend(o["souris"])      # ce qui répond à la souris (editeur/anime-souris.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("quand"):
@@ -1435,6 +1447,8 @@ def pose(html, version, page, pages=None, commune=""):
         # Des composants libres (editeur/composants.js) : vivant.js charge leurs fichiers depuis ce dossier, que copie_composants remplit.
         data["cp"] = "../composants/"
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
+    if any('class="mepw mepw-agd"' in a.get("html", "") for a in data["ajouts"]):
+        js = open(os.path.join(HERE, "editeur", "agenda-vit.js"), encoding="utf-8").read() + js      # un agenda : ses dates passées, ses filtres, son calendrier (vivant.js l'appelle)
     if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
@@ -1451,6 +1465,12 @@ def pose(html, version, page, pages=None, commune=""):
         js = open(os.path.join(HERE, "editeur", "plus-objets.js"), encoding="utf-8").read() + js      # applique.js l'appelle
     if data.get("courbes"):
         js = open(os.path.join(HERE, "editeur", "plus-courbe.js"), encoding="utf-8").read() + js      # les lettres posées une à une ; applique.js l'appelle
+    if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
+        scenes = open(os.path.join(HERE, "editeur", "anime-scenes.js"), encoding="utf-8").read()
+        js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + blocs(scenes, {str((d.get("d") or {}).get("t")) for d in data["decors"]}) + js
+    if data.get("souris"):      # les effets de souris, avec les seuls gestes, lumières et curseurs que cette page montre
+        prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
+        js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     if data.get("quand") or data.get("tenus") or "data-mepp-" in blob or re.search(r'#mep-(?:copie|adresse|partage|imprime|retour|plein|hasard|video|montre|va)\b', blob):
         # La vitesse, l'extrait, les boutons d'une vidéo, la seconde image, la loupe, les liens qui copient, partagent, impriment… applique.js l'appelle.

@@ -246,7 +246,7 @@ function listeDe(ev) {                // la liste que vise un bouton (créée au
   return [o, +b.i, b.c];
 }
 function montreItem(i, n) {           // l'élément déplié dans le volet se montre aussi sur la page (onglet, volet d'accordéon, image du diaporama)
-  const e = trouve(sel); if (!e || i == null) return;
+  const e = trouve(sel); if (!e || i == null || ajout().type === "agenda") return;      // une date d'agenda : datesMontrees (agenda-reglages.js)
   e.__mwEtat = Object.assign(e.__mwEtat || {}, { i, o: [i], n }); e.__mepHtml = null; rendu();
 }
 function sousMenus() {                // dans la page de l'appli, seul reste ouvert le sous-menu du lien déplié dans le volet, pour le menu choisi
