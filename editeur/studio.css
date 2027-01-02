@@ -338,6 +338,8 @@ svg.st-zone{overflow:hidden}
 .st-objets span{flex:1;min-width:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
 .at .st-objets button.off{opacity:.55}
 .st-objets small{color:var(--doux);font-variant-numeric:tabular-nums}
+.st-sous{max-height:236px;margin:2px 0 8px;overflow-y:auto}
+.st-bout kbd{margin-left:auto;padding:1px 5px;border-radius:4px;background:#ffffff14;color:var(--doux);font:inherit;font-size:10.5px}
 .st-neuf{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:108px;margin:6px 0 9px;padding:4px;border:1px solid var(--trait);border-radius:8px;background:#121019}
 .at .st-neuf button{height:17px;padding:0;border:0;border-radius:3px;background:#2a2540}
 .at .st-neuf button:hover{background:var(--lav)}
@@ -412,6 +414,7 @@ svg.st-zone{overflow:hidden}
 .tp-t{background:#4b3a86}
 .tp-t[data-sorte=texte]{background:#3f4f9c}
 .tp-t[data-sorte=forme]{background:#7a3f7f}
+.tp-t.sous{background:#2b6a72}
 .tp-t>span{max-width:calc(100% - 10px);padding:4px 9px;text-shadow:0 0 4px #000a}
 .tp-t:is([data-sorte=image],[data-sorte=video])>span{margin:3px 0 0 3px;padding:1px 6px;border-radius:5px;background:#0b0a10a8}
 .tp-s{background:#221c38}
