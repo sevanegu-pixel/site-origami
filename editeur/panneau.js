@@ -213,11 +213,11 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
   ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres, retouches en chaîne"],
-  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens, page sans en-tête ni pied"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
+  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["bouts", "▤", "Haut et bas", "L'en-tête et le pied de page de cette page (ceux du site, les siens, ou aucun), et le passage en y arrivant"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
   bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
-  passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", zonespage: "nav" };
+  passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
 let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
@@ -312,7 +312,7 @@ function peint() {
       <p><b>Boîtes</b> : dans « Ajouter ». Ce qu'on glisse sur une boîte entre dedans et bouge avec elle ; le glisser dehors l'en sort.</p>
       <p><b>Fonds</b> : une image de fond se choisit d'un clic et se recadre en la glissant. Quand une section ou une zone est choisie, ses fonds (image, vidéo) sont proposés en haut de ce volet.</p>
       <p><b>Réglages</b> : les icônes en haut de ce volet rangent les réglages par rubrique ; « Tout » les montre à la suite.</p>
-      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${Teintes.la() ? bouton("teintes", "Couleurs du site…", ' title="Les couleurs et les polices du site, changées sur toutes les pages"') : ""}${bouton("raccourcis", "Raccourcis clavier", Teintes.la() ? "" : ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
+      <div class="outils">${bouton("corps", "Régler toute la page")}${bouton("porteeFonds", "Fond des pages…", ' title="Le fond de toutes les pages, et celui des pages qui ont le leur"')}${bouton("boutsPages", "En-têtes et pieds…", ' title="L\'en-tête et le pied de page de chaque page : celui du site, le sien, ou aucun"')}${Teintes.la() ? bouton("teintes", "Couleurs du site…", ' title="Les couleurs et les polices du site, changées sur toutes les pages"') : ""}${bouton("raccourcis", "Raccourcis clavier", Teintes.la() ? "" : ' class="long"')}</div></div>` + (mode === "edit" && !fenId ? groupeRegles() : "") + caches + alerte;
     branchePanneau(); brancheRegles(); return;
   }
   const cs = win.getComputedStyle(e), it = P.el[sel] || {}, G = genre(e, a), corps = e === doc.body, fil = [], un = n === 1, S = un ? secDe(sel) : null;      // S : une section ajoutée
@@ -324,20 +324,21 @@ function peint() {
   const polices = [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort();
   const O = un ? origineDe(sel) : null, retour = (grp, quoi) => O && O[grp] ? `<div class="outils">${bouton("dorigine", "↺ " + quoi + " du gabarit", ` data-v="${grp}" title="Oublier ces réglages : retrouver ce que le gabarit dessine"`)}</div>` : "";      // O : ce que le gabarit dessine pour cet objet (origine.js)
   const pages = pagesVersion(), chez = un && boiteDe(sel) ? "sa boîte" : "sa section";
-  let h = Pareils.la() ? Pareils.entete(e, ou) : `<div class="entete"><span class="ic">${un ? icone(e, sectionDe(e) === e ? 0 : 1) : "⧉"}</span><div><b>${esc(un ? it.alias || nomDe(e) : Groupes.titre(Groupes.exact()))}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : Groupes.exact() ? `groupe de ${n} objets · ` : ""}réglages pour ${ou}${un && !a && !S && !corps && (it.partout || (!P.el[sel] && communAuSite(e))) ? ", sur toutes les pages" : un && !a && (P.com || {})[sel] && !corps ? ", sur cette page" : ""}</small></div></div>${voletTablette(sels)}
+  let h = Pareils.la() ? Pareils.entete(e, ou) : `<div class="entete"><span class="ic">${un ? icone(e, sectionDe(e) === e ? 0 : 1) : "⧉"}</span><div><b>${esc(un ? it.alias || nomDe(e) : Groupes.titre(Groupes.exact()))}</b><small>${un ? esc(nomDe(e)) + " · " + (estCopie(e) ? "copie · " : "") : Groupes.exact() ? `groupe de ${n} objets · ` : ""}réglages pour ${ou}${un && !a && !S && !corps && !Entetes.aPart(e) && (it.partout || (!P.el[sel] && communAuSite(e))) ? ", sur toutes les pages" : un && !a && ((P.com || {})[sel] || Entetes.aPart(e)) && !corps ? ", sur cette page" : ""}</small></div></div>${voletTablette(sels)}
     <div class="bloc">${un ? `<div class="fil">${fil.slice(-5).map(x => `<button data-fil="${fil.indexOf(x)}" class="${x === e ? "on" : ""}">${esc(nomDe(x))}</button>`).join("›")}</div>` : ""}
     ${dansZone.length ? `<div class="fil fonds" title="Les images et vidéos de cette zone : un clic pour en choisir une et la régler"><span>Dans cette zone</span>${dansZone.map((x, i) => `<button data-danszone="${i}" title="${esc(etiquette(x))}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${fondsVus.length ? `<div class="fil fonds" title="Les images et vidéos posées derrière tout le contenu de la section, sur toute sa largeur : un clic pour en choisir une et la régler"><span>${G === "zone" ? "Fond de toute la section" : "Fond de la section"}</span>${fondsVus.map((x, i) => `<button data-fond="${i}">${icone(x, 1)} ${esc(nomDe(x))}</button>`).join("")}</div>` : ""}
     ${rangSeps()}${rangListes(un ? e : null)}
     ${corps ? "" : `<div class="outils cinq">${bouton("dupliquer", "⧉", ' title="Dupliquer (⌘D)"')}${bouton("suppr", a || S || !un || motRetrait(e) ? "🗑" : "◌", ` title="${S ? `Supprimer la ${S.fen ? "fenêtre" : "section"} et ce qu'elle contient` : a || !un ? "Supprimer" : motRetrait(e) || "Masquer sur " + ou} (⌫)"`)}${bouton("verrou", sels.every(verrou) ? "🔒" : "🔓", ' title="Verrouiller : l\'objet ne bouge plus (⌘L)"')}${bouton("parent", "⤴", ' title="Choisir la zone qui le contient (Échap)"' + (!Groupes.dessus() && ((a && !boiteDe(sel)) || S || !un) ? " disabled" : ""))}${bouton("zero", "↺", ' title="Remettre d\'origine : oublier tous les réglages de cet objet"' + (a || S ? " disabled" : ""))}</div>`}${un && !a && !S && !corps ? Pareils.bouton(e) : ""}</div><!--rubriques-->`;
   if (n > 1) h += Groupes.volet();     // la place, la taille, l'angle de l'ensemble (groupes.js)
+  if (un && !a && !corps) h += Entetes.groupeIci();      // l'en-tête, le pied de page : ce que cette page en fait (entetes.js)
   if (S && S.fen) h += groupesFen(e, it, g, ou);      // une fenêtre surgissante : sa place dans l'écran, ce qui l'ouvre et la ferme, son voile (fenetres.js)
   else if (S) h += groupe("section", "Section", `${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0), re: 1, aide: "Se règle aussi en tirant la poignée du bas de la section" })}
     ${num("Part de l'écran", "g.hv", { min: 10, max: 100, pas: 5, u: "%", aide: "Vide : la hauteur en pixels ci-dessus. 100 : la section prend toute la hauteur de l'écran du visiteur" })}
     ${actes("Ordre dans la page", "ordre", [["-1", "▲ Monter", "Passer avant la section du dessus"], ["1", "▼ Descendre", "Passer après la section du dessous"]])}
     ${g.y || g.x ? `<div class="rang"><label>Décalage</label><span class="petit">${[g.y ? Math.abs(g.y) + " px vers le " + (g.y < 0 ? "haut" : "bas") : "", g.x ? Math.abs(g.x) + " px sur le côté" : ""].filter(Boolean).join(", ")}</span>${bouton("recolle", "Recoller", ' title="La section revient toucher ses voisines"')}</div>` : ""}
     ${cocheAct("partout", it.partout, "Commune à toutes les pages (en-tête, pied de page)")}
-    ${it.partout ? actes("Place", "placeSection", [["haut", "Tout en haut", "Avant le reste, sur chaque page"], ["bas", "Tout en bas", "Après le reste, sur chaque page"]]) : ""}
+    ${actes("Place", "placeSection", (it.partout ? [] : [["", "Libre", "Parmi les autres sections de la page : elle se glisse où on veut"]]).concat([["haut", "En-tête", "Tout en haut, avant le reste"], ["bas", "Pied de page", "Tout en bas, après le reste"]]))}
     ${coche("c.colle", "Reste en haut de l'écran quand la page défile")}
     <div class="outils">${bouton("plusSection", "＋ Section après")}${appareil === "m" ? bouton("empile", "Empiler ses objets", ' title="Range les objets de la section les uns sous les autres, centrés, dans l\'ordre où ils se lisent sur ordinateur"') : ""}</div>
     <p class="petit">La section tient toute la largeur de la page. Sa hauteur se règle à part ${ailleursQue(appareil)}. Fond, dégradé, image, bords tordus : plus bas.</p>`, true);
@@ -458,11 +459,11 @@ function peint() {
     ${quatre("Dedans", ["g.pt", "g.pr", "g.pb", "g.pl"], [parseInt(cs.paddingTop) || 0, parseInt(cs.paddingRight) || 0, parseInt(cs.paddingBottom) || 0, parseInt(cs.paddingLeft) || 0])}${num("Dedans, partout", "g.pad", { u: "px" })}
     ${num("Hauteur minimale", "g.minh", { u: "px" })}<p class="petit">En pixels : haut, droite, bas, gauche. Vide : la valeur d'origine (en gris).</p>`);
   else if (a) h += groupe("marges", "Marge intérieure", num("Dedans, partout", "g.pad", { u: "px" }) + quatre("Côté par côté", ["g.pt", "g.pr", "g.pb", "g.pl"]));
-  if (corps) h += groupesNavigation(c);      // navigation.js
+  if (corps) h += Entetes.groupePage() + groupesNavigation(c);      // entetes.js, navigation.js
   h += groupe("affichage", "Affichage", `${corps ? porteeRang("body", "plus") : ""}${corps || (tientTout(e) && !geo().hide) ? "" : un && !S && otee(e) ? `<div class="fil">${bouton("remet", "↺ Remettre dans la page", ' title="Cet objet a été retiré de la page, sur tous les écrans"')}</div>` : coche("g.hide", S && S.fen ? "Ne s'ouvre pas sur " + ou : "Masquer sur " + ou)}
     ${un && !a && !corps && auMenu(e) ? `<div class="outils">${bouton("menuQuand", "Liens ou ☰, selon l'écran…", ' title="Sur quels écrans le bouton ☰ remplace les liens de ce menu"')}</div>` : ""}
     ${a && !boiteDe(sel) && !fenDe(a.dans) ? cocheAct("libre", a.libre, "Peut dépasser de sa section et passer par-dessus") : ""}
-    ${!un || S || corps || boiteDe(sel) || copieAutour(e) ? "" : a ? cocheAct("partout", it.partout, "Valable sur toutes les pages") : porteeRang(sel)}
+    ${!un || S || corps || boiteDe(sel) || copieAutour(e) ? "" : a ? cocheAct("partout", it.partout, "Valable sur toutes les pages") : Entetes.aPart(e) ? Entetes.note() : porteeRang(sel)}
     ${un && !corps ? reglagesFixe(g, ou) : ""}
     ${G === "boite" ? "" : choix("Ce qui dépasse", "c.dep", [["", "D'origine"], ["visible", "Reste visible"], ["hidden", "Est coupé"], ["auto", "Défile dans le cadre"]])}
     ${choix("Curseur", "c.curseur", [["", "D'origine"], ["pointer", "Main (cliquable)"], ["default", "Flèche"], ["zoom-in", "Loupe"], ["grab", "Main ouverte"], ["crosshair", "Croix"], ["not-allowed", "Interdit"], ["none", "Aucun"]])}`);
@@ -508,7 +509,7 @@ function champs() {                   // remet les valeurs dans les cases sans r
   panneau.querySelectorAll("[data-alpha]").forEach(i => { if (i === document.activeElement) return; i.value = alphaCouleur(lire(i.dataset.alpha)); });
   champsAccroche(); jeuCadrage(); pointsSurvol(); pointsReplis();
   const S = secDe(sel);
-  panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && S.place === b.dataset.v));
+  panneau.querySelectorAll('[data-act="placeSection"]').forEach(b => b.classList.toggle("on", !!S && (S.place || "") === b.dataset.v));
   if (!S && sel) panneau.querySelectorAll('input[data-act="partout"]').forEach(c => { c.checked = !!(P.el[sel] || {}).partout; });
   porteeAJour();                       // « Vaut pour » : toutes les pages, ou celle-ci (portee.js)
 }
@@ -587,14 +588,14 @@ function branchePanneau() {
     accx: ev => regleAccroche("x", ev.currentTarget.dataset.v), accy: ev => regleAccroche("y", ev.currentTarget.dataset.v),
     partout: ev => {
       const it = item(true), a = ajout(), hote = a ? secDe(a.dans) : null;
-      if (secDe(sel)) { partageSection(sel, ev.target.checked); return; }
+      if (secDe(sel)) { Entetes.partage(sel, ev.target.checked); return; }
       if (hote && hote.fen) { ev.target.checked = !!it.partout; dit(hote.partout ? "Cet objet est dans une fenêtre commune à toutes les pages : il l'est avec elle." : "Cet objet est dans une fenêtre propre à cette page. Pour qu'elle s'ouvre partout : la choisir, « Sur toutes les pages du site »."); return; }
       if (hote) { ev.target.checked = !!it.partout; dit(hote.partout ? "Cet objet est dans une section commune à toutes les pages : il l'est avec elle." : "Cet objet est dans une section propre à cette page. Pour qu'il paraisse partout : rendre sa section commune à toutes les pages."); return; }
       if (ev.target.checked) { it.partout = true; if (a) a.partout = true; } else { delete it.partout; if (a) delete a.partout; }
       if (a) suitPartage(sel);          // une boîte emmène ce qu'elle contient
       valide(); peintCalques();
     },
-    placeSection: ev => { const x = secDe(sel); if (!x) return; x.place = ev.currentTarget.dataset.v; rendu(); valide(); peint(); const n = trouve(sel); if (n) montre(n); },
+    placeSection: ev => { const x = secDe(sel); if (!x) return; placeSection(x, ev.currentTarget.dataset.v); rendu(); valide(); peint(); const n = trouve(sel); if (n) montre(n); },
     plusSection: () => ajouteSection(), empile: () => empileSection(sel),
     libre: ev => {                      // passer du calque de la page à l'intérieur de la section, sans bouger
       const a = ajout(), it = item(true);
@@ -613,8 +614,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
-  Object.assign(fait, FAITS_PASSAGES);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
   brancheReplis(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

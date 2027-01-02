@@ -1388,6 +1388,8 @@ def pose(html, version, page, pages=None, commune=""):
             data["copies"] = posees
     if "data-mep-j=" in css.replace('\\"', '"') or "data-mep-j=" in json.dumps(outs, ensure_ascii=False).replace('\\"', '"'):
         html = nomme_dates(html)
+    if data.get("sections") and '<main id="mep-page">' in html:      # une page composée ici : un en-tête, un pied de page communs vont dans sa zone, même posés depuis une page du gabarit (mepParent, applique.js, fait de même sur les autres)
+        data["sections"] = [dict(x, dans="#mep-page") if x.get("place") and not x.get("fen") else x for x in data["sections"]]
     fil = [x for x in data.get("sections") or [] if not x.get("fen")]      # les sections du fil de la page (les fenêtres surgissantes restent cachées jusqu'à leur ouverture)
     ecrite = ecrit_sections(html, data) if fil else None
     if ecrite:
