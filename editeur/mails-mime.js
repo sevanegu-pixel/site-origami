@@ -74,6 +74,14 @@ const MailsMime = (() => {
     if (!l) { let i = 0; const R = new RegExp(MAIL.source, "g"); let m; while ((m = R.exec(t))) { const avant = t.slice(i, m.index).split(/[,;\n>]/).pop().replace(/[<(]\s*$/, ""); r.push(Object.assign({ email: m[0], valeurs: {} }, coupeNom(avant))); i = R.lastIndex; } }
     return r.filter(p => { p.email = p.email.replace(/^['.]+|[.']+$/g, ""); const k = p.email.toLowerCase(); if (!valide(p.email) || vus.has(k)) return false; vus.add(k); return true; });
   }
-  return { ecrit, entete, quoted, base64, base64url, octets, personne, gens, valide, coupeNom, cle };
+  /* Un message d'un formulaire du site porte d'ordinaire le nom de la personne au bout de son objet, où le script de la boîte le prend. Mais un objet choisi dans le formulaire (« Inscription : Atelier clown »)
+     finit par autre chose : le nom n'est gardé que si les réponses le confirment (« Nom : … », « Votre prénom : … »), sinon c'est l'adresse, qui ne trompe pas. entier : le message en entier, pas son début. */
+  function nomSite(nom, email, texte, entier) {
+    const p = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(), n = p(nom), t = " " + p(texte), ECHAP = /[.*+?^${}()|[\]\\]/g; if (!n || !email || n === p(email)) return nom;
+    const mot = "[^a-z](?:prenoms?|noms?|name)(?![a-z])"; if (new RegExp(mot + "(?:[^:]{0,24}:| complet| de famille| et (?:pre)?noms?)? ?" + n.split(" ")[0].replace(ECHAP, "\\$&")).test(t)) return nom;
+    return !entier && t.length > 150 && !new RegExp(mot).test(t) && !t.includes(n) ? nom : email;      // un début de message qui ne montre ni nom ni réponse pareille ne dit rien
+  }
+
+  return { ecrit, entete, quoted, base64, base64url, octets, personne, gens, valide, coupeNom, cle, nomSite };
 })();
 if (typeof module !== "undefined") module.exports = { MailsMime };
