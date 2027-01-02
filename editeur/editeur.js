@@ -1131,9 +1131,36 @@ function brancheCadre() {
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
   doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
+  win.addEventListener("wheel", molette, { passive: false });
   peint();
 }
 frame.addEventListener("load", brancheCadre);
+/* La molette et le balayage à deux doigts sur la page. Laissé au navigateur, le défilement de la page se fait à part (hors du fil de l'appli) :
+   la page bouge aussitôt, mais le cadre de sélection, ses poignées et le contour des sections, dessinés par l'appli au-dessus de la page,
+   ne suivent qu'à l'image d'après, ou plus tard quand l'appli est occupée. Ils traînaient derrière la page puis la rattrapaient.
+   En mode Édition, c'est donc l'appli qui fait défiler la page, et elle redessine le cadre dans le même temps : tout bouge ensemble.
+   Restent au navigateur : ⌘ ou Ctrl (zoom, pincement), Maj, ce qu'un objet de la page prend pour lui (loupe, recadrage…),
+   et une boîte de la page qui défile elle-même dans ce sens (galerie qui défile, fenêtre à ascenseur). */
+function defileSeule(t, dx, dy) {     // une boîte sous la souris peut-elle encore défiler dans le sens du geste ?
+  const h = Math.abs(dx) > Math.abs(dy), d = h ? dx : dy;
+  for (let e = t && t.nodeType === 1 ? t : t && t.parentElement; e && e !== doc.body && e !== doc.documentElement; e = e.parentElement) {
+    const o = win.getComputedStyle(e)[h ? "overflowX" : "overflowY"];
+    if (!/auto|scroll/.test(o)) continue;
+    const pos = h ? e.scrollLeft : e.scrollTop, max = h ? e.scrollWidth - e.clientWidth : e.scrollHeight - e.clientHeight;
+    if (max > 1 && (d < 0 ? pos > 0 : pos < max - 1)) return true;
+  }
+  return false;
+}
+function molette(ev) {
+  if (mode !== "edit" || !doc || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || !ev.cancelable) return;
+  const u = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? win.innerHeight * 0.875 : 1, dx = ev.deltaX * u, dy = ev.deltaY * u;
+  if (!dx && !dy) return;
+  if (defileSeule(ev.target, dx, dy)) return;
+  ev.preventDefault();
+  if (dy) win.scrollBy({ top: dy, behavior: "instant" });
+  if (dx) { if (vue.scrollWidth > vue.clientWidth + 1) vue.scrollLeft += dx * zoom; else win.scrollBy({ left: dx, behavior: "instant" }); }      // la page plus large que l'écran (zoom à 100 %) : c'est la vue qui défile de côté
+  try { calqueAJour(); ascenseurAJour(); } catch (e) {}
+}
 function sousLePointeur(x, y) {       // tous les objets empilés sous un point de la page, du dessus vers le fond
   const haut = doc.elementFromPoint(x, y), zone = haut ? sectionDe(haut.closest("mep-a") ? trouve(cleHote(ajoutDe(selecteur(haut.closest("mep-a"))))) || haut : haut) : doc.body, r = [];
   (fenBoite() || doc).querySelectorAll("mep-a").forEach(e => r.push(e));      // une fenêtre surgissante ouverte : seulement ses objets

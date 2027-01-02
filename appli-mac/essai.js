@@ -2569,36 +2569,50 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
-// 320. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
+// 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
+// moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
+{
+  win.scrollTo({ top: 0, behavior: "instant" }); const z320 = doc.querySelector("main section");
+  choisit(z320); calqueAJour();
+  const ecart320 = () => { const f = frame.getBoundingClientRect(), r = z320.getBoundingClientRect(), q = document.querySelector("#calque .boite:not(.survol)").getBoundingClientRect(); return Math.round(q.top - (f.top + r.top * zoom)); };
+  const e0 = ecart320(), tourne320 = (cible, dy) => { const w = new win.WheelEvent("wheel", { deltaY: dy, bubbles: true, cancelable: true, view: win }); cible.dispatchEvent(w); return w.defaultPrevented; };
+  const pris320 = tourne320(z320, 300), y320 = win.scrollY, e1 = ecart320();
+  verifie(pris320 && y320 > 250 && Math.abs(e1 - e0) <= 1, "la molette fait défiler la page, et le cadre de sélection bouge avec elle au même moment (" + [pris320, y320, e0, e1] + ")");
+  const b320 = doc.createElement("div"); b320.style.cssText = "position:fixed;left:0;top:0;width:200px;height:120px;overflow:auto;z-index:9"; b320.innerHTML = '<div style="height:600px"></div>'; doc.body.appendChild(b320);
+  const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
+  verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
+  choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
+// 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {
-  choisit(null); range(); const P320 = JSON.stringify(P), S320 = JSON.stringify(store.pages), n320 = pile.length, sales320 = [...sales], dort320 = ms => new Promise(f => setTimeout(f, ms));
-  const vu320 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat320 = (f, b) => Entetes.etat(f, b).v, phrase320 = b => Entetes.resume(b).replace(/<[^>]+>/g, ""), sans320 = b => Entetes.choix(b).filter(x => x[1] !== "site").map(x => nomPage(x[0])), deja320 = sans320("bas");      // une page vierge, créée plus haut, n'en a pas
-  const autre320 = pagesVersion().find(f => f !== page && f !== "404.html" && !store.pages[version + "/" + f]), clic320 = async s => { const b = panneau.querySelector(s); if (!b) throw new Error("raté : " + s + " manque dans le volet"); b.click(); await dort320(60); };
+  choisit(null); range(); const P330 = JSON.stringify(P), S330 = JSON.stringify(store.pages), n330 = pile.length, sales330 = [...sales], dort330 = ms => new Promise(f => setTimeout(f, ms));
+  const vu330 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat330 = (f, b) => Entetes.etat(f, b).v, phrase330 = b => Entetes.resume(b).replace(/<[^>]+>/g, ""), sans330 = b => Entetes.choix(b).filter(x => x[1] !== "site").map(x => nomPage(x[0])), deja330 = sans330("bas");      // une page vierge, créée plus haut, n'en a pas
+  const autre330 = pagesVersion().find(f => f !== page && f !== "404.html" && !store.pages[version + "/" + f]), clic330 = async s => { const b = panneau.querySelector(s); if (!b) throw new Error("raté : " + s + " manque dans le volet"); b.click(); await dort330(60); };
   try {
-    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat320(page, b) === "site" && vu320(b)) && (deja320.length ? /^Épinglé sur toutes les pages, sauf ./ : /^Épinglé sur toutes les pages\.$/).test(phrase320("bas")), "l'en-tête et le pied du site sont épinglés sur toutes les pages (" + phrase320("bas") + ")");
-    choisit(doc.body); peint(); await clic320('.rubriques [data-rub="bouts"]'); verifie(panneau.querySelector('[data-act="bout"][data-b="bas"][data-v="aucun"]').getClientRects().length > 0, "« Toute la page », rubrique « Haut et bas » : les trois choix");
-    await clic320('[data-act="bout"][data-b="bas"][data-v="aucun"]'); verifie(etat320(page, "bas") === "aucun" && !vu320("bas") && vu320("haut") && etat320(autre320, "bas") === "site", "« Aucun » : plus de pied, sur cette page seulement");
-    verifie(phrase320("bas").startsWith("Épinglé sur toutes les pages, sauf " + nomPage(page)) && sans320("bas").length === deja320.length + 1 && pile.length === n320 + 1, "la phrase le dit, et c'est une seule action (" + phrase320("bas") + ")"); recule(pile, avenir); verifie(vu320("bas") && etat320(page, "bas") === "site", "« Annuler » le remet");
-    choisit(doc.body); peint(); await clic320('[data-act="bout"][data-b="haut"][data-v="propre"]');
-    const s320 = Entetes.etat(page, "haut").vues.find(s => !/pin-logo/.test(s)), com320 = () => JSON.stringify(((store.pages[clePartout()] || {}).el || {})[s320] || null), c320 = (range(), com320()); choisit(trouve(s320), false, true); ecrire("c.bg", "#123456"); rendu(); valide(); range();
-    verifie(etat320(page, "haut") === "propre" && win.getComputedStyle(trouve(s320)).backgroundColor === "rgb(18, 52, 86)" && com320() === c320 && !P.el[s320].partout, "« Le sien » : ce qu'on y change ne va pas à celui du site");
-    while (pile.length > n320) recule(pile, avenir); verifie(etat320(page, "haut") === "site", "annulé");
-    await fenetrePages(); const L320 = () => racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre320}"]`), ouvre320 = async () => { L320().querySelector('[data-a="bout"]').click(); await dort320(80); return racinePages.querySelector(".pgs-menu"); };
-    verifie(racinePages.querySelectorAll('.pgs-l [data-a="bout"] .bt-vue').length === pagesVersion().length && L320().querySelector('.bt-vue u').getBoundingClientRect().height > 2, "fenêtre « Pages » : une petite page par ligne");
-    let m = await ouvre320(); const r320 = m.getBoundingClientRect(), w320 = racinePages.ownerDocument.defaultView; verifie(r320.height > 120 && r320.top >= 0 && r320.bottom <= w320.innerHeight + 1, "son menu tient dans la fenêtre (" + [r320.top, r320.bottom, w320.innerHeight].map(Math.round) + ")");
-    m.querySelector('[data-bout="bas"][data-v="aucun"]').click(); await dort320(80); verifie(etat320(autre320, "bas") === "aucun" && L320().querySelector(".bt-vue u:last-child").className === "aucun" && page !== autre320, "une page fermée perd son pied, sans s'ouvrir, et sa petite page le montre");
-    verifie([...racinePages.querySelectorAll(".pgs-bout")].some(x => x.textContent.split("sauf ").pop().includes(nomPage(autre320))), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort320(80); verifie(!store.pages[version + "/" + autre320], "remis : rien ne reste noté pour elle");
-    window.ATELIER_FENETRE.ferme("pages"); await dort320(200);
-    choisit(trouve(Entetes.zones("bas")[0].s), false, true); supprimer(); await dort320(80); verifie(dlg.hasAttribute("open") && /^Supprimer le pied de page/.test(dlg.textContent) && dlg.querySelectorAll("[data-v]").length === 2, "supprimer le pied du site demande : de toutes les pages, ou de celle-ci"); dlg.querySelector('[data-v="ici"]').click(); await dort320(120);
-    verifie(!dlg.hasAttribute("open") && etat320(page, "bas") === "aucun" && etat320(autre320, "bas") === "site" && !vu320("bas"), "« De cette page seulement »"); recule(pile, avenir); verifie(vu320("bas"), "« Annuler » le remet aussi");
-    Entetes.fenetre(); await dort320(60); const l320 = dlg.querySelector(`[data-f="${autre320}"] select[data-bout="haut"]`); verifie(dlg.querySelectorAll(".bt-page").length === pagesVersion().length && l320.value === "site", "« Page par page… » : toutes les pages dans une liste");
-    l320.value = "aucun"; l320.dispatchEvent(new Event("change", { bubbles: true })); await dort320(60); verifie(etat320(autre320, "haut") === "aucun" && !dlg.querySelector('[data-commun="haut"] [data-partout]').hidden, "on y change une autre page, et « Épingler partout » paraît"); dlg.querySelector('[data-commun="haut"] [data-partout]').click(); await dort320(60); verifie(etat320(autre320, "haut") === "site", "« Épingler partout » la rend au site"); fermeDlg();
+    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat330(page, b) === "site" && vu330(b)) && (deja330.length ? /^Épinglé sur toutes les pages, sauf ./ : /^Épinglé sur toutes les pages\.$/).test(phrase330("bas")), "l'en-tête et le pied du site sont épinglés sur toutes les pages (" + phrase330("bas") + ")");
+    choisit(doc.body); peint(); await clic330('.rubriques [data-rub="bouts"]'); verifie(panneau.querySelector('[data-act="bout"][data-b="bas"][data-v="aucun"]').getClientRects().length > 0, "« Toute la page », rubrique « Haut et bas » : les trois choix");
+    await clic330('[data-act="bout"][data-b="bas"][data-v="aucun"]'); verifie(etat330(page, "bas") === "aucun" && !vu330("bas") && vu330("haut") && etat330(autre330, "bas") === "site", "« Aucun » : plus de pied, sur cette page seulement");
+    verifie(phrase330("bas").startsWith("Épinglé sur toutes les pages, sauf " + nomPage(page)) && sans330("bas").length === deja330.length + 1 && pile.length === n330 + 1, "la phrase le dit, et c'est une seule action (" + phrase330("bas") + ")"); recule(pile, avenir); verifie(vu330("bas") && etat330(page, "bas") === "site", "« Annuler » le remet");
+    choisit(doc.body); peint(); await clic330('[data-act="bout"][data-b="haut"][data-v="propre"]');
+    const s330 = Entetes.etat(page, "haut").vues.find(s => !/pin-logo/.test(s)), com330 = () => JSON.stringify(((store.pages[clePartout()] || {}).el || {})[s330] || null), c330 = (range(), com330()); choisit(trouve(s330), false, true); ecrire("c.bg", "#123456"); rendu(); valide(); range();
+    verifie(etat330(page, "haut") === "propre" && win.getComputedStyle(trouve(s330)).backgroundColor === "rgb(18, 52, 86)" && com330() === c330 && !P.el[s330].partout, "« Le sien » : ce qu'on y change ne va pas à celui du site");
+    while (pile.length > n330) recule(pile, avenir); verifie(etat330(page, "haut") === "site", "annulé");
+    await fenetrePages(); const L330 = () => racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre330}"]`), ouvre330 = async () => { L330().querySelector('[data-a="bout"]').click(); await dort330(80); return racinePages.querySelector(".pgs-menu"); };
+    verifie(racinePages.querySelectorAll('.pgs-l [data-a="bout"] .bt-vue').length === pagesVersion().length && L330().querySelector('.bt-vue u').getBoundingClientRect().height > 2, "fenêtre « Pages » : une petite page par ligne");
+    let m = await ouvre330(); const r330 = m.getBoundingClientRect(), w330 = racinePages.ownerDocument.defaultView; verifie(r330.height > 120 && r330.top >= 0 && r330.bottom <= w330.innerHeight + 1, "son menu tient dans la fenêtre (" + [r330.top, r330.bottom, w330.innerHeight].map(Math.round) + ")");
+    m.querySelector('[data-bout="bas"][data-v="aucun"]').click(); await dort330(80); verifie(etat330(autre330, "bas") === "aucun" && L330().querySelector(".bt-vue u:last-child").className === "aucun" && page !== autre330, "une page fermée perd son pied, sans s'ouvrir, et sa petite page le montre");
+    verifie([...racinePages.querySelectorAll(".pgs-bout")].some(x => x.textContent.split("sauf ").pop().includes(nomPage(autre330))), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort330(80); verifie(!store.pages[version + "/" + autre330], "remis : rien ne reste noté pour elle");
+    window.ATELIER_FENETRE.ferme("pages"); await dort330(200);
+    choisit(trouve(Entetes.zones("bas")[0].s), false, true); supprimer(); await dort330(80); verifie(dlg.hasAttribute("open") && /^Supprimer le pied de page/.test(dlg.textContent) && dlg.querySelectorAll("[data-v]").length === 2, "supprimer le pied du site demande : de toutes les pages, ou de celle-ci"); dlg.querySelector('[data-v="ici"]').click(); await dort330(120);
+    verifie(!dlg.hasAttribute("open") && etat330(page, "bas") === "aucun" && etat330(autre330, "bas") === "site" && !vu330("bas"), "« De cette page seulement »"); recule(pile, avenir); verifie(vu330("bas"), "« Annuler » le remet aussi");
+    Entetes.fenetre(); await dort330(60); const l330 = dlg.querySelector(`[data-f="${autre330}"] select[data-bout="haut"]`); verifie(dlg.querySelectorAll(".bt-page").length === pagesVersion().length && l330.value === "site", "« Page par page… » : toutes les pages dans une liste");
+    l330.value = "aucun"; l330.dispatchEvent(new Event("change", { bubbles: true })); await dort330(60); verifie(etat330(autre330, "haut") === "aucun" && !dlg.querySelector('[data-commun="haut"] [data-partout]').hidden, "on y change une autre page, et « Épingler partout » paraît"); dlg.querySelector('[data-commun="haut"] [data-partout]').click(); await dort330(60); verifie(etat330(autre330, "haut") === "site", "« Épingler partout » la rend au site"); fermeDlg();
   } finally {
-    if (dlg.hasAttribute("open")) fermeDlg(); if (racinePages) window.ATELIER_FENETRE.ferme("pages"); choisit(null); while (pile.length > n320) recule(pile, avenir); choisit(null);
-    range(); store.pages = JSON.parse(S320); sales = new Set(sales320); peint();
+    if (dlg.hasAttribute("open")) fermeDlg(); if (racinePages) window.ATELIER_FENETRE.ferme("pages"); choisit(null); while (pile.length > n330) recule(pile, avenir); choisit(null);
+    range(); store.pages = JSON.parse(S330); sales = new Set(sales330); peint();
   }
-  verifie(JSON.stringify(P) === P320, "en-tête et pied : tout remis, la page est comme avant");
+  verifie(JSON.stringify(P) === P330, "en-tête et pied : tout remis, la page est comme avant");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
