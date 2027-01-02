@@ -106,7 +106,10 @@ const Ouvertures = (() => {
   let grand = null;
   function montre(p, garde) {         // en grand, sur la page ouverte. Rend ce qui l'arrête
     if (grand) grand.arrete(); p = propre(p); if (!doc || !p || p.t === "non") return null; const a = document.createElement("canvas"), c = document.createElement("canvas"); a.className = c.className = "psg-arrive ouv-grand"; cadre.append(a, c); document.body.classList.add("psg-joue");
-    const J = grand = joue({ a, n: frame, c }, p, frame.clientWidth, frame.clientHeight, 1, () => { a.remove(); c.remove(); if (grand === J) { grand = null; document.body.classList.remove("psg-joue"); } }); if (!garde) a.addEventListener("click", () => J.arrete()); return () => J.arrete();
+    const fin = () => { a.remove(); c.remove(); if (grand === J) { grand = null; document.body.classList.remove("psg-joue"); } }; let J;
+    if (garde && calme()) { let va = true; J = { arrete() { va = false; fin(); } }; pret(p, frame.clientWidth, frame.clientHeight, 1).then(D => { if (va && D) D.peint(a, D.fin * (OUVERTURES[p.t][2].v || 0.9)); }, () => {}); grand = J; }      // l'aperçu du catalogue, pour qui demande moins de mouvement : une image
+    else { J = { arrete() { j.arrete(); } }; grand = J; const j = joue({ a, n: frame, c }, p, frame.clientWidth, frame.clientHeight, 1, fin); }
+    if (!garde) a.addEventListener("click", () => J.arrete()); return () => J.arrete();
   }
 
   /* ----- la fenêtre ----- */

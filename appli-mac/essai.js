@@ -2500,6 +2500,28 @@ if (Teintes.la()) {
   } finally { apercuFin(); choisit(null); while (pile.length > n204) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   await dort204(80); verifie(JSON.stringify(P) === P204 && !reste204() && erreursJs.length === e204, "concepts visuels : tout annulé, sans erreur (" + erreursJs.slice(e204).join(" ; ") + ")");
 }
+// 205. L'ouverture du site (ouverture.js, ouvertures.js) : chaque scène se dessine à tout moment, sans erreur ; la fenêtre, page par page et tout le site ; l'aperçu d'une case du catalogue ; « Voir en grand » ; « Annuler »
+{
+  choisit(null); const J205 = () => JSON.stringify(store.pages), avant205 = J205(), e205 = erreursJs.length, dort205 = ms => new Promise(f => setTimeout(f, ms)), h205 = () => pile.length + pileJ.length, n205 = h205(), f205 = Ouvertures.accueil(), R205 = () => Ouvertures.racine;
+  try {
+    const l205 = Object.keys(OUVERTURES), rates = []; verifie(l205.length >= 21 && l205.every(k => MepOuverture.scenes[k]) && Object.keys(MODELES).filter(k => MODELES[k].ouv).every(k => VIGNETTES[k]), "les ouvertures du site ont chacune leur dessin, et leur image au catalogue (" + l205.length + ")");
+    for (const k of l205) {
+      try {
+        const D = await Ouvertures.pret({ t: k, x: "Origami", i: OUVERTURES[k][2].i ? photosPourApercu(2, "", 0) : undefined }, 480, 300, 0.5), c = document.createElement("canvas"), vus = new Set(); if (!D || !(D.fin > 0.5 && D.fin < 9)) { rates.push(k + " : durée " + (D && D.fin)); continue; }
+        for (const q of [0, 0.25, 0.5, 0.75, 1]) { D.peint(c, D.fin * q); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let t = 0; for (let i = 0; i < d.length; i += 400) { t = (t * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) % 1e9; if (d[i + 3] !== 255) { rates.push(k + " : un trou"); break; } } vus.add(t); } if (vus.size < 3) rates.push(k + " : ne bouge pas");
+      } catch (e) { rates.push(k + " : " + e.message); }
+    }
+    verifie(!rates.length, "chaque ouverture se dessine du début à la fin (" + (rates.slice(0, 5).join(", ") || l205.length) + ")");
+    await Ouvertures.fenetre(f205); await attends(() => R205() && R205().querySelectorAll(".ouv-mini").length > 5, "les petites images des ouvertures", 20000); const clic = q => R205().querySelector(q).click();
+    clic('[data-faite="montage"]'); await dort205(0); const a205 = Ouvertures.note(f205); verifie(a205 && a205.t === "chapiteau" && a205.p.t === "triangle" && h205() === n205 + 1 && R205().querySelector('[data-v="v"]'), "une ouverture toute faite se pose d'un clic, avec ses réglages (" + JSON.stringify(a205) + ")");
+    const v205 = R205().querySelector('input[type=number][data-v="v"]'); v205.value = "150"; v205.dispatchEvent(new Event("change", { bubbles: true })); await dort205(0); verifie(Ouvertures.note(f205).v === 150, "un réglage s'écrit");
+    clic('[data-f="*"]'); clic('[data-pour="sien"]'); await dort205(0); const g205 = pagesVersion().find(f => f !== f205 && !Ouvertures.note(f)); verifie(Ouvertures.note("*") && (!g205 || Ouvertures.de(g205).t === Ouvertures.note("*").t) && Ouvertures.de(f205).t === "chapiteau", "tout le site a la sienne, l'accueil garde la sienne");
+    const stop = Ouvertures.montre(Ouvertures.note(f205)); await attends(() => { const c = document.querySelector("#cadre>.ouv-grand"); return c && c.width > 300; }, "l'ouverture en grand", 20000); stop(); verifie(!document.querySelector(".ouv-grand") && !document.body.classList.contains("psg-joue"), "« Voir en grand » la joue sur la page, et n'en laisse rien");
+    while (h205() > n205) recule(pile, avenir); verifie(J205() === avant205, "les ouvertures s'annulent, une action à la fois");
+    const q205 = J205(); apercuDebut("mod:ouv-balles"); await attends(() => document.querySelector(".ouv-grand"), "l'aperçu d'une ouverture", 20000); verifie(J205() === q205, "l'aperçu d'une ouverture ne pose rien"); apercuFin(); verifie(!document.querySelector(".ouv-grand") && J205() === q205, "l'aperçu fini, rien n'en reste"); bilan.ouvertures = l205.length;
+  } finally { apercuFin(); if (Ouvertures.grand) Ouvertures.grand.arrete(); while (h205() > n205) recule(pile, avenir); ATELIER_FENETRE.ferme("ouvertures"); peint(); }
+  await dort205(60); verifie(!R205() && J205() === avant205 && erreursJs.length === e205, "ouverture du site : tout annulé, sans erreur (" + erreursJs.slice(e205).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {

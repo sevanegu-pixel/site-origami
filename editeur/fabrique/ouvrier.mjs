@@ -15,6 +15,7 @@ const DU_SITE = [
   "formulaires-dates.js",
   "anime-texte.js",
   "passage.js",
+  "ouverture.js",
   "anime-decor.js",
   "anime-scenes.js",
   "anime-souris.js",
