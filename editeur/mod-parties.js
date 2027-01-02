@@ -14,7 +14,8 @@
    Pour donner des parties à un module : une ligne par partie dans MODULES.
      k     son nom dans les données ; n : comment on l'appelle ; q : son sélecteur depuis le module (par : une fonction du rang de l'entrée)
      f     sa famille : cliquer sur une autre partie de la même famille garde la sorte de réglage en cours
-     etat  elle ne se voit que dans un état (l'onglet choisi, le volet ouvert) ; si : seulement quand le module en a (selon ses données) */
+     etat  elle ne se voit que dans un état (l'onglet choisi, le volet ouvert) ; si : seulement quand le module en a (selon ses données)
+     vu    seulement quand il y en a dans la page (l'agenda, dont chaque mise en page montre d'autres morceaux) ; zero : la fonction du rang compte depuis 0 */
 "use strict";
 const Parties = (() => {
   const ON = ".on.on.on.on", OUV = "[open][open][open][open]", ICI = ".mepw-ici.mepw-ici.mepw-ici.mepw-ici";
@@ -141,6 +142,25 @@ const Parties = (() => {
       { k: "bt", f: "b", n: "Le bouton", q: G + ".mepw-form-pied>.mepw-bt" },
       { k: "etat", f: "e", n: "Le message de réponse", q: G + ".mepw-form-etat", etat: 1 }], si: d => !(d.fx || d.studio) },
   };
+  { // l'agenda : tous ses morceaux ont la même écriture dans chaque mise en page (uneDate, elements-agenda.js) ; on ne montre que ceux qui sont dans la page (vu)
+    const A = ">.mepw.mepw-agd.mepw-agd.mepw-agd", E = A + " .mepw-ev", m = (k, f, n, c, x) => Object.assign({ k, f, n, q: E + " .mepw-ev-" + c, vu: 1 }, x), g = (k, f, n, q, x) => Object.assign({ k, f, n, q: A + " " + q, vu: 1 }, x);
+    MODULES.agenda = { un: "cette date", l: [
+      { k: "ev", f: "e", n: "Toutes les dates", q: E }, { k: "evp", f: "e", n: "Une date sur deux", q: E + '[data-p="p"]', vu: 1 },
+      m("d", "d", "Jour et mois", "d"), m("n", "d", "Le numéro du jour", "n"), m("j", "d", "Le jour de la semaine", "j"), m("m", "d", "Le mois", "m"),
+      m("im", "i", "Les images", "i"), m("cat", "c", "Les catégories", "k"), m("tt", "t", "Les titres", "tt"), m("st", "s", "Les sous-titres", "st"), m("h", "o", "L'heure", "h"), m("l", "o", "Le lieu", "l"), m("v", "o", "La ville", "v"),
+      m("x", "x", "Le texte", "x"), m("y", "x", "Durée et âge", "y"), m("p", "p", "Le prix", "p"), m("e", "p", "« Complet », « Entrée libre »…", "e"), m("bt", "b", "Les boutons", "bt"),
+      g("gt", "g", "Les titres des mois", ".mepw-agd-gt"), g("fi", "f", "Les boutons de tri", ".mepw-agd-f button"), g("plus", "v", "Le bouton « Voir plus de dates »", "button.mepw-agd-p"), g("fl", "n", "Les flèches", ".mepw-agd-n>button"), g("th", "h", "L'en-tête du tableau", ".mepw-agd-th"), g("cl", "a", "Les clapets", ".mepw-dp>.mepw-cl>i"), g("tp", "a", "Le tampon", ".mepw-ev>svg"), g("cal", "k", "Le calendrier", ".mepw-cal"),
+      { k: "un", f: "e", n: "Date", q: i => `${E}[data-i="${i}"]`, par: 1, zero: 1 }, { k: "untt", f: "t", n: "Titre", q: i => `${E}[data-i="${i}"] .mepw-ev-tt`, par: 1, zero: 1 }, { k: "unbt", f: "b", n: "Bouton", q: i => `${E}[data-i="${i}"] .mepw-ev-bt`, par: 1, zero: 1 }] };
+  }
+  MODULES.reperes = { l: [      // ses repères s'écrivent chez le visiteur (vivant.js)
+    { k: "b", f: "b", n: "Tous les repères", q: G + "ul>li>a>b", si: d => !/^(titres|barre)$/.test(d.sorte) }, { k: "bon", f: "b", n: "Le repère où l'on est", q: G + "ul>li>a" + ON + ">b", etat: 1, si: d => !/^(titres|barre)$/.test(d.sorte) },
+    { k: "a", f: "a", n: "Chaque ligne", q: G + "ul>li>a", si: d => d.sorte === "titres" }, { k: "aon", f: "a", n: "La ligne où l'on est", q: G + "ul>li>a" + ON, etat: 1, si: d => d.sorte === "titres" },
+    { k: "nom", f: "n", n: "Les noms", q: G + "ul>li>a>span", si: d => d.sorte !== "barre" && d.etiq !== "non" }, { k: "nomon", f: "n", n: "Le nom de la partie où l'on est", q: G + "ul>li>a" + ON + ">span", etat: 1, si: d => d.sorte === "titres" }, { k: "barre", f: "j", n: "Ce qui avance", q: G + ".mepw-rep-b", si: d => d.sorte === "barre" }] };
+  { // les composants : ce qu'ils ont autour de leur effet
+    const c = (t, l) => { MODULES["cp-" + t] = { l: l.map(([k, n, q, f]) => ({ k, f: f || k, n, q: ">.mepw.mepw-cp " + q, vu: 1 })) }; };
+    c("compteur", [["n", "Le chiffre", ".mepw-cp-n"], ["leg", "La légende", ".mepw-cp-leg"]]); c("annote", [["m", "Les mots soulignés", ".mepw-cp-m"]]); c("machine", [["tape", "Ce qui s'écrit", ".mepw-cp-tape"]]); c("penche", [["carte", "La carte", ".mepw-cp-carte"], ["leg", "La légende", ".mepw-cp-leg"]]);
+    c("avantapres", [["etq", "Les étiquettes", ".mepw-cp-etq"]]); c("livre", [["fl", "Les flèches", ".mepw-cp-fl"]]); c("onde", [["st", "Le titre", ".mepw-cp-st"], ["lire", "Le bouton", ".mepw-cp-lire"], ["tps", "Le temps", ".mepw-cp-tps"]]); c("confettis", [["bout", "Le bouton", ".mepw-cp-bout"]]);
+  }
   const RUBS = /^(texte|fond|bordure|coins|ombre|effets|survol|bords|marges|affichage|avance|partie)$/;
 
   /* ---------- une clé, sa partie ---------- */
@@ -148,7 +168,7 @@ const Parties = (() => {
   const est = s => !!s && s.indexOf(TETE) === 0, la = () => est(sel);
   const listeDe = a => { const m = a && MODULES.hasOwnProperty(a.type) ? MODULES[a.type] : null; return m && !(m.si && !m.si(a.data || {})) ? m.l : []; };
   const PLAT = ">.mepw>table>", CASES = ">.mepw>.mepw-tab-d>table>";      // un tableau dont on travaille les cases a une boîte de plus (mod-tableau.js)
-  const cle = (M, p, i, a) => `:is(${M})${p.cle ? p.cle(a || ajoutDe(M), i) : p.par ? p.q(i + 1) : p.q.indexOf(PLAT) === 0 && ((a || ajoutDe(M) || {}).data || {}).cases ? p.q.replace(PLAT, CASES) : p.q}`;
+  const cle = (M, p, i, a) => `:is(${M})${p.cle ? p.cle(a || ajoutDe(M), i) : p.par ? p.q(p.zero ? i : i + 1) : p.q.indexOf(PLAT) === 0 && ((a || ajoutDe(M) || {}).data || {}).cases ? p.q.replace(PLAT, CASES) : p.q}`;
   const moduleDe = s => { const m = FORME.exec(s || ""); return m ? m[1] : null; };
   function motifs(type) {             // de quoi reconnaître une partie à son sélecteur, une fois par sorte de module
     const sur = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -156,7 +176,7 @@ const Parties = (() => {
   }
   function lis(s) {                   // { M, a, p, i } : le module, son ajout, la partie, le rang de l'entrée
     const m = FORME.exec(s || ""), a = m && ajoutDe(m[1]); if (!a || !MODULES.hasOwnProperty(a.type)) return null;
-    const t = m[2].replace(CASES, PLAT); for (const [p, re] of motifs(a.type)) { if (p.lit) { const f = p.lit(m[2]); if (f) return { M: m[1], a, p, i: f(TableauPlus.nc(a)) }; continue; } const r = re.exec(t); if (r) return { M: m[1], a, p, i: p.par ? +r[1] - 1 : 0 }; }
+    const t = m[2].replace(CASES, PLAT); for (const [p, re] of motifs(a.type)) { if (p.lit) { const f = p.lit(m[2]); if (f) return { M: m[1], a, p, i: f(TableauPlus.nc(a)) }; continue; } const r = re.exec(t); if (r) return { M: m[1], a, p, i: p.par ? +r[1] - (p.zero ? 0 : 1) : 0 }; }
     return null;
   }
   const entrees = a => a && a.type === "tableau" ? TableauPlus.entrees(a) : (((a || {}).data || {}).items || []).filter(Boolean);
@@ -246,8 +266,9 @@ const Parties = (() => {
   function titre(a, i) { const x = entrees(a)[i] || {}, t = String(x.t || x.l || x.nom || (x.r && RESEAUX[x.r] && RESEAUX[x.r][0]) || "").trim() || (x.texte ? brut(x.texte).trim() : ""); return !t ? `n° ${i + 1}` : t.length > 24 ? t.slice(0, 23).trim() + "…" : t; }
   const nom = s => { const q = lis(s); return q ? nomPartie(q) : "Partie"; };
   const regle = s => { const it = tenus(s); return !!it && !vide(it); };
+  const seVoit = (a, M, p) => !doc || (p.par ? entrees(a).map((x, i) => cle(M, p, i)) : [cle(M, p)]).some(s => s === sel || visibles(s).some(e => !e.closest(".mepw-lu")));      // .mepw-lu : seulement pour les lecteurs d'écran
   function puces(a) {                 // toutes les parties du module : un clic en choisit une ; un point sur celles qui ont des réglages
-    const M = cleAjout(a), d = a.data || {}, l = listeDe(a).filter(p => !p.si || p.si(d)), ici = la() ? lis(sel) : null, n = entrees(a).length;
+    const M = cleAjout(a), d = a.data || {}, l = listeDe(a).filter(p => (!p.si || p.si(d)) && (!p.vu || seVoit(a, M, p))), ici = la() ? lis(sel) : null, n = entrees(a).length;
     const puce = (s, t, on, aide) => `<button data-act="partie" data-v="${esc(s)}" class="${on ? "on" : ""}"${aide ? ` title="${esc(aide)}"` : ""}>${esc(t)}${regle(s) ? " <b>•</b>" : ""}</button>`;
     let h = `<div class="fil parties">${l.filter(p => !p.par).map(p => puce(cle(M, p), nomPartie({ p }, true), sel === cle(M, p), p.etat ? "Seulement dans cet état : le reste ne change pas" : "")).join("")}</div>`;
     const par = l.filter(p => p.par); if (par.length && n) {
