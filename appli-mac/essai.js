@@ -2961,6 +2961,24 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P313 && !doc.querySelector("mep-b>i.dia"), "diaporama de fond : tout annulé, la page est comme avant");
 }
 
+// 314. Ce que la fiche d'une page règle en plus (plus-page.js), et les arrêts sur les sections, la copie des images gênée, le lien qui enregistre (navigation.js, plus-medias-volet.js)
+{
+  choisit(null); range(); const P314 = JSON.stringify(P), n314 = pile.length, dort314 = ms => new Promise(f => setTimeout(f, ms)), f314 = pagesVersion().find(f => !/^(index|404)/.test(f)), avant314 = JSON.stringify(fichePage(f314) || {});
+  const met314 = (k, v) => { const e = dlg.querySelector(`[data-c="${k}"]`); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+  try {
+    fenetreReglages(f314); await dort314(120); met314("titre", "Un titre d'essai"); met314("ptitre", "Pour un partage"); met314("langue", "de");
+    verifie(dlg.querySelector("[data-pg-titre]").textContent === "Un titre d'essai" && dlg.querySelector("[data-pg-ptitre]").textContent === "Pour un partage", "l'aperçu de Google et du partage suit ce qu'on écrit");
+    met314("renvoi", f314); dlg.querySelector("[data-ok]").click(); verifie(dlg.open, "une page n'envoie pas vers elle-même"); met314("renvoi", "index.html"); dlg.querySelector("[data-ok]").click(); await dort314(60);
+    const p314 = fichePage(f314); verifie(!dlg.open && p314.ptitre === "Pour un partage" && p314.langue === "de" && p314.renvoi === "index.html" && !("teinte" in p314), "la fiche garde le partage, la langue et le renvoi (" + JSON.stringify(p314) + ")");
+    rubVoulue = "nav"; choisit(doc.body); const snap314 = panneau.querySelector('[data-k="c.snap"][data-v="ferme"]'); verifie(!!snap314, "« S'arrêter sur les sections » est dans « Navigation »"); snap314.click(); await dort314(40); panneau.querySelector('[data-k="c.prot"]').click(); await dort314(40);
+    const type314 = () => win.getComputedStyle(doc.documentElement).scrollSnapType; verifie(!/mandatory/.test(type314()), "rien ne s'aimante pendant qu'on édite (" + type314() + ")"); passeMode("nav"); await dort314(60); verifie(/mandatory/.test(type314()), "en « Naviguer », la page s'arrête sur les sections (" + type314() + ")");
+    const i314 = doc.querySelector("main img"), droit314 = e => { const x = new win.MouseEvent("contextmenu", { bubbles: true, cancelable: true }); e.dispatchEvent(x); return x.defaultPrevented; }; if (i314) verifie(droit314(i314), "le clic droit sur une image ne propose plus de l'enregistrer"); passeMode("edit"); choisit(null);
+    NOUVEAUX.section(); await dort314(60); ajoute("bouton", { html: "Le dossier", href: "../fichiers/dossier.pdf" }, 100, 60); await dort314(40); const b314 = sel; rubVoulue = "lien"; peint(); const dl314 = panneau.querySelector('[data-k="a.dl"]'); verifie(!!dl314, "un fichier du site peut s'enregistrer au lieu de s'ouvrir"); dl314.click(); await dort314(40); verifie(trouve(b314).querySelector("a").hasAttribute("download"), "le lien enregistre le fichier");
+  } finally { if (dlg.open) dlg.querySelector("[data-x]").click(); if (mode !== "edit") passeMode("edit"); choisit(null); while (pile.length > n314) recule(pile, avenir); for (let i = 0; i < 4 && JSON.stringify(fichePage(f314) || {}) !== avant314; i++) recule(pile, avenir);      /* ce qui ne touche pas la page ouverte (une fiche) est dans le même fil, mais pas dans « pile » */
+    await dort314(60); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P314 && JSON.stringify(fichePage(f314) || {}) === avant314, "réglages de page : tout annulé, comme avant");
+}
+
 // 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
 // moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
 {
