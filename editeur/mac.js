@@ -1,6 +1,7 @@
 /* Origami Atelier : l'éditeur dans l'appli Mac (appli-mac/), où tout vit dans l'ordinateur et marche sans connexion.
    L'appli pose window.ATELIER_MAC = { version, commit, site: { id, nom, depot, dossier } } avant ce script ; ailleurs (l'éditeur en ligne), il ne
-   fait rien et tout reste comme avant. Ici, ce que l'appli sait faire et que le reste de l'éditeur demande :
+   fait rien et tout reste comme avant. Depuis la 2.4, ATELIER_MAC.appli est son numéro, et site.nom toujours le nom du dossier. Ici, ce que l'appli
+   sait faire et que le reste de l'éditeur demande :
      ATELIER_DISQUE   lire et écrire dans le dossier du site : lit(chemin) → Blob ou null, texte(chemin), ecrit(chemin, texte ou Blob, suivi),
                       liste(dossier) → [{ nom, taille, modifie }], retire(chemin), montre(chemin), etat() (voir synchro.js) ;
                       chemins : photos/ videos/ fichiers/ travail/ mise-en-page.json mediatheque.json, commun/ (tous les sites), etat/ (l'appli)

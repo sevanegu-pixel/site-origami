@@ -1,6 +1,7 @@
 // Essai de ce que l'appli Mac fait de plus que l'éditeur en ligne : le dossier du site sur le disque, les vraies fenêtres, les menus du haut de
-// l'écran, un fichier changé par le Finder. Lancé comme essai.js (voir .github/workflows/appli-mac.yml), avec trois suites, une par chargement :
-// essai-mac-2.js (le même site, rechargé), essai-mac-3.js (un site neuf), essai-mac-4.js (sa copie, « Enregistrer sous »).
+// l'écran, un fichier changé par le Finder. Lancé comme essai.js (voir .github/workflows/appli-mac.yml), avec ses suites, une par chargement :
+// essai-mac-2.js (le même site, rechargé), essai-mac-3.js (un site neuf), essai-mac-4.js (sa copie, « Enregistrer sous »), essai-mac-5.js (un site
+// d'après un modèle), essai-mac-6.js (les noms des sites, et les sites récents ; elle sert deux fois).
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
   (async function voir() { let r = false, pb = ""; try { r = await ok(); } catch (e) { pb = " (" + e.message + ")"; } if (r) oui(r); else if (Date.now() - debut > (limite || 30000)) non(new Error("trop long : " + quoi + pb + ", après : " + (faits[faits.length - 1] || "rien"))); else setTimeout(voir, 60); })();

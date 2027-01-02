@@ -2,7 +2,8 @@
 // Une vraie fenêtre autour de l'éditeur (dossier editeur/ du dépôt), qui vit entièrement sur le Mac : le logiciel, ses polices et le site y sont
 // copiés à la première ouverture, puis tenus à jour quand il y a une connexion (Copie.swift). Tout le reste marche sans réseau.
 //   Sites.swift : où vivent les fichiers, un site · Service.swift : l'adresse atelier://localhost/ · Pont.swift : ce que l'éditeur demande à l'appli
-//   Fenetres.swift : les fenêtres à part (« Pages », « Fichiers »…) · Serveur.swift : le site vu dans le navigateur · ici : la fenêtre du site, les menus, les questions, l'essai automatique.
+//   Fenetres.swift : les fenêtres à part (« Pages », « Fichiers »…) · Serveur.swift : le site vu dans le navigateur · Version.swift : l'appli remplacée
+//   pendant qu'elle est ouverte · ici : la fenêtre du site, les menus, les questions, l'essai automatique.
 // Fabrication : sh fabrique.sh
 
 import Cocoa
@@ -92,9 +93,11 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         fenetre.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if enEssai { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["ATELIER_ESSAI_LIMITE"] ?? "") ?? 400)) { print("ESSAI : trop long, abandon"); exit(2) } }
+        surveilleVersion()
         enMarche = true
         demarre()
     }
+    func applicationDidBecomeActive(_ note: Notification) { regardeVersion() }
 
     func habille(_ w: WKWebView) {
         if #available(macOS 13.3, *) { w.isInspectable = true }
@@ -121,7 +124,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             do {
                 let f = try copie.fiche()
-                let site = try sitesRanges().first(where: { $0.fiche.depot == f.depot }) ?? Site.cree(Lieux.place(f.nom, dans: Lieux.sites), nom: f.nom, id: "origami", depot: f.depot)
+                let site = try sitesRanges().first(where: { $0.fiche.depot == f.depot }) ?? Site.cree(Lieux.place(f.nom, dans: Lieux.sites), id: "origami", depot: f.depot)
                 copie.patiente = { s in DispatchQueue.main.async { self.trace("le site en ligne demande d'attendre : pause de \(Int(s)) s"); self.js("window.patiente&&patiente(\(Int(s.rounded(.up))))") } }
                 defer { copie.patiente = nil }
                 _ = try copie.metAJour(site) { fait, total in
@@ -149,7 +152,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         poseScripts(reprend)
         veille?.arrete()
         veille = Veille(s.dossier) { [weak self] chemins in self?.jsAvec("window.dispatchEvent(new CustomEvent('atelier-disque',{detail:{chemins:v}}))", chemins) }
-        trace("ouverture de \(s.fiche.nom)")
+        trace("ouverture de \(s.nom)")
         web.load(URLRequest(url: EDITEUR))
         horloge?.invalidate()
         if !enEssai {
@@ -158,7 +161,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         }
     }
     func titre() {
-        fenetre.title = carte.site?.fiche.nom ?? NOM
+        fenetre.title = carte.site?.nom ?? NOM
         if !enEssai { fenetre.representedURL = carte.site?.dossier }      // l'icône du dossier, à côté du titre ; sur les Mac de GitHub, le service des icônes ne répond pas et la fenêtre attendrait sans fin
     }
 
@@ -171,7 +174,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
             c.addUserScript(WKUserScript(source: espion, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         guard let s = carte.site, env["ATELIER_ESSAI_WEB"] == nil else { return }
-        let moi: [String: Any] = ["version": 4, "modeles": true, "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.fiche.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
+        let moi: [String: Any] = ["version": 4, "modeles": true, "appli": Version.ici?.nom ?? "", "commit": Copie.commit, "essai": enEssai, "site": ["id": s.fiche.id, "nom": s.nom, "depot": s.fiche.depot, "dossier": s.dossier.path]]
         c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')window.ATELIER_MAC=\(json(moi));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let r = reprend {
             c.addUserScript(WKUserScript(source: "if(location.protocol==='atelier:')(function(r){for(var k in r)if(localStorage.getItem(k)===null)localStorage.setItem(k,r[k])})(\(r));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -384,8 +387,10 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     }
     func menuNeedsUpdate(_ m: NSMenu) {      // « Ouvrir un site récent »
         m.removeAllItems()
-        for s in Recents.liste {
-            let i = m.addItem(withTitle: s.fiche.nom, action: #selector(ouvrirRecent(_:)), keyEquivalent: "")
+        let l = Recents.liste
+        for s in l {
+            let seul = l.filter { $0.nom == s.nom }.count == 1      // deux sites du même nom, rangés à deux endroits : l'endroit les distingue
+            let i = m.addItem(withTitle: seul ? s.nom : "\(s.nom) (\(s.dossier.deletingLastPathComponent().lastPathComponent))", action: #selector(ouvrirRecent(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = nil; i.toolTip = s.dossier.path; i.state = s.dossier == carte.site?.dossier ? .on : .off
             i.identifier = NSUserInterfaceItemIdentifier(s.dossier.path)
         }
@@ -399,8 +404,9 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         if enEssai { print("ESSAI : une question du Mac pendant l'essai"); suite(.cancel); return }
         p.beginSheetModal(for: w?.window ?? fenetre, completionHandler: suite)
     }
-    /// Où ranger un site, et sous quel nom ; rien si la personne renonce.
-    private func ouPlacer(_ titre: String, _ nom: String, _ message: String, _ suite: @escaping ((nom: String, parent: URL)?) -> Void) {
+    /// Où ranger un site, et sous quel nom ; rien si la personne renonce. Le nom proposé est libre (« Mon site 2 ») : sinon, le Mac demanderait s'il faut remplacer l'autre.
+    private func ouPlacer(_ titre: String, _ propose: String, _ message: String, _ suite: @escaping ((nom: String, parent: URL)?) -> Void) {
+        let nom = Lieux.place(propose, dans: Lieux.sites).lastPathComponent
         if enEssai { suite((env["ATELIER_ESSAI_NOM"] ?? nom, Lieux.sites)); return }
         try? Lieux.cree(Lieux.sites)
         let p = NSSavePanel()
@@ -419,15 +425,16 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
         }
         creeSite(modele: "")
     }
-    func creeSite(modele: String) {
-        ouPlacer("Nouveau site", "Mon site", "Le site sera un dossier de l'ordinateur, avec ses images et ses pages dedans.") { ou in
+    /// Un site neuf, vide ou d'après un modèle ; `nom` : celui que propose l'éditeur (le nom du modèle).
+    func creeSite(modele: String, nom: String = "") {
+        ouPlacer("Nouveau site", nom.isEmpty ? "Mon site" : nom, "Le site sera un dossier de l'ordinateur, avec ses images et ses pages dedans.") { ou in
             guard let (nom, parent) = ou else { return }
             do { let x = try Site.neuf(nom: nom, dans: parent, modele: modele); self.change(x) } catch { self.dis("Le site n'a pas pu être créé.", error.localizedDescription) }
         }
     }
     func enregistreSous(_ contenu: String, _ suite: @escaping (Bool) -> Void) {
         guard let ici = carte.site else { suite(false); return }
-        ouPlacer("Enregistrer sous", ici.fiche.nom + " (copie)", "Une copie entière, qui devient un site à elle : les changements y restent, l'original ne bouge plus.") { ou in
+        ouPlacer("Enregistrer sous", ici.nom + " (copie)", "Une copie entière, qui devient un site à elle : les changements y restent, l'original ne bouge plus.") { ou in
             guard let (nom, parent) = ou else { suite(false); return }
             do {
                 let x = try ici.copie(nom: nom, dans: parent)
@@ -556,6 +563,7 @@ final class Atelier: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuIt
     /// Un essai choisit une commande dans les menus du haut de l'écran, comme avec la souris. Dit si elle est possible, et cochée.
     func essaieMenu(_ titre: String, _ jouer: Bool) -> [String: Any] {
         func cherche(_ m: NSMenu) -> NSMenuItem? {
+            if m.delegate === self { menuNeedsUpdate(m) }      // « Ouvrir un site récent » ne se remplit qu'au moment où il s'ouvre
             for i in m.items {
                 if let s = i.submenu { if let r = cherche(s) { return r } } else if i.title == titre { return i }
             }
