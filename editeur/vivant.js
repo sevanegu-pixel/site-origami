@@ -8,6 +8,7 @@ function mepVit(doc) {
   var tous = function (r, s) { return [].slice.call(r.querySelectorAll(s)); };
   var edition = function () { return doc.documentElement.classList.contains("mep-edit"); };
   var borne = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var miens = function (r, s) { var h = r.closest("mep-a"); return tous(r, s).filter(function (x) { return x.closest("mep-a") === h; }); };      // les parties d'un module, sans celles des modules posés dans ses zones
 
   /* ----- une image en grand, par-dessus la page ----- */
   function visionneuse(liste, i, depuis) {
@@ -267,34 +268,91 @@ function mepVit(doc) {
     });
   }
 
+  /* ----- un panneau (un onglet, un volet d'accordéon) s'ouvre ou se ferme -----
+     Ce qui s'y est mis en route pendant qu'il était caché n'avait pas de taille : ses zones, ses diaporamas, ses composants se mesurent à l'ouverture.
+     Ce qui y joue se tait quand il se ferme. Chaque objet posé dedans reçoit « mep-montre » ou « mep-cache » : ce qui s'anime peut l'écouter. */
+  function panneau(p, ouvert) {
+    if (!p) return;
+    if (ouvert) {
+      hauteurs();
+      tous(p, ".mepw").forEach(function (x) { if (x.__mwCale) x.__mwCale(); if (x.__mepCp && x.__mepCp.cache && x.getClientRects().length) x.__mepCp.refait(); });
+      if (doc.__mepE && doc.__mepE.mesure) doc.__mepE.mesure();
+    } else {
+      tous(p, "video,audio").forEach(function (m) { if (!m.autoplay || !m.muted) try { m.pause(); } catch (e) {} });      // une vidéo muette qui tourne en boucle reprend d'elle-même
+      tous(p, "iframe").forEach(function (f) { if (f.__mepAffiche && f.parentNode) f.parentNode.replaceChild(f.__mepAffiche, f); });
+    }
+    if (typeof win.CustomEvent !== "function") return;
+    tous(p, "mep-a").forEach(function (x) { if (!ouvert || x.getClientRects().length) x.dispatchEvent(new win.CustomEvent(ouvert ? "mep-montre" : "mep-cache")); });
+  }
+  /* ----- les zones : la case d'un module où l'on pose n'importe quel objet (zones.js) -----
+     Ses objets y sont posés librement : rien dans la page ne donne sa hauteur au panneau. On la compte donc ici, d'après l'objet qui descend le plus bas,
+     tourné et agrandi comme il est, et elle suit quand une image arrive, qu'un accordéon s'ouvre, que l'écran change. De l'intérieur vers l'extérieur :
+     une zone peut contenir un module qui a les siennes. */
+  function hauteurs() {
+    var petit = win.matchMedia("(max-width:760px)").matches, tab = win.matchMedia("(min-width:761px) and (max-width:1100px)").matches;
+    tous(doc, "mep-a").filter(function (z) { return z.__mepZ; }).reverse().forEach(function (z) {
+      if (!z.getClientRects().length) return;      // son panneau est fermé : à l'ouverture
+      var bas = 0;
+      [].forEach.call(z.children, function (n) {
+        if (n.tagName !== "MEP-A" || (!n.offsetWidth && !n.offsetHeight)) return;
+        var Y = n.__mepZy || {}, q = petit ? "m" : tab && Y.t ? "t" : "d", p = Y[q] || Y.d || [0, 0, 1], v = String((n.__mepAcc || {})[q] || "gh").charAt(1);
+        var w = n.offsetWidth, h = n.offsetHeight, a = p[1] * Math.PI / 180, d = (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * h) * p[2] / 2, c = p[0] + h / 2;      // c : son milieu, compté depuis son point d'accroche ; d : ce qu'il occupe de part et d'autre
+        bas = Math.max(bas, v === "m" ? 2 * Math.max(c + d, d - c) : v === "b" ? d - c : c + d);
+      });
+      var t = Math.ceil(bas - 0.05) + "px";
+      if (z.style.getPropertyValue("height") !== t) z.style.setProperty("height", t, "important");
+    });
+  }
+  function zones() {
+    var Z = tous(doc, "mep-a").filter(function (z) { return z.__mepZ; }), S = doc.__mwZones;
+    if (!Z.length) { if (S) { S.ro.disconnect(); S.vus = []; } return; }
+    hauteurs();
+    if (!win.ResizeObserver) return;
+    if (!S) {
+      var attend = false;
+      S = doc.__mwZones = { vus: [], ro: new win.ResizeObserver(function () { if (!attend) { attend = true; (win.requestAnimationFrame || win.setTimeout)(function () { attend = false; hauteurs(); }); } }) };
+    }
+    var vise = []; Z.forEach(function (z) { vise.push(z.parentNode); [].forEach.call(z.children, function (n) { if (n.tagName === "MEP-A") vise.push(n); }); });
+    S.vus.forEach(function (e) { if (vise.indexOf(e) < 0) S.ro.unobserve(e); });
+    vise.forEach(function (e) { if (S.vus.indexOf(e) < 0) S.ro.observe(e); });
+    S.vus = vise;
+  }
+
   /* ----- accordéon : un seul volet ouvert à la fois, si on l'a demandé ----- */
   function accordeon(r, etat) {
-    var ds = tous(r, "details"), un = r.hasAttribute("data-un");
+    var ds = miens(r, "details");
     if (etat.o && etat.n === ds.length) ds.forEach(function (d, j) { d.open = etat.o.indexOf(j) >= 0; });
     var connu = ds.map(function (d) { return d.open; });      // un volet ouvert d'origine s'annonce après coup : il ne doit pas refermer celui qu'on vient d'ouvrir
     ds.forEach(function (d, j) {
       d.addEventListener("toggle", function () {
-        var souvre = d.open && !connu[j]; connu[j] = d.open;
-        if (souvre && un) ds.forEach(function (x) { if (x !== d) x.open = false; });
+        var change = d.open !== connu[j]; connu[j] = d.open;
+        if (change && d.open && r.hasAttribute("data-un")) ds.forEach(function (x) { if (x !== d) x.open = false; });
         etat.n = ds.length; etat.o = []; ds.forEach(function (x, k) { if (x.open) etat.o.push(k); });
+        if (change) panneau(d, d.open);
       });
     });
+    r.__mwVa = function (k) { if (ds[k]) ds[k].open = true; };
   }
 
   /* ----- onglets ----- */
   function onglets(r, etat) {
-    var bs = tous(r, ".mepw-ong-t button"), cs = tous(r, ".mepw-ong-c");
-    if (!bs.length) return;
+    var barre = miens(r, ".mepw-ong-t")[0], boutons = function () { return barre ? [].filter.call(barre.children, function (b) { return b.tagName === "BUTTON"; }) : []; };
+    if (!boutons().length) return;
     r.classList.add("mepw-js");
     var va = function (k) {
-      k = borne(k, 0, bs.length - 1); etat.i = k;
+      var bs = boutons(), change = [];
+      k = borne(k || 0, 0, bs.length - 1); etat.i = k;
       bs.forEach(function (b, j) { b.classList.toggle("on", j === k); b.setAttribute("aria-selected", j === k ? "true" : "false"); b.tabIndex = j === k ? 0 : -1; });
-      cs.forEach(function (c, j) { c.classList.toggle("on", j === k); });
+      miens(r, ".mepw-ong-c").forEach(function (c, j) { if (c.classList.contains("on") !== (j === k)) { c.classList.toggle("on", j === k); change.push([c, j === k]); } });
+      change.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (x) { panneau(x[0], x[1]); });      // celui qui se ferme d'abord
     };
-    bs.forEach(function (b, j) {
-      b.addEventListener("click", function () { va(j); });
-      b.addEventListener("keydown", function (ev) { var d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0; if (!d) return; ev.preventDefault(); va((j + d + bs.length) % bs.length); bs[etat.i].focus(); });
+    barre.addEventListener("click", function (ev) { var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0) va(j); });
+    barre.addEventListener("keydown", function (ev) {
+      var bs = boutons(), d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
+      if (!d || bs.indexOf(ev.target) < 0) return;
+      ev.preventDefault(); va((etat.i + d + bs.length) % bs.length); bs[etat.i].focus();
     });
+    r.__mwVa = va; r.__mwSuit = function () { va(etat.i); };      // mis à jour sur place (mepMorphe, applique.js) : il reste sur le même onglet
     va(etat.i || 0);
   }
 
@@ -353,7 +411,7 @@ function mepVit(doc) {
       for (var k = 1; k < 2 * n; k++) { var c = modele.cloneNode(true); c.setAttribute("aria-hidden", "true"); p.appendChild(c); }
       p.style.setProperty("--mw-d", Math.max(2, n * lu / vitesse).toFixed(2) + "s");
     };
-    regle();
+    regle(); r.__mwCale = regle;      // posé dans un onglet fermé, il n'avait pas de largeur
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(regle);
     var l0 = r.offsetWidth;
     win.addEventListener("resize", function () { if (r.isConnected && r.offsetWidth !== l0) { l0 = r.offsetWidth; regle(); } });
@@ -523,6 +581,7 @@ function mepVit(doc) {
     var taille = function () { mesure(); demande(); };
     win.addEventListener("scroll", demande, { passive: true }); win.addEventListener("resize", taille); win.addEventListener("load", taille);
     E.defait.push(function () { win.removeEventListener("scroll", demande); win.removeEventListener("resize", taille); win.removeEventListener("load", taille); });
+    E.mesure = taille; E.defait.push(function () { E.mesure = null; });      // un onglet qui s'ouvre montre des objets qu'on n'avait pas pu mesurer
     mesure(); maj();
   }
 
@@ -881,7 +940,7 @@ function mepVit(doc) {
       if (el.__mepCp) return;
       var id = el.getAttribute("data-cp"), x = { el: el, ed: ed, html: el.innerHTML, cls: el.className, fins: [] }, r = {};
       if (!CP.hasOwnProperty(id)) return;
-      el.__mepCp = x; vus.push(x);
+      el.__mepCp = x; vus.push(x); x.cache = !el.getClientRects().length;      // dans un onglet fermé : il sera refait à sa vraie taille quand on l'ouvrira
       x.refait = function () { if (!x.mort) { arrete(x); composants(); } };
       try { r = JSON.parse(el.getAttribute("data-r") || "{}") || {}; } catch (e) {}
       var f = (el.getAttribute("data-f") || "").split(" ").filter(function (n) { return /^[\w.-]+$/.test(n); });
@@ -913,6 +972,7 @@ function mepVit(doc) {
     if (im.__mw) return; im.__mw = 1;
     im.addEventListener("click", function (ev) { if (edition()) return; ev.preventDefault(); visionneuse([{ src: grande(im), alt: im.alt, leg: im.getAttribute("data-leg") || "", cag: im.getAttribute("data-cag") }], 0, null); });
   });
+  zones();
   liensSite();
   fonds();
   animations();

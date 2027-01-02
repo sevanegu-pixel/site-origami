@@ -1094,7 +1094,7 @@ function htmlAjout(a, it) {          // it : les réglages de place de l'ajout (
    donc quand elle bouge, tourne, grandit, se cache ou réagit au survol, et coupe ce qui dépasse d'elle (sauf « Ce qui dépasse »). Leur place se
    dit en CSS, comptée depuis le bord intérieur de la boîte (declAccroche), comme dans une section ajoutée. */
 function rangeBoites(aj) {            // chaque boîte juste avant ce qu'elle contient : applique.js et mep.py posent les ajouts dans cet ordre
-  const cles = new Set(aj.filter(a => a.type === "boite").map(cleAjout)), par = {}, r = [];
+  const cles = new Set(aj.map(cleAjout)), par = {}, r = [];      // un module tient aussi ses zones (zones.js)
   const pose = a => { r.push(a); (par[cleAjout(a)] || []).forEach(pose); };
   aj.forEach(a => { if (cles.has(a.dans)) (par[a.dans] = par[a.dans] || []).push(a); });
   aj.forEach(a => { if (!cles.has(a.dans)) pose(a); });
@@ -1251,14 +1251,17 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
   const attr = (s, k, v) => { (out.attrs[s] = out.attrs[s] || {})[k] = v; };
   aj = rangeBoites(aj);
+  const zones = {}, zonees = {}; { const t = {}; aj.forEach(a => { t[cleAjout(a)] = a.type; }); aj.forEach(a => { if (a.type === "boite" && t[a.dans] && t[a.dans] !== "boite") { zones[cleAjout(a)] = a; zonees[a.dans] = 1; } }); }      // les zones des modules, et les modules qui en ont (zones.js)
   out.ajouts = aj.map(a => {
     const it = el[cleAjout(a)] || {}, o = { id: a.id, dans: a.dans, type: a.type, html: htmlAjout(a, it) };
+    if (zones[cleAjout(a)]) o.z = 1;
+    if (zones[a.dans]) { o.zy = {}; ["d", "t", "m"].forEach(q => { const g = it[q]; if (!g) return; const [sx, sy] = echelles(g); o.zy[q] = [g.y || 0, g.rot || 0, Math.max(Math.abs(sx), Math.abs(sy))]; }); }      // dans une zone : de quoi calculer jusqu'où il descend, même pendant qu'une animation le fait bouger (vivant.js)
     if (a.libre) { o.libre = 1; o.ancre = { d: (it.d && it.d.ancre) || a.dans, m: (it.m && it.m.ancre) || a.dans }; if (it.t) o.ancre.t = it.t.ancre || a.dans; }
     const acc = q => { const g = it[q] || {}; return FIXES[g.fixe] ? "gh" : (g.acc === "e" ? (etire(g) ? "e" : "g") : g.acc || "g") + (g.accy || "h"); };      // le point d'accroche de l'objet dans sa section (voir mepCale)
     if (acc("d") !== "gh" || acc("m") !== "gh" || (it.t && acc("t") !== "gh")) { o.acc = { d: acc("d"), m: acc("m") }; if (it.t) o.acc.t = acc("t"); }
     return o;
   });
-  const hotes = {}; aj.forEach(a => { if (!a.libre && (estSection(a.dans) || estAjout(a.dans))) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée, ou par une boîte
+  const hotes = {}; aj.forEach(a => { if (!a.libre && (estSection(a.dans) || estAjout(a.dans)) && !zones[cleAjout(a)]) hotes[cleAjout(a)] = 1; });      // les ajouts tenus par une section ajoutée, ou par une boîte (une zone, elle, suit le fil de son module)
   const declenche = new Set(); for (const s in el) if (el[s].svpar && el[s].svpar !== s) declenche.add(el[s].svpar);      // ceux dont le survol en fait apparaître d'autres
   const fens = {}; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = x; });      // les fenêtres surgissantes
   const seps = {}; aj.forEach(a => { if (a.type === "separateur") seps[cleAjout(a)] = a; });      // les séparateurs ajoutés : un décor, qui laisse passer la souris
@@ -1294,7 +1297,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
         const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0), { loupe, sv, filtres }); sur[x.ou] += suit;
         if (tour) {
           const boite = sortes[s] === "boite", A = allureCalques(s, x, it, c, (estAjout(s) || estSection(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!suit, { ajout: estAjout(s), sv, z: estAjout(s) ? 2147482990 : estSection(s) ? 4 : 1,
-            coupe: c.dep === "auto" || c.dep === "hidden" ? c.dep : boite && c.dep !== "visible" ? "boite" : estSection(s) && !fens[s] ? "clip" : "", dehors: zone || allureDehors(s, c) });
+            coupe: c.dep === "auto" || c.dep === "hidden" ? c.dep : boite && !zones[s] && c.dep !== "visible" ? "boite" : estSection(s) && !fens[s] ? "clip" : "", dehors: zone || allureDehors(s, c) });
           sur[x.ou] += A.css; if (A.tourne) faitTour = A.tourne;
         }
       }
@@ -1336,7 +1339,8 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
-    commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
+    const hors_ = zonees[s] ? `:where(:not(${s} mep-a *))` : "";      // ce qu'on a posé dans ses zones garde ses propres listes, ses liens et ses images
+    { const t = reglesTexte(s, sortes[s], donnees[s], c, sur); commun += hors_ ? t.split(`:is(${s}) `).map((x, i) => i ? x.replace(/^(:is\(ul,ol\)|[a-z]+)/, "$1" + hors_) : x).join(`:is(${s}) `) : t; }      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
     if (s === "body") commun += declNavigation(c);
     if (!cs && fondFixe(s, c) && !/^(texte|bouton|ligne)$/.test(sortes[s])) {
@@ -1346,7 +1350,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
-    if (img && estAjout(s) && sortes[s] !== "boite") commun += `${s} img,${s} .mepw-film>video{${img}}`;
+    if (img && estAjout(s) && sortes[s] !== "boite") commun += `${s} img${hors_},${s} .mepw-film>video${hors_}{${img}}`;
     L.forEach(x => { if (x.r) sur[x.ou] += `${s}${x.sel}{${x.r}}`; });
     [["tab", c.colst], ["petit", c.colsm]].forEach(([q, n]) => { if (+n > 0) sur[q] += `${s}{column-count:${+n}${I}}`; });      // un texte en colonnes peut en avoir moins sur tablette ou sur téléphone
     if (sv) {
