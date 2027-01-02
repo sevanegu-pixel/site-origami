@@ -16,6 +16,7 @@ const prepare = () => pret || (pret = (async () => {
   pose("/atelier/mep.py", mep); pose("/atelier/vrai_site.py", vrai); pose("/atelier/ici.js", ici);
   pose("/atelier/editeur/applique.js", applique); pose("/atelier/editeur/vivant.js", vivant);
   JSON.parse(polices).forEach(p => pose(`/atelier/editeur/polices/${p.s}/police.css`, ""));      // mep.py regarde seulement si une police est au logiciel
+  pose("/atelier/editeur/agenda-vit.js", await texte("../agenda-vit.js"));
   py.runPython('import sys; sys.path.insert(0, "/atelier"); import vrai_site');
   return py;
 })().catch(e => { pret = null; throw e; }));

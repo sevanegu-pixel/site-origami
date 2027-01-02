@@ -857,7 +857,7 @@ function finTexte() {                  // ce qui était en cours sur la page se 
     if (x && ou) {                      // un texte d'un élément tout fait (volet d'accordéon, onglet, bloc…) : il retourne dans ses réglages
       const p = ou.split("."); let o = x.data;
       for (let i = 0; i < p.length - 1 && o; i++) o = o[p[i]];
-      if (o) o[p[p.length - 1]] = propre(e.innerHTML);
+      if (o) o[p[p.length - 1]] = e.hasAttribute("data-brut") ? e.textContent.replace(/\s+/g, " ").trim() || undefined : propre(e.innerHTML);      // data-brut : un titre, une ville… qui n'a pas de mise en forme à lui
       a.__mepHtml = null;
     } else if (x) { x.data.html = e.innerHTML; a.__mepHtml = htmlAjout(x, P.el[cleAjout(x)]); if (texteFini(x)) return; }
   }
@@ -875,6 +875,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   if (el.tagName === "MEP-A") {
     if (/^(texte|bouton)$/.test(el.getAttribute("data-type"))) el = el.firstElementChild;
     else {
+      const E = ELEMENTS[el.getAttribute("data-type")]; if (E && E.ouvre && vise && vise.nodeType === 1 && !vise.closest("[data-e]") && E.ouvre(el, vise)) return;      // ce qui ne s'écrit pas sur place s'ouvre ailleurs (une date de l'agenda : agenda-reglages.js)
       const z = vise && vise.nodeType === 1 ? vise.closest("[data-e]") : null;
       if (!z || !el.contains(z)) { if (ELEMENTS[el.getAttribute("data-type")]) dit("Le contenu de cet objet se règle dans le volet de droite"); return; }
       el = z;
@@ -884,7 +885,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   cacheSurvol();
   finTexte();
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
-  el.setAttribute("contenteditable", "true"); el.focus();
+  el.setAttribute("contenteditable", el.hasAttribute("data-brut") ? "plaintext-only" : "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)
   const quitte = () => { if (tientTexte) { el.addEventListener("blur", quitte, { once: true }); return; } if (enTexte === el) finTexte(); };
   el.addEventListener("blur", quitte, { once: true });
@@ -1158,7 +1159,7 @@ window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) 
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
-  if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
+  if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } return; }
   if (dansChamp(e)) return;
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
   if (cmd && k === "z") return fait(() => e.shiftKey ? recule(avenir, pile) : recule(pile, avenir));
