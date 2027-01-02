@@ -2282,7 +2282,7 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
 }
-// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section (ou elle le coupe), et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
@@ -2296,7 +2296,7 @@ if (Teintes.la()) {
       const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
-      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
+      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || (bas > R.height + 1 && !/hidden|clip/.test(win.getComputedStyle(e).overflowY)) || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
       choisit(null); while (pile.length > n) recule(pile, avenir);
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
@@ -2636,6 +2636,55 @@ if (Teintes.la()) {
     if (e251 === "null") delete store.pages[k251]; else store.pages[k251] = JSON.parse(e251); sales = new Set(sales251); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
   }
   verifie(JSON.stringify(P) === P251 && erreursJs.length === err251, "agendas : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err251).slice(0, 2).join(" ; ") + ")");
+}
+// 252. Les sections toutes faites (modeles-sections-*.js) : leurs groupes et leurs vraies images, des objets qui se suivent sans se chevaucher une fois la police arrivée (lisibles.js),
+// une section qui s'allonge quand on ouvre une question, un formulaire à l'allure du créateur, un pied de page commun. Tout s'annule.
+{
+  choisit(null); range(); const P252 = JSON.stringify(P), n252 = pile.length, k252 = clePartout(), e252 = JSON.stringify(store.pages[k252] || null), sales252 = [...sales], err252 = erreursJs.length, dort252 = n => new Promise(f => setTimeout(f, n));
+  const jusque252 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort252(100); return f(); };
+  const pose252 = async id => { const a = new Set(P.sec.map(x => x.id)); choisit(null); NOUVEAUX["mod:sec-" + id](); if (dlg.hasAttribute("open")) { dlg.querySelector('[data-v="plus"]').click(); await dort252(80); } const n = P.sec.find(x => !a.has(x.id)); await dort252(60); await jusque252(() => !hautAttend); await dort252(160); return n && cleSection(n); };
+  const objets252 = s => P.aj.filter(a => a.dans === s).map(a => [(P.el[cleAjout(a)] || {}).alias || a.type, trouve(cleAjout(a)), a]), nomme252 = (s, n) => (objets252(s).find(x => x[0] === n) || [])[1];
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Sections"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), im = [...f.querySelectorAll("[data-n] img")];
+    verifie(g.length === ORDRE_GROUPES.Sections.length && g.every((x, i) => x === ORDRE_GROUPES.Sections[i]) && im.length >= 150, "les sections sont rangées en groupes, avec leur vraie image (" + g.length + " groupes, " + im.length + " images)");
+    const rates = []; for (const id of ["marches", "grand-texte", "accrochage", "cassette", "equipe-liste", "revue-de-presse", "chiffres-barres", "chemin-tordu", "fiche-technique", "trois-billets", "questions-fiches", "coup-de-pouce", "carte-postale", "partenaires-mur"]) {
+      const s = await pose252(id), e = s && trouve(s); if (!e) { rates.push(id + " : pas posée"); continue; } const b = e.getBoundingClientRect().bottom, trop = objets252(s).filter(x => /^(texte|bouton|formulaire|accordeon)$/.test(x[2].type) && x[1].getClientRects().length && x[1].getBoundingClientRect().bottom > b + 2);
+      if (trop.length) rates.push(id + " : " + trop[0][0] + " dépasse"); recule(pile, avenir);
+    }
+    verifie(!rates.length && JSON.stringify(P.sec) === JSON.stringify(JSON.parse(P252).sec), "quatorze sections posées puis annulées d'un seul pas, rien n'en dépasse (" + rates.join(" ; ") + ")");
+    const s1 = await pose252("note-d-intention"), t1 = nomme252(s1, "Texte"), g1 = nomme252(s1, "Signature"); const q1 = t1 && t1.getBoundingClientRect(), r1 = g1 && g1.getBoundingClientRect(), d1 = q1 && r1 && Math.round((r1.top + r1.bottom) / 2 - q1.bottom); verifie(d1 > 10, "la signature est sous le texte, une fois ses polices arrivées (" + d1 + " px)"); recule(pile, avenir);
+    const s2 = await pose252("questions-fiches"), a2 = objets252(s2).find(x => x[2].type === "accordeon"), h2 = trouve(s2).offsetHeight; choisit(a2[1]); a2[2].data.items[0].texte = Array(6).fill(a2[2].data.items[0].texte).join(" "); finListe(); await jusque252(() => trouve(s2).offsetHeight > h2 + 60);
+    verifie(trouve(s2).offsetHeight > h2 + 60, "une réponse six fois plus longue : la section s'allonge toute seule (" + h2 + " puis " + trouve(s2).offsetHeight + " px)"); recule(pile, avenir); await dort252(200); recule(pile, avenir);
+    const s3 = await pose252("contact-bancal"), f3 = objets252(s3).find(x => x[2].type === "formulaire"); verifie(f3 && f3[2].data.fx && f3[1].querySelectorAll("input,textarea").length >= 3, "le formulaire bancal est un vrai formulaire du créateur"); recule(pile, avenir);
+    const s4 = await pose252("pied-village"); verifie(s4 && P.sec.find(x => cleSection(x) === s4).partout && trouve(s4).querySelectorAll(".mepw-menu a").length >= 1, "le pied de page du village est commun à toutes les pages, avec le menu du site"); recule(pile, avenir);
+  } finally {
+    choisit(null); while (pile.length > n252) recule(pile, avenir); choisit(null);
+    if (e252 === "null") delete store.pages[k252]; else store.pages[k252] = JSON.parse(e252); sales = new Set(sales252); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P252 && erreursJs.length === err252, "sections : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err252).slice(0, 2).join(" ; ") + ")");
+}
+// 253. Les pages toutes faites (modeles-pages.js) : leurs groupes et leurs images, chacune se décrit sans rien chercher en vain, « Nouvelle page » (chercher, choisir, le nom qui se
+// remplit), la page qui vient de s'ouvrir se garnit, ses sections se suivent dans l'ordre et un seul « Annuler » les retire toutes.
+{
+  choisit(null); range(); const P253 = JSON.stringify(P), n253 = pile.length, sales253 = [...sales], err253 = erreursJs.length, dort253 = n => new Promise(f => setTimeout(f, n)), dit253 = console.warn, mots253 = [];
+  const jusque253 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort253(100); return f(); };
+  try {
+    const l = PagesModeles.liste(), f = voletAjouter.querySelector('section[data-fam="Pages entières"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent);
+    verifie(l.length >= 52 && g.length === ORDRE_GROUPES["Pages entières"].length && f.querySelectorAll("[data-n] img").length === l.length, "les pages entières sont dans « Ajouter », en groupes, avec leur image (" + l.length + " pages, " + g.length + " groupes)");
+    console.warn = (...a) => { mots253.push(a.join(" ")); }; const vides = l.filter(m => { const d = m.fait(); return d.sorte !== "page" || !d.sections.length || d.sections.some(x => !PagesModeles.decrit(x)); }).map(m => m.id); console.warn = dit253;
+    verifie(!vides.length && !mots253.length, "chaque page connaît toutes ses sections et tous leurs objets (" + vides.concat(mots253).slice(0, 3).join(" ; ") + ")");
+    fenetreNouvelle(); const b = dlg.querySelector("[data-ms]"); await jusque253(() => b.querySelectorAll(".ms-carte[data-v]").length === l.length); dlg.querySelector('input[name="modele"][value="modele"]').click();
+    const q = b.querySelector(".ms-cherche"); q.value = "ecole"; q.oninput({ target: q }); const vues = [...b.querySelectorAll(".ms-carte")].filter(x => !x.hidden); verifie(!b.hidden && vues.length && vues.length < 12 && vues.some(x => x.dataset.v === "page-pour-les-ecoles"), "« Nouvelle page » : chercher « ecole » garde les pages pour les écoles (" + vues.length + ")");
+    b.querySelector('[data-v="page-tarifs"]').click(); verifie(dlg.querySelector("[data-nom]").value === MODELES["page-tarifs"].nom && !/^page\.html$/.test(dlg.querySelector("[data-adresse]").textContent), "choisir une page remplit son nom et son adresse (" + dlg.querySelector("[data-adresse]").textContent + ")"); dlg.querySelector("[data-x]").click();
+    for (const id of ["page-tarifs", "page-un-article", "page-contact"]) {
+      const a = P.sec.length, aj = P.aj.length, veut = MODELES[id].fait().sections.length; PagesModeles.attend(page, id); PagesModeles.arrive(); await jusque253(() => !hautAttend); await dort253(150);
+      const R = P.sec.slice(-veut).map(x => trouve(cleSection(x))).map(e => e && e.getBoundingClientRect()), suit = R.every((r, i) => r && r.height > 40 && (!i || Math.abs(r.top - R[i - 1].bottom) < 2)), pas = pile.length - n253;
+      recule(pile, avenir); verifie(P.sec.length === a && P.aj.length === aj && suit && pas === 1, `« ${MODELES[id].nom} » : ${veut} sections à la suite, d'un seul pas, puis annulées (` + [suit, pas, P.sec.length - a].join(", ") + ")");
+    }
+  } finally {
+    console.warn = dit253; if (dlg.open) fermeDlg(); ModelesSites.cache(); choisit(null); while (pile.length > n253) recule(pile, avenir); choisit(null); sales = new Set(sales253); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
 }
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.

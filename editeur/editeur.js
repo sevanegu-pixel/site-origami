@@ -1070,6 +1070,7 @@ function brancheCadre() {
   nommeDates(doc); doc.__mepPose = l => poseCopies(d, l);      // les copies d'éléments du site (copies.js)
   poseMail(); normaliseMenus(); normaliseDates(); suitScripts();      // suitScripts : ce que les scripts du gabarit changent sur la page (elements-site.js)
   rendu();
+  setTimeout(PagesModeles.arrive, 0);          // une page neuve faite d'après une page entière (modeles-pages.js)
   if (fenAttendue) setTimeout(fenEnAttente, 0);      // une fenêtre surgissante demandée depuis la fenêtre « Pages »
   Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)

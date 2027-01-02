@@ -6,10 +6,13 @@
      qu'elle garde au moins, pour ce qui est posé à côté de lui (une photo, un texte dans une autre colonne).
    - Chez le visiteur, la page sait pour quelle hauteur elle est faite (--mw-ha) : vivant.js (suitHauteur) écrit la différence dans la section
      (--mw-hd-<id>), et les règles écrites ici par cssHauteurs, que compile() appelle, font suivre le reste. Sans script, rien ne bouge.
-   Réglage data.suit === false : la section garde la hauteur qu'on lui donne. */
+   Réglage data.suit === false : la section garde la hauteur qu'on lui donne. data.suit === true : la même chose pour un élément qui prend la hauteur de son contenu
+   sans que ce soit d'office (un accordéon, une mosaïque, des blocs…) ; les modèles de sections s'en servent, et la case est dans « Place et taille ». */
 "use strict";
 const HAUT_ECRANS = [["d", "vaste"], ["t", "tab"], ["m", "petit"]];      // l'appareil, et les règles de compile() où il s'écrit
-const hauteurVive = a => { const E = a && ELEMENTS[a.type], d = (a && a.data) || {}; return !!E && !!(typeof E.suit === "function" ? E.suit(d) : E.suit) && d.suit !== false && !a.libre; };
+const hauteurVive = a => { const E = a && ELEMENTS[a.type], d = (a && a.data) || {}; return !!E && d.suit !== false && !a.libre && !!((typeof E.suit === "function" ? E.suit(d) : E.suit) || (d.suit === true && hautAuto(a))); };
+const hautCharge = e => ![...e.querySelectorAll("img")].some(i => !i.complete && i.getClientRects().length && i.offsetHeight < 30);      // tant qu'une photo sans hauteur à elle arrive, celle de l'objet ne veut rien dire
+const hautChoix = a => { const E = a && ELEMENTS[a.type], d = (a && a.data) || {}; return !!E && !a.libre && !!a.dans && estSection(a.dans) && hautAuto(a) && !(typeof E.suit === "function" ? E.suit(d) : E.suit); };      // la case se propose : rien ne la suit d'office
 const hautPlace = (el, s, q) => { const it = el[s] || {}; return (q === "t" ? it.t || it.d : it[q]) || null; };
 const hautTenu = g => !g || g.hide || !!FIXES[g.fixe] || g.pied || (g.accy && g.accy !== "h");      // accroché au milieu ou au bas de sa section, il la suit déjà ; épinglé à l'écran, il n'en dépend pas
 /* Ce qui suit l'objet a sur l'appareil q, de proche en proche jusqu'à sa section : [[repère, "bas" (il descend) ou "haut" (il s'étire), sa place, niveau]] */
@@ -47,15 +50,15 @@ function cssHauteurs(el, aj, sur, garde) {
 }
 
 /* ---------- dans l'éditeur ---------- */
-let hautEnCours = false, hautCalme = null, hautVeille = null, hautVus = [];
+let hautEnCours = false, hautAttend = 0, hautCalme = null, hautVeille = null, hautVus = [];
 function hauteursAJour() {            // à la fin de rendu() : la hauteur vue de chaque agenda, et ce qu'elle déplace
-  if (!doc || !win || jadis || enTexte || hautEnCours || !doc.documentElement.classList.contains("mep-edit")) return;
+  if (!doc || !win || jadis || enTexte || hautEnCours || hautAttend || !doc.documentElement.classList.contains("mep-edit")) return;
   const q = appareil, L = P.aj.filter(hauteurVive); hautGuette(L); if (!L.length) return;
   const avant = JSON.stringify(P), calme = avant === dernier; let change = false;
   L.forEach(a => {
     const s = cleAjout(a), it = P.el[s], g = it && it[q], e = !hautTenu(g) && trouve(s); if (!e) return;
     e.querySelectorAll(".mepw").forEach(r => { if (r.__mwNet) r.__mwNet(); }); if (e.__mwHaut) e.__mwHaut();      // de retour de « Naviguer » : rien n'est plus trié, la différence du visiteur s'en va
-    const H = e.offsetHeight; if (!H) return;
+    const H = e.offsetHeight; if (!H || !hautCharge(e)) return;
     const hote = P.el[a.dans] && estSection(a.dans) ? hautPlace(P.el, a.dans, q) : null, neuf = !(g.ha > 0), D = neuf ? 0 : H - g.ha, y = +g.y || 0;
     if (neuf) g.ha = H;
     const suite = hautSuites(P.el, P.aj, a, q), bouge = new Set(suite.filter(x => !x[3] && x[1] === "bas").map(x => x[0])), dedans = hote && hote.h != null && hote.hv == null;

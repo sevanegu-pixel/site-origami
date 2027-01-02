@@ -3,7 +3,8 @@
    claire, un accent noir), un texte blanc pensé pour le violet ne se lit plus : au moment de poser, ce qui se lisait dans le dessin d'origine et ne
    se lit plus ici passe à l'encre ou au blanc, selon ce qu'il y a dessous. Le reste ne change pas, et un texte posé sur une photo non plus.
      Lisible.section(f)            une section décrite par fait() (modeles.js, sections.js) ; rend une copie à poser
-     Lisible.place(f)              la même, dont les titres rétrécissent quand la police du site, plus large, les ferait passer sur ce qui suit
+     Lisible.place(f)              la même, chaque chose à sa place dans la police du site (à faire avant Lisible.section)
+     Lisible.replace(f, faits, s)  la même, une fois les polices du modèle arrivées (ou replace([[f, faits, s], …]), pour une page entière)
      Lisible.objet(type, data, c, s)   un objet déjà dans la page (s, son repère) : ses données et son allure, corrigées sur place
    Un élément peut dire lui-même ce qui doit se lire : ELEMENTS.<type>.lisible(d, c, L), où L.corrige(o, clé, fond, min) fait le travail. */
 "use strict";
@@ -35,17 +36,21 @@ const Lisible = (() => {
     return c.bg && lit(c.bg) ? dessous(c.bg, f) : f;
   }
   const mixte = (d, f, t) => { const a = dessous(d.c1, f), b = dessous(d.c2, f); return a && b ? { pur: mele(a.pur, b.pur, t), vrai: mele(a.vrai, b.vrai, t) } : a || b; };
+  const voile = (f, g, op) => op == null || op === "" || op >= 1 || !f || !g ? g : { pur: mele(f.pur, g.pur, +op), vrai: mele(f.vrai, g.vrai, +op) };      // une forme à demi transparente laisse voir ce qu'il y a dessous
+  const sousForme = (p, f, t) => { const a = voile(f, fondDe(p.c0, f, t), p.c0.op), b = voile(f, fondDe(p.c, f, t), p.c.op); return a && b && { pur: a.pur, vrai: b.vrai }; };      // c0 : la forme telle qu'elle est dessinée
   const PHOTOS = /^(image|film|galerie|diaporama)$/;
   const cadre = (p, H) => { const w = +p.w || 0, x = (p.acc === "c" ? 640 : p.acc === "d" ? 1280 : 0) + (+p.x || 0); return p.acc === "e" ? [0, +p.y || 0, 1280, +p.h || 0] : [x, +p.y || 0, x + w, (+p.y || 0) + (+p.h || 0)]; };
   const couleurStyle = id => { const s = stylesTheme().find(x => x.id === id); return (s && s.color) || "var(--mep-c2,#ffffff)"; };
 
   /* Les couleurs d'écriture que les éléments rangent dans leurs données : [écriture, fond, écriture d'office, fond d'office]. */
-  const PAIRES = { formulaire: [["bc", "bf", ENCRE, "#9781ff"], ["cc", "cf", ENCRE, CLAIR]], onglets: [["ac", "af"], ["cc", "cf"]], accordeon: [["cc", "cf"]], rebours: [["cc", "cf"]],
+  const PAIRES = { formulaire: [["bc", "bf", ENCRE, "#9781ff"], ["cc", "cf", ENCRE, CLAIR]], onglets: [["tc", "tf"], ["ac", "af"], ["cc", "cf"]], accordeon: [["tc", "tf"], ["sc", "tf"], ["cc", "cf"]], tableau: [["tc", "tf"]], rebours: [["cc", "cf"]],
     reseaux: [["couleur", "fond"]], partage: [["couleur", "fond"]], blocs: [["couleur", "fond"], ["bco", "bf", ENCRE, "#9781ff"]] };
   function unObjet(type, data, c, f) {          // f : ce qu'il y a dessous
     const E = ELEMENTS[type]; if (E && E.lisible) { E.lisible(data, c, { f, page: page(), corrige, perdu, encre, lit, dessous, rapport }); return; }
+    if (c.mel === "difference") return;          // ses lettres prennent d'elles-mêmes le contraire de ce qu'il y a dessous
     if (!f) { if (c.bg) corrige(c, "color", dessous(c.bg, page()), 3); return; }
     if (type === "ligne" || type === "separateur") { corrige(data, "couleur", f, 1.5); return; }
+    if (type === "forme" && c.bg && !(c.op < .5) && !c.mel) corrige(c, "bg", f, 1.35, [ROSE, VIOLET, LAVANDE].filter(v => rapport(lit(v), f.vrai) > 1.8));      // un signe ou un panneau qui se fondrait dans ce qu'il y a dessous
     if (/^(forme|image|film|galerie|boite)$/.test(type)) { if (c.bd) corrige(c.bd, "c", f, 1.5); return; }
     (PAIRES[type] || []).forEach(([t, b, t0, b0]) => {
       const g = dessous(data[b] || b0 || "#ffffff00", type === "formulaire" || !data.fond || b === "fond" ? f : dessous(data.fond, f)), o = { t: data[t] || t0 || c.color || couleurStyle("t5") };
@@ -63,35 +68,97 @@ const Lisible = (() => {
     r.objets.forEach(o => {
       const [type, data, d] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, H), y = Math.min(H, q[1] + Math.min(20, ((q[3] - q[1]) || 40) / 2)), x = (q[0] + q[2]) / 2;
       let g = fondDe(r.c, P0, Math.max(0, Math.min(1, y / H)));
-      poses.forEach(p => { if (x >= p.q[0] && x <= p.q[2] && y >= p.q[1] && y <= p.q[3]) g = p.photo ? null : fondDe(p.c, g, (y - p.q[1]) / Math.max(1, p.q[3] - p.q[1])); });
-      try { unObjet(type, data || {}, c, g); } catch (e) { console.error(e); }
-      if (PHOTOS.test(type)) poses.push({ q, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, c });
+      poses.forEach(p => { if (x >= p.q[0] && x <= p.q[2] && y >= p.q[1] && y <= p.q[3]) g = p.photo ? null : sousForme(p, g, (y - p.q[1]) / Math.max(1, p.q[3] - p.q[1])); });
+      const c0 = copie(c); try { unObjet(type, data || {}, c, g); } catch (e) { console.error(e); }
+      if (PHOTOS.test(type)) poses.push({ q, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, c, c0 });
     });
     return r;
   }
-  /* Un titre pensé pour deux lignes en prend trois dans une police plus large, et passe sur le texte d'après : sa taille baisse jusqu'à ce qu'il tienne,
-     à l'ordinateur et au téléphone. On le mesure dans la page, avec la police du site. */
+  /* La place de chaque objet, d'après la police du site, à l'ordinateur et au téléphone. On mesure les textes dans la page elle-même.
+     1. Un titre pensé pour deux lignes en prend trois dans une police plus large, et passe sur le texte d'après : sa taille baisse jusqu'à ce qu'il tienne.
+     2. Un modèle peut dire ses places les unes d'après les autres, et suit alors la hauteur vraie de chaque texte :
+          y: "+24"                    24 px sous l'objet d'avant (les formes et les lignes ne comptent pas)
+          y: "+24", sous: "Titre"     24 px sous l'objet de ce nom (ou sous le plus bas de ceux d'une liste)
+          y: "+24", dans: "Carte 1"   24 px sous le haut de l'objet de ce nom
+          jusqua: "Texte 1", pad: 30  (une forme, une boîte) descend jusqu'à 30 px sous l'objet de ce nom (ou le plus bas d'une liste)
+          he: 240                     la hauteur à compter pour un élément qui prend celle de son contenu (un accordéon, un agenda…)
+          fb: ["rideau", { n: 5 }]    la forme de la banque (formes-banque.js) qui le découpe, avec ses réglages
+        et la section : hb, hbm (ce qui reste sous le plus bas de ses objets, ordinateur et téléphone), h et hm étant alors des hauteurs minimales. */
+  const DECOR = /^(forme|ligne|separateur)$/;
+  function banc() {                    // de quoi mesurer un texte, hors de vue, avec les règles qu'il aura
+    const e = doc.createElement("mep-a"); e.setAttribute("aria-hidden", "true"); doc.body.append(e);
+    const met = (k, v) => e.style.setProperty(k, v, "important");
+    let st = null; const regles = t => { if (!st) { st = doc.createElement("style"); doc.head.append(st); } st.textContent = t; };
+    return { e, regles, marges: p => [["pt", "top"], ["pb", "bottom"], ["pl", "left"], ["pr", "right"]].forEach(([k, v]) => { const x = p[k] != null ? p[k] : p.pad; if (x) met("padding-" + v, x + "px"); }), retire: () => { e.remove(); if (st) st.remove(); }, pose(o, w, lh, S) {
+      const c = o[4] || {}; e.style.cssText = ""; Object.entries({ position: "absolute", left: "0", top: "0", right: "auto", bottom: "auto", visibility: "hidden", "pointer-events": "none", "box-sizing": "border-box", margin: "0", padding: "0", height: "auto", transform: "none", width: w + "px",
+        "font-family": sainePolice(c.font || S.font) || "inherit", "font-weight": c.gras || S.gras || 400, "font-style": c.ital || S.ital || "normal", "text-transform": c.maj || S.maj || "none", "letter-spacing": (+(c.ls == null ? S.ls : c.ls) || 0) + "px", "line-height": lh,
+        "white-space": c.blanc || "normal", "column-count": c.cols || "auto", "column-gap": c.colg != null ? c.colg + "px" : "normal" }).forEach(([k, v]) => met(k, v)); e.innerHTML = `<div>${o[1].html || ""}</div>`; }, taille(t) { met("font-size", t + "px"); return e; } };
+  }
+  /* La hauteur d'un élément qui prend celle de son contenu (un accordéon, des blocs, des mots soulignés…) : on l'écrit pour de bon dans le banc, avec ses règles. Les images
+     n'y sont pas encore et les réglages du téléphone ne s'y voient pas : « he » dit alors la hauteur à compter, que hauteurs.js corrige au premier dessin (data.suit). */
+  function haute(B, o, w, lh, S, fs, n) {
+    const E = ELEMENTS[o[0]], d = o[1] || {}; if (!E || !E.html) return 0; B.pose([o[0], {}, 0, 0, o[4]], w, lh, S); B.taille(fs);
+    try { const g = { x: 0, y: 0, w, fs }, a = { id: "mesure", type: o[0], data: d }; B.e.setAttribute("data-id", a.id); B.regles(cssElements([a])); B.e.innerHTML = E.html(d, a, { d: g, m: g }); return B.e.offsetHeight; } catch (x) { console.error(x); return 0; }
+  }
+  const styleDe = c => stylesTheme().find(x => x.id === (c || {}).st) || {}, corps = (o, p, n) => { const S = styleDe(o[4]); return [+p.fs || +S[n === 2 ? "fs" : "fsm"] || +S.fs || 17, +p.lh || +S.lh || 1.3, S]; };
+  function manque(f) {                 // les polices de ce modèle qui ne sont pas encore arrivées dans la page
+    const l = new Set(); (f.objets || []).forEach(o => { if (o[0] === "formulaire") FormuModeles.polices(o[1]).forEach(n => l.add(`400 20px "${n}"`)); if (o[0] !== "texte" && !(o[4] || {}).font) return; const c = o[4] || {}, S = styleDe(c), p = sainePolice(c.font || S.font); if (p) l.add(`${c.ital || S.ital || "normal"} ${c.gras || S.gras || 400} 20px ${p}`); });
+    return [...l].filter(x => { try { return !doc.fonts.check(x); } catch (e) { return false; } });
+  }
   function place(f) {
-    if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), e = doc.createElement("div"); e.setAttribute("aria-hidden", "true"); doc.body.append(e);
+    if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), B = banc(), e = B.e;
     try {
-      [[2, f.sorte === "fenetre" && f.w || 1280, "fs"], [3, f.sorte === "fenetre" && f.wm || 390, "fsm"]].forEach(([n, W, ft]) => r.objets.forEach((o, i) => {
-        const p = o[n], c = o[4] || {}; if (o[0] !== "texte" || !p || !p.w || p.hide || p.rot || p.accy || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
-        const S = stylesTheme().find(x => x.id === c.st) || {}, fs = +p.fs || +S[ft] || +S.fs || 0, lh = +p.lh || +S.lh || 1.3; if (fs < (n === 2 ? 26 : 20)) return;
-        const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; }, [a, b] = q(p);
-        const suite = r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && (k[n].acct || "h") === (p.acct || "h") && k[n].y >= p.y + fs * lh * .8).filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => k[n].y);
-        const place = suite.length ? Math.min(...suite) - p.y + fs * lh * .16 : Infinity;
-        e.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;margin:0;padding:0;width:${p.w * .98}px;font-family:${sainePolice(c.font || S.font) || "inherit"};font-weight:${c.gras || S.gras || 400};font-style:${c.ital || S.ital || "normal"};text-transform:${c.maj || S.maj || "none"};letter-spacing:${+(c.ls == null ? S.ls : c.ls) || 0}px;line-height:${lh};overflow-wrap:normal;word-break:normal`;
-        e.innerHTML = o[1].html || ""; const br = (String(o[1].html).match(/<br/g) || []).length + 1, deborde = (t, lignes) => { e.style.fontSize = t + "px"; return e.offsetHeight > (lignes ? br * t * lh + 2 : place + 2) || e.scrollWidth > p.w; };
-        const jusqua = (lignes, min) => { let t = fs; while (t > fs * min && deborde(t, lignes)) t = Math.round(t * .96 * 10) / 10; return deborde(t, lignes) ? 0 : t; };
-        const t = (br > 1 && jusqua(true, .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
-        if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh) p.lh = lh; }
-      }));
+      [[2, f.sorte === "fenetre" && f.w || 1280, "h", "hb"], [3, f.sorte === "fenetre" && f.wm || 390, "hm", "hbm"]].forEach(([n, W, kh, kb]) => {
+        const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; };
+        r.objets.forEach((o0, i) => {  // 1. les titres, et les chiffres qui montent (sur une seule ligne)
+          const nb = o0[0] === "cp-compteur" && o0[1] || null, o = nb ? ["texte", { html: [nb.avant, String(nb.a).replace(/\B(?=(\d{3})+$)/g, "\u00a0"), nb.apres].join("") }, o0[2], o0[3], Object.assign({}, o0[4], { blanc: "nowrap" })] : o0;
+          const p = o[n], c = o[4] || {}; if (o[0] !== "texte" || !p || !p.w || p.hide || Math.abs(p.rot || 0) > 12 || p.accy || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
+          const [fs, lh, S] = corps(o, p, n); if (fs < (n === 2 ? 26 : 20)) return; const [a, b] = q(p);
+          const suite = nb || p.rot || typeof p.y === "string" ? [] : r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && typeof k[n].y === "number" && (k[n].acct || "h") === (p.acct || "h") && k[n].y >= p.y + fs * lh * .8).filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => k[n].y);
+          const place = suite.length ? Math.min(...suite) - p.y + fs * lh * .16 : Infinity; B.pose(o, p.w * .98, lh, S);
+          const br = (String(o[1].html).match(/<br/g) || []).length + 1, deborde = (t, lignes) => { B.taille(t); return e.offsetHeight > (lignes ? br * t * lh + 2 : place + 2) || e.scrollWidth > p.w; };
+          const jusqua = (lignes, min) => { let t = fs; while (t > fs * min && deborde(t, lignes)) t = Math.round(t * .96 * 10) / 10; return deborde(t, lignes) ? 0 : t; };
+          const t = (br > 1 && jusqua(true, .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
+          if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh) p.lh = lh; }
+        });
+        const vus = {}; let prec = 0, bas = 0; const liste = x => [].concat(x).map(k => vus[k]).filter(Boolean);      // 2. les places qui se suivent
+        const finit = v => { if (v.jusqua) { const l = liste(v.jusqua); if (l.length) v.p.h = Math.max(1, Math.round(Math.max(...l.map(finit)) + v.pad - v.p.y)); v.bas = v.p.y + v.p.h; } return v.bas; };
+        r.objets.forEach(o => {
+          const p = o[n]; if (!p || p.hide) return; const v = { p, jusqua: p.jusqua, pad: +p.pad || 0 };
+          if (typeof p.y === "string") { const l = liste(p.sous || p.dans || []); p.y = Math.round((p.dans ? (l[0] ? l[0].p.y : 0) : l.length ? Math.max(...l.map(finit)) : prec) + (+p.y || 0)); }
+          let h = +p.h || +p.he || 0; if (o[0] === "texte") { const [fs, lh, S] = corps(o, p, n); B.pose(o, p.w || W, lh, S); B.taille(fs); B.marges(p); h = e.offsetHeight; }
+          else if (hautAuto({ type: o[0], data: o[1] }) || (o[0] === "menu" && !p.h)) { if (!p.he) { const [fs, lh, S] = corps(o, p, n); h = haute(B, o, p.w || W, lh, S, fs, n) || h; } if (h > 20 && (o[1] || {}).suit === true) p.ha = Math.round(h); }
+          v.bas = (+p.y || 0) + h; if (o[5]) vus[o[5]] = v; if (!DECOR.test(o[0]) && !p.accy) { prec = v.bas; if (!p.hors) bas = Math.max(bas, v.bas); }
+          ["jusqua", "pad", "sous", "dans", "he", "hors"].forEach(k => delete p[k]); if (v.jusqua) (r.finir = r.finir || []).push(() => { bas = Math.max(bas, finit(v)); });
+        });
+        (r.finir || []).forEach(g => g()); delete r.finir; if (f[kb] != null) r[kh] = Math.round(Math.max(+f[kh] || 0, bas + f[kb])); delete r[kb];
+        r.objets.forEach(o => { const p = o[n]; if (!p || !p.fb) return; const [cle, v] = p.fb; p.forme = "perso"; p.tr = FormesBanque.forme(cle, v, [p.w || W, p.h || p.w || 200]); delete p.fb; });      // 3. les formes de la banque, à la taille trouvée
+      });
     } catch (x) { console.error(x); }
-    e.remove(); return r;
+    B.retire(); return r;
+  }
+  const vaines = new WeakSet();        // les feuilles de police qui ne viendront pas (hors connexion) : on ne les attend qu'une fois
+  /* Les polices d'un modèle arrivent parfois après lui : il se replace alors tout seul, tant que rien d'autre n'a bougé, sans pas de plus dans « Annuler ». */
+  function replace(f, faits, s) {      // f : le modèle tel qu'il a été décrit ; faits : les repères de ses objets, dans l'ordre ; s : sa section. Ou une liste de [f, faits, s] (une page entière)
+    const L = Array.isArray(f) ? f : [[f, faits, s]], manquent = () => [...new Set(L.flatMap(x => manque(x[0])))];
+    const D = doc, neuf = !Polices.catalogue();    // tant que la feuille d'une police n'est pas là, le navigateur ne sait pas qu'il attend cette police : on attend d'abord la liste, puis les feuilles
+    const feuilles = () => [...D.querySelectorAll("link[data-mep-police]")].filter(x => !x.sheet && !vaines.has(x)).map(x => new Promise(va => { const fini = () => { if (!x.sheet) vaines.add(x); va(); }; ["load", "error"].forEach(n => x.addEventListener(n, fini, { once: true })); setTimeout(fini, 3000); }));
+    if (!neuf && !feuilles().length && !manquent().length) return; const tel = JSON.stringify(P); hautAttend++;      // hauteurs.js attend aussi les polices
+    (neuf ? Polices.charge().then(Polices.poseTout) : Promise.resolve()).then(() => Promise.all(feuilles())).then(() => Promise.all(manquent().map(x => D.fonts.load(x).catch(() => {})))).then(() => {
+      if (doc !== D || JSON.stringify(P) !== tel || enTexte) return; let change = false;
+      const met = (g, k, v) => { if (g && v != null && g[k] !== v && !(g[k] == null && k === "fs")) { g[k] = v; change = true; } };
+      L.forEach(([f, faits, s]) => {
+        const r = place(f), S = P.el[s]; if (!S) return;
+        r.objets.forEach((o, i) => { const it = P.el[faits[i]]; if (!it) return; [["d", 2], ["m", 3]].forEach(([q, n]) => { const p = o[n]; if (!p || !it[q]) return; met(it[q], "y", p.y); if (it[q].h != null) met(it[q], "h", p.h); if (p.ha) met(it[q], "ha", p.ha); if (p.fs != null && it[q].fs !== p.fs) { it[q].fs = p.fs; change = true; } if (p.lh != null) met(it[q], "lh", p.lh); }); });
+        if (f.sorte !== "fenetre") { met(S.d, "h", r.h); met(S.m, "h", r.hm); }
+      });
+      if (!change) return;
+      rendu(); if (!enApercu && !apercuEnCours) dernier = JSON.stringify(P); calqueAJour();
+    }).finally(() => { hautAttend--; hauteursAJour(); });
   }
   function objet(type, data, c, s) {             // un objet de la page : ce qu'il y a dessous est sa section (ou la boîte qui le tient)
     if (!themeSite()) return; const a = ajoutDe(s), h = a && a.dans, it = h && P.el[h];
     try { unObjet(type, data, c, fondDe(it && it.c, page(), .3)); } catch (e) { console.error(e); }
   }
-  return { section, place, objet, lit, rapport, encre };
+  return { section, place, replace, objet, lit, rapport, encre };
 })();

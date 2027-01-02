@@ -106,7 +106,7 @@ const GestionModeles = (() => {
     });
     racine.addEventListener("pointerover", ev => {       // l'aperçu dans la page, comme dans le catalogue
       const t = ev.target.closest(".mm-t"); if (!t || t.contains(ev.relatedTarget)) return;
-      clearTimeout(minute); minute = setTimeout(() => apercuDebut(t.dataset.k), apercuEnCours ? 120 : 380);
+      clearTimeout(minute); minute = setTimeout(() => apercuDebut(t.dataset.k, t), apercuEnCours ? 120 : 380);
     });
     racine.addEventListener("pointerout", ev => {
       const t = ev.target.closest(".mm-t"); if (!t || t.contains(ev.relatedTarget)) return;

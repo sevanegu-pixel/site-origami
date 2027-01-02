@@ -345,6 +345,7 @@ function peint() {
   else if (!corps) h += groupe("place", un ? "Place et taille" : "Chaque objet", `${un ? `${rangDansBoite()}<div class="barre6">${[["g", "⇤", "à gauche"], ["c", "↔", "au centre"], ["d", "⇥", "à droite"], ["h", "⤒", "en haut"], ["m", "↕", "au milieu"], ["b", "⤓", "en bas"]].map(x => `<button data-act="aligne" data-v="${x[0]}" title="Aligner ${x[2]} de sa zone">${x[1]}</button>`).join("")}</div>
     ${num("Position →", "g.x", { u: "px", aide: a ? "Depuis le bord gauche de " + chez : "Décalage depuis sa place d'origine" })}${num("Position ↓", "g.y", { u: "px", aide: a ? "Depuis le haut de " + chez : "Décalage depuis sa place d'origine" })}` : ""}
     ${num("Largeur", "g.w", { u: "px", ph: Math.round(e.offsetWidth || 0) })}${num("Hauteur", "g.h", { u: "px", ph: Math.round(e.offsetHeight || 0) })}
+    ${un && hautChoix(a) ? coche("a.suit", "Sa section s'allonge et raccourcit avec lui") : ""}
     ${un && a && zoneAccroche(sel) ? reglagesAccroche() : ""}
     ${num("Rotation", "g.rot", { min: -180, max: 180, pas: 0.5, u: "°" })}${num("Échelle", "g.sc", { min: 0.1, max: 4, pas: 0.01 })}
     <div class="rang"><label>Miroir</label><div class="duo"><label><input type="checkbox" data-k="g.mh"> ↔ gauche-droite</label><label><input type="checkbox" data-k="g.mv"> ↕ haut-bas</label></div></div>

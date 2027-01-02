@@ -104,21 +104,23 @@ function sectionFaite(nom) {           // pose une section toute faite après ce
   const lance = choix => { fixeTheme(); poseSectionFaite(F.fait(choix)); };      // le thème du site existe dès la première section toute faite : elle en prend les styles et les couleurs
   if (F.photos) choisirPhoto(x => lance(x), F.photos === "plusieurs"); else lance();
 }
+function poseNue(brut, ref, partage) { // la section décrite par « brut », posée après ref (celle qu'on a sous les yeux, d'office) : { s : son repère, faits : ceux de ses objets }, sans rien valider
+  const f = Lisible.section(Lisible.place(brut)), d = { h: f.h }, m = { h: f.hm };             // ses textes se lisent aussi avec les couleurs de ce site-ci (lisibles.js)
+  if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
+  const s = creeSection({ d, m, c: accentsTheme(copie(f.c || {})), alias: f.alias }, ref, partage); if (!trouve(s)) return null;
+  return { s, faits: f.objets.map(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5])) };
+}
 function poseSectionFaite(f, su) {    // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js). su : où va un en-tête, un pied de page quand le site en a déjà un (Entetes.place)
   fixeTheme();
   const b = f.place, vieux = f.partout && b && !enApercu && su !== "fait" ? Entetes.dejaLa(b) : [], avant = vieux.length ? Entetes.choix(b) : [];
   if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) poseSectionFaite(f, v); }); return; }
   const tous = f.partout && su !== "ici", partage = tous ? { partout: true, place: b } : b ? { place: b } : null;
-  f = Lisible.place(Lisible.section(f));             // ses textes se lisent aussi avec les couleurs de ce site-ci (lisibles.js)
-  const d = { h: f.h }, m = { h: f.hm };
-  if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
-  const s = creeSection({ d, m, c: accentsTheme(copie(f.c)), alias: f.alias }, null, partage);
-  if (!trouve(s)) { dit("La section n'a pas pu être posée sur cette page"); return; }
+  const r = poseNue(f, null, partage), s = r && r.s;
+  if (!s) { dit("La section n'a pas pu être posée sur cette page"); return; }
   if (tous) P.el[s].partout = true;
-  f.objets.forEach(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
   sel = s; sels = [s]; rendu();
   if (su === "remplace") Entetes.remplace(b, s, vieux, avant); else if (su === "ici") Entetes.seule(b, s); else { valide(); peint(); }
-  montre(trouve(s));
+  montre(trouve(s)); Lisible.replace(f, r.faits, s);
   dit(`Section « ${f.alias} » ajoutée${tous ? su === "remplace" ? " sur toutes les pages, à la place de celle d'avant" : ", commune à toutes les pages" : b ? " sur cette page seulement" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
 }
 Object.keys(SECTIONS_FAITES).forEach(k => { NOUVEAUX["sec:" + k] = () => sectionFaite(k); });
