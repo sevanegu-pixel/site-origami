@@ -216,7 +216,51 @@ def adresses_formulaires(pages, r):
     vues = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", json.dumps({k: sans_mails(k, e) for k, e in pages.items()}, ensure_ascii=False)))
     if r.get("mail"):
         vues.add(r["mail"])
-    return json.dumps({"adresses": sorted(a.lower() for a in vues)}, ensure_ascii=False)
+    fiches = fiches_formulaires(pages)
+    return json.dumps(dict({"adresses": sorted(a.lower() for a in vues)}, **({"formulaires": fiches} if fiches else {})), ensure_ascii=False)
+
+
+def _dit(t):
+    """Un intitulé sans ses signes de mise en forme : [mots](adresse), **gras** (nuM, dans formulaires.js)."""
+    return re.sub(r"\[([^\]\n]+)\]\([^)\s]+\)", r"\1", str(t or "")).replace("**", "")
+
+
+def fiches_formulaires(pages):
+    """Les formulaires faits dans le créateur qui répondent au visiteur par mail (b.ar), ou dont les mails ont un modèle (b.rem, b.arm) :
+    { id : { nom, ar, objet, texte, choix, modele, recu, champs } }, que le script relit sur le site publié (fiche_, sures_, dans
+    envoi-formulaires.js). La réponse part à une adresse que n'importe qui peut écrire : ses mots viennent donc d'ici, jamais de la requête.
+    champs, les seules réponses qu'elle peut reprendre : [nom, ce que le formulaire propose], ou [nom, "n" nombre | "d" date | "o" oui, unité, décimales]."""
+    rend = {}
+
+    def champ(c):
+        t, nom = c.get("type"), re.sub(r'[\[\]"<>{}]', "", _dit(c.get("nomm") or c.get("l") or c.get("ph"))).strip()
+        if not nom:
+            return None
+        if t in ("choix", "radio", "cases", "images"):
+            l = [x.strip() for x in str(c.get("opts") or "").split("\n") if x.strip()]
+            return [nom, [_dit(x) for x in l if t == "images" or not x.startswith("#")] + ([str(c["autre"])] if c.get("autre") else [])]
+        if t in ("note", "echelle", "nombre", "compteur", "curseur", "total"):
+            unite = "/ %s" % (c.get("mx") or 5) if t == "note" else "" if t == "echelle" else str(c.get("u", "CHF") if t == "total" else c.get("u") or "")
+            return [nom, "n", unite] + ([c["dec"]] if t == "total" and c.get("dec") not in (None, "") else [])
+        return [nom, "d"] if t in ("date", "dateheure", "heure", "periode") else [nom, "o"] if t in ("coche", "inter") else None
+
+    def cherche(x):
+        if isinstance(x, dict):
+            d = x.get("data")
+            b = (d.get("b") or {}) if x.get("type") == "formulaire" and isinstance(d, dict) and d.get("fx") else {}
+            if b.get("ar") or b.get("rem"):
+                f = {"nom": str(d.get("nom") or "")[:80], "recu": b.get("rem")}
+                if b.get("ar"):
+                    vus = {re.sub(r"[^\w-]", "", str(c.get("id") or "r%d" % i), flags=re.A): champ(c) for i, c in enumerate(d.get("champs") or []) if isinstance(c, dict)}
+                    f.update(ar=1, objet=b.get("aro"), texte=b.get("art"), choix=b.get("arr"), modele=b.get("arm"), champs={k: v for k, v in vus.items() if v})
+                rend.setdefault(re.sub(r"[^\w-]", "", str(x.get("id") or ""), flags=re.A), {k: v for k, v in f.items() if v})
+            for v in x.values():
+                cherche(v)
+        elif isinstance(x, list):
+            for v in x:
+                cherche(v)
+    cherche(pages)
+    return rend
 
 
 ADRESSE_MAILS = "https://mails.invalid/"      # MailsModeles.BASE (editeur/mails-modeles.js) : l'adresse convenue des images et des polices d'un mail
@@ -1385,6 +1429,12 @@ def pose(html, version, page, pages=None, commune=""):
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
+        if any('class="mepw mepw-form mepw-fx"' in a.get("html", "") for a in data["ajouts"]):
+            # Un formulaire du créateur de formulaires : ses conditions, ses étapes, ses vérifications. vivant.js l'appelle.
+            js = open(os.path.join(HERE, "editeur", "formulaires-vit.js"), encoding="utf-8").read() + js
+            if any(re.search(r' class="mepw-ch[^"]* mepw-dt[ "]', a.get("html", "")) for a in data["ajouts"]):
+                # Ses dates se choisissent autrement que dans le calendrier du navigateur.
+                js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

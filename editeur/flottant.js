@@ -43,7 +43,7 @@
     F.querySelector(".flot-barre b").textContent = titre || nom;
     largeur = largeur || 340; hauteur = hauteur || 520;
     F.__min = largeur >= 700 ? { w: 480, h: 420 } : { w: Math.min(260, largeur), h: Math.min(200, hauteur) };      // une grande fenêtre (les fichiers) ne se réduit pas autant qu'une petite
-    const p = places()[nom] || {}, w = p.w || largeur, h = p.h || hauteur, large = largeur >= 700;
+    const p = places()[nom] || {}, large = largeur >= 700, w = p.w || (large ? Math.min(largeur, innerWidth - 40) : largeur), h = p.h || (large ? Math.min(hauteur, innerHeight - 40) : hauteur);
     F.style.width = w + "px"; F.style.height = h + "px";
     F.style.left = (p.x != null ? p.x : large ? Math.max(20, (innerWidth - w) / 2) : Math.max(8, innerWidth - w - 334)) + "px";      // une petite fenêtre s'ouvre contre le volet de droite, une grande au milieu
     F.style.top = (p.y != null ? p.y : large ? Math.max(20, (innerHeight - h) / 2) : 54) + "px";
