@@ -12,7 +12,7 @@ const FormStudio = (() => {
   const lu = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, garde = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const gouts = Object.assign({ fond: "page", zoom: "", etat: "x", ouverts: ["a-ch", "b-ou", "b-ap"] }, lu(GARDE, {})); if (!Array.isArray(gouts.ouverts)) gouts.ouverts = [];
   const noteGouts = () => garde(GARDE, gouts), VUES = { d: 1280, t: 820, m: 390 }, FAUX = "fxe", S_ = `mep-a[data-id="${FAUX}"]`;
-  const VOIR = [["", "Au repos"], ["h", "Souris dessus"], ["x", "En cours"], ["p", "Rempli"], ["e", "À corriger"], ["v", "Juste"], ["coche", "Réponses cochées"], ["envoye", "Après l'envoi"], ["rate", "Envoi raté"], ["clos", "Fermé"]];
+  const VOIR = [["", "Au repos"], ["h", "Souris dessus"], ["x", "En cours"], ["p", "Rempli"], ["e", "À corriger"], ["v", "Juste"], ["coche", "Réponses cochées"], ["cal", "Calendrier ouvert"], ["envoye", "Après l'envoi"], ["rate", "Envoi raté"], ["clos", "Fermé"]];
   const D_ = { ecran_d: "M3 5h18v12H3zM9 21h6M12 17v4", ecran_t: "M6 3h12v18H6zM11 18h2", ecran_m: "M8 3h8v18H8zM11.5 18h1", haut: "M12 19V5M6 11l6-6 6 6", bas: "M12 5v14M6 13l6 6 6-6", copie: "M9 9h11v11H9zM5 15H4V4h11v1", ote: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5", oblig: "M12 5v14M5.9 8.5l12.2 7M18.1 8.5l-12.2 7", si: "M6 4v6c0 4 12 4 12 10M6 10v10M18 4v2M15 17l3 3 3-3", bouton: "M4 8h16v8H4zM8 12h8", fin: "M4 12.5l5 5 11-11" };
   const dessin_ = k => RG.svg(24, D_[k]);
   let ici = null;
@@ -153,17 +153,21 @@ const FormStudio = (() => {
       const html = remplace(ELEMENTS.formulaire.html(d, b, {})), etat = (essai ? "E" : "") + voirE + html;
       pd.documentElement.classList.toggle("mep-edit", !essai); pw.__mepEssai = essai ? { rate } : null; if (essai && window.mepEnvois) pw.mepEnvois = window.mepEnvois;
       if (etat !== htmlVu) {
-        htmlVu = etat; const hote = pd.querySelector(S_); hote.innerHTML = html; form = hote.querySelector("form");
-        if (form) { mepFormulaire(form, pd, memo); if (essai) form.addEventListener("mepw-envoye", ev => mailRecu(ev.detail)); else montreEtat(form, d); }
+        if (form && form.__mxCal) form.__mxCal(null); htmlVu = etat; const hote = pd.querySelector(S_); hote.innerHTML = html; form = hote.querySelector("form");
+        if (form) { form.addEventListener("mepw-bouge", () => { if (!fini) mesure(); }); mepFormulaire(form, pd, memo); if (essai) form.addEventListener("mepw-envoye", ev => mailRecu(ev.detail)); else montreEtat(form, d); }
       }
-      if (!essai) pasDuChoix(); mesure();
+      if (!essai) { pasDuChoix(); if (form && form.__mxCal) form.__mxCal(voirE === "cal" ? ch || "" : null); } mesure();
     }
     function pasDuChoix() { if (form && form.__mxVoir && enPas()) { if (ch && ch[0] !== "@") memo.pas = pasDe(ch); else if (ch === "@bouton" && voirE !== "envoye") { /* l'étape qu'on regardait */ } memo.pas = Math.min(memo.pas, nbPas() - ((D().b.et || {}).recap ? 0 : 1)); form.__mxVoir(memo.pas); } }
-    const EXEMPLES = { texte: ["Camille Rochat", "Genève", "Bonjour"], zone: ["Bonjour, une question sur l'atelier de samedi."], email: ["camille@exemple.ch"], tel: ["079 123 45 67"], nombre: ["3"], url: ["https://exemple.ch"], robot: ["sept"], date: ["2027-06-19"], heure: ["19:30"], dateheure: ["2027-06-19T19:30"], periode: ["2027-06-19"], compteur: ["2"] };
+    const EXEMPLES = { texte: ["Camille Rochat", "Genève", "Bonjour"], zone: ["Bonjour, une question sur l'atelier de samedi."], email: ["camille@exemple.ch"], tel: ["079 123 45 67"], nombre: ["3"], url: ["https://exemple.ch"], robot: ["sept"], heure: ["19:30"], compteur: ["2"] };
     function montreEtat(f, d) {        // un état qu'on ne verrait qu'en s'en servant
       const tous = s => [...f.querySelectorAll(s)];
       if (/^[hxpev]$/.test(voirE)) f.setAttribute("data-voir", voirE);
-      if (/^[pv]$/.test(voirE)) tous(".mepw-ch[data-c]").forEach((e, n) => { const ex = EXEMPLES[e.dataset.t]; if (ex) { e.querySelectorAll(".mepw-i").forEach(x => { if (x.tagName !== "SELECT" && !x.value) x.value = ex[n % ex.length]; }); e.classList.add("mepw-plein"); } const s = e.querySelector("select"); if (s && s.options.length > 1) { s.selectedIndex = 1; e.classList.add("mepw-plein"); } });
+      if (/^([pv]|cal)$/.test(voirE)) tous(".mepw-ch[data-c]").forEach(e => {      // une date : 1997 pour une naissance, sinon le milieu du mois
+        const c = leChamp(e.dataset.c), V = e.querySelectorAll(".mepw-dv"); if (!c || !Formu.EST_DATE.test(c.type)) return; const t = new Date(), j = (x, h) => (Formu.usage(c) === "naissance" ? `1997-01-${x}` : `${t.getFullYear()}-${("0" + (t.getMonth() + 1)).slice(-2)}-${x}`).slice(0, { m: 7, a: 4 }[c.pr] || 10) + (c.type === "dateheure" ? h : "");
+        if (e.__dt) { if (![...V].some(x => x.value)) { V[0].value = j(Formu.usage(c) === "naissance" ? 24 : 12, "T" + (Formu.heures(c)[1] || "19:30")); if (V[1]) V[1].value = j(17, ""); e.__dt.relit(true); } } else if (voirE !== "cal") e.querySelectorAll(".mepw-i").forEach((x, i) => { if (!x.value) x.value = j(i ? 17 : 12, "T19:30"); }); if (voirE !== "cal") e.classList.add("mepw-plein");
+      });
+      if (/^[pv]$/.test(voirE)) tous(".mepw-ch[data-c]").forEach((e, n) => { if (e.__dt) return; const ex = EXEMPLES[e.dataset.t]; if (ex) { e.querySelectorAll(".mepw-i").forEach(x => { if (x.tagName !== "SELECT" && !x.value) x.value = ex[n % ex.length]; }); e.classList.add("mepw-plein"); } const s = e.querySelector("select"); if (s && s.options.length > 1) { s.selectedIndex = 1; e.classList.add("mepw-plein"); } });
       if (/^([pv]|coche)$/.test(voirE)) { tous(".mepw-xs").forEach(g => { const l = [...g.querySelectorAll(".mepw-xi")]; if (l.length && !l.some(x => x.checked)) { l[0].checked = true; if (l[2] && l[0].type === "checkbox") l[2].checked = true; } }); tous(".mepw-xseul .mepw-xi").forEach(x => { x.checked = true; }); tous(".mepw-note").forEach(g => [...g.children].forEach((x, i) => x.classList.toggle("on", i < 4))); }
       if (voirE === "e" && f.__mxFaute) f.__mxFaute();
       const p = f.querySelector(".mepw-form-etat"), ok = f.querySelector(".mepw-ok"), b = d.b || {};
@@ -172,7 +176,7 @@ const FormStudio = (() => {
       if (voirE === "clos" && p) { f.classList.add("mepw-clos"); p.textContent = b.apres || "Ce formulaire est fermé."; }
     }
     function mesure() {                // la place de l'aperçu : on ne montre que le formulaire et un peu d'air, dans une page qui a la largeur de l'écran choisi
-      const h = pd && pd.getElementById("fs-hote"); if (!h || !lui() || fini) return; const l = ecran === "m" ? 390 : h.offsetWidth, H = Math.max(Math.ceil(h.getBoundingClientRect().height), ecran === "m" ? 560 : 130), w = scene.clientWidth; if (!w) return;
+      const h = pd && pd.getElementById("fs-hote"); if (!h || !lui() || fini) return; const bulle = form && [...form.querySelectorAll(".mepw-cal:not(.mepw-cal-o)")].find(e => !e.hidden), rb = bulle ? bulle.getBoundingClientRect() : null, l = ecran === "m" ? 390 : Math.max(h.offsetWidth, rb ? Math.ceil(rb.right + 20) : 0), H = Math.max(Math.ceil(h.getBoundingClientRect().height), rb ? Math.ceil(rb.bottom + 24) : 0, ecran === "m" ? 560 : 130), w = scene.clientWidth; if (!w) return;
       ech = +gouts.zoom || Math.min(1, (w - 44) / l); I.style.width = VUES[ecran] + "px"; if (I.style.height !== H + "px") I.style.height = H + "px"; I.style.transform = ech === 1 ? "" : `scale(${ech})`;
       toile.style.width = l * ech + "px"; toile.style.height = H * ech + "px"; toile.classList.toggle("tel", ecran === "m"); pw.scrollTo(0, 0); peintCadres();
     }
@@ -208,7 +212,7 @@ const FormStudio = (() => {
         ${essai ? `<b>Essai</b><span class="sy-petit">Remplir, envoyer : rien ne part pour de vrai.</span>` : `<span class="sy-segs"><button type="button" data-fait="annule" title="Annuler (⌘Z)"${pile.length ? "" : " disabled"}>↶</button><button type="button" data-fait="retablis" title="Rétablir (⇧⌘Z)"${avenir.length ? "" : " disabled"}>↷</button></span>`}
         <span class="sy-segs" data-ecran role="group" aria-label="Écran">${[["d", "Ordinateur"], ["t", "Tablette"], ["m", "Téléphone"]].map(x => `<button type="button" data-v="${x[0]}" title="${x[1]}" aria-label="${x[1]}"${ecran === x[0] ? ' class="on"' : ""}>${dessin_("ecran_" + x[0])}</button>`).join("")}</span>
         ${essai ? `<label><input type="checkbox" data-rate${rate ? " checked" : ""}> L'envoi rate</label><span class="fs-d"><button type="button" data-fait="rejoue">↺ Recommencer</button><button type="button" class="fort" data-fait="essai">■ Finir l'essai</button></span>`
-          : `<label>Voir <select data-voir>${VOIR.map(x => `<option value="${x[0]}"${voirE === x[0] ? " selected" : ""}>${x[1]}</option>`).join("")}</select></label><span class="fs-d"><button type="button" data-fait="modeles">Modèles…</button><button type="button" class="fort" data-fait="essai" title="Le remplir et l'envoyer pour de faux">▶ Essayer</button></span>`}` : `<b>Créateur de formulaires</b>`;
+          : `<label>Voir <select data-voir>${VOIR.filter(x => x[0] !== "cal" || aCal()).map(x => `<option value="${x[0]}"${voirE === x[0] ? " selected" : ""}>${x[1]}</option>`).join("")}</select></label><span class="fs-d"><button type="button" data-fait="modeles">Modèles…</button><button type="button" class="fort" data-fait="essai" title="Le remplir et l'envoyer pour de faux">▶ Essayer</button></span>`}` : `<b>Créateur de formulaires</b>`;
     }
     function peintListe() {
       q("[data-gauche]").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.v === gauche); b.disabled = !lui(); }); L.hidden = gauche !== "liste"; reserve.hidden = gauche !== "reserve";
@@ -218,9 +222,10 @@ const FormStudio = (() => {
       if (html !== L.__vu) { const y = L.scrollTop; L.innerHTML = L.__vu = html; L.scrollTop = y; }
       if (!reserve.innerHTML) reserve.innerHTML = RG.GENRES.map(g => `<h5>${g[0]}</h5><div>${g[1].map(k => `<button type="button" class="fs-p" data-type="${k}" title="Cliquer, ou glisser dans le formulaire">${RG.svg(20, SORTES[k][1])}<span>${SORTES[k][0]}</span></button>`).join("")}</div>`).join("") + `<h5>Plusieurs d'un coup</h5><div>${FormuModeles.BLOCS.map(b => `<button type="button" class="fs-p" data-bloc="${b.id}" title="${esc(b.dit)}">${RG.svg(20, b.ic)}<span>${esc(b.nom)}</span></button>`).join("")}</div>`;
     }
+    const datesDe = () => champs().filter(c => Formu.EST_DATE.test(c.type)).map(Formu.selecteur), aCal = () => datesDe().includes("cal");
     function contexteReglages() {
       const a = lui(), n = nbPas();
-      return { d: D() || {}, c: leChamp(ficheDe), ch, lis, ecran, ouverts, etat: gouts.etat, champs: champs(), reponses, adresse: u => adresseVue(u), enPas: a ? enPas() : false, nbPas: n + (((D() || {}).b || {}).et || {}).recap * 1 || n, page: page,
+      return { d: D() || {}, c: leChamp(ficheDe), ch, lis, ecran, ouverts, etat: gouts.etat, champs: champs(), dates: datesDe(), listes: datesDe().includes("listes") || champs().some(c => /^(heure|dateheure)$/.test(c.type) && c.sh === "liste"), reponses, adresse: u => adresseVue(u), enPas: a ? enPas() : false, nbPas: n + (((D() || {}).b || {}).et || {}).recap * 1 || n, page: page,
         contexte: { direct: !!envoiSite(), vieux: vieuxScript, mail: mailDuSite(), fens: fensPage().map(x => [x.id, nomFen(x)]), autres: lesFormulaires().filter(x => x.id !== idF).map(x => [x.id, nomForm(x)]), copie: !!lu(COPIE, null) } };
     }
     const adresseVue = u => { const n = /([^/?#]+)(?:[?#].*)?$/.exec(u || ""), i = n && imports[n[1]]; if (i) return i; try { return new URL(u, doc.baseURI).href; } catch (e) { return u; } };
@@ -234,13 +239,14 @@ const FormStudio = (() => {
       const st = F.querySelector("[data-styles]"); if (st) vitrineStyles(st); verifieScript();
       q("#fs-pages").innerHTML = pagesVersion().filter(f => f !== ERREUR).map(f => `<option value="${esc(f)}">${esc(nomPage(f))}</option>`).join("");
     }
-    function cleCase(e) { const s = ["p", "o", "si", "tr", "rt", "borne", "borneJ", "sorte", "reprend", "fait", "segs", "segs1", "raz1", "etat", "va", "mot", "police", "ouvre", "coul", "v"].filter(k => e.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${e.dataset[k].replace(/["\\]/g, "\\$&")}"]`).join(""); if (!s) return null; const t = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? `[type="${e.type}"]` : "") + s; try { const l = [...F.querySelectorAll(t)]; return { s: t, n: l.indexOf(e) }; } catch (x) { return null; } }
+    function cleCase(e) { const s = ["p", "o", "si", "tr", "rt", "borne", "borneJ", "sorte", "reprend", "fait", "segs", "segs1", "raz1", "etat", "va", "mot", "police", "ouvre", "coul", "jour", "v"].filter(k => e.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${e.dataset[k].replace(/["\\]/g, "\\$&")}"]`).join(""); if (!s) return null; const t = e.tagName.toLowerCase() + (e.type && e.tagName === "INPUT" ? `[type="${e.type}"]` : "") + s; try { const l = [...F.querySelectorAll(t)]; return { s: t, n: l.indexOf(e) }; } catch (x) { return null; } }
     function peintTout() { aide(); peintHaut(); peintListe(); apercu(); peintFiche(); W.classList.toggle("essai", essai); laMain(); }
 
     /* ---------- choisir ---------- */
+    const voirCal = () => { if (onglet === "allure" && ouverts.has("a-da") && aCal()) voirE = "cal"; else if (voirE === "cal") voirE = ""; };      // on règle le calendrier : autant le voir ouvert
     function choisit(id, o) {          // o : { garde } : le volet de gauche ne bouge pas, { doux } : sans défiler
       o = o || {}; finChamp(); finEcrit(true); const avant = ch; ch = id && (id[0] === "@" || leChamp(id)) ? id : ""; if (ch !== "@fin" && voirE === "envoye") voirE = ""; if (ch === "@fin") { voirE = "envoye"; if (onglet === "champ") onglet = "comp"; ouverts.add("b-ap"); } else if (ch && avant !== ch && onglet === "comp") onglet = "champ";
-      if (onglet === "allure" && ch && ch !== avant) { const c = leChamp(ch), t = c && c.type, g = ch === "@bouton" ? "a-bo" : !t ? "" : /^(radio|cases|coche|images)$/.test(t) ? "a-ca" : { inter: "a-in", curseur: "a-cu", note: "a-no", etape: "a-ep", titre: "a-ti", par: "a-ti", trait: "a-ti", total: "a-ti", echelle: "a-pu" }[t] || "a-ch"; if (g && !ouverts.has(g)) { [...ouverts].filter(x => /^a-/.test(x)).forEach(x => ouverts.delete(x)); ouverts.add(g); } }      // l'allure s'ouvre à ce qu'on vient de choisir
+      if (onglet === "allure" && ch && ch !== avant) { const c = leChamp(ch), t = c && c.type, g = ch === "@bouton" ? "a-bo" : !t ? "" : /^(radio|cases|coche|images)$/.test(t) ? "a-ca" : { inter: "a-in", curseur: "a-cu", note: "a-no", etape: "a-ep", titre: "a-ti", par: "a-ti", trait: "a-ti", total: "a-ti", echelle: "a-pu" }[t] || (Formu.EST_DATE.test(t) && { cal: "a-da", calo: "a-da", molettes: "a-da", jours: "a-pu" }[Formu.selecteur(c)]) || "a-ch"; if (g && !ouverts.has(g)) { [...ouverts].filter(x => /^a-/.test(x)).forEach(x => ouverts.delete(x)); ouverts.add(g); } voirCal(); }      // l'allure s'ouvre à ce qu'on vient de choisir
       if (id !== avant) { survole = ""; }
       peintHaut(); peintListe(); apercu(); peintFiche(id !== avant); aide(); laMain(); const li = L.querySelector(".fs-l.on"); if (li && !L.hidden) { const r = li.getBoundingClientRect(), t = L.getBoundingClientRect(); if (r.top < t.top) L.scrollTop -= t.top - r.top + 6; else if (r.bottom > t.bottom) L.scrollTop += r.bottom - t.bottom + 6; }
       const e = !o.doux && ou(ch); if (e) montre(e);
@@ -250,7 +256,7 @@ const FormStudio = (() => {
     const laMain = () => setTimeout(() => { if (fini || !dedans) return; const a = Dd.activeElement; if (!a || a === Dd.body || a === Dd.documentElement) scene.focus({ preventScroll: true }); }, 0);
     Dd.addEventListener("pointerdown", noteMain, true); W.addEventListener("click", laMain); W.addEventListener("keydown", laMain, true);
     let finit = false; const finChamp = () => { const a = Dd.activeElement; if (a && (F.contains(a) || haut.contains(a)) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { finit = true; a.blur(); finit = false; } };      // ce qu'on était en train d'écrire s'enregistre avant de passer à autre chose
-    const vaOnglet = (o, g) => { finChamp(); onglet = o; if (g) ouverts.add(g); peintFiche(!g); if (g) { const s = F.querySelector(`[data-g="${g}"]`); if (s) F.scrollTop += s.getBoundingClientRect().top - F.getBoundingClientRect().top - 8; } };
+    const vaOnglet = (o, g) => { finChamp(); onglet = o; if (g) ouverts.add(g); const v = voirE; voirCal(); if (v !== voirE) { peintHaut(); apercu(); } peintFiche(!g); if (g) { const s = F.querySelector(`[data-g="${g}"]`); if (s) F.scrollTop += s.getBoundingClientRect().top - F.getBoundingClientRect().top - 8; } };
 
     /* ---------- la souris sur l'aperçu ---------- */
     const dansPage = ev => { const r = toile.getBoundingClientRect(); return [(ev.clientX - r.left) / ech, (ev.clientY - r.top) / ech]; };
@@ -354,13 +360,13 @@ const FormStudio = (() => {
 
     /* ---------- les réglages ---------- */
     const reste = i => i.tagName === "SELECT" || i.type === "checkbox" || i.type === "radio";
-    function valeurDe(i) { if (i.type === "number" || i.type === "range") { if (i.value === "") return null; const v = +i.value; return isNaN(v) ? undefined : v; } if (i.hasAttribute("data-n") && i.value !== "") return +i.value; return i.value; }
+    function valeurDe(i) { if (i.hasAttribute("data-date")) return i.value.trim() ? mepDates.lit(i.value, {}) || undefined : null; if (i.type === "number" || i.type === "range") { if (i.value === "") return null; const v = +i.value; return isNaN(v) ? undefined : v; } if (i.hasAttribute("data-n") && i.value !== "") return +i.value; return i.value; }
     function jumeau(i, v) { const r = i.closest(".fs-r"); if (!r || !/^(number|range)$/.test(i.type)) return; r.querySelectorAll(`input[data-p="${i.dataset.p}"]`).forEach(j => { if (j !== i) { if (j.type === "range") { j.classList.toggle("vide", v == null); if (v != null) j.value = v; } else j.value = v == null ? "" : v; } else if (j.type === "range") j.classList.remove("vide"); }); }
     function saisit(ev) {
       const i = ev.target, k = i.dataset; if (reste(i) || !lui()) return;
       if (k.p) { const v = valeurDe(i); if (v === undefined) return; jumeau(i, v); ecris(k.p, v, i.hasAttribute("data-garde")); bouge(); }
       else if (k.o === "p" || k.o === "a") { uneReponse(i, (c, l, n) => poseOx(c, l[n], k.o, k.o === "p" ? valeurDe(i) : i.value)); bouge(); }
-      else if (k.si === "v") { const n = +i.closest("[data-i]").dataset.i; surChamp(c => { c.si.r[n][2] = i.value; }); bouge(); }
+      else if (k.si === "v") { const n = +i.closest("[data-i]").dataset.i, v = i.hasAttribute("data-date") ? valeurDe(i) : i.value; if (v === undefined) return; surChamp(c => { c.si.r[n][2] = v || ""; }); bouge(); }
       else if (k.tr === "p") { const n = +i.closest("[data-i]").dataset.i, v = valeurDe(i); surChamp(c => { if (v == null) delete c.tr[n].p; else c.tr[n].p = v; }); bouge(); }
       else if (k.bornej != null || k.borneJ != null) { const v = valeurDe(i); if (v != null) { ecris("c." + k.borneJ, (v < 0 ? "-" : "+") + Math.abs(v)); bouge(); } }
     }
@@ -371,7 +377,7 @@ const FormStudio = (() => {
       if (!reste(i) && !finit) { passe = true; setTimeout(() => { passe = false; if (aPeindre && !appuye && !fini) peintFiche(aPeindre === "haut"); }, 0); }
       if (k.p) {
         if (i.type === "checkbox") { const v = JSON.parse(i.checked ? k.oui : k.non); ecris(k.p, v === "" ? null : v, v === false); }
-        else { let v = valeurDe(i); if (v === undefined) return; if (i.type === "number" && v != null) { if (i.min !== "" && v < +i.min) v = +i.min; if (i.max !== "" && v > +i.max) v = +i.max; if (+i.value !== v) i.value = v; } ecris(k.p, v, i.hasAttribute("data-garde")); jumeau(i, v); }
+        else { let v = valeurDe(i); if (v === undefined) { if (i.hasAttribute("data-date")) { i.value = mepDates.ecrit(lis(k.p), {}); dit("Cette date ne se lit pas : 24/01/1997, par exemple"); } return; } if (i.type === "number" && v != null) { if (i.min !== "" && v < +i.min) v = +i.min; if (i.max !== "" && v > +i.max) v = +i.max; if (+i.value !== v) i.value = v; } ecris(k.p, v, i.hasAttribute("data-garde")); jumeau(i, v); }
         return commit(i.hasAttribute("data-re"));
       }
       if (k.sorte != null) return sorte(i.value);
@@ -386,7 +392,7 @@ const FormStudio = (() => {
           const n = i.closest("[data-i]") ? +i.closest("[data-i]").dataset.i : -1, v = i.value, neuve = () => { const l = champs().filter(x => x.id !== c.id && !MUETS.test(x.type) && !/^(robot|cache)$/.test(x.type)), q = l.filter(x => champs().indexOf(x) < champs().indexOf(c)).pop() || l[0]; return regleNeuve(q); };
           if (k.si === "mode") { if (!v) delete c.si; else { c.si = c.si || { r: [neuve()] }; if (v === "sauf") c.si.x = 1; else delete c.si.x; } }
           if (k.si === "m") { if (v) c.si.m = v; else delete c.si.m; }
-          if (k.si === "c") c.si.r[n] = regleNeuve(leChamp(v)); if (k.si === "op") { c.si.r[n][1] = v; if (/^[rv]$/.test(v)) c.si.r[n].length = 2; else if (c.si.r[n][2] == null) c.si.r[n][2] = ""; } if (k.si === "v") c.si.r[n][2] = v;
+          if (k.si === "c") c.si.r[n] = regleNeuve(leChamp(v)); if (k.si === "op") { c.si.r[n][1] = v; if (/^[rv]$/.test(v)) c.si.r[n].length = 2; else if (c.si.r[n][2] == null) c.si.r[n][2] = ""; } if (k.si === "v") { const w = i.hasAttribute("data-date") ? valeurDe(i) : v; if (w !== undefined) c.si.r[n][2] = w || ""; }
         }); return commit();
       }
       if (k.tr) { const n = +i.closest("[data-i]").dataset.i; surChamp(c => { if (k.tr === "p") return; if (i.value) c.tr[n][k.tr] = i.value; else delete c.tr[n][k.tr]; }); return commit(k.tr !== "p"); }
@@ -401,13 +407,14 @@ const FormStudio = (() => {
     F.addEventListener("click", ev => {
       const b = ev.target.closest("button"); if (!b || !lui()) { if (ev.target.closest("[data-raz]") && ev.detail === 2) { ecris(ev.target.closest("[data-raz]").dataset.raz, null); commit(); } return; }
       const k = b.dataset;
-      if (k.ouvre) { if (ouverts.has(k.ouvre)) ouverts.delete(k.ouvre); else ouverts.add(k.ouvre); gouts.ouverts = [...ouverts].slice(-24); noteGouts(); peintFiche(); if (k.ouvre === "a-et" ) voirE = ouverts.has("a-et") ? gouts.etat : ""; if (/^a-/.test(k.ouvre)) { if (k.ouvre === "a-me") voirE = ouverts.has("a-me") ? "e" : ""; peintHaut(); apercu(); } const s = F.querySelector(`[data-g="${k.ouvre}"]`); if (s && ouverts.has(k.ouvre)) { const r = s.getBoundingClientRect(), t = F.getBoundingClientRect(); if (r.bottom > t.bottom) F.scrollTop += Math.min(r.top - t.top - 8, r.bottom - t.bottom + 8); } return; }
+      if (k.ouvre) { if (ouverts.has(k.ouvre)) ouverts.delete(k.ouvre); else ouverts.add(k.ouvre); gouts.ouverts = [...ouverts].slice(-24); noteGouts(); peintFiche(); if (k.ouvre === "a-et" ) voirE = ouverts.has("a-et") ? gouts.etat : ""; if (k.ouvre === "a-da") voirCal(); if (/^a-/.test(k.ouvre)) { if (k.ouvre === "a-me") voirE = ouverts.has("a-me") ? "e" : ""; peintHaut(); apercu(); } const s = F.querySelector(`[data-g="${k.ouvre}"]`); if (s && ouverts.has(k.ouvre)) { const r = s.getBoundingClientRect(), t = F.getBoundingClientRect(); if (r.bottom > t.bottom) F.scrollTop += Math.min(r.top - t.top - 8, r.bottom - t.bottom + 8); } return; }
       if (k.coul) return palette(b, k.coul);
       if (k.police) { const p = k.police, de = ficheDe, c = { nom: `« ${k.nom.toLowerCase()} »`, actuelle: lis(p) || "", texte: p === "s.b.fo" ? D().bouton || "Envoyer" : "Camille Rochat", met: f => { const g = ficheDe; ficheDe = de; ecris(p, f); ficheDe = g; commit(); } }; return Polices.fenetre({ cible: c }); }
       if (k.raz1) { ecris(k.raz1, null); return commit(); }
       if (k.segs1) { ecris(k.segs1, lis(k.segs1) === k.v ? null : k.v); return commit(); }
       if (k.mot) { const h = b.parentNode.dataset.pour, i = F.querySelector(`[data-p="${h}"]`); if (!i) return; const a = i.selectionStart == null ? i.value.length : i.selectionStart, av = i.value.slice(0, a), ap = i.value.slice(i.selectionEnd == null ? a : i.selectionEnd); ecris(h, av + (av && !/\s$/.test(av) ? " " : "") + k.mot + ap); return commit(); }
       if (k.va) return choisit(k.va);
+      if (k.jour) { surChamp(c => { const l = new Set(String(c.js || "") || "1234567"); if (l.has(k.jour)) l.delete(k.jour); else l.add(k.jour); if (l.size && l.size < 7) c.js = [...l].sort().join(""); else delete c.js; }); return commit(); }      // un jour de la semaine, possible ou non
       const sg = b.closest("[data-segs]");
       if (sg) { const p = sg.dataset.segs, v = k.v; if (v === "~") ecris(p, null); else ecris(p, sg.hasAttribute("data-n") && v !== "" ? (/^c\.w[tm]?$/.test(p) && v === "12" && p !== "c.wt" ? null : +v) : v, sg.hasAttribute("data-garde")); if (p === "c.wt") { const c = leChamp(ficheDe); if (c && c.wt === (+c.w || 12)) ecris("c.wt", null); } return commit(); }
       if (b.closest("[data-etat]")) { gouts.etat = voirE = k.v; noteGouts(); peintHaut(); peintFiche(); return apercu(); }
@@ -425,7 +432,7 @@ const FormStudio = (() => {
       const p = ev.target.closest(".poi"); if (!p || ev.button) return; ev.preventDefault(); finChamp(); const de = +p.closest("[data-i]").dataset.i, l = () => [...F.querySelectorAll(".fs-o[data-i]")]; let va = de;
       suit_(ev, e => { const t = l(); t.forEach(x => x.classList.remove("avant", "apres")); let n = t.findIndex(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }); if (n < 0) n = t.length; va = n > de ? n - 1 : n; if (va !== de) (t[n] ? t[n].classList.add("avant") : t[t.length - 1].classList.add("apres")); }, bon => { l().forEach(x => x.classList.remove("avant", "apres")); if (bon && va !== de) { surChamp(c => { const r = reponses(c); r.splice(va, 0, r.splice(de, 1)[0]); poseReponses(c, r); }); commit(); } }, "grabbing");
     });
-    ongs.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; finChamp(); onglet = b.dataset.v; if (onglet !== "allure" && /^[hxpev]$/.test(voirE)) voirE = ""; else if (onglet === "allure" && ouverts.has("a-et") && !voirE) voirE = gouts.etat; peintHaut(); peintFiche(true); apercu(); });
+    ongs.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; finChamp(); onglet = b.dataset.v; if (onglet !== "allure" && /^([hxpev]|cal)$/.test(voirE)) voirE = ""; else if (onglet === "allure" && ouverts.has("a-da") && aCal() && !voirE) voirE = "cal"; else if (onglet === "allure" && ouverts.has("a-et") && !voirE) voirE = gouts.etat; peintHaut(); peintFiche(true); apercu(); });
     q("[data-gauche]").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { gauche = b.dataset.v; if (gauche === "liste") plusApres = ""; peintListe(); } });
     q(".fs-pied").addEventListener("change", ev => { const k = ev.target.dataset.gout; if (k) { gouts[k] = ev.target.value; noteGouts(); apercu(); } });
     haut.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; if (b.dataset.fait) return fais(b.dataset.fait, b); if (b.closest("[data-ecran]")) { ecran = b.dataset.v; finEcrit(); peintHaut(); peintListe(); apercu(); peintFiche(); } });
@@ -563,8 +570,10 @@ const FormStudio = (() => {
   function volet(d) {
     const fx = Formu.est(d), L = (d.champs || []).filter(Boolean);
     return `<div class="fs-ouvre"><button data-act="formOuvre" class="fort">✎ Ouvrir le créateur…</button></div>` + (fx ? `<div class="fs-rang">${[["allure", "Allure"], ["comp", "Comportement"]].map(x => `<button data-act="formOuvre" data-onglet="${x[0]}">${x[1]}</button>`).join("")}</div><div class="fs-rang">${L.map(c => `<button data-act="formOuvre" data-champ="${esc(c.id)}" title="${esc((SORTES[c.type] || SORTES.texte)[0])}">${esc(RG.nomChamp(c))}</button>`).join("")}</div>`
-      : `<p class="petit">Y dessiner les champs, les cases et le bouton, et choisir comment le formulaire se comporte : étapes, conditions, calcul d'un total, message après l'envoi…</p>`);
+      : `<p class="petit">Y dessiner les champs, les cases et le bouton, et choisir comment le formulaire se comporte : étapes, conditions, calcul d'un total, message après l'envoi…</p>`
+        + (L.some(c => Formu.EST_DATE.test(c.type)) ? `<div class="fs-ouvre"><button data-act="formDates">Des dates plus pratiques</button></div><p class="petit">Une date de naissance se choisit alors dans trois listes, une autre dans un calendrier où l'on va droit au mois et à l'année.</p>` : ""));
   }
+  FAITS_ELEMENTS.formDates = () => { const a = ajout(); if (!a || a.type !== "formulaire") return; Formu.prepare(a.data); finListe(); dit("Dates changées : « Ouvrir le créateur… » a les autres façons de les choisir"); };
   FAITS_ELEMENTS.formOuvre = ev => { const b = ev.currentTarget && ev.currentTarget.dataset ? ev.currentTarget : ev.target.closest("[data-act]"), k = b.dataset, a = ajout(); ouvre({ id: a && a.id, onglet: k.onglet || (k.champ ? "champ" : undefined), champ: k.champ }); };
 
   const ouverte = () => ici, suit = () => { if (ici) ici.suit(); };

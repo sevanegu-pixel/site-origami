@@ -149,11 +149,13 @@
 .fs-grille .fs-f{--xf:#9781ff3d;--xb:#d8ceff;--xe:1.5px;--xr:4px;--xpy:3px;position:relative;isolation:isolate;display:block;align-self:center;width:88%;height:23px;margin:auto;box-sizing:border-box;background-color:var(--xf);border:var(--xe) solid var(--xb);border-radius:var(--xr)}
 .fs-grille .fs-f.petit{width:22px;height:22px}
 .fs-grille .mepw-fo{position:absolute;inset:0;z-index:-1;display:block}
+.fs-grille button>svg{align-self:center;justify-self:center;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;color:#d8ceff}
 .fs-grille .auto{align-self:center;font-size:11px;color:var(--lav)}
 .fs-signes{display:grid;grid-template-columns:repeat(auto-fill,minmax(32px,1fr));gap:4px;margin-bottom:9px}
 .sy.fs .fs-signes button{display:grid;place-items:center;height:32px;padding:5px;border-color:transparent;background:#1a1725}
 .sy.fs .fs-signes button:hover{border-color:var(--lav)}
 .sy.fs .fs-signes button.on{background:#34295f;border-color:var(--lav)}
+.fs-signes small{font-size:10px;color:var(--lav)}
 .fs-signes svg{width:20px;height:20px}
 .fs-larg{display:flex;flex:1;gap:3px}
 .sy.fs .fs-larg button{flex:1;padding:4px 2px;font-size:11.5px}

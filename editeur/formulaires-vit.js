@@ -421,7 +421,7 @@ function mepFormulaire(f, doc, etat) {
   pret = true;
   f.__mxVoir = function (k) { if (pas.length) va(k, true); };      // le créateur montre l'étape du champ choisi
   f.__mxFete = function () { confettis(1); };
-  f.__mxCal = function (id) { var l = ordre.filter(function (x) { return champ[x].__dt && champ[x].offsetParent; }); return (l.indexOf(id) >= 0 ? [id] : []).concat(l).some(function (x) { return champ[x].__dt.voir(true); }); };      // le créateur montre un calendrier ouvert
+  f.__mxCal = function (id) { var l = ordre.filter(function (x) { return champ[x].__dt; }); l.forEach(function (x) { champ[x].__dt.voir(false); }); l = id == null ? [] : l.filter(function (x) { return champ[x].offsetParent; }); return (l.indexOf(id) >= 0 ? [id] : []).concat(l).some(function (x) { return champ[x].__dt.voir(true); }); };      // le créateur montre un calendrier ouvert, celui de ce champ d'abord ; null : aucun
   f.__mxFaute = function () { ordre.forEach(function (id) { if (champ[id].hasAttribute("data-oblig") || (C[id] || {}).t === "email") faute(id, (C[id] || {}).err || juge(id) || mot("req")); }); };
   if (!edition() && !win.__mepEssai) win.addEventListener("pageshow", function () { conditions(); etats(); });      // le navigateur a remis les réponses d'avant (retour en arrière)
 }
