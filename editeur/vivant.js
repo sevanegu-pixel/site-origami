@@ -3,6 +3,16 @@
    Sert au site (collé par mep.py dans les pages qui en ont besoin) et à l'éditeur. mepApplique l'appelle après avoir posé
    les ajouts ; on peut la relancer autant de fois qu'on veut : un élément déjà en marche n'est pas refait.
    Dans l'éditeur (html.mep-edit), rien ne part tout seul et rien ne s'ouvre par-dessus la page. */
+/* L'ouverture de la page (le logo sur son fond, « .loader » dans les gabarits) la couvre-t-elle encore ? Les arrivées attendent qu'on les voie, dix secondes au plus. */
+function mepCouverte(doc) {
+  var win = doc.defaultView, L = doc.querySelectorAll(".loader,[data-mep-ouverture]"), i, c, r;
+  if (win.performance.now() > 10000) return false;
+  for (i = 0; i < L.length; i++) {
+    c = win.getComputedStyle(L[i]); if (c.display === "none" || c.visibility === "hidden" || +c.opacity < 0.5 || /inset\([^)]*100%/.test(c.clipPath || "")) continue;
+    r = L[i].getBoundingClientRect(); if (r.width >= win.innerWidth * 0.9 && r.top < win.innerHeight * 0.4 && r.bottom > win.innerHeight * 0.6) return true;
+  }
+  return false;
+}
 function mepVit(doc) {
   var win = doc.defaultView;
   var tous = function (r, s) { return [].slice.call(r.querySelectorAll(s)); };
@@ -534,6 +544,7 @@ function mepVit(doc) {
       var regarde = function () {
         vus = false;
         if (!pret) return;
+        if (guets.some(function (o) { return !o.fini; }) && mepCouverte(doc)) { win.setTimeout(demandeE, 120); return; }
         guets.forEach(function (o) {
           var el = o.el;
           if (o.fini || el.classList.contains("mepe-j")) return;      // lancé une fois pour toutes, ou en train de jouer
@@ -1023,6 +1034,7 @@ function mepVit(doc) {
   grandesDuSite();
   sansRetirees();
   composants();
+  if (typeof MepTextes !== "undefined") MepTextes.vit(doc);      // les textes animés (anime-texte.js, présent seulement si la page en a)
   // Une adresse qui finit par #nom : les ancres ajoutées n'existaient pas encore quand la page s'est ouverte, on y va maintenant.
   if (!doc.__mwAncre && win.location.hash.length > 1 && !edition()) {
     var cible = null; try { cible = doc.getElementById(decodeURIComponent(win.location.hash.slice(1))); } catch (e) {}
