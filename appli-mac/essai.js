@@ -2928,6 +2928,23 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
+// 312. Les textes qui se mettent à jour seuls et les signes à insérer (plus-vif.js, plus-vif-volet.js)
+{
+  choisit(null); range(); const P312 = JSON.stringify(P), n312 = pile.length, dort312 = ms => new Promise(f => setTimeout(f, ms)), defile312 = win.scrollY, an312 = new Date().getFullYear();
+  const met312 = (q, v) => { const i = panneau.querySelector(q); verifie(!!i, "la case " + q); i.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); i.focus(); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("texte", { html: "© {année} Compagnie" }, 360, 50, { c: {} }); const s312 = sel; rubVoulue = "texte"; peint();
+    verifie(trouve(s312).textContent === `© ${an312} Compagnie`, "l'année se voit sur la page (" + trouve(s312).textContent + ")"); verifie(ajoutDe(s312).data.html === "© {année} Compagnie", "le texte enregistré garde ses accolades"); verifie(new RegExp("année \\(" + an312).test((panneau.querySelector(".vif-note") || {}).textContent || ""), "le volet dit ce qui se met à jour seul");
+    texte(trouve(s312)); await dort312(60); verifie(enTexte && enTexte.textContent === "© {année} Compagnie", "quand on écrit, le mot entre accolades revient"); { const r = doc.createRange(), q = win.getSelection(); r.selectNodeContents(enTexte); r.collapse(false); q.removeAllRanges(); q.addRange(r); }
+    met312('[data-vif="jour"]', "saison"); verifie(/Compagnie\{saison\}$/.test(enTexte ? enTexte.textContent : ""), "la saison s'insère à la fin (" + (enTexte && enTexte.textContent) + ")"); met312('[data-vif="signe"]', "★"); verifie(/\{saison\}★$/.test(enTexte ? enTexte.textContent : ""), "un signe aussi");
+    met312('[data-vif="jour"]', "délai"); const b312 = panneau.querySelector(".vif-date"); verifie(b312 && !b312.hidden, "un délai demande son jour"); { const d = new Date(), i = b312.querySelector("input"); d.setDate(d.getDate() + 5); i.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); i.dispatchEvent(new Event("input", { bubbles: true })); }
+    verifie(/dans 5 jours/.test(b312.textContent), "et dit ce que cela donne (" + b312.querySelector("p").textContent + ")"); b312.querySelector("button").click(); verifie(/\{délai [\d.]+\}$/.test(enTexte ? enTexte.textContent : ""), "il s'insère"); finTexte(); tientTexte = false; await dort312(40);
+    verifie(new RegExp(`^© ${an312} Compagnie\\d{4}-\\d{4}★dans 5 jours$`).test(trouve(s312).textContent), "le texte fini montre ses valeurs (" + trouve(s312).textContent + ")"); verifie(out312().includes(s312), "et la page du site reçoit son repère");
+    function out312() { return compile(P.el, P.aj, P.ord, P.sec, P.cop).vifs || []; }
+  } finally { if (enTexte) finTexte(); tientTexte = false; choisit(null); while (pile.length > n312) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile312, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P312, "textes vivants : tout annulé, la page est comme avant");
+}
+
 // 320. La molette sur la page (molette, editeur.js) : c'est l'appli qui fait défiler la page, et le cadre de sélection a bougé avec elle au même
 // moment, sans attendre l'image suivante (dans Safari, le cadre traînait derrière la page puis la rattrapait). Une boîte qui défile elle-même garde sa molette.
 {
