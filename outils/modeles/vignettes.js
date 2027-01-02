@@ -5,7 +5,7 @@
 //   une page entière          ses sections l'une sous l'autre (--famille "Pages entières" ; --tel, avec --dossier : comme au téléphone, pour relire)
 //   un menu ☰                      son volet ouvert            épinglé à l'écran     l'écran (ou le bas du téléphone), devant une page en traits clairs
 // Un modèle peut en décider autrement : vig: { clip: [x, y, w, h] (dans l'écran), l: largeur de l'image, sur: 2 (le lien survolé), attend: ms, temps: ms (l'effet arrêté en
-// plein mouvement), n: 4 (combien de liens), tel: 1 }.
+// plein mouvement), n: 4 (combien de liens), tel: 1, vit: 1 (sa démonstration joue) }.
 // Usage : node outils/modeles/vignettes.js [id…] [--famille "Menus et repères"] [--groupe "Animés au survol"] [--tout] [--manquantes]
 //         [--dossier /tmp/x] (ailleurs que dans le dépôt, sans toucher à la liste) [--planche /tmp/x.png] (toutes sur une planche, pour relire)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
@@ -79,7 +79,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           if (v.n) VIG.n = v.n; if (appareil !== veut) { appareil = veut; taille(); await attend(500); rendu(); }
           const bande = () => { const x = fenId && P.sec.find(z => z.id === fenId), r = x && trouve(cleSection(x)).getBoundingClientRect(); return !!r && r.width >= doc.documentElement.clientWidth - 2 && r.height < 200; };
           apercuDebut(k); if (bande() && veut === 'd' && !v.clip) { apercuFin(); veut = 'm'; appareil = 'm'; taille(); await attend(500); rendu(); apercuDebut(k); }      // un bandeau large comme l'écran ne se lirait pas
-          clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
+          if (!v.vit) clearTimeout(apercuDemo); const st = doc.getElementById('mep-apercu-css'); if (st) st.textContent = '';
           if (!apercuEnCours) return { rate: 'rien posé' };
           const ids0 = JSON.parse(apercuEnCours.avant.P), vus = new Set(ids0.aj.map(a => a.id)), secs = new Set(ids0.sec.map(x => x.id)), ns = P.sec.find(x => !secs.has(x.id)), na = P.aj.filter(a => !vus.has(a.id)), s = ns ? cleSection(ns) : na.length ? cleAjout(na[0]) : null;
           const e = s && trouve(s); if (!e) return { rate: 'introuvable' };

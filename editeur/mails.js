@@ -20,12 +20,22 @@ const Mails = (() => {
   async function fenetre() {
     const r = await window.ATELIER_FENETRE("mails", "Mails", 1180, 760); if (!r) return null;
     if (r !== R) {
-      R = r; ecran = null; r.classList.add("ml-racine");
+      R = r; ecran = null; r.classList.add("ml-racine"); tientClavier(r);
       r.addEventListener("atelier-ferme", () => { if (R !== r) return; if (ecran && ecran.ferme) ecran.ferme(); ecran = null; R = null; const c = choix_; choix_ = null; if (c) c.fin(null); const b = document.getElementById("rail-mails"); if (b) b.classList.remove("on"); }, { once: true });
     }
     const b = document.getElementById("rail-mails"); if (b) b.classList.add("on");
     if (!fenetre.pret) fenetre.pret = Promise.all([MM.lisIdentite(), Polices.charge(), MM.charge(), MM.choisitPhotos()]).catch(e => console.warn(e));      // ce que le site dit de lui-même, ses polices, ses photos : lus une fois
     return R;
+  }
+  /* Un bouton ou une feuille qui s'en va pendant qu'on s'en sert rend le clavier à la page : la touche suivante (⌫, e…) agirait sur l'objet choisi derrière la fenêtre. Tant qu'on n'a pas cliqué ailleurs, elle revient ici. */
+  function tientClavier(r) {
+    const D = r.ownerDocument, V = D.defaultView, F = r.closest(".flot") || r; let ici = true;
+    const ou = ev => { ici = F.contains(ev.target); }, part = () => { const a = D.activeElement; if (a && a !== D.body && !F.contains(a)) ici = false; }, touche = ev => {
+      if (!ici || ev.target !== D.body || !F.isConnected || R !== r || !W()) return; const z = [...W().querySelectorAll(".ml-voile")].pop() || W(), x = {}; ["key", "code", "location", "ctrlKey", "metaKey", "altKey", "shiftKey", "repeat", "isComposing"].forEach(k => { x[k] = ev[k]; });
+      ev.stopImmediatePropagation(); z.focus({ preventScroll: true }); if (!z.dispatchEvent(new V.KeyboardEvent("keydown", Object.assign(x, { bubbles: true, cancelable: true })))) ev.preventDefault();
+    };
+    D.addEventListener("pointerdown", ou, true); D.addEventListener("focusin", ou, true); V.addEventListener("blur", part); V.addEventListener("keydown", touche, true);
+    r.addEventListener("atelier-ferme", () => { D.removeEventListener("pointerdown", ou, true); D.removeEventListener("focusin", ou, true); V.removeEventListener("blur", part); V.removeEventListener("keydown", touche, true); }, { once: true });
   }
   const W = () => R && R.firstElementChild, dit = (t, x) => { if (W()) EC.mot(W(), t, x); };
   async function quitte() { if (ecran && ecran.ferme) await ecran.ferme(); ecran = null; }
@@ -40,7 +50,9 @@ const Mails = (() => {
   /* ---------- la boîte mail ---------- */
   async function boite(o) {           // o : { fil: { b, id }, ecrire: un mail commencé }
     if (!await fenetre()) return; if (!MailsPorte.comptes().length) return relie(null, o); await quitte(); gouts.onglet = "boite"; note();
-    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }) }, o)); return ecran;
+    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }),
+      chacun: x => { let ici_ = x; ecrit({ a: x.a, modele: x.corps === "modele" ? x.modele : enLettre(x), valeurs: x.valeurs, pieces: x.pieces, boite: x.b, motRetour: "Mail", retour: () => boite(ici_ ? { ecrire: ici_ } : {}), parti: () => { if (ici_) { ici_ = null; MailsPorte.ecrits.ote(x.id); if (x.brouillon) MailsPorte.appel(x.b, "brouillonRetire", x.brouillon).then(() => MailsPorte.sonde(x.b), () => {}); } } }); },
+      plusieurs: x => ecrit(Object.assign({ retour: () => boite({ envoi: x.relance }), motRetour: "Boîte" }, x)) }, o)); return ecran;
   }
   async function relie(id, o) {       // le guide pour relier une boîte, ou mettre son script à jour
     await quitte(); const vers = () => MailsPorte.comptes().length ? boite(o) : biblio(); ecran = MailsRelie.ouvre(R, { maj: id || null, motRetour: MailsPorte.comptes().length ? "Boîte" : "Modèles", retour: vers, fait: () => boite(o) }); return ecran;
@@ -55,7 +67,11 @@ const Mails = (() => {
   }
   async function ecrit(x) {
     const r = await fenetre(); if (!r) return; await fenetre.pret; if (!x.envoie && !x.modele && (x.a || []).length === 1 && MailsPorte.comptes().length) return boite({ ecrire: { a: x.a, valeurs: x.valeurs || {} } });      // une seule personne, sans modèle : un mail ordinaire
-    await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
+    await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, suit: id => boite({ envoi: id }), motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
+  }
+  function enLettre(x) {              // ce qui est tapé dans un mail ordinaire, prêt pour plusieurs : « Bonjour Camille » devient le prénom de chacun
+    const m = MM.neuf("mot"), p = String((x.a[0] || {}).prenom || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); let h = M.lave(MailsLecture.propre(x.html)).replace(/\[Prénom\]/g, "{{prenom}}").replace(/\[Nom\]/g, "{{nom}}"); if (p) h = h.replace(new RegExp(`(Bonjour|Bonsoir|Salut|Coucou|Hello|Chère?|Ch[eè]re?)((?:\\s|&nbsp;)+)${p}(?![\\p{L}-])`, "giu"), "$1$2{{prenom}}");
+    return Object.assign(m, { id: nouvelId(), nom: "", objet: x.objet, b: [Object.assign(m.b[0], { h })] });
   }
   async function creeProvisoire(m, suite, mots_) {      // retoucher un mail pour cet envoi-là, sans changer le modèle
     await quitte(); const s = MailsCreateur.ouvre(R, Object.assign(M.copieDe(m), { id: nouvelId() }), Object.assign({ ou: "rien", mot: "Envoi", motEcrire: "Revenir à l'envoi", retour: x => suite(x), ecrit: x => suite(x) }, mots_)); ecran = { nom: "createur", ferme: s.ferme, createur: s };
@@ -70,7 +86,7 @@ const Mails = (() => {
     const g = l => { const t = nu(mots); return t ? l.filter(x => nu(x.nom + " " + x.dit).includes(t)) : l; }, auto = d => d.pour !== "libre", site = duSite();
     if (c) { const p = c.pour; return [["Dans le site", site.filter(m => !p || m.pour === p).map(S)], ["Mes modèles", MM.miens().filter(m => !p || m.pour === p).map(A)], ["Partir d'un modèle", departs().filter(d => (p ? d.pour === p : auto(d)) && !MM.duSite()[d.id]).map(D)]].map(([t, l]) => ({ titre: t, l: g(l) })).filter(x => x.l.length); }
     if (mots) return [["Mails automatiques", site.map(S)], ["Mes modèles", MM.miens().map(A)], ["Modèles de départ", departs().map(D)]].map(([t, l]) => ({ titre: t, l: g(l) })).filter(x => x.l.length);
-    if (lieu === "auto") return [["resa", "Réservations"], ["form", "Formulaires"]].map(([p, t]) => ({ titre: t, l: site.filter(m => m.pour === p).map(S).concat(departs().filter(d => d.pour === p && !MM.duSite()[d.id]).map(d => Object.assign(D(d), { absent: 1 }))) })).concat([{ titre: "Autres", l: site.filter(m => !/^(resa|form)$/.test(m.pour)).map(S) }]).filter(x => x.l.length);
+    if (lieu === "auto") return [["resa", "Réservations"], ["form", "Formulaires"]].map(([p, t]) => { const d_ = departs().filter(d => d.pour === p), rang = id => { const i = d_.findIndex(d => d.id === id); return i < 0 ? 99 : i; }; return { titre: t, l: site.filter(m => m.pour === p).map(m => [rang(m.id), S(m)]).concat(d_.filter(d => !MM.duSite()[d.id]).map(d => [rang(d.id), Object.assign(D(d), { absent: 1 })])).sort((a, b) => a[0] - b[0]).map(x => x[1]) }; }).concat([{ titre: "Autres", l: site.filter(m => !/^(resa|form)$/.test(m.pour)).map(S) }]).filter(x => x.l.length);
     if (lieu === "miens") return [{ titre: "", l: MM.miens().map(A) }]; if (lieu.startsWith("dos:")) return [{ titre: "", l: MM.miens().filter(m => m.dossier === lieu.slice(4)).map(A) }];
     return FAMILLES.filter(f => lieu === "dep" || lieu === "fam:" + f.id).map(f => ({ titre: f.nom, l: departs().filter(f.a).map(D) }));
   }
@@ -79,7 +95,7 @@ const Mails = (() => {
     R.innerHTML = `<div class="ml ml-bi${c ? " choix" : ""}" tabindex="-1"><header class="ml-haut">${c ? `<b class="ml-titre">${esc(c.titre)}</b>` : `<span class="segs ml-onglets"><button type="button" data-a="boite"></button><button type="button" class="on">Modèles</button></span>`}<input type="search" data-q placeholder="Chercher un modèle…" aria-label="Chercher un modèle" value="${esc(mots)}"><span class="ml-etat"></span>
       <button type="button" data-a="ton" title="Les modèles de départ disent vous, ou tu"></button>${c ? `<button type="button" data-a="aucun">${esc(c.aucun)}</button>` : `<button type="button" data-a="importe" title="Ouvrir un fichier de modèles (.mails.json) reçu ou exporté ailleurs">Importer…</button><button type="button" data-a="neuf" class="fort">＋ Nouveau mail</button>`}<input type="file" accept=".json,application/json" hidden></header>
       <nav class="ml-lieux" aria-label="Les modèles"></nav><div class="ml-liste"></div><aside class="ml-fiche"></aside></div>`;
-    ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); peint(); return ecran;
+    ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); EC.largeurs(W(), { etroit: 900, mince: 680, mini: 360 }); peint(); return ecran;
   }
   function peint() {
     if (!R || !ecran || ecran.nom !== "biblio" || !W().classList.contains("ml-bi")) return; const w = W(), D = MM.dossiers(), n = MM.miens(), q = s => w.querySelector(s);
@@ -88,15 +104,15 @@ const Mails = (() => {
     const b = (v, t, c, x) => `<button type="button" data-lieu="${esc(v)}" class="${lieu === v && !mots ? "on" : ""}${x ? " " + x : ""}"><span>${t}</span><small>${c == null ? "" : c}</small></button>`;
     q(".ml-lieux").innerHTML = choix_ ? "" : b("auto", "Mails automatiques", duSite().length || "") + `<hr>` + b("miens", "Mes modèles", n.length || "") + D.map(d => b("dos:" + d, "▸ " + esc(d), n.filter(m => m.dossier === d).length, "dossier")).join("") + `<button type="button" data-a="dossier" class="ml-neuf"><span>＋ Nouveau dossier</span></button><hr>` + b("dep", "Modèles de départ", departs().length) + FAMILLES.map(f => b("fam:" + f.id, esc(f.nom), departs().filter(f.a).length, "dossier")).join("");
     const L = cartes(), Z = q(".ml-liste"), y = defile[lieu + mots] || 0, tous = L.flatMap(x => x.l); if (choisi && !tous.some(x => x.cle === choisi)) choisi = null;
-    const mot = choix_ ? "" : mots ? "" : lieu === "auto" ? `<p class="ml-dit">Ces mails partent tout seuls quand quelqu'un réserve, écrit par un formulaire ou s'inscrit à l'infolettre. Ceux qui sont pâles ne sont pas encore dans le site : les ouvrir les y met.</p>` : lieu === "miens" || lieu.startsWith("dos:") ? "" : `<p class="ml-dit">Un double-clic en ouvre un dans le créateur. Ils prennent les couleurs, les polices et les photos du site ; une autre allure se choisit à droite.</p>`;
+    const mot = choix_ ? "" : mots ? "" : lieu === "auto" ? `<p class="ml-dit">Ces mails partent tout seuls quand quelqu'un réserve, écrit par un formulaire ou s'inscrit à l'infolettre. Tant qu'il est marqué « Pas encore dans le site », un mail simple part à sa place : l'ouvrir l'y met.</p>` : lieu === "miens" || lieu.startsWith("dos:") ? "" : `<p class="ml-dit">Un double-clic en ouvre un dans le créateur. Ils prennent les couleurs, les polices et les photos du site ; une autre allure se choisit à droite.</p>`;
     const dossier = lieu.startsWith("dos:") && !mots ? `<div class="ml-dossier"><h3>${esc(lieu.slice(4))}</h3><button type="button" data-a="dos-renomme">Renommer</button><button type="button" data-a="dos-exporte">Exporter</button><button type="button" data-a="dos-retire" class="danger">Supprimer le dossier</button></div>` : "";
     const plan = JSON.stringify([mot, dossier, mots, L.map(x => [x.titre, x.l.map(c => c.cle)])]), pareil = plan === Z.__plan && Z.querySelector(".ml-c"); Z.__plan = plan;      // la même liste : les cartes restent en place
     const avant = new Map([...Z.querySelectorAll(".ml-c")].map(e => [e.dataset.cle, e]));
     if (!pareil) Z.innerHTML = mot + dossier + (tous.length ? L.map(x => `${x.titre ? `<h3>${esc(x.titre)}</h3>` : ""}<div class="ml-grille"></div>`).join("") : `<p class="ml-rien2">${mots ? `Aucun modèle ne correspond à « ${esc(mots)} ».` : lieu.startsWith("dos:") ? "Ce dossier est vide : glisser un modèle sur son nom, à gauche." : "Aucun pour l'instant. « ＋ Nouveau mail » part d'une page blanche ; un modèle de départ changé se garde ici tout seul."}</p>`);
     const G = [...Z.querySelectorAll(".ml-grille")], d = w.ownerDocument;
     if (tous.length) L.forEach((x, i) => x.l.forEach(c => {
-      let e = avant.get(c.cle); if (!e) { e = d.createElement("div"); e.className = "ml-c"; e.tabIndex = 0; e.setAttribute("role", "button"); e.dataset.cle = c.cle; e.innerHTML = `<i></i><b></b><small></small>`; }
-      e.draggable = c.sorte === "moi"; e.__c = c; e.classList.toggle("absent", !!c.absent); e.classList.toggle("on", c.cle === choisi); e.querySelector("b").textContent = c.nom; e.querySelector("small").textContent = c.dit || ""; if (!pareil) G[i].appendChild(e); EC.vignette(e.firstChild, c.m(), { larg: 640 });
+      let e = avant.get(c.cle); if (!e) { e = d.createElement("div"); e.className = "ml-c"; e.tabIndex = 0; e.setAttribute("role", "button"); e.dataset.cle = c.cle; e.innerHTML = `<i></i><b></b><small></small><em hidden></em>`; }
+      e.draggable = c.sorte === "moi"; e.__c = c; const la = e.lastChild, auto = lieu === "auto" && !mots && !choix_; la.hidden = !auto; if (auto) { la.textContent = c.absent ? "Pas encore dans le site" : "Dans le site"; la.className = c.absent ? "" : "la"; } e.classList.toggle("on", c.cle === choisi); e.querySelector("b").textContent = c.nom; e.querySelector("small").textContent = c.dit || ""; if (!pareil) G[i].appendChild(e); EC.vignette(e.firstChild, c.m(), { larg: 640 });
     }));
     Z.scrollTop = y; fiche();
   }

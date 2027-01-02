@@ -108,7 +108,7 @@ function mbBords(b) {                 // un aperçu simple de la découpe des bo
 function mbPolicesDe(cs) {            // les polices du logiciel que portent ces allures rejoignent celles du site (aussi pendant l'aperçu, que modeles.js défait)
   const cat = Polices.catalogue(); if (!cat) return;      // pas encore lu : Polices.suit les ajoutera quand l'objet sera choisi
   const l = new Set(); cs.forEach(c => { const f = /^"([^"]+)"$/.exec((c || {}).font || ""); if (f && cat.some(x => x.n === f[1])) l.add(f[1]); });
-  const ns = [...l].filter(n => !policesSite().some(p => p.n === n) && !(doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n)));
+  const ns = [...l].filter(n => !policesSite().some(p => p.n === n) && !policeDuGabarit(n));
   if (ns.length) policeSite(x => ns.forEach(n => x.push({ n })));
 }
 mbStyles();

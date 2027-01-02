@@ -2,9 +2,11 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
-// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
+// Un essai qui n'avance plus (cinq minutes sans une vérification de plus) dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 1500 secondes) sans
+// rien savoir. L'essai entier prend de huit à treize minutes sur le Mac de GitHub, selon la machine, et s'allonge à chaque nouveauté : c'est son immobilité qui
+// compte, pas sa durée. Les vérifications les plus lentes sont dans le bilan (lentes).
+const marques = [Date.now()];
+return Promise.race([essai(), new Promise((oui, non) => { const t0 = Date.now(), v = setInterval(() => { if (Date.now() - marques[marques.length - 1] < 300000 && Date.now() - t0 < 1440000) return; clearInterval(v); non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications, " + Math.round((Date.now() - t0) / 1000) + " s)")); }, 2000); })]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -20,7 +22,7 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -1972,7 +1974,7 @@ range();
 {
   choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
   const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
-  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000); };
   const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
   const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
   const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
@@ -2147,7 +2149,7 @@ if (Teintes.la()) {
 {
   choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
   const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
-  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f, 120000); };
   const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
   try {
     choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
@@ -2332,7 +2334,9 @@ if (Teintes.la()) {
     Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
     document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
     await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
-    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); const allure = () => (Agd.lis().resa || {}).al || {}, teinte = () => vu() ? vu().style.getPropertyValue("--rv-f").trim() : "";
+    await attends(() => allure().f && teinte() === allure().f, "l'aperçu dans l'allure choisie", 15000).catch(() => {});      // l'aperçu se redessine à l'image suivante de sa fenêtre : sur un Mac chargé, elle peut attendre
+    const al = allure(), fond = teinte(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
     clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
     const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
     ATELIER_FENETRE.ferme("resa"); await dort352(60);
@@ -2371,7 +2375,7 @@ if (Teintes.la()) {
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
 {
-  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000).then(() => dort360(120));
   const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
   if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
   const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
@@ -2474,6 +2478,14 @@ if (Teintes.la()) {
     const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
     verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
     passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+    // l'encre qui sort d'une lettre (la barre d'un grand T, un f, dans une police manuscrite) : Safari la couperait dès que la lettre bouge
+    const pl200 = doc.createElement("link"); pl200.rel = "stylesheet"; pl200.href = new URL("polices/playball/police.css", location.href).href; doc.head.appendChild(pl200); await new Promise(f => { pl200.onload = pl200.onerror = f; setTimeout(f, 15000); }); await doc.fonts.load("80px Playball", "Touche fort");
+    const en200 = doc.createElement("div"); en200.style.cssText = "position:absolute;left:0;top:0;font:400 80px/1.2 Playball;letter-spacing:0;white-space:nowrap"; en200.textContent = "Touche fort"; doc.body.appendChild(en200); const wk200 = /Apple/.test(win.navigator.vendor);
+    const de200 = MepTextes.decoupe(en200, true), le200 = de200.lettres.filter(p => !p.blanc), ctx200 = doc.createElement("canvas").getContext("2d"); ctx200.font = "400 80px Playball";
+    const lt200 = le200.map(p => p.el.getBoundingClientRect()), ec200 = [0, 1, 2, 3].map(j => { const m = "Touche"; return Math.abs((lt200[j + 1].left - lt200[0].left) - (ctx200.measureText(m.slice(0, j + 2)).width - ctx200.measureText(m[j + 1]).width) * (lt200[0].width / le200[0].el.offsetWidth)); });
+    verifie(le200[0].enc > 0.05 && (!wk200 || win.getComputedStyle(le200[0].el).outlineStyle === "solid" && parseFloat(win.getComputedStyle(le200[0].el).outlineWidth) >= le200[0].enc * 80 - 2), "l'encre qui sort d'une lettre se voit pendant qu'elle bouge (T : " + (le200[0].enc * 80).toFixed(1) + " px)");
+    verifie(Math.max(...ec200) < 1.6, "chaque lettre est à la place qu'elle a dans le mot d'un seul tenant (" + ec200.map(x => x.toFixed(1)).join(", ") + ")"); MepTextes.recolle(de200);
+    const fe200 = mepEncre(doc, en200); verifie(!wk200 || fe200 && win.getComputedStyle(en200).outlineStyle === "solid", "l'encre qui sort d'un objet entier aussi"); if (fe200) fe200(); verifie(!en200.style.outline, "et il n'en reste rien"); en200.remove(); pl200.remove();
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
 }
@@ -2561,6 +2573,30 @@ if (Teintes.la()) {
     win.dispatchEvent(new win.Event("blur")); passeMode("edit"); await dort203(150);
   } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
+}
+// 204. Les concepts visuels (anime-concepts.js) : chaque scène du catalogue posée, prête pour le site, annulée ; l'aperçu d'une case la fait jouer et n'en laisse rien ; un texte animé à l'envers garde ses lignes
+{
+  choisit(null); const P204 = JSON.stringify(P), n204 = pile.length, e204 = erreursJs.length, dort204 = ms => new Promise(f => setTimeout(f, ms)), calme204 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const l204 = Object.keys(MODELES).filter(k => /^con-/.test(k)), reste204 = () => doc.querySelectorAll("mep-lum,mep-cur,mep-tx").length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); const rates = []; verifie(l204.length >= 32 && l204.every(k => VIGNETTES[k]), "les concepts visuels sont au catalogue, chacun avec son image (" + l204.length + ")");
+    for (const k of l204) {
+      try {
+        const J = JSON.stringify(P), N = P.sec.length, H = pile.length; NOUVEAUX["mod:" + k](); await dort204(0); const S = P.sec[P.sec.length - 1], e = P.sec.length === N + 1 && trouve(cleSection(S)), out = e && JSON.stringify(compile(P.el, P.aj, P.ord, P.sec, P.cop));
+        if (!e || e.getBoundingClientRect().height < 200 || e.querySelectorAll("mep-a").length < 2) rates.push(k + " : pas posée"); else if (/undefined|NaN|\[object/.test(out)) rates.push(k + " : un réglage vide");
+        while (pile.length > H) recule(pile, avenir); if (JSON.stringify(P) !== J) rates.push(k + " : pas annulée");
+      } catch (e) { rates.push(k + " : " + e.message); }
+    }
+    verifie(!rates.length, "chaque concept visuel se pose et s'annule (" + (rates.slice(0, 5).join(", ") || l204.length) + ")");
+    apercuDebut("mod:con-poursuite"); verifie(!!apercuEnCours, "l'aperçu d'un concept s'ouvre"); const lum204 = () => doc.querySelector("mep-lum");
+    if (calme204) { await dort204(600); verifie(!!lum204() && !apercuEnCours.clot, "l'aperçu reste calme pour qui demande moins de mouvement"); }
+    else { await attends(() => apercuEnCours.clot && lum204() && parseFloat(lum204().style.getPropertyValue("--p")) > 0.3, "la scène qui joue pendant l'aperçu", 20000); verifie(true, "pendant l'aperçu, la scène joue : sa lampe se promène"); }
+    apercuFin(); verifie(JSON.stringify(P) === P204, "l'aperçu fini, la page est comme avant"); await attends(() => !reste204(), "la scène de l'aperçu qui s'efface", 20000);
+    NOUVEAUX["mod:con-envers"](); await dort204(200); const t204 = [...trouve(cleSection(P.sec[P.sec.length - 1])).querySelectorAll("mep-a")].filter(x => x.textContent.trim().length > 3), lignes204 = [];
+    for (const e of t204) { const h = e.innerHTML, droit = e.style.rotate, D0 = (e.style.setProperty("rotate", "none", "important"), MepTextes.decoupe(e, true)), a = D0 && D0.lignes.length; if (D0) MepTextes.recolle(D0); e.style.rotate = "180deg"; const D1 = MepTextes.decoupe(e, true), b = D1 && D1.lignes.length; if (D1) MepTextes.recolle(D1); if (droit) e.style.rotate = droit; else e.style.removeProperty("rotate"); if (!e.getAttribute("style")) e.removeAttribute("style"); lignes204.push(a + "/" + b + (e.innerHTML === h ? "" : " pas rendu")); }
+    verifie(lignes204.length > 1 && lignes204.every(x => /^(\d+)\/\1$/.test(x)), "un texte à l'envers se découpe ligne par ligne comme à l'endroit (" + lignes204.join(", ") + ")"); bilan.concepts = l204.length;
+  } finally { apercuFin(); choisit(null); while (pile.length > n204) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort204(80); verifie(JSON.stringify(P) === P204 && !reste204() && erreursJs.length === e204, "concepts visuels : tout annulé, sans erreur (" + erreursJs.slice(e204).join(" ; ") + ")");
 }
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
@@ -3333,6 +3369,43 @@ if (Teintes.la()) {
   }
   verifie(!MailsPorte.comptes().length && erreursJs.length === err401, "la boîte se retire, sans erreur (" + erreursJs.slice(err401).slice(0, 3).join(" ; ") + ")");
 }
+// 402. Écrire à plusieurs depuis la boîte (mails-envois.js, mails-suivi.js), et les phrases toutes faites (mails-phrases.js) : programmer pour trois personnes, voir qui a répondu, relancer
+// les autres dans leur conversation ; taper « ;dates » dans un mail. Le faux script ne fait que noter.
+{
+  const err402 = erreursJs.length, vraiFetch402 = window.fetch, cles402 = ["mep-boites", "mep-boite", "mep-boites-attente", "mep-mails"].map(k => [k, localStorage.getItem(k)]), dort402 = ms => new Promise(f => setTimeout(f, ms)), URL402 = "https://script.google.com/macros/s/" + "DEUXX".repeat(9) + "/exec", N = { prog: [], n: 0, rep: [] };
+  const clair402 = raw => { const b = atob(raw.replace(/-/g, "+").replace(/_/g, "/")), x = /^Subject: (.*(?:\r\n[ \t].*)*)/m.exec(b); return { b, objet: x ? x[1] : "" }; }, garde402 = x => Object.assign({ id: "e" + ++N.n, etat: "attend", fil: x.fil || "g" + N.n, lot: x.lot, a: x.a, objet: x.objet, quand: x.quand, sauf: x.sauf || 0, cree: Date.now(), raison: "", parti: 0 }, clair402(x.raw));
+  const F402 = {
+    bonjour: () => ({ version: MailsScript.VERSION, email: "moi@compagnie.exemple", envoi: [{ email: "moi@compagnie.exemple", nom: "La Compagnie", signature: "", defaut: true }], h: "1", mails: 0 }), dossiers: () => ({ reception: 0, brouillons: 0, spam: 0, programmes: N.prog.filter(x => x.etat === "attend").length, libelles: [] }), liste: () => ({ fils: [], suite: "" }), neuf: () => ({ h: "1", fils: [], nb: 0, arrives: [] }), adresses: () => [], ouvreTous: () => [], brouillon: () => ({ brouillon: "b1", mail: "mb1", fil: "fb1" }), brouillonRetire: () => true,
+    programmes: () => N.prog.map(x => Object.assign({}, x, { b: "" })), programmeTous: l => l.map(x => { const e = garde402(x); N.prog.push(e); return { ok: true, envoi: Object.assign({}, e, { b: "" }) }; }), reponses: ids => ids.map(f => ({ fil: f, mid: "<" + f + "@exemple>", objet: "Un mot", l: N.rep.filter(r => r.fil === f) })),
+  };
+  F402.lot = l => l.map(([f, a]) => ({ ok: true, r: F402[f](...a) }));
+  window.fetch = async (u, o) => { if (!String(u.url || u).startsWith(URL402)) return vraiFetch402.call(window, u, o); await dort402(20); const d = JSON.parse(o.body); return new Response(JSON.stringify(F402[d.f] ? { ok: true, r: JSON.parse(JSON.stringify(F402[d.f](...d.args))) } : { ok: false, erreur: "inconnue" })); };
+  let c402 = null; Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+  try {
+    const R = () => Mails.racine(), q = s => R().querySelector(s), tous = s => [...R().querySelectorAll(s)], bouton = (s, t) => tous(s).find(b => b.textContent.includes(t)); c402 = await MailsPorte.relie({ url: URL402, cle: "essai" });
+    {                                                     // les gens d'une date : trois réservations, dont une sans adresse et une annulée, posées par-dessus la fenêtre « Réservations » (ou à sa place)
+      const pose402 = (n, vrai, k) => { const neuf = vrai === null, X = neuf ? (window[n] = {}) : vrai, av = Object.fromEntries(Object.keys(k).map(c => [c, X[c]])); Object.assign(X, k); return () => neuf ? void delete window[n] : void Object.assign(X, av); }, l402 = [{ d: "d1", p: "Zoé", n: "Curtat", m: "zoe@visite.exemple", s: "ok" }, { d: "d1", p: "Sans", n: "Adresse", m: "", s: "ok" }, { d: "d1", p: "Paul", n: "Roux", m: "paul@visite.exemple", s: "annule" }, { d: "d1", p: "Léa", n: "Noir", m: "lea@visite.exemple", s: "attente" }];
+      const r1 = pose402("Resa", typeof Resa !== "undefined" ? Resa : null, { deDate: d => l402.filter(r => r.d === d) }), r2 = pose402("ResaLiens", typeof ResaLiens !== "undefined" ? ResaLiens : null, { prete: async () => {}, dates: () => [{ i: "d1", t: "Une date d'essai" }], passee: () => false, nomDate: x => x.t, valeurs: r => ({ titre: "Une date d'essai" }) });
+      try {
+        await mailsOuvre({ ecrire: { a: [], modele: "mot", valeurs: {} } }); await attends(() => R() && q('.ml-gens [data-a="fichier"]'), "l'envoi à plusieurs, vide", 15000); q('.ml-gens [data-a="fichier"]').click(); await attends(() => bouton(".ml-menu button", "Les gens d'une date"), "le menu", 8000); bouton(".ml-menu button", "Les gens d'une date").click();
+        await attends(() => q(".ml-dates [data-d]"), "les dates", 8000); const t402 = q(".ml-dates [data-d]").textContent; q('.ml-dates [data-s="tous"]').click(); const u402 = q(".ml-dates [data-d]").textContent; q(".ml-dates [data-d]").click(); await attends(() => tous(".ml-g").length === 2, "les gens de la date", 8000);
+        verifie(/essai1$/.test(t402) && /essai2$/.test(u402) && /Zoé[\s\S]*Léa/.test(q(".ml-qui-liste").textContent), "les gens d'une date s'ajoutent, sans les annulées ni ceux qui n'ont pas d'adresse (" + t402 + ", " + u402 + ")");
+      } finally { r1(); r2(); }
+    }
+    await mailsOuvre({ ecrire: { a: [["ines@visite.exemple", "Inès"], ["theo@visite.exemple", "Théo"], ["nour@visite.exemple", "Nour"]].map(([email, prenom]) => ({ email, prenom })), modele: "mot", valeurs: {} } }); await attends(() => R() && tous(".ml-g").length === 3 && /3 personnes/.test(q('[data-a="envoie"]').textContent), "l'envoi à plusieurs s'ouvre", 15000);
+    q('.ml-en [data-a="heures"]').click(); await attends(() => tous(".ml-menu button").length >= 3, "les heures", 8000); tous(".ml-menu button")[0].click(); await attends(() => q(".ml-boite button[type=submit]"), "on demande avant", 15000); verifie(!N.prog.length && /Programmer ce mail à 3 personnes/.test(q(".ml-boite").textContent), "rien n'est programmé sans accord"); q(".ml-boite button[type=submit]").click();
+    await attends(() => bouton(".ml-mot button", "Suivre"), "c'est programmé", 20000); verifie(N.prog.length === 3 && new Set(N.prog.map(x => x.a)).size === 3 && N.prog.every(x => x.lot === N.prog[0].lot && x.quand > Date.now() && !/^(Cc|Bcc):/m.test(x.b)), "trois mails programmés ensemble, chacun le sien");
+    bouton(".ml-mot button", "Suivre").click(); await attends(() => tous(".ml-eu").length === 3, "le suivi s'ouvre dans la boîte", 15000); verifie(/Annuler les 3 envois/.test(q(".ml-faire").textContent), "tant qu'ils attendent, ils s'annulent");
+    N.prog.forEach(x => { x.etat = "parti"; x.parti = Date.now() - 1000; }); N.rep.push({ fil: N.prog[0].fil, de: "Inès", email: "ines@visite.exemple", date: Date.now(), extrait: "Avec plaisir !", auto: 0, refus: 0 }); q('[data-a="envoiRegarde"]').click(); await attends(() => q(".ml-eu.ok") && /Avec plaisir/.test(q(".ml-eu.ok").textContent), "la réponse se voit", 15000); verifie(/Relancer les 2 sans réponse/.test(q(".ml-faire").textContent), "on voit qui a répondu, et qui relancer");
+    q('[data-a="envoiRelance"]').click(); await attends(() => q(".ml-en") && tous(".ml-g").length === 2 && /^Re: Un mot/.test(q(".ml-objet").textContent), "la relance", 15000); verifie(!/Inès/.test(q(".ml-qui-liste").textContent), "la relance va aux deux autres, dans leur conversation"); q('.ml-en [data-a="retour"]').click(); await attends(() => tous(".ml-eu").length === 3, "retour au suivi", 15000);
+
+    q('.ml-haut [data-a="ecris"]').click(); await attends(() => q(".ml-ec .ml-feuille"), "un mail neuf", 8000); const f = q(".ml-ec .ml-feuille"), D402 = f.ownerDocument, K402 = D402.defaultView, s = K402.getSelection(), r = D402.createRange(); f.focus(); r.setStart(f.firstChild, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r); D402.execCommand("insertText", false, "Bonjour. ;dat"); await attends(() => q(".ml-phs button"), "« ;dat » propose une phrase", 8000);
+    (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).dispatchEvent(new K402.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await attends(() => /en tête/.test(f.textContent), "elle se pose", 8000); verifie(!/;dat/.test(f.textContent) && /^\[.*\]$/.test(String(s)), "« ;dat » puis Entrée pose la phrase, sa case à remplir choisie (" + s + ")"); D402.execCommand("insertText", false, "le mois de mai"); verifie(/le mois de mai/.test(f.textContent) && !/\[/.test(f.textContent), "taper remplit la case"); q('.ml-ec [data-e="jette"]').click(); await dort402(300);
+  } finally {
+    ATELIER_FENETRE.ferme("mails"); if (c402) await MailsPorte.oublie(c402.id); window.fetch = vraiFetch402; delete navigator.onLine; for (const x of await MailsPorte.ecrits.lis()) await MailsPorte.ecrits.ote(x.id); cles402.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  }
+  verifie(!MailsPorte.comptes().length && !MailsSuivi.liste().length && erreursJs.length === err402, "boîte retirée, suivi oublié, sans erreur (" + erreursJs.slice(err402).slice(0, 3).join(" ; ") + ")");
+}
 // 450. Le créateur de formulaires (formulaires-*.js) : un formulaire de départ, un champ de plus, son intitulé, ses réglages, un style, « Essayer » jusqu'au mail,
 // les façons de choisir une date, l'ancien formulaire laissé tel quel. Tout s'annule.
 {
@@ -3385,6 +3458,7 @@ bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
 bilan.verifications = faits.length;
+bilan.lentes = faits.map((f, i) => [Math.round((marques[i + 1] - marques[i]) / 1000), f]).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[0] + " s : " + x[1].slice(0, 60)).join(" ; ");
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
 }
