@@ -367,7 +367,9 @@ const StudioMoteur = (() => {
         else if (b.fond && b.fond !== "vide") { const v = [1, 3, 5].map(i => parseInt(b.fond.substr(i, 2), 16) / 255); u.fond = [...v, 1]; }
         if (b.omb) { const q = Math.min(L, H) / 100; u.omb = b.omb / 100; u.ombf = Math.max(.5, (b.ombf == null ? 40 : b.ombf) / 100 * 14 * q); u.ombd = [0, (b.ombd == null ? 30 : b.ombd) / 100 * 8 * q]; }
       }
-      passe("fin", o.vers || null, u); rends(f); rends(t); m.duree = Date.now() - t0; return o.vers || toile;
+      const sur = !F && !o.nu && !o.simple && !o.cadre && r.sur && r.sur.length && typeof StudioDessus !== "undefined" ? r.sur : null;      // les textes, les formes, les images posés dessus
+      if (sur) { const e = cible(tl, th); passe("fin", e, u); rends(f); rends(t); const n = StudioDessus.pose(m, e, sur, tl, th); passe("copie", o.vers || null, { T: n }); if (n !== e) rends(n); rends(e); }
+      else { passe("fin", o.vers || null, u); rends(f); rends(t); } m.duree = Date.now() - t0; return o.vers || toile;
     }
     const couvre = (t, e, r) => { const a = t.l / t.h, sx = a > r ? r / a : 1, sy = a > r ? 1 : a / r, z = 1.12; passe("couvre", e, { T: t, k: [sx / z, sy / z] }, `uniform vec2 k; void main(){ sort = vec4(nu(texture(T, (uv - .5) * k + .5)) * .82, 1.); }`); };      // l'image, agrandie pour remplir la marge, un peu plus sombre
     m.voile = (img, r, z, o) => {     // la zone z seule, en rouge, à poser sur l'image : rend la toile

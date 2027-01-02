@@ -96,7 +96,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   function vignette(c, r, t) {
     const i = E.img(); if (!i) return; const k = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(i.l, i.h, k), L = l > h ? Math.round(TAILLE_V * l / h * .8) : TAILLE_V; try { const s = m.rendre(i, r, { l: Math.min(L, 360), t: t || 0 }); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); } catch (e) { console.warn("vignette", e); }
   }
-  const sansBord = r => { const n = Object.assign({}, r); delete n.bord; return n; };
+  const sansBord = r => { const n = Object.assign({}, r); delete n.bord; delete n.sur; return n; };
 
   /* ---------- améliorer d'un clic ---------- */
   function ameliore() {               // d'après l'histogramme ; une scène noire reste une scène : on débouche ses ombres, on ne l'éclaire pas comme en plein jour
@@ -436,7 +436,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   });
   volet.addEventListener("pointerdown", ev => { tireCourbe(ev); tireRoue(ev); });
   let survole = null, mi = 0;         // la souris sur une vignette : l'image entière l'essaie
-  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? {} : { bord: E.r().bord }) : null; V.peint(); }, t ? 110 : 40); };
+  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? null : { bord: E.r().bord }, E.r().sur ? { sur: E.r().sur } : null) : null; V.peint(); }, t ? 110 : 40); };
   volet.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") essaie(ev.target.closest(".st-tuile:not(.plus),[data-survol]")); }); volet.addEventListener("pointerleave", () => essaie(null)); volet.addEventListener("click", () => { clearTimeout(mi); survole = null; }, true);
   volet.addEventListener("scroll", () => { if (survole) essaie(null); }, { passive: true });
   V.apres = () => { if (mem.outil === "regler") compte(); };

@@ -3,7 +3,9 @@
      in, out: { t: une animation (ANIMS), d: durée, al: allure }, bo: { t: un mouvement qui dure (BOUCLES), v: vitesse, f: force } } ; son milieu, pas son coin : il reste à sa place quand son contenu change.
      Un texte a en plus : texte, taille (hauteur d'une lettre, en centièmes du petit côté du film), police, poids, ital, maj, al ("g", "c", "d"), interl, esp, coul, deg (dégradé), creux, cont, contc, omb…, halo…, fond…, arc, et suite : ce qui change à partir de la deuxième ligne.
      Une image, une vidéo : s (la source), r (une recette de studio-moteur.js : cadre, couleurs, bords), a, b, v… comme un morceau du film.
-   StudioTextes.pose(m, film, scene, L, H, o) → le film avec tout ce qui est posé dessus à cet instant ; boite(i, L, H, img) → où est un objet : { x, y (milieu), l, h, a }, en points du film ; polices(P) attend les polices ; neuf(modele) → un objet tout fait. */
+   StudioTextes.pose(m, film, scene, L, H, o) → le film avec tout ce qui est posé dessus à cet instant ; boite(i, L, H, img) → où est un objet : { x, y (milieu), l, h, a }, en points du film ; polices(P) attend les polices ; neuf(modele) → un objet tout fait ;
+     tire(b, i, o, L) : la souris étire, glisse ou tourne l'objet i, qui était b au début du geste ; colle(i, x, y, L, H, img) : le mettre à un bord, à un coin, au milieu ; vignette(m, c, i, forme) le peint sur la petite toile c.
+   Les mêmes objets, sans rien qui dure, se posent sur une photo (studio-dessus.js). */
 "use strict";
 const StudioTextes = (() => {
   const borne = (v, a, b) => Math.max(a, Math.min(b, v)), rad = d => d * Math.PI / 180, TAU = 2 * Math.PI;
@@ -110,10 +112,10 @@ const StudioTextes = (() => {
   const peinture = (x, i, c, a, b, l, h) => { const g = i.deg; if (!g || !g.c || g.c.length < 2) return c; const t = rad(g.a || 0), w = Math.abs(Math.cos(t)) * l / 2 + Math.abs(Math.sin(t)) * h / 2, mx = a + l / 2, my = b + h / 2, d = x.createLinearGradient(mx - Math.cos(t) * w, my - Math.sin(t) * w, mx + Math.cos(t) * w, my + Math.sin(t) * w); g.c.forEach((k, j) => d.addColorStop(j / (g.c.length - 1), k)); return d; };
   const toile = (l, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(l)); c.height = Math.max(1, Math.ceil(h)); return c; };
   /* le texte sur une toile ; U : ce que fait l'animation à chaque lettre ; rend { c: la toile, mx, my: le milieu de l'objet dessus, k: sa finesse, M } */
-  function ecrit(i, R, L, U) {
+  function ecrit(i, R, L, U, max) {
     const M = mise(i, R, L, U && U.texte, U && U.esp), px = M.S[0].px, cont = val(i, "cont") / 100 * px * .25, omb = val(i, "omb") / 100, halo = val(i, "halo") / 100, ombd = val(i, "ombd") / 100 * px * .5, ombf = val(i, "ombf") / 100 * px * .6, fm = i.fond ? val(i, "fondm") / 100 * px : 0, arc = arcDe(i, M);
     const bouge = U && U.u ? px * 1.5 : 0, marge = Math.ceil(Math.max(cont + (omb ? ombd + ombf * 1.2 : 0), halo ? px * .9 : 0, fm * 1.5) + bouge + px * .3 + 4); const bx0 = arc ? arc.x0 : M.x0, bx1 = arc ? arc.x1 : M.x1, by0 = arc ? arc.y0 : 0, by1 = arc ? arc.y1 : M.h;
-    const bande = i.fond === "bande", X0 = bande ? Math.min(bx0, M.larg / 2 - L * .75) : bx0, X1 = bande ? Math.max(bx1, M.larg / 2 + L * .75) : bx1, l = X1 - X0 + 2 * marge, h = by1 - by0 + 2 * marge, q = Math.min(1, 4096 / Math.max(l, h)), A = toile(l * q, h * q), x = A.getContext("2d"), ox = marge - X0, oy = marge - by0; x.scale(q, q); x.translate(ox, oy); x.textBaseline = "alphabetic"; x.lineJoin = "round";
+    const bande = i.fond === "bande", X0 = bande ? Math.min(bx0, M.larg / 2 - L * .75) : bx0, X1 = bande ? Math.max(bx1, M.larg / 2 + L * .75) : bx1, l = X1 - X0 + 2 * marge, h = by1 - by0 + 2 * marge, q = Math.min(1, (max || 4096) / Math.max(l, h)), A = toile(l * q, h * q), x = A.getContext("2d"), ox = marge - X0, oy = marge - by0; x.scale(q, q); x.translate(ox, oy); x.textBaseline = "alphabetic"; x.lineJoin = "round";
     const pose = (f, seul) => M.l.forEach((k, n) => {
       x.font = police(k.s); const p = Math.min(1, k.g.length); if (!p) return; const c0 = peinture(x, i, k.s.coul, M.x0, 0, M.x1 - M.x0, M.h);
       if (seul) { f(k.g.map(a => a.c).join(""), k.x, k.y, c0, k, 1); return; }      // d'un seul tenant : les lettres se lient comme la police le veut
@@ -160,8 +162,8 @@ const StudioTextes = (() => {
     fleche: ["Flèche", 2.4, (x, l, h) => { const e = h * .3; x.moveTo(0, h / 2 - e / 2); x.lineTo(l - h * .6, h / 2 - e / 2); x.lineTo(l - h * .6, 0); x.lineTo(l, h / 2); x.lineTo(l - h * .6, h); x.lineTo(l - h * .6, h / 2 + e / 2); x.lineTo(0, h / 2 + e / 2); x.closePath(); }],
     bulle: ["Bulle", 1.5, (x, l, h) => { const H = h * .8, r = H * .28; x.moveTo(r, 0); x.arcTo(l, 0, l, H, r); x.arcTo(l, H, 0, H, r); x.lineTo(l * .42, H); x.lineTo(l * .2, h); x.lineTo(l * .24, H); x.arcTo(0, H, 0, 0, r); x.arcTo(0, 0, l, 0, r); x.closePath(); }], coeur: ["Cœur", 1.1, (x, l, h) => { x.moveTo(l / 2, h); x.bezierCurveTo(-l * .35, h * .42, l * .08, -h * .28, l / 2, h * .24); x.bezierCurveTo(l * .92, -h * .28, l * 1.35, h * .42, l / 2, h); x.closePath(); }], anneau: ["Anneau", 1, (x, l, h) => { x.ellipse(l / 2, h / 2, l / 2, h / 2, 0, 0, TAU); x.ellipse(l / 2, h / 2, l * .36, h * .36, 0, 0, TAU, true); }],
   };
-  function forme(i, R, L) {           // une forme sur une toile, comme un texte
-    const F = FORMES[i.f] || FORMES.bloc, l = Math.max(2, val(i, "l") * L), h = Math.max(2, l / (i.ra || F[1])), cont = val(i, "cont") / 100 * R * .05, omb = val(i, "omb") / 100, halo = val(i, "halo") / 100, ombd = val(i, "ombd") / 100 * R * .05, ombf = val(i, "ombf") / 100 * R * .08, g = Math.ceil(Math.max(cont + (omb ? ombd + ombf * 1.2 : 0), halo ? R * .08 : 0) + 4), q = Math.min(1, 4096 / Math.max(l + 2 * g, h + 2 * g)), C = toile((l + 2 * g) * q, (h + 2 * g) * q), x = C.getContext("2d"); x.scale(q, q); x.translate(g, g); x.lineJoin = "round";
+  function forme(i, R, L, max) {           // une forme sur une toile, comme un texte
+    const F = FORMES[i.f] || FORMES.bloc, l = Math.max(2, val(i, "l") * L), h = Math.max(2, l / (i.ra || F[1])), cont = val(i, "cont") / 100 * R * .05, omb = val(i, "omb") / 100, halo = val(i, "halo") / 100, ombd = val(i, "ombd") / 100 * R * .05, ombf = val(i, "ombf") / 100 * R * .08, g = Math.ceil(Math.max(cont + (omb ? ombd + ombf * 1.2 : 0), halo ? R * .08 : 0) + 4), q = Math.min(1, (max || 4096) / Math.max(l + 2 * g, h + 2 * g)), C = toile((l + 2 * g) * q, (h + 2 * g) * q), x = C.getContext("2d"); x.scale(q, q); x.translate(g, g); x.lineJoin = "round";
     const trace = () => { x.beginPath(); F[2](x, l, h, i); }, plein = () => { trace(); if (!i.creux) { x.fillStyle = peinture(x, i, val(i, "coul"), 0, 0, l, h); x.fill("evenodd"); } if (cont || i.creux) { x.lineWidth = cont || R * .006; x.strokeStyle = i.creux ? val(i, "coul") : val(i, "contc"); x.stroke(); } };
     const sous = (c, fl, d) => { x.shadowColor = c; x.shadowBlur = fl * q; x.shadowOffsetX = Math.cos(rad(val(i, "omba"))) * d * q; x.shadowOffsetY = Math.sin(rad(val(i, "omba"))) * d * q; plein(); x.shadowColor = "transparent"; }; if (halo) sous(avecOp(val(i, "haloc"), halo), R * .07, 0); if (omb) sous(avecOp(val(i, "ombc"), omb), ombf, ombd); plein(); return { c: C, mx: C.width / 2, my: C.height / 2, k: q, l, h, t0: l };
   }
@@ -178,7 +180,7 @@ const StudioTextes = (() => {
       vec4 n; if (gl > 0.) { float b = floor(f.y * 13.), c = floor(tps * 17.); q.x += (hasard(vec2(b, c)) - .5) * gl * .3 * step(.5, hasard(vec2(b + 31., c))); vec2 d = vec2(.016 * gl, 0.); vec4 r = lis(q + d), v = lis(q), u = lis(q - d); n = vec4(r.r, v.g, u.b, max(v.a, max(r.a, u.a) * .7)); } else n = lis(q);
       if (dv.x > 0.) { int s = int(dv.x + .5); float a = s == 1 ? f.x : s == 2 ? 1. - f.x : s == 3 ? f.y : s == 4 ? 1. - f.y : s == 5 ? abs(f.x - .5) * 2. : s == 6 ? abs(f.y - .5) * 2. : s == 7 ? length((f - .5) * vec2(fen.z * dimq.x, fen.w * dimq.y)) / length(vec2(fen.z * dimq.x, fen.w * dimq.y)) * 2. : s == 8 ? (f.x + f.y * .25) / 1.25 : 1. - (f.x + f.y * .25) / 1.25; k *= smoothstep(0., dv.z, dv.y * (1.16 + dv.z) - .08 - a); }
       if (enc > 0.) { float a = nuages(q * dimq / 46.) * .75 + hasard(floor(q * dimq / 2.)) * .12; k *= smoothstep(enc * .85 - .07, enc * .85 + .01, a + .08) * smoothstep(1., .96, enc); }
-      n *= k; if (mel < .5) { sort = vec4(n.rgb + o.rgb * (1. - n.a), 1.); return; } vec3 b = clamp(o.rgb, 0., 1.); sort = vec4(mix(b, clamp(mele(b, clamp(nu(n), 0., 1.)), 0., 1.), n.a), 1.); }`;
+      n *= k; float a = n.a + o.a * (1. - n.a); if (mel < .5) { sort = vec4(n.rgb + o.rgb * (1. - n.a), a); return; } vec3 b = clamp(nu(o), 0., 1.); sort = vec4(n.rgb * (1. - o.a) + o.rgb * (1. - n.a) + clamp(mele(b, clamp(nu(n), 0., 1.)), 0., 1.) * n.a * o.a, a); }`;      // là où le dessous est transparent (une photo sans fond), l'objet se pose tel quel
   const fois = (...l) => l.reduce((a, b) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; });
   const inverse = M => { const [a, b, c, d, e, f, g, h, i] = M, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, D = a * A + b * B + c * C; return [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map(v => v / D); };
   const neutre = () => ({ dx: 0, dy: 0, k: 1, a: 0, op: 1, fl: 0, rx: 0, ry: 0, dv: null, gl: 0, pix: 0, ban: 0, enc: 0, gx: 0, gy: 0, esp: 0 });
@@ -192,14 +194,14 @@ const StudioTextes = (() => {
   const SALLES = new WeakMap();       // par moteur : ce qui est déjà dessiné
   const sale = m => { let s = SALLES.get(m); if (!s) { s = { t: new Map(), n: 0 }; SALLES.set(m, s); } return s; };
   let version = 0;                    // une police vient d'arriver : tout se redessine
-  function objet(m, i, L, H, u, E, w) {     // la texture de cet objet, et où est son milieu dessus
+  function objet(m, i, L, H, u, E, max) {     // la texture de cet objet, et où est son milieu dessus
     const R = Math.min(L, H), G = sale(m), T = temps(i, u), B = i.bo && BOUCLES[i.bo.t], un = [T.a, T.b].filter(x => x && x.A.u), nb = [T.a, T.b].find(x => x && x.A.nombres), bu = B && B.u, tb = B ? u * (i.bo.v == null ? 1 : i.bo.v) : 0, fb = B ? (i.bo.f == null ? 50 : i.bo.f) / 50 : 0; let U = null;
     if (i.g === "texte" && (un.length || bu || nb || E.esp)) {
       U = { texte: nb ? nombres(i.texte || "", nb.p) : null, esp: E.esp || 0 }; const x0 = un.find(x => x.A.curseur); if (un.some(x => x.A.par === "lettre" && x.A === ANIMS.trace)) U.trace = 1;
       if (un.length || bu) { let M = null; U.u = (a, n) => { const e = { dx: 0, dy: 0, k: 1, a: 0, op: 1 }; M = M || mise(i, R, L, U.texte, U.esp); for (const x of un) { const par = x.A.par, N = par === "lettre" ? M.lettres : par === "mot" ? M.mots : M.l.length; let r = par === "lettre" ? a.i : par === "mot" ? a.m : n; if (x.s < 0) r = N - 1 - r; if (x.A.melange) r = rangs(N)[r]; const z = x.A.et, q = z > 99 ? (x.b * N > r ? 1 : 0) : StudioPassages.allure(x.A.al || (x.s > 0 ? i.in : i.out).al || "vif", borne(x.b * (1 + z) - z * (N > 1 ? r / (N - 1) : 0), 0, 1)), y = x.A.u(q, a.i, N, x.s, u); if (y.car != null) e.car = y.car; if (y.tr != null) e.tr = y.tr; if (y.dx) e.dx += y.dx; if (y.dy) e.dy += y.dy; if (y.a) e.a += y.a; if (y.k != null) e.k *= y.k; if (y.op != null) e.op *= y.op; } if (bu) { const y = B.u(tb, fb, a.i); e.dx += y.dx || 0; e.dy += y.dy || 0; e.a += y.a || 0; if (y.teinte != null) e.teinte = y.teinte; } return e; }; if (x0) { const M1 = mise(i, R, L); U.curseur = Math.ceil(x0.b * M1.lettres - .001); U.clin = 1; } }
     } else if (i.g === "texte" && i.in && i.in.t === "machine" && u - (i.in.d || .6) < 1.6) { const M1 = mise(i, R, L); U = { curseur: M1.lettres, clin: Math.floor((u - (i.in.d || .6)) / .4) % 2 }; }      // le curseur clignote encore un instant
     const cle = JSON.stringify([i, L, H, version, U ? [U.texte, U.esp, U.curseur, U.clin, U.u ? (bu && B.pas && !un.length ? Math.floor(tb * B.pas) : u.toFixed(3)) : 0] : 0], (k, v) => ["x", "y", "a", "op", "de", "d", "in", "out", "bo", "m", "id", "off"].includes(k) && !(k === "a" && typeof v === "object") ? undefined : v);
-    let o = G.t.get(i.id); if (o && o.cle === cle) { o.n = ++G.n; return o; } const d = i.g === "forme" ? forme(i, R, L) : ecrit(i, R, L, U), f = { cle, mx: d.mx, my: d.my, k: d.k, l: d.l, h: d.h, t0: d.t0, M: d.M, n: ++G.n };
+    let o = G.t.get(i.id); if (o && o.cle === cle) { o.n = ++G.n; return o; } const d = i.g === "forme" ? forme(i, R, L, max) : ecrit(i, R, L, U, max), f = { cle, mx: d.mx, my: d.my, k: d.k, l: d.l, h: d.h, t0: d.t0, M: d.M, n: ++G.n };
     if (o && o.i.l === d.c.width && o.i.h === d.c.height) { m.change(o.i, d.c); f.i = o.i; } else { if (o) m.oublie(o.i); f.i = m.image(d.c, d.c.width, d.c.height, { video: 1 }); } G.t.set(i.id, f); while (G.t.size > 40) { let v = null; for (const [k, y] of G.t) if (!v || y.n < v[1].n) v = [k, y]; m.oublie(v[1].i); G.t.delete(v[0]); } return f;
   }
   const RANGS = new Map(), rangs = n => { let r = RANGS.get(n); if (!r) { const o = Array.from({ length: n }, (_, j) => j).sort((a, b) => alea(a + 5) - alea(b + 5)); r = new Array(n); o.forEach((v, j) => { r[v] = j; }); RANGS.set(n, r); } return r; };
@@ -210,8 +212,8 @@ const StudioTextes = (() => {
     const R = Math.min(L, H), E = neutre(), T = temps(i, u), B = i.bo && BOUCLES[i.bo.t], tb = B ? (B.long ? borne(u / i.d, 0, 1) : u * (i.bo.v == null ? 1 : i.bo.v)) : 0, fb = B ? (i.bo.f == null ? 50 : i.bo.f) / 50 : 0;
     let Q = null, mx, my, k = 1, l, h, libre = null, t0; const pre = [T.a, T.b].filter(x => x && x.A.e && x.A === ANIMS.resserre); for (const x of pre) E.esp += x.A.e(x.p, x.s).esp;
     if (i.g === "image" || i.g === "video") {
-      if (!img) return film; const t = tailleImage(i, L, img), b = i.r && i.r.bord, D = m.dims(t.l0, t.h0, b || null), q = t.l / t.l0, L2 = Math.max(1, Math.round(D.l * q)), H2 = Math.max(1, Math.round(D.h * q)); libre = Q = m.cible(Math.min(L2, 4096), Math.min(H2, 4096)); m.rendre(img, i.r || {}, { l: Math.max(1, Math.round(t.l)), vers: Q, t: u }); mx = Q.l / 2; my = Q.h / 2; l = Q.l; h = Q.h; t0 = l;
-    } else { const t = objet(m, i, L, H, u, E); Q = t.i; mx = t.mx; my = t.my; k = t.k; l = t.l; h = t.h; t0 = t.t0; }
+      if (!img) return film; const t = tailleImage(i, L, img), b = i.r && i.r.bord, D = m.dims(t.l0, t.h0, b || null), q = t.l / t.l0, z = Math.min(1, (o && o.max || 4096) / Math.max(D.l * q, D.h * q)), L2 = Math.max(1, Math.round(D.l * q * z)), H2 = Math.max(1, Math.round(D.h * q * z)); libre = Q = m.cible(L2, H2); m.rendre(img, i.r || {}, { l: Math.max(1, Math.round(t.l * z)), vers: Q, t: u }); k = z; mx = Q.l / 2; my = Q.h / 2; l = Q.l / z; h = Q.h / z; t0 = l;
+    } else { const t = objet(m, i, L, H, u, E, o && o.max); Q = t.i; mx = t.mx; my = t.my; k = t.k; l = t.l; h = t.h; t0 = t.t0; }
     const x0 = val(i, "x") * L, y0 = val(i, "y") * H, dl = (i.g === "texte" && Math.abs(val(i, "arc")) < 1 ? t0 : l) / 2, K = { g: (x0 + dl + R * .06) / R, d: (L - x0 + dl + R * .06) / R, h: (y0 + h / 2 + R * .06) / R, b: (H - y0 + h / 2 + R * .06) / R };      // de quoi sortir tout à fait de l'écran, de chaque côté
     for (const x of [T.a, T.b]) if (x && x.A.e) { const y = x.A.e(x.p, x.s, K); delete y.esp; ajoute(E, y); } if (B && B.e) ajoute(E, B.e(tb, fb, K)); const op = val(i, "op") / 100 * E.op; if (!(op > .002) || !(E.k > .001)) { m.rends(libre); return film; }
     let fl = null; if (E.fl > 0 && E.fl * R * k > .3) { fl = m.flou(Q, E.fl * R * k); } const w = Q.l / k, e = Q.h / k, t = rad(val(i, "a") + E.a), co = Math.cos(t) * E.k, si = Math.sin(t) * E.k, D = 2.2 * Math.max(l, h * 2, R * .5), cx = Math.cos(rad(E.rx)), sx = Math.sin(rad(E.rx)), cy = Math.cos(rad(E.ry)), sy = Math.sin(rad(E.ry));
@@ -227,6 +229,18 @@ const StudioTextes = (() => {
   function boite(i, L, H, img) {      // sans les marges de l'ombre ou du halo
     const R = Math.min(L, H), x = val(i, "x") * L, y = val(i, "y") * H, a = val(i, "a"); if (i.g === "texte") { const M = mise(i, R, L), c = arcDe(i, M); return c ? { x, y, l: c.x1 - c.x0, h: c.y1 - c.y0, a, t0: M.x1 - M.x0 } : { x, y, l: M.larg, h: M.h, a, t0: M.x1 - M.x0 }; }
     if (i.g === "forme") { const l = val(i, "l") * L; return { x, y, l, h: l / (i.ra || (FORMES[i.f] || FORMES.bloc)[1]), a }; } if (!img) return { x, y, l: val(i, "l") * L, h: val(i, "l") * L * .5625, a }; const t = tailleImage(i, L, img); return { x, y, l: t.l, h: t.h, a };
+  }
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  function tire(b, i, o, L) {         // o : ce que dit la souris (voir studio-vue.js), en parts du film ou de la photo ; rend le nom du geste
+    const l0 = val(b, "l"); if (o.x != null) i.x = r4(o.x); if (o.y != null) i.y = r4(o.y); if (o.a != null) { if (o.a) i.a = o.a; else delete i.a; } if (o.k != null) { i.l = r4(borne(l0 * o.k, .01, 8)); if (b.g === "texte") i.taille = Math.round(borne(val(b, "taille") * o.k, .8, 120) * 100) / 100; }
+    if (o.l != null) { i.l = r4(o.l); if (b.g === "forme") i.ra = r4(o.l / l0 * (b.ra || (FORMES[b.f] || FORMES.bloc)[1])); } if (o.h != null && b.g === "forme") i.ra = r4(l0 * L / Math.max(2, o.h)); return o.a != null ? "Tourner" : o.k != null || o.l != null || o.h != null ? "Agrandir" : "Déplacer";
+  }
+  function colle(i, x, y, L, H, img) {
+    if (i.g === "texte") i.al = x < .3 ? "g" : x > .7 ? "d" : "c"; const b = boite(i, L, H, img), l = b.l / L / 2, h = b.h / H / 2, mg = .05, mh = .05 * Math.max(1, Math.min(2, L / H)); i.x = r4(x < .3 ? Math.min(.5, mg + l) : x > .7 ? Math.max(.5, 1 - mg - l) : .5); i.y = r4(y < .3 ? Math.min(.5, mh + h) : y > .7 ? Math.max(.5, 1 - mh - h) : .5);
+  }
+  function vignette(m, c, i, forme_) {
+    const peint = () => { if (!c.isConnected || m.perdu) return; const L = 320, H = forme_ ? 320 : 180, f = m.cible(L, H); m.passe("fondtuile", f, {}, `void main(){ sort = vec4(mix(vec3(.17, .14, .27), vec3(.075, .065, .12), length(uv - vec2(.3, .2))), 1.); }`); const de = i.in ? i.in.d || .6 : 0, s = pose(m, f, { pl: { P: { t: [] } }, t: 0, sur: [] }, L, H, { essai: { t: i, u: Math.min((i.d || 4) - .01, de + .4) } }), T = m.toile; if (T.width !== L || T.height !== H) { T.width = L; T.height = H; } m.passe("copie", null, { T: s }); c.width = L; c.height = H; c.getContext("2d").drawImage(T, 0, 0); if (s !== f) m.rends(s); m.rends(f); };
+    peint(); if (i.g === "texte") polices([i]).then(peint, () => {});
   }
   const oublie = m => { const s = SALLES.get(m); if (s) { s.t.forEach(o => m.oublie(o.i)); s.t.clear(); } };
   const attendues = new Map();
@@ -260,6 +274,7 @@ const StudioTextes = (() => {
     ["chiffre", "Un chiffre", "infos", { texte: "1 250\nspectateurs", police: "Barlow Condensed", poids: 800, taille: 24, interl: 92, suite: { k: 30, poids: 500, esp: 10 }, in: A("compteur", 1.6), out: A("fondu", .4) }],
     ["citation", "Citation", "infos", { texte: "« On ne tombe jamais, on atterrit ailleurs. »", police: "Playfair Display", poids: 500, ital: 1, taille: 8, l: .7, interl: 122, in: A("mots", 1.6), out: A("fondu", .6) }],
     ["bulle", "Une étiquette", "infos", { texte: "Nouveau", police: "Poppins", poids: 700, taille: 6, fond: "bloc", fondr: 100, fondc: "#ff5a7a", fondm: 55, a: -6, in: A("ressort", .9), bo: { t: "flotte" }, out: A("grandit", .3) }],
+    ["filigrane", "Signature, filigrane", "infos", { texte: "© Votre nom", police: "Barlow", poids: 600, taille: 4, x: .76, y: .94, l: .4, al: "d", op: 60, omb: 35, ombf: 40, ombd: 10 }],
     ["generique", "Générique de fin", "infos", { texte: "Avec\nPrénom Nom\nPrénom Nom\n\nMise en scène\nPrénom Nom\n\nMerci", police: "Barlow", poids: 500, taille: 6, interl: 150, bo: { t: "generique" }, dur: 9 }],
     ["defile", "Texte qui défile", "infos", { texte: "Spectacle, stages, ateliers pour enfants et adultes, tout l'été", police: "Barlow Condensed", poids: 700, maj: 1, taille: 8, l: 4, d1: 1, y: .9, bo: { t: "bandeau" }, dur: 9 }],
   ];
@@ -267,5 +282,5 @@ const StudioTextes = (() => {
   let compte = 0; const idNeuf = () => "o" + Date.now().toString(36) + (compte++).toString(36);
   function neuf(nom, de, d) { const x = MODELES.find(q => q[0] === nom) || MODELES[0], o = JSON.parse(JSON.stringify(x[3])), dur = o.dur; delete o.dur; return Object.assign({ id: idNeuf(), g: "texte", de: de || 0, d: d || dur || 4, mod: x[0] }, o); }
   const formeNeuve = (f, de, d) => ({ id: idNeuf(), g: "forme", f, de: de || 0, d: d || 4, l: f === "trait" || f === "pinceau" ? .5 : .24, coul: "#9781ff", in: A("grandit", .4), out: A("fondu", .3) });
-  return { pose, boite, mise, neuf, formeNeuve, polices, oublie, val, temps, idNeuf, DEPART, ANIMS, FAM_ANIMS, BOUCLES, FORMES, MODELES, FAM_MODELES };
+  return { pose, boite, tire, colle, vignette, mise, neuf, formeNeuve, polices, oublie, val, temps, idNeuf, DEPART, ANIMS, FAM_ANIMS, BOUCLES, FORMES, MODELES, FAM_MODELES };
 })();

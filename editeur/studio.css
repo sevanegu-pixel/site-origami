@@ -61,8 +61,8 @@
 .st-deux,.st-trois,.st-quatre{display:grid;gap:6px;margin:7px 0}
 .st-deux{grid-template-columns:1fr 1fr}.st-trois{grid-template-columns:repeat(3,1fr)}.st-quatre{grid-template-columns:repeat(4,1fr)}
 .at :is(.st-deux,.st-trois,.st-quatre) button{min-width:0;padding:6px 5px;background:#1e1a2b;font-size:12px;line-height:1.2;white-space:normal}
-.at .st-trois button{flex-direction:column;padding:10px 4px 8px}
-.at .st-trois button svg{width:24px;height:24px;stroke-width:1.4}
+.at :is(.st-trois,.st-deux.haut) button{flex-direction:column;padding:10px 4px 8px}
+.at :is(.st-trois,.st-deux.haut) button svg{width:24px;height:24px;stroke-width:1.4}
 .at .st-quatre button svg{width:19px;height:19px}
 .at .st-bout{width:100%;margin:6px 0;background:#1e1a2b}
 .at .st-bout.fort{background:var(--lav)}
@@ -161,6 +161,11 @@
 
 /* ---------- l'image ---------- */
 .st-milieu{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+.st.dedans .st-milieu{grid-template-rows:auto minmax(0,1fr) auto}      /* une image posée, retouchée à part */
+.st-dedans{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--trait);background:#1b1630}
+.st-dedans[hidden],.st.dedans .st-rail [data-outil=textes]{display:none!important}
+.st-dedans button{flex:none;padding:6px 12px;border-color:var(--lav)}
+.st-dedans span{min-width:0;overflow:hidden;color:var(--doux);font-size:12.5px;text-overflow:ellipsis;white-space:nowrap}
 .at .st-vue:focus-visible{outline:0}
 .st-vue{position:relative;min-width:0;min-height:0;overflow:hidden;outline:0;background:#0b0a10 radial-gradient(#15121f 1px,transparent 1px) 0 0/22px 22px;touch-action:none}
 .st-toile{position:absolute;display:block;background:repeating-conic-gradient(#26232f 0 25%,#1c1a24 0 50%) 0 0/16px 16px;box-shadow:0 6px 40px #0009}
@@ -314,6 +319,7 @@ svg.st-zone{overflow:hidden}
 .at .st-objets button:hover{background:#2a2343}
 .st-objets svg{flex:none;width:15px;height:15px;color:var(--lav)}
 .st-objets span{flex:1;min-width:0;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
+.at .st-objets button.off{opacity:.55}
 .st-objets small{color:var(--doux);font-variant-numeric:tabular-nums}
 .st-neuf{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:108px;margin:6px 0 9px;padding:4px;border:1px solid var(--trait);border-radius:8px;background:#121019}
 .at .st-neuf button{height:17px;padding:0;border:0;border-radius:3px;background:#2a2540}

@@ -3,7 +3,7 @@
      E.m  le moteur (studio-moteur.js) ; E.img()  l'image chez la carte graphique, ou rien ; E.r()  la recette ; E.change(geste, nom, suite)  la change, avec un pas dans « Annuler »
      E.temps()  l'instant (vidéo), en secondes ; E.bouge(vrai ou faux)  un geste commence ou finit
      Dans un film : E.film(o) dessine le film entier à cet instant ({ l, h, essai, nu, alerte }) et rend la toile, E.taille() sa taille, E.pret() s'il y a quelque chose à voir, E.cadreImage(l, h) où y est l'image qu'on règle, si c'en est une posée par-dessus ; E.img() est alors l'image du morceau sous le curseur, E.r() sa recette.
-       E.boites()  ce qui est posé dessus à cet instant : [{ id, x, y (milieu), l, h (en parts du film), a, on (choisi), cotes: 1 (se tire aussi par les côtés), haut: 1 (et par le haut et le bas) }] ; E.prendBoite(id), E.poseBoite(id, { x, y, k, l, h, a }, suite), E.ouvreBoite(id)
+       E.boites()  ce qui est posé sur le film, ou sur la photo, à cet instant : [{ id, x, y (milieu), l, h (en parts du film), a, on (choisi), cotes: 1 (se tire aussi par les côtés), haut: 1 (et par le haut et le bas) }] ; E.prendBoite(id), E.poseBoite(id, { x, y, k, l, h, a }, suite), E.ouvreBoite(id)
    V.essai = une recette montrée à la place, le temps d'un survol ; V.peint() redessine ; V.outil(o) choisit ce qu'on règle sur l'image :
      { cadre: 1 }  recadrer ; { zone: () => z, pose: (z, suite) => …, voile: () => la montrer en rouge ? }  une zone ; pinceau: () => rien, ou { r, d, f, e, c, trait(t, suite) }, pour peindre sur l'image (voir studio-masque.js) ; attend: () => ce rouge est-il un travail en cours ? ;
        prend, vise, montre([x, y]), depuis([x, y]) : l'outil prend ailleurs dans l'image (⌥ clic montre où ; un second rond suit le pinceau, là où il prend) ; reperes() : des ronds à reprendre, [{ i, x, y, on, g, off, nom, de, t }], reprend(i), tire(i, quoi, dx, dy, suite) ; { point: () => [x, y], pose }  un point ; rien : on regarde. V.pipette(suite) : prendre une couleur sur l'image.
@@ -231,8 +231,8 @@ function StudioVue(E, hote) {
     regle(ev, e => { if (!loin && Math.hypot(e.clientX - x0, e.clientY - y0) < 3) return; loin = true; tire_ = { i }; const b = V.source(...V.ou(e)); outil.tire(i, quoi, b[0] - a[0], b[1] - a[1], suite); }, () => { tire_ = null; V.peint(); });
   }
 
-  /* ---------- ce qui est posé sur un film : à prendre, glisser, agrandir, tourner ---------- */
-  const ouFilm = ev => { const r = hote.getBoundingClientRect(); return [(ev.clientX - r.left - V.R.x) / V.R.l, (ev.clientY - r.top - V.R.y) / V.R.h]; }, boitesLa = () => !!E.boites && enFilm() && !(outil && (outil.zone || outil.point));
+  /* ---------- ce qui est posé sur un film, sur une photo : à prendre, glisser, agrandir, tourner ---------- */
+  const ouFilm = ev => { const r = hote.getBoundingClientRect(); return [(ev.clientX - r.left - V.R.x) / V.R.l, (ev.clientY - r.top - V.R.y) / V.R.h]; }, boitesLa = () => !!E.boites && !enCadre() && !tient && pret() && !(outil && (outil.zone || outil.point || outil.reperes));
   const tourne2 = (x, y, a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [x * c - y * s, x * s + y * c]; };
   function boiteSous(ev) { const [u, v] = ouFilm(ev), l = E.boites(), j = 8; for (let n = l.length; n--;) { const b = l[n], [x, y] = tourne2((u - b.x) * V.R.l, (v - b.y) * V.R.h, -b.a); if (Math.abs(x) <= b.l * V.R.l / 2 + j && Math.abs(y) <= b.h * V.R.h / 2 + j) return b; } return null; }      // celle du dessus d'abord
   const AIMANT = 7; let guides = null;
