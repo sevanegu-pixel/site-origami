@@ -35,6 +35,8 @@
                                   plusieurs objets ensemble (un bouton et sa flèche, un menu et son logo…) : ils arrivent dans une boîte
                                   invisible de w × h (wm × hm sur téléphone ; c : l'allure de la boîte), au milieu de l'écran, et leurs places
                                   se comptent depuis le coin haut gauche de la boîte (secG) ou son milieu (secC)
+                                  une septième valeur les lie : { svx: 1 }, son allure c.svx vient quand la souris passe sur la boîte ; { svpar: 1 },
+                                  il ne paraît qu'à ce moment-là ; un nom de calque à la place de 1 : quand elle passe sur cette pièce-là
          { sorte: "fiches", fiches }   ce que garde « Copier » (fiche, editeur.js) : c'est la forme de « Mes modèles »
          { sorte: "geste", fais() }    tout le reste (une ambiance de couleurs, une animation posée sur l'objet choisi…) : fais() ne doit
                                   changer que P et le thème (fixeTheme, changeTheme), sans ouvrir de fenêtre, pour que l'aperçu sache le défaire
@@ -104,7 +106,8 @@ function poseObjets(f, nom) {         // des objets ensemble, dans une boîte in
   if (f.wm || f.hm) {                 // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée
     const wm = f.wm || it.m.w; Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm }); delete it.m.wl; if (f.hm) it.m.h = f.hm;
   }
-  f.objets.forEach(o => poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
+  const cles = {}, place = o => { const k = poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]); if (o[5]) cles[o[5]] = k; return k; };
+  f.objets.map(o => [place(o), o[6]]).forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
   sel = B; sels = [B]; rendu(); valide(); peint();
 }
 
@@ -134,9 +137,23 @@ function apercuDebut(k, case_) {      // k : la clé d'une case du catalogue (NO
   st.textContent = neufs.map(s => s + "{outline:2px dashed #9781ff !important;outline-offset:3px}").join("");
   const n = neufs.map(trouve).find(Boolean); if (n && !fenId) { const r = n.getBoundingClientRect(); if (r.bottom < 0 || r.top > win.innerHeight) win.scrollTo({ top: win.scrollY + r.top - 80, behavior: "instant" }); }
   const b = voletAjouter.querySelector(`[data-n="${CSS.escape(k)}"]`); b && b.classList.add("vu");
-  const M = MODELES[k.slice(4)], a = n && ajoutDe(neufs[0]), vu = apercuEnCours, demo = M && M.demo || a && typeof demoObjet === "function" && demoObjet(a);      // ce qui ne se voit qu'au survol ou au clic : un effet, un volet, un sous-menu
-  if (demo) apercuDemo = setTimeout(() => { if (apercuEnCours === vu) try { vu.clot = demo(n, a) || null; } catch (e) { console.warn("démonstration de " + k, e); } }, 420);
-  etat("Aperçu : un clic l'ajoute");
+  const M = MODELES[k.slice(4)], hab = /^hab:/.test(k), a = n ? ajoutDe(neufs[0]) : hab && ajoutDe(sel), vu = apercuEnCours, demo = M && M.demo || a && typeof demoObjet === "function" && demoObjet(a) || demoEffets(hab ? [sel] : neufs);      // ce qui ne se voit qu'au survol ou au clic : un effet, un volet, un sous-menu
+  if (demo) apercuDemo = setTimeout(() => { if (apercuEnCours === vu) try { vu.clot = demo(n || trouve(sel), a) || null; } catch (e) { console.warn("démonstration de " + k, e); } }, 420);
+  etat(hab ? "Aperçu : un clic le garde" : "Aperçu : un clic l'ajoute");
+}
+/* Des objets sans section (un bouton, une carte) : la souris fait semblant d'y passer, encore et encore, et leurs animations jouent. */
+function demoEffets(neufs) {
+  const it = k => P.el[k] || {}, c = k => it(k).c || {}, l = neufs.filter(k => ajoutDe(k)); if (!l.length || l.length !== neufs.length || l.length > 30) return null;
+  const s = l.find(k => l.some(j => it(j).svx === k || it(j).svpar === k)) || l.find(k => plein(c(k).sv) || (c(k).ic || {}).sv), lettres = l.filter(k => aLettres(c(k).an)), bouge = l.includes(sel) && (aBoucle(c(sel).an) || aEntree(c(sel).an));
+  if (!s && !lettres.length && !bouge) return null;
+  return () => {
+    let la = false, h = 0, n = 0;
+    const tour = () => {
+      if (!(n++ % 4)) { lettres.forEach(k => { const e = trouve(k), v = lettresCompile(c(k).an.l); if (e && v) MepTextes.essai(e, v); }); if (bouge) voirAnim(); }
+      if (s) { la = !la; joue(la ? s : null, Math.min(1200, dureeSurvol(s))); } h = setTimeout(tour, la ? 1500 : 1000);
+    };
+    tour(); return () => { clearTimeout(h); if (s) cacheSurvolVite(); };
+  };
 }
 function apercuFin() {                // tout revient comme avant l'aperçu
   clearTimeout(apercuMinute); clearTimeout(apercuDemo); ModelesSites.cache(); if (!apercuEnCours) return;

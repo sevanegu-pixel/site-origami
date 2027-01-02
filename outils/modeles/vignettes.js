@@ -41,7 +41,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           : r('30%', 170, '38%', 44, .3) + r('30%', 232, '26%', 44, .3) + r('30%', 312, '34%', 12) + r('30%', 338, '31%', 12) + r('30%', 364, '22%', 12) + r('30%', 430, '14%', 46, .3) + r('30%', 540, '18%', 200) + r('50%', 540, '18%', 200) + r('70%', 540, '18%', 200);
         doc.body.appendChild(d); return d;
       };
-      const sc = doc.createElement('style'); sc.textContent = 'html.mep-edit mep-s,html.mep-edit #mep-page{outline:none!important}html.mep-edit mep-s:empty::before,html.mep-edit #mep-page:empty::before{display:none!important}'; doc.head.appendChild(sc);
+      const sc = doc.createElement('style'); sc.textContent = 'html.mep-edit mep-a[data-type="boite"]{outline:none!important}html.mep-edit mep-s,html.mep-edit #mep-page{outline:none!important}html.mep-edit mep-s:empty::before,html.mep-edit #mep-page:empty::before{display:none!important}'; doc.head.appendChild(sc);
       NOUVEAUX.section(); choisit(null);      // un objet seul se pose dans cette section, sans en créer une
     });
     await p.waitForTimeout(500); return p;
@@ -105,7 +105,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
             const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
           if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
           else if (e.getBoundingClientRect().bottom > H - 20) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await attend(150); }
-          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20); return ecran(q.left - 20, haut, q.width + 40, Math.min(H, q.bottom + 20) - haut);
+          const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20), bas = Math.min(H, q.bottom + 20), marge = a.type === 'bouton' ? Math.max(20, ((bas - haut) * 1.3 - q.width) / 2) : 20; return ecran(q.left - marge, haut, q.width + 2 * marge, bas - haut);      // un bouton haut ou rond garde de l'air sur ses côtés
         }, id);
         if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
         const png = `${TMP}/png/${cle}.png`;

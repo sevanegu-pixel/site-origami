@@ -105,7 +105,7 @@ REGLAGES.menu = {
           + repli("mn-souslien", `Sous-menu (${(x.sous || []).length})`, liste(`items.${i}.sous`, x.sous || [], { nom: y => (y.tt ? "▪ " : "") + (y.l || y.href), vignette: y => y.img,
             corps: (c, y) => champ("Texte", c + ".l", "", null, true) + coche(c + ".tt", "C'est le titre d'une colonne", false, true) + (y.tt ? "" : champ("Adresse", c + ".href", "page.html", "mep-pages") + coche(c + ".cible", "Ouvrir dans un nouvel onglet") + plusDeLien(c, y, true)), plus: "Ajouter un sous-lien" }), true),
         plus: "Ajouter un lien", autres: bouton("menuPages", "Reprendre le menu du site", ' title="Remplace ces liens par ceux du menu de la page"') }), true)
-      + groupe("w-menu", "Présentation", `${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]], true)}
+      + groupe("w-menu", "Présentation", `${Habille.ligne("menu")}${segs("Sens", "a.sens", [["h", "↔ En ligne"], ["v", "↕ En colonne"]], true)}
         ${choix("Menu en images", "a.pr", [["", "Non : des mots"], ["cartes", "Des cartes"], ["bandes", "Des bandes qui s'ouvrent au passage"], ["rangs", "Des rangs : l'image sort au passage"]], true)}
         ${image_ && !un(x => x.img) ? alerte("Donner une image à chaque lien : le déplier dans la liste « Liens », puis « Symbole, phrase, image, bouton ».") : ""}
         ${d.pr === "cartes" ? num("Colonnes", "a.pn", { min: 1, max: 8, ph: 4 }) + num("Colonnes, téléphone", "a.pnm", { min: 1, max: 4, ph: 2 }) + segs("Le nom", "a.pri", [["", "Sur l'image"], ["dessous", "Dessous"]], true) : ""}
