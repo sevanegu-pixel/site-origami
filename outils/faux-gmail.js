@@ -99,7 +99,7 @@ class FauxCompte {
     return rate(404, "Requested entity was not found.");
   }
   oteBrouillon(b) { this.brouillons = this.brouillons.filter(x => x !== b); this.mails = this.mails.filter(m => m !== b.m); this.note("messagesDeleted", b.m); }
-  part(brut, fil) { const m = this.pose(brut, ["SENT"], fil); const h = n => (m.payload.headers.find(x => x.name.toLowerCase() === n) || { value: "" }).value; this.partis.push({ id: m.id, fil: m.threadId, a: h("to"), cc: h("cc"), cci: h("bcc"), de: h("from"), objet: h("subject"), reponse: h("in-reply-to"), refs: h("references"), m }); m.payload.headers = m.payload.headers.filter(x => x.name.toLowerCase() !== "bcc" || true); return m; }
+  part(brut, fil) { if (!/^Message-ID:/im.test(brut.split(/\r?\n\r?\n/)[0])) brut = `Message-ID: <p${this.n + 1}@exemple.ch>\r\n` + brut; const m = this.pose(brut, ["SENT"], fil); const h = n => (m.payload.headers.find(x => x.name.toLowerCase() === n) || { value: "" }).value; this.partis.push({ id: m.id, fil: m.threadId, a: h("to"), cc: h("cc"), cci: h("bcc"), de: h("from"), objet: h("subject"), reponse: h("in-reply-to"), refs: h("references"), m }); m.payload.headers = m.payload.headers.filter(x => x.name.toLowerCase() !== "bcc" || true); return m; }
 
   /* le script, dans un faux Google Apps Script */
   script(code) {
@@ -111,7 +111,7 @@ class FauxCompte {
       Utilities: { computeDigest: (a, t) => [...crypto.createHash("sha256").update(t).digest()].map(x => x > 127 ? x - 256 : x), DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 }, base64DecodeWebSafe: s => [...deb64(s)].map(x => x > 127 ? x - 256 : x), newBlob: blob, sleep: () => {}, getUuid: () => crypto.randomUUID() },
       CacheService: { getScriptCache: () => ({ get: k => { const v = C.cache[k]; return v && v[1] > C.temps() ? v[0] : null; }, put: (k, v, s) => { if (v.length > 1e5) throw new Error("Argument too large: value"); C.cache[k] = [v, C.temps() + s * 1000]; }, getAll: l => { const r = {}; l.forEach(k => { const v = C.cache[k]; if (v && v[1] > C.temps()) r[k] = v[0]; }); return r; }, putAll: (o, s) => Object.entries(o).forEach(([k, v]) => { C.cache[k] = [v, C.temps() + s * 1000]; }), removeAll: l => l.forEach(k => { delete C.cache[k]; }) }) },
       PropertiesService: { getScriptProperties: () => ({ getProperties: () => Object.assign({}, C.proprietes), setProperty: (k, v) => { if (v.length > 9000) throw new Error("trop long"); C.proprietes[k] = v; }, deleteProperty: k => { delete C.proprietes[k]; } }) },
-      LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, Session: { getScriptTimeZone: () => "Europe/Zurich" }, GmailApp: {}, console: { error: e => { C.erreur = e; } },
+      LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }, Session: { getScriptTimeZone: () => "Europe/Zurich" }, GmailApp: {}, LanguageApp: { translate: (t, de, vers) => `[${vers}] ${t}` }, console: { error: e => { C.erreur = e; } },
       ContentService: { createTextOutput: t => ({ setMimeType: () => t }), MimeType: { JSON: 1 } }, Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(C.temps()); } static now() { return C.temps(); } },
     };
     const f = new Function(...Object.keys(bouchon), code + "\nreturn { doGet, doPost, partir };")(...Object.values(bouchon));

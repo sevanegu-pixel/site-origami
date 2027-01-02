@@ -54,7 +54,8 @@ function acces_() { GmailApp.getInboxUnreadCount(); }
 var PORTES = {
   bonjour: bonjour_, lot: lot_, dossiers: dossiers_, liste: liste_, ouvre: ouvre_, ouvreTous: ouvreTous_, piece: piece_, source: source_, neuf: neuf_, adresses: adresses_,
   agit: agit_, agitMail: agitMail_, libelle: libelle_, brouillon: brouillon_, brouillonRetire: brouillonRetire_, envoie: envoie_, envoieTous: envoieTous_,
-  programme: programme_, programmes: programmes_, programmeRetire: programmeRetire_, programmeMaintenant: programmeMaintenant_
+  programme: programme_, programmes: programmes_, programmeRetire: programmeRetire_, programmeMaintenant: programmeMaintenant_,
+  programmeTous: programmeTous_, programmeRetireTous: programmeRetireTous_, reponses: reponses_, traduit: traduit_
 };
 /* Plusieurs demandes en un seul aller-retour : [['dossiers', []], ['liste', [{}]]] */
 function lot_(l) { return (l || []).slice(0, 12).map(function (x) { return x[0] === 'lot' ? { ok: false, erreur: 'inconnue' } : fait_(x[0], x[1]); }); }
@@ -153,7 +154,7 @@ function dossiers_() {
   return garde_('dossiers', 45, function () {
     var L = libelles_(), D = ['INBOX', 'DRAFT', 'SPAM'], r = tous_(D.concat(L.slice(0, 80).map(function (l) { return l.id; })).map(function (i) { return 'labels/' + enc_(i) + '?fields=threadsUnread,threadsTotal'; }));
     var n = function (i, k) { return Number((r[i] || {})[k] || 0); };
-    return { reception: n(0, 'threadsUnread'), brouillons: Math.max(0, n(1, 'threadsTotal') - Object.keys(envois_(true)).length), spam: n(2, 'threadsUnread'), programmes: envois_().filter(function (x) { return x.etat !== 'parti'; }).length,
+    return { reception: n(0, 'threadsUnread'), brouillons: Math.max(0, n(1, 'threadsTotal') - Object.keys(envois_(true)).length), spam: n(2, 'threadsUnread'), programmes: envois_().filter(function (x) { return !fini_(x); }).length,
       libelles: L.map(function (l, i) { return { id: l.id, nom: l.nom, c: l.c, n: n(D.length + i, 'threadsUnread') }; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }) };
   });
 }
@@ -277,6 +278,29 @@ function neuf_(h) {
   var moi = recus.length ? miennes_() : [], lus = tous_(recus.slice(-6).map(function (i) { return 'messages/' + i + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Reply-To'; }));
   return { h: fin, fils: Object.keys(fils), nb: recus.length, arrives: lus.filter(Boolean).map(function (m) { var x = auteur_(m.payload, moi); return { fil: m.threadId, de: x.nom, email: x.email, moi: x.moi, objet: tete_(m.payload, 'Subject'), extrait: texte_(m.snippet).slice(0, 140), lab: m.labelIds || [] }; }).filter(function (m) { return !m.moi && m.lab.indexOf('UNREAD') >= 0; }) };
 }
+/* Qui a répondu, dans chacune de ces conversations : [{ fil, mid et objet (notre dernier mail), l: [{ de, email, date, extrait, auto, refus }] }]. auto : une réponse automatique, une absence ; refus : le
+   mail n'est pas arrivé (celui que Gmail renvoie lui-même). Une conversation effacée rend { fil, absent: 1 } ; une que Gmail n'a pas voulu lire n'est pas dans la réponse. */
+function reponses_(ids) {
+  ids = (ids || []).map(String).filter(Boolean).slice(0, 60); var moi = miennes_(), r = [];
+  for (var i = 0; i < ids.length; i += 20) {
+    var lot = ids.slice(i, i + 20), T = tous_(lot.map(function (x) { return 'threads/' + enc_(x) + '?format=metadata' + ['From', 'Reply-To', 'Subject', 'Auto-Submitted', 'X-Autoreply', 'X-Failed-Recipients', 'Message-ID'].map(function (h) { return '&metadataHeaders=' + h; }).join('') + '&fields=' + enc_('id,messages(labelIds,snippet,internalDate,payload(headers))'); }));
+    T.forEach(function (t, k) {
+      if (!t) { try { un_('threads/' + enc_(lot[k]) + '?format=minimal&fields=id'); } catch (e) { if (e.code === 'absent') r.push({ fil: lot[k], absent: 1, l: [] }); } return; }
+      var l = [], o = { fil: t.id, mid: '', objet: '', l: l }; (t.messages || []).forEach(function (m) {
+        if ((m.labelIds || []).indexOf('DRAFT') >= 0) return; var x = auteur_(m.payload, moi), refus = !!tete_(m.payload, 'X-Failed-Recipients') || /^(mailer-daemon|postmaster)@/.test(x.email);
+        if (x.moi || (!x.site && (m.labelIds || []).indexOf('SENT') >= 0)) { o.mid = tete_(m.payload, 'Message-ID'); o.objet = tete_(m.payload, 'Subject'); return; }
+        l.push({ de: x.nom, email: x.email, date: Number(m.internalDate) || 0, extrait: texte_(m.snippet).slice(0, 180), auto: !refus && auto_(m.payload) ? 1 : 0, refus: refus ? 1 : 0 });
+      });
+      r.push(o);
+    });
+  }
+  return r;
+}
+/* Traduit des bouts de texte ; la langue de départ se devine. */
+function traduit_(l, vers) {
+  try { return (l || []).slice(0, 60).map(function (t) { t = String(t || ''); return t.trim() ? LanguageApp.translate(t.slice(0, 20000), '', String(vers || 'fr').slice(0, 5)) : t; }); }
+  catch (e) { throw /too many|trop de fois|limit/i.test(String(e.message)) ? souci_('trop', e.message) : e; }
+}
 /* Les gens à qui ce compte écrit, le plus souvent d'abord : de quoi compléter une adresse qu'on tape. */
 function adresses_() {
   return garde_('adresses', 21600, function () {
@@ -330,7 +354,7 @@ function brouillon_(m) {
   oublie_(['brouillons', 'dossiers']); return { brouillon: d.id, mail: (d.message || {}).id || '', fil: (d.message || {}).threadId || '' };
 }
 function brouillonRetire_(id) {
-  if (envois_().some(function (x) { return x.brouillon === id && x.etat !== 'parti'; })) throw souci_('programme');
+  if (envois_().some(function (x) { return x.brouillon === id && !fini_(x); })) throw souci_('programme');
   try { un_('drafts/' + enc_(id), 'delete'); } catch (e) { if (e.code !== 'absent') throw e; }
   oublie_(['brouillons', 'dossiers']); return true;
 }
@@ -355,35 +379,58 @@ function envois_(parBrouillon) {
   var t = PropertiesService.getScriptProperties().getProperties(), l = [], r = {};
   Object.keys(t).forEach(function (k) { if (k.indexOf('E:') === 0) { try { l.push(JSON.parse(t[k])); } catch (e) {} } });
   if (!parBrouillon) return l.sort(function (a, b) { return a.quand - b.quand; });
-  l.forEach(function (x) { if (x.etat !== 'parti' && x.brouillon) r[x.brouillon] = x; }); return r;
+  l.forEach(function (x) { if (!fini_(x) && x.brouillon) r[x.brouillon] = x; }); return r;
 }
+function fini_(x) { return x.etat === 'parti' || x.etat === 'inutile'; }      // parti, ou devenu inutile
 function note_(x) { PropertiesService.getScriptProperties().setProperty('E:' + x.id, JSON.stringify(x)); }
 function envoi_(id) { var x = envois_().filter(function (y) { return y.id === id; })[0]; if (!x) throw souci_('absent'); return x; }
 function verrou_(f) { var v = LockService.getScriptLock(); v.waitLock(25000); try { return f(); } finally { v.releaseLock(); } }
 function programmes_() {                // ceux à venir, ceux qui ont raté, et ceux partis ces trois derniers jours
   var p = PropertiesService.getScriptProperties(), vieux = Date.now() - 3 * 864e5;
-  return envois_().filter(function (x) { if (x.etat !== 'parti' || x.parti > vieux) return true; p.deleteProperty('E:' + x.id); return false; });
+  return envois_().filter(function (x) { if (!fini_(x) || x.parti > vieux) return true; p.deleteProperty('E:' + x.id); return false; });
 }
-function programme_(m) {                // m, avec { quand (en millisecondes), id (pour en changer un), a, objet }
-  var quand = Math.round(+m.quand); if (!(quand > Date.now() + 30000)) throw souci_('passe'); if (quand > Date.now() + 366 * 864e5) throw souci_('loin');
+function programme_(m) {                // m, avec { quand (en millisecondes), id (pour en changer un), a, objet, lot (le numéro d'un envoi à plusieurs), sauf (une heure, en millisecondes : il ne part pas si on a répondu depuis dans la conversation) }
+  heure_(m); return verrou_(function () { var x = poseEnvoi_(m); reveil_(); oublie_(['dossiers']); return { envoi: x, liste: programmes_() }; });
+}
+function heure_(m) { var q = Math.round(+m.quand); if (!(q > Date.now() + 30000)) throw souci_('passe'); if (q > Date.now() + 366 * 864e5) throw souci_('loin'); return q; }
+function poseEnvoi_(m) {
+  var x = m.id ? envoi_(m.id) : { id: Utilities.getUuid().slice(0, 8), cree: Date.now() }; if (fini_(x)) throw souci_('parti');
+  if (m.raw) { var b = brouillon_({ raw: m.raw, fil: m.fil, brouillon: m.brouillon || x.brouillon }); x.brouillon = b.brouillon; x.fil = b.fil || m.fil || ''; noteParti_(m.cle); }
+  if (!x.brouillon) throw souci_('vide');
+  x.quand = heure_(m); x.etat = 'attend'; x.essais = 0; x.raison = ''; if (m.a) x.a = String(m.a).slice(0, 500); if (m.objet != null) x.objet = String(m.objet).slice(0, 300); if (m.lot) x.lot = String(m.lot).slice(0, 40); if (m.sauf != null) x.sauf = +m.sauf || 0;
+  note_(x); return x;
+}
+function programmeTous_(l) {            // un mail par personne, tous à leur heure ; un refus n'arrête pas les autres
+  (l || []).forEach(heure_); return verrou_(function () {
+    var arret = '', r = (l || []).slice(0, 20).map(function (m) {
+      if (arret) return { ok: false, erreur: arret }; var deja = m.cle && envois_().filter(function (x) { return x.cle === m.cle; })[0]; if (deja) return { ok: true, envoi: deja };
+      try { var x = poseEnvoi_(m); if (m.cle) { x.cle = String(m.cle).slice(0, 60); note_(x); } return { ok: true, envoi: x }; } catch (e) { if (e.code === 'trop' || e.code === 'droits' || e.code === 'service') arret = e.code; return { ok: false, erreur: e.code || 'script', dit: String(e.message).slice(0, 200) }; }
+    });
+    reveil_(); oublie_(['dossiers', 'brouillons']); return r;
+  });
+}
+function programmeRetireTous_(ids) {    // ceux qui ne sont pas partis ; rend le nombre
   return verrou_(function () {
-    var x = m.id ? envoi_(m.id) : { id: Utilities.getUuid().slice(0, 8), cree: Date.now() }; if (x.etat === 'parti') throw souci_('parti');
-    if (m.raw) { var b = brouillon_({ raw: m.raw, fil: m.fil, brouillon: m.brouillon || x.brouillon }); x.brouillon = b.brouillon; x.fil = b.fil || m.fil || ''; noteParti_(m.cle); }
-    if (!x.brouillon) throw souci_('vide');
-    x.quand = quand; x.etat = 'attend'; x.essais = 0; x.raison = ''; if (m.a) x.a = String(m.a).slice(0, 500); if (m.objet != null) x.objet = String(m.objet).slice(0, 300);
-    note_(x); reveil_(); oublie_(['dossiers']); return { envoi: x, liste: programmes_() };
+    var p = PropertiesService.getScriptProperties(), l = envois_().filter(function (x) { return (ids || []).indexOf(x.id) >= 0 && !fini_(x); });
+    l.forEach(function (x) { p.deleteProperty('E:' + x.id); }); for (var i = 0; i < l.length; i += 20) tous_(l.slice(i, i + 20).map(function (x) { return { c: 'drafts/' + enc_(x.brouillon), m: 'delete' }; }));
+    reveil_(); oublie_(['brouillons', 'dossiers']); return { n: l.length };
   });
 }
 function programmeRetire_(id, garde) {  // garde : le brouillon reste dans les brouillons
   return verrou_(function () {
-    var x = envoi_(id); if (x.etat === 'parti' && garde !== 'oublie') throw souci_('parti');
+    var x = envoi_(id); if (fini_(x) && garde !== 'oublie') throw souci_('parti');
     PropertiesService.getScriptProperties().deleteProperty('E:' + id); if (!garde && x.brouillon) { try { un_('drafts/' + enc_(x.brouillon), 'delete'); } catch (e) {} }
     reveil_(); oublie_(['brouillons', 'dossiers']); return programmes_();
   });
 }
-function programmeMaintenant_(id) { return verrou_(function () { var x = envoi_(id); if (x.etat !== 'parti') pars_(x); reveil_(); if (x.etat !== 'parti') throw souci_(x.raison || 'gmail'); return programmes_(); }); }
+function programmeMaintenant_(id) { return verrou_(function () { var x = envoi_(id); if (!fini_(x)) pars_(x); reveil_(); if (!fini_(x)) throw souci_(x.raison || 'gmail'); return programmes_(); }); }
 function pars_(x) {
-  try { var r = un_('drafts/send', 'post', { id: x.brouillon }); x.etat = 'parti'; x.parti = Date.now(); x.raison = ''; x.fil = r.threadId || x.fil; }
+  try {
+    if (x.sauf) {                        // une relance : si la personne a répondu entre-temps, elle n'a plus lieu d'être
+      var rep = (reponses_([x.fil])[0] || { l: [] }).l.filter(function (y) { return !y.auto && y.date >= x.sauf; })[0];
+      if (rep) { x.etat = 'inutile'; x.parti = Date.now(); x.raison = rep.refus ? 'refus' : 'repondu'; note_(x); tous_([{ c: 'drafts/' + enc_(x.brouillon), m: 'delete' }]); oublie_(['brouillons', 'dossiers']); return; }
+    }
+    var r = un_('drafts/send', 'post', { id: x.brouillon }); x.etat = 'parti'; x.parti = Date.now(); x.raison = ''; x.fil = r.threadId || x.fil; }
   catch (e) {
     if (e.code === 'absent') { x.etat = 'rate'; x.raison = 'efface'; }                                            // son brouillon n'est plus là : effacé, ou déjà envoyé à la main
     else if (e.code === 'trop' && x.essais < 30) { x.essais++; x.quand = Date.now() + 36e5; x.raison = 'trop'; }   // la limite de Gmail est atteinte : une heure plus tard
@@ -393,7 +440,7 @@ function pars_(x) {
   note_(x); oublie_(['brouillons', 'dossiers']);
 }
 function partir() {                     // le réveil : tout ce dont l'heure est venue
-  verrou_(function () { envois_().forEach(function (x) { if (x.etat === 'attend' && x.quand <= Date.now() + 45000) pars_(x); }); reveil_(); });
+  var t0 = Date.now(); verrou_(function () { envois_().forEach(function (x) { if (x.etat === 'attend' && x.quand <= Date.now() + 45000 && Date.now() - t0 < 2e5) pars_(x); }); reveil_(); });      // un long envoi se fait en plusieurs fois : Google arrête un script au bout de six minutes
 }
 function reveil_() {                    // un seul, à l'heure du prochain envoi
   var l = envois_().filter(function (x) { return x.etat === 'attend'; }), t = l.length ? Math.max(l[0].quand, Date.now() + 20000) : 0;
