@@ -116,7 +116,7 @@ const symboles = (() => {
   function aCiter() {                  // les auteurs à citer pour les symboles posés, dans toutes les pages enregistrées ou en cours
     const r = new Map();
     const note = c => { if (c && c.citer) { const g = creditGroupe({ credit: c }); r.set([g.titre, g.auteur, g.page].join("|"), g); } };
-    Object.values(store.pages).concat(doc ? [P] : []).forEach(p => (p.aj || []).forEach(a => { if (a.type === "symbole" && a.data) note(a.data.credit); }));
+    Object.values(store.pages).concat(doc ? [P] : []).forEach(p => (p.aj || []).forEach(a => { if (a.type === "symbole" && a.data) note(a.data.credit); else if (a.type === "menu" && a.data) (a.data.items || []).forEach(x => [x].concat(x && x.sous || []).forEach(y => { if (y && y.ic && y.ic.credit) note(y.ic.credit); })); }));
     Dessins.credits().forEach(note);      // et ceux mis à la place d'un dessin du site (dessins.js)
     return [...r.values()];
   }
@@ -331,7 +331,7 @@ const symboles = (() => {
     o = o || {};
     const R = await window.ATELIER_FENETRE("symboles", "Symboles", 860, 620); if (!R) return null;
     if (!ici || ici.R !== R) ici = fenetre(R);
-    if (o.q != null) ici.cherche(o.q); else ici.vise(o.change);
+    if (o.q != null) ici.cherche(o.q); else ici.vise(o.change, o.pour);      // pour : { texte, fait(dessin) }, quand le symbole va dans un réglage et non sur la page (menu-reglages.js)
     return ici;
   }
   function fenetre(R) {
@@ -441,7 +441,7 @@ const symboles = (() => {
       if (moi !== fiche_ || fini) return;
       const c = d && d.credit || {}, a = choisiIci() || Dessins.choisi(), lien = (t, u) => { u = O.sain(u); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t); }, id = x.i != null ? B.cols[B.de[x.i]].id : "";
       F.innerHTML = `<div class="sy-grand${clair(x, d)}">${d || src(x) ? `<img src="${esc(d ? enImage(d) : src(x))}" alt="">` : ""}</div><h4>${esc(x.titre)}</h4>`
-        + (rate ? `<p class="sy-petit">${esc(majuscule(rate))}.</p>` : `<div class="sy-actes"><button class="fort" data-fait="poser">Poser sur la page</button>${a ? `<button data-fait="remplacer">Remplacer celui de la page</button>` : ""}<button data-fait="favori" aria-pressed="${estFavori(x.cle)}">${estFavori(x.cle) ? "★ En favori" : "☆ Garder en favori"}</button></div>
+        + (rate ? `<p class="sy-petit">${esc(majuscule(rate))}.</p>` : `<div class="sy-actes">${vers ? `<button class="fort" data-fait="donner">${esc(vers.texte)}</button>` : ""}<button${vers ? "" : ' class="fort"'} data-fait="poser">Poser sur la page</button>${a && !vers ? `<button data-fait="remplacer">Remplacer celui de la page</button>` : ""}<button data-fait="favori" aria-pressed="${estFavori(x.cle)}">${estFavori(x.cle) ? "★ En favori" : "☆ Garder en favori"}</button></div>
           <p class="sy-petit">${nuances(d)}</p>
           <dl>${c.auteur ? `<dt>Auteur</dt><dd>${lien(c.auteur, c.lienAuteur)}</dd>` : ""}<dt>Licence</dt><dd>${lien(c.licence, c.lienLicence)}<br>${c.citer ? "<b>Auteur à citer</b>" : "Rien à citer"}</dd><dt>Source</dt><dd>${id ? `<button data-fait="collection" data-id="${id}" title="Voir toute cette collection">${esc(c.banque)}</button>` : lien(c.banque, c.page)}</dd></dl>`);
     }
@@ -451,7 +451,7 @@ const symboles = (() => {
       if (fn(d)) { rang_({ cle: x.cle, d }); peintFiche(); }
     }
     const FAITS = {
-      poser: () => agit(choisi, pose), remplacer: () => agit(choisi, remplace), encore: () => cherche_(mots, true),
+      poser: () => agit(choisi, pose), remplacer: () => agit(choisi, remplace), donner: () => agit(choisi, geste()), encore: () => cherche_(mots, true),
       favori: async () => { const x = choisi; if (!x) return; if (estFavori(x.cle)) gouts.fav = gouts.fav.filter(y => y.c !== x.cle); else { const d = await data(x); gouts.fav.unshift(enMemoire(x.cle, d)); } noteGouts(); peintFiche(); if (!mots && !col && gouts.fam === "favoris" && lieu === "appli") peintListe(true); },
       collection: b => { col = b.dataset.id; lieu = "appli"; saisie.value = mots = ""; toutPeint(); }, sansCol: () => { col = ""; toutPeint(); },
       sansFiltre: () => { gouts.sorte = ""; gouts.libre = false; noteGouts(); toutPeint(); },
@@ -491,11 +491,11 @@ const symboles = (() => {
       else if (s.fait) FAITS[s.fait](b);
     });
     W.addEventListener("change", ev => { if (!("libre" in ev.target.dataset)) return; gouts.libre = ev.target.checked; noteGouts(); if (mots) cherche_(mots, true); else { peintOu(); peintListe(); } });
-    L.addEventListener("dblclick", ev => { const b = ev.target.closest("[data-n]"); if (b) agit(l[+b.dataset.n], choisiPour ? remplace : pose); });
+    L.addEventListener("dblclick", ev => { const b = ev.target.closest("[data-n]"); if (b) agit(l[+b.dataset.n], geste()); });
     W.addEventListener("keydown", ev => {
       if (ev.target === saisie) { if (ev.key === "Enter" || ev.key === "ArrowDown") { ev.preventDefault(); clearTimeout(attente); cherche_(saisie.value); maintenant(); const b = L.querySelector("[data-n]"); if (b) choisitTuile(l[0], b); } return; }
       const b = ev.target.closest(".sy-t"); if (!b && ev.target !== L) return;
-      if (ev.key === "Enter") { ev.preventDefault(); agit(choisi, choisiPour ? remplace : pose); return; }
+      if (ev.key === "Enter") { ev.preventDefault(); agit(choisi, geste()); return; }
       const t = [...L.querySelectorAll("[data-n]")], i = t.indexOf(b), n = t.length ? Math.max(1, t.filter(x => x.offsetTop === t[0].offsetTop).length) : 1, v = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[ev.key]; if (!v) return;
       ev.preventDefault(); const k = t[Math.max(0, Math.min(t.length - 1, i < 0 ? 0 : i + v))]; if (k) choisitTuile(l[+k.dataset.n], k);
     });
@@ -508,11 +508,12 @@ const symboles = (() => {
     L.addEventListener("dragend", () => setTimeout(() => { porte = null; }, 300));      // le lâcher sur la page arrive d'abord
     const vitre = W.ownerDocument.defaultView || window, taille = new vitre.ResizeObserver(() => W.classList.toggle("etroit", W.clientWidth < 690)); taille.observe(W);      // le guetteur de sa propre fenêtre : celui de la fenêtre principale mesurerait une page qui ne se redessine pas en même temps qu'elle
     R.addEventListener("atelier-ferme", () => { fini = true; taille.disconnect(); clearTimeout(patiente); clearTimeout(rebours); if (stop) stop.abort(); ici = null; });
-    let choisiPour = false;            // ouverte par « Changer de symbole… » : le double-clic remplace celui de la page
+    let choisiPour = false, vers = null;            // ouverte par « Changer de symbole… » : le double-clic remplace celui de la page ; vers : ouverte pour un réglage, il le lui donne
+    const geste = () => vers ? vers.fait : choisiPour ? remplace : pose;
     L.innerHTML = `<div class="sy-rien"><p>Les symboles arrivent…</p></div>`; peintFiltres(); peintFamilles(); peintFiche();
     const pret = base().then(() => { if (fini) return; if (!FAMILLES.some(f => f[0] === gouts.fam) && !/^(recents|favoris)$/.test(gouts.fam)) gouts.fam = "cirque"; const t = saisie.value.trim() || mots; mots = ""; if (t) cherche_(t, true); else toutPeint(); }, e => { L.innerHTML = `<div class="sy-rien"><p>Les symboles de l'appli n'ont pas pu se charger (${esc(e.message)}).</p></div>`; });
     setTimeout(() => { if (!fini) saisie.focus({ preventScroll: true }); }, 0);
-    return { R, pret, cherche: t => { choisiPour = false; saisie.value = t; lieu = "appli"; return pret.then(() => cherche_(t, true)); }, vise: change => { choisiPour = !!change; if (change && !saisie.value) saisie.focus({ preventScroll: true }); peintFiche(); }, choisi: () => choisi };
+    return { R, pret, cherche: t => { choisiPour = false; vers = null; saisie.value = t; lieu = "appli"; return pret.then(() => cherche_(t, true)); }, vise: (change, pour) => { choisiPour = !!change; vers = pour || null; if ((change || pour) && !saisie.value) saisie.focus({ preventScroll: true }); peintFiche(); }, choisi: () => choisi };
   }
 
   /* ---------- dans le volet « Ajouter » : la famille « Symboles » s'ouvre sur la recherche ---------- */
