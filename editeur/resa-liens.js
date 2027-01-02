@@ -1,0 +1,122 @@
+/* Origami Atelier : ce qui relie les réservations (resa-coeur.js) à l'appli. Les dates et leurs réglages viennent de l'agenda (agenda.js) : la jauge, les
+   tarifs, les options sont dans resa, sur l'événement pour toutes ses dates, sur une date pour elle seule. Les réservations, elles, ne vont jamais dans le
+   dépôt, qui est public : elles sont gardées dans l'ordinateur, à part du site (.atelier/etat/reservations.json dans l'appli Mac, la mémoire du navigateur ailleurs).
+   Ici aussi : la liste à imprimer, les mots à écrire à quelqu'un, et ce que les autres fichiers demandent : resaDe(mail), resaOuvre(numéro). */
+"use strict";
+const ResaLiens = (() => {
+  const A = Agd, FICHIER = "etat/reservations.json", AVANT = "etat/reservations-avant.json", BASE = "mep-resa", e_ = ResaCadre.e;
+
+  /* ---------- les dates, comme les lisent resa-coeur.js et le script ---------- */
+  const fixe = o => { for (const k in o) if (o[k] === undefined || o[k] === "" || o[k] === null) delete o[k]; return o; };
+  const monnaie = t => /€|\beur\b|euros?/i.test(t || "") ? "EUR" : /£|\bgbp\b/i.test(t || "") ? "GBP" : "CHF";
+  function tarifsDe(prix) {           // « Plein 25, réduit 15 » ou « 25 / 15 CHF » écrits dans la fiche : de quoi en faire des tarifs d'un clic
+    const t = String(prix || "").replace(/(\d)[’'](\d)/g, "$1$2"), l = []; let m;
+    t.split(/\n|[;•·]|,(?=\s*[^\d\s])/).forEach(x => { m = /^\s*([^\d\n]*[a-zà-ÿ)][^\d\n]*?)\s*:?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:\.-|chf|fr\.?|€|eur|euros?|francs?)?\s*$/i.exec(x); if (m && !/^(d[èe]s|[àa] partir de|entre)\b/i.test(m[1].trim())) l.push([m[1].replace(/[:\-–—\s]+$/, "").trim().replace(/^./, c => c.toUpperCase()), +m[2].replace(",", ".")]); });
+    if (l.length) return l;
+    m = /^\D{0,12}?(\d+(?:[.,]\d{1,2})?)\s*(?:chf|fr\.?|€|eur)?\s*[/|–-]\s*(\d+(?:[.,]\d{1,2})?)(?:\s*(?:chf|fr\.?|€|eur)?\s*[/|–-]\s*(\d+(?:[.,]\d{1,2})?))?\D*$/i.exec(t.trim());
+    if (m) return [["Plein tarif", m[1]], ["Tarif réduit", m[2]]].concat(m[3] ? [["Enfant", m[3]]] : []).map(x => [x[0], +x[1].replace(",", ".")]);
+    m = /^\D{0,12}?(\d+(?:[.,]\d{1,2})?)\s*(?:\.-|chf|fr\.?|€|eur|euros?|francs?)\s*$/i.exec(t.trim()); return m ? [["Entrée", +m[1].replace(",", ".")]] : [];
+  }
+  let luDe = null, luQuoi = [], memo = {};
+  function deAgenda() {
+    const a = A.lis(); if (a === luDe) return luQuoi; luDe = a;
+    return luQuoi = A.tout().map(x => {
+      const { e, x: y } = A.trouveDate(x.id), r = A.resaDe(e, y), l = A.lieuDe(y.l || e.l) || {};
+      return fixe({ i: x.id, ev: e.id, t: x.t || "Sans titre", d: x.d, d2: x.d2, h: x.h, h2: x.h2, l: x.lieu, a: x.adr, v: x.ville, e: x.etat, cap: r.cap != null && r.cap !== "" ? +r.cap : l.cap ? +l.cap : "", g: +r.g || "", tf: (r.tf || []).length ? r.tf : "", op: (r.op || []).length ? r.op : "", ch: r.ch || (monnaie(x.prix) === "CHF" ? "" : monnaie(x.prix)), p: x.prix, img: x.img, site: r.m === "site" ? 1 : "", tz: a.tz, br: x.cache ? 1 : "" });
+    });
+  }
+  let tri = { a: null, r: null, l: [] };
+  function dates() {                  // celles de l'agenda, et celles qu'on y a supprimées mais où des gens avaient réservé
+    const l = deAgenda(), j = Resa.jalon(); if (tri.a === l && tri.r === j) return tri.l;
+    const la = new Map(l.map(x => [x.i, x])), vus = new Set(), or = [];
+    Resa.toutes().forEach(r => { if (!r.d || vus.has(r.d)) return; vus.add(r.d); const x = la.get(r.d); if (x) memo[r.d] = { t: x.t, d: x.d, h: x.h, l: x.l, v: x.v }; else or.push(Object.assign({ t: "Date retirée de l'agenda", d: "" }, memo[r.d], { i: r.d, perdue: 1 })); });
+    tri = { a: l, r: j, l: l.concat(or).sort((x, y) => A.trie({ d: x.d || "0", h: x.h }, { d: y.d || "0", h: y.h })) }; return tri.l;
+  }
+  const finDe = x => x.d2 || x.d, passee = x => !x.d || finDe(x) < A.auj();
+  const quand = x => x.d ? A.jourCourt(x.d) + (x.h ? ", " + A.heure(x.h) : "") : "", quandLong = x => x.d ? A.jourLong(x.d) + (x.h ? ", " + A.heure(x.h) : "") : "", ou = x => [x.l, x.v].filter(Boolean).join(", ");
+  const nomDate = x => [quand(x), x.t].filter(Boolean).join(" · ");
+
+  /* ---------- changer un réglage, dans l'agenda ; le geste prend son rang dans « Annuler » ---------- */
+  function regle(t, id, portee, fn, cle) {      // portee « ev » : toutes les dates de l'événement ; « date » : elle seule. fn(ce qui change, la date, l'événement)
+    const prend = a => { const y = A.trouveDate(id, a); return y && { e: copie(y.e.resa || null), x: y.e.dates.map(z => [z.id, copie(z.resa || null), z.etat || ""]), ev: y.e.id }; }, avant = prend(A.lis()); if (!avant) return false;
+    const remet = s => () => A.change(a => { const e = A.evDe(s.ev, a); if (!e) return false; e.resa = copie(s.e); s.x.forEach(([i, r, et]) => { const z = e.dates.find(y => y.id === i); if (z) { z.resa = copie(r); z.etat = et; } }); });
+    if (!A.change(a => { const y = A.trouveDate(id, a), o = portee === "ev" ? y.e : y.x; o.resa = Object.assign({}, o.resa); return fn(o.resa, y.x, y.e); }, cle)) return false;
+    const apres = prend(A.lis()); if (JSON.stringify(apres) !== JSON.stringify(avant)) Resa.dehors(t, { av: remet(avant), ap: remet(apres) }, cle);
+    return true;
+  }
+  const metEtat = (id, e) => regle("État de la date", id, "date", (r, x) => { x.etat = e; });
+
+  /* ---------- garder ---------- */
+  const idb = fn => new Promise((ok, non) => { const q = indexedDB.open(BASE, 1); q.onupgradeneeded = () => q.result.createObjectStore("etat"); q.onerror = () => non(q.error); q.onsuccess = () => { const t = q.result.transaction("etat", "readwrite"), r = fn(t.objectStore("etat")); t.oncomplete = () => { q.result.close(); ok(r.result); }; t.onerror = () => non(t.error); }; });
+  const disque = () => window.ATELIER_DISQUE, ICI = Math.random().toString(36).slice(2);
+  const canal = typeof BroadcastChannel === "function" ? new BroadcastChannel(BASE) : null;
+  let pret = null, aGarder = null, sauve = "", echec = false;
+  const lis_ = async f => { if (disque()) return disque().texte(f); return idb(s => s.get(f)).catch(() => null); };
+  const met_ = (f, t) => disque() ? disque().ecrit(f, t) : idb(s => s.put(t, f));
+  async function charge() {
+    let t = null, o = null; try { t = await lis_(FICHIER); o = t ? JSON.parse(t) : null; } catch (e) { o = null; }
+    if (t && !o) { try { o = JSON.parse(await lis_(AVANT) || "null"); } catch (e) { o = null; } }      // le fichier est abîmé : celui d'avant
+    else if (t && o) { sauve = t; const j = A.auj(); if (o.jour !== j) { o.jour = j; met_(AVANT, t).catch(() => {}); } }      // une fois par jour, une copie de côté
+    memo = (o && o.dates) || {}; jour = (o && o.jour) || ""; Resa.charge(o); return true;
+  }
+  let jour = "";
+  function garde(o) {                 // la dernière version attend un court instant : une frappe ne fait pas vingt écritures
+    aGarder = o; clearTimeout(garde.t); garde.t = setTimeout(ecrit, 350);
+  }
+  async function ecrit() {
+    clearTimeout(garde.t); const o = aGarder; if (!o) return; aGarder = null; if (!jour) jour = A.auj();
+    dates(); const d = {}; Resa.toutes().forEach(r => { if (r.d && memo[r.d]) d[r.d] = memo[r.d]; });
+    const t = JSON.stringify(Object.assign({}, o, { dates: d, jour })); if (t === sauve) return; sauve = t;
+    try { await met_(FICHIER, t); echec = false; if (canal) canal.postMessage(ICI); } catch (e) { echec = true; sauve = ""; if (typeof dit === "function") dit("Les réservations ne s'enregistrent pas dans l'ordinateur : " + (e && e.message || e), 9000); }
+  }
+  if (canal) canal.onmessage = ev => { if (ev.data !== ICI && !aGarder) charge(); };      // un autre onglet vient d'en changer
+  addEventListener("pagehide", () => { ecrit(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) ecrit(); });
+  Resa.branche({ dates, garde });
+  const prete = () => pret || (pret = charge());      // à la première ouverture de la fenêtre, ou un instant après celle de l'appli, pour la pastille
+
+  /* ---------- en sortir : la liste à imprimer, des mots pour quelqu'un ---------- */
+  function feuille(ids, o) {          // une page par date ; les noms d'abord, une case à cocher, de la place pour écrire
+    o = o || {}; const nomSite = typeof reglagesSite === "function" ? reglagesSite().nom || "" : "";
+    return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Réservations</title><style>
+body{font:13px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#000;margin:0;padding:14mm}section+section{break-before:page}h1{font-size:22px;margin:0}h2{font-size:14px;font-weight:400;margin:2px 0 10px}h3{font-size:14px;margin:18px 0 4px}
+p{margin:0 0 10px}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;font-weight:400;border-bottom:1.5px solid #000;padding:3px 6px}td{border-bottom:.5px solid #999;padding:5px 6px;vertical-align:top}tr{break-inside:avoid}td.n{font-size:15px;font-weight:700}td.q{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}th.q{text-align:right}td.c i{display:inline-block;width:13px;height:13px;border:1.3px solid #000;border-radius:3px;margin-right:3px}small{color:#333}@page{margin:10mm}@media print{body{padding:0}}</style>
+${ids.map(id => {
+      const x = Resa.date(id) || {}, c = Resa.compte(id), l = Resa.deDate(id).filter(Resa.tient).sort(Resa.alpha), w = Resa.attente(id), tar = {}; l.forEach(r => r.pl.forEach(t => { tar[t[0]] = (tar[t[0]] || 0) + t[1]; }));
+      const ligne = (r, i) => `<tr><td class="c">${i ? i + "." : Array(Math.min(r.q, 8)).fill("<i></i>").join("")}</td><td class="n">${e_(Resa.nomListe(r))}</td><td class="q">${r.q}</td><td>${e_(r.pl.map(t => t[1] + " " + t[0]).join(", "))}${r.o.length ? `<br>${e_(r.o.join(", "))}` : ""}</td><td>${Resa.du(r) > r.paye ? Resa.argent(Resa.du(r) - r.paye, x) : r.paye ? "payé" : ""}</td><td><small>${e_([r.note, r.tel].filter(Boolean).join(" · "))}</small></td></tr>`;
+      const table = (l, f) => `<table><tr><th></th><th>Nom</th><th class="q">Places</th><th>Tarifs, options</th><th>À régler</th><th>Note</th></tr>${l.map(f).join("")}</table>`;
+      return `<section><h1>${e_(x.t || "")}</h1><h2>${e_([quandLong(x), ou(x)].filter(Boolean).join(" · "))}${nomSite ? " · " + e_(nomSite) : ""}</h2><p><b>${c.q}</b> place${c.q > 1 ? "s" : ""} réservée${c.q > 1 ? "s" : ""}, ${c.n} réservation${c.n > 1 ? "s" : ""}${c.cap !== null ? `, jauge ${c.cap}${c.garde ? ` dont ${c.garde} gardées` : ""}, ${Math.max(0, c.libres)} libre${c.libres > 1 ? "s" : ""}` : ""}${Object.keys(tar).length ? `<br>${Object.keys(tar).map(t => `${e_(t)} : ${tar[t]}`).join(" · ")}` : ""}${c.du > c.paye ? `<br>À encaisser : ${Resa.argent(c.du - c.paye, x)}` : ""}</p>${l.length ? table(l, r => ligne(r)) : "<p>Personne pour l'instant.</p>"}${w.length ? `<h3>Liste d'attente</h3>${table(w, (r, i) => ligne(r, i + 1))}` : ""}</section>`;
+    }).join("")}${o.imprime ? "<script>addEventListener('load',()=>setTimeout(()=>print(),150))</script>" : ""}</html>`;
+  }
+  async function imprime(ids) {       // dans l'appli Mac, la page s'ouvre dans le navigateur, qui sait imprimer
+    const h = feuille(ids, { imprime: 1 });
+    if (window.ATELIER_MAC) { const d = (f, ...a) => window.webkit.messageHandlers.atelier.postMessage({ f, a }), s = await d("sortie.passage"); await d("sortie.ecrit", s.id, "reservations.html", h); await d("sortie.ouvre", s.id, "reservations.html"); return true; }
+    const f = window.open("", "_blank"); if (!f) return false; f.document.write(h); f.document.close(); return true;
+  }
+  /* les mots d'un mail, quand c'est la messagerie de la personne qui l'envoie */
+  function mots(quoi, r) {
+    const x = Resa.date(r.d) || {}, le = [x.t ? `« ${x.t} »` : "", quandLong(x) ? "le " + quandLong(x) : "", ou(x)].filter(Boolean).join(", "), nb = Resa.places(r.q), bonjour = r.p || r.n ? `Bonjour ${r.p || r.n},` : "Bonjour,";
+    const sign = typeof reglagesSite === "function" && reglagesSite().nom ? "\n\n" + reglagesSite().nom : "", lieu = x.a ? `\n${[x.l, x.a, x.v && !A.mots(x.a).includes(A.mots(x.v)) ? x.v : ""].filter(Boolean).join(", ")}` : "";
+    const t = { confirmation: ["Votre réservation", `Votre réservation est confirmée : ${nb} pour ${le}.${lieu}${Resa.du(r) > r.paye ? `\nÀ régler sur place : ${Resa.argent(Resa.du(r) - r.paye, x)}.` : ""}\n\nÀ bientôt !`], attente: ["Votre demande de places", `Il n'y a plus de place libre pour ${le}. Vous êtes sur la liste d'attente pour ${nb} : nous vous écrivons dès que des places se libèrent.`],
+      liberee: ["Des places se sont libérées", `Bonne nouvelle, ${r.q > 1 ? "des places se sont libérées" : "une place s'est libérée"} : votre réservation de ${nb} pour ${le} est confirmée.${lieu}\n\nÀ bientôt !`], annulation: ["Votre réservation est annulée", `Votre réservation de ${nb} pour ${le} est annulée.\n\nAu plaisir de vous voir une autre fois.`],
+      change: ["Votre réservation a changé", `Voici votre réservation à jour : ${nb} pour ${le}.${lieu}\n\nÀ bientôt !`], annule: [`${x.t || "La date"} : ${x.e === "reporte" ? "reporté" : "annulé"}`, `Nous sommes désolés : ${le} ${x.e === "reporte" ? "est reporté" : "n'aura pas lieu"}. Votre réservation de ${nb} est donc annulée.`] }[quoi] || [x.t || "", ""];
+    return { objet: t[0] + (x.t && quoi !== "annule" && quoi ? ` : ${x.t}` : ""), texte: t[1] ? `${bonjour}\n\n${t[1]}${sign}` : `${bonjour}\n\n` };
+  }
+  function valeurs(r) {               // ce qu'un modèle du module « Mails » remplit pour cette personne
+    const x = Resa.date(r.d) || {}, d = x.d ? A.deIso(x.d) : null, rang = Resa.rang(r);
+    return { places: r.q, titre: x.t || "", date: d ? A.jourLong(x.d) : "", jour_semaine: d ? A.JOURS[d.getDay()] : "", jour: d ? d.getDate() : "", mois: d ? A.MOIS[d.getMonth()] : "", annee: d ? d.getFullYear() : "", heure: A.heure(x.h), lieu: x.l || "", adresse: [x.a, x.v && !A.mots(x.a || "").includes(A.mots(x.v)) ? x.v : ""].filter(Boolean).join(", "),
+      tarif: r.pl.map(t => t[1] + " " + t[0]).join(", "), total: Resa.argent(Resa.du(r) - r.paye, x), options: r.o.join(", "), rang: rang || "", numero: r.id, mot: "" };
+  }
+  const messagerie = u => { const a = document.createElement("a"); a.href = u; document.body.appendChild(a); a.click(); a.remove(); };
+  function ecrisA(l, quoi) {          // ouvre la messagerie : une personne, avec ses mots ; plusieurs, en copie cachée
+    const m = [...new Set(l.map(r => r.m).filter(Boolean))]; if (!m.length) return 0;
+    const x = Resa.date(l[0].d) || {}, t = l.length === 1 ? mots(quoi, l[0]) : { objet: [x.t, quand(x)].filter(Boolean).join(", "), texte: "" };
+    messagerie(`mailto:${l.length === 1 ? m[0] : ""}?${l.length > 1 ? "bcc=" + m.map(encodeURIComponent).join(",") + "&" : ""}subject=${encodeURIComponent(t.objet)}${t.texte ? "&body=" + encodeURIComponent(t.texte.replace(/\n/g, "\r\n")) : ""}`); return m.length;
+  }
+  return { dates, prete, regle, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
+})();
+
+/* pour les autres fichiers : les réservations de quelqu'un (le module « Mails » les montre à côté de son adresse), et la fenêtre sur l'une d'elles */
+function resaDe(mail) {
+  const m = String(mail || "").trim().toLowerCase(); if (!m) return [];
+  return Resa.toutes().filter(r => r.m && r.m.toLowerCase() === m).map(r => { const x = Resa.date(r.d) || {}; return { id: r.id, t: x.t || "", d: x.d || "", h: x.h || "", lieu: x.l || "", places: r.q, etat: r.s }; }).sort((x, y) => x.d < y.d ? 1 : -1);
+}

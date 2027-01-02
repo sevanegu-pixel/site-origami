@@ -4,7 +4,7 @@
    L'agenda vit à part des pages, dans store.pages["*\/agenda"].page : { nom: "Agenda", agenda: {
      tz,                                                      le fuseau des heures écrites
      ags: [{ id, nom, c }],                                   les agendas et leur couleur ; le premier est celui d'office
-     lieux: [{ id, nom, adr, ville, pays, plan, note }],      le carnet : une adresse corrigée l'est pour toutes ses dates
+     lieux: [{ id, nom, adr, ville, pays, plan, note, cap (la jauge) }],      le carnet : une adresse corrigée l'est pour toutes ses dates
      evs: [{ id, ag, t, st, cat, cie, txt, long, distrib, duree (en minutes), age, prix, img, alt, href, slug, l (lieu d'office), cache, resa,
              dates: [{ id, d, h, h2, d2, l, cadre, note, prix, etat, cache, lab, plc, resa }] }],
      gab: { slug: [[jour, libellé, lieu]] } } }               les dates des pages que le gabarit écrit, quand l'agenda les tient (mep.py)

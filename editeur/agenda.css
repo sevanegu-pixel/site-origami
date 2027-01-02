@@ -77,6 +77,7 @@
 .agd-l:hover .agd-e.e-ouvert,.agd-l.on .agd-e.e-ouvert,.agd-etats .agd-e.e-ouvert,.agd-e.e-ouvert:focus-visible{opacity:1}
 .agd-e.e-dernieres{--e:#ffb45e}.agd-e.e-attente{--e:#ecd268}.agd-e.e-complet{--e:#ff8d73}.agd-e.e-gratuit{--e:#5fe08a}.agd-e.e-bientot{--e:#6fc3ff}.agd-e.e-reporte{--e:#d0a8ff}.agd-e.e-annule{--e:#ff6f83}
 .agd-etats{display:flex;flex-wrap:wrap;gap:5px}
+.agd-gens{padding:1px 8px;border-radius:99px;border-color:transparent;background:#2c2840;font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}.agd-gens.plein{color:#5fe08a}.agd-gens.trop{color:#ff8d9b}
 .agd-etats .agd-e{padding:3px 10px;border-color:#3a3454;--e:var(--txt)}
 .agd-etats .agd-e.on{background:var(--lav);border-color:var(--lav);color:#0b0a10;font-weight:600}
 

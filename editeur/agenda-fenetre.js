@@ -98,9 +98,13 @@ const AgdFenetre = (() => {
   /* ---------- la liste ---------- */
   const casJour = x => { const a = A.deIso(x.d), b = x.d2 ? A.deIso(x.d2) : null, n = d => d.getDate(); return b ? [a.getMonth() === b.getMonth() ? `${n(a)}–${n(b)}` : `${n(a)}→`, a.getMonth() === b.getMonth() ? A.JOURS[a.getDay()].slice(0, 3) + "." : `${n(b)} ${A.MOIS_COURTS[b.getMonth()]}`] : [n(a), A.JOURS[a.getDay()].slice(0, 3) + "."]; };
   const etatPuce = (x, toujours) => x.etat || toujours ? `<button class="agd-e e-${x.etat || "ouvert"}" data-a="etatLigne" title="Changer l'état de cette date">${A.etatDit(x.etat)}</button>` : "";
+  /* les réservations (resa-coeur.js, resa-fenetre.js) : combien de places prises à cette date, et un clic pour voir qui vient */
+  const gensDe = id => { const c = typeof Resa === "undefined" ? null : Resa.compte(id); return c && (c.n || c.natt) ? c : null; };
+  const gensPuce = id => { const c = gensDe(id); return c ? `<button class="agd-gens${c.cap !== null && c.libres < 0 ? " trop" : c.plein ? " plein" : ""}" data-a="resas" data-id="${id}" title="${c.q} place${s_(c.q)} réservée${s_(c.q)}${c.cap !== null ? ` sur ${c.cap}` : ""}${c.att ? `, ${c.att} en attente` : ""} : voir qui vient">${c.q}${c.cap !== null ? ` / ${c.cap}` : ""}</button>` : ""; };
+  const gensEn = ids => ids.reduce((n, i) => { const c = gensDe(i); return n + (c ? c.n + c.natt : 0); }, 0);
   function ligne(x) {
     const on = choix.includes(x.id), [j, s] = casJour(x);
-    return `<div class="agd-l${on ? " on" : ""}${x.cache ? " br" : ""}${x.etat ? " e-" + x.etat : ""}" data-id="${x.id}" role="option" aria-selected="${on}"><span class="agd-j"><b>${j}</b><small>${s}</small></span><span class="agd-h${x.h ? "" : " sans"}">${x.h ? A.heure(x.h) : x.d2 ? "" : "–"}</span><i class="agd-c" style="--c:${e_(teinteDe(x))}"></i><span class="agd-t"><b>${e_(x.t || "Sans titre")}</b><small>${e_(ouDe(x) || "Lieu à confirmer")}${x.cadre ? " · " + e_(x.cadre) : ""}</small></span><span class="agd-d">${x.cache ? `<em>Brouillon</em>` : ""}${etatPuce(x, true)}</span><span class="agd-g"><button data-a="doubleLigne" title="Dupliquer, une semaine plus tard (⌘D)" aria-label="Dupliquer">${IC.double}</button><button data-a="oteLigne" title="Supprimer (⌫)" aria-label="Supprimer">${IC.ote}</button></span></div>`;
+    return `<div class="agd-l${on ? " on" : ""}${x.cache ? " br" : ""}${x.etat ? " e-" + x.etat : ""}" data-id="${x.id}" role="option" aria-selected="${on}"><span class="agd-j"><b>${j}</b><small>${s}</small></span><span class="agd-h${x.h ? "" : " sans"}">${x.h ? A.heure(x.h) : x.d2 ? "" : "–"}</span><i class="agd-c" style="--c:${e_(teinteDe(x))}"></i><span class="agd-t"><b>${e_(x.t || "Sans titre")}</b><small>${e_(ouDe(x) || "Lieu à confirmer")}${x.cadre ? " · " + e_(x.cadre) : ""}</small></span><span class="agd-d">${x.cache ? `<em>Brouillon</em>` : ""}${gensPuce(x.id)}${etatPuce(x, true)}</span><span class="agd-g"><button data-a="doubleLigne" title="Dupliquer, une semaine plus tard (⌘D)" aria-label="Dupliquer">${IC.double}</button><button data-a="oteLigne" title="Supprimer (⌫)" aria-label="Supprimer">${IC.ote}</button></span></div>`;
   }
   function parMois(l) {
     const g = []; l.forEach(x => { const k = x.d.slice(0, 7); if (!g.length || g[g.length - 1][0] !== k) g.push([k, []]); g[g.length - 1][1].push(x); });
@@ -197,13 +201,17 @@ const AgdFenetre = (() => {
       ${m === "lien" ? champ("r.u", "L'adresse de la billetterie", r.u, { p: "https://…", c: r.u && !/^https?:\/\/\S+$/i.test(r.u) ? "mal" : "" }) : m === "mail" ? champ("r.u", "À quelle adresse", r.u, { p: (typeof mailSite === "function" && mailSite()) || "nom@exemple.org" }) + `<p class="agd-sous">Le bouton ouvre la messagerie du visiteur, avec le titre et la date déjà écrits. Vide : l'adresse de contact du site.</p>` : m === "tel" ? champ("r.u", "Le numéro", r.u, { p: "+41 22 000 00 00" }) : ""}
       ${m === "site" && typeof resaReglages === "function" ? resaReglages(e, x, seule) : ""}
       ${m ? "" : `<p class="agd-sous">L'agenda posé sur une page montre un bouton « Réserver » aux dates qui ont de quoi réserver.</p>`}
-      ${x && n > 1 ? `<label class="agd-coche"><input type="checkbox" data-k="r.seule"${seule ? " checked" : ""}> Cette date se réserve autrement que les ${n - 1} autres</label>` : ""}`;
+      ${x && n > 1 ? `<label class="agd-coche"><input type="checkbox" data-k="r.seule"${seule ? " checked" : ""}> Cette date se réserve autrement que les ${n - 1} autres</label>` : ""}${typeof ouvreReservations === "function" ? quiVient(e, x) : ""}`;
+  }
+  function quiVient(e, x) {           // les réservations déjà notées, date par date
+    const t = A.auj(), l = x ? [x] : e.dates.filter(y => A.finDe(y) >= t).slice(0, 12); if (!l.length) return "";
+    return `<div class="agd-ch"><span>Qui vient</span>${l.map(y => { const c = gensDe(y.id); return `<button class="agd-lf" data-a="resas" data-id="${y.id}">${x ? "" : `<b>${A.jours(y)}</b> `}${c ? `${x ? "<b>" : ""}${c.q} place${s_(c.q)}${c.cap !== null ? ` sur ${c.cap}` : ""}${x ? "</b>" : ""}${c.att ? `, ${c.att} en attente` : ""}` : "personne pour l'instant"} <small>${c ? "voir les réservations" : "noter une réservation"}</small></button>`; }).join("")}</div>`;
   }
   function lieuHtml(l) {
     const d = usageLieu(l.id), plan = [l.nom, adrDe(l)].filter(Boolean).join(", "), autres = A.lis().lieux.filter(x => x.id !== l.id);
     return `<div class="agd-f-haut"><div class="agd-f-tete"><span class="agd-img">${IC.lieu}</span><div><b>${e_(l.nom || l.ville || "Un lieu")}</b><small>${d.length ? `${d.length} date${s_(d.length)}` : "aucune date"}</small></div><button data-a="ferme" title="Fermer la fiche (Échap)" aria-label="Fermer la fiche">✕</button></div></div>
       <div class="agd-f-corps">${champ("l.nom", "Nom", l.nom, { c: "agd-gros" })}${champ("l.adr", "Adresse", l.adr, { p: "Rue de Genève 64" })}<div class="agd-2">${champ("l.ville", "Ville", l.ville, { s: "villes", p: "1225 Chêne-Bourg" })}${champ("l.pays", "Pays", l.pays, { s: "pays", p: "facultatif" })}</div>
-      ${champ("l.plan", "Lien vers un plan", l.plan, { p: "facultatif : sans lui, l'adresse s'ouvre dans une carte" })}${champ("l.note", "Pour venir", l.note, { l: 2, p: "Tram 12, arrêt Place Favre…" })}
+      ${champ("l.plan", "Lien vers un plan", l.plan, { p: "facultatif : sans lui, l'adresse s'ouvre dans une carte" })}${champ("l.note", "Pour venir", l.note, { l: 2, p: "Tram 12, arrêt Place Favre…" })}${champ("l.cap", "Jauge", l.cap || "", { p: "combien de personnes y tiennent", t: "Les réservations de ses dates s'arrêtent là, sauf si une date a sa propre jauge" })}
       ${plan ? `<p class="agd-sous"><a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(plan)}" target="_blank" rel="noopener">Vérifier sur une carte</a></p>` : ""}
       ${d.length ? `<div class="agd-ch"><span>Ses dates</span></div>${d.slice().reverse().slice(0, 40).map(y => `<button class="agd-lf" data-a="vaDate" data-id="${y.id}"><b>${A.jours(y)}</b> ${A.heure(y.h)}<small>${e_(y.t)}</small></button>`).join("")}` : ""}
       ${autres.length ? `<label class="agd-ch"><span>C'est le même lieu que</span><select data-k="l.fusion"><option value="">…</option>${autres.slice().sort((x, y) => A.mots(x.nom || x.ville) < A.mots(y.nom || y.ville) ? -1 : 1).map(x => `<option value="${x.id}">${e_([x.nom, x.ville].filter(Boolean).join(", "))}</option>`).join("")}</select></label>` : ""}
@@ -222,12 +230,12 @@ const AgdFenetre = (() => {
   function piedHtml() {
     const t = A.auj(), v = A.tout().filter(x => A.finDe(x) >= t && !V.sans.includes(x.ag)), n = v.length;
     const gab = A.lis().gab && Object.keys(A.lis().gab).length;
-    return (jadis ? `<span class="agd-avert">On regarde un enregistrement d'avant : rien ne se change ici.</span>` : mot ? `<span class="agd-mot" role="status">${e_(mot.t)}${mot.defait && A.peutAnnuler() ? ` <button class="lien" data-a="annule">Annuler</button>` : ""}</span>`
+    return (jadis ? `<span class="agd-avert">On regarde un enregistrement d'avant : rien ne se change ici.</span>` : mot ? `<span class="agd-mot" role="status">${e_(mot.t)}${mot.defait && A.peutAnnuler() ? ` <button class="lien" data-a="annule">Annuler</button>` : ""}${mot.plus ? ` <button class="lien" data-a="${mot.plus[1]}" data-id="${mot.plus[2]}">${mot.plus[0]}</button>` : ""}</span>`
       : `<span>${n ? `${n} date${s_(n)} à venir` : estVide() ? "" : "Aucune date à venir"}</span>${Object.keys(MANQUES).map(k => { const m = v.filter(MANQUES[k][1]).length; return m || manque === k ? `<button class="lien${manque === k ? " on" : ""}" data-a="manque" data-m="${k}" title="${manque === k ? "Tout remontrer" : "Ne montrer qu'elles"}">${m} ${MANQUES[k][0]}${manque === k ? " ✕" : ""}</button>` : ""; }).join("")}${gab && sales.has(CLE_AGD) ? `<span class="agd-doux" title="Les pages du site qui ont déjà des dates se refont avec le site, en ligne">Les pages d'origine du site suivront après « Enregistrer »</span>` : ""}`)
       + `<span class="agd-pousse"></span>${poseur() && !estVide() ? `<button data-a="pose" title="Ajouter à la page ouverte un agenda relié à ces dates">Mettre sur la page</button>` : ""}`;
   }
   const poseur = () => typeof NOUVEAUX !== "undefined" && (NOUVEAUX.agenda || NOUVEAUX["agenda:liste"]) || null;
-  function parle(t, defait) { mot = { t, defait }; clearTimeout(horlogeMot); horlogeMot = setTimeout(() => { mot = null; if (R) pose(r$(".agd-pied"), piedHtml()); }, defait ? 9000 : 5000); if (R) pose(r$(".agd-pied"), piedHtml()); }
+  function parle(t, defait, plus) { mot = { t, defait, plus }; clearTimeout(horlogeMot); horlogeMot = setTimeout(() => { mot = null; if (R) pose(r$(".agd-pied"), piedHtml()); }, defait ? 9000 : 5000); if (R) pose(r$(".agd-pied"), piedHtml()); }
 
   /* ---------- petites fenêtres : calendrier, suggestions, états, menu, ajout sur un jour ---------- */
   function calHtml(m, o) {            // un petit mois ; o : { pris: Set, deja: Set, min }
@@ -334,7 +342,7 @@ const AgdFenetre = (() => {
     const s = surQuoi(), [o, c] = k.split("."), xi = s.x && s.x.id, ei = s.e && s.e.id, li = s.l && s.l.id, ids = s.plusieurs ? s.plusieurs.map(x => x.id) : [];
     const surDate = (fn, cle_) => A.change(a => { const t = A.trouveDate(xi, a); return t ? fn(t.x, a, t.e) : false; }, cle_), sansLab = x => { delete x.lab; delete x.plc; };
     if (k === "g.nom" || k === "g.c") { const g = pop && pop.id; return A.change(a => { const y = A.agDe(g, a); if (!y) return false; y[c] = v; }, k + g); }
-    if (o === "l" && c !== "fusion") return A.change(a => { const l = A.lieuDe(li, a); if (!l) return false; l[c] = v; }, k + li);
+    if (o === "l" && c !== "fusion") return A.change(a => { const l = A.lieuDe(li, a); if (!l) return false; l[c] = c === "cap" ? +v.replace(/\D/g, "") || "" : v; }, k + li);
     if (k === "l.fusion") { if (!v) return; const n = A.lieuDe(v); A.change(a => { a.evs.forEach(e => { if (e.l === li) e.l = v; e.dates.forEach(x => { if (x.l === li) x.l = v; }); }); const d = A.lieuDe(v, a), b = A.lieuDe(li, a); ["adr", "ville", "pays", "plan", "note"].forEach(y => { if (!d[y] && b[y]) d[y] = b[y]; }); a.lieux = a.lieux.filter(l => l.id !== li); }); sur = { lieu: v }; parle(`Réuni à « ${n.nom || n.ville} »`, true); return tantot(); }
     if (o === "e" && DIRECTS.test(k)) return A.change(a => { const e = A.evDe(ei, a); if (!e) return false; e[c] = fini && c === "t" && !v.trim() ? "Sans titre" : v; }, k + ei);
     if (k === "e.cache") return A.change(a => { A.evDe(ei, a).cache = v ? 1 : 0; });
@@ -380,9 +388,9 @@ const AgdFenetre = (() => {
   function choisit(ids, o) { o = o || {}; choix = ids; sur = null; if (ids.length) ancre = ids[ids.length - 1]; if (ids.length === 1 && V.onglet !== "date" && !o.reste) { V.onglet = "date"; noteVue(); } repeint(); if (ids.length && !o.sansVoir) enVue(ids[ids.length - 1]); }
   function enVue(id) { const e = r$(`.agd-corps [data-id="${id}"]`); if (e) e.scrollIntoView({ block: "nearest" }); }
   function ote(ids) {
-    if (!ids.length) return; const l = montrees().map(x => x.id), i = Math.min(...ids.map(x => l.indexOf(x)).filter(x => x >= 0)), reste = l.filter(x => !ids.includes(x));
+    if (!ids.length) return; const g = gensEn(ids), ou = ids.find(gensDe), l = montrees().map(x => x.id), i = Math.min(...ids.map(x => l.indexOf(x)).filter(x => x >= 0)), reste = l.filter(x => !ids.includes(x));
     if (!A.change(a => { a.evs.forEach(e => { e.dates = e.dates.filter(x => !ids.includes(x.id)); }); })) return;
-    choisit(reste[i] ? [reste[i]] : reste[i - 1] ? [reste[i - 1]] : [], { sansVoir: true }); parle(ids.length > 1 ? `${ids.length} dates supprimées` : "Date supprimée", true);
+    choisit(reste[i] ? [reste[i]] : reste[i - 1] ? [reste[i - 1]] : [], { sansVoir: true }); parle((ids.length > 1 ? `${ids.length} dates supprimées` : "Date supprimée") + (g ? `, où il y avait ${g} réservation${s_(g)}` : ""), true, g ? ["Les voir", "resas", ou] : null);
   }
   function double(ids, n) {
     const faits = []; if (!A.change(a => { ids.forEach(i => { const t = A.trouveDate(i, a); if (!t) return; const x = copie(t.x); x.id = A.neufId("d", a); delete x.etat; bougeDe(x, n == null ? 7 : n); t.e.dates.push(x); faits.push(x.id); }); return faits.length > 0; })) return;
@@ -417,7 +425,8 @@ const AgdFenetre = (() => {
     sansLab: () => { const i = choix[0]; A.change(a => { const t = A.trouveDate(i, a); delete t.x.lab; delete t.x.plc; }); repeint(); },
     evNeuf: b => { const j = b.dataset.j; fermePop(); let id = "", d = ""; A.change(a => { id = A.neufId("e", a); const e = { id, ag: A.agendaOffice(a), t: "Nouvel événement", dates: [] }; if (j) { d = A.neufId("d", a); e.dates.push({ id: d, d: j }); } a.evs.push(e); }); V.onglet = "ev"; if (d) { choix = [d]; sur = null; } else { V.vue = V.vue === "mois" || V.vue === "liste" ? "evs" : V.vue; sur = { ev: id }; choix = []; } noteVue(); repeint(); const c = r$('[data-k="e.t"]'); if (c) { c.focus(); c.select(); } },
     evDouble: () => { const i = surQuoi().e.id; let n = ""; A.change(a => { const e = copie(A.evDe(i, a)); e.id = n = A.neufId("e", a); e.t += " (copie)"; e.dates = []; delete e.slug; a.evs.push(e); }); sur = { ev: n }; choix = []; repeint(); parle("Événement dupliqué, sans ses dates", true); },
-    evOte: () => { const e = surQuoi().e; A.change(a => { a.evs = a.evs.filter(x => x.id !== e.id); }); choix = []; sur = null; repeint(); parle(`« ${e.t} » supprimé${e.dates.length ? `, avec ses ${e.dates.length} dates` : ""}`, true); },
+    evOte: () => { const e = surQuoi().e, ids = e.dates.map(x => x.id), g = gensEn(ids); A.change(a => { a.evs = a.evs.filter(x => x.id !== e.id); }); choix = []; sur = null; repeint(); parle(`« ${e.t} » supprimé${ids.length ? `, avec ${ids.length > 1 ? `ses ${ids.length} dates` : "sa date"}` : ""}${g ? ` et ${g} réservation${s_(g)}` : ""}`, true, g ? ["Les voir", "resas", ids.find(gensDe)] : null); },
+    resas: b => ouvreReservations(b.dataset.id),
     lieuNeuf: () => { let id = ""; A.change(a => { id = A.neufId("l", a); a.lieux.push({ id, nom: "Nouveau lieu" }); }); sur = { lieu: id }; choix = []; repeint(); const c = r$('[data-k="l.nom"]'); if (c) { c.focus(); c.select(); } },
     lieuOte: () => { const l = surQuoi().l; A.change(a => { a.lieux = a.lieux.filter(x => x.id !== l.id); a.evs.forEach(e => { if (e.l === l.id) delete e.l; e.dates.forEach(x => { if (x.l === l.id) { delete x.l; delete x.plc; } }); }); }); sur = null; repeint(); parle(`« ${l.nom || l.ville} » supprimé`, true); },
     mode: b => { const s = surQuoi(), m = b.dataset.m, seule = !!(s.x && s.x.resa && s.x.resa.m); A.change(a => { const o = seule ? A.trouveDate(s.x.id, a).x : A.evDe(s.e.id, a), r = Object.assign({}, o.resa); if (r.m !== m) delete r.u; r.m = m || (seule ? "non" : ""); o.resa = r; }); repeint(); const c = r$('[data-k="r.u"]'); if (c) c.focus(); },
@@ -455,7 +464,7 @@ const AgdFenetre = (() => {
     },
   };
   const adresseFlux = () => { const a = A.racine(); return a && A.tout().length ? a + "/agenda.ics" : ""; };
-  function metEtat(ids, e) { A.change(a => { ids.forEach(i => { const t = A.trouveDate(i, a); if (t) t.x.etat = e; }); }); repeint(); }
+  function metEtat(ids, e) { A.change(a => { ids.forEach(i => { const t = A.trouveDate(i, a); if (t) t.x.etat = e; }); }); const g = e === "annule" || e === "reporte" ? gensEn(ids) : 0; if (g) parle(`${A.etatDit(e)} : ${g} réservation${s_(g)} à prévenir`, true, [g > 1 ? "Les voir" : "La voir", "resas", ids.find(gensDe)]); repeint(); }
   function ouvreJour(j, e) { ouvrePop({ t: "jour", j, q: "", i: -1, large: 260 }, e); const c = r$("[data-champ=jourQ]"); if (c) c.focus(); }
 
   /* ---------- souris, clavier ---------- */
