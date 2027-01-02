@@ -1277,7 +1277,8 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
     const loupe = !estAjout(s) && !!zoomImage(c);      // une image du site grossie dans son cadre : elle porte elle-même le zoom et la découpe
     const T = placesTablette(s, it), L = [{ q: "d", ou: T ? "vaste" : "grand", g: it.d, sel: "" }, ...(T || []).map(x => ({ q: "t", ou: "tab", g: x.g, sel: x.sel })), { q: "m", ou: "petit", g: it.m, sel: "" }];      // ses places : ordinateur, tablette (tablette.js), téléphone
-    let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it));
+    const mgs = !estAjout(s) && !fens[s] && !cs && mgsDe(c);      // une section « pleine largeur, avec marge » (plus-place.js)
+    let a = declCommun(c) + (estAjout(s) ? "" : img + cadreZoom(it)) + (mgs ? cssMgs(s, c, sur, !!coinsDe(c, it)) : "");
     L.forEach(x => { if (s === "#mep-page" && x.g && x.g.hide) { x.g = Object.assign({}, x.g); delete x.g.hide; }      // la zone qui tient toutes les sections d'une page composée ici ne se masque pas : tout ce qu'on y ajoute disparaîtrait avec elle
       x.r = declGeo(x.g, it, loupe, x.q); const p = x.g && x.g.z != null && !FIXES[x.g.fixe] && plans[x.g.ancre || ouEst[s]]; if (p && p[x.g.z]) x.r += `z-index:${p[x.g.z]}` + I; });
     const zone = estAjout(s) && sv && L.some(x => zoneSurvol(x.g, sv));      // il quitte sa place au survol : une zone invisible y reste (zoneSurvol)
@@ -1291,10 +1292,10 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
         const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
-        const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && c.bd && c.bd.e > 0), { loupe, sv, filtres }); sur[x.ou] += suit;
+        const suit = bordSuitDecoupe(s, x, it, c, (estAjout(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!(o && aBordure(c.bd)), { loupe, sv, filtres }); sur[x.ou] += suit;
         if (tour) {
           const boite = sortes[s] === "boite", A = allureCalques(s, x, it, c, (estAjout(s) || estSection(s) ? 3 : (it.pa || 0) & 3) & ~pris, !!suit, { ajout: estAjout(s), sv, z: estAjout(s) ? 2147482990 : estSection(s) ? 4 : 1,
-            coupe: c.dep === "auto" || c.dep === "hidden" ? c.dep : boite && c.dep !== "visible" ? "boite" : estSection(s) && !fens[s] ? "clip" : "", dehors: zone || allureDehors(s, c) });
+            coupe: c.dep === "auto" || c.dep === "hidden" ? c.dep : boite && c.dep !== "visible" ? "boite" : mgs && coinsDe(c, it) && c.dep !== "visible" ? "boite" : estSection(s) && !fens[s] ? "clip" : "", dehors: zone || allureDehors(s, c) });
           sur[x.ou] += A.css; if (A.tourne) faitTour = A.tourne;
         }
       }
@@ -1302,7 +1303,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
       if (fens[s]) x.r += declFenGeo(x.g, x.q, margeFen(it));
     });
     if (faitTour) commun += tourneBord(s, c, faitTour);
-    if (estSection(s) && c.colle) a += "position:sticky!important;top:0!important;z-index:40" + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
+    if (estSection(s) && c.colle) a += `position:sticky!important;top:${mgs && +mgs.h > 0 ? +mgs.h + "px" : 0}!important;z-index:40` + I;      // un en-tête qui reste en haut de l'écran (le « Niveau » choisi passe devant ce 40)
     if (animeObjet(it) && !fens[s]) {   // apparition, boucle, défilement, objet épinglé qui attend (animations.js) ; une fenêtre surgissante a sa propre apparition
       const A = animCompile(s, it, L);
       animC += A.commun; L.forEach(x => { x.r += A.par[x.q].decl; animSur[x.ou] += A.par[x.q].anim; });

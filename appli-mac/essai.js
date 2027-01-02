@@ -2369,6 +2369,34 @@ if (Teintes.la()) {
   } finally { passeSurvol(false); choisit(null); while (pile.length > n301) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P301, "ombres et bordures : tout annulé, la page est comme avant");
 }
+// 302. Les marges du site, en option (plus-marges.js), et les sections « pleine largeur, avec marge » (plus-place.js) : les deux lignes, ce qui en sort,
+// « Ramener », « C'est voulu » ; une section en carte sur ordinateur et sur téléphone ; une section du gabarit dont le contenu rétrécit avec elle.
+{
+  choisit(null); range(); const P302 = JSON.stringify(P), n302 = pile.length, RG302 = JSON.stringify(RG), dort302 = ms => new Promise(f => setTimeout(f, ms)), vue302 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort302(350); };
+  const lignes302 = () => [...voileJalons.querySelectorAll(".marge")].map(m => { const r = m.getBoundingClientRect(); return (r.left + r.width / 2 - frame.getBoundingClientRect().left) / zoom; }), mot302 = () => document.getElementById("mg-note");
+  const ton302 = k => panneau.querySelector(`[data-act="${k}"]`).click(), large302 = k => panneau.querySelector(`[data-act="secMarge"][data-v="${k}"]`).click(), cadre302 = e => { const r = e.getBoundingClientRect(); return [r.left, largePage() - r.right].map(v => Math.round(v * 10) / 10); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); RG.marges = false; RG.avert = true; delete RG.margesQ[version]; gardeRegles(); habilleRegles(); peint(); await dort302(60);
+    verifie(!lignes302().length && !Marges.aimants().length, "éteintes, les marges du site ne montrent rien et n'aimantent rien");
+    basculeRegles("marges"); await attends(() => lignes302().length === 2, "les deux lignes des marges du site"); const b302 = Marges.bornes(), l302 = lignes302();
+    verifie(Math.abs(b302.l - 980) < 0.1 && Math.abs(l302[0] - b302.g) < 1.5 && Math.abs(l302[1] - b302.d) < 1.5 && Marges.aimants().length === 2, "allumées : deux lignes à 980 px l'une de l'autre, qui aimantent (" + l302.map(Math.round) + ")");
+    ajoute("texte", { html: "Un texte à poser" }, 300, 40, { c: {} }); const s302 = sel; { const g = geo(true); g.x = Math.round((g.x || 0) + b302.g - 40 - Marges.lecture(trouve(s302)).l); rendu(); valide(); peint(); }
+    await attends(() => mot302() && !mot302().hidden, "le mot sur la marge, dans le volet"); verifie(/Dépasse la marge de gauche de (39|40|41) px/.test(mot302().textContent) && voileJalons.querySelectorAll(".marge-sort.g").length === 1, "un texte qui en sort : un trait, et la mesure dans son volet (" + mot302().textContent + ")");
+    const p302 = pile.length; ton302("margeRamene"); await attends(() => mot302().hidden, "le mot s'en va"); verifie(Math.abs(Marges.lecture(trouve(s302)).l - b302.g) < 1.2 && pile.length === p302 + 1, "« Ramener » le pose sur la ligne, en un geste");
+    recule(pile, avenir); if (sel !== s302) choisit(trouve(s302)); await attends(() => mot302() && !mot302().hidden, "le mot revient"); ton302("margeVoulu"); await attends(() => !voileJalons.querySelector(".marge-sort"), "plus de trait"); verifie(P.el[s302].hm === 1 && /c'est voulu/.test(mot302().textContent), "« C'est voulu » fait taire l'avertissement pour lui");
+    basculeRegles("marges"); await attends(() => !lignes302().length, "les lignes s'en vont");
+    // une section ajoutée, en carte
+    choisit(null); const S302 = ajouteSection(); rubVoulue = "place"; peint(); large302("carte"); const e302 = trouve(S302), c302 = win.getComputedStyle(e302);
+    verifie(cadre302(e302).every(v => Math.abs(v - 24) < 0.6) && c302.borderTopLeftRadius === "28px" && c302.marginTop === "24px" && /clip|hidden/.test(c302.overflowX), "une section en carte : 24 px de chaque côté, des coins ronds (" + cadre302(e302) + ", " + c302.borderTopLeftRadius + ", " + c302.overflowX + ")");
+    await vue302("m"); await attends(() => appareil === "m" && largePage() < 500, "la vue téléphone"); const m302 = cadre302(trouve(S302)); verifie(m302.every(v => Math.abs(v - 12) < 0.8) && +win.getComputedStyle(trouve(S302)).getPropertyValue("--mep-z") < 1, "sur téléphone, 12 px, et ses objets rétrécissent avec elle (" + m302 + ")"); await vue302("d"); await attends(() => appareil === "d" && largePage() > 1000, "la vue ordinateur");
+    // une section du gabarit (sans le texte de tout à l'heure, qui en dépasserait)
+    choisit(null); while (pile.length > n302) recule(pile, avenir); await dort302(60); const T302 = [...doc.querySelectorAll("main section")].find(e => sectionDe(e) === e && genre(e, null) === "section" && e.querySelector("h1,h2") && e.offsetWidth > largePage() * 0.9), taille302 = () => parseFloat(win.getComputedStyle(T302.querySelector("h1,h2")).fontSize); choisit(T302); rubVoulue = "place"; peint(); const t302 = taille302();
+    large302("milieu"); verifie(T302.offsetWidth === 980 && !Marges.coupe(T302), "une section du site, à la largeur du milieu : rien n'y est coupé (" + T302.offsetWidth + " px, " + JSON.stringify(Marges.coupe(T302)) + ")");
+    if (Marges.unite()) { verifie(Math.abs(taille302() / t302 - 980 / Marges.unite()) < 0.01, "ses textes rétrécissent avec elle (" + [t302, taille302()] + ")"); ton302("margeUnite"); verifie(Math.abs(taille302() - t302) < 0.1, "ou gardent leur taille, décoché"); }
+    large302("toute"); verifie(Math.abs(T302.offsetWidth - largePage()) < 1.5 && Math.abs(taille302() - t302) < 0.1, "« Toute la largeur » la remet comme avant");
+  } finally { Object.assign(RG, JSON.parse(RG302)); gardeRegles(); habilleRegles(); if (appareil !== "d") await vue302("d"); choisit(null); while (pile.length > n302) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P302, "marges du site : tout annulé, la page est comme avant");
+}
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
