@@ -12,5 +12,5 @@ const texte = await window.ATELIER_DISQUE.texte("mise-en-page.json"); verifie(/B
 verifie(!sales.size, "rien à enregistrer dans la copie", [...sales]);
 const h = await synchro.histoire(); verifie(h.length === 1, "un historique à elle", h);
 bilan.faits = faits.length; bilan.erreurs = window.__erreurs || []; verifie(!bilan.erreurs.length, "aucune erreur dans la page", bilan.erreurs);
-setTimeout(() => atelierDemande("site.nouveau", "journal"), 400);      // la suite (essai-mac-5.js) : un site d'après un modèle
+setTimeout(async () => { await atelierNouveauSite(); dlg.querySelector('.ms-carte[data-m="journal"]').click(); dlg.querySelector("[data-ok]").click(); }, 400);      // la suite (essai-mac-5.js) : un site d'après un modèle, choisi comme avec la souris
 return JSON.stringify(Object.assign(bilan, { suite: "un site d'après un modèle" }));
