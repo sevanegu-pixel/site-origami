@@ -50,12 +50,19 @@ const Mails = (() => {
   /* ---------- la boîte mail ---------- */
   async function boite(o) {           // o : { fil: { b, id }, ecrire: un mail commencé }
     if (!await fenetre()) return; if (!MailsPorte.comptes().length) return relie(null, o); await quitte(); gouts.onglet = "boite"; note();
-    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }),
+    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), reprend: id => reprend(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }),
       chacun: x => { let ici_ = x; ecrit({ a: x.a, modele: x.corps === "modele" ? x.modele : enLettre(x), valeurs: x.valeurs, pieces: x.pieces, boite: x.b, motRetour: "Mail", retour: () => boite(ici_ ? { ecrire: ici_ } : {}), parti: () => { if (ici_) { ici_ = null; MailsPorte.ecrits.ote(x.id); if (x.brouillon) MailsPorte.appel(x.b, "brouillonRetire", x.brouillon).then(() => MailsPorte.sonde(x.b), () => {}); } } }); },
       plusieurs: x => ecrit(Object.assign({ retour: () => boite({ envoi: x.relance }), motRetour: "Boîte" }, x)) }, o)); return ecran;
   }
   async function relie(id, o) {       // le guide pour relier une boîte, ou mettre son script à jour
-    await quitte(); const vers = () => MailsPorte.comptes().length ? boite(o) : biblio(); ecran = MailsRelie.ouvre(R, { maj: id || null, motRetour: MailsPorte.comptes().length ? "Boîte" : "Modèles", retour: vers, fait: () => boite(o) }); return ecran;
+    await quitte(); const vers = () => MailsPorte.comptes().length ? boite(o) : biblio(); ecran = MailsRelie.ouvre(R, { maj: id || null, motRetour: MailsPorte.comptes().length ? "Boîte" : "Modèles", retour: vers, fait: () => boite(o), reprend: id_ => reprend(id_) }); return ecran;
+  }
+  async function reprend(id) {        // ce que garde l'appli Boîte mail : des modèles, des phrases, des pieds de page, à choisir
+    const w = W(); if (!w) return; await MM.charge();
+    await MailsReprise.ouvre(w, id, { dit, tais: () => w.querySelectorAll(":scope>.ml-mot").forEach(x => x.remove()), fini: x => {
+      const n = x.modeles.length, b = x.blocs.length, p = x.phrases.length, l = [n && `${n} modèle${n > 1 ? "s" : ""}`, b && `${b} morceau${b > 1 ? "x" : ""}`, p && `${p} phrase${p > 1 ? "s" : ""}`].filter(Boolean), t = (l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l[l.length - 1] : l[0]) + (n + b + p > 1 ? " sont arrivés." : n ? " est arrivé." : b ? " est arrivé." : " est arrivée."), va = () => { lieu = "dos:" + MailsReprise.DOSSIER; gouts.lieu = lieu; mots = ""; choisi = "moi:" + x.modeles[0].id; };
+      if (!n) return dit(t); if (ecran && ecran.nom === "biblio") { va(); peint(); return dit(t); } dit(t, { geste: "Les voir", fait: () => { va(); biblio(); } });
+    } });
   }
 
   /* ---------- le créateur et l'envoi, dans la même fenêtre ---------- */
@@ -129,7 +136,8 @@ const Mails = (() => {
   async function agit(a) {
     const c = choisi && carte(choisi), w = W(), dos = lieu.startsWith("dos:") ? lieu.slice(4) : "";
     if (a === "boite") boite(); else if (a === "ton") { gouts.tu = gouts.tu ? 0 : 1; note(); fiches.clear(); peint(); } else if (a === "aucun") choix_.fin(null);
-    else if (a === "importe") w.querySelector("input[type=file]").click(); else if (a === "neuf") menuNeuf(w.querySelector('[data-a="neuf"]'));
+    else if (a === "importe") { const l = MailsPorte.comptes().filter(x => x.sorte === "bm"), fichier = () => w.querySelector("input[type=file]").click(); if (!l.length) fichier(); else EC.menu(w, w.querySelector('[data-a="importe"]'), [["Un fichier de modèles…", fichier], ...l.map(x => [`Ce que garde Boîte mail${l.length > 1 ? ` (${x.email})` : ""}…`, () => reprend(x.id)])], { droite: 1 }); }
+    else if (a === "neuf") menuNeuf(w.querySelector('[data-a="neuf"]'));
     else if (a === "dossier") { const n = await EC.question(w, { titre: "Nouveau dossier", champ: "", ph: "Son nom", ok: "Créer" }); if (n) { await MM.dossierNeuf(n); lieu = "dos:" + n; peint(); } }
     else if (a === "dos-renomme") { const n = await EC.question(w, { titre: "Renommer le dossier", champ: dos, ok: "Renommer" }); if (n && n !== dos) { await MM.dossierRenomme(dos, n); lieu = "dos:" + n; peint(); } }
     else if (a === "dos-retire") { const n = MM.miens().filter(m => m.dossier === dos).length; if (!n || await EC.question(w, { titre: `Supprimer le dossier « ${dos} » ?`, texte: `${n > 1 ? `Ses ${n} modèles restent` : "Son modèle reste"} dans « Mes modèles ».`, ok: "Supprimer le dossier", danger: 1 })) { await MM.dossierRetire(dos); lieu = "miens"; peint(); } }
