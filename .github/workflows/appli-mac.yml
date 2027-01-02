@@ -63,7 +63,14 @@ jobs:
         shell: bash
         run: |
           E="$PWD/appli-mac"
-          ATELIER_ESSAI="$RUNNER_TEMP/essai-mac.png" ATELIER_ESSAI_JS="$E/essai-mac.js:$E/essai-mac-2.js:$E/essai-mac-3.js:$E/essai-mac-4.js:$E/essai-mac-5.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-mac.log"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-mac.png" ATELIER_ESSAI_JS="$E/essai-mac.js:$E/essai-mac-2.js:$E/essai-mac-3.js:$E/essai-mac-4.js:$E/essai-mac-5.js:$E/essai-mac-6.js:$E/essai-mac-6.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-mac.log"
+      # Une nouvelle version de l'appli posée sur le disque pendant qu'elle est ouverte : elle l'annonce, se quitte et se rouvre (Version.swift).
+      - name: Essayer l'appli remplacée pendant qu'elle est ouverte
+        if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
+        shell: bash
+        run: |
+          export ATELIER_APPUI="$RUNNER_TEMP/appui-remplacee" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier remplacee"
+          ATELIER_ESSAI="$RUNNER_TEMP/essai-remplacee.png" sh appli-mac/essai-remplacee.sh "$RUNNER_TEMP/essai-remplacee.log"
       - name: Essayer l'éditeur, dans l'ordinateur
         if: ${{ !cancelled() && steps.fabrique.outcome == 'success' }}
         shell: bash
@@ -110,9 +117,10 @@ jobs:
         if: always()
         shell: bash
         run: |
-          for f in essai-mac essai essai-web essai-correcteur essai-ralenti essai-en-ligne; do
+          for f in essai-mac essai-remplacee essai essai-web essai-correcteur essai-ralenti essai-en-ligne; do
             [ -f "$RUNNER_TEMP/$f.log" ] || continue
-            { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n 4 | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
+            N=4; [ "$f" != essai-remplacee ] || N=1      # dix annotations au plus par étape
+            { grep -E "réussi|échoué|trop long" "$RUNNER_TEMP/$f.log" || echo "ESSAI : le script a échoué : aucun résultat dans le journal"; } | tail -n $N | cut -c1-1500 | sed 's/%/%25/g' | while IFS= read -r ligne; do
               case "$ligne" in
                 *réussi*) echo "::notice title=$f::$ligne" ;;
                 *) if [ "$f" = "essai-en-ligne" ]; then echo "::warning title=$f::$ligne"; else echo "::error title=$f::$ligne"; fi ;;
@@ -139,6 +147,6 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           FICHIERS=""
-          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai.png essai.log essai-web.log essai-correcteur.log essai-ralenti.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
+          for f in Origami-Atelier.dmg Origami-Atelier.zip essai-mac.png essai-mac.log essai-remplacee.log essai.png essai.log essai-web.log essai-correcteur.log essai-ralenti.log essai-en-ligne.png essai-en-ligne.log fabrique.log; do [ -f "$f" ] && FICHIERS="$FICHIERS $f"; done
           gh release create "appli-mac-${{ github.run_number }}-${{ github.run_attempt }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Appli Mac, fabrication ${{ github.run_number }}" --notes "Brouillon automatique (commit $GITHUB_SHA)." $FICHIERS

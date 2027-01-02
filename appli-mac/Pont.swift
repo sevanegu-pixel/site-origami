@@ -173,11 +173,9 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
             }
 
         // ---- les sites ----
-        case "site.nouveau": appli.creeSite(modele: texte(0)); replyHandler(true, nil)      // le modèle choisi dans l'éditeur ("" : page vierge)
+        case "site.nouveau": appli.creeSite(modele: texte(0), nom: texte(1)); replyHandler(true, nil)      // le modèle choisi dans l'éditeur ("" : page vierge), et le nom à proposer
         case "site.ouvrir": appli.ouvrirSite(nil); replyHandler(true, nil)
         case "site.sous": appli.enregistreSous(texte(0)) { r in replyHandler(r, nil) }      // le contenu à y mettre : les réglages tels qu'ils sont à l'écran
-        case "site.renomme":
-            do { try carte.site?.renomme(texte(0)); appli.titre(); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
 
         // ---- exporter : un dossier choisi par la personne, ou un dossier de passage pour voir le site dans le navigateur ----
         case "sortie.choisir":
@@ -245,6 +243,7 @@ final class Pont: NSObject, WKScriptMessageHandlerWithReply {
         case "appli.etat": appli.etat = a.first as? [String: Any] ?? [:]; replyHandler(true, nil)
         case "appli.devant": appli.devant(vrai(0)); replyHandler(true, nil)
         case "appli.verifie": appli.verifie(); replyHandler(true, nil)
+        case "appli.rouvre": do { try appli.rouvre(); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
 
         // ---- pendant les essais seulement : un menu choisi, les fenêtres à l'écran, un fichier posé dans le dossier du site par une autre appli ----
         case "essai.menu" where appli.enEssai: replyHandler(appli.essaieMenu(texte(0), vrai(1)), nil)
