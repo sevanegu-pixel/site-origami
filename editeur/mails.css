@@ -289,6 +289,15 @@
 .etroit.ml-bo{grid-template:"haut haut" auto "col lit" minmax(0,1fr) / 300px minmax(0,1fr)}.etroit .ml-dos{position:absolute;left:0;top:0;bottom:0;width:236px;z-index:45;transform:translateX(-102%);transition:transform .16s;padding-top:12px}.etroit.dehors .ml-dos{transform:none;box-shadow:12px 0 40px #000a}.ml-tri .puce .ml-t{display:none}.etroit:not(.mince) .ml-tri .puce[data-f="pieces"] .ml-t{display:block;width:13px;height:13px}.etroit:not(.mince) .ml-tri .puce[data-f="pieces"] span{display:none}.etroit .ml-haut .ml-menu-d{display:inline-flex}
 .mince.ml-bo{grid-template:"haut" auto "corps" minmax(0,1fr) / minmax(0,1fr)}.mince .ml-col,.mince .ml-lit{grid-area:corps;border:0}.mince .ml-lit{visibility:hidden}.mince.lit .ml-lit{visibility:visible;z-index:4}.mince .ml-revient{display:inline-flex}.mince .ml-haut .ml-etat{display:none}.mince [data-a="ecris"] span{display:none}.mince .ml-lit h2{font-size:17px}.mince .ml-cartes{padding:6px 8px}.mince .ml-carte header time{display:none}
 
+/* un envoi à plusieurs, et ce qu'il devient (mails-suivi.js) */
+.ml-sortes{flex-wrap:wrap;border:0;padding:10px 22px 4px}.ml .ml-sortes .puce b{font-size:11.5px;margin-left:3px}
+.ml-faire{display:flex;flex-wrap:wrap;gap:8px;padding:8px 22px 4px}.ml-faire .ml-t{width:16px;height:16px}
+.ml-eux{display:flex;flex-direction:column;gap:2px;padding:10px 14px 30px}
+.ml .ml-eu{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;padding:8px 10px;text-align:left;white-space:normal;border-color:transparent;background:none;border-radius:9px;opacity:1}.ml .ml-eu:hover:not(:disabled){background:#1b1826}
+.ml-eu .ml-av{width:30px;height:30px;font-size:11.5px;margin:0;align-self:center}.ml-eu>span{flex:1;min-width:0;display:grid;gap:2px}.ml-eu b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-eu b small{color:var(--doux);font-size:12px;font-weight:400;margin-left:4px}
+.ml-eu em{font-style:normal;color:var(--doux);font-size:12.5px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.ml-eu.ok em{color:#a9e8c8}.ml-eu.mal em{color:#ff9db0}.ml-eu.flou em{color:#ffb86b}.ml-eu time{color:var(--doux);font-size:11.5px;flex:none;align-self:flex-start;padding-top:3px}
+.ml-en .ml-pjs{padding:2px 0 6px}.ml-en .ml-pj{max-width:100%}
+
 /* ---------- écrire un mail (mails-ecrire.js) ---------- */
 .ml-ecz{padding:0 16px 24px}.ml-ecz:empty{display:none}.ml-ecz.plein{display:flex;flex-direction:column;flex:1;min-height:0;padding:0}
 .ml-ec{display:flex;flex-direction:column;background:#15131d;border:1px solid #4a4370;border-radius:12px;overflow:hidden}.ml-ec.plein{flex:1;min-height:0;border:0;border-radius:0}.ml-ec.vise{box-shadow:inset 0 0 0 2px var(--rose)}

@@ -40,7 +40,8 @@ const Mails = (() => {
   /* ---------- la boîte mail ---------- */
   async function boite(o) {           // o : { fil: { b, id }, ecrire: un mail commencé }
     if (!await fenetre()) return; if (!MailsPorte.comptes().length) return relie(null, o); await quitte(); gouts.onglet = "boite"; note();
-    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }) }, o)); return ecran;
+    ecran = MailsBoite.ouvre(R, Object.assign({ modeles: () => biblio(), relie: id => relie(id), retouche: (m, suite) => creeProvisoire(m, y => boite({ ecrire: suite(y) }), { mot: "Mail", motEcrire: "Revenir au mail" }),
+      plusieurs: x => ecrit(Object.assign({ retour: () => boite({ envoi: x.relance }), motRetour: "Boîte" }, x)) }, o)); return ecran;
   }
   async function relie(id, o) {       // le guide pour relier une boîte, ou mettre son script à jour
     await quitte(); const vers = () => MailsPorte.comptes().length ? boite(o) : biblio(); ecran = MailsRelie.ouvre(R, { maj: id || null, motRetour: MailsPorte.comptes().length ? "Boîte" : "Modèles", retour: vers, fait: () => boite(o) }); return ecran;
@@ -55,7 +56,7 @@ const Mails = (() => {
   }
   async function ecrit(x) {
     const r = await fenetre(); if (!r) return; await fenetre.pret; if (!x.envoie && !x.modele && (x.a || []).length === 1 && MailsPorte.comptes().length) return boite({ ecrire: { a: x.a, valeurs: x.valeurs || {} } });      // une seule personne, sans modèle : un mail ordinaire
-    await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
+    await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, suit: id => boite({ envoi: id }), motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
   }
   async function creeProvisoire(m, suite, mots_) {      // retoucher un mail pour cet envoi-là, sans changer le modèle
     await quitte(); const s = MailsCreateur.ouvre(R, Object.assign(M.copieDe(m), { id: nouvelId() }), Object.assign({ ou: "rien", mot: "Envoi", motEcrire: "Revenir à l'envoi", retour: x => suite(x), ecrit: x => suite(x) }, mots_)); ecran = { nom: "createur", ferme: s.ferme, createur: s };

@@ -43,6 +43,8 @@ const MailsEcrire = (() => {
   const valeursDe = E => { const p = E.a[0] || {}, I = MM.identite(), r = {}, met = o => Object.entries(o).forEach(([k, v]) => { if (v != null && String(v).trim() !== "") r[MX.cle(k)] = v; }); met({ site: I.nom, lien_site: I.adresse, prenom: p.prenom, nom: p.nom, email: p.email }); met(E.valeurs || {}); met({ prenom: p.prenom, nom: p.nom }); return r; };
   async function raw(E) { const c = await compose(E), d = adressesDe(E.b).find(x => x.email === E.de) || {}, compte = P.compte(E.b) || {}; return MX.base64url(MX.ecrit({ de: { email: E.de || compte.email, nom_entier: compte.nom || d.nom || "" }, a: E.a, cc: E.cc, cci: E.cci, repondre: d.repondre || "", objet: E.objet, html: c.html, texte: c.texte, images: c.images, pieces: E.pieces.map(p => ({ nom: p.nom, type: p.type, octets: p.u8 })), tetes: E.tetes })); }
 
+  const fichierDuSite = (ok, non) => choisirFichier(async src => { try { const r = await fetch(MailsImages.ici(src)); if (!r.ok) throw 0; const b = await r.blob(); ok(new File([b], decodeURIComponent(src.split("/").pop().split("?")[0]), { type: b.type })); } catch (x) { non(); } });
+
   /* ---------- l'heure d'un envoi ---------- */
   const DEUX = n => String(n).padStart(2, "0"), isoJour = d => `${d.getFullYear()}-${DEUX(d.getMonth() + 1)}-${DEUX(d.getDate())}`;
   async function choisitHeure(W, t) {
@@ -152,7 +154,7 @@ const MailsEcrire = (() => {
     const poids = () => E.pieces.reduce((n, p) => n + p.taille, 0);
     function peintPieces() { q(".ml-pjs").innerHTML = E.pieces.map(p => `<span class="ml-pj">${/^image\//.test(p.type) ? T("image") : T("fichier")}<span>${esc(p.nom)}</span><small>${LE.poids(p.taille)}</small><button type="button" data-ote="${p.id}" aria-label="Enlever">✕</button></span>`).join("") + (poids() > LIMITE ? `<p class="ml-dit2 mal">C'est trop lourd : Gmail refuse un mail de plus de 25 Mo, et un fichier prend plus de place en voyageant. Enlever une pièce, ou la mettre dans les fichiers du site et donner son lien.</p>` : ""); }
     async function joint(fs) { for (const f of fs) { if (f.size > 40e6) { dit(`« ${f.name} » est trop lourd pour un mail.`); continue; } try { E.pieces.push(await pieceDe(f)); } catch (x) { dit(`« ${f.name} » ne se lit pas.`); } } if (!fini) { peintPieces(); touche(); } }
-    const duSite = (ok) => choisirFichier(async src => { try { const u = MailsImages.ici(src), r = await fetch(u); if (!r.ok) throw 0; const b = await r.blob(); ok(new File([b], decodeURIComponent(src.split("/").pop().split("?")[0]), { type: b.type })); } catch (x) { dit("Ce fichier ne se lit pas."); } });
+    const duSite = ok => fichierDuSite(ok, () => dit("Ce fichier ne se lit pas."));
     let pourTexte = false; q("input[type=file]").addEventListener("change", ev => { const F = [...ev.target.files]; ev.target.value = ""; if (pourTexte) pose(F.filter(f => /^image\//.test(f.type))); else joint(F); });
     const deFichier = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes("Files"); e_.addEventListener("dragover", ev => { if (deFichier(ev)) { ev.preventDefault(); e_.classList.add("vise"); } }); e_.addEventListener("dragleave", ev => { if (!e_.contains(ev.relatedTarget)) e_.classList.remove("vise"); }); e_.addEventListener("drop", ev => { if (!deFichier(ev)) return; ev.preventDefault(); ev.stopPropagation(); e_.classList.remove("vise"); joint([...ev.dataTransfer.files]); });
 
@@ -211,5 +213,5 @@ const MailsEcrire = (() => {
     const pose = x => { c = ouvre(R.querySelector(".ml-ecz"), { W: R.firstElementChild, etat: x, plein: 1, retouche: o.retouche && ((m, suite) => { ferme(); o.retouche(m, suite); }), fini: (quoi, y) => { if (quoi === "envoie") o.parti(y); ferme(); } }); }; pose(E); R.addEventListener("atelier-ferme", () => { if (c && !clos) c.range(); }, { once: true }); return c;
   }
   const actif = () => { for (const x of ouverts) { const d = x.actif(); if (d) return d; } return null; };
-  return { ouvre, fenetre, reponse, transfert, depuis, pieceDe, choisitHeure, compose, voir, raw, propositions, signatureDe, actif, ouverts };
+  return { ouvre, fenetre, reponse, transfert, depuis, pieceDe, duSite: fichierDuSite, choisitHeure, compose, voir, raw, propositions, signatureDe, actif, ouverts };
 })();
