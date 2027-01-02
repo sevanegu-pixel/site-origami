@@ -444,7 +444,7 @@ function peint() {
   if (un && !a && !corps) h += groupeScripts(e);      // l'animation que le script du gabarit lui donne : la couper (elements-site.js)
   if (O && O.anim) h += anim;          // un objet que le gabarit fait bouger : son animation d'abord
   if (!enSurvol && sels.every(s => { const x = s && trouve(s); return photoVa(x, x && genre(x, ajoutDe(s))); })) h += groupe("photovive", "Photo vivante", groupePhoto(c), aPhoto(c));      // l'image se plie, glitche, coule… (anime-photos.js)
-  if (!corps && !enSurvol && !sepa && sels.every(s => { const x = s && trouve(s); return suiteVa(x, x && genre(x, ajoutDe(s))); })) h += groupe("arrivee", "L'arrivée de la section", groupeSuite(c), aSuite(c));      // elle se déplie, s'ouvre, prend la place de celle d'avant (anime-suites.js)
+  if (!corps && !enSurvol && !sepa && sels.every(s => { const x = s && trouve(s); return suiteVa(x, x && genre(x, ajoutDe(s))); })) h += groupe("arrivee", "L'arrivée de la section", groupeSuite(c), aArrivee(c));      // elle se déplie, s'ouvre, prend la place de celle d'avant (anime-suites.js)
   if (corps && !enSurvol) h += groupe("filpage", "Le fil de la page", porteeRang("body", "filp") + groupeFil(c), aFil(c));      // un fil se tend du haut en bas quand on défile (anime-fils.js)
   if (!enSurvol && !sepa) h += groupesSouris(c, corps, S);      // l'objet répond à la souris, une lumière la suit, le curseur change (anime-souris-volet.js)
   if (!corps && !(un && estRevele(sel))) h += groupe("survol", "Au survol de la souris", `${boutonSurvol()}<p class="petit">Ce qui change quand la souris passe sur l'objet.</p>${couleur("Couleur du texte", "c.sv.color")}${couleur("Fond", "c.sv.bg")}${couleur("Bordure", "c.sv.bdc")}
