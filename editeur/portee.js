@@ -284,7 +284,7 @@ function fenetreFonds() {
       <h3>Page par page</h3>
       <div class="fpg-liste">${pagesVersion().map(f => `<div class="fpg" data-f="${esc(f)}">${fondCarre("page", "Donner une couleur à cette page")}<div><b>${esc(nomPage(f))}</b><small></small></div><button data-suit title="Oublier le fond de cette page : elle suit de nouveau les autres">↺ Suivre les autres</button><button data-regle title="Ouvrir cette page, et régler son fond dans le volet de droite">Régler…</button></div>`).join("")}</div>
     </div>
-    <p class="petit">Une fois cette fenêtre fermée, ⌘Z annule ce qu'on y a changé. « Suivre les autres » rend une page au fond commun.</p>
+    <p class="petit">⌘Z annule ce qu'on y change. « Suivre les autres » rend une page au fond commun.</p>
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
   const R = $(".fonds-pages", dlg), haut = $(".fpg.commun", R);
   const suit = () => {
@@ -308,7 +308,7 @@ function fenetreFonds() {
     $("[data-regle]", r).onclick = () => { fermeDlg(); porteeRegleFond(f); };
   });
   $("[data-x]", dlg).onclick = () => { fermeDlg(); peint(); };
-  suit(); if (!dlg.hasAttribute("open")) ouvreDlg();
+  suit(); filDlg(fenetreFonds); if (!dlg.hasAttribute("open")) ouvreDlg();
 }
 function porteeRegleFond(f) {               // le fond en détail, dans le volet de droite : celui de la page f, ou (rien) celui de toutes les pages, sur une page qui le suit
   const la = f || (!fondPropre(page) ? page : pagesVersion().find(x => !fondPropre(x)));

@@ -88,6 +88,7 @@
     const r = d.createElement("div"); r.className = "flot-corps"; d.body.appendChild(r);
     ["keydown", "keyup"].forEach(n => d.addEventListener(n, ev => ev.stopPropagation()));
     casesDans(d);                     // les gestes sur les cases à chiffre (cases.js)
+    suitCases(d);                     // et celles où l'on écrit, pour ⌘Z (editeur.js)
     f.addEventListener("dragover", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });      // un fichier lâché à côté n'ouvre pas ce fichier à la place de la fenêtre
     f.addEventListener("drop", ev => { if (!ev.defaultPrevented) ev.preventDefault(); });
     return Promise.race([vetue, new Promise(ok => setTimeout(ok, 4000))]).then(() => r);      // on n'y peint rien tant que ses styles ne sont pas là : elle se remplit d'un coup, déjà habillée
@@ -161,8 +162,8 @@
   const PENDANT = /^(enregistrer|annuler|retablir|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
   window.atelierMenu = (n, nomFenetre) => {
     if (n === "annuler" || n === "retablir") {      // dans une fenêtre à part : ses champs d'abord, puis ce que cette fenêtre sait défaire
-      const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f, a = f && f.document.activeElement;
-      if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|color)$/.test(a.type)) return void f.document.execCommand(n === "annuler" ? "undo" : "redo");
+      const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f;
+      if (f && enSaisie(f.document.activeElement)) return void f.document.execCommand(n === "annuler" ? "undo" : "redo");
       return void window.atelier[n]();
     }
     const at = atelierOuvre.seance();      // PhotoCraft ou FilmCraft couvre la page : « Enregistrer » est pour lui, le reste toucherait une page qu'on ne voit pas

@@ -206,7 +206,7 @@ function fenetreTheme(ouvert) {
     <div class="outils"><button data-pluss>＋ Style de texte</button></div>
     <p class="petit">Pour donner un style à un texte : le choisir dans la page, puis « Style du site » dans le volet de droite. Le volet « Ajouter » propose aussi un texte tout prêt par style.</p>
     ${htmlBoutonTheme(couleurs, textes)}
-    <p class="petit">Des ambiances toutes prêtes (couleurs, polices et boutons assortis, en un clic) sont dans le volet « Ajouter », famille « Ambiances ». Tout ce qui se règle ici s'annule avec ⌘Z, une fois cette fenêtre fermée.</p>
+    <p class="petit">Des ambiances toutes prêtes (couleurs, polices et boutons assortis, en un clic) sont dans le volet « Ajouter », famille « Ambiances ». Tout ce qui se règle ici s'annule avec ⌘Z.</p>
     ${partis.length ? `<h3>Retirés, mais encore utilisés</h3><p class="petit">Des objets du site s'en servent encore et gardent leur allure. Ils disparaîtront d'ici quand plus rien ne s'en servira.</p>
     <div class="fil">${partis.map(x => `<button data-remet="${x.id}" title="Remettre dans le thème">${x.v ? `<i class="pastille" style="background:${esc(x.v.slice(0, 7))}"></i>` : ""}${esc(x.nom || x.id)} · remettre</button>`).join("")}</div>` : ""}
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
@@ -246,5 +246,6 @@ function fenetreTheme(ouvert) {
     refait(id);
   };
   brancheBoutonTheme(dlg, () => refait());      // le style de bouton du site (modeles-ambiances.js)
+  filDlg(() => fenetreTheme(($(".ts[open]", dlg) || { dataset: {} }).dataset.id));      // ⌘Z dans cette fenêtre (editeur.js)
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }

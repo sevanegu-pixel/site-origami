@@ -1113,7 +1113,7 @@ function brancheCadre() {
     menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
-  doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
+  doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true); suitCases(doc);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
   peint();
   Fil.arrive();                       // on vient ici pour voir ce que ⌘Z a changé : il s'entoure un instant (fil.js)
@@ -1137,21 +1137,28 @@ function derriere(e, t) {             // l'objet sous celui qui est choisi, au m
   return pile[i + 1] || pile[0] || t;
 }
 
-const enSaisie = e => !!e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(range|checkbox|radio|color|button|file)$/.test(e.type)));      // une case où l'on écrit : ⌘Z y reprend ce qu'on tape
+/* Une case où l'on est en train d'écrire : ⌘Z y reprend d'abord ce qu'on tape. Une fois la case validée (Entrée, ou la main ailleurs), il défait l'action qu'elle a faite. */
+const enSaisie = e => !!e && (e.isContentEditable || (!!e.__tape && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(range|checkbox|radio|color|button|file)$/.test(e.type)))));
+function suitCases(d) { [["input", true], ["change", false], ["focusin", false]].forEach(([n, v]) => d.addEventListener(n, ev => { if (ev.target && ev.target.tagName) ev.target.__tape = v; }, true)); }      // d : le document de l'appli, de la page ou d'une fenêtre à part
+suitCases(document);
 // Les menus Annuler et Rétablir de l'appli Mac (appli-mac/Atelier.swift) : même effet que les raccourcis clavier.
 function defaire(refaire) {
-  const d = enTexte ? doc : document;
-  if (enTexte || enSaisie(d.activeElement)) d.execCommand(refaire ? "redo" : "undo");
-  else if (!dlg.hasAttribute("open")) refaire ? Fil.retablit() : Fil.annule();
+  let a = enTexte ? null : document.activeElement; if (a === frame && doc) a = doc.activeElement;
+  if (enTexte || enSaisie(a)) { (enTexte ? doc : a.ownerDocument).execCommand(refaire ? "redo" : "undo"); return; }
+  if (!dlg.hasAttribute("open")) { refaire ? Fil.retablit() : Fil.annule(); return; }
+  const F = dlg.__fil; if (!F || !F.tete.isConnected) return;      // une fenêtre qui change le site à mesure (« Thème », « Fond des pages ») : ce qu'on y a fait s'y défait. Les autres ne changent rien avant leur bouton
+  const x = Fil.prochaine(!refaire); if (!x || x.quand < F.depuis) return;
+  Fil.agit(!refaire, true); F.repeint();
 }
+function filDlg(repeint) { const F = dlg.hasAttribute("open") && dlg.__fil; dlg.__fil = { depuis: F ? F.depuis : Date.now(), tete: dlg.firstElementChild, repeint }; }
 window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) };
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
   if (enTexte) { if (e.key === "Escape") { tientTexte = false; finTexte(); } return; }
-  if (dansChamp(e)) return;
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
-  if (cmd && k === "z") return fait(() => e.shiftKey ? Fil.retablit() : Fil.annule());
+  if (cmd && k === "z") { if (!enSaisie(e.target)) fait(() => defaire(e.shiftKey)); return; }      // la main sur un curseur, une liste ou une case du volet aussi
+  if (dansChamp(e)) return;
   if (cmd && k === "s") return fait(enregistre);
   if (cmd && (k === "=" || k === "+")) return fait(() => zoome(1));
   if (cmd && k === "-") return fait(() => zoome(-1));
