@@ -69,7 +69,7 @@ function cssEffet(k, volet) {
   const E = MN_EFFETS[k]; if (!E) return "";
   const B = volet ? `mep-o.mepw-volet[data-vh="${k}"]` : `mep-a .mepw-menu[data-ef="${k}"]`, S = volet ? B : `html:not(.mep-edit) ${B}`, L = volet ? ">div>ul" : " .mepw-liens";
   const x = { a: q => `${B}${L}>li>a${q}`, s: q => `${S}${L}>li>a:hover${q},${B}${L}>li>a.mepw-sur${q}`, i: q => `${S}${L}>li>a:hover${q},${B}${L}>li>a.mepw-sur${q},${B}${L}>li>a.mepw-ici${q}`,
-    o: q => `${S}${L}:hover>li>a:not(:hover)${q},${B}${L}:has(>li>a.mepw-sur)>li>a:not(.mepw-sur)${q}`, v: [`${S}${L}>li:hover+li>a`, `${S}${L}>li:has(+li:hover)>a`, `${B}${L}>li:has(>a.mepw-sur)+li>a`, `${B}${L}>li:has(+li>a.mepw-sur)>a`] };
+    o: q => `${S}${L}:has(>li>a:hover)>li>a:not(:hover)${q},${B}${L}:has(>li>a.mepw-sur)>li>a:not(.mepw-sur)${q}`, v: [`${S}${L}>li:hover+li>a`, `${S}${L}>li:has(+li:hover)>a`, `${B}${L}>li:has(>a.mepw-sur)+li>a`, `${B}${L}>li:has(+li>a.mepw-sur)>a`] };
   return E[2](x);
 }
 
@@ -95,7 +95,7 @@ const MN_OUVRE = [["", "D'un coup"], ["fondu", "En fondu"], ["descend", "En desc
 const MN_NUMEROS = [["", "Aucun"], ["1", "1, 2, 3"], ["01", "01, 02, 03"], ["A", "A, B, C"], ["a", "a, b, c"], ["I", "I, II, III"], ["i", "i, ii, iii"]];
 const MN_COMPTE = { 1: "decimal", "01": "decimal-leading-zero", A: "upper-alpha", a: "lower-alpha", I: "upper-roman", i: "lower-roman" };
 
-const MN_CLES = ["ef", "num", "pre", "suf", "icp", "lf", "lbe", "lom", "dc", "tw", "twd", "eg", "tv", "pr", "sd", "sq", "sbe", "stt", "fl", "bs", "blg", "vd", "vj", "vv", "vq", "vh", "vs", "vtl", "vp", "vbi", "vfl", "vr", "sv", "th"];
+const MN_CLES = ["ef", "num", "pre", "suf", "icp", "lf", "lbe", "lom", "dc", "tw", "twd", "eg", "tv", "pr", "sd", "sq", "sbe", "stt", "fl", "bs", "blg", "blo", "vd", "vj", "vv", "vq", "vh", "vs", "vtl", "vp", "vbi", "vfl", "vr", "sv", "th"];
 const plein_ = v => v != null && v !== "" && v !== false && v !== 0;
 const signeMenu = v => typeof v === "string" && !PICTOS[v] ? `<span class="mepw-ic g" aria-hidden="true">${esc(v.slice(0, 8))}</span>` : picto(v, "mepw-ic");
 function menuRiche(d) {               // ce menu se sert-il d'un des réglages d'ici ?
@@ -108,7 +108,7 @@ function cssMenu(d) {                 // les morceaux de CSS_ELEMENTS dont ce me
   if (MN_EFFETS[d.ef]) r.push("mnef-" + d.ef);
   if (/^(cartes|bandes|rangs)$/.test(d.pr)) r.push("mnpr-" + d.pr);
   if (sous || d.fl) r.push("mnsous");
-  if (d.burger) { if (d.bs) r.push("mnburger"); r.push("mnvolet"); if (MN_EFFETS[d.vh]) r.push("mnvh-" + d.vh); }
+  if (d.burger) { if (d.bs) r.push("mnburger"); if (d.blo && d.bs !== "mot") r.push("mnblo"); r.push("mnvolet"); if (MN_EFFETS[d.vh]) r.push("mnvh-" + d.vh); }
   return r;
 }
 function varsMenu(d) {                // les variables que lisent ces règles, en plus de celles du menu (elements.js)
@@ -145,7 +145,7 @@ function htmlMenu(d, vars) {          // vars : les variables de tout menu (elem
   return `<nav class="mepw mepw-menu" aria-label="${esc(d.nom || "Menu")}" data-r data-sens="${v ? "v" : "h"}"${A("burger", vb)}${A("volet", d.volet)}${d.trait && !d.ef ? " data-trait" : ""}${d.def && !vb ? " data-def" : ""}${d.sep ? " data-sep" : ""}${d.sa === "d" ? ' data-sa="d"' : ""}${sousACote(d) ? " data-sv" : ""}${v && d.th ? " data-th" : ""}`
     + `${A("ef", MN_EFFETS[d.ef] ? d.ef : "")}${compte ? " data-num" : ""}${A("icp", /^(h|d|seul)$/.test(d.icp) ? d.icp : "")}${d.icp === "seul" ? A("icb", /^[dghb]$/.test(d.icb) ? d.icb : v ? "d" : "b") : ""}${d.lbe ? " data-lbe" : ""}${A("lom", /^(douce|dure)$/.test(d.lom) ? d.lom : "")}${A("dc", MN_DECOUPES[d.dc] ? d.dc : "")}${d.tw ? " data-tw" : ""}${d.twd ? " data-twd" : ""}${d.eg ? " data-eg" : ""}${A("tv", /^[gd]$/.test(d.tv) ? d.tv : "")}`
     + `${A("pr", /^(cartes|bandes|rangs)$/.test(d.pr) ? d.pr : "")}${d.pr ? A("pri", d.pri === "dessous" ? "dessous" : "dessus") : ""}${d.pra ? " data-pra" : ""}${A("sd", pris(MN_SOUS, d.sd))}${A("sq", pris(MN_OUVRE, d.sq))}${A("fl", /^(chevron|plus|triangle)$/.test(d.fl) ? d.fl : "")}`
-    + (vb ? `${A("bs", pris(MN_BURGERS, d.bs))}${d.blg ? " data-blg" : ""}${A("vd", pris(MN_DISPOS, d.vd))}${A("vj", /^[gcd]$/.test(d.vj) ? d.vj : "")}${A("vv", /^[hmb]$/.test(d.vv) ? d.vv : "")}${A("vq", pris(MN_ARRIVEES, d.vq))}${A("vh", MN_EFFETS[d.vh] ? d.vh : "")}${d.vs ? " data-vs" : ""}${A("vtl", d.vtl)}${A("vp", d.vp)}${d.vbi ? A("vbi", adresseImage(d.vbi)) : ""}` : "")
+    + (vb ? `${A("bs", pris(MN_BURGERS, d.bs))}${d.blg ? " data-blg" : ""}${d.blo && d.bs !== "mot" ? " data-blo" : ""}${A("vd", pris(MN_DISPOS, d.vd))}${A("vj", /^[gcd]$/.test(d.vj) ? d.vj : "")}${A("vv", /^[hmb]$/.test(d.vv) ? d.vv : "")}${A("vq", pris(MN_ARRIVEES, d.vq))}${A("vh", MN_EFFETS[d.vh] ? d.vh : "")}${d.vs ? " data-vs" : ""}${A("vtl", d.vtl)}${A("vp", d.vp)}${d.vbi ? A("vbi", adresseImage(d.vbi)) : ""}` : "")
     + st(Object.assign({}, vars, varsMenu(d), compte ? { "--mw-num": compte } : {}))
     + `>${vb ? `<button type="button" class="mepw-burger" aria-label="Ouvrir le menu" aria-expanded="false"><b><i></i><i></i><i></i></b>${d.bl || d.bs === "mot" ? `<span>${esc(d.bl || "Menu")}</span>` : ""}</button>` : ""}<ul class="mepw-liens">${lis}</ul></nav>`;
 }
@@ -209,6 +209,7 @@ function htmlMenu(d, vars) {          // vars : les variables de tout menu (elem
       + `${N}[data-sd="colonnes"] .mepw-sous .mepw-im{display:block;flex:none;width:64px;height:64px;object-fit:cover;border-radius:calc(var(--mw-sr,0px)*.4)}${N}[data-sd="cartes"][data-sens="h"] .mepw-sous a{flex-direction:column;align-items:stretch;gap:.6em}${N}[data-sd="cartes"] .mepw-sous .mepw-im{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:calc(var(--mw-sr,0px)*.5)}`
       + ["fondu:opacity:0", "descend:opacity:0;transform:translateY(-12px)", "zoom:opacity:0;transform:scale(.95)"].map(x => { const [k, de] = x.split(/:(.*)/), K = "mnS" + k; return `${N}[data-sq="${k}"][data-sens="h"] .mepw-sous{animation:${K} .24s ease-out}@keyframes ${K}{from{${de}}}`; }).join("") + `${N}[data-sq="deplie"][data-sens="h"] .mepw-sous{animation:mnSdeplie .32s cubic-bezier(.2,.8,.2,1)}@keyframes mnSdeplie{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 -40px -40px -40px)}}`
       + `${N}[data-r][data-sens="h"] .mepw-sous::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:14px}${TEL}{${N}[data-sd][data-sens="h"] .mepw-sous{grid-template-columns:1fr}}`,
+    mnblo: `@media (max-width:760px){${N}[data-blo] .mepw-burger span{display:none}}`,      // le mot à côté du ☰, à l'ordinateur seulement
     mnburger: `${N}[data-blg] .mepw-burger{flex-direction:row-reverse}${N} .mepw-burger i{transition:transform .25s,width .25s}${N}[data-bs="deux"] .mepw-burger i:nth-child(2),${N}[data-bs="mot"] .mepw-burger b{display:none}${N}[data-bs="deux"] .mepw-burger b{gap:calc(var(--mw-bt,44px)*.2)}${N}[data-bs="court"] .mepw-burger i:nth-child(3){width:58%;margin-left:auto}${H_}${N}[data-bs="court"] .mepw-burger:hover i:nth-child(3){width:100%}`
       + `${N}[data-bs="bancal"] .mepw-burger i:nth-child(1){transform:rotate(-7deg)}${N}[data-bs="bancal"] .mepw-burger i:nth-child(2){transform:rotate(4deg);width:86%}${N}[data-bs="bancal"] .mepw-burger i:nth-child(3){transform:rotate(-3deg);width:94%;margin-left:auto}${H_}${N}[data-bs="bancal"] .mepw-burger:hover i:nth-child(n){transform:none}`
       + `${N}[data-bs="points"] .mepw-burger b,${N}[data-bs="grille"] .mepw-burger b{flex-direction:row;justify-content:space-between;width:calc(var(--mw-bt,44px)*.46)}${N}[data-bs="points"] .mepw-burger i,${N}[data-bs="grille"] .mepw-burger i{width:calc(var(--mw-bt,44px)*.11);height:calc(var(--mw-bt,44px)*.11);border-radius:50%}${N}[data-bs="grille"] .mepw-burger i{box-shadow:0 calc(var(--mw-bt,44px)*.175),0 calc(var(--mw-bt,44px)*-.175)}`

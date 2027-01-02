@@ -69,7 +69,7 @@
       T("On t'envoie<br>des nouvelles ?", C(-560, 110, 640, { fs: 78, lh: 1 }), M(200, { fs: 44, lh: 1.04 }), "t1", NOIR, "Titre"), T("Une fois par mois, et ça se plie très bien.", C(-556, "+18", 460), M("+12"), "t5", NOIR, "Texte"), X("formulaire", lettre("affiche", K(P3, 0, R)), C(-556, "+24", 460), M("+18"), c(NOIR, { st: "t5" }), "Inscription"),
     ] })),
 
-    section("infolettre-fine", "Une ligne, un champ", "infolettre newsletter bande fine simple inscription minimal", () => ({ h: 0, hb: 70, hm: 0, hbm: 50, c: { bg: N, bords: 0 }, objets: [
+    section("infolettre-fine", "Une ligne, un champ", "infolettre newsletter bande fine simple inscription minimal", () => ({ h: 0, hb: 70, hm: 0, hbm: 50, c: { bg: N }, objets: [
       L(E(40, { h: 24 }), Em(24, { h: 20 }), { pts: [[0, 50], [100, 50]], couleur: P3, ep: 2, tremble: 12, trn: 30 }, "Ligne"), T("Les prochaines dates, avant tout le monde.", C(-560, 110, 520, { fs: 40, lh: 1.12 }), M(66, { fs: 31, lh: 1.12 }), "t2", CL, "Titre"), X("formulaire", lettre("fil", K(N, 1), { bouton: "Je m'inscris" }), C(20, 104, 540), M("+20"), c(CL, { st: "t5" }), "Inscription"),
     ] })),
 
@@ -107,7 +107,7 @@
       B("Je m'inscris", C(-110, 462, 220, { h: 60 }), C(-105, 764, 210, { h: 56 }), BT_NOIR),
     ] }; }),
 
-    section("petite-annonce", "Petite annonce en haut", "bandeau info annonce fin haut page nouveau fermer", () => ({ h: 64, hm: 92, c: { bg: JAUNE, bords: { bas: { type: "main", amp: 6, n: 26, graine: 4 } } }, objets: [
+    section("petite-annonce", "Petite annonce en haut", "bandeau info annonce fin haut page nouveau fermer", () => ({ h: 64, hm: 92, bords: { bas: { type: "main", amp: 6, n: 26, graine: 4 } }, c: { bg: JAUNE }, objets: [
       F("etoilebancale", C(-560, -20, 40, { h: 40, accy: "m" }), C(-178, -17, 34, { h: 34, accy: "m" }), c({ bg: R }, sansfin("tourne", { dur: 9 })), "Étoile"), T("<b>Date ajoutée :</b> samedi 21 mars à 17 h. <a href=\"#\">Réserver</a>", C(-500, -13, 1000, { fs: 18, lh: 1.4, accy: "m" }), C(-134, -10, 300, { fs: 15, lh: 1.35, accy: "m" }), "t5", NOIR, "Annonce"),
     ] })),
 
@@ -137,7 +137,7 @@
 
   /* ---------- Pieds de page ---------- */
   const pied = f => () => Object.assign({ partout: true, place: "bas" }, f());
-  ajouteModeles("Sections", [
+  ajouteModeles("En-têtes et pieds de page", [
     section("pied-nom-geant", "Pied : le nom en énorme", "footer pied de page nom géant coupé typographie menu", pied(() => ({ h: 440, hb: 30, hm: 0, hbm: 24, c: { bg: R }, objets: [
       X("reseaux", reseaux(42, W, R), C(560 - large(42), 50, large(42)), M(40, { w: large(42) }), {}, "Réseaux"), X("menu", { items: liens(), sens: "h", gap: 30 }, C(-560, 60, 860, { fs: 18, lh: 1.4 }), M("+24", { fs: 18, lh: 1.5, sous: "Réseaux" }), CL, "Menu"), T(mention(), C(-560, "+20", 700, { fs: 14, sous: "Menu" }), M("+18", { fs: 13 }), "t5", CL, "Mentions"),
       T("Nom du site", C(-620, "+26", 1240, { fs: 236, lh: 1 }), C(-185, "+20", 370, { fs: 74, lh: 1.05 }), "t1", c(mil, CL, { blanc: "nowrap" }), "Nom"),
@@ -154,7 +154,7 @@
       F("", E(426, { h: 94, bords: { haut: { type: "main", amp: 10, n: 10, graine: 3 } } }), Em("-12", { h: 150, sous: "Toile 2", jusqua: "Mentions", pad: 34, bords: { haut: { type: "main", amp: 8, n: 6, graine: 3 } } }), { bg: N }, "Sol"), X("reseaux", reseaux(38, P3, N), C(560 - large(38), 460, large(38)), M("+30", { w: large(38), dans: "Sol" }), {}, "Réseaux"), T(mention(), C(-560, 470, 700, { fs: 14 }), M("+20", { fs: 12.5 }), "t5", CL, "Mentions"),
     ] }))),
 
-    section("pied-bancal", "Pied : colonnes de travers", "footer pied de page bancal biais colonnes contact menu", pied(() => ({ h: 0, hb: 30, hm: 0, hbm: 30, c: { bg: V, bords: { haut: { type: "penche", inc: 60 } } }, objets: [
+    section("pied-bancal", "Pied : colonnes de travers", "footer pied de page bancal biais colonnes contact menu", pied(() => ({ h: 0, hb: 30, hm: 0, hbm: 30, bords: { haut: { type: "penche", inc: 60 } }, c: { bg: V }, objets: [
       F("bancal", C(-600, 110, 380, { h: 290 }), C(-180, 80, 360, { h: 210 }), { bg: JAUNE }, "Carte 1"), T("Passe nous voir", C(-565, 145, 310, { fs: 36, lh: 1.1 }), C(-150, 108, 280, { fs: 30, lh: 1.1 }), "t2", NOIR, "Titre 1"), T("Rue et numéro<br>Code postal, ville<br>" + lienMail(), C(-565, "+18", 310), C(-150, "+10", 280), "t5", NOIR, "Adresse"),
       F(["bancal", { f: 5, z: 4 }], C(-190, 90, 360, { h: 300, jusqua: "Menu", pad: 46 }), C(-180, "+16", 360, { h: 200, sous: "Carte 1", jusqua: "Menu", pad: 30 }), { bg: N }, "Carte 2"), X("menu", { items: liens(), sens: "v", gap: 10 }, C(-146, 136, 280, { fs: 23, lh: 1.35 }), C(-146, "+28", 290, { fs: 20, lh: 1.35, dans: "Carte 2" }), c(CL, { st: "t3" }), "Menu"),
       F(["bancal", { f: 7, z: 7 }], C(200, 120, 400, { h: 260 }), C(-180, "+16", 360, { h: 156, sous: "Carte 2" }), { bg: R }, "Carte 3"), T("Reste en contact", C(236, 156, 330, { fs: 36, lh: 1.1 }), C(-150, "+28", 300, { fs: 28, lh: 1.1, dans: "Carte 3" }), "t2", CL, "Titre 3"), X("reseaux", reseaux(46, W, R), C(236, "+22", large(46)), C(-150, "+14", large(46)), {}, "Réseaux"), T(mention(), C(-560, "+36", 1120, { fs: 14, sous: ["Carte 1", "Carte 2"] }), M("+26", { fs: 12.5, sous: "Carte 3" }), "t5", c(CL, mil), "Mentions"),
@@ -169,13 +169,13 @@
       F("bateau", C(200, 52, 150, { h: 110 }), C(30, 40, 104, { h: 78 }), c({ bg: N }, sansfin("balance", { amp: 7, dur: 3.5 })), "Bateau"), ...[[130, P3, 18, 5], [170, R, 14, 6], [214, V, 20, 4]].map(([y, co, amp, n], i) => F("", C(-900, y, 1800, { h: 460 - y, bords: { haut: { type: "vague", amp, n } } }), C(-280, y - 20, 560, { h: 300, jusqua: "Mentions", pad: 60, bords: { haut: { type: "vague", amp: amp * .6, n: Math.ceil(n / 2) } } }), c({ bg: co }, sansfin("flotte", { amp: 10, dur: 4 + i * 1.3 })), "Vague " + (i + 1))),
       T("À la prochaine", C(-560, 262, 600, { fs: 54, lh: 1.05 }), M(246, { fs: 40, lh: 1.05 }), "t1", CL, "Titre"), X("menu", { items: liens(), sens: "h", gap: 26 }, C(-560, "+18", 760, { fs: 17, lh: 1.4 }), M("+14", { fs: 18, lh: 1.5 }), CL, "Menu"), X("reseaux", reseaux(44, W, V), C(560 - large(44), 284, large(44)), M("+20", { w: large(44) }), {}, "Réseaux"), T(mention(), C(-560, 396, 1120, { fs: 14 }), M("+22", { fs: 12.5 }), "t5", CL, "Mentions"),
     ] }))),
-  ], "Pieds de page");
+  ], "Pieds de page de caractère");
 
   /* ---------- les groupes de la famille : leur ordre, et les sections d'avant rangées avec les autres ---------- */
-  ORDRE_GROUPES.Sections = ["Grandes ouvertures", "Titres de page", "Textes et images", "Galeries", "Vidéo et son", "Équipe", "Presse et témoignages", "Chiffres", "Étapes et frises", "Autour du spectacle", "Tournée", "Tarifs et billetterie", "Ateliers et stages", "Espace pro", "Journal et articles", "Boutique", "Fêtes et invitations", "Questions", "Appels et bandeaux", "Contact et infolettre", "Liens et réseaux", "Partenaires", "En-têtes", "Pieds de page"];
+  ORDRE_GROUPES.Sections = ["Grandes ouvertures", "Titres de page", "Textes et images", "Galeries", "Vidéo et son", "Équipe", "Presse et témoignages", "Chiffres", "Étapes et frises", "Autour du spectacle", "Tournée", "Tarifs et billetterie", "Ateliers et stages", "Espace pro", "Journal et articles", "Boutique", "Fêtes et invitations", "Questions", "Appels et bandeaux", "Contact et infolettre", "Liens et réseaux", "Partenaires"];
   const range = (groupe, modeles, cases) => rangeCases(groupe, modeles.map(k => "mod:sec-" + k).concat((cases || []).map(k => "sec:" + k)));
   range("Grandes ouvertures", ["bandeau-degrade", "bandeau-photo", "bandeau-typo", "bandeau-moitie"], ["bandeau"]); range("Textes et images", ["citation", "colonnes", "cartes-images"], ["texte", "texteImage", "imageTexte", "blocs"]);
   range("Galeries", ["diaporama", "bande-photos"], ["galerie"]); range("Équipe", ["equipe"]); range("Presse et témoignages", ["temoignages"]); range("Chiffres", ["chiffres"]); range("Étapes et frises", ["etapes"]);
   range("Tarifs et billetterie", ["tarifs", "agenda"]); range("Questions", ["questions", "onglets-infos"]); range("Appels et bandeaux", ["appel", "rebours", "bandeau-defilant"]); range("Contact et infolettre", ["infolettre", "contact-centre"], ["contact"]);
-  range("Partenaires", ["partenaires"]); range("En-têtes", ["entete-centre", "entete-bouton"], ["entete"]); range("Pieds de page", ["pied-colonnes"], ["pied"]);
+  range("Partenaires", ["partenaires"]);
 })();

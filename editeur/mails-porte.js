@@ -6,6 +6,7 @@
      agit(b, fils, quoi, x)                         ranger : l'écran change tout de suite, Gmail suit (ou plus tard, au retour de la connexion)
      envoie(b, m), sortie(), rattrape(id)           la boîte d'envoi : quelques secondes pour changer d'avis, puis le mail part
      appel(b, "fonction", …)                        n'importe quelle porte du script
+   Une boîte déjà installée par l'appli Boîte mail (compte.sorte « bm ») a son propre programme, qui parle autrement : mails-ancien.js traduit, le reste n'en sait rien.
    « boites-change » part sur window ({ detail: { b, quoi } }) quand quelque chose a bougé.
    Les clés et les mails restent sur cet ordinateur : jamais dans le dossier du site, qui peut être public. */
 "use strict";
@@ -16,7 +17,8 @@ const MailsPorte = (() => {
     hors: "Pas de connexion : ce qui est gardé ici reste lisible.", muet: "La boîte ne répond pas : la connexion est peut-être coupée.", lent: "Google met trop de temps à répondre. Réessayer dans un moment.", parti_: "Le script de cette boîte ne répond plus : il a peut-être été retiré du compte Google.",
     cle: "Le script ne reconnaît pas cette clé : il faut y recoller le code donné par l'appli.", service: "Le service « Gmail API » n'est pas ajouté au script.", droits: "Le script n'a pas l'accord de Google pour lire Gmail.",
     trop: "Gmail a atteint sa limite pour l'instant. Réessayer plus tard.", absent: "Ce mail n'est plus dans Gmail.", adresse: "Gmail refuse une des adresses.", programme: "Ce mail est programmé : annuler d'abord son envoi.", passe: "Cette heure est déjà passée.", loin: "Un envoi se programme un an à l'avance au plus.", parti: "Ce mail est déjà parti.",
-    panne: "Gmail ne répond pas. Réessayer dans un moment.", ancien: "Le script de cette boîte est trop ancien pour ça : le mettre à jour.", inconnue: "Le script de cette boîte ne sait pas faire ça : le mettre à jour.", vide: "Il manque quelque chose." };
+    panne: "Gmail ne répond pas. Réessayer dans un moment.", ancien: "Le script de cette boîte est trop ancien pour ça : le mettre à jour.", inconnue: "Le script de cette boîte ne sait pas faire ça : le mettre à jour.", vide: "Il manque quelque chose.",
+    delie: "Boîte mail ne reconnaît plus cet ordinateur : il faut le relier de nouveau.", bm: "Cette boîte, installée par Boîte mail, ne sait pas faire ça." };
   const souci = (code, dit) => Object.assign(new Error(MOTS[code] || dit || "Gmail n'a pas accepté."), { code, dit: dit || "" });
 
   /* ---------- les comptes : { id, url, cle, email, nom, couleur, envoi: [{ email, nom, signature, defaut }], version, h } ---------- */
@@ -27,17 +29,28 @@ const MailsPorte = (() => {
   function change(id, fn) { const c = compte(id); if (!c) return; fn(c); ecris(); annonce(id, "comptes"); }
   async function relie(o) {           // une adresse de script et sa clé : il doit répondre ; rend le compte
     const url = String(o.url || "").trim(); if (!S.FORME.test(url)) throw souci("forme", "Ce n'est pas l'adresse d'un script Google : elle commence par https://script.google.com et finit par /exec.");
-    const r = await parle({ url, cle: o.cle }, "bonjour", []), deja = L.find(c => c.email === r.email), pris = new Set(L.map(c => c.couleur));
-    const c = Object.assign(deja || { id: nouvelId(), couleur: TEINTES.find(t => !pris.has(t)) || TEINTES[0], nom: "" }, { url, cle: o.cle, email: r.email, envoi: r.envoi || [], version: r.version });
-    if (!deja) L.push(c); ecris(); annonce(c.id, "comptes"); veille(); remplit(c.id); return c;
+    const sorte = o.sorte || "", r = await parle({ url, cle: o.cle, sorte, email: o.email || "" }, "bonjour", []), deja = L.find(c => c.email === r.email), pris = new Set(L.map(c => c.couleur));
+    if (deja && (deja.sorte || "") !== sorte) { for (const s of ["listes", "fils", "divers"]) await B.vide(s, deja.id + "|"); [...vues.keys()].filter(k => k.startsWith(deja.id + "|")).forEach(k => vues.delete(k)); dossiersLus.delete(deja.id); }      // elle change de programme : ce qui est gardé ici ne se lit plus pareil
+    const c = Object.assign(deja || { id: nouvelId(), couleur: TEINTES.find(t => !pris.has(t)) || TEINTES[0], nom: "" }, { url, cle: o.cle, sorte, moteur: r.moteur || 0, email: r.email, envoi: r.envoi || [], version: r.version });
+    if (!deja) L.push(c); ecris(); await imagesSignees(c); annonce(c.id, "comptes"); veille(); remplit(c.id); return c;
   }
   async function oublie(id) { L = L.filter(c => c.id !== id); ecris(); for (const s of ["listes", "fils", "divers", "sortie", "gestes"]) await B.vide(s, id + "|"); for (const x of await B.tout("envois", "")) if (x.b === id) await B.del("envois", x.id); [...vues.keys()].filter(k => k.startsWith(id + "|")).forEach(k => vues.delete(k)); annonce(id, "comptes"); }
+  /* Les signatures d'une boîte. Celles de Boîte mail ont des images à elle : trop lourdes pour la liste des comptes, elles sont rangées avec les mails. */
+  const signees = new Map(); async function imagesSignees(c) { if (c.sorte !== "bm") return; const r = {}; for (const x of c.envoi) if (/cid:/.test(x.signature)) r[x.email] = await MailsAncien.avecImages(c, (n, a) => demande(c, n, a), x.signature); signees.set(c.id, r); await B.put("divers", c.id + "|signees", r); }
+  const signature = (b, de, sienne) => { const c = compte(b) || {}, x = (c.envoi || []).find(y => y.email === de) || {}; return String(c.signature != null && !sienne ? c.signature : (signees.get(b) || {})[de] || String(x.signature || "").replace(/<img\b[^>]*\bcid:[^>]*>/gi, "")).trim(); };
+  async function rafraichit(b) { const r = await appel(b, "bonjour"), c = compte(b); if (!c || r.email !== c.email) return; change(b, c => Object.assign(c, { envoi: r.envoi || c.envoi, version: r.version, moteur: r.moteur || 0 })); await imagesSignees(c); }      // une adresse, un nom ou une signature changés chez Gmail
+  /* pourquoi un mail ne peut pas attendre son heure dans cette boîte ; rien quand il peut */
+  const sansHeure = (b, relance) => { const c = compte(b); return c && c.sorte === "bm" ? MailsAncien.sansHeure(c, relance) : ""; };
   /* le même compte sur un autre ordinateur : un code à coller ; il vaut la clé, il ne se montre qu'à soi */
-  const code = id => { const c = compte(id); return "origami-boite:" + btoa(JSON.stringify({ u: c.url, c: c.cle })).replace(/=+$/, ""); };
-  function decode(t) { const m = /origami-boite:([A-Za-z0-9+/]+)/.exec(String(t || "")); if (!m) return null; try { const o = JSON.parse(atob(m[1])); return S.FORME.test(o.u) && o.c ? { url: o.u, cle: o.c } : null; } catch (e) { return null; } }
+  const code = id => { const c = compte(id); return "origami-boite:" + btoa(JSON.stringify(c.sorte ? { u: c.url, c: c.cle, s: c.sorte, e: c.email } : { u: c.url, c: c.cle })).replace(/=+$/, ""); };
+  function decode(t) { const m = /origami-boite:([A-Za-z0-9+/]+)/.exec(String(t || "")); if (!m) return MailsAncien.decode(t); try { const o = JSON.parse(atob(m[1])); return S.FORME.test(o.u) && o.c ? Object.assign({ url: o.u, cle: o.c }, o.s === "bm" ? { sorte: "bm", email: o.e || "" } : {}) : null; } catch (e) { return null; } }
 
   /* ---------- parler au script ---------- */
   async function parle(c, f, args, ms) {
+    if (c.sorte !== "bm") return demande(c, f, args, ms);
+    try { return await MailsAncien.fait(c, f, args, (n, a) => demande(c, n, a, ms)); } catch (e) { if (!e.code) throw e; throw souci(e.code === "inconnue" ? "bm" : e.code, e.dit); }
+  }
+  async function demande(c, f, args, ms) {
     if (navigator.onLine === false) throw souci("hors");
     const arret = new AbortController(), t = setTimeout(() => arret.abort(), ms || 90000); let r, x;
     try {
@@ -45,7 +58,7 @@ const MailsPorte = (() => {
       if (r.status === 404 || r.status === 410) throw souci("parti_"); x = await r.text();
     } catch (e) { if (e.code && MOTS[e.code]) throw e; throw souci(e.name === "AbortError" ? "lent" : navigator.onLine === false ? "hors" : "muet"); } finally { clearTimeout(t); }
     try { x = JSON.parse(x); } catch (e) { throw souci(r.status >= 500 ? "panne" : "parti_"); }
-    if (!x.ok) throw souci(x.erreur || "gmail", x.dit); return x.r;
+    if (!x.ok) { const y = c.sorte === "bm" ? MailsAncien.souci(x.erreur) : { code: x.erreur || "gmail", dit: x.dit }; throw souci(y.code, y.dit); } return x.r;
   }
   const LONGS = /^(envoie|envoieTous|programme|programmeTous|programmeRetireTous|reponses|brouillon|programmeMaintenant)$/;
   /* le nom de qui écrit par un formulaire du site : voir nomSite (mails-mime.js) */
@@ -59,7 +72,7 @@ const MailsPorte = (() => {
     else if (f === "neuf") (r.arrives || []).forEach(m => { if (m.de && m.de === bout(m.objet)) m.de = MailsMime.nomSite(m.de, m.email, m.extrait); });
     return r;
   }
-  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = nomme(f, await parle(c, f, args, LONGS.test(f) ? 300000 : 90000), args); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
+  async function appel(b, f, ...args) { const c = typeof b === "string" ? compte(b) : b; if (!c) throw souci("parti_"); try { const r = nomme(f, await parle(c, f, args, LONGS.test(f) ? 300000 : 90000), args); etat(c.id, ""); return r; } catch (e) { if (/^(hors|muet|lent|parti_|cle|delie|service|droits|panne)$/.test(e.code)) etat(c.id, e.code); throw e; } }
   const lot = async (b, l) => (await appel(b, "lot", l)).map(x => x.ok ? x.r : souci(x.erreur, x.dit));
   const etats = {}, etat = (id, x) => { if ((etats[id] || "") !== x) { etats[id] = x; annonce(id, "etat"); } };
 
@@ -104,7 +117,7 @@ const MailsPorte = (() => {
 
   /* ---------- les listes ---------- */
   const vues = new Map(), dossiersLus = new Map();      // vues : « compte|vue » → { fils, suite, quand, perime }
-  const demande = vue => vue.startsWith("lib:") ? { libelle: vue.slice(4) } : vue.startsWith("q:") ? { dossier: "tous", q: vue.slice(2) } : { dossier: vue }, gardee = vue => !vue.startsWith("q:");
+  const voulu = vue => vue.startsWith("lib:") ? { libelle: vue.slice(4) } : vue.startsWith("q:") ? { dossier: "tous", q: vue.slice(2) } : { dossier: vue }, gardee = vue => !vue.startsWith("q:");
   const montre = (v, vue) => Object.assign({}, v, { fils: v.fils.filter(f => dedans(f, vue)) });
   async function copie(b, vue) {
     const k = b + "|" + vue; if (!vues.has(k) && gardee(vue)) { const v = await B.get("listes", k); if (v && !vues.has(k)) { v.perime = 1; repasse(b, v.fils, 0); vues.set(k, v); } }
@@ -113,11 +126,11 @@ const MailsPorte = (() => {
   const poseListe = (b, vue, r, t0, suite) => {
     const k = b + "|" + vue, av = vues.get(k); repasse(b, r.fils, t0); let fils = r.fils;
     if (suite && av) { const la = new Set(av.fils.map(f => f.id)); fils = av.fils.concat(r.fils.filter(f => !la.has(f.id))); } else if (av && av.fils.length > r.fils.length && r.suite) { const neufs = new Set(r.fils.map(f => f.id)), fin = r.fils.length ? r.fils[r.fils.length - 1].date : 0; fils = r.fils.concat(av.fils.filter(f => !neufs.has(f.id) && f.date < fin)); }      // relire le haut de la liste n'en perd pas la suite déjà lue
-    const v = { fils, suite: suite || !av || !av.suite || fils === r.fils ? r.suite : av.suite, quand: Date.now(), perime: av && av.perime > t0 ? av.perime : 0 }; vues.set(k, v);
+    const v = { fils, suite: suite || !av || !av.suite || fils === r.fils ? r.suite : av.suite, quand: Date.now(), perime: r.trous ? t0 : av && av.perime > t0 ? av.perime : 0 }; vues.set(k, v);
     if (gardee(vue)) B.put("listes", k, { fils: fils.slice(0, 120), suite: fils.length > 120 ? "" : v.suite, quand: v.quand }); return montre(v, vue);
   };
   async function relis(b, vue, suite) {
-    const t0 = Date.now(), o = Object.assign(demande(vue), suite ? { suite } : {});
+    const t0 = Date.now(), o = Object.assign(voulu(vue), suite ? { suite } : {});
     if (suite) return poseListe(b, vue, await appel(b, "liste", o), t0, suite);
     const [l, d] = await lot(b, [["liste", [o]], ["dossiers", []]]); if (!(d instanceof Error)) poseDossiers(b, d); if (l instanceof Error) throw l; return poseListe(b, vue, l, t0);
   }
@@ -144,13 +157,13 @@ const MailsPorte = (() => {
   /* De quoi lire sans connexion : les conversations récentes, rangées ici petit à petit, et seulement celles qui ont changé. */
   const GARDE = 150, remplissage = {};
   async function remplit(b) {
-    if (remplissage[b] || !compte(b) || compte(b).sansCopie) return; remplissage[b] = true;
+    if (remplissage[b] || !compte(b) || compte(b).sansCopie) return; remplissage[b] = true; const bm = compte(b).sorte === "bm", N = bm ? 40 : 90, n = bm ? 10 : 30;      // le programme de Boîte mail ouvre les conversations une par une : on lui en demande moins
     try {
-      const voulues = []; for (const vue of ["reception", "suivis", "envoyes"]) { let v = await copie(b, vue); if (!v || v.perime) v = await relis(b, vue); if (vue === "reception") for (let i = 0; i < 3 && v.suite && v.fils.length < 90; i++) v = await relis(b, vue, v.suite); voulues.push(...v.fils.slice(0, vue === "reception" ? 90 : 30)); }
+      const voulues = []; for (const vue of ["reception", "suivis", "envoyes"]) { let v = await copie(b, vue); if (!v || v.perime) v = await relis(b, vue); if (vue === "reception") for (let i = 0; i < 3 && v.suite && v.fils.length < N; i++) v = await relis(b, vue, v.suite); voulues.push(...v.fils.slice(0, vue === "reception" ? N : n)); }
       const ids = []; for (const f of voulues) if (!ids.includes(f.id)) { const t = await filCopie(b, f.id); if (!t || t.h !== f.h) ids.push(f.id); }
       while (ids.length && compte(b)) { const t0 = Date.now(), l = await appel(b, "ouvreTous", ids.splice(0, 12)); for (const t of l) await poseFil(b, t, t0); await new Promise(r => setTimeout(r, 1500)); }
       const cles = await B.cles("fils", b + "|"); if (cles.length > GARDE * 2) { const T = (await B.tout("fils", b + "|")).map(t => [t.id, t.vu || 0]).sort((x, y) => y[1] - x[1]).slice(GARDE); const utiles = new Set(voulues.map(f => f.id)); for (const [id] of T) if (!utiles.has(id)) await B.del("fils", b + "|" + id); }
-      if (!(await B.get("divers", b + "|adresses") || {}).l || Date.now() - (await B.get("divers", b + "|adresses")).quand > 3 * 864e5) await B.put("divers", b + "|adresses", { quand: Date.now(), l: await appel(b, "adresses") });
+      if (!(await B.get("divers", b + "|adresses") || {}).l || Date.now() - (await B.get("divers", b + "|adresses")).quand > 3 * 864e5) { await B.put("divers", b + "|adresses", { quand: Date.now(), l: await appel(b, "adresses") }); await rafraichit(b); }
       annonce(b, "gardes");
     } catch (e) { if (!e.code) console.warn(e); } finally { remplissage[b] = false; }
   }
@@ -204,11 +217,11 @@ const MailsPorte = (() => {
   }
   function veille() {
     if (!L.length) { clearTimeout(tour); tour = null; return; } if (tour) return; let n = 0;
-    const va = async () => { const devant = document.visibilityState !== "hidden" && navigator.onLine !== false; if (devant || n % 7 === 0) { await rejoue().catch(() => {}); await Promise.all(L.map(c => sonde(c.id))); } n++; tour = L.length ? setTimeout(va, 25000) : null; };
+    const va = async () => { const devant = document.visibilityState !== "hidden" && navigator.onLine !== false; if (devant || n % 7 === 0) { await rejoue().catch(() => {}); await Promise.all(L.filter(c => c.sorte !== "bm" || n % 2 === 0).map(c => sonde(c.id))); } n++; tour = L.length ? setTimeout(va, 25000) : null; };
     tour = setTimeout(va, 400);
   }
   window.addEventListener("online", () => { L.forEach(c => etat(c.id, "")); rejoue().then(() => L.forEach(c => sonde(c.id))).catch(() => {}); }); window.addEventListener("offline", () => annonce(null, "etat"));
-  const demarre = async () => { for (const c of L) await dossiers(c.id); await chargeSortie(); annonce(null, "dossiers"); veille(); setTimeout(() => L.forEach(c => remplit(c.id)), 12000); };
+  const demarre = async () => { for (const c of L) { await dossiers(c.id); if (c.sorte === "bm") signees.set(c.id, await B.get("divers", c.id + "|signees") || {}); } await chargeSortie(); annonce(null, "dossiers"); veille(); setTimeout(() => L.forEach(c => remplit(c.id)), 12000); };
   if (L.length) setTimeout(demarre, 2500);
 
   /* Un envoi à plusieurs, par cette boîte (mails-envois.js) : [{ a, qui, objet, html, texte, images, pieces, cle, fil, tetes }] → [{ a, ok, erreur, fil, envoi }]. o : { quand
@@ -219,6 +232,6 @@ const MailsPorte = (() => {
   };
   const deQui = (c, email) => { const e = (c.envoi || []).find(x => x.email === email) || (c.envoi || []).find(x => x.defaut) || { email: c.email }; return { email: e.email, nom_entier: c.nom || e.nom || "" }; };
   const taille = async b => { const l = await B.tout("fils", b + "|"); return { n: l.length, o: l.reduce((n, t) => n + JSON.stringify(t).length, 0) }; };
-  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: async x => { await B.put("ecrits", x.id, x); annonce(x.b, "ecrits"); }, ote: async id => { await B.del("ecrits", id); annonce(null, "ecrits"); } },
+  return { MOTS, TEINTES, comptes, compte, change, relie, oublie, code, decode, signature, sansHeure, brut: (b, f, a) => demande(compte(b), f, a, 300000), parle, appel, lot, etat: id => navigator.onLine === false ? "hors" : etats[id] || "", copie, relis, dossiers, dossiersIci, nonLus, filCopie, ouvre, cherche, oteFil, piece, agit, GESTES, dedans, adresses, envoie, sortie, chargeSortie, rattrape, reessaie, envoieur, deQui, sonde, rejoue, remplit, taille, videCopie: async b => { await B.vide("fils", b + "|"); annonce(b, "gardes"); }, ecrits: { lis: () => B.tout("ecrits", ""), garde: async x => { await B.put("ecrits", x.id, x); annonce(x.b, "ecrits"); }, ote: async id => { await B.del("ecrits", id); annonce(null, "ecrits"); } },
     envois: { lis: () => B.tout("envois", ""), garde: async x => { await B.put("envois", x.id, x); annonce(x.b, "envois"); }, ote: async x => { await B.del("envois", x.id); annonce(x.b, "envois"); } }, demarre, vues };
 })();

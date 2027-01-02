@@ -2199,6 +2199,8 @@ if (Teintes.la()) {
     await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
     await attends(() => r96 && r96.querySelector(".mm .mm-t"), "le gestionnaire « Modèles » s'ouvre", 15000);
     const mm96 = r96.querySelector(".mm"); verifie(mm96.ownerDocument.defaultView.getComputedStyle(mm96).display === "grid" && r96.querySelectorAll(".mm-t").length > 60, "le gestionnaire montre tous les modèles, habillé (" + r96.querySelectorAll(".mm-t").length + ")");
+    const sans96 = [...r96.querySelectorAll(".mm-t")].filter(t => { const s = t.lastElementChild, d = t.firstElementChild; return !s || s === d || !s.textContent.trim() || !d.firstElementChild && !d.textContent.trim(); }).map(t => t.dataset.k), amb96 = r96.querySelector(".amb-mini");
+    verifie(!sans96.length && amb96 && mm96.ownerDocument.defaultView.getComputedStyle(amb96).display === "flex" && amb96.closest(".mm-t").textContent.includes("Galerie blanche"), "chaque modèle du gestionnaire a son dessin et son nom (sans : " + sans96.slice(0, 6).join(", ") + ")");
     window.ATELIER_FENETRE.ferme("modeles");
     verifie(await MesModeles.retire(m96.id) && MesModeles.liste().length === avant96, "le modèle gardé se supprime");
   } finally {
@@ -3038,17 +3040,19 @@ if (Teintes.la()) {
   const css110 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
   try {
     verifie(b110.length >= 30 && f110.length >= 15, "les modèles de boutons et de fenêtres sont inscrits (" + b110.length + " boutons, " + f110.length + " fenêtres)");
-    const c110 = b110.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .mb>i`)).filter(Boolean);
-    verifie(c110.length === b110.length && c110.every(i => i.getAttribute("style").length > 40) && document.getElementById("mb-css") && /:hover \.mb-neon>i/.test(document.getElementById("mb-css").textContent), "chaque case montre le vrai bouton réduit, et son survol");
-    const neon = c110[b110.indexOf("bout-neon")]; verifie(!!neon && /57, 255, 20/.test(getComputedStyle(neon).color), "la case « Néon » a sa couleur (" + (neon && getComputedStyle(neon).color) + ")");
+    const c110 = b110.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .pv img`));
+    verifie(c110.every((i, n) => i && i.getAttribute("src").includes("/" + b110[n] + ".webp")), "chaque case montre la vraie image de son bouton (sans : " + b110.filter((k, n) => !c110[n]).join(", ") + ")");
     win.scrollTo({ top: 0, behavior: "instant" });
-    const ratesB = [];
+    const ratesB = [], polices110 = new Set(); let neon110 = "";
     for (const k of b110) {
-      choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, it = P.el[s] || {};
-      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !it.c || !it.c.sv || !css110().includes(s + ":hover")) ratesB.push(k);
+      choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, c = (P.el[s] || {}).c || {}, an = c.an || {};
+      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !(c.sv ? css110().includes(s + ":hover") : an.m || (an.l || {}).s)) ratesB.push(k);      // son survol est une règle de la page, ou un geste de la souris (anime-souris.js, anime-texte.js)
+      if (k === "bout-neon") neon110 = win.getComputedStyle(trouve(s)).color;
+      policesSite().forEach(p => polices110.add(p.n)); choisit(null); recule(pile, avenir);      // la page ne garde pas cent boutons : chaque geste la relit en entier
     }
-    verifie(!ratesB.length, "les " + b110.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
-    verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
+    verifie(!ratesB.length, "les " + b110.length + " boutons se posent, chacun avec son effet sous la souris (ratés : " + ratesB.join(", ") + ")");
+    verifie(/57, 255, 20/.test(neon110), "le bouton « Néon » a sa couleur (" + neon110 + ")");
+    verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => polices110.has(n)), "leurs polices du logiciel rejoignent le site (" + [...polices110].join(", ") + ")");
     choisit(null); NOUVEAUX["mod:bout-verre"](); const v110 = win.getComputedStyle(trouve(sel)), r110 = css110().split("}").find(x => x.includes(sel + "{")) || "";
     bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r110) ? "flou 12 px" : "sans flou") + " ; lu : " + v110.webkitBackdropFilter + " / " + v110.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
     verifie(/-webkit-backdrop-filter:blur\(12px\)/.test(r110) && /[;{]backdrop-filter:blur\(12px\)/.test(r110), "le bouton « Verre » floute ce qui est derrière : la règle est dans la page (" + bilan.verre + ")");
@@ -3059,6 +3063,7 @@ if (Teintes.la()) {
       if (MODELES[k].photos) poseModele(k, ph110); else NOUVEAUX["mod:" + k]();
       const f = [...doc.querySelectorAll("mep-f")].pop();
       if (doc.querySelectorAll("mep-f").length !== n + 1 || !f || f.querySelectorAll("mep-a").length !== attendu) ratesF.push(k + " (" + (f ? f.querySelectorAll("mep-a").length : 0) + "/" + attendu + ")");
+      choisit(null); recule(pile, avenir);
     }
     verifie(!ratesF.length, "les " + f110.length + " fenêtres se posent avec tous leurs objets (ratés : " + ratesF.join(", ") + ")");
   } finally { choisit(null); while (pile.length > n110) recule(pile, avenir); fenId = null; fenAJour(); choisit(null);
@@ -3485,6 +3490,72 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
 }
+// 255. Les boutons, les cartes, les en-têtes et pieds de page tout faits (modeles-boutons-plus.js, modeles-cartes.js, modeles-entetes.js) et « Changer l'allure… » (modeles-habille.js) : chacun rangé avec sa vraie
+// image, l'allure d'un bouton ou d'un menu changée sans toucher à ses mots ni à ses liens, le vrai nom du site écrit dans ce qu'on pose, même très long, et tout lisible dans un site clair (lisibles.js). Tout s'annule.
+{
+  choisit(null); range(); const P255 = JSON.stringify(P), n255 = pile.length, k255 = clePartout(), e255 = JSON.stringify(store.pages[k255] || null), site255 = JSON.stringify(store.pages[CLE_SITE] || null), sales255 = [...sales], err255 = erreursJs.length, dort255 = n => new Promise(f => setTimeout(f, n));
+  const jusque255 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort255(100); return f(); }, css255 = (e, q) => win.getComputedStyle(e, q);
+  const pose255 = async id => { const a = new Set(P.sec.map(x => x.id)); choisit(null); NOUVEAUX["mod:" + id](); if (dlg.hasAttribute("open")) { dlg.querySelector('[data-v="plus"]').click(); await dort255(80); } const n = P.sec.find(x => !a.has(x.id)); await dort255(60); await jusque255(() => !hautAttend); await dort255(200); return n && cleSection(n); };
+  const dans255 = (s, n) => { const a = P.aj.find(a => a.dans === s && (P.el[cleAjout(a)] || {}).alias === n); return a && trouve(cleAjout(a)); }, pas255 = n => { while (pile.length > n) recule(pile, avenir); };
+  const nomme255 = n => { const r = store.pages[CLE_SITE] = store.pages[CLE_SITE] || { page: {} }; r.page = Object.assign({}, r.page, { site: Object.assign({}, (r.page || {}).site, { nom: n }) }); };
+  const lum255 = t => { const c = (/^rgba?\(([^)]+)\)/.exec(t) || [, "0,0,0"])[1].split(",").slice(0, 3).map(v => { v = +v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, lisible255 = (a, b) => { const x = lum255(a) + .05, y = lum255(b) + .05; return x > y ? x / y : y / x; };
+  try {
+    const fam255 = (n, mini) => { const f = voletAjouter.querySelector(`section[data-fam="${n}"]`), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), nus = [...f.querySelectorAll('[data-n^="mod:"]')].filter(b => !b.querySelector("img")).length, l = f.querySelectorAll("[data-n] img").length; verifie(g.join() === ORDRE_GROUPES[n].join() && !nus && l >= mini, "« " + n + " » : rangés par genres, chacun avec sa vraie image (" + g.length + " genres, " + l + " images, " + nus + " sans)"); };
+    fam255("En-têtes et pieds de page", 70); fam255("Cartes et listes", 62);
+    verifie(!MODELES_DOUBLES.length, "aucun modèle écrit deux fois sous le même nom (" + MODELES_DOUBLES.join(", ") + ")");
+    // l'allure d'un bouton : montrée quand la souris passe, gardée d'un clic ; ses mots et son adresse restent
+    NOUVEAUX["mod:bout-pilule"](); const b255 = sel, d255 = ajoutDe(b255).data; d255.html = "Voir toutes les dates"; d255.href = "https://exemple.ch/dates"; rendu(); valide(); peint(); const vu255 = () => JSON.stringify([P.el[b255], ajoutDe(b255).data]), a0 = vu255(), p0 = pile.length;
+    panneau.querySelector('[data-act="habille"]').click(); const h255 = document.getElementById("habille"), cases = [...h255.querySelectorAll("[data-hab]")], c1 = cases.find(b => b.dataset.hab !== "bout-pilule" && /billet/i.test(b.textContent)) || cases[20]; verifie(cases.length >= 130, "« Changer l'allure… » montre tous les boutons (" + cases.length + ")");
+    c1.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); await jusque255(() => vu255() !== a0); const a1 = vu255(); c1.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); await dort255(60); verifie(a1 !== a0 && vu255() === a0 && pile.length === p0, "la souris sur une case montre l'allure sur le bouton, puis il revient comme il était");
+    c1.click(); await dort255(60); const d1 = ajoutDe(b255).data; verifie(vu255() !== a0 && d1.html === "Voir toutes les dates" && d1.href === "https://exemple.ch/dates" && pile.length === p0 + 1, "un clic la garde : ses mots et son adresse restent (« " + c1.textContent + " »)"); recule(pile, avenir); verifie(vu255() === a0, "« Annuler » lui rend son allure d'avant"); pas255(n255); choisit(null);
+    NOUVEAUX["mod:menu-centre"](); const m255 = sel, l255 = () => JSON.stringify(ajoutDe(m255).data.items.map(x => [x.l, x.href])), l0 = l255(), ef0 = JSON.stringify(ajoutDe(m255).data); Habille.habille(m255, "menu-bandes-penchees"); verifie(l255() === l0 && JSON.stringify(ajoutDe(m255).data) !== ef0 && trouve(m255).getBoundingClientRect().width > 100, "un menu change d'allure en gardant ses liens"); pas255(n255); choisit(null);
+    // une carte, et son effet au passage de la souris
+    const v255 = photosPourApercu(1); poseModele("cl-vinyle", MODELES["cl-vinyle"].photos ? (MODELES["cl-vinyle"].photos === "plusieurs" ? photosPourApercu(3) : v255[0] || v255) : undefined); const q255 = sel, tenus = P.aj.filter(a => a.dans === q255).length; verifie(q255 && tenus >= 3 && /:hover/.test(doc.getElementById("mep-css").textContent.split(q255).slice(1).join(" ")), "une carte se pose d'un bloc, avec son effet au survol (" + tenus + " pièces)"); pas255(n255); choisit(null);
+    // le vrai nom du site, à sa place même s'il est très long
+    nomme255("Le Cirque"); const s1 = await pose255("tete-journal"), t1 = dans255(s1, "Nom du site"), r1 = P.sec.find(x => cleSection(x) === s1); verifie(t1 && t1.textContent.trim() === "Le Cirque" && r1.partout === true && trouve(s1).querySelectorAll(".mepw-menu a").length >= 1, "l'en-tête de journal porte le vrai nom du site, sur toutes les pages, avec son menu (« " + (t1 && t1.textContent.trim()) + " »)"); pas255(n255);
+    const long255 = "Association des Amis du Théâtre de Poche"; nomme255(long255); const deb255 = []; for (const id of ["tete-deux-menus", "tete-gare", "tete-bd", "pied-grille", "pied-lettre"]) { const s = await pose255(id), e = trouve(s), t = dans255(s, "Nom du site"), q = t && t.getBoundingClientRect(), b = e.getBoundingClientRect(); if (!t || !t.textContent.includes("Amis") || t.scrollWidth > t.clientWidth + 3 || q.bottom > b.bottom + 3 || q.right > b.right + 3) deb255.push(id + (t ? " (" + [t.scrollWidth, t.clientWidth, Math.round(q.bottom - b.bottom)] + ")" : " : sans nom")); pas255(n255); }
+    verifie(!deb255.length, "un nom de quarante lettres tient dans cinq modèles, sans déborder (" + deb255.join(" ; ") + ")");
+    // un site clair : le menu et le ☰ se lisent
+    poseModele("amb-galerie"); await dort255(200); const n1 = pile.length, s3 = await pose255("tete-onglets"), e3 = trouve(s3), on3 = [...e3.querySelectorAll(".mepw-liens>li>a")].map(a => lisible255(css255(a).color, css255(a).backgroundColor)); verifie(on3.length >= 1 && Math.min(...on3) >= 3, "dans un site clair, les onglets du menu se lisent (" + on3.map(x => x.toFixed(1)).join(", ") + ")");
+    const bu255 = e3.querySelector(".mepw-burger"), g3 = lisible255(css255(bu255).color, css255(e3).backgroundColor); verifie(g3 >= 3, "… et son ☰ aussi, au téléphone (" + g3.toFixed(1) + ")"); pas255(n1);
+    // … ses boutons tout seuls, et la croix d'une fenêtre, blancs d'office
+    NOUVEAUX["mod:bout-serif"](); const b4 = trouve(sel).querySelector("a"), g4 = lisible255(css255(b4).color, css255(doc.body).backgroundColor), p4 = pile.length; verifie(g4 >= 4 && p4 === n1 + 1, "… un bouton sans fond, posé d'un seul pas (" + g4.toFixed(1) + ")"); pas255(n1); choisit(null);
+    poseModele("fen-formules"); await dort255(120); const w5 = trouve(cleSection({ id: fenId })), g5 = lisible255(css255(w5.querySelector(".mepf-x")).color, css255(w5).backgroundColor); verifie(g5 >= 3, "… et la croix d'une fenêtre (" + g5.toFixed(1) + ")"); pas255(n1); choisit(null); pas255(n255);
+  } finally {
+    Habille.ferme(); choisit(null); pas255(n255); choisit(null); if (site255 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(site255);
+    if (e255 === "null") delete store.pages[k255]; else store.pages[k255] = JSON.parse(e255); sales = new Set(sales255); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P255 && erreursJs.length === err255, "boutons, cartes, en-têtes : tout annulé, la page est comme avant" + (erreursJs.length > err255 ? " (" + erreursJs.slice(err255, err255 + 2).join(" ; ") + ")" : ""));
+}
+// 256. Les fenêtres surgissantes toutes faites (modeles-fenetres*.js) : rangées par genres avec leurs vraies images, chacune se décrit et connaît son arrivée ; les dix-huit arrivées (FEN_ANIMS, moteur.js) se
+// jouent et ne laissent rien derrière elles ; une fenêtre qui suit son contenu en prend la hauteur, dans l'aperçu au passage de la souris aussi ; un bandeau au bord de l'écran, un tiroir sur toute sa hauteur.
+{
+  choisit(null); range(); const P256 = JSON.stringify(P), n256 = pile.length, k256 = clePartout(), e256 = JSON.stringify(store.pages[k256] || null), sales256 = [...sales], err256 = erreursJs.length, dort256 = n => new Promise(f => setTimeout(f, n));
+  const jusque256 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort256(100); return f(); }, pas256 = n => { while (pile.length > n) recule(pile, avenir); }, boite256 = () => { const x = fenId && P.sec.find(z => z.id === fenId); return x ? trouve(cleSection(x)) : null; };
+  const calme256 = async () => { await dort256(60); await jusque256(() => !hautAttend); await dort256(150); }, pose256 = async id => { choisit(null); poseModele(id); await calme256(); return boite256(); };
+  const cadre256 = n => { const s = fenId && cleSection({ id: fenId }), a = P.aj.find(x => x.dans === s && (P.el[cleAjout(x)] || {}).alias === n); return a && trouve(cleAjout(a)).getBoundingClientRect(); };
+  try {
+    const FAM256 = "Fenêtres surgissantes", f256 = voletAjouter.querySelector(`section[data-fam="${FAM256}"]`), g256 = [...f256.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), nus256 = [...f256.querySelectorAll('[data-n^="mod:"]')].filter(b => !b.querySelector("img")).length, l256 = Object.keys(MODELES).filter(k => MODELES[k].famille === FAM256);
+    verifie(g256.join() === ORDRE_GROUPES[FAM256].join() && !nus256 && l256.length >= 83, "les fenêtres surgissantes : rangées par genres, chacune avec sa vraie image (" + g256.length + " genres, " + l256.length + " modèles, " + nus256 + " sans image)");
+    const rates256 = l256.map(k => { try { const f = MODELES[k].fait(), a = (f.fen || {}).anim; return f.sorte !== "fenetre" || !f.objets.length ? k + " vide" : a && a !== "aucune" && !(a in FEN_ANIMS) ? k + " arrive par « " + a + " »" : f.objets.some(o => !ELEMENTS[o[0]] && !/^(texte|bouton|image|forme|ligne)$/.test(o[0])) ? k + " : objet inconnu" : ""; } catch (e) { return k + " : " + e.message; } }).filter(Boolean);
+    verifie(!rates256.length, "chacune se décrit, avec des objets et une arrivée que l'appli connaît (" + rates256.slice(0, 4).join(" ; ") + ")");
+    // elle suit son contenu : la feuille du pense-bête est la fenêtre entière
+    const b1 = await pose256("fen-pense-bete"), h1 = b1 && b1.offsetHeight, s1 = P.aj.find(x => x.dans === cleSection({ id: fenId }) && P.el[cleAjout(x)].alias === "Feuille"), h2 = s1 && trouve(cleAjout(s1)).offsetHeight; verifie(b1 && Math.abs(h1 - h2) <= 2 && h1 > 250, "une fenêtre qui suit son contenu prend sa hauteur (" + h1 + ", sa feuille " + h2 + ")"); pas256(n256);
+    // l'aperçu au passage de la souris, une fois les polices arrivées
+    choisit(null); const q0 = JSON.stringify(P); apercuDebut("mod:fen-avis"); clearTimeout(apercuDemo); await calme256(); const t2 = cadre256("Titre"), r2 = cadre256("Formulaire"), vu256 = !!boite256(); apercuFin(); verifie(vu256 && t2 && r2 && t2.bottom <= r2.top + 4 && JSON.stringify(P) === q0, "l'aperçu d'une fenêtre : son titre ne passe pas sur ses champs, et la page revient comme elle était (" + [t2 && Math.round(t2.bottom), r2 && Math.round(r2.top)] + ")");
+    // au bord de l'écran
+    const b3 = await pose256("fen-bandeau-defile"), c3 = b3 && b3.getBoundingClientRect(), W3 = doc.documentElement.clientWidth, H3 = win.innerHeight; verifie(c3 && c3.left <= 1 && c3.right >= W3 - 1 && Math.abs(c3.bottom - H3) <= 2, "le bandeau défilant tient toute la largeur, en bas de l'écran (" + (c3 && [c3.left, c3.right, c3.bottom].map(Math.round)) + " ; écran " + W3 + " × " + H3 + ")"); pas256(n256);
+    const b4 = await pose256("fen-tiroir-gauche"), c4 = b4 && b4.getBoundingClientRect(); verifie(c4 && c4.left <= 1 && c4.top <= 1 && Math.abs(c4.bottom - H3) <= 2 && b4.querySelectorAll(".mepw-menu a").length >= 1, "le tiroir prend toute la hauteur, contre le bord gauche, avec le menu du site (" + (c4 && [c4.left, c4.top, c4.bottom].map(Math.round)) + ")"); pas256(n256);
+    // les arrivées : chacune se joue, puis la fenêtre est là, entière
+    const b5 = await pose256("fen-promo"), noms256 = Object.keys(FEN_ANIMS), muettes = [], restes = [], m256 = (e, k) => win.getComputedStyle(e)[k] || "none";
+    if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) console.log("  (cet ordinateur demande moins de mouvement : les arrivées ne sont pas jouées)");
+    else for (const a of noms256) { P.el[sel].c.fen.anim = a; delete P.el[sel].c.fen.dur; rendu(); voirFen(); await dort256(30); const e = boite256(), j = doc.getAnimations().filter(x => x.animationName === "mepf-" + a); if (!j.length) muettes.push(a); j.forEach(x => x.finish()); await dort256(20); const r = e.getBoundingClientRect(); if (m256(e, "transform") !== "none" || +m256(e, "opacity") !== 1 || r.width < 200 || m256(e, "webkitMaskImage") !== "none") restes.push(a + " " + [m256(e, "transform"), m256(e, "opacity"), m256(e, "webkitMaskImage")].join(" ").slice(0, 60)); }
+    verifie(noms256.length >= 18 && !muettes.length && !restes.length, "les " + noms256.length + " arrivées d'une fenêtre se jouent, puis elle est là tout entière (" + [...muettes.map(x => x + " muette"), ...restes].slice(0, 4).join(" ; ") + ")"); clearTimeout(voirFen.m); doc.documentElement.classList.remove("mep-voirf"); pas256(n256);
+  } finally {
+    apercuFin(); choisit(null); pas256(n256); choisit(null); if (e256 === "null") delete store.pages[k256]; else store.pages[k256] = JSON.parse(e256); sales = new Set(sales256); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P256 && erreursJs.length === err256, "fenêtres surgissantes : tout annulé, la page est comme avant" + (erreursJs.length > err256 ? " (" + erreursJs.slice(err256, err256 + 2).join(" ; ") + ")" : ""));
+}
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {
@@ -3638,6 +3709,31 @@ if (Teintes.la()) {
     ATELIER_FENETRE.ferme("mails"); if (c402) await MailsPorte.oublie(c402.id); window.fetch = vraiFetch402; delete navigator.onLine; for (const x of await MailsPorte.ecrits.lis()) await MailsPorte.ecrits.ote(x.id); cles402.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
   }
   verifie(!MailsPorte.comptes().length && !MailsSuivi.liste().length && erreursJs.length === err402, "boîte retirée, suivi oublié, sans erreur (" + erreursJs.slice(err402).slice(0, 3).join(" ; ") + ")");
+}
+// 403. Une boîte installée par l'appli Boîte mail (mails-ancien.js) se relie avec son code, et ses modèles, ses phrases et ses pieds de page se reprennent (mails-reprise.js) :
+// même allure, blocs qu'on peut changer, images mises dans le site. Le faux moteur répond comme le vrai ; rien ne reste après.
+{
+  const err403 = erreursJs.length, vraiFetch403 = window.fetch, cles403 = ["mep-boites", "mep-boite", "mep-boites-attente", "mep-mails"].map(k => [k, localStorage.getItem(k)]), URL403 = "https://script.google.com/macros/s/" + "TROIS".repeat(9) + "/exec", DQ = window.ATELIER_DISQUE, avant403 = [MailsModeles.miens(), MailsModeles.blocs(), MailsModeles.phrases()].map(l => l.length), b64_403 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const png403 = (() => { const c = document.createElement("canvas"); c.width = 60; c.height = 30; const x = c.getContext("2d"); x.fillStyle = "#c8432b"; x.fillRect(0, 0, 60, 30); return c.toDataURL("image/png"); })(), bloc403 = (id, R, h) => `<table data-bloc="${id}" data-reglages="${JSON.stringify(Object.assign({ plugin: id, fond: "aucun", bordure: "aucune", alignement: "gauche" }, R)).replace(/"/g, "&quot;")}" width="100%"><tbody><tr><td style="padding:0">${h || ""}</td></tr></tbody></table>`;
+  const T403 = { version: "essai", moteur: { version: 53, peut: [] }, compte: "moi@compagnie.exemple", adresses: { liste: [{ email: "moi@compagnie.exemple", nom: "La Compagnie" }], defaut: "moi@compagnie.exemple", reglages: { par: {} } }, expediteurs: { liste: ["La Compagnie"], defaut: "La Compagnie", campagnes: "La Compagnie" }, contacts: [], groupes: [], campagnes: [],
+    piedsPage: [{ id: "p1", nom: "Pied d'essai", contenu: '<table><tbody><tr><td><img src="cid:logoEssai403" width="60" alt="Logo"></td><td><b>La Compagnie</b><br>Genève</td></tr></tbody></table>' }],
+    modeles: [{ id: "m1", nom: "Tournée d'essai", objet: "{{prenom}}, trois dates", corps: bloc403("titre", { texte: "En route", soulignement: "trait", alignement: "centre" }) + bloc403("dates", { style: "tableau", elements: [{ date: "14 nov. 2027", lieu: "Salle du Lac", ville: "Vevey" }] }) + bloc403("boutons", { elements: [{ texte: "Réserver", lien: "https://visite.exemple/r", style: "plein" }] }), pied_de_page: "Pied d'essai", theme: "neon|#ff3fb4" }, { id: "m2", nom: "Mot d'essai", objet: "Bonjour", corps: "Bonjour {{prenom}},\n\nÀ bientôt !", pied_de_page: "", theme: "" }] };
+  const F403 = { donneesTableauDeBord: () => T403, mesPhrases: () => [{ id: "ph1", nom: "Merci d'essai", raccourci: ";mercessai", html: "<p>Merci pour votre <b>retour</b></p>" }], mesBlocs: () => [], lireImages: ids => Object.fromEntries(ids.filter(i => i === "logoEssai403").map(i => [i, png403])), dossiersGmail: () => ({ comptes: {}, libelles: [] }), listerFils: () => ({ fils: [], suite: "" }), adressesConnues: () => [], envoisProgrammes: () => [], changementsDepuis: () => ({ version: 1, historyId: "1", fils: [] }) };
+  window.fetch = async (u, o) => { if (!String(u.url || u).startsWith(URL403)) return vraiFetch403.call(window, u, o); const d = JSON.parse(o.body); return new Response(JSON.stringify(d.jeton !== "essai403" ? { ok: false, erreur: "Jeton refusé" } : F403[d.f] ? { ok: true, r: JSON.parse(JSON.stringify(F403[d.f](...(d.args || [])))) } : { ok: true, r: [] })); };
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+  try {
+    await Mails.ouvre({ biblio: 1 }); const R = () => Mails.racine(), q = s => R().querySelector(s), tous = s => [...R().querySelectorAll(s)], bouton = (s, t) => tous(s).find(b => b.textContent.includes(t)); await attends(() => R() && q(".ml-c"), "les modèles", 15000);
+    bouton(".ml-onglets button", "Boîte").click(); await attends(() => q('[data-c="codeBm"]'), "l'étape « déjà dans Boîte mail »", 8000); q(".ml-deja").open = true; q('[data-c="codeBm"]').value = "boitemail://relier?c=" + b64_403(JSON.stringify({ u: URL403, j: "essai403", e: "moi@compagnie.exemple" })); q('[data-a="codeBm"]').click(); await attends(() => q('[data-a="reprend"]'), "la boîte de Boîte mail se relie", 15000);
+    q('[data-a="reprend"]').click(); await attends(() => q(".ml-rep-bm") && tous(".ml-rbg label").length === 3, "ce que garde Boîte mail", 15000); q('[data-tous="pieds"]').click(); verifie(/\(4\)/.test(q(".ml-rep-bm button[type=submit]").textContent) && /;mercessai/.test(q(".ml-rbp").textContent), "deux modèles, un pied de page et une phrase à reprendre (" + q(".ml-rep-bm button[type=submit]").textContent + ")");
+    q(".ml-rep-bm button[type=submit]").click(); await attends(() => bouton(".ml-mot button", "Les voir"), "ils arrivent", 20000); bouton(".ml-mot button", "Les voir").click(); await attends(() => q(".ml-dossier") && tous(".ml-c").length === 2, "dans leur dossier", 15000);
+    const m = MailsModeles.miens().find(x => x.nom === "Tournée d'essai"), types403 = m.b.map(b => b.t).join(), c403 = MailsModeles.compile(m, {}); verifie(m.a.pr === "bm-neon" && types403 === "titre,ligne,agenda,bouton,colonnes" && /background-color:#17142b/.test(c403.html) && /#ff3fb4/.test(c403.html), "un modèle repris garde son allure, et ses blocs se changent ici (" + m.a.pr + " : " + types403 + ")");
+    const im403 = m.b[4].c[0].b[0].im.src; verifie(MailsModeles.peutImages() ? im403 === "../photos/bm-logoEssai403.png" && site.photos.includes("bm-logoEssai403.png") && (!DQ || !!await DQ.lit("photos/bm-logoEssai403.png")) : im403 === "", "son logo est dans le site, ou sa place est vide si l'Atelier n'y est pas relié (" + im403 + ")");
+    verifie(MailsModeles.phrases().some(p => p.rac === "mercessai") && MailsModeles.blocs()[0].nom === "Pied d'essai", "la phrase et le pied de page sont là");
+  } finally {
+    ATELIER_FENETRE.ferme("mails"); for (const c of MailsPorte.comptes()) await MailsPorte.oublie(c.id); for (const m of MailsModeles.miens().filter(x => /^m[12]$/.test(x.bm || ""))) await MailsModeles.retire(m.id); for (const b of MailsModeles.blocs().filter(x => x.bm === "pied:Pied d'essai")) await MailsModeles.retireBloc(b.id); await MailsModeles.retirePhrase("bm-ph1"); await MailsModeles.dossierRetire(MailsReprise.DOSSIER);
+    site.photos = site.photos.filter(x => x !== "bm-logoEssai403.png"); delete imports["bm-logoEssai403.png"]; if (DQ) await DQ.retire("photos/bm-logoEssai403.png"); window.fetch = vraiFetch403; delete navigator.onLine; cles403.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  }
+  verifie(!MailsPorte.comptes().length && [MailsModeles.miens(), MailsModeles.blocs(), MailsModeles.phrases()].every((l, i) => l.length === avant403[i]) && erreursJs.length === err403, "tout est retiré, sans erreur (" + erreursJs.slice(err403).slice(0, 3).join(" ; ") + ")");
 }
 // 450. Le créateur de formulaires (formulaires-*.js) : un formulaire de départ, un champ de plus, son intitulé, ses réglages, un style, « Essayer » jusqu'au mail,
 // les façons de choisir une date, l'ancien formulaire laissé tel quel. Tout s'annule.

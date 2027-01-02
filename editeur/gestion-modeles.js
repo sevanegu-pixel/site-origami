@@ -9,13 +9,13 @@ const GestionModeles = (() => {
   const nu = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   function familles() {               // le catalogue tel qu'il est dessiné : [{ t, cases: [{ k, nom, dessin, mots, g }] }], sans les symboles ; g : son groupe dans la famille
     return [...voletAjouter.querySelectorAll("section[data-fam]")].filter(s => s.dataset.fam !== "Symboles" && s.dataset.fam !== "Mes modèles").map(s => ({ t: s.dataset.fam, cases: [...s.querySelectorAll(".cat [data-n]")].map(b => {
-      const sp = b.querySelector(":scope > span"), d = b.firstElementChild, st = /^st:/.test(b.dataset.n);
+      const d = b.firstElementChild, sp = [...b.children].reverse().find(x => x.tagName === "SPAN"), st = /^st:/.test(b.dataset.n);      // le nom est le dernier : un petit dessin peut être un <span> lui aussi (ambiances, animations…)
       return { k: b.dataset.n, nom: st ? d.textContent + (sp ? " · " + sp.textContent : "") : sp ? sp.textContent : (b.title || "").replace(/^Ajouter : /, ""), dessin: d && d !== sp ? d.outerHTML : "", mots: b.dataset.mots || "", g: b.closest(".cat").dataset.g || "" };
     }) })).filter(f => f.cases.length);
   }
   const miens = () => MesModeles.liste().map(m => ({ k: "moi:" + m.id, nom: m.nom, dessin: dessinModele("moi:" + m.id), mots: nu("mes modeles " + m.nom + " " + m.sorte + " " + (m.dossier || "")), m }));
   const vraie = c => /^<i class="pv/.test(c.dessin), bande = c => /^<i class="pv bande/.test(c.dessin);      // une vraie image du modèle (modeles.js, vignette) ; une bande : bien plus large que haute
-  const tuile = c => `<button type="button" class="mm-t${choix === c.k ? " on" : ""}${vraie(c) ? " vraie" : ""}${bande(c) ? " bande" : ""}" data-k="${esc(c.k)}"${c.m ? ' draggable="true"' : ""} title="${esc(c.nom)} : un clic pour le choisir, double-clic pour le poser sur la page">${c.dessin}<span>${esc(c.nom)}</span></button>`;
+  const tuile = c => `<button type="button" class="mm-t${choix === c.k ? " on" : ""}${vraie(c) ? " vraie" : ""}${bande(c) ? " bande" : ""}" data-k="${esc(c.k)}"${c.m ? ' draggable="true"' : ""} title="${esc(c.nom)} : un clic pour le choisir, double-clic pour le poser sur la page">${vraie(c) ? c.dessin : `<i class="mm-d">${c.dessin}</i>`}<span>${esc(c.nom)}</span></button>`;
   const garde_ = l => q ? l.filter(c => c.mots.includes(nu(q)) || nu(c.nom).includes(nu(q))) : l;
   function peint() {
     if (!R || !R.isConnected) return;

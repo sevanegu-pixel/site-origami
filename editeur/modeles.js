@@ -35,6 +35,8 @@
                                   plusieurs objets ensemble (un bouton et sa flèche, un menu et son logo…) : ils arrivent dans une boîte
                                   invisible de w × h (wm × hm sur téléphone ; c : l'allure de la boîte), au milieu de l'écran, et leurs places
                                   se comptent depuis le coin haut gauche de la boîte (secG) ou son milieu (secC)
+                                  une septième valeur les lie : { svx: 1 }, son allure c.svx vient quand la souris passe sur la boîte ; { svpar: 1 },
+                                  il ne paraît qu'à ce moment-là ; un nom de calque à la place de 1 : quand elle passe sur cette pièce-là
          { sorte: "fiches", fiches }   ce que garde « Copier » (fiche, editeur.js) : c'est la forme de « Mes modèles »
          { sorte: "geste", fais() }    tout le reste (une ambiance de couleurs, une animation posée sur l'objet choisi…) : fais() ne doit
                                   changer que P et le thème (fixeTheme, changeTheme), sans ouvrir de fenêtre, pour que l'aperçu sache le défaire
@@ -54,20 +56,21 @@
    connexion), sinon dans ce navigateur. Les images qu'il montre restent celles du site où il a été fait. */
 "use strict";
 const MODELES = {};                   // id → modèle
+const MODELES_DOUBLES = [];          // les id donnés deux fois : le second modèle n'est pas pris (l'essai le dit)
 const FAMILLES_MODELES = [];          // [[famille, [id, …]], …] dans l'ordre où elles arrivent
 const GROUPES_CASES = {};             // clé d'une case du catalogue → le groupe où elle se range dans sa famille
 const ORDRE_GROUPES = {};             // famille → ses groupes, dans l'ordre voulu (les autres suivent, dans l'ordre où ils arrivent)
 const rangeCases = (groupe, cles) => cles.forEach(k => { GROUPES_CASES[k] = groupe; });
 const VIGNETTES = {};                 // id d'un modèle (ou clé d'une case, « sec:contact ») → [largeur, hauteur, empreinte] de son image (modeles-vignettes.js)
 const adresseVignette = k => { const v = VIGNETTES[k]; return v ? new URL(`vignettes/${k.replace(/:/g, "_")}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href : ""; };      // une adresse entière : la fenêtre « Modèles » peut vivre dans un autre document
-function vignette(k) {                // la vraie image d'un modèle
-  const v = VIGNETTES[k]; return v ? `<i class="pv${v[0] > v[1] * 1.7 ? " bande" : ""}"><img src="${esc(adresseVignette(k))}" width="${v[0]}" height="${v[1]}" alt="" loading="lazy" decoding="async" draggable="false"></i>` : "";
+function vignette(k) {                // la vraie image d'un modèle ; « bande » : bien plus large que haute, elle prend toute la ligne (un bouton, lui, tient dans une case basse)
+  const v = VIGNETTES[k], f = (MODELES[k] || {}).famille, bouton = f === "Boutons et liens"; return v ? `<i class="pv${v[0] > v[1] * (bouton ? 3.5 : 1.7) ? " bande" : bouton ? " entier plat" : f === "Cartes et listes" ? " entier" : ""}"><img src="${esc(adresseVignette(k))}" width="${v[0]}" height="${v[1]}" alt="" loading="lazy" decoding="async" draggable="false"></i>` : "";
 }
 function ajouteModeles(famille, liste, groupe) {
   let f = FAMILLES_MODELES.find(x => x[0] === famille); if (!f) FAMILLES_MODELES.push(f = [famille, []]);
   (liste || []).forEach(m => {
     if (!m || !m.id || typeof m.fait !== "function") { console.warn("modèle sans id ou sans fait()", m); return; }
-    if (MODELES[m.id]) { console.warn("deux modèles portent l'id " + m.id); return; }
+    if (MODELES[m.id]) { MODELES_DOUBLES.push(m.id); console.warn("deux modèles portent l'id " + m.id); return; }
     MODELES[m.id] = Object.assign({ famille }, m); f[1].push(m.id); if (m.groupe || groupe) GROUPES_CASES["mod:" + m.id] = m.groupe || groupe;
     NOUVEAUX["mod:" + m.id] = () => poseModele(m.id);
   });
@@ -89,24 +92,29 @@ function poseDecrit(f, nom) {         // pose ce que rend fait() ; un seul pas p
   if (f.sorte === "page") return PagesModeles.pose(f);
   if (f.sorte === "objet") {
     let gd = f.gd; if (f.vue && f.vue !== appareil) { if (enApercu) gd = Object.assign({}, f.gm, { w: 390 }, f.gm && f.gm.tl ? { tl: undefined, x: undefined } : {}); else document.querySelector(`#appareil [data-v="${f.vue}"]`).click(); }      // un modèle fait pour le téléphone : on passe à sa vue (l'aperçu, lui, le montre ici même, large comme un téléphone)
-    return ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, gd, gm: f.gm, gt: f.gt, c: f.c, libre: f.libre, commun: f.commun });
+    const v = valide, p = peint; valide = () => {}; peint = () => {};      // l'objet, puis ses couleurs, qui se lisent là où il tombe (lisibles.js) : un seul pas
+    try { ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, gd, gm: f.gm, gt: f.gt, c: f.c, libre: f.libre, commun: f.commun }); Lisible.ici(sel); } finally { valide = v; peint = p; }
+    rendu(); valide(); peint(); return;
   }
   if (f.sorte === "objets") return poseObjets(f, nom);
   if (f.sorte === "fiches") { if (!pose(copie(f.fiches), 0, 0, true)) dit("Ce modèle n'a rien pu poser ici"); return; }
   if (f.sorte === "geste") { f.fais(); rendu(); valide(); peint(); return; }
   console.warn("modèle d'une sorte inconnue", f);
 }
-function poseObjets(f, nom) {         // des objets ensemble, dans une boîte invisible posée au milieu de l'écran
-  fixeTheme();
+function poseObjets(brut, nom) {      // des objets ensemble, dans une boîte invisible posée au milieu de l'écran
+  fixeTheme(); const suit = brut.hb != null || brut.objets.some(o => [o[2], o[3]].some(p => p && (p.fb || typeof p.y === "string"))), f = suit ? Lisible.place(brut) : brut;      // des places qui se suivent, une boîte aussi haute que ce qu'elle tient (lisibles.js)
   const v = valide, p = peint; valide = () => {}; peint = () => {};      // la boîte et ce qu'elle tient : un seul pas
-  try { ajoute("boite", {}, f.w, f.h, { nom: f.nom || nom || "Boîte", c: f.c }); } finally { valide = v; peint = p; }
+  // ce qui bouge au passage de la souris sort de la boîte sans y être coupé, sauf quand le modèle le demande (dep: "hidden")
+  try { ajoute("boite", copie(f.data || {}), f.w, f.h, { nom: f.nom || nom || "Boîte", g: f.g, c: Object.assign({ dep: "visible" }, copie(f.c || {})) }); } finally { valide = v; peint = p; }
   const B = sel, it = P.el[B]; if (!it) return;
-  if (f.wm || f.hm) {                 // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée
-    const wm = f.wm || it.m.w; Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm }); delete it.m.wl; if (f.hm) it.m.h = f.hm;
+  if (f.wm || f.hm || f.w <= 350) {   // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée ; assez étroite, elle y garde la sienne (ce qu'elle tient ne rétrécit pas)
+    const wm = f.wm || (f.w <= 350 ? f.w : it.m.w); Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm, h: f.hm || (wm === f.w ? f.h : it.m.h) }); delete it.m.wl;
   }
   const dansZone = Zones.est(boiteDe(B)); if (dansZone) { Object.assign(it.d, { w: f.w, h: f.h }); if (!f.wm) it.m.w = Math.min(f.w, 300); }      // dans un onglet, un volet : garnie à sa taille, puis ajustée à son panneau avec ce qu'elle tient
-  f.objets.forEach(o => poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
-  sel = B; sels = [B]; rendu(); if (dansZone) Zones.logeNeuf([B]); valide(); peint();
+  const cles = {}, place = o => { const k = poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]); if (o[5]) cles[o[5]] = k; return k; };
+  const faits = Lisible.section(f, Lisible.sous(B)).objets.map(o => [place(o), o[6]]); faits.forEach(([k, plus]) => { for (const q in plus || {}) if (plus[q]) P.el[k][q] = plus[q] === 1 ? B : cles[plus[q]]; });      // svx (il change), svpar (il paraît) : quand la souris passe sur la boîte (1), ou sur la pièce qui porte ce nom
+  const l0 = { d: it.d.w, m: it.m.w }; sel = B; sels = [B]; rendu(); if (dansZone) Zones.logeNeuf([B]); valide(); peint();
+  if (suit) Lisible.replace(brut, faits.map(x => x[0]), B, { d: it.d.w / l0.d, m: it.m.w / l0.m });
 }
 
 /* ---------- l'aperçu au passage de la souris ---------- */
@@ -132,12 +140,26 @@ function apercuDebut(k, case_) {      // k : la clé d'une case du catalogue (NO
   if (!neufs.length && avant.P === JSON.stringify(P) && !M0.demoSeule) { apercuEnCours = null; return; }
   let st = doc.getElementById("mep-apercu-css");
   if (!st) { st = doc.createElement("style"); st.id = "mep-apercu-css"; doc.head.appendChild(st); }
-  st.textContent = neufs.map(s => s + "{outline:2px dashed #9781ff !important;outline-offset:3px}").join("");
+  st.textContent = neufs.filter(s => !ajoutDe(s) || !neufs.includes(ajoutDe(s).dans)).map(s => s + "{outline:2px dashed #9781ff !important;outline-offset:3px}").join("");      // ce qui arrive est entouré, pas chacune de ses pièces
   const n = neufs.map(trouve).find(Boolean); if (n && !fenId) { const r = n.getBoundingClientRect(); if (r.bottom < 0 || r.top > win.innerHeight) win.scrollTo({ top: win.scrollY + r.top - 80, behavior: "instant" }); }
   const b = voletAjouter.querySelector(`[data-n="${CSS.escape(k)}"]`); b && b.classList.add("vu");
-  const M = MODELES[k.slice(4)], a = n && ajoutDe(neufs[0]), vu = apercuEnCours, demo = M && M.demo || a && typeof demoObjet === "function" && demoObjet(a);      // ce qui ne se voit qu'au survol ou au clic : un effet, un volet, un sous-menu
-  if (demo) apercuDemo = setTimeout(() => { if (apercuEnCours === vu) try { vu.clot = demo(n, a) || null; } catch (e) { console.warn("démonstration de " + k, e); } }, 420);
-  etat("Aperçu : un clic l'ajoute");
+  const M = MODELES[k.slice(4)], hab = /^hab:/.test(k), a = n ? ajoutDe(neufs[0]) : hab && ajoutDe(sel), vu = apercuEnCours, demo = M && M.demo || a && typeof demoObjet === "function" && demoObjet(a) || demoEffets(hab ? [sel] : neufs);      // ce qui ne se voit qu'au survol ou au clic : un effet, un volet, un sous-menu
+  if (demo) apercuDemo = setTimeout(() => { if (apercuEnCours === vu) try { vu.clot = demo(n || trouve(sel), a) || null; } catch (e) { console.warn("démonstration de " + k, e); } }, 420);
+  etat(hab ? "Aperçu : un clic le garde" : "Aperçu : un clic l'ajoute");
+}
+/* Des objets sans section (un bouton, une carte) : la souris fait semblant d'y passer, encore et encore, et leurs animations jouent. */
+function demoEffets(neufs) {
+  const it = k => P.el[k] || {}, c = k => it(k).c || {}, l = neufs.filter(k => ajoutDe(k)), secs = neufs.filter(k => !ajoutDe(k)); if (!l.length || l.length > 60 || secs.length > 1 || secs.length && l.filter(k => ajoutDe(k).dans === secs[0]).length !== 1) return null;      // une section faite seulement pour les recevoir ne compte pas
+  const s = l.find(k => l.some(j => it(j).svx === k || it(j).svpar === k)) || l.find(k => plein(c(k).sv) || (c(k).ic || {}).sv), lettres = l.filter(k => aLettres(c(k).an)), bouge = l.includes(sel) && (aBoucle(c(sel).an) || aEntree(c(sel).an));
+  if (!s && !lettres.length && !bouge) return null;
+  return () => {
+    let la = false, h = 0, n = 0;
+    const tour = () => {
+      if (!(n++ % 4)) { lettres.forEach(k => { const e = trouve(k), v = lettresCompile(c(k).an.l); if (e && v) MepTextes.essai(e, v); }); if (bouge) voirAnim(); }
+      if (s) { la = !la; joue(la ? s : null, Math.min(1200, dureeSurvol(s))); } h = setTimeout(tour, la ? 1500 : 1000);
+    };
+    tour(); return () => { clearTimeout(h); if (s) cacheSurvolVite(); };
+  };
 }
 function apercuFin() {                // tout revient comme avant l'aperçu
   clearTimeout(apercuMinute); clearTimeout(apercuDemo); ModelesSites.cache(); if (!apercuEnCours) return;
@@ -318,4 +340,4 @@ function dessinModele(k) {            // le petit dessin d'une case de modèle
   const m = MODELES[k.slice(4)]; if (!m) return "";
   return vignette(m.id) || m.mini || MINI_SORTES[m.famille] || MINI_MOI.objets;
 }
-const MINI_SORTES = { "Sections": MINI_MOI.section, "Fenêtres surgissantes": MINI_MOI.fenetre, "Pages entières": ps([[20, 2, 34, 28, "opacity:.3"], [24, 5, 26, 7], [24, 14, 26, 2, "opacity:.8"], [24, 18, 12, 8, "opacity:.7"], [38, 18, 12, 8, "opacity:.7"]]) };
+const MINI_SORTES = { "Sections": MINI_MOI.section, "En-têtes et pieds de page": MINI_MOI.section, "Fenêtres surgissantes": MINI_MOI.fenetre, "Pages entières": ps([[20, 2, 34, 28, "opacity:.3"], [24, 5, 26, 7], [24, 14, 26, 2, "opacity:.8"], [24, 18, 12, 8, "opacity:.7"], [38, 18, 12, 8, "opacity:.7"]]) };

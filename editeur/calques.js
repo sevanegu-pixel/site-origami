@@ -311,8 +311,10 @@ function peintAjouter() {
   mini.section = '<i class="pf" style="width:74px;height:30px;background:none;border:1.5px dashed #9781ff;border-radius:3px"></i>';
   Object.assign(mini, MINIS_BOITES);   // les boîtes conteneurs (boites.js)
   Object.keys(SEPARATEURS).forEach(k => { mini["sep:" + k] = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" width="74" height="30" style="border-bottom:1.5px solid #9781ff">${traceSeparateur({ forme: k, bord: "b", couleur: "#9781ff" })}</svg>`; });      // les séparateurs : leur forme, posée sur un bord
+  const faites = f => Object.keys(SECTIONS_FAITES).filter(f).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]);
   const groupes = [
-    ["Sections", [["section", "Section vide"]].concat(Object.keys(SECTIONS_FAITES).map(k => ["sec:" + k, SECTIONS_FAITES[k].nom, SECTIONS_FAITES[k].mots]))],
+    ["Sections", [["section", "Section vide"]].concat(faites(k => !/^(entete|pied)$/.test(k)))],
+    ["En-têtes et pieds de page", faites(k => /^(entete|pied)$/.test(k))],        // modeles-entetes.js
     ["Pages entières", []],        // modeles-pages.js
     ["Séparateurs", Object.keys(SEPARATEURS).map(k => ["sep:" + k, SEPARATEURS[k][0], "separation diviseur bord frontiere bas haut de section biais"])],
     ["Fenêtres surgissantes", [["fen", "Fenêtre vide", "popup lightbox pop-up"]].concat(Object.keys(FENS_FAITES).map(k => ["fen:" + k, FENS_FAITES[k].nom, FENS_FAITES[k].mots]))],
@@ -324,7 +326,7 @@ function peintAjouter() {
     ["Bandes et cadres", [["forme", "Bande tordue"], ["rectangle", "Rectangle"], ["cadre", "Cadre vide"]]],
     ["Formes", [["formes", "Toutes les formes", "banque formes mes formes dessiner"]].concat(Object.keys(FORMES).map(k => ["forme:" + k, FORMES[k][0]]))],
   ];
-  const tout = [familleMesModeles()].concat(groupes.slice(0, 7), CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(7)).map(([t, xs]) => [t, xs.slice()]), symb = CATALOGUE_ELEMENTS.slice(-1);      // « Mes modèles » en tête, les éléments tout faits entre les images et les lignes, les symboles à la fin
+  const tout = [familleMesModeles()].concat(groupes.slice(0, 8), CATALOGUE_ELEMENTS.slice(0, -1), groupes.slice(8)).map(([t, xs]) => [t, xs.slice()]), symb = CATALOGUE_ELEMENTS.slice(-1);      // « Mes modèles » en tête, les éléments tout faits entre les images et les lignes, les symboles à la fin
   FAMILLES_MODELES.forEach(([t, ids]) => { const f = tout.find(x => x[0] === t) || (tout.push([t, []]), tout[tout.length - 1]); f[1].push(...ids.map(caseModele)); });      // les modèles (modeles.js) : dans leur famille, ou dans une famille à eux
   tout.push(...symb);
   const dessin = k => vignette(k) || mini[k] || MINIS_ELEMENTS[k] || MINIS_SECTIONS[k] || MINIS_FENS[k] || (/^(mod|moi):/.test(k) ? dessinModele(k) : /^symbole:/.test(k) ? `<b class="pg">${esc(k.slice(8))}\uFE0E</b>` : `<i class="pf" style="clip-path:${FORMES[k.slice(6)][1]}"></i>`);
