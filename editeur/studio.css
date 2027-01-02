@@ -171,6 +171,14 @@
 .st-dessus>svg.st-zone{pointer-events:none}
 .st-vue.main,.st-vue.main *{cursor:grab!important}
 .st-vue.tire,.st-vue.tire *{cursor:grabbing!important}
+.st-voile{position:absolute;display:block;pointer-events:none}
+.st-pinceau{position:absolute;z-index:3;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000a,inset 0 0 0 1px #0008;transform:translate(-50%,-50%);pointer-events:none}
+.st-pinceau i{position:absolute;border:1px dashed #ffffffb0;border-radius:50%}
+.st-pinceau.moins{border-style:dashed;border-color:#ffb3c4}
+.st-vue.peint,.st-vue.peint *{cursor:none!important}
+.st-vue.peint .st-fente,.st-vue.peint .st-fente *{cursor:ew-resize!important}
+.st-mains{margin-top:8px}.at .st-mains button{display:flex;align-items:center;justify-content:center;gap:5px}.at .st-mains svg{width:15px;height:15px}
+.at .st-fx>h4>button:first-child svg{flex:none;width:16px;height:16px;margin-right:7px;opacity:.8}
 .st-vue.pipe,.st-vue.pipe *{cursor:crosshair!important}
 .st-vue.cadre{cursor:grab}
 .st-vue.depose::after,.st.depose .st-vue::after{content:"";position:absolute;inset:12px;border:2px dashed var(--lav);border-radius:14px;background:#9781ff1c;pointer-events:none}

@@ -11,22 +11,24 @@ function StudioPanneaux(E, rail, volet, outils) {
   const okhex = (L, C, h) => { const a = Math.cos(h * Math.PI / 180) * C, b = Math.sin(h * Math.PI / 180) * C, l = (L + .3963377774 * a + .2158037573 * b) ** 3, M = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3; return hexaDe([4.0767416621 * l - 3.3077115913 * M + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * M - .3413193965 * s, -.0041960863 * l - .7034186147 * M + 1.707614701 * s].map(v => ecran(Math.max(0, v)))); };
   const TEINTES = [["rouge", "Rouges", 25], ["orange", "Oranges", 55], ["jaune", "Jaunes", 102], ["vert", "Verts", 145], ["turq", "Turquoises", 195], ["bleu", "Bleus", 255], ["violet", "Violets", 300], ["rose", "Roses", 345]];
   const souvenir = (k, v) => { const n = "mep-studio-" + k; try { if (v === undefined) return JSON.parse(localStorage.getItem(n)); localStorage.setItem(n, JSON.stringify(v)); } catch (e) {} return null; };
-  const mem = { outil: "", famille: "", teinte: "bleu", courbe: "t", niv: "t", fx: 0, loc: 0, ouverts: Object.assign({ lumiere: 1, couleur: 1 }, E.ouverts, souvenir("ouverts")) };
+  const mem = { outil: "", famille: "", teinte: "bleu", courbe: "t", niv: "t", fx: 0, loc: 0, main: "", voile: 0, pin: Object.assign({ r: 5, d: 60, f: 100, c: 0 }, souvenir("pinceau")), ouverts: Object.assign({ lumiere: 1, couleur: 1 }, E.ouverts, souvenir("ouverts")) };
 
   /* ---------- la recette : lire et écrire un réglage par son chemin ---------- */
   const ROUGES = { tsl: [0, 0, 0], eta: [0, 0, 0], niv: [0, 1, 1, 0, 1] };
-  const lis = (k, r) => { if (k[0] === "@") return E.lis(k.slice(1)); let o = r || E.r(); for (const p of k.split(".")) { if (o == null) return undefined; o = o[p]; } return o; };
+  const lis = (k, r) => { if (/^@pin\./.test(k)) return mem.pin[k.slice(5)]; if (k[0] === "@") return E.lis(k.slice(1)); let o = r || E.r(); for (const p of k.split(".")) { if (o == null) return undefined; o = o[p]; } return o; };
   function ecris(r, k, v) {
     const p = k.split("."), n = p.pop(); let o = r; p.forEach((x, i) => { if (o[x] == null) o[x] = i === 1 && ROUGES[p[0]] ? ROUGES[p[0]].slice() : /^\d+$/.test(p[i + 1] || "") ? [] : {}; o = o[x]; });
     if (v == null) { if (Array.isArray(o)) o[n] = borneDe(k, r).def; else delete o[n]; } else o[n] = v;
   }
-  const met = (k, v, nom, suite) => { if (k[0] === "@") E.ecris(k.slice(1), v, nom, suite); else change(r => ecris(r, k, v), nom, suite); };
+  const PIN = { r: [.2, 40, .1, 5, "Taille", "⌥ et la molette la changent aussi"], d: [0, 100, 1, 60, "Douceur", "Le bord du pinceau : net ou fondu"], f: [1, 100, 1, 100, "Appui", "Moins fort, il faut repasser plusieurs fois"] };
+  const met = (k, v, nom, suite) => { if (/^@pin\./.test(k)) { const c = k.slice(5); mem.pin[c] = v == null ? (PIN[c] || [])[3] || 0 : v; souvenir("pinceau", mem.pin); V.peint(); } else if (k[0] === "@") E.ecris(k.slice(1), v, nom, suite); else change(r => ecris(r, k, v), nom, suite); };
   function borneDe(k, r) {            // { nom, min, max, pas, def, unite (ce que montre la case, pour 1 dans la recette) }
+    if (/^@pin\./.test(k)) { const q = PIN[k.slice(5)]; return { min: q[0], max: q[1], pas: q[2], def: q[3], nom: q[4], aide: q[5] }; }
     if (k[0] === "@") return Object.assign({ min: 0, max: 100, pas: 1, def: 0, nom: "" }, E.borneDe(k.slice(1)));
     const p = k.split("."), b = (min, max, pas, def, nom, aide) => ({ min, max, pas, def: def || 0, nom, aide }), g = p[p.length - 1];
     if (p[0] === "loc" && p[2] === "r") return borneDe(p.slice(3).join("."), r);
     if (RE[k]) return Object.assign({}, RE[k], { def: RE[k].def || 0 });
-    if (/\.z\.d$/.test(k)) return b(0, 100, 1, 50, "Douceur du bord"); if (/\.z\.a$/.test(k)) return b(-180, 180, 1, 0, "Angle");
+    if (/\.z\.d$/.test(k)) return b(0, 100, 1, 50, "Douceur du bord"); if (/\.z\.mi$/.test(k)) return b(0, 100, 1, 0, "De"); if (/\.z\.ma$/.test(k)) return b(0, 100, 1, 35, "À"); if (/\.z\.tol$/.test(k)) return b(1, 100, 1, 35, "Tolérance", "Jusqu'où une couleur ressemble à celle qu'on a choisie"); if (/\.z\.a$/.test(k)) return b(-180, 180, 1, 0, "Angle");
     if (/^(filtre|duo|bn|loc\.\d+|rem\.\d+|fx\.\d+)\.f$/.test(k)) return b(0, 100, 1, 100, "Force");
     switch (p[0]) {
       case "cadre": return g === "a" ? b(-45, 45, .1, 0, "Redresser") : b(-100, 100, 1, 0, { pv: "Verticale", ph: "Horizontale", lent: "Objectif" }[g], { pv: "Un mur pris d'en bas, qui se resserre vers le haut", ph: "Un mur pris de côté", lent: "À gauche : creuse. À droite : gonfle" }[g]);
@@ -60,6 +62,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     filtres: "M8.500 14a5 5 0 1 1 0-.01M20.500 14a5 5 0 1 1 0-.01M14.500 9a5 5 0 1 1-10 0 5 5 0 0 1 10 0", recadrer: "M7 3v14h14M3 7h14v14", regler: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", effets: "M12 3l2 5.500L19.500 10 14 12l-2 5.500L10 12 4.500 10 10 8.500zM19 16l.8 2.200L22 19l-2.200.8L19 22l-.8-2.200L16 19l2.200-.8z", local: "M12 12a3 3 0 1 0 .01 0M12 4.500v-2M12 21.500v-2M4.500 12h-2M21.500 12h-2M6.700 6.700 5.300 5.300M18.700 18.700l-1.400-1.400M17.300 6.700l1.400-1.400M5.300 18.700l1.400-1.400", bords: "M4 4h16v16H4zM8 8h8v8H8z",
     gauche: "M4 9h10a5 5 0 0 1 0 10h-3M4 9l4-4M4 9l4 4", droite: "M20 9H10a5 5 0 0 0 0 10h3M20 9l-4-4M20 9l-4 4", mh: "M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z", mv: "M3 12h18M7 9 17 3v6zM7 15l10 6v-6z", swap: "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7", pipe: "M14 6l4 4M12 8l4 4-8 8H4v-4zM15 5a2.100 2.100 0 0 1 3 0l1 1a2.100 2.100 0 0 1 0 3l-2 2-4-4z", oeil: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.500a2.500 2.500 0 1 0 .01 0", non: "M3 3l18 18M6 7.500C3.700 9.300 2.500 12 2.500 12S6 18.500 12 18.500c1.300 0 2.500-.3 3.600-.8M10 5.700c.6-.1 1.300-.2 2-.2 6 0 9.500 6.500 9.500 6.500s-.7 1.400-2.100 2.900", jette: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", remet: "M4 4v6h6M4.500 15a8 8 0 1 0 1-7L4 10", de: "M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01", plus: "M12 5v14M5 12h14", points: "M5.500 12h.01M12 12h.01M18.500 12h.01", haut: "M6 15l6-6 6 6", bas: "M6 9l6 6 6-6", rond: "M12 4a8 8 0 1 0 .01 0M12 9a3 3 0 1 0 .01 0", bande: "M3 8h18M3 16h18", degrade: "M3 7h18M5 12h14M8 17h8", copie: "M8 8h12v12H8zM16 8V4H4v12h4",
   };
+  Object.assign(TR, { zpinceau: "M14.500 4.500l5 5L10 19l-5.500.5L5 14zM12 7l5 5", zlumiere: "M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16", zcouleur: "M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z", gomme: "M8.500 19.500 4 15l9.500-9.500 6 6-8 8zM9 10l6 6M8.500 19.500H20", main: "M4 12h16M12 4v16M7 9l-3 3 3 3M17 9l3 3-3 3M9 7l3-3 3 3M9 17l3 3 3-3" });
   const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TR[n] || (E.traces || {})[n] || ""}"/></svg>`;
   const arrondi = (v, pas) => +(+v).toFixed((String(pas).split(".")[1] || "").length);
   const PISTES = { temp: "linear-gradient(90deg,#4d86ff,#8b8799 50%,#ffb02e)", tein: "linear-gradient(90deg,#35c26b,#8b8799 50%,#e45ad0)", sat: "linear-gradient(90deg,#8b8799,#8b8799 40%,#ff5a7a,#ffb02e,#5ad06a,#4d86ff)", vib: "linear-gradient(90deg,#8b8799,#8b8799 40%,#c98a98,#c9ab78,#86b58c,#7f9bd0)", expo: "linear-gradient(90deg,#1c1926,#8b8799,#fff)", lumi: "linear-gradient(90deg,#1c1926,#8b8799,#fff)" };
@@ -237,14 +240,16 @@ function StudioPanneaux(E, rail, volet, outils) {
     local: {
       nom: "Par endroits", trace: "local",
       html() {
-        const l = E.r().loc || []; if (mem.loc >= l.length) mem.loc = l.length - 1; const x = l[mem.loc], i = mem.loc, NOMS = { rond: "Rond", bande: "Bande", degrade: "Dégradé" };
-        return `<p class="st-dit">Éclairer un visage, assombrir un fond, adoucir un bord : la retouche n'agit que dans la zone qu'on tire sur l'image.</p>
-          <div class="st-trois">${["rond", "bande", "degrade"].map(g => `<button data-zone="${g}" title="${{ rond: "Un ovale, à poser sur un visage, un corps, un projecteur", bande: "Une bande, à travers toute l'image", degrade: "D'un côté plein, de l'autre rien" }[g]}">${ic(g)}<span>${NOMS[g]}</span></button>`).join("")}</div>
-          ${l.length ? `<div class="st-pile">${l.map((e, j) => `<div class="st-fx${j === i ? " ouvert" : ""}${e.off ? " off" : ""}"><h4><button data-locouvre="${j}">${NOMS[e.z.g]} ${j + 1}</button><button class="pic" data-locdouble="${j}" title="Dupliquer">${ic("copie")}</button><button class="pic" data-locoeil="${j}" title="${e.off ? "Montrer" : "Cacher"}">${ic(e.off ? "non" : "oeil")}</button><button class="pic" data-locote="${j}" title="Retirer">${ic("jette")}</button></h4></div>`).join("")}</div>` : ""}
-          ${x ? `<div class="st-corps">${suite_(`loc.${i}.z.inv`, [["", "Dans la zone"], ["1", "Tout autour"]], x.z.inv ? 1 : "")}${x.z.g === "degrade" ? "" : rang(`loc.${i}.z.d`)}${rang(`loc.${i}.f`)}</div>
-          ${[["loclum", "Lumière", ["expo", "contr", "hl", "omb", "bla", "noi"]], ["loccoul", "Couleur", ["temp", "tein", "vib", "sat"]], ["locdet", "Détails", ["clar", "text", "voile"]]].map(([id, n, l]) => { const c = l.map(k => `loc.${i}.r.${k}`); return sect(id, n, c, rangs(...c)); }).join("")}` : ""}`;
+        const l = E.r().loc || []; if (mem.loc >= l.length) mem.loc = l.length - 1; const x = l[mem.loc], i = mem.loc, P = `loc.${i}.`, compte_ = {}, nomDeZ = z => { compte_[z.g] = (compte_[z.g] || 0) + 1; return NOMSZ[z.g] + (compte_[z.g] > 1 ? " " + compte_[z.g] : ""); };
+        return `<p class="st-dit">${l.length ? "Une autre zone :" : "Éclairer un visage, assombrir un fond, adoucir un bord : la retouche n'agit que dans une zone. Choisir comment la montrer :"}</p>
+          <div class="st-trois">${Object.keys(NOMSZ).map(g => `<button data-zone="${g}" title="${AIDEZ[g]}">${ic(ICZ[g] || g)}<span>${NOMSZ[g]}</span></button>`).join("")}</div>
+          ${l.length ? `<div class="st-pile">${l.map((e, j) => `<div class="st-fx${j === i ? " ouvert" : ""}${e.off ? " off" : ""}"><h4><button data-locouvre="${j}">${ic(ICZ[e.z.g] || e.z.g)}${nomDeZ(e.z)}</button><button class="pic" data-locdouble="${j}" title="Dupliquer">${ic("copie")}</button><button class="pic" data-locoeil="${j}" title="${e.off ? "Montrer" : "Cacher"}">${ic(e.off ? "non" : "oeil")}</button><button class="pic" data-locote="${j}" title="Retirer">${ic("jette")}</button></h4></div>`).join("")}</div>` : ""}
+          ${x ? `<div class="st-corps">${reglesZone(P, x.z)}</div>
+          <h5>Tout prêts</h5><div class="st-puces">${Object.entries(PRETS).map(([k, [n, , a]]) => `<button data-pret="${k}"${a ? ` title="${esc(a)}"` : ""} class="${pareil(x, k) ? "on" : ""}">${n}</button>`).join("")}</div>
+          ${rang(P + "f", { nom: "Force" })}
+          ${[["loclum", "Lumière", ["expo", "contr", "hl", "omb", "bla", "noi"]], ["loccoul", "Couleur", ["temp", "tein", "vib", "sat"]], ["locdet", "Détails", ["clar", "text", "voile", "nett", "brul", "flou"]]].map(([id, n, l]) => { const c = l.map(k => P + "r." + k); return sect(id, n, c, rangs(...c)); }).join("")}` : ""}`;
       },
-      get vue() { const i = mem.loc, e = (E.r().loc || [])[i]; return e ? { zone: () => ((E.r().loc || [])[i] || {}).z, pose: (z, s) => change(r => { r.loc[i].z = z; }, "Zone", s) } : null; },
+      get vue() { const i = mem.loc, e = (E.r().loc || [])[i]; return e && !e.off ? vueZone(`loc.${i}.z`, () => !Object.keys(((E.r().loc || [])[i] || {}).r || {}).length) : null; },
     },
     bords: {
       nom: "Bords", trace: "bords",
@@ -260,16 +265,42 @@ function StudioPanneaux(E, rail, volet, outils) {
       pose() { vignettes(t => t.dataset.bord == null ? null : avecBord(t.dataset.bord)); },
     },
   };
+  /* ---------- une zone : comment on la montre, et le pinceau qui la retouche ---------- */
+  const NOMSZ = { pinceau: "Pinceau", rond: "Rond", bande: "Bande", degrade: "Dégradé", lumiere: "Clair, foncé", couleur: "Couleur" }, ICZ = { pinceau: "zpinceau", lumiere: "zlumiere", couleur: "zcouleur" };
+  const AIDEZ = { pinceau: "Peindre la zone à la main", rond: "Un ovale, à poser sur un visage, un corps, un projecteur", bande: "Une bande, à travers toute l'image", degrade: "D'un côté plein, de l'autre rien", lumiere: "Les parties sombres, moyennes ou claires de l'image", couleur: "Tout ce qui a la couleur qu'on montre : un ciel, un costume, un tapis" };
+  const PRETS = {                     // nom, réglages, aide
+    clair: ["Éclaircir", { expo: .6, omb: 20 }], sombre: ["Assombrir", { expo: -.8, hl: -15 }], peau: ["Peau douce", { text: -65, clar: -18, omb: 8 }, "Lisse la peau sans effacer les traits"], regard: ["Regard vif", { expo: .45, clar: 25, sat: 15, nett: 35 }, "À passer sur les yeux"], dents: ["Dents blanches", { sat: -60, expo: .35, temp: -12 }],
+    ciel: ["Ciel profond", { expo: -.35, sat: 25, temp: -18, voile: 22 }], chaud: ["Réchauffer", { temp: 32, tein: 4 }], froid: ["Refroidir", { temp: -32 }], eclat: ["Faire ressortir", { clar: 35, contr: 14, vib: 22 }], eteint: ["Éteindre", { sat: -55, contr: -15, expo: -.3 }], flou: ["Flouter", { flou: 45 }], net: ["Plus net", { nett: 60, text: 20 }], bn: ["Noir et blanc", { sat: -100 }, "Avec « Tout autour », le reste de l'image perd ses couleurs, pas la zone"],
+  };
+  const pareil = (x, k) => JSON.stringify(Object.entries(x.r || {}).sort()) === JSON.stringify(Object.entries(PRETS[k][1]).sort());
+  const modeP = z => z.g === "pinceau" ? mem.main || "plus" : mem.main;      // "", on tire la zone ; "plus" ou "moins", on peint
+  function reglesZone(P, z) {
+    const g = z.g, peint = modeP(z), k = P + "z.";
+    return suite_(k + "inv", [["", g === "lumiere" || g === "couleur" ? "Ces points" : "Dans la zone"], ["1", "Tout autour"]], z.inv ? 1 : "")
+      + (g === "lumiere" ? `<div class="st-puces">${[["0,35", "Les sombres"], ["30,70", "Les moyens"], ["65,100", "Les clairs"]].map(([v, n]) => `<button data-zlum="${v}" data-pour="${k}" class="${v === (z.mi == null ? 0 : z.mi) + "," + (z.ma == null ? 35 : z.ma) ? "on" : ""}">${n}</button>`).join("")}</div>${rang(k + "mi")}${rang(k + "ma")}` : g === "couleur" ? teinte_(k + "co", z.co || "#808080", "Couleur", true) + rang(k + "tol") : "") + (g === "degrade" || g === "pinceau" ? "" : rang(k + "d"))
+      + `<div class="st-seg st-mains" role="group">${(g === "pinceau" ? [["plus", "zpinceau", "Peindre", "Peindre la zone sur l'image. ⌥ efface"], ["moins", "gomme", "Effacer", "Enlever ce qui déborde"]] : [["", "main", g === "lumiere" || g === "couleur" ? "Regarder" : "Tirer", "Déplacer la zone sur l'image"], ["plus", "zpinceau", "Ajouter", "Agrandir la zone au pinceau"], ["moins", "gomme", "Enlever", "Creuser la zone au pinceau"]]).map(([v, i, n, a]) => `<button data-main="${v}" title="${a}" class="${peint === v ? "on" : ""}">${ic(i)}<span>${n}</span></button>`).join("")}</div>`
+      + (peint ? rangs("@pin.r", "@pin.d", "@pin.f") + (E.film ? "" : coche("@pin.c", mem.pin.c, "Ne pas déborder", "Le pinceau s'arrête aux contours : il ne prend que ce qui ressemble à ce qu'il touche en son milieu")) : "") + `<label class="st-coche" title="La zone se montre en rouge"><input type="checkbox" data-voile${mem.voile ? " checked" : ""}>Voir la zone</label>${z.t && z.t.length && g !== "pinceau" ? `<button class="st-bout" data-sanstraits="${P}">${ic("remet")}Oublier les coups de pinceau</button>` : ""}`;
+  }
+  const vueZone = (chemin, vide) => ({
+    zone: () => lis(chemin), pose: (z, s) => change(r => ecris(r, chemin, z), "Zone", s), voile: () => !!mem.voile || !!vide && vide(),
+    pinceau() {
+      const z = lis(chemin), mode = z && modeP(z); if (!mode) return null; const q = mem.pin; return { r: q.r / 100, d: q.d, f: q.f, c: !E.film && q.c ? 1 : 0, e: mode === "moins" ? 1 : 0,
+        grossit: k => { q.r = borne(Math.round(q.r * k * 100) / 100, .2, 40); souvenir("pinceau", q); valeurs(); V.peint(); },
+        fini: () => { trait_ = ""; montre(); },
+        trait: (t, s) => { change(r => { const z = lis(chemin, r); z.t = (z.t || []).slice(0, trait_ === s ? -1 : undefined).concat(t); trait_ = s; }, t.e ? "Effacer au pinceau" : "Peindre", s); } };
+    },
+  });
+  let trait_ = "";
   const BORDS = [["rien", "Aucun", {}], ["blanc", "Cadre blanc", { marge: 6, fond: "#ffffff" }], ["noir", "Cadre noir", { marge: 6, fond: "#0b0a10" }], ["instant", "Instantané", { marge: 6, bas: 18, fond: "#fbfaf5" }], ["flouc", "Carré flou", { format: "1", fond: "flou" }], ["floust", "Story floue", { format: "0.5625", fond: "flou" }], ["ronds", "Coins ronds", { coin: 18 }], ["cercle", "Pastille", { coin: 100 }], ["ombre", "Ombre portée", { marge: 10, omb: 55, ombf: 50, ombd: 40 }], ["carte", "Carte", { marge: 9, fond: "#eeeaf8", coin: 10, omb: 35, ombf: 45, ombd: 35 }], ["musee", "Marge de musée", { marge: 22, fond: "#ffffff" }], ["lavande", "Cadre lavande", { marge: 6, fond: "#9781ff" }]];
   const choixLocal = (cle, nom, l, v) => `<label class="st-champ"><span>${nom}</span><select data-local="${cle}">${l.map(([a, b]) => `<option value="${a}"${a === v ? " selected" : ""}>${b}</option>`).join("")}</select></label>`;
   const suiteLocale = (cle, l) => `<div class="st-seg">${l.map(([a, b]) => `<button data-onglet="${cle}" data-v="${a}" class="${mem[cle] === a ? "on" : ""}${lis((cle === "niv" ? "niv." : "courbe.") + a) ? " mis" : ""}">${b}</button>`).join("")}</div>`;
   function reglesEffet(e, i) {
     const E_ = FX.EFFETS[e.t], P = `fx.${i}.`;
     const un = ([k, d]) => d[1] === "couleur" ? teinte_(P + k, FX.valeur(e, k), d[0], true) : d[1] === "choix" ? (d[3].length < 4 && d[3].every(c => c[1].length < 12) ? `<div class="st-champ"><span>${esc(d[0])}</span>${suite_(P + k, d[3].map(c => [c[0], esc(c[1])]), FX.valeur(e, k))}</div>` : choix(P + k, d[3], FX.valeur(e, k), d[0])) : d[1] === "point" ? `<p class="st-dit">${esc(d[0])} : le point à tirer sur l'image.</p>` : rang(P + k);
-    return Object.entries(E_.r).map(un).join("") + rang(P + "f") + suite_(P + "z.g", [["", "Partout"], ["rond", "Rond", "Dans un ovale, à tirer sur l'image"], ["bande", "Bande", "Dans une bande, à tirer sur l'image"], ["degrade", "Dégradé", "D'un côté de l'image seulement"]], e.z && e.z.g) + (e.z && e.z.g ? suite_(P + "z.inv", [["", "Dans la zone"], ["1", "Tout autour"]], e.z.inv ? 1 : "") + (e.z.g === "degrade" ? "" : rang(P + "z.d")) : "") + choix(P + "m", FX.MELANGES, e.m || "", "Mélange");
+    return Object.entries(E_.r).map(un).join("") + rang(P + "f") + choix(P + "z.g", [["", "Partout"]].concat(Object.entries({ pinceau: "Là où je peins", rond: "Dans un rond", bande: "Dans une bande", degrade: "D'un côté (dégradé)", lumiere: "Selon la lumière", couleur: "Sur une couleur" })), e.z && e.z.g || "", "Où") + (e.z && e.z.g ? reglesZone(P, e.z) : "") + choix(P + "m", FX.MELANGES, e.m || "", "Mélange");
   }
   function vueEffet(e, i) {           // ce qui se tire sur l'image : la zone, sinon le point de l'effet
-    if (e.off) return null; if (e.z && e.z.g) return { zone: () => (((E.r().fx || [])[i] || {}).z), pose: (z, s) => change(r => { r.fx[i].z = z; }, "Zone", s) };
+    if (e.off) return null; if (e.z && e.z.g) return vueZone(`fx.${i}.z`);
     const p = Object.entries(FX.EFFETS[e.t].r).find(x => x[1][1] === "point"); return p ? { point: () => ((E.r().fx || [])[i] || {})[p[0]], depart: p[1][2], pose: (v, s) => change(r => { r.fx[i][p[0]] = v; }, p[1][0], s) } : null;
   }
   const filtreDe = id => FI.de(id) || miens.find(f => f.id === id) || null;
@@ -304,7 +335,8 @@ function StudioPanneaux(E, rail, volet, outils) {
   const nomDe = k => { const d = borneDe(k); return d.nom || (/^rem|^duo/.test(k) ? "Couleur" : "Réglage"); };
   function saisit(ev) {               // un curseur, une case, une couleur, un menu
     const i = ev.target, k = i.dataset.k; if (!k) return; const fini = ev.type === "change"; let v;
-    if (i.type === "checkbox") { if (!fini) return; if (k === "bn") { change(r => { if (i.checked) r.bn = { f: 100 }; else delete r.bn; }, "Noir et blanc"); montre(); return; } v = i.checked ? 1 : null; if (k[0] === "@") { met(k, v, nomDe(k)); montre(); return; } if (k === "cadre.vide") { V.pose({ vide: i.checked ? 1 : 0 }, null, null, "Laisser dépasser"); return; } change(r => ecris(r, k, v), nomDe(k)); return; }
+    if (i.type === "checkbox") { if (!fini) return; if (k === "bn") { change(r => { if (i.checked) r.bn = { f: 100 }; else delete r.bn; }, "Noir et blanc"); montre(); return; } v = i.checked ? 1 : null; if (k[0] === "@") { met(k, v, /^@pin/.test(k) ? "" : nomDe(k)); montre(); return; } if (k === "cadre.vide") { V.pose({ vide: i.checked ? 1 : 0 }, null, null, "Laisser dépasser"); return; } change(r => ecris(r, k, v), nomDe(k)); return; }
+    if (i.tagName === "SELECT" && /^fx\.\d+\.z\.g$/.test(k)) { if (!fini) return; const n = k.split(".")[1]; mem.main = ""; if (!i.value) { change(r => { delete r.fx[n].z; }, "Où agit l'effet"); montre(); } else neuveZone(i.value, z => change(r => { const e = r.fx[n], t = e.z && e.z.t; e.z = e.z && POIGNEES_Z.test(e.z.g) && POIGNEES_Z.test(z.g) ? Object.assign(e.z, { g: z.g }) : z; if (t) e.z.t = t; }, "Où agit l'effet")); return; }
     if (i.tagName === "SELECT") { if (!fini) return; met(k, i.value === "" ? null : i.value, nomDe(k)); montre(); return; }
     if (i.tagName === "TEXTAREA" || i.type === "text") { if (fini) E.fige(); else met(k, i.value, nomDe(k), "e" + k); return; }
     if (i.type === "color") { met(k, i.value, nomDe(k), fini ? null : "c" + k); if (fini && E.fige) E.fige(); return; }
@@ -318,7 +350,8 @@ function StudioPanneaux(E, rail, volet, outils) {
   volet.addEventListener("input", ev => { if (ev.target.dataset.k) saisit(ev); else special(ev); }); volet.addEventListener("change", ev => { if (ev.target.dataset.k) saisit(ev); else special(ev); });
   function special(ev) {
     const i = ev.target, s = i.dataset, fini = ev.type === "change";
-    if (s.local === "grille" && fini) { V.grille = i.value; V.peint(); }
+    if (s.voile !== undefined) { if (fini) { mem.voile = i.checked ? 1 : 0; V.peint(); } }
+    else if (s.local === "grille" && fini) { V.grille = i.value; V.peint(); }
     else if (s.taille !== undefined && fini) taille(i.value ? i.value.split("x").map(Number) : null);
     else if (s.cote && fini) { const t = (E.r().taille || [...volet.querySelectorAll("[data-cote]")].map(c => +c.value || +c.placeholder)).slice(); if (!i.value) { taille(null); return; } t[s.cote] = borne(Math.round(+i.value) || 1, 1, 16000); taille(t); }
     else if (s.autre && fini) { mem.autre = mem.autre || [1, 1]; mem.autre[s.autre] = Math.max(.01, +i.value || 1); V.forme(mem.autre[0] / mem.autre[1], "Forme du cadre"); }
@@ -351,6 +384,11 @@ function StudioPanneaux(E, rail, volet, outils) {
   }
   const teinteDe = c => { const [r, v, b] = c.map(x => lin(x / 255)), l = Math.cbrt(.4122214708 * r + .5363325363 * v + .0514459929 * b), M = Math.cbrt(.2119034982 * r + .6806995451 * v + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * v + .6299787005 * b); return (Math.atan2(.0259040371 * l + .7827717662 * M - .808675766 * s, 1.9779984951 * l - 2.428592205 * M + .4505937099 * s) * 180 / Math.PI + 360) % 360; };
   const proche = c => { const t = teinteDe(c); return TEINTES.slice().sort((a, b) => Math.abs((a[2] - t + 540) % 360 - 180) - Math.abs((b[2] - t + 540) % 360 - 180))[0][0]; }, melange = (a, b) => "#" + [1, 3, 5].map(i => Math.round((parseInt(a.substr(i, 2), 16) + parseInt(b.substr(i, 2), 16)) / 2).toString(16).padStart(2, "0")).join("");
+  const POIGNEES_Z = /^(rond|bande|degrade)$/;
+  function neuveZone(g, suite) {      // « Une couleur » la demande d'abord, sur l'image
+    if (g !== "couleur") { suite(g === "pinceau" ? { g, t: [] } : g === "lumiere" ? { g, mi: 0, ma: 35, d: 40 } : centre(g)); montre(); return; }
+    E.dit("Cliquer la couleur sur l'image", 9000); V.pipette(p => { E.dit(""); suite({ g, co: p.hex, tol: 35, d: 50 }); montre(); }, { nu: 1 });
+  }
   const centre = g => { const i = E.img(), c = StudioGeo.complet(E.r().cadre), [x, y] = V.source(.5, .5), [W, K] = StudioGeo.tourne(i.l, i.h, c), k = Math.max(c.l * W, c.h * K) / Math.max(i.l, i.h); return { g, x: +x.toFixed(4), y: +y.toFixed(4), l: +(k * .2).toFixed(4), h: +(k * (g === "rond" ? .2 : .14)).toFixed(4), a: 0, d: 50 }; };      // une zone neuve, au milieu de ce qu'on voit
   volet.addEventListener("click", ev => {
     const b = ev.target.closest("button"); if (!b || b.disabled || !volet.contains(b)) return; const s = b.dataset, r0 = E.r();
@@ -367,23 +405,26 @@ function StudioPanneaux(E, rail, volet, outils) {
     else if (s.courbe) { const p = COURBES[s.courbe][1]; poseCourbe(p, null, "Courbe " + COURBES[s.courbe][0]); montre(); }
     else if (s.onglet) { mem[s.onglet] = s.v; montre(); }
     else if (s.teinte) { mem.teinte = s.teinte; montre(); }
-    else if (s.pipe) { const k = s.pipe; E.dit("Cliquer la couleur sur l'image", 8000); V.pipette(p => { met(k, p.hex, "Couleur"); E.dit(""); montre(); }, { nu: /^rem/.test(k) ? 1 : 0 }); }
+    else if (s.pipe) { const k = s.pipe; E.dit("Cliquer la couleur sur l'image", 8000); V.pipette(p => { met(k, p.hex, "Couleur"); E.dit(""); montre(); }, { nu: /^rem|\.z\.co$/.test(k) ? 1 : 0 }); }
     else if (s.otem) { change(r => r.rem.splice(+s.otem, 1), "Oublier un remplacement"); montre(); }
     else if (s.duode) { change(r => { r.duo = { c: FI.recette(s.duode).duo.c.slice(), f: 100 }; }, "Peindre en quelques couleurs"); montre(); }
     else if (s.duoote) { change(r => { r.duo.c.splice(+s.duoote, 1); }, "Couleurs"); montre(); }
-    else if (s.ouvre) { mem.fx = mem.fx === +s.ouvre ? -1 : +s.ouvre; montre(); }
+    else if (s.ouvre) { mem.fx = mem.fx === +s.ouvre ? -1 : +s.ouvre; mem.main = ""; montre(); }
     else if (s.hasard) { change(r => { r.fx[s.hasard].tir = 1 + Math.floor(Math.random() * 99); }, "Autre tirage"); }
     else if (s.monte) { const i = +s.monte; change(r => { r.fx.splice(i - 1, 0, r.fx.splice(i, 1)[0]); }, "Ordre des effets"); mem.fx = i - 1; montre(); }
     else if (s.oeil) { change(r => { const e = r.fx[s.oeil]; if (e.off) delete e.off; else e.off = 1; }, "Montrer ou cacher"); montre(); }
     else if (s.ote) { change(r => r.fx.splice(+s.ote, 1), "Retirer un effet"); mem.fx = Math.min(mem.fx, (E.r().fx || []).length - 1); montre(); }
-    else if (s.zone) { change(r => { r.loc = (r.loc || []).concat({ z: centre(s.zone), r: { expo: .5 } }); }, "Retouche par endroits"); mem.loc = E.r().loc.length - 1; mem.ouverts.loclum = 1; montre(); }
-    else if (s.locouvre) { mem.loc = +s.locouvre; montre(); }
-    else if (s.locdouble) { change(r => { const c = JSON.parse(JSON.stringify(r.loc[s.locdouble])); c.z.x += .06; c.z.y += .06; r.loc.push(c); }, "Dupliquer"); mem.loc = E.r().loc.length - 1; montre(); }
+    else if (s.zone) neuveZone(s.zone, z => { change(r => { r.loc = (r.loc || []).concat({ z, r: POIGNEES_Z.test(z.g) ? { expo: .5 } : {} }); }, "Retouche par endroits"); mem.loc = E.r().loc.length - 1; mem.main = ""; mem.ouverts.loclum = 1; });
+    else if (s.main !== undefined) { mem.main = s.main; montre(); }
+    else if (s.pret) { const k = s.pret; change(r => { const l = r.loc[mem.loc]; l.r = pareil(l, k) ? {} : Object.assign({}, PRETS[k][1]); }, PRETS[k][0]); montre(); }
+    else if (s.zlum) { const [a, c] = s.zlum.split(",").map(Number); change(r => { ecris(r, s.pour + "mi", a); ecris(r, s.pour + "ma", c); }, "Selon la lumière"); montre(); }
+    else if (s.sanstraits) { change(r => { delete lis(s.sanstraits + "z", r).t; }, "Oublier les coups de pinceau"); mem.main = ""; montre(); }
+    else if (s.locouvre) { mem.loc = +s.locouvre; mem.main = ""; montre(); }
+    else if (s.locdouble) { change(r => { const c = JSON.parse(JSON.stringify(r.loc[s.locdouble])); if (c.z.x != null) { c.z.x += .06; c.z.y += .06; } r.loc.push(c); }, "Dupliquer"); mem.loc = E.r().loc.length - 1; montre(); }
     else if (s.locoeil) { change(r => { const e = r.loc[s.locoeil]; if (e.off) delete e.off; else e.off = 1; }, "Montrer ou cacher"); montre(); }
     else if (s.locote) { change(r => r.loc.splice(+s.locote, 1), "Retirer"); mem.loc = Math.min(mem.loc, (E.r().loc || []).length - 1); montre(); }
     else if (s.k && s.v !== undefined) {      // un bouton qui pose une valeur
-      const k = s.k; if (k[0] === "@") met(k, s.v === "" ? null : s.v, nomDe(k)); else if (/^fx\.\d+\.z\.g$/.test(k)) change(r => { const e = r.fx[k.split(".")[1]]; if (!s.v) delete e.z; else e.z = e.z ? Object.assign(e.z, { g: s.v }) : centre(s.v); }, "Où agit l'effet");
-      else if (k === "bord.fond") change(r => { r.bord = r.bord || {}; if (s.v === "couleur") r.bord.fond = /^#/.test(r.bord.fond) ? r.bord.fond : "#ffffff"; else if (s.v) r.bord.fond = s.v; else delete r.bord.fond; if (!r.bord.marge && !r.bord.format && s.v) r.bord.marge = 6; }, "Fond");
+      const k = s.k; if (k[0] === "@") met(k, s.v === "" ? null : s.v, nomDe(k)); else if (k === "bord.fond") change(r => { r.bord = r.bord || {}; if (s.v === "couleur") r.bord.fond = /^#/.test(r.bord.fond) ? r.bord.fond : "#ffffff"; else if (s.v) r.bord.fond = s.v; else delete r.bord.fond; if (!r.bord.marge && !r.bord.format && s.v) r.bord.marge = 6; }, "Fond");
       else if (k === "bord.format") change(r => { r.bord = Object.assign({}, r.bord, { format: s.v }); if (!s.v) delete r.bord.format; else if (!r.bord.fond) r.bord.fond = "flou"; }, "Forme sans couper");
       else change(r => ecris(r, k, s.v === "" ? null : /\.(inv)$/.test(k) ? 1 : s.v), nomDe(k)); montre();
     }

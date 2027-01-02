@@ -74,6 +74,7 @@ const StudioMoteur = (() => {
     temp: s1("Température", "À gauche plus bleu, à droite plus jaune"), tein: s1("Teinte", "À gauche plus vert, à droite plus rose"), vib: s1("Vibrance", "Ravive surtout les couleurs ternes, ménage la peau"), sat: s1("Saturation"),
     clar: s1("Clarté", "Le relief des volumes"), text: s1("Texture", "Les petits détails : peau, tissu, bois"), voile: s1("Voile", "À droite : enlève la brume ; à gauche : en ajoute"),
     nett: s0("Netteté"), nettr: { nom: "Rayon de netteté", min: .5, max: 4, pas: .1, def: 1 }, nettm: s0("Seulement les contours", "Laisse les zones lisses tranquilles"),
+    flou: s0("Flou", "Dans une zone seulement ; pour toute l'image, voir « Effets »"),
     brul: s0("Bruit", "Lisse le grain des photos prises dans le noir"), bruc: s0("Bruit de couleur", "Enlève les petites taches de couleur"),
   };
   const val = (r, k) => { const v = r[k]; return v == null ? REGLAGES[k].def || 0 : v; };
@@ -227,9 +228,9 @@ const StudioMoteur = (() => {
     g.bindVertexArray(vao); g.disable(g.BLEND); g.disable(g.DEPTH_TEST);
 
     function compile(sorte, texte) { const s = g.createShader(sorte); if (!s) throw sans(); g.shaderSource(s, texte); g.compileShader(s); return s; }
-    function prog(nom, texte) {       // compilé au premier emploi ; garde la place de chaque réglage
+    function prog(nom, texte, sommet) {      // compilé au premier emploi ; garde la place de chaque réglage
       let p = progs.get(nom); if (p) return p;
-      const o = g.createProgram(), v = compile(g.VERTEX_SHADER, SOMMET), f = compile(g.FRAGMENT_SHADER, TETE + (texte || PROGS[nom])); g.attachShader(o, v); g.attachShader(o, f); g.linkProgram(o);
+      const o = g.createProgram(), v = compile(g.VERTEX_SHADER, sommet || SOMMET), f = compile(g.FRAGMENT_SHADER, TETE + (texte || PROGS[nom])); g.attachShader(o, v); g.attachShader(o, f); g.linkProgram(o);
       if (!g.getProgramParameter(o, g.LINK_STATUS) && !g.isContextLost()) throw new Error(`le programme « ${nom} » : ` + (g.getShaderInfoLog(f) || g.getShaderInfoLog(v) || g.getProgramInfoLog(o)));
       g.deleteShader(v); g.deleteShader(f); p = { o, u: new Map() };
       const n = g.getProgramParameter(o, g.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const a = g.getActiveUniform(o, i); p.u.set(a.name.replace(/\[0\]$/, ""), { l: g.getUniformLocation(o, a.name), t: a.type, n: a.size }); }
@@ -254,8 +255,9 @@ const StudioMoteur = (() => {
     m.allege = garde => { for (const [k, l] of libres) if (!garde || !garde.includes(k)) { l.forEach(jette); libres.delete(k); } };      // rend la mémoire des tailles dont on ne se sert plus
 
     const rien = texture(1, 1, new Uint8Array(4));      // pour les images qu'un programme déclare sans en avoir besoin cette fois
-    function passe(nom, vers, u, texte) {      // un programme, sur toute la surface de « vers » (rien : l'écran)
-      const p = prog(nom, texte); g.useProgram(p.o); let unite = 0;
+    /* o : { sommet, fois } un autre programme de sommets, dessiné tant de fois (deux triangles à chaque fois) ; mele: "max" (le plus fort reste) ou "sur" (par-dessus, selon l'opacité) */
+    function passe(nom, vers, u, texte, o) {      // un programme, sur toute la surface de « vers » (rien : l'écran)
+      const p = prog(nom, texte, o && o.sommet); g.useProgram(p.o); let unite = 0;
       for (const [k, x] of p.u) {
         let v = u[k]; if (k === "px" && v == null && u.T) v = [1 / u.T.l, 1 / u.T.h]; if (k === "haut") v = !vers; if (v == null) v = x.t === g.SAMPLER_2D ? rien : x.t === g.FLOAT_MAT3 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : 0;
         switch (x.t) {
@@ -266,10 +268,13 @@ const StudioMoteur = (() => {
           default: g.uniform1i(x.l, +v);
         }
       }
-      g.bindFramebuffer(g.FRAMEBUFFER, vers ? vers.f : null); g.viewport(0, 0, vers ? vers.l : toile.width, vers ? vers.h : toile.height); g.drawArrays(g.TRIANGLES, 0, 3);
+      g.bindFramebuffer(g.FRAMEBUFFER, vers ? vers.f : null); g.viewport(0, 0, vers ? vers.l : toile.width, vers ? vers.h : toile.height);
+      if (!o) { g.drawArrays(g.TRIANGLES, 0, 3); return vers; }
+      if (o.mele) { g.enable(g.BLEND); g.blendEquation(o.mele === "max" ? g.MAX : g.FUNC_ADD); if (o.mele === "max") g.blendFunc(g.ONE, g.ONE); else g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); }
+      if (o.fois != null) g.drawArraysInstanced(g.TRIANGLES, 0, 6, o.fois); else g.drawArrays(g.TRIANGLES, 0, 3); if (o.mele) g.disable(g.BLEND);
       return vers;
     }
-    m.passe = passe; m.cible = cible; m.rends = rends;
+    m.passe = passe; m.cible = cible; m.rends = rends; m.nombres = (l, h, d) => texture(l, h, d, { flottant: true, net: true });      // un tableau de nombres, quatre par case
     m.surface = (l, h) => { const t = texture(l, h, null, { court: true }); t.f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, t.f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); return t; };      // à garder (m.oublie la rend), en 8 bits
     m.lisDe = (t, octets) => { g.bindFramebuffer(g.FRAMEBUFFER, t ? t.f : null); g.readPixels(0, 0, t ? t.l : toile.width, t ? t.h : toile.height, g.RGBA, g.UNSIGNED_BYTE, octets); return octets; };
     { const u = new Uint8Array(4); passe("copie", null, { T: rien }); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, u); g.getError(); if (g.isContextLost()) throw sans(); }      // un premier dessin, relu : une carte graphique absente ou en panne se voit ici, pas au milieu d'une retouche
@@ -293,12 +298,12 @@ const StudioMoteur = (() => {
     function charge(img, source, petites) { g.bindTexture(g.TEXTURE_2D, img.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, source); reglesImage(img, petites); if (petites) g.generateMipmap(g.TEXTURE_2D); }
     m.image = (source, l, h, o) => { const img = { t: g.createTexture(), l: l || source.naturalWidth || source.videoWidth || source.displayWidth || source.width, h: h || source.naturalHeight || source.videoHeight || source.displayHeight || source.height }; charge(img, source, !(o && o.video)); return img; };
     m.change = (img, source) => charge(img, source, img.petites);
-    m.oublie = img => { if (img && img.t) { g.deleteTexture(img.t); img.t = null; if (img.f) { g.deleteFramebuffer(img.f); img.f = null; } } };
+    m.oublie = img => { if (img && img.suite) { img.suite.forEach(f => f()); img.suite = null; } if (img && img.t) { g.deleteTexture(img.t); img.t = null; if (img.f) { g.deleteFramebuffer(img.f); img.f = null; } } };
 
     /* ---------- de la recette aux passages ---------- */
     const TSL = ["rouge", "orange", "jaune", "vert", "turq", "bleu", "violet", "rose"];
     const lab = hex => { const v = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4), l = [[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]].map(k => Math.cbrt(k[0] * v[0] + k[1] * v[1] + k[2] * v[2])); return [.2104542553 * l[0] + .793617785 * l[1] - .0040720468 * l[2], 1.9779984951 * l[0] - 2.428592205 * l[1] + .4505937099 * l[2], .0259040371 * l[0] + .7827717662 * l[1] - .808675766 * l[2]]; };
-    const luts = new Map();           // les tableaux (courbes, dégradés) déjà chez la carte graphique
+    m.lab = lab; const luts = new Map();           // les tableaux (courbes, dégradés) déjà chez la carte graphique
     function lut(cle, fait) { let t = luts.get(cle); if (t) { luts.delete(cle); luts.set(cle, t); return t; } t = fait(); luts.set(cle, t); if (luts.size > 90) { const [k, v] = luts.entries().next().value; g.deleteTexture(v.t); luts.delete(k); } return t; }
     function tons(r) {                // ce que « ton » doit savoir ; rien si la recette ne change ni la lumière ni la couleur
       const v = k => val(r, k) / (k === "expo" ? 1 : 100), cle = JSON.stringify([r.contr, r.bla, r.noi, r.lumi, r.courbe, r.niv]), tab = tableau(r), w = blancs(val(r, "temp"), val(r, "tein"));
@@ -323,6 +328,12 @@ const StudioMoteur = (() => {
       const s = enchaine("ton", t, u); rends(b); rends(f); return s;
     }
     m.ton = ton;
+    const debruite = (t, p, ech, bl, bc) => enchaine("bruit", t, { pas: p * Math.max(.5, Math.min(1.5, ech)), sl: bl ? .004 + Math.pow(bl, 1.5) * .075 / Math.sqrt(p) : 0, sc: bc ? .02 + bc * .16 : 0 });
+    function nettete(t, r, ech) { const k = val(r, "nett") / 100; if (!k) return null; const f = flou(t, Math.max(.35, val(r, "nettr") * ech)), s = enchaine("nettete", t, { F: f, force: k * 3, masque: val(r, "nettm") / 100 }); rends(f); return s; }
+    function parEndroits(t, r, ech) { // les réglages d'une zone : lumière et couleur, puis bruit, netteté, flou ; rien s'ils ne changent rien
+      let n = ton(t, r); const suit = x => { if (!x) return; rends(n); n = x; }, b = val(r, "brul") / 100, f = val(r, "flou") / 100;
+      if (b) for (const p of [1, 2, 4]) suit(debruite(n || t, p, ech, b, b * .6)); suit(nettete(n || t, r, ech)); if (f) suit(flou(n || t, Math.pow(f, 1.6) * Math.max(t.l, t.h) * .03 + .3)); return n;
+    }
     /* o : { l, h } la taille voulue (sinon celle du cadre, en points d'origine) ; cadre: un autre cadre que celui de la recette (l'outil « Recadrer ») ;
        nu: 1, la géométrie seule (« avant ») ; simple: 1, sans ce qui dépend des bords (effets, marge) ; t: le temps, pour ce qui bouge (vidéo) ;
        dim: [L, H], la taille d'un film : l'image y tient en entier, le fond autour (noir, sauf avis contraire) ; vers: où dessiner, au lieu de la toile. Rend la toile, ou « vers ». */
@@ -333,14 +344,14 @@ const StudioMoteur = (() => {
       o = o || {}; const c = StudioGeo.complet(o.cadre || r.cadre), [l0, h0] = StudioGeo.taille(img.l, img.h, c), k0 = Math.min(1, MAX / Math.max(l0, h0)), F = o.dim ? m.dansFilm(c, img, r.bord, o.dim) : null, L = F ? F.l : Math.max(1, Math.round(o.l || l0 * k0)), H = F ? F.h : Math.max(1, Math.round(o.h || L * h0 / l0)), ech = L / l0;
       const { M, lent, asp } = StudioGeo.carte(img.l, img.h, c), droit = !(c.a % 90) && !c.pv && !c.ph && !c.lent, meme = Math.abs(ech - 1) < 1e-3 && droit, t0 = Date.now();
       let faits = 1, t = cible(L, H); passe("geo", t, { T: img, M, lent, asp, n: meme ? 0 : ech < .85 ? 2 : 1, vide: !!c.vide || !!o.cadre });
-      const geo = { L: img.l, H: img.h, c }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
+      const geo = { L: img.l, H: img.h, c, img }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
       if (!o.nu) {
         const bl = val(r, "brul") / 100, bc = val(r, "bruc") / 100;
-        if (bl || bc) for (const p of [1, 2, 4]) { const q = p * Math.max(.5, Math.min(1.5, ech)); suit(enchaine("bruit", t, { pas: q, sl: bl ? .004 + Math.pow(bl, 1.5) * .075 / Math.sqrt(p) : 0, sc: bc ? .02 + bc * .16 : 0 })); }
+        if (bl || bc) for (const p of [1, 2, 4]) suit(debruite(t, p, ech, bl, bc));
         suit(ton(t, r));
         if (r.filtre && r.filtre.r && r.filtre.f !== 0) suit(ton(t, r.filtre.r, (r.filtre.f == null ? 100 : r.filtre.f) / 100));
-        for (const l of r.loc || []) if (!l.off && l.r) { const n = ton(t, l.r); if (n) { suit(StudioEffets.mele(m, t, n, { f: l.f, z: l.z }, geo)); rends(n); } }
-        const ne = val(r, "nett") / 100; if (ne) { const f = flou(t, Math.max(.35, val(r, "nettr") * ech)); suit(enchaine("nettete", t, { F: f, force: ne * 3, masque: val(r, "nettm") / 100 })); rends(f); }
+        for (const l of r.loc || []) if (!l.off && l.r) { const n = parEndroits(t, l.r, ech); if (n) { suit(StudioEffets.mele(m, t, n, { f: l.f, z: l.z }, geo)); rends(n); } }
+        const ne = nettete(t, r, ech); if (ne) suit(ne);
         if (!o.simple) {
           const pile = (r.filtre && r.filtre.r && r.filtre.r.fx || []).map(e => Object.assign({}, e, { f: (e.f == null ? 100 : e.f) * (r.filtre.f == null ? 100 : r.filtre.f) / 100 })).concat(r.fx || []);
           for (const e of pile) if (!e.off && typeof StudioEffets !== "undefined") suit(StudioEffets.pose(m, t, e, { ech, t: o.t || 0, ref: Math.max(L, H) / 1800, geo }));
@@ -357,6 +368,10 @@ const StudioMoteur = (() => {
       passe("fin", o.vers || null, u); rends(f); rends(t); m.duree = Date.now() - t0; return o.vers || toile;
     }
     const couvre = (t, e, r) => { const a = t.l / t.h, sx = a > r ? r / a : 1, sy = a > r ? 1 : a / r, z = 1.12; passe("couvre", e, { T: t, k: [sx / z, sy / z] }, `uniform vec2 k; void main(){ sort = vec4(nu(texture(T, (uv - .5) * k + .5)) * .82, 1.); }`); };      // l'image, agrandie pour remplir la marge, un peu plus sombre
+    m.voile = (img, r, z, o) => {     // la zone z seule, en rouge, à poser sur l'image : rend la toile
+      const c = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(img.l, img.h, c), L = Math.max(1, Math.round(o.l)), H = Math.max(1, Math.round(L * h / l)), t = cible(L, H), v = StudioEffets.voile(m, t, z, { L: img.l, H: img.h, c, img }, [1, .17, .36]);
+      if (toile.width !== L || toile.height !== H) { toile.width = L; toile.height = H; } passe("copie", null, { T: v }); rends(t); rends(v); return toile;
+    };
     m.dims = (l, h, b) => {           // la taille finie, marge et format compris ; x, y : où est l'image dedans
       if (!b) return { l, h, x: 0, y: 0 }; const q = Math.min(l, h) / 100, mg = (b.marge || 0) * q; let L = l + 2 * mg, H = h + 2 * mg + (b.bas || 0) * q; const r = +b.format || 0;
       if (r) { if (L / H < r) L = H * r; else H = L / r; }
