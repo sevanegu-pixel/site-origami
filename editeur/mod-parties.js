@@ -194,8 +194,8 @@ const Parties = (() => {
   const pose = () => { if (P && P.el && Object.getPrototypeOf(P.el) !== dessous) Object.setPrototypeOf(P.el, dessous); };
   function chaque(a, f) {             // f(partie, rang, réglages) pour toutes celles qui en ont
     if (!a || !a.data || !MODULES.hasOwnProperty(a.type)) return; const l = MODULES[a.type].l;
-    if (a.data.parts) l.forEach(p => { if (!p.par && a.data.parts[p.k]) f(p, 0, a.data.parts[p.k]); });
-    entrees(a).forEach((x, i) => { if (x.parts) l.forEach(p => { if (p.par && x.parts[p.k]) f(p, i, x.parts[p.k]); }); });
+    const t = a.data.parts; if (t) l.forEach(p => { if (!p.par && t[p.k]) f(p, 0, t[p.k]); });      // f peut retirer la dernière partie, et sa liste avec (menage) : on garde celle du départ
+    entrees(a).forEach((x, i) => { const u = x.parts; if (u) l.forEach(p => { if (p.par && u[p.k]) f(p, i, u[p.k]); }); });
   }
   function menage() {                 // les parties remises d'origine ne laissent rien derrière elles. Rend vrai si la liste a changé
     let n = 0; pose();

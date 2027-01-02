@@ -3247,6 +3247,11 @@ if (Teintes.la()) {
     { // au clic droit, la partie sous la souris
       choisit(trouve(M)); Parties.droit(doc.querySelectorAll(B)[1]); menuObjet(200, 200, []); const b = [...document.querySelectorAll("#menu button")].find(x => /Onglet « Deuxième »/.test(x.textContent)); if (b) b.click(); await dort501(150); verifie(!!b && Parties.nom(sel) === "Onglet « Deuxième »", "au clic droit, « Dessiner » prend l'onglet sous la souris (" + (b ? Parties.nom(sel) : "absent du menu") + ")"); }
     annule501(n501);
+    { // un réglage mis puis effacé, sur chaque partie : l'étape se range, rien ne reste, tout s'annule
+      const rate = []; for (const type of ["onglets", "accordeon", "blocs", "galerie", "rebours"]) { const n = pile.length; choisit(null); NOUVEAUX.section(); NOUVEAUX[type](); pose501(); const E = sel, d0 = JSON.stringify(ajoutDe(E).data);
+        for (const p of Parties.listeDe(ajoutDe(E))) { const k = Parties.cle(E, p, 0, ajoutDe(E)), h = pile.length; try { Parties.entre(k); ecrire("c.bg", "#112233"); pose501(); ecrire("c.bg", null); pose501(); if (JSON.stringify(ajoutDe(E).data) !== d0 || pile.length !== h + 2) rate.push(type + " " + p.k); } catch (e) { rate.push(type + " " + p.k + " : " + e.message); } while (pile.length > h) recule(pile, avenir); }
+        annule501(n); }
+      verifie(!rate.length, "effacer le dernier réglage d'une partie la rend d'origine, sans erreur" + (rate.length ? " : " + rate.slice(0, 6).join(" ; ") : "")); }
     const faits = [];
     for (const [type, T] of [["onglets"], ["accordeon"], ["blocs"], ["galerie"], ["tableau"], ["rebours"], ["son"], ["plan"], ["defilant"], ["reseaux"], ["partage"]]) {
       if (!(window.STYLES_MODULES || STYLES_MODULES)[type]) { faits.push(type + " sans style"); continue; }
