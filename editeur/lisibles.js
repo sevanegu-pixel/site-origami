@@ -104,28 +104,40 @@ const Lisible = (() => {
     try { const g = { x: 0, y: 0, w, fs }, a = { id: "mesure", type: o[0], data: d }; B.e.setAttribute("data-id", a.id); B.regles(cssElements([a])); B.e.innerHTML = E.html(d, a, { d: g, m: g }); return B.e.offsetHeight; } catch (x) { console.error(x); return 0; }
   }
   const styleDe = c => stylesTheme().find(x => x.id === (c || {}).st) || {}, corps = (o, p, n) => { let S = styleDe(o[4]); if (n !== 2 && S.lsm != null) S = Object.assign({}, S, { ls: S.lsm }); return [+p.fs || +S[n === 2 ? "fs" : "fsm"] || +S.fs || 17, +p.lh || +S.lh || 1.3, S]; };
+  /* fonts.check() dit « oui » d'une police qui arrive encore : on lit donc l'état de ses dessins, ceux des lettres ordinaires, au style et à la graisse demandés. */
+  function arrivee(x) {
+    const m = /^(?:(\S+) )?(\S+) 20px (.+)$/.exec(x); if (!m) return true; const n = m[3].split(",")[0].replace(/["']/g, "").trim().toLowerCase(), g = +m[2] || (m[2] === "bold" ? 700 : 400), ecart = f => { const [a, b] = String(f.weight).split(" ").map(v => +v || (v === "bold" ? 700 : 400)), z = b || a; return g < a ? a - g : g > z ? g - z : 0; };
+    let l = [...doc.fonts].filter(f => f.family.replace(/["']/g, "").trim().toLowerCase() === n && /(^|[ ,])U\+0+-/i.test(f.unicodeRange)); if (!l.length) return doc.fonts.check(x);
+    const s = l.filter(f => (f.style === "normal") === ((m[1] || "normal") === "normal")); l = s.length ? s : l; const e = Math.min(...l.map(ecart)); return l.filter(f => ecart(f) === e).every(f => /^(loaded|error)$/.test(f.status));
+  }
   function manque(f) {                 // les polices de ce modèle qui ne sont pas encore arrivées dans la page
     const l = new Set(); (f.objets || []).forEach(o => { if (o[0] === "formulaire") FormuModeles.polices(o[1]).forEach(n => l.add(`400 20px "${n}"`)); if (o[0] !== "texte" && !(o[4] || {}).font) return; const c = o[4] || {}, S = styleDe(c), p = sainePolice(c.font || S.font); if (p) l.add(`${c.ital || S.ital || "normal"} ${c.gras || S.gras || 400} 20px ${p}`); });
-    return [...l].filter(x => { try { return !doc.fonts.check(x); } catch (e) { return false; } });
+    return [...l].filter(x => { try { return !arrivee(x); } catch (e) { return false; } });
   }
   function place(f) {
     if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), B = banc(), e = B.e;
     const vrai = esc(nomDuSite()), nommes = new Set();      // 0. « Nom du site » : le sien, s'il est connu
-    if (vrai) r.objets.forEach((o, i) => { const d = o[1]; if (d && /Nom du site/.test(d.html || "")) { d.html = d.html.replace(/Nom du site/g, () => vrai); nommes.add(i); } });
+    if (vrai) r.objets.forEach((o, i) => { const d = o[1]; if (d && /Nom du site/.test(d.html || "")) { d.html = d.html.replace(/Nom du site/g, () => vrai); nommes.add(i); if (o[0] === "texte" && o[5] === "Nom du site" && !(o[4] || {}).blanc) o[4] = Object.assign({ equi: "balance" }, o[4]); } });
     try {
       [[2, f.sorte !== "section" && f.w || 1280, "h", "hb"], [3, f.sorte !== "section" && (f.wm || f.sorte === "objets" && f.w) || 390, "hm", "hbm"]].forEach(([n, W, kh, kb]) => {
         const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; };
-        r.objets.forEach((o0, i) => {  // 1. les titres, et les chiffres qui montent (sur une seule ligne)
+        let part = 1; r.objets.forEach((o0, i) => {  // 1. les titres, et les chiffres qui montent (sur une seule ligne)
           const nb = o0[0] === "cp-compteur" && o0[1] || null, o = nb ? ["texte", { html: [nb.avant, String(nb.a).replace(/\B(?=(\d{3})+$)/g, "\u00a0"), nb.apres].join("") }, o0[2], o0[3], Object.assign({}, o0[4], { blanc: "nowrap" })] : o0;
-          const p = o[n], c = o[4] || {}, nom = nommes.has(i) && o[5] === "Nom du site" && !c.cb;      // un vrai nom plus long que « Nom du site » : il rétrécit pour garder ses lignes
+          const p = o[n], c = o[4] || {}, nom = o[5] === "Nom du site" && !c.cb;      // un vrai nom plus long que « Nom du site » : il rétrécit pour garder ses lignes
           if (o[0] !== "texte" || !p || !p.w || p.hide || Math.abs(p.rot || 0) > 12 || (p.accy && !nom) || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
           const [fs, lh, S] = corps(o, p, n); if (fs < (n === 2 ? 26 : 20) && !nom) return; const [a, b] = q(p);
           const suite = nb || p.rot || typeof p.y === "string" ? [] : r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && typeof k[n].y === "number" && (k[n].acct || "h") === (p.acct || "h") && k[n].y >= p.y + fs * lh * .8).filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => k[n].y);
           const place = suite.length ? Math.min(...suite) - p.y + fs * lh * .16 : Infinity; B.pose(o, p.w * .98, lh, S);
           const br = (String(o[1].html).match(/<br/g) || []).length + 1, deborde = (t, lignes) => { B.taille(t); return e.offsetHeight > (lignes ? br * t * lh + 2 : place + 2) || e.scrollWidth > p.w; };
           const jusqua = (lignes, min) => { let t = fs; while (t > fs * min && deborde(t, lignes)) t = Math.round(t * .96 * 10) / 10; return deborde(t, lignes) ? 0 : t; };
-          const t = ((br > 1 || nom) && jusqua(true, nom ? .25 : .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
-          if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh) p.lh = lh; }
+          let t = ((br > 1 || nom) && jusqua(true, nom ? (c.blanc ? .12 : .25) : .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
+          const H = +f[kh] || 0, y0 = (p.accy === "m" ? H / 2 : 0) + p.y, mi = y0 + fs * lh * br / 2; let lt = lh, n2 = br;       // un nom qui rétrécit reste au milieu de la place qu'il avait ; trop long pour se lire sur une ligne, il en prend deux
+          if (nom && t < fs * .7 && br === 1 && !c.blanc) {
+            const murs = r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && typeof k[n].y === "number").filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => { const g = k[n], y = (g.accy === "m" ? H / 2 : 0) + g.y, h = +g.h || (+g.fs || 18) * 1.3; return y >= mi ? y - mi : mi - y - h; });
+            const libre = H ? 2 * Math.min(mi, H - mi, ...murs) - 14 : p.accy ? 0 : Math.min(place, fs * lh * 1.7); let u = Math.min(fs * .88, libre / 2.3); B.pose(o, p.w * .98, 1.15, S);
+            while (u > t * 1.14 && (B.taille(u), e.offsetHeight > u * 2.3 + 2 || e.scrollWidth > p.w)) u *= .97; if (u > t * 1.14) { t = u; lt = 1.15; n2 = 2; }
+          }
+          if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh || n2 !== br) p.lh = lt; if (nom) part = p.fs / fs; if (nom && H && typeof p.y === "number") p.y = Math.round(p.y + (fs * lh * br - p.fs * lt * n2) / 2); }
         });
         const vus = {}; let prec = 0, bas = 0; const liste = x => [].concat(x).map(k => vus[k]).filter(Boolean);      // 2. les places qui se suivent
         const finit = v => { if (v.jusqua) { const l = liste(v.jusqua); if (l.length) v.p.h = Math.max(1, Math.round(Math.max(...l.map(finit)) + v.pad - v.p.y)); v.bas = v.p.y + v.p.h; } return v.bas; };
@@ -137,8 +149,8 @@ const Lisible = (() => {
           v.bas = (+p.y || 0) + h; if (o[5]) vus[o[5]] = v; if (!DECOR.test(o[0]) && !p.accy) { prec = v.bas; if (!p.hors) bas = Math.max(bas, v.bas); }
           ["jusqua", "pad", "sous", "dans", "he", "hors"].forEach(k => delete p[k]); if (v.jusqua) (r.finir = r.finir || []).push(() => { bas = Math.max(bas, finit(v)); });
         });
-        (r.finir || []).forEach(g => g()); delete r.finir; if (f[kb] != null) r[kh] = Math.round(Math.max(+f[kh] || 0, bas + f[kb])); delete r[kb];
-        r.objets.forEach(o => { const p = o[n]; if (!p || !p.fb) return; const [cle, v] = p.fb; p.forme = "perso"; p.tr = FormesBanque.forme(cle, v, [p.w || W, p.h || p.w || 200]); delete p.fb; });      // 3. les formes de la banque, à la taille trouvée
+        (r.finir || []).forEach(g => g()); delete r.finir; if (f[kb] != null) r[kh] = Math.round(Math.max(+f[kh] || 0, bas + f[kb] * (f[kb] < 0 ? part : 1))); delete r[kb];
+        r.objets.forEach(o => { const p = o[n]; if (!p || !p.fb) return; const [cle, v0] = p.fb, H = p.h || p.w || 200, v = v0 && v0.px ? Object.assign({}, v0, { f: Math.round(1000 * v0.px / H) / 10 }) : v0; p.forme = "perso"; p.tr = FormesBanque.forme(cle, v, [p.w || W, H]); delete p.fb; });      // 3. les formes de la banque, à la taille trouvée ; px : des dents d'une hauteur fixe, quelle que soit celle de la forme
       });
     } catch (x) { console.error(x); }
     B.retire(); return r;
