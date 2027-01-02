@@ -39,12 +39,12 @@ const MailsSuivi = (() => {
   /* ---------- regarder qui a répondu ---------- */
   const enCours = {};
   async function verifie(b, o) {      // o : { ids (les conversations qui ont bougé ; sinon toutes), x (cet envoi-là, réponses ou pas) } ; rend vrai si quelque chose a changé
-    o = o || {}; await charge(); const t = Date.now(), X = L.filter(x => x.b === b && (x === o.x || (!o.x && x.quand > t - VIE))); if (!X.length || (enCours[b] && !o.x)) return false; enCours[b] = true; const bouges = new Set();
+    o = o || {}; await charge(); const t = Date.now(), X = L.filter(x => x.b === b && (x === o.x || (!o.x && x.quand > t - VIE))); if (!X.length || (enCours[b] && !o.x)) return false; enCours[b] = true; const bouges = new Set(); let prog = false;
     try {
       const attendus = X.flatMap(x => x.gens.flatMap(g => [g].concat(g.rel || []).filter(y => y.etat === "prog" && y.envoi && (o.x || y.quand < t + 60000)).map(y => [x, g, y])));
       if (attendus.length) {          // ceux qui étaient programmés
         const S = new Map((await P.appel(b, "programmes")).map(y => [y.id, y]));
-        for (const [x, g, y] of attendus) { const s = S.get(y.envoi), av = y.etat + y.quand; if (s && s.etat === "attend") y.quand = s.quand; else if (s) { y.etat = { parti: "ok", inutile: "inutile" }[s.etat] || "mal"; if (s.fil) y.fil = s.fil; if (s.parti) y.quand = s.parti; if (y.etat === "mal") y.erreur = s.raison === "efface" ? "son brouillon a été effacé" : P.MOTS[s.raison] || ""; } else y.etat = y.quand < t - 2.5 * JOUR ? "ok" : "annule"; if (av !== y.etat + y.quand) bouges.add(x); }      // Gmail n'en garde la trace que trois jours : plus vieux, il est parti
+        for (const [x, g, y] of attendus) { const s = S.get(y.envoi), av = y.etat + y.quand; if (s && s.etat === "attend") y.quand = s.quand; else if (s) { y.etat = { parti: "ok", inutile: "inutile" }[s.etat] || "mal"; if (s.fil) y.fil = s.fil; if (s.parti) y.quand = s.parti; if (y.etat === "mal") y.erreur = s.raison === "efface" ? "son brouillon a été effacé" : P.MOTS[s.raison] || ""; } else y.etat = y.quand < t - 2.5 * JOUR ? "ok" : "annule"; if (av !== y.etat + y.quand) { bouges.add(x); prog = true; } }      // Gmail n'en garde la trace que trois jours : plus vieux, il est parti
       }
       const A = new Map(); X.forEach(x => x.gens.forEach(g => { if (sans(g)) [g.fil].concat((g.rel || []).filter(y => y.etat === "ok").map(y => y.fil)).filter(Boolean).forEach(f => { if (!o.ids || o.ids.includes(f)) { if (!A.has(f)) A.set(f, []); if (!A.get(f).some(z => z[1] === g)) A.get(f).push([x, g]); } }); }));
       const fils = [...A.keys()]; for (let i = 0; i < fils.length; i += LOT) for (const r of await P.appel(b, "reponses", fils.slice(i, i + LOT))) for (const [x, g] of A.get(r.fil) || []) {
@@ -52,7 +52,7 @@ const MailsSuivi = (() => {
         const l = r.l.filter(y => y.date > g.quand - 60000), y = l.find(z => !z.auto && !z.refus) || l.find(z => z.refus) || l.find(z => z.auto); if (y && !(g.rep && g.rep.date === y.date)) { g.rep = { date: y.date, extrait: y.extrait, fil: r.fil, auto: y.auto, refus: y.refus }; bouges.add(x); }
       }
       P.vues.forEach((v, k) => { if (k.startsWith(b + "|")) v.fils.forEach(f => { if (f.email && !f.auto) X.forEach(x => x.gens.forEach(g => { if (sans(g) && g.email.toLowerCase() === f.email && f.date > g.quand && f.id !== g.fil && f.qui.some(q => q !== "Moi")) { g.rep = { date: f.date, extrait: f.extrait, fil: f.id }; bouges.add(x); } })); }); });      // une réponse écrite à part, dans un nouveau mail
-      if (o.x) { o.x.vu = t; bouges.add(o.x); } for (const x of bouges) await garde(x);
+      if (o.x) { o.x.vu = t; bouges.add(o.x); } for (const x of bouges) await garde(x); if (prog) P.sonde(b);
     } finally { enCours[b] = false; }
     return bouges.size > 0;
   }

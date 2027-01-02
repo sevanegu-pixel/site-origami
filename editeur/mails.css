@@ -298,6 +298,13 @@
 .ml-eu em{font-style:normal;color:var(--doux);font-size:12.5px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.ml-eu.ok em{color:#a9e8c8}.ml-eu.mal em{color:#ff9db0}.ml-eu.flou em{color:#ffb86b}.ml-eu time{color:var(--doux);font-size:11.5px;flex:none;align-self:flex-start;padding-top:3px}
 .ml-en .ml-pjs{padding:2px 0 6px}.ml-en .ml-pj{max-width:100%}
 
+/* ---------- les phrases toutes faites (mails-phrases.js) ---------- */
+.ml-phr{width:350px}.ml-phr>input{width:100%}.ml-phr>div{max-height:330px;overflow:auto;margin-top:6px;position:relative}.ml-phr>footer{border-top:1px solid #322e46;margin-top:6px;padding-top:6px}.ml-phr>footer button{width:100%}
+.ml-ph{position:relative;padding:7px 9px;border-radius:8px;cursor:pointer}.ml-ph:hover,.ml-ph.on{background:#2c2840}.ml-ph p{display:flex;gap:8px;align-items:baseline;margin:0}.ml-ph b{font-weight:500}.ml-ph small{color:#a99cf5;font-size:11.5px}.ml-ph>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--doux);font-size:12px;line-height:1.4;margin-top:1px}
+.ml-ph>i{position:absolute;right:5px;top:4px;display:none;gap:3px;font-style:normal}.ml-ph:hover>i,.ml-ph.on>i{display:flex}.ml .ml-ph>i button{padding:2px 7px;font-size:12px;background:#1b1826}
+.ml-phs b small{color:#a99cf5;font-weight:400}.ml-phs small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ml-phs b small{display:inline}
+.ml-phe .ml-feuille{min-height:96px;max-height:260px;overflow:auto;border-radius:9px;padding:11px 13px;background:#fff}.ml-phe .petit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}.ml-phe .petit span{flex:1 1 220px}.ml-phe .rang{margin-top:8px;align-items:center}.ml-rac{display:flex;align-items:center;gap:5px;color:#a99cf5}.ml-rac input{flex:1}
+
 /* ---------- écrire un mail (mails-ecrire.js) ---------- */
 .ml-ecz{padding:0 16px 24px}.ml-ecz:empty{display:none}.ml-ecz.plein{display:flex;flex-direction:column;flex:1;min-height:0;padding:0}
 .ml-ec{display:flex;flex-direction:column;background:#15131d;border:1px solid #4a4370;border-radius:12px;overflow:hidden}.ml-ec.plein{flex:1;min-height:0;border:0;border-radius:0}.ml-ec.vise{box-shadow:inset 0 0 0 2px var(--rose)}

@@ -169,7 +169,7 @@ const MailsModeles = (() => {
         texte([t("Auriez-vous dix minutes cette semaine pour en parler ?", "Tu aurais dix minutes cette semaine pour en parler ?"), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}<br><a href="index.html">${esc((S.adresse || "").replace(/^https?:\/\//, ""))}</a>`), fs: 14, par: 4 }),
       ] }) },
     { id: "relance", pour: "libre", nom: "Relance", dit: "Quelques lignes, une semaine après",
-      fait: (S, t) => ({ objet: t("{{spectacle}} : avez-vous pu regarder ?", "{{spectacle}} : tu as pu regarder ?"), avant: "Deux lignes, pour prendre des nouvelles.", a: "sobre", b: [texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je me permets de revenir vers vous au sujet de <strong>{{spectacle}}</strong>. Avez-vous eu le temps de regarder la vidéo ?", "Je reviens vers toi au sujet de <strong>{{spectacle}}</strong>. Tu as eu le temps de regarder la vidéo ?"), t("Si ce n'est pas le bon moment, dites-le-moi simplement, je vous recontacterai plus tard.", "Si ce n'est pas le bon moment, dis-le-moi simplement, je te recontacterai plus tard."), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}`), fs: 14, par: 4 })] }) },
+      fait: (S, t) => ({ objet: t("{{spectacle}} : avez-vous pu regarder ?", "{{spectacle}} : tu as pu regarder ?"), avant: t("Avez-vous eu le temps de regarder ?", "Tu as eu le temps de regarder ?"), a: "sobre", b: [texte([t("Bonjour {{prenom}},", "Salut {{prenom}},"), t("Je me permets de revenir vers vous au sujet de <strong>{{spectacle}}</strong>. Avez-vous eu le temps de regarder la vidéo ?", "Je reviens vers toi au sujet de <strong>{{spectacle}}</strong>. Tu as eu le temps de regarder la vidéo ?"), t("Si ce n'est pas le bon moment, dites-le-moi simplement, je vous recontacterai plus tard.", "Si ce n'est pas le bon moment, dis-le-moi simplement, je te recontacterai plus tard."), t("Bien à vous,", "À bientôt,")]), B("texte", { h: copieP(`<strong>Prénom Nom</strong><br>${esc(S.nom || "")}`), fs: 14, par: 4 })] }) },
     { id: "presse", pour: "libre", nom: "Communiqué de presse", dit: "L'essentiel, les photos, un contact",
       fait: (S, t) => ({ objet: "Communiqué : Le titre du spectacle, du 12 au 20 mars", avant: "Première à Genève le 12 mars.", a: "revue", b: [
         texte("COMMUNIQUÉ DE PRESSE · le 1er mars 2027", { fs: 12, ls: 1.5, doux: 1 }), titre("Le titre du spectacle", 1), titre("Une phrase qui résume : quoi, où, quand.", 3, { g: 400, pt: 2 }), B("ligne"), photo(), texte(["<strong>Genève, le 12 mars.</strong> Le premier paragraphe dit tout : qui, quoi, où, quand, pourquoi.", "Le deuxième donne du relief : d'où vient le spectacle, ce qu'il a d'unique.", "Le troisième présente la compagnie."]),
@@ -275,7 +275,7 @@ const MailsModeles = (() => {
   async function compileJoint(m) {    // le mail avec ses images dedans : { objet, html, texte, images: [{ n, b }] }
     for (let i = 0; ; i++) { const L = new Map(), attend = [], c = M.compile(entier(m), Object.assign(contexte(m), MailsImages.pourJoindre(coulDe(m), L, attend), { police: police(baseImages()) })); if (!attend.length || i > 2) return Object.assign(c, { images: [...L.values()] }); await Promise.all(attend); }
   }
-  const RESTE = /(?:le )?titre du spectacle|le lieu, la ville|écrire ici|prénom nom|le nom du journal|(?:deux ou trois|en deux|deux|trois) (?:phrases?|lignes?)(?: suffisent| pour dire|,? pour prendre des nouvelles| ?:|\.)|une phrase (?:qui (?:donne|résume)|sur la tournée)[^.<]*|^une phrase\.|ce qui se passe, en un paragraphe|ce qu'on y fait, avec qui|le (?:deuxième donne|troisième présente)[^.<]*|la durée, le public, l'espace qu'il faut|les prochaines dates où le voir|une (?:deuxième|troisième) nouvelle|la grande nouvelle|un titre(?: sur la photo)?$|^le titre$/i;      // ce que les modèles de départ écrivent en attendant les vrais mots
+  const RESTE = /(?:le )?titre du spectacle|le lieu, la ville|écrire ici|prénom nom|le nom du journal|(?:deux ou trois|en deux|deux|trois) (?:phrases?|lignes?)(?: suffisent| pour dire| ?:|\.)|une phrase (?:qui (?:donne|résume)|sur la tournée)[^.<]*|^une phrase\.|ce qui se passe, en un paragraphe|ce qu'on y fait, avec qui|le (?:deuxième donne|troisième présente)[^.<]*|la durée, le public, l'espace qu'il faut|les prochaines dates où le voir|une (?:deuxième|troisième) nouvelle|la grande nouvelle|un titre(?: sur la photo)?$|^le titre$/i;      // ce que les modèles de départ écrivent en attendant les vrais mots
   function resteDe(m) {               // le texte d'exemple qu'on a oublié de remplacer : [{ m, b }]
     const r = [], vu = new Set(), lit = (s, b) => { const x = RESTE.exec(M.enTexte(String(s || "")).trim()); if (x && !vu.has(x[0].toLowerCase())) { vu.add(x[0].toLowerCase()); r.push({ mot: x[0].trim(), b }); } };
     const va = (o, b) => { Object.entries(o).forEach(([k, v]) => { if (typeof v === "string") { if (/^(h|t|tt|ou|k|v|de|objet|avant)$/.test(k)) lit(v, b); } else if (v && typeof v === "object" && !(k === "im" || k === "cadre" || k === "src")) va(v, b); }); };
@@ -315,22 +315,22 @@ const MailsModeles = (() => {
 
   /* ---------- les miens ---------- */
   const DISQUE = window.ATELIER_DISQUE, ICI = "mep-mes-mails", COMMUN = "commun/mails.json", RESERVE = "commun/mails/medias/";
-  let miens = [], dossiers = [], blocs = [], lus = null;
+  let miens = [], dossiers = [], blocs = [], phrases_ = [], lus = null;
   const nomPropre = (n, d) => String(n == null ? "" : n).replace(/\s+/g, " ").trim().slice(0, 80) || d;
   const propre = m => m && Array.isArray(m.b) ? Object.assign({}, m, { id: String(m.id || "").replace(/[^\w-]/g, "") || nouvelId(), nom: nomPropre(m.nom, "Mon mail"), pour: POURS[m.pour] ? m.pour : "libre", dossier: m.dossier ? nomPropre(m.dossier, "") : "" }) : null;
   async function lis() {
     try {
       const j = JSON.parse((DISQUE ? await DISQUE.texte(COMMUN) : localStorage.getItem(ICI)) || "{}"), l = (j.modeles || []).map(propre).filter(Boolean);
-      return { l, d: [...new Set((j.dossiers || []).map(x => nomPropre(x, "")).concat(l.map(m => m.dossier)).filter(Boolean))], b: (j.blocs || []).filter(x => x && Array.isArray(x.b)) };
-    } catch (e) { return { l: [], d: [], b: [] }; }
+      return { l, d: [...new Set((j.dossiers || []).map(x => nomPropre(x, "")).concat(l.map(m => m.dossier)).filter(Boolean))], b: (j.blocs || []).filter(x => x && Array.isArray(x.b)), p: (j.phrases || []).filter(x => x && x.id && typeof x.h === "string") };
+    } catch (e) { return { l: [], d: [], b: [], p: [] }; }
   }
   const avise = () => window.dispatchEvent(new CustomEvent("mes-mails"));
-  const charge = encore => (!lus || encore ? lus = lis().then(x => { miens = x.l; dossiers = x.d; blocs = x.b; avise(); }) : lus);
+  const charge = encore => (!lus || encore ? lus = lis().then(x => { miens = x.l; dossiers = x.d; blocs = x.b; phrases_ = x.p; avise(); }) : lus);
   let file = Promise.resolve();
   function ecrit(fn) {                // relu juste avant : une autre fenêtre a pu en garder un entre-temps ; une écriture après l'autre
     const p = file.then(async () => {
-      const x = await lis(); fn(x.l, x.d, x.b); miens = x.l; dossiers = x.d; blocs = x.b;
-      const t = JSON.stringify({ dossiers, blocs, modeles: miens }) + "\n";
+      const x = await lis(); fn(x.l, x.d, x.b, x.p); miens = x.l; dossiers = x.d; blocs = x.b; phrases_ = x.p;
+      const t = JSON.stringify({ dossiers, blocs, phrases: phrases_, modeles: miens }) + "\n";
       try { if (DISQUE) await DISQUE.ecrit(COMMUN, t); else localStorage.setItem(ICI, t); } catch (e) { dit("Pas gardé : " + (DISQUE ? e.message : "la mémoire de ce navigateur est pleine")); return false; }
       avise(); return true;
     });
@@ -345,6 +345,7 @@ const MailsModeles = (() => {
   const gardeBloc = (nom, b) => ecrit((l, d, B_) => { B_.unshift({ id: nouvelId(), nom: nomPropre(nom, "Mon morceau"), b: [].concat(b).map(x => M.copieDe(x)) }); });
   const retireBloc = id => ecrit((l, d, B_) => { const i = B_.findIndex(x => x.id === id); if (i >= 0) B_.splice(i, 1); });
   const renommeBloc = (id, nom) => ecrit((l, d, B_) => { const x = B_.find(y => y.id === id); if (x) x.nom = nomPropre(nom, x.nom); });
+  const gardePhrase = p => ecrit((l, d, B_, P_) => { const i = P_.findIndex(x => x.id === p.id); if (i < 0) P_.unshift(p); else P_[i] = p; }), retirePhrase = id => ecrit((l, d, B_, P_) => { const i = P_.findIndex(x => x.id === id); if (i >= 0) P_.splice(i, 1); });      // mails-phrases.js
   /* Dans l'appli Mac, les photos d'un modèle à soi partent avec lui : ouvert depuis un autre site, il les y apporte. */
   const photosDe = m => { const s = new Set(); M.chaque(m.b, b => M.imagesDe(b).forEach(im => { const x = /^\.\.\/((?:photos|fichiers)\/[^/?#]+)$/.exec(im.src); if (x) s.add(MailsImages.plusGrande(im.src).replace(/^\.\.\//, "")); })); return [...s]; };
   async function emporte(m) { if (!DISQUE) return; for (const c of photosDe(m)) { const la = await DISQUE.lit(RESERVE + c); if (la) continue; const b = await DISQUE.lit(c); if (b) await DISQUE.ecrit(RESERVE + c, b); } }
@@ -372,7 +373,7 @@ const MailsModeles = (() => {
   const lit = id => { const m = duSite()[id] || miens.find(x => x.id === id); return m ? sansFait(m) : null; };
   const estDuSite = id => !!duSite()[id];
   const FAMILLES = [["resa", "Réservations", d => d.pour === "resa"], ["form", "Formulaires", d => d.pour === "form"], ["annonce", "Annoncer", ["annonce", "infolettre", "dates", "invitation", "reservez", "video"]], ["diffusion", "Diffuser un spectacle", ["presentation", "relance", "presse"]], ["equipe", "Écrire aux gens", ["mot", "atelier", "benevoles", "merci", "voeux", "vide"]]].map(([id, nom, l]) => ({ id, nom, a: Array.isArray(l) ? d => l.includes(d.id) : l }));
-  return { BASE, VARIABLES, POURS, ALLURES, DEPARTS, FAMILLES, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
+  return { phrases: () => phrases_, gardePhrase, retirePhrase, BASE, VARIABLES, POURS, ALLURES, DEPARTS, FAMILLES, MORCEAUX, variables, plusDeVariables, exemple, lisIdentite, identite: () => identite, allure, allureSite, entier, neuf, altDe, poseImages, choisitPhotos, compile, compileJoint, controle, remplit, contexte, couleur, coulDe, police, baseImages, garnit,
     duSite, lit, estDuSite, gardeSite, retireSite, avantSortie, charge, miens: () => miens, dossiers: () => dossiers, blocs: () => blocs, garde, retire, range, dossierNeuf, dossierRenomme, dossierRetire, gardeBloc, retireBloc, renommeBloc, rapporte, paquet, importe, photosDe };
 })();
 
