@@ -2583,6 +2583,35 @@ if (Teintes.la()) {
   verifie(JSON.stringify(P) === P305 && !doc.querySelector("mep-i2,.mepp-cadre,.mepp-jouer"), "images, boutons, vidéos : tout annulé, la page est comme avant");
 }
 
+// 306. Place et affichage, de plus (plus-espace.js, plus-vivant.js) : en volume, les proportions, les tailles limites, quand un objet se montre
+// (jugé à l'heure de Genève), le curseur dessiné ; ce que le visiteur voit ou non.
+{
+  choisit(null); range(); const P306 = JSON.stringify(P), n306 = pile.length, dort306 = ms => new Promise(f => setTimeout(f, ms)), K306 = ["esp-3d", "esp-taille", "esp-quand"], replis306 = K306.map(k => REPLIS[k]), defile306 = win.scrollY;
+  const un306 = s => { const b = panneau.querySelector(s); if (!b) throw new Error("introuvable dans le volet : " + s + " (" + sel + ")"); return b; }, clic306 = (act, v) => un306(`[data-act="${act}"]${v != null ? `[data-v="${v}"]` : ""}`).click(), met306 = (s, v) => { const b = un306(s); b.value = v; b.dispatchEvent(new Event("input", { bubbles: true })); b.dispatchEvent(new Event("change", { bubbles: true })); };
+  const css306 = () => compile(P.el, P.aj, P.ord, P.sec, P.cop).css, st306 = e => win.getComputedStyle(e);
+  const objet306 = async (type, data, w, h, x, rub) => { choisit(null); ajoute(type, data, w, h, { c: {} }); const q = geo(true); delete q.rot; Object.assign(q, { x, y: 40 }); rendu(); valide(); rubVoulue = rub; peint(); await dort306(60); return sel; };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); K306.forEach(k => { REPLIS[k] = true; }); const im306 = [...doc.querySelectorAll("img")].map(i => i.getAttribute("src")).find(s => /\.(webp|jpe?g|png)/.test(s));
+    // en volume
+    const I = await objet306("image", { src: im306 }, 260, 180, 20, "place"), po306 = [...panneau.querySelectorAll('[data-act="pose3d"]')].map(b => b.dataset.v), rates306 = [];
+    for (const k of po306) { clic306("pose3d", k); await dort306(5); const on = [...panneau.querySelectorAll('[data-act="pose3d"].on')].map(b => b.dataset.v).join(), t = st306(trouve(I)).transform; if (on !== (k === "non" ? "" : k) || (t === "none") !== (k === "non")) rates306.push(k + " " + on + " " + t.slice(0, 20)); }
+    verifie(po306.length === 12 && !rates306.length, "12 poses en 3D, chacune se pose et se reconnaît (ratées : " + rates306.join(", ") + ")");
+    clic306("pose3d", "livreg"); await dort306(30); const l306 = trouve(I).getBoundingClientRect(); verifie(l306.width < 250 && /matrix3d/.test(st306(trouve(I)).transform), "tourné, il paraît plus étroit (" + Math.round(l306.width) + ")"); verifie((P.el[I].m || { r3y: 42 }).r3y === 42, "le téléphone suit");
+    met306('[data-k="c.sv.r3"]', "droit"); await dort306(30); verifie(/:hover,[^{]*\.mepp-tenu\{transform:perspective\(700px\)[^}]*rotateY\(0deg\)/.test(css306()), "au survol, il se redresse"); clic306("pose3d", "non");
+    for (const [v, r] of [["1", 1], ["1.7778", 16 / 9], ["0.5625", 9 / 16]]) { clic306("rapport", v); await dort306(20); const e = trouve(I); verifie(e.offsetWidth === 260 && Math.abs(e.offsetWidth / e.offsetHeight - r) < 0.01, "proportions " + v + " (" + e.offsetWidth + " × " + e.offsetHeight + ")"); }
+    // quand il se montre
+    const T = await objet306("texte", { html: "Complet ce soir" }, 260, 40, 300, "affichage"); met306("[data-qd=de]", "2090-03-01T18:00"); await dort306(20); verifie((P.el[T].c.qd || {}).de === "2090-03-01T18:00" && !!P.el[T].c.qd.tz && /ne le voit pas/.test(un306(".esp-etat").textContent), "à partir d'une date : noté, et le volet le dit (" + un306(".esp-etat").textContent + ")");
+    clic306("qdJour", "5"); await dort306(20); met306("[data-qd=h1]", "20:00"); met306("[data-qd=lg]", "français, Deutsch"); verifie(JSON.stringify([P.el[T].c.qd.j, P.el[T].c.qd.h1, P.el[T].c.qd.lg]) === '["5","20:00","fr de"]', "un jour, une heure, des langues (" + JSON.stringify(P.el[T].c.qd) + ")");
+    const Z = { tz: "Europe/Zurich" }, juge306 = (q, d) => mepPlusQuand(Object.assign({}, Z, q), new Date(d), {}); verifie(!juge306({ de: "2027-03-01T18:00" }, "2027-03-01T16:59:00Z") && juge306({ de: "2027-03-01T18:00" }, "2027-03-01T17:00:00Z") && juge306({ de: "2027-07-01T18:00" }, "2027-07-01T16:00:00Z") && juge306({ h1: "22:00", h2: "02:00", j: "5" }, "2027-03-06T00:30:00Z") && !juge306({ h1: "22:00", h2: "02:00", j: "5" }, "2027-03-05T00:30:00Z"), "les dates se jugent à l'heure de Genève, hiver comme été, et une nuit passe minuit");
+    clic306("qdVide"); await dort306(20); verifie(!P.el[T].c.qd, "« Toujours le montrer »"); ecrire("c.qd.de", "2090-01-01T00:00"); rendu(); valide();
+    const V = await objet306("texte", { html: "Bienvenue" }, 200, 40, 600, "affichage"); ecrire("c.qd.de", "2020-01-01T00:00"); rendu(); valide(); await dort306(30);
+    verifie([T, V].every(s => !trouve(s).classList.contains("mepp-cache")), "dans l'éditeur, tout se voit"); { const H = doc.documentElement, avait = H.classList.contains("mep-edit"); H.classList.remove("mep-edit"); rendu(); await dort306(40); const r = [T, V].map(s => st306(trouve(s)).display); if (avait) H.classList.add("mep-edit"); rendu(); await dort306(30); verifie(r[0] === "none" && r[1] !== "none", "le visiteur voit l'un, pas l'autre (" + r + ")"); verifie(st306(trouve(T)).display !== "none", "de retour dans l'éditeur, les deux"); }
+    // le curseur
+    choisit(trouve(V)); ecrire("c.cur.n", "etoile"); rendu(); valide(); const cu306 = curseurDessine(P.el[V].c.cur), im = new Image(); im.src = /url\("([^"]*)"\)/.exec(cu306)[1]; await im.decode().catch(() => 0); verifie(im.width === 32 && css306().includes("cursor:url("), "un curseur dessiné (" + im.width + ")");
+  } finally { K306.forEach((k, i) => { REPLIS[k] = replis306[i]; }); choisit(null); while (pile.length > n306) recule(pile, avenir); choisit(null); peint(); win.scrollTo({ top: defile306, behavior: "instant" }); }
+  verifie(JSON.stringify(P) === P306, "place et affichage : tout annulé, la page est comme avant");
+}
+
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {

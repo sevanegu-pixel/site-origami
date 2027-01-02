@@ -500,14 +500,14 @@ function declGeo(g, it, loupe, q) {          // ce qui dépend de l'appareil (q)
   if (g.hide) return "display:none!important;";
   let r = "";
   const [sx, sy] = echelles(g);
-  const bouge = g.x || g.y || g.rot || sx !== 1 || sy !== 1 || g.w != null || g.h != null || g.incx || g.incy;
+  const bouge = g.x || g.y || g.rot || sx !== 1 || sy !== 1 || g.w != null || g.h != null || g.incx || g.incy || A3D(g);
   if (bouge && it.ib) r += "display:inline-block" + I;
   const place = placeAnim(g);          // animations.js : tient compte d'un objet épinglé au milieu de l'écran
   if (place) r += `translate:${place}` + I;
   if (g.rot) r += `rotate:${g.rot}deg` + I;
   if (sx !== 1 || sy !== 1) r += (sx === sy ? `scale:${sx}` : `scale:${sx} ${sy}`) + I;
   const pied = g.pied && !FIXES[g.fixe];      // un séparateur du bas : c'est son bord du bas qui tient à la frontière, quelle que soit sa hauteur
-  if (g.incx || g.incy || pied) r += `transform:${pied ? "translateY(-100%)" : ""}${g.incx || g.incy ? `${pied ? " " : ""}skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${loupe ? " " + transfoZoom(it.c) : ""}` + I;
+  const tr = transfoGeo(g, it, loupe); if (tr) r += `transform:${tr}` + I;      // plus-espace.js : au bord, en 3D, incliné
   if (etire(g)) r += `width:calc(var(--mw-l,100vw) ${g.wl > g.w ? "-" : "+"} ${Math.abs(g.wl - g.w)}px)!important;max-width:none` + I;      // étiré : il garde ses marges quand sa section change de largeur (applique.js donne cette largeur, --mw-l)
   else if (g.w != null) r += `width:${g.w}px!important;max-width:none` + I + (it.mi && g.w < it.mi[0] ? "min-width:0" + I : "");
   const hl = g.hp && g.h > 0 ? g.hl || g.w || 0 : 0;      // g.hp : la hauteur suit la largeur (« t » : toujours, l'objet garde sa pente ; « r » : il rétrécit sur un écran plus étroit, sans dépasser g.h) ; g.hl : la largeur pour laquelle g.h est notée
@@ -521,6 +521,7 @@ function declGeo(g, it, loupe, q) {          // ce qui dépend de l'appareil (q)
   if (g.hv != null) r += `height:auto!important;min-height:calc(${g.hv}vh / var(--mep-z,1))!important;min-height:calc(${g.hv}svh / var(--mep-z,1))` + I;      // une section haute comme l'écran (ou une part de l'écran) ; --mep-z : sa réduction sur tablette (voir mep.py)
   if (g.minh != null) r += `min-height:${g.minh}px` + I; else if (it.mi && g.h != null && g.h < it.mi[1]) r += "min-height:0" + I;
   if (g.z != null) r += `z-index:${g.z}` + I + (it.zp && !FIXES[g.fixe] ? "position:relative" + I : "");
+  r += declLimites(g);                // plus-espace.js
   r += declFixe(g);
   if (g.fs != null) r += `font-size:${g.fs}px` + I;
   if (g.lh != null) r += `line-height:${g.lh}` + I;
@@ -951,7 +952,7 @@ function declSurvolGeo(g, v) {        // déplacement, taille, rotation au survo
    coins vont alors à son contenu (compile). */
 function zoneSurvol(g, v) {
   g = g || {};
-  if (g.incx || g.incy || g.pied || g.hp) return "";      // inclinaison, séparateur du bas : rien de sûr à défaire
+  if (g.incx || g.incy || g.pied || g.hp || A3D(g)) return "";      // inclinaison, séparateur du bas : rien de sûr à défaire
   const dw = v.dw && g.w != null ? v.dw : 0, dh = v.dh && g.h != null ? v.dh : 0, k = v.sc == null ? 1 : v.sc;
   if (!(v.dx || v.dy || v.rot || k < 1 || dw < 0 || dh < 0)) return "";      // plus grand, au même endroit : il couvre déjà sa place normale
   const [sx, sy] = echelles(g), r0 = g.rot || 0, r1 = r0 + (v.rot || 0), n = x => +x.toFixed(4);
@@ -968,7 +969,7 @@ const APPARAIT = { bas: "translateY(40px)", haut: "translateY(-40px)", droite: "
 function revele(s, it, el) {          // le temps de l'apparition : celui de l'objet (son c.sv : duree, courbe, retard, ap), sinon celui du passage de son déclencheur
   const T = it.svpar, st = ((el[T] || {}).c || {}).sv || {}, ap = ((it.c || {}).sv) || {}, lu = (k, d) => ap[k] != null ? ap[k] : st[k] != null ? st[k] : d;
   const ms = Math.max(0, +lu("duree", 200) || 0), u = `${ms}ms ${lu("courbe", "") || "ease"}`, ret = Math.max(0, Math.round(+lu("retard", 0) || 0));
-  const penche = ["d", "m", "t"].some(q => { const g = it[q] || {}; return g.incx || g.incy || g.pied; }), fx = !penche && APPARAIT[ap.ap] || "";      // un objet penché (skew) porte déjà une transformation : il apparaît en fondu
+  const penche = ["d", "m", "t"].some(q => { const g = it[q] || {}; return g.incx || g.incy || g.pied || A3D(g); }), fx = !penche && APPARAIT[ap.ap] || "";      // un objet penché (skew) porte déjà une transformation : il apparaît en fondu
   const c = it.c || {}, op = c.op != null ? c.op : 1, tc = ["opacity"].concat(fx ? ["transform"] : []);
   const vu = [`${T}:hover`, `${s}:hover`, `${T}:focus-within`, `${s}:focus-within`].map(x => `html:not(.mep-edit) body:has(${x}) ${s}`).join(",");
   return `${s}{opacity:0!important;visibility:hidden!important;transition:${tc.map(x => `${x} ${u}`).join(",")},visibility 0s linear ${Math.max(ms, 300)}ms!important}`
@@ -1256,7 +1257,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
   const sortes = {}, donnees = {}, ajouts = {}; aj.forEach(a => { ajouts[cleAjout(a)] = a; sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
-  const filtres = {};
+  const filtres = {}, quands = {}, tenus = [];
   for (const s in el) {
     if (garde && !garde(s)) continue;
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
@@ -1329,6 +1330,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
+    commun += cssEspace(s, it, c, L, sur); if (aQuand(c)) quands[s] = c.qd; if (tourneAuSurvol(c)) tenus.push(s);      // en volume au survol, le curseur, quand il se montre (plus-espace.js)
     commun += cssMedias(s, sortes[s], ajouts[s], it, c, sur, L);      // un symbole, une légende, une seconde image, l'enfoncement au clic… (plus-medias.js)
     commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
@@ -1397,6 +1399,8 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
   const cadres = Object.keys(pris).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
   if (anim.length) out.anim = anim;
+  if (Object.keys(quands).length) out.quand = quands;
+  if (tenus.length) out.tenus = tenus;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");
   if (gabC) out.css += `@media (prefers-reduced-motion:no-preference){${gabC}}`;      // l'animation du gabarit, plus ou moins forte
   const animE = ecrans(animSur); if (anim.length || animC || animE) out.css += CSS_ANIM + `@media (prefers-reduced-motion:no-preference){${animC}${animE}}`;

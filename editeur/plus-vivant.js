@@ -2,7 +2,29 @@
    besoin) et à l'éditeur ; applique.js l'appelle après avoir posé la page, autant de fois qu'on veut.
      data-mepp-v      une vidéo : sa vitesse, son extrait, quand elle joue, ses boutons           data-mepp-2      la seconde image d'une image du site
      data-mepp-loupe  une loupe sous la souris                                                   href="#mep-…"    un lien qui fait quelque chose : copier, partager, imprimer…
+     doc.__mepTenus   ce qui tourne en 3D au survol : il reste survolé tant que la souris est là où il était
+     doc.__mepQuand   quand un objet se montre (c.qd, plus-espace.js) : { sélecteur : ses conditions }
    Dans l'éditeur (html.mep-edit), rien ne part tout seul. */
+/* Ces conditions sont-elles remplies ? d : l'heure qu'il est ; v : ce qu'on sait du visiteur { ap : secondes passées sur la page, df : part descendue, vi : 1 s'il
+   vient pour la première fois, sy : son appareil, lg : sa langue }. Les dates et les heures sont celles du lieu où elles ont été écrites (q.tz). */
+function mepPlusQuand(q, d, v) {
+  var p = {}, f = { hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }, fmt;
+  if (q.tz) f.timeZone = q.tz;
+  try { fmt = new Intl.DateTimeFormat("en-GB", f); } catch (e) { delete f.timeZone; fmt = new Intl.DateTimeFormat("en-GB", f); }
+  fmt.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+  var h = p.hour + ":" + p.minute, ici = p.year + "-" + p.month + "-" + p.day + "T" + h, jour = new Date(Date.UTC(+p.year, p.month - 1, +p.day)).getUTCDay() || 7, oui = true;
+  if (q.de && ici < q.de) oui = false;
+  if (q.a && ici >= q.a) oui = false;
+  var h1 = q.h1 || "00:00", h2 = q.h2 || "24:00", nuit = h1 > h2;          // de 22 h à 2 h : la nuit d'un jour finit le lendemain
+  if ((q.h1 || q.h2) && !(nuit ? h >= h1 || h < h2 : h >= h1 && h < h2)) oui = false;
+  if (q.j && String(q.j).indexOf(String(nuit && h < h2 ? jour - 1 || 7 : jour)) < 0) oui = false;
+  if (q.ap && !(v.ap >= +q.ap)) oui = false;
+  if (q.df && !(v.df >= +q.df)) oui = false;
+  if (q.vi && String(q.vi) !== String(v.vi)) oui = false;
+  if (q.sy && q.sy.split(" ").indexOf(v.sy) < 0) oui = false;
+  if (q.lg && q.lg.split(" ").indexOf(v.lg) < 0) oui = false;
+  return q.inv ? !oui : oui;
+}
 function mepPlus(doc) {
   var win = doc.defaultView, M = doc.__mepp || (doc.__mepp = { v: [] });
   var tous = function (s) { return [].slice.call(doc.querySelectorAll(s)); }, edition = function () { return doc.documentElement.classList.contains("mep-edit"); };
@@ -83,6 +105,48 @@ function mepPlus(doc) {
     };
     i.addEventListener("pointermove", suit); i.addEventListener("pointerleave", ote); win.addEventListener("blur", ote); doc.addEventListener("scroll", ote, { passive: true, capture: true });
   });
+
+  /* ----- ce qui tourne en 3D sous la souris : de profil, il se dérobe ; il reste survolé (.mepp-tenu) tant qu'elle est à sa place du départ ----- */
+  (doc.__mepTenus || []).forEach(function (s) { tous(s).forEach(function (e) {
+    if (e.__meppT) return; e.__meppT = 1; var place = null, x = 0, y = 0;
+    var laisse = function () { e.classList.remove("mepp-tenu"); doc.removeEventListener("pointermove", suit); doc.removeEventListener("scroll", juge, true); doc.documentElement.removeEventListener("pointerleave", laisse); };
+    var juge = function () { var X = x + win.pageXOffset, Y = y + win.pageYOffset; if (edition() || !place || X < place[0] || X > place[2] || Y < place[1] || Y > place[3]) laisse(); }, suit = function (ev) { x = ev.clientX; y = ev.clientY; juge(); };
+    e.addEventListener("pointerenter", function (ev) {
+      if (edition() || ev.pointerType !== "mouse" || e.classList.contains("mepp-tenu") || !(doc.__mepTenus || []).some(function (q) { return e.matches(q); })) return;
+      if (!place || !e.getAnimations || !e.getAnimations().length) { var r = e.getBoundingClientRect(); place = [r.left + win.pageXOffset, r.top + win.pageYOffset, r.right + win.pageXOffset, r.bottom + win.pageYOffset]; }
+      x = ev.clientX; y = ev.clientY; e.classList.add("mepp-tenu"); doc.addEventListener("pointermove", suit, { passive: true }); doc.addEventListener("scroll", juge, { passive: true, capture: true }); doc.documentElement.addEventListener("pointerleave", laisse);
+    });
+  }); });
+
+  /* ----- ce qui ne se montre qu'à certains moments, ou à certains visiteurs ----- */
+  (function () {
+    var R = doc.__mepQuand || {}, S = Object.keys(R), K = M.q, H = doc.documentElement;
+    if (K) { K.fin(); M.q = null; }
+    if (!S.length || edition()) { tous(".mepp-cache").forEach(function (e) { e.classList.remove("mepp-cache"); }); if (edition()) H.removeAttribute("data-mepp-q"); else H.setAttribute("data-mepp-q", ""); return; }
+    var a = function (k) { return S.some(function (s) { return R[s][k]; }); }, nav = win.navigator, ua = nav.userAgent || "", vu = M.q0 = M.q0 || {}, t0 = M.t0 = M.t0 || Date.now(), minuteries = [];
+    var v = { ap: 0, df: 0, vi: 1, lg: String(nav.language || "").slice(0, 2).toLowerCase(), sy: /android/i.test(ua) ? "android" : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && nav.maxTouchPoints > 1) ? "ios" : "ordi" };
+    if (a("vi")) try {                 // combien de fois ce visiteur est venu : compté chez lui, et seulement si la page s'en sert
+      var n = +win.localStorage.getItem("mepp-visites") || 0; if (!win.sessionStorage.getItem("mepp-visite")) { n++; win.localStorage.setItem("mepp-visites", n); win.sessionStorage.setItem("mepp-visite", "1"); } v.vi = n > 1 ? 2 : 1;
+    } catch (e) {}
+    var juge = function () {
+      var h = H.scrollHeight - win.innerHeight, y = h > 4 ? 100 * (win.pageYOffset || H.scrollTop) / h : 100, change = false; v.ap = (Date.now() - t0) / 1000 + 0.02;
+      S.forEach(function (s) {
+        var q = R[s]; v.df = y + (q.df && vu[s] !== undefined && vu[s] !== !!q.inv ? 3 : 0);          // une fois là, il ne repart que 3 % plus haut : la page qui s'allonge ne le fait pas clignoter
+        var oui = mepPlusQuand(q, new Date(), v), avant = vu[s]; vu[s] = oui;
+        tous(s).forEach(function (e) {
+          if (e.classList.contains("mepp-cache") !== oui) return; e.classList.toggle("mepp-cache", !oui); change = true;
+          if (oui && avant === false && e.animate && !(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)) try { e.animate([{ opacity: 0, offset: 0 }], { duration: 450, easing: "ease-out" }); } catch (x) {}
+        });
+      });
+      H.setAttribute("data-mepp-q", ""); if (change && typeof mepCale === "function") mepCale(doc);
+    };
+    var r = 0, defile = function () { if (!r) r = win.requestAnimationFrame(function () { r = 0; juge(); }); };
+    juge();
+    if (["de", "a", "j", "h1", "h2"].some(a)) { var i = win.setInterval(juge, 15000); minuteries.push(function () { win.clearInterval(i); }); }
+    S.forEach(function (s) { var d = +R[s].ap || 0; if (d && d * 1000 > Date.now() - t0) { var t = win.setTimeout(juge, t0 + d * 1000 - Date.now()); minuteries.push(function () { win.clearTimeout(t); }); } });
+    if (a("df")) { win.addEventListener("scroll", defile, { passive: true }); win.addEventListener("resize", defile); win.addEventListener("load", defile); }
+    M.q = { fin: function () { minuteries.forEach(function (f) { f(); }); win.cancelAnimationFrame(r); win.removeEventListener("scroll", defile); win.removeEventListener("resize", defile); win.removeEventListener("load", defile); } };
+  })();
 
   /* ----- les liens qui font quelque chose ----- */
   if (M.gestes) return; M.gestes = 1;

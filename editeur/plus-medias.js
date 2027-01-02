@@ -150,8 +150,8 @@ function cssSymbole(s, c, ajout) {
 /* ---------- enfoncé pendant le clic ; la couleur du survol arrive d'un côté ---------- */
 function cssEnfonce(s, c, it, type) {
   const x = c.cl, g = (it || {}).d || {}, l = []; if (!x) return ""; if (+x.dy) l.push(`translateY(${+x.dy}px)`); if (+x.sc > 0 && +x.sc !== 100) l.push(`scale(${+(x.sc / 100).toFixed(3)})`);
-  const lum = +x.lum > 0 && +x.lum !== 100; if (!l.length && !lum) return ""; const pris = g.incx || g.incy || g.pied;
-  return `${HORS_EDITION}${s}:active{${l.length ? `transform:${l.join(" ")}${pris ? ` skew(${g.incx || 0}deg,${g.incy || 0}deg)` : ""}${I}` : ""}${lum ? `-webkit-filter:${listeFiltres(c).concat(`brightness(${+(x.lum / 100).toFixed(2)})`).join(" ")}${I}filter:${listeFiltres(c).concat(`brightness(${+(x.lum / 100).toFixed(2)})`).join(" ")}${I}` : ""}transition-duration:.07s${I}}` + (type === "bouton" || !type ? `${s}{-webkit-tap-highlight-color:transparent}` : "");
+  const lum = +x.lum > 0 && +x.lum !== 100; if (!l.length && !lum) return ""; const pris = transfoGeo(g, it || {}, false);
+  return `${HORS_EDITION}${s}:active{${l.length ? `transform:${l.join(" ")}${pris ? " " + pris : ""}${I}` : ""}${lum ? `-webkit-filter:${listeFiltres(c).concat(`brightness(${+(x.lum / 100).toFixed(2)})`).join(" ")}${I}filter:${listeFiltres(c).concat(`brightness(${+(x.lum / 100).toFixed(2)})`).join(" ")}${I}` : ""}transition-duration:.07s${I}}` + (type === "bouton" || !type ? `${s}{-webkit-tap-highlight-color:transparent}` : "");
 }
 const REMPLIS = {                     // [nom, image, taille au départ, à l'arrivée, place au départ, à l'arrivée]
   gauche: ["De la gauche", 0, "0% 100%", "100% 100%", "0 0"], droite: ["De la droite", 0, "0% 100%", "100% 100%", "100% 0"], bas: ["Du bas", 0, "100% 0%", "100% 100%", "0 100%"], haut: ["Du haut", 0, "100% 0%", "100% 100%", "0 0"],
