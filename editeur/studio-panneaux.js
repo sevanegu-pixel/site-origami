@@ -25,7 +25,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (k[0] === "@") return Object.assign({ min: 0, max: 100, pas: 1, def: 0, nom: "" }, E.borneDe(k.slice(1)));
     const p = k.split("."), b = (min, max, pas, def, nom, aide) => ({ min, max, pas, def: def || 0, nom, aide }), g = p[p.length - 1];
     if (p[0] === "loc" && p[2] === "r") return borneDe(p.slice(3).join("."), r);
-    if (RE[k]) return Object.assign({ def: 0 }, RE[k]);
+    if (RE[k]) return Object.assign({}, RE[k], { def: RE[k].def || 0 });
     if (/\.z\.d$/.test(k)) return b(0, 100, 1, 50, "Douceur du bord"); if (/\.z\.a$/.test(k)) return b(-180, 180, 1, 0, "Angle");
     if (/^(filtre|duo|bn|loc\.\d+|rem\.\d+|fx\.\d+)\.f$/.test(k)) return b(0, 100, 1, 100, "Force");
     switch (p[0]) {
@@ -169,7 +169,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   }
 
   /* ---------- les outils ---------- */
-  const FORMES = [["", "Libre"], ["o", E.film ? "Comme la vidéo" : "Comme la photo"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.7778", "Large 16:9"], ["1.5", "Photo 3:2"], ["1.3333", "Classique 4:3"], ["2.3333", "Bandeau 21:9"], ["3", "Bannière 3:1"], ["0.7071", "Affiche A4, A3"], ["x", "Autre…"]];
+  const FORMES = [["", "Libre"], ["o", E.film ? "D'origine" : "Comme la photo"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.7778", "Large 16:9"], ["1.5", "Photo 3:2"], ["1.3333", "Classique 4:3"], ["2.3333", "Bandeau 21:9"], ["3", "Bannière 3:1"], ["0.7071", "Affiche A4, A3"], ["x", "Autre…"]];
   const TAILLES = [["", "À sa taille"], ["1080x1080", "Instagram, carré (1080 × 1080)"], ["1080x1350", "Instagram, portrait (1080 × 1350)"], ["1080x1920", "Story, réel (1080 × 1920)"], ["1200x630", "Lien partagé, Facebook (1200 × 630)"], ["1640x624", "Couverture Facebook (1640 × 624)"], ["1920x1080", "Écran (1920 × 1080)"], ["1800x1200", "Site, grande image (1800 × 1200)"], ["800x800", "Vignette (800 × 800)"]];
   const pres = (a, b) => Math.abs(a / b - 1) < .004;
   const OUTILS = {
@@ -187,7 +187,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     recadrer: {
       nom: "Recadrer", trace: "recadrer", vue: { cadre: 1 },
       html() {
-        const r = E.r(), i = E.img(), c = StudioGeo.complet(r.cadre), [W, K] = StudioGeo.tourne(i.l, i.h, c), f = +c.r || 0, o = W / K, connu = FORMES.find(x => +x[0] && pres(+x[0], f)) || FORMES.find(x => +x[0] && pres(1 / x[0], f)), on = v => v === "" ? !f : v === "o" ? f && pres(f, o) : v === "x" ? f && !connu && !pres(f, o) : f && !pres(f, o) && connu && connu[0] === v, debout = f ? f < 1 : 0;
+        const r = E.r(), i = E.img(), c = StudioGeo.complet(r.cadre), [W, K] = StudioGeo.tourne(i.l, i.h, c), f = E.forme_ ? E.forme_() : +c.r || 0, o = W / K, connu = FORMES.find(x => +x[0] && pres(+x[0], f)) || FORMES.find(x => +x[0] && pres(1 / x[0], f)), on = v => v === "" ? !f : v === "o" ? f && pres(f, o) : v === "x" ? f && !connu && !pres(f, o) : f && !pres(f, o) && connu && connu[0] === v, debout = f ? f < 1 : 0;
         const dessin = v => { const x = v === "" || v === "x" ? 1.25 : v === "o" ? o : connu && connu[0] === v && f ? f : +v, l = Math.min(26, 20 * Math.sqrt(x)), h = Math.min(26, l / x); return `<b><i style="width:${(h * x).toFixed(1)}px;height:${h.toFixed(1)}px"${v === "" || v === "x" ? ` class="libre"` : ""}></i></b>`; };
         const t = r.taille || [], [pl, ph] = StudioGeo.taille(i.l, i.h, c);
         return `<div class="st-formes">${FORMES.map(([v, n]) => `<button data-forme="${v}" class="${on(v) ? "on" : ""}">${dessin(v)}<span>${n}</span></button>`).join("")}</div>
@@ -286,11 +286,11 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (o !== undefined) { if (V.finTrace) V.finTrace(); if (V.enPipette()) V.pipette(null); if (o !== mem.outil) { if (mem.outil !== "recadrer") mem.avant = mem.outil; mem.outil = o; volet.scrollTop = 0; if (o) souvenir("outil", o); } }
     rail.querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.outil === mem.outil); b.setAttribute("aria-pressed", b.dataset.outil === mem.outil); });
     const O = OUTILS[mem.outil]; file = []; volet.hidden = !O; if (!O || !E.img() && !O.sansImage) { volet.innerHTML = ""; V.outil(null); return; }
-    const h = volet.scrollTop, f = D.activeElement && volet.contains(D.activeElement) && D.activeElement.dataset.k, t = f && D.activeElement.type; volet.innerHTML = `<h3>${O.nom}</h3>` + O.html() + (E.pied ? E.pied(mem.outil) : ""); volet.scrollTop = h; volet.querySelectorAll("input[type=range][data-k]").forEach(i => { const d = borneDe(i.dataset.k); remplit(i, d.def * (d.unite || 1)); });
+    const h = volet.scrollTop, f = D.activeElement && volet.contains(D.activeElement) && D.activeElement.dataset.k, t = f && D.activeElement.type; volet.innerHTML = `<h3>${O.nom}</h3>` + (E.entete ? E.entete(mem.outil) : "") + O.html() + (E.pied ? E.pied(mem.outil) : ""); volet.scrollTop = h; volet.querySelectorAll("input[type=range][data-k]").forEach(i => { const d = borneDe(i.dataset.k); remplit(i, d.def * (d.unite || 1)); });
     if (f) { const e = volet.querySelector(`input[type=${t}][data-k="${f}"]`); if (e) e.focus({ preventScroll: true }); } marque(); V.outil(O.vue || null); if (O.pose) O.pose();
   }
   function marque() {                 // un point sur ce qui a changé : les outils, les groupes
-    const r = E.r(), a = E.film && !E.img() ? {} : { filtres: !!r.filtre, recadrer: !!r.cadre || !!r.taille, regler: COULEURS.some(k => k !== "fx" && r[k] != null), effets: !!r.fx, local: !!r.loc, bords: !!r.bord }; rail.querySelectorAll("button").forEach(b => b.classList.toggle("mis", !!a[b.dataset.outil] || !!(OUTILS[b.dataset.outil].mis && OUTILS[b.dataset.outil].mis())));
+    const r = E.r(), a = E.film && !E.img() ? {} : { filtres: !!r.filtre, recadrer: E.recadre_ ? E.recadre_() : !!r.cadre || !!r.taille, regler: COULEURS.some(k => k !== "fx" && r[k] != null), effets: !!r.fx, local: !!r.loc, bords: !!r.bord }; rail.querySelectorAll("button").forEach(b => b.classList.toggle("mis", !!a[b.dataset.outil] || !!(OUTILS[b.dataset.outil].mis && OUTILS[b.dataset.outil].mis())));
     volet.querySelectorAll("[data-sect]").forEach(s => s.classList.toggle("mis", (s.dataset.cles || "").split(" ").some(k => k && touche(k))));
   }
   function valeurs() {                // les curseurs et les cases suivent la recette, sans que le volet se refasse
@@ -322,6 +322,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     else if (s.cote && fini) { const t = (E.r().taille || [...volet.querySelectorAll("[data-cote]")].map(c => +c.value || +c.placeholder)).slice(); if (!i.value) { taille(null); return; } t[s.cote] = borne(Math.round(+i.value) || 1, 1, 16000); taille(t); }
     else if (s.autre && fini) { mem.autre = mem.autre || [1, 1]; mem.autre[s.autre] = Math.max(.01, +i.value || 1); V.forme(mem.autre[0] / mem.autre[1], "Forme du cadre"); }
     else if (s.duo) change(r => { const c = r.duo.c[s.duo]; r.duo.c[s.duo] = Array.isArray(c) ? [i.value, c[1]] : i.value; }, "Couleurs", fini ? null : "duo" + s.duo);
+    else if (E.champ) E.champ(ev);
   }
   function taille(t) { const i = E.img(), c = StudioGeo.complet(E.r().cadre); change(r => { if (t) { r.taille = t; if (!pres(c.l * StudioGeo.tourne(i.l, i.h, c)[0] / (c.h * StudioGeo.tourne(i.l, i.h, c)[1]), t[0] / t[1])) r.cadre = Object.assign({}, StudioGeo.plusGrand(i.l, i.h, Object.assign({}, c, { r: t[0] / t[1] }), t[0] / t[1]), { auto: 1 }); else r.cadre = Object.assign({}, c, { r: t[0] / t[1] }); } else delete r.taille; }, "Taille exacte"); montre(); }
   const GESTES = {
@@ -393,7 +394,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   volet.addEventListener("pointerdown", ev => { tireCourbe(ev); tireRoue(ev); });
   let survole = null, mi = 0;         // la souris sur une vignette : l'image entière l'essaie
   const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? {} : { bord: E.r().bord }) : null; V.peint(); }, t ? 110 : 40); };
-  volet.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") essaie(ev.target.closest(".st-tuile:not(.plus)")); }); volet.addEventListener("pointerleave", () => essaie(null)); volet.addEventListener("click", () => { clearTimeout(mi); survole = null; }, true);
+  volet.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") essaie(ev.target.closest(".st-tuile:not(.plus),[data-survol]")); }); volet.addEventListener("pointerleave", () => essaie(null)); volet.addEventListener("click", () => { clearTimeout(mi); survole = null; }, true);
   volet.addEventListener("scroll", () => { if (survole) essaie(null); }, { passive: true });
   V.apres = () => { if (mem.outil === "regler") compte(); };
   chargeMiens(); const surDisque = ev => { if (((ev.detail || {}).chemins || []).includes(COMMUN)) chargeMiens(); }; if (DISQUE) window.addEventListener("atelier-disque", surDisque);

@@ -30,7 +30,7 @@ function StudioTemps(E, hote) {
   }
   const NOMS = { texte: i => (i.texte || "").replace(/\s+/g, " ").trim() || "Texte", forme: i => (StudioTextes.FORMES[i.f] || ["Forme"])[0], image: i => E.nomDe(i.s), video: i => E.nomDe(i.s) };
   function dessine() {
-    if (fini) return; const P = E.P(), pl = E.pl(), s = E.sel() || {}; if (tout || !pps) pps = plein(); else pps = borne(pps, Math.min(plein(), 4), MAXI);
+    if (fini) return; const P = E.P(), pl = E.pl(), s = E.sel() || {}; if (!pps || tout && !geste) pps = plein(); else if (!geste) pps = borne(pps, Math.min(plein(), 4), MAXI);
     const T = rangees(P.t, i => i.de + i.d), S = rangees(P.s, c => c.de + longS(c)), la = new Set(), met = (e, x, y, l, h) => { const c = e.style; c.left = x + "px"; c.top = y + "px"; c.width = Math.max(3, l) + "px"; c.height = h + "px"; }; hautT = HT.regle + 6 + T.n * HT.t; hautS = hautT + HT.c + 8;
     pl.l.forEach((x, i) => {
       const c = x.c, a = x.de + x.te / 2, b = x.a - x.ts / 2, e = bloc("c" + c.id, "c", c.id); la.add("c" + c.id); met(e, X(a) + .5, hautT, (b - a) * pps - 1, HT.c); e.classList.toggle("on", s.g === "c" && s.id === c.id); e.classList.toggle("muet", !!c.muet);

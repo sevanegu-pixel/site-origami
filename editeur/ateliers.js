@@ -1,12 +1,13 @@
 /* Origami Atelier : retoucher une image, monter des vidéos, dans une grande fenêtre de l'appli.
-   « Retoucher » ouvre le Studio photo, qui est de la maison (studio-photo.js). Pour aller plus loin (calques, texte, pinceaux, photos brutes) et pour monter une vidéo, deux logiciels libres tout faits,
+   « Retoucher » ouvre le Studio photo et « Monter », le Studio vidéo : ils sont de la maison (studio-photo.js, studio-video.js). Pour aller plus loin (calques, pinceaux, photos brutes, vidéos d'un format rare), deux logiciels libres tout faits,
    PhotoCraft et FilmCraft, déballés dans editeur/ateliers/ (voir ateliers/LISEZMOI.md) : rien ne vient du web, ils marchent sans connexion. Chacun vit dans un cadre.
    Ce fichier tend les fichiers à l'un ou à l'autre, reprend le travail et le range sur le site à côté de l'original, jamais à sa place.
-   atelierOuvre("photo" (le Studio), "retouche" (PhotoCraft) ou "montage" (FilmCraft), sources) ; une source : { nom, sorte, lis() → File, media (déjà sur le site), pose(média) (où mettre le résultat) }. L'explorateur les fabrique : voir explorateur.js ; la page aussi : voir « depuis la page », à la fin. */
+   atelierOuvre("photo" ou "video" (les Studios), "retouche" (PhotoCraft) ou "montage" (FilmCraft), sources) ; une source : { nom, sorte, lis() → File, url (où la lire sans la charger en entier), media (déjà sur le site), pose(média) (où mettre le résultat) }. L'explorateur les fabrique : voir explorateur.js ; la page aussi : voir « depuis la page », à la fin. */
 "use strict";
 const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   const PROGRAMMES = {
-    photo: { nom: "Studio photo", monte: S => StudioPhoto.monte(S, AIDES) },
+    photo: { nom: "Studio photo", craft: "retouche", monte: S => StudioPhoto.monte(S, AIDES) },
+    video: { nom: "Studio vidéo", craft: "montage", monte: S => StudioVideo.monte(S, AIDES) },
     retouche: { dossier: "photocraft", nom: "PhotoCraft", titre: "Retoucher", poids: "35 Mo" },
     montage: { dossier: "filmcraft", nom: "FilmCraft", titre: "Monter", poids: "70 Mo" },
   };
@@ -68,7 +69,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       async demandeFerme() {          // rend vrai si l'atelier s'est fermé
         if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
         if (S.change()) {
-          const image = genre !== "montage", { r } = await question(S, { titre: image ? "Fermer sans enregistrer ?" : "Garder ce montage ?", corps: `<p>${image ? "La retouche n'est pas encore enregistrée. L'original, lui, n'a pas bougé." : "Il n'est pas encore gardé. Gardé sur cet ordinateur, il se reprend plus tard : « Fichiers », puis « Reprendre le montage »."}</p>`, boutons: [["jette", image ? "Fermer sans enregistrer" : "Ne pas garder"], ["", "Rester"], ["garde", image ? "Enregistrer" : "Garder et fermer", "fort"]] });
+          const image = !/^(montage|video)$/.test(genre), { r } = await question(S, { titre: image ? "Fermer sans enregistrer ?" : "Garder ce montage ?", corps: `<p>${image ? "La retouche n'est pas encore enregistrée. L'original, lui, n'a pas bougé." : "Il n'est pas encore gardé. Gardé sur cet ordinateur, il se reprend plus tard : « Fichiers », puis « Reprendre le montage »."}</p>`, boutons: [["jette", image ? "Fermer sans enregistrer" : "Ne pas garder"], ["", "Rester"], ["garde", image ? "Enregistrer" : "Garder et fermer", "fort"]] });
           if (r === "garde" ? !(await (image ? S.enregistre() : S.gardeMontage())) || ici && S.change() : r !== "jette") return false;      // plusieurs images ouvertes dans le studio : il reste ouvert tant qu'une attend encore
           if (r === "jette" && S.oublie) S.oublie();
         }
@@ -88,7 +89,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     return S;
   }
   function rate(S, e, sources, refait) {
-    S.attente(""); if (S.cadre) S.cadre.style.visibility = "hidden"; question(S, { titre: `${S.prog.nom} ne démarre pas`, corps: `<p>${esc(raison(e))}</p>`, boutons: [["", "Fermer"]].concat(S.ici ? [["craft", "Ouvrir PhotoCraft"]] : [], [["refait", "Réessayer", "fort"]]) }).then(({ r }) => { if (r === "craft") { S.ferme(); atelierOuvre("retouche", sources || []); } else if (r) refait(); else S.ferme(); });
+    S.attente(""); if (S.cadre) S.cadre.style.visibility = "hidden"; question(S, { titre: `${S.prog.nom} ne démarre pas`, corps: `<p>${esc(raison(e))}</p>`, boutons: [["", "Fermer"]].concat(S.ici ? [["craft", "Ouvrir " + PROGRAMMES[S.prog.craft].nom]] : [], [["refait", "Réessayer", "fort"]]) }).then(({ r }) => { if (r === "craft") { S.ferme(); atelierOuvre(S.prog.craft, sources || []); } else if (r) refait(); else S.ferme(); });
   }
   /* Ils dessinent avec la carte graphique, par la voie la plus moderne (WebGPU) quand il y en a une. S'ils s'arrêtent, ils reprennent par l'autre (WebGL), et la gardent un mois. */
   const DOUX = "mep-ateliers-doux", doux = S => { try { return Date.now() - (JSON.parse(localStorage.getItem(DOUX)) || {})[S.genre] < 30 * 864e5; } catch (e) { return false; } };
@@ -152,7 +153,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   }
   const copies = l => { const vus = {}; return l.map(s => { const n = nomFichier(s); vus[n] = (vus[n] || 0) + 1; return vus[n] > 1 ? `${n} ${vus[n]}` : n; }); };      // deux fichiers ouverts ensemble ne portent jamais le même nom
 
-  /* ---------- le Studio photo (studio-photo.js) se sert de ce qui précède ---------- */
+  /* ---------- les Studios (studio-photo.js, studio-video.js) se servent de ce qui précède ---------- */
   const LISIBLES = "image/*,.psd,.psb,.xcf,.kra,.ora,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.tga,.exr,.hdr,.pcraft";
   const AIDES = {
     question, range, surOrdi, nomLibre, nomFichier, garde: garde_, cherche, raison, LISIBLES, deMedia: m => deMedia(m), deFichier: f => deFichier(f),
@@ -160,6 +161,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       let s = x.s; if (x.img && Object.keys(x.r).length) { S.attente("L'image se prépare…"); const b = await S.sors(x, { type: "image/png" }); s = Object.assign({}, s, { lis: async () => new File([b], nomFichier(x.nom) + ".png", { type: "image/png" }) }); S.attente(""); }
       S.ferme(); return atelierOuvre("retouche", [s]);
     },
+    LOURD, duree: duree_, filmcraft: (S, l) => atelierOuvre("montage", l), montages: (S, garde) => montagesGardes(S, garde), cleDe: s => cleDe(s), noteSortie: (k, id) => noteSortie(k, id), debitDe: (...a) => debitDe(...a), get QUALITES() { return QUALITES; }, get RESERVE() { return RESERVE; },
   };
 
   /* ---------- PhotoCraft : les images ---------- */
@@ -256,7 +258,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
 
   /* ---------- FilmCraft : les vidéos ---------- */
   const CADRES = [["", "Cadre : comme la vidéo"], ["1.7778", "Large, 16:9"], ["1", "Carré"], ["0.8", "Portrait, 4:5"], ["0.5625", "Vertical, 9:16"]];
-  const QUALITES = { legere: ["Légère", 0.05], normale: ["Normale", 0.085], belle: ["Belle", 0.15] };
+  const QUALITES = { legere: ["Légère", 0.05], normale: ["Normale", 0.085], belle: ["Belle", 0.15] }, debitDe = (l, h, ips, bpp) => bpp * l * h * (Math.min(ips, 30) + Math.max(0, ips - 30) * 0.4);      // au-delà de 30 images par seconde, chacune demande moins
   const INUTILES = ["Source", "AudioClipMixer", "Metadata", "AudioMeters", "MediaBrowser", "Libraries", "Info", "Markers", "History", "EssentialGraphics", "Text"];      // les panneaux d'un grand montage, fermés à l'ouverture ; « Fenêtre » les rouvre
   function montage(S, V) {
     const recus = new Map(); let pret = false, sale = false, premiere = null, taille0 = null, rang = 0, garde = null, attendProjet = null;      // premiere : la source qui donne son nom au film ; garde : le montage gardé (voir plus bas)
@@ -317,17 +319,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       async ajoute() {
         await cherche(S, "Ajouter au montage", "Une vidéo ou une image se place à la fin du film, un son au début.", [["image", "Une image du site"], ["son", "Un son du site"], ["video", "Une vidéo du site", "fort"]], "video/*,image/*,audio/*");
       },
-      async montages() {
-        const l = (await RESERVE.tous().catch(() => [])).sort((a, b) => b.quand - a.quand), quand = d => new Date(d).toLocaleString("fr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-        const { r } = await question(S, {
-          titre: "Les montages gardés", corps: l.length ? `<ul class="at-montages">${l.map(m => `<li data-m="${m.id}"><span><b>${esc(m.nom)}</b><small>${quand(m.quand)}${m.poids ? ", " + M.taille(m.poids) : ""}</small></span><button type="button" data-o>Reprendre</button><button type="button" data-j title="Le montage seul${DISQUE ? ", qui va dans la corbeille du Mac" : ""} : les vidéos du site et celles de l'ordinateur ne bougent pas">Oublier</button></li>`).join("")}</ul>` : "<p>Aucun pour l'instant. ⌘S garde le montage ouvert sur cet ordinateur ; enregistrer la vidéo le garde aussi.</p>",
-          boutons: DISQUE && l.length ? [["", "Fermer"], ["finder", "Montrer dans le Finder"]] : [["", "Fermer"]], prete: (v, fin) => v.addEventListener("click", async ev => {
-            const li = ev.target.closest("[data-m]"), b = ev.target.closest("button"); if (!li || !b) return;
-            if (b.dataset.o != null) fin(li.dataset.m); else if (b.dataset.j != null) { if (!b.classList.contains("sur")) { b.classList.add("sur"); b.textContent = "Oublier pour de bon"; } else { await oublie(li.dataset.m).catch(e => S.dit("Il n'a pas pu être oublié : " + raison(e), 8000)); li.remove(); } }
-          }),
-        });
-        if (r === "finder") DISQUE.montre(LA.slice(0, -1)); else if (r && (!garde || r !== garde.id)) atelierOuvre.reprend(r);
-      },
+      montages: () => montagesGardes(S, garde),
     };
     S.q(".at-gestes").onclick = async ev => {
       const b = ev.target.closest("button[data-a]"), a = b && b.dataset.a; if (!b || S.occupe) return;
@@ -344,7 +336,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     S.q("select[data-a]").onchange = ev => S.recadre(+ev.target.value || 0).catch(e => S.dit("Le cadre ne change pas : " + raison(e), 8000)).then(S.clavier);
 
     /* ----- sortir la vidéo ----- */
-    const images = s => s.settings.frame_rate.num / s.settings.frame_rate.den, debitDe = (l, h, ips, bpp) => bpp * l * h * (Math.min(ips, 30) + Math.max(0, ips - 30) * 0.4);      // au-delà de 30 images par seconde, chacune demande moins
+    const images = s => s.settings.frame_rate.num / s.settings.frame_rate.den;
     async function panneauSortie(s) {
       const L = s.settings.width, H = s.settings.height, ips = images(s), d = s.durationFrames / ips, petit = Math.min(L, H), muet = !s.audio.some(t => t.items.length && !t.muted);
       const tailles = [[1, `D'origine (${L} × ${H})`]].concat([1080, 720, 540, 360].filter(p => p < petit).map(p => [p / petit, `${pair(L * p / petit)} × ${pair(H * p / petit)}`])), octets = (t, q, son) => (debitDe(L * t, H * t, ips, QUALITES[q][1]) + (son ? 160e3 : 0)) * d / 8;
@@ -482,22 +474,33 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
     const relis = () => releve().catch(e => console.warn("montages", e)); relis();
     addEventListener("atelier-disque", ev => { if (((ev.detail || {}).chemins || []).some(c => /^travail(\/montages|$)/.test(c))) { clearTimeout(relance); relance = setTimeout(relis, 800); } });      // rangé, retiré ou rapporté par le Finder
   }
+  async function montagesGardes(S, garde) {      // la liste, pour en reprendre un ou l'oublier ; garde : celui qui est ouvert
+    const l = (await RESERVE.tous().catch(() => [])).sort((a, b) => b.quand - a.quand), quand = d => new Date(d).toLocaleString("fr", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    const { r } = await question(S, {
+      titre: "Les montages gardés", corps: l.length ? `<ul class="at-montages">${l.map(m => `<li data-m="${m.id}"><span><b>${esc(m.nom)}</b><small>${quand(m.quand)}${m.poids ? ", " + M.taille(m.poids) : ""}</small></span><button type="button" data-o>Reprendre</button><button type="button" data-j title="Le montage seul${DISQUE ? ", qui va dans la corbeille du Mac" : ""} : les vidéos du site et celles de l'ordinateur ne bougent pas">Oublier</button></li>`).join("")}</ul>` : "<p>Aucun pour l'instant. ⌘S garde le montage ouvert sur cet ordinateur ; enregistrer la vidéo le garde aussi.</p>",
+      boutons: DISQUE && l.length ? [["", "Fermer"], ["finder", "Montrer dans le Finder"]] : [["", "Fermer"]], prete: (v, fin) => v.addEventListener("click", async ev => {
+        const li = ev.target.closest("[data-m]"), b = ev.target.closest("button"); if (!li || !b) return;
+        if (b.dataset.o != null) fin(li.dataset.m); else if (b.dataset.j != null) { if (!b.classList.contains("sur")) { b.classList.add("sur"); b.textContent = "Oublier pour de bon"; } else { await oublie(li.dataset.m).catch(e => S.dit("Il n'a pas pu être oublié : " + raison(e), 8000)); li.remove(); } }
+      }),
+    });
+    if (r === "finder") DISQUE.montre(LA.slice(0, -1)); else if (r && (!garde || r !== garde.id)) atelierOuvre.reprend(r);
+  }
   const cleDe = s => s.media ? s.media.k : "ordi:" + s.nom, atelierMontage = k => sorties()[k] || "";      // k : la clé d'un média du site, ou « ordi: » et le nom d'un fichier de l'ordinateur
   atelierOuvre.reprend = async id => {
     const m = await RESERVE.lit(id).catch(() => null); if (!m) { dit("Ce montage n'est plus sur cet ordinateur"); return null; }
-    return atelierOuvre("montage", [], m);
+    return atelierOuvre(m.studio ? "video" : "montage", [], m);
   };
 
   /* « Enregistrer » dans les menus de l'appli Mac, pendant qu'un programme est ouvert ; et quitter l'appli sans l'avoir fermé. */
   atelierOuvre.garde = async () => {
     const S = seance; if (!S || S.fini || S.q(".at-garde").disabled || S.q(".at-dial")) return false; if (S.occupe) { S.dit("Un travail est en cours", 4000); return false; }
-    if (S.genre !== "montage") return !!(await S.enregistre());
+    if (!S.gardeMontage) return !!(await S.enregistre());
     const ok = await S.gardeMontage(); if (ok) S.dit("Le montage est gardé sur cet ordinateur", 6000); return ok;
   };
   const QUITTE = "mep-ateliers-quitte";
   atelierOuvre.depart = async () => {
     const S = seance; if (!DISQUE || !S || S.fini || !S.ouvert || S.occupe || !S.change()) return;
-    let mot = ""; if (S.genre === "montage") { if (await S.gardeMontage()) mot = "Le montage ouvert en quittant est gardé : « Monter », puis « Montages… »"; }
+    let mot = ""; if (S.gardeMontage) { if (await S.gardeMontage()) mot = "Le montage ouvert en quittant est gardé : « Monter », puis « Montages… »"; }
     else if (S.ici) { S.abrite(); mot = "La retouche ouverte en quittant n'est pas perdue : « Retoucher » la retrouve telle quelle"; }      // ses réglages sont dans la mémoire de l'appli
     else mot = "La retouche ouverte en quittant est gardée dans le dossier du site : " + await S.abrite();
     if (mot) localStorage.setItem(QUITTE, mot);
@@ -505,7 +508,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   if (DISQUE && localStorage.getItem(QUITTE)) { const mot = localStorage.getItem(QUITTE); localStorage.removeItem(QUITTE); setTimeout(() => dit(mot, 15000), 4000); }
 
   /* ---------- d'où viennent les fichiers ---------- */
-  function deMedia(m) { return { nom: m.titre, sorte: m.sorte, media: { k: m.k }, lis: async () => { const r = await fetch(m.url); if (!r.ok) throw new Error("le fichier n'arrive pas du site"); const b = await r.blob(); return new File([b], `${nomFichier(m.titre)}.${m.ext}`, { type: b.type }); } }; }
+  function deMedia(m) { return { nom: m.titre, sorte: m.sorte, media: { k: m.k }, ext: m.ext, url: m.url, lis: async () => { const r = await fetch(m.url); if (!r.ok) throw new Error("le fichier n'arrive pas du site"); const b = await r.blob(); return new File([b], `${nomFichier(m.titre)}.${m.ext}`, { type: b.type }); } }; }
   function deFichier(f) { return { nom: f.name.replace(/\.[^.]+$/, ""), sorte: /^audio\//.test(f.type) ? "son" : /^image\//.test(f.type) ? "image" : M.sorteDe(f.name) === "doc" && /^video\//.test(f.type) ? "video" : M.sorteDe(f.name), lis: async () => f }; }
   Object.assign(atelierOuvre, { deMedia, deFichier, seance: () => seance });
 
@@ -514,7 +517,7 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   function dePage(pour) {             // { media, genre } de ce qu'on peut ouvrir, ou rien : un fichier d'ailleurs, un cadre vide
     const e = pour ? null : mediaDe(trouve(sel)), a = ajout(), c = (P.el[sel] || {}).c || {}, s = e && e.querySelector("source[src]");
     const src = pour ? lire(pour) : !e ? "" : a ? a.data.src : c.src || e.getAttribute("src") || (s && s.getAttribute("src")), m = src && M.deSrc(src);
-    return m && /^(image|video)$/.test(m.sorte) ? { media: m, genre: m.sorte === "image" ? "photo" : "montage" } : null;
+    return m && /^(image|video)$/.test(m.sorte) ? { media: m, genre: m.sorte === "image" ? "photo" : "video" } : null;
   }
   const forme = m => m.f.dim && m.f.dim[1] ? m.f.dim[0] / m.f.dim[1] : new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth / i.naturalHeight); i.onerror = () => ok(0); i.src = m.mini; });
   function poseur(pour, avant) {      // de quoi mettre le résultat à la place de l'original ; rend vrai s'il y est
@@ -530,10 +533,10 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
       avant = m; return true;
     };
   }
-  const MOTS = { photo: ["✎ Retoucher…", "Recadrer, lumière, couleurs, filtres, effets. L'original reste dans « Fichiers »"], montage: ["✂\uFE0E Monter…", "Couper, recadrer, assembler dans FilmCraft. L'original reste dans « Fichiers »"], reprise: ["Reprendre le montage…", "Rouvrir dans FilmCraft le montage gardé sur cet ordinateur"] };
+  const MOTS = { photo: ["✎ Retoucher…", "Recadrer, lumière, couleurs, filtres, effets. L'original reste dans « Fichiers »"], video: ["✂\uFE0E Monter…", "Couper, recadrer, assembler, ajouter des textes et du son. L'original reste dans « Fichiers »"], reprise: ["Reprendre le montage…", "Rouvrir le montage gardé sur cet ordinateur"] };
   function atelierBoutons(pour) {     // pour le volet de droite
     const v = dePage(pour); if (!v) return "";
-    return [v.genre].concat(v.genre === "montage" && atelierMontage(v.media.k) ? ["reprise"] : []).map(g => bouton("atelier", MOTS[g][0], ` data-genre="${g}" data-pour="${pour || ""}" title="${MOTS[g][1]}"`)).join("");
+    return [v.genre].concat(v.genre === "video" && atelierMontage(v.media.k) ? ["reprise"] : []).map(g => bouton("atelier", MOTS[g][0], ` data-genre="${g}" data-pour="${pour || ""}" title="${MOTS[g][1]}"`)).join("");
   }
   atelierOuvre.dePage = async (pour, reprise) => {
     const v = dePage(pour); if (!v) return null; const pose = poseur(pour, v.media);
@@ -546,6 +549,6 @@ const { atelierOuvre, atelierMontage, atelierBoutons } = (() => {
   /* Annuler et Rétablir, venus des menus de l'appli Mac : dans un atelier ouvert, ils y vont. */
   const page_ = window.atelier, menu_ = (sens, geste) => () => (seance && !seance.fini ? seance[geste]() : page_[sens]());
   window.atelier = Object.assign({}, page_, { annuler: menu_("annuler", "annule"), retablir: menu_("retablir", "refait") });
-  if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "theme", titre: "Studio photo", nom: "studio-photo" }, () => atelierOuvre("photo", []));      // dans les menus du haut de l'écran
+  if (window.atelierCommande) atelierCommande({ menu: "Fenêtre", apres: "theme", titre: "Studio photo", nom: "studio-photo" }, () => atelierOuvre("photo", [])), atelierCommande({ menu: "Fenêtre", apres: "studio-photo", titre: "Studio vidéo", nom: "studio-video" }, () => atelierOuvre("video", []));      // dans les menus du haut de l'écran
   return { atelierOuvre, atelierMontage, atelierBoutons };
 })();

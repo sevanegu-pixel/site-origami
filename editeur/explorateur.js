@@ -16,7 +16,7 @@ const { xpMonte, xpOuvre } = (() => {
     coeur: "M12 20s-7.5-4.8-7.5-10.4A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.4C19.500 15.200 12 20 12 20z", vrac: "M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z", corbeille: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5", dossier: "M3 6h6l2 2h10v11H3z", globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3.500 3.500 3.500 14.500 0 18M12 3c-3.500 3.500-3.500 14.500 0 18",
     ordi: "M5 5h14v10H5zM2.500 19h19", loupe: "M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 20 20", liste: "M4 6h16M4 12h16M4 18h16", plus: "M12 5v14M5 12h14", importe: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4", telecharge: "M12 4v12M7 11l5 5 5-5M4 20h16", ferme: "M6 6l12 12M18 6 6 18", oeil: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600z",
     gauche: "M15 5l-7 7 7 7", droite: "M9 5l7 7-7 7", grand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7", volet: "M4 5h16v14H4zM9.500 5v14", points: "M5.500 12h.01M12 12h.01M18.500 12h.01", lien: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5", coche: "M5 12.500l4.500 4.500L19 7.500", fleche: "M12 5v14M6 13l6 6 6-6", page: "M4 4h16v16H4zM4 9h16M9 9v11",
-    photo: "M7 3v14h14M3 7h14v14", retouche: "M7 3v14h14M3 7h14v14", montage: "M6 6.500a2.500 2.500 0 1 0 0 .1M6 17.500a2.500 2.500 0 1 0 0 .1M8 8l12 9M8 16l12-9",
+    photo: "M7 3v14h14M3 7h14v14", retouche: "M7 3v14h14M3 7h14v14", ciseaux: "M6 6.500a2.500 2.500 0 1 0 0 .1M6 17.500a2.500 2.500 0 1 0 0 .1M8 8l12 9M8 16l12-9",
   };
   const ic = n => `<svg class="xp-ic${n === "points" ? " gros" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TRACES[n] || TRACES.doc}"/></svg>`;
   const SORTES = { image: "Images", video: "Vidéos", son: "Sons", doc: "Documents" }, UNE = { image: "Image", video: "Vidéo", son: "Son", doc: "Document" };
@@ -355,17 +355,17 @@ const { xpMonte, xpOuvre } = (() => {
       const r = ms.length === 1 && ms[0].m ? recoit(ms[0].m) : null, ims = ms.every(o => sorteDe_(o) === "image");
       return ms.length > 1 ? (ims ? `<button class="fort" data-f="galerie">Ajouter en galerie</button>` : "") + `<button${ims ? "" : ' class="fort"'} data-f="poser">${ims ? "Une par une" : "Ajouter à la page"}</button>` : `<button class="fort" data-f="poser">Ajouter à la page</button>${r ? `<button data-f="remplacer">${esc(r.mot)}</button>` : ""}`;
     }
-    /* Retoucher dans le Studio photo (dans PhotoCraft, pour ses documents, ceux de Photoshop et les photos brutes), monter dans FilmCraft (ateliers.js) : les fichiers du site et ceux de l'ordinateur, jamais un résultat de banque avant qu'il soit sur le site. */
+    /* Retoucher dans le Studio photo (dans PhotoCraft, pour ses documents, ceux de Photoshop et les photos brutes), monter dans le Studio vidéo (ateliers.js) : les fichiers du site et ceux de l'ordinateur, jamais un résultat de banque avant qu'il soit sur le site. */
     const RETOUCHABLE = /^(pcraft|psd|psb|xcf|kra|ora|dng|cr[23]|nef|nrw|arw|raf|orf|rw2|pef|tga|exr|hdr)$/i;      // les documents de PhotoCraft, de Photoshop, de GIMP ou de Krita et les photos brutes d'un appareil, que l'explorateur range parmi les documents
-    const sourceDe = o => o.m ? atelierOuvre.deMedia(o.m) : { nom: o.n.nom.replace(/\.[^.]+$/, ""), sorte: o.n.sorte, lis: () => o.n.lire() };
+    const sourceDe = o => o.m ? atelierOuvre.deMedia(o.m) : { nom: o.n.nom.replace(/\.[^.]+$/, ""), sorte: o.n.sorte, ext: o.n.ext, url: /^blob:/.test(o.n.url || "") ? "" : o.n.url, lis: () => o.n.lire() };
     const atelierDe = os => {
       if (choix || lieu === "corbeille" || !os.length || !os.every(o => o.m || (o.n && !o.n.dossier))) return "";
       const s = os.map(o => sorteDe_(o) === "doc" && RETOUCHABLE.test((o.m || o.n).ext) ? "brute" : sorteDe_(o));
-      return s.every(x => x === "image") ? "photo" : s.every(x => x === "image" || x === "brute") ? "retouche" : s.includes("video") && !s.includes("doc") ? "montage" : "";
+      return s.every(x => x === "image") ? "photo" : s.every(x => x === "image" || x === "brute") ? "retouche" : s.includes("video") && !s.includes("doc") ? "video" : "";
     };
     const montageDe = os => os.length === 1 ? atelierMontage(os[0].m ? os[0].m.k : "ordi:" + sourceDe(os[0]).nom) : "";      // le montage gardé qui part de cette vidéo, ou dont elle sort
-    const motAtelier = (a, nb) => a === "photo" || a === "retouche" ? "Retoucher" : nb > 1 ? "Monter ensemble" : "Monter";
-    const boutonAtelier = os => { const a = atelierDe(os), k = a === "montage" && montageDe(os); return a ? `<button data-f="${a}" title="${{ photo: "Recadrer, lumière, couleurs, filtres, effets ; l'original reste", retouche: "L'ouvrir dans PhotoCraft ; l'original reste", montage: "Couper, rogner, assembler dans FilmCraft ; l'original reste" }[a]}">${ic(a)} ${motAtelier(a, os.length)}</button>${k ? `<button data-f="reprise" title="Rouvrir le montage gardé avec cette vidéo, là où il en était">Reprendre le montage</button>` : ""}` : ""; };
+    const icAtelier = a => ic(a === "video" ? "ciseaux" : a), motAtelier = (a, nb) => a === "photo" || a === "retouche" ? "Retoucher" : nb > 1 ? "Monter ensemble" : "Monter";
+    const boutonAtelier = os => { const a = atelierDe(os), k = a === "video" && montageDe(os); return a ? `<button data-f="${a}" title="${{ photo: "Recadrer, lumière, couleurs, filtres, effets ; l'original reste", retouche: "L'ouvrir dans PhotoCraft ; l'original reste", video: "Couper, recadrer, assembler, ajouter des textes et du son ; l'original reste" }[a]}">${icAtelier(a)} ${motAtelier(a, os.length)}</button>${k ? `<button data-f="reprise" title="Rouvrir le montage gardé avec cette vidéo, là où il en était">Reprendre le montage</button>` : ""}` : ""; };
     const lignes = t => Math.min(4, Math.ceil(t.length / 30));      // un nom long se lit en entier
     const ligneInfo = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : "";
     function blocCredit(c) {
@@ -466,7 +466,7 @@ const { xpMonte, xpOuvre } = (() => {
       const o = vis.l[vis.i], S = vis.v.querySelector(".xp-scene"), s = sorteDe_(o), x = o.m || o.r, moi = vis;
       vis.v.querySelector("b").textContent = nomDe_(o); vis.v.querySelector("small").textContent = `${vis.i + 1} / ${vis.l.length}` + (o.r ? ` · ${o.r.auteur || K.BANQUES[o.r.banque].nom} · ${o.r.licence}` : "");
       const b = vis.v.querySelector('[data-v="page"]'); b.textContent = choix ? (choix.plusieurs ? (choisis.includes(o.cl) ? "Cochée" : "Cocher") : "Choisir") : "Ajouter à la page"; b.className = "fort";
-      const t = vis.v.querySelector('[data-v="atelier"]'), a = atelierDe([o]); t.hidden = !a; if (a) t.innerHTML = ic(a) + " " + motAtelier(a, 1);
+      const t = vis.v.querySelector('[data-v="atelier"]'), a = atelierDe([o]); t.hidden = !a; if (a) t.innerHTML = icAtelier(a) + " " + motAtelier(a, 1);
       const d = vis.v.querySelector('[data-v="dehors"]'); d.hidden = !aDehors(o); d.title = motDehors(o); d.setAttribute("aria-label", d.title);
       vis.v.querySelector('[data-v="avant"]').disabled = !vis.i; vis.v.querySelector('[data-v="apres"]').disabled = vis.i === vis.l.length - 1;
       S.className = "xp-scene"; S.innerHTML = `<p class="xp-petit">Un instant…</p>`;
@@ -722,7 +722,7 @@ const { xpMonte, xpOuvre } = (() => {
       poser: async () => { const os = vis ? [vis.l[vis.i]] : objetsChoisis().filter(valable), ms = await convertit(os); if (ms && await posePage(ms)) { fermeVis(); apresPose(ms, sel); } },
       galerie: async () => { const ms = await convertit(objetsChoisis().filter(valable)); if (ms && await posePage(ms, { galerie: true })) apresPose(ms, sel); },
       remplacer: () => { const m = mediasChoisis()[0], r = m && recoit(m); if (r) { r.fait(); apresPose([m], sel); } },
-      photo: () => atelierOuvre("photo", objetsChoisis().map(sourceDe)), retouche: () => atelierOuvre("retouche", objetsChoisis().map(sourceDe)), montage: () => atelierOuvre("montage", objetsChoisis().map(sourceDe)), reprise: () => atelierOuvre.reprend(montageDe(objetsChoisis())),
+      photo: () => atelierOuvre("photo", objetsChoisis().map(sourceDe)), retouche: () => atelierOuvre("retouche", objetsChoisis().map(sourceDe)), video: () => atelierOuvre("video", objetsChoisis().map(sourceDe)), reprise: () => atelierOuvre.reprend(montageDe(objetsChoisis())),
       garder: () => depose(objetsChoisis().filter(valable)), chez: () => window.open(unSeul().r.page, "_blank", "noopener"),
       favori: () => { const ms = mediasChoisis(), oui = !ms.every(m => m.f.favori); pourTous(ms, { favori: oui ? 1 : null }); peintFiche(); },
       menu: b => { const r = b.getBoundingClientRect(); menuObjet(r.left, r.bottom + 4); },

@@ -164,10 +164,10 @@ const StudioFilm = (() => {
     const H = h(i), x = (t - l[i][0]) / H, x2 = x * x, x3 = x2 * x; return (2 * x3 - 3 * x2 + 1) * l[i][1] + (x3 - 2 * x2 + x) * H * pente(i) + (3 * x2 - 2 * x3) * l[i + 1][1] + (x3 - x2) * H * pente(i + 1);
   }
   const instantMv = (c, u) => c.g === "video" ? (c.inv ? c.b - u * (c.v || 1) : c.a + u * (c.v || 1)) : u;      // les points d'une vidéo se notent à l'heure de la vidéo : ils restent sur ce qu'ils suivent quand on la coupe
-  function bouge(c, u, cadre, img) {
+  function bouge(c, u, cadre, img) {  // p0, p1 : la part du mouvement que fait ce morceau, quand on l'a coupé en deux
     const v = c.mv, C = StudioGeo.complet(cadre); if (!v || !v.t) return cadre; const d = Math.max(.01, dureeDe(c)), f = (v.f == null ? 30 : v.f) / 100;
     if (v.t === "points") { const P = v.pts || []; if (!P.length) return cadre; const t = instantMv(c, u), de = i => courbe(P.map(p => [p[0], p[i]]), t), l = Math.exp(courbe(P.map(p => [p[0], Math.log(p[3])]), t)), n = Object.assign({}, C, { x: de(1), y: de(2), l, h: l * C.h / C.l }); return img && !n.vide ? StudioGeo.rentre(img.l, img.h, n) : n; }
-    const p = StudioPassages.allure(v.al || "egal", u / d); if (v.t === "avance" || v.t === "recule") { const s = Math.pow(1 + f * 1.5, -(v.t === "avance" ? p : 1 - p)), px = C.x + ((v.x == null ? .5 : v.x) - .5) * C.l, py = C.y + ((v.y == null ? .5 : v.y) - .5) * C.h; return Object.assign({}, C, { x: px + (C.x - px) * s, y: py + (C.y - py) * s, l: C.l * s, h: C.h * s }); }      // vers un point qui reste à sa place
+    const a0 = v.p0 || 0, p = StudioPassages.allure(v.al || "egal", a0 + ((v.p1 == null ? 1 : v.p1) - a0) * u / d); if (v.t === "avance" || v.t === "recule") { const s = Math.pow(1 + f * 1.5, -(v.t === "avance" ? p : 1 - p)), px = C.x + ((v.x == null ? .5 : v.x) - .5) * C.l, py = C.y + ((v.y == null ? .5 : v.y) - .5) * C.h; return Object.assign({}, C, { x: px + (C.x - px) * s, y: py + (C.y - py) * s, l: C.l * s, h: C.h * s }); }      // vers un point qui reste à sa place
     const couche = v.t === "gauche" || v.t === "droite", droit = !C.a && !C.pv && !C.ph && !C.lent && !C.vide, [m, e] = couche ? ["x", "l"] : ["y", "h"], Z = droit ? 1 : C[e], z = droit ? 0 : C[m], L = Math.min(C[e], Z / (1 + .5 * f)), k = L / C[e], T = f * (Z - L) * .999, c0 = borne(C[m], z - (Z - L) / 2 + T / 2, z + (Z - L) / 2 - T / 2), sens = v.t === "gauche" || v.t === "haut" ? -1 : 1;
     return Object.assign({}, C, { l: C.l * k, h: C.h * k, [m]: c0 + sens * (p - .5) * T });      // d'un bord à l'autre ; s'il n'y a pas la place, le cadre se resserre un peu
   }
@@ -237,7 +237,7 @@ const StudioFilm = (() => {
     }
     function compose(s, L, H, o) {
       o = o || {}; let c = bande(s.l, L, H, o); if (s.fin.length) { const a = bande(s.fin, L, H, o), b = StudioPassages.pose(m, a, c, { t: "fondu" }, s.t / s.pl.boucle, s.t); m.rends(a); m.rends(c); c = b; }
-      if (!o.nu && typeof StudioTextes !== "undefined" && s.pl.P.t && s.pl.P.t.length) { const n = StudioTextes.pose(m, c, s, L, H, o); if (n !== c) { m.rends(c); c = n; } } return c;
+      if (!o.nu && typeof StudioTextes !== "undefined" && (o.essai && o.essai.t || s.pl.P.t && s.pl.P.t.length)) { const n = StudioTextes.pose(m, c, s, L, H, o); if (n !== c) { m.rends(c); c = n; } } return c;
     }
     function voile(s) { const f = s.pl.P.f || {}, d = s.pl.duree; return { fondu: Math.max(f.fe ? 1 - borne(s.t / f.fe, 0, 1) : 0, f.fs ? 1 - borne((d - s.t) / f.fs, 0, 1) : 0), co: teinte(f.fc) }; }
     const F = {

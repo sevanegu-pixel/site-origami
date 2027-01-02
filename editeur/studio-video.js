@@ -18,7 +18,7 @@ const StudioVideo = (() => {
     let P = { f: {}, c: [], t: [], s: [] }, pl = StudioFilm.plan(P), faits = [{ P, nom: "" }], rang = 0, suiteF = null, T = 0, sel = null, scene = null, enMarche = null, encore = false, jeton = 0, vueT = null, joue = null, essai = null, roulis = 0, sort = false, garde = null, gardeP = JSON.stringify(P), premiere = null, taille0 = [1920, 1080], dernier = "", minuteB = 0, minuteV = 0, appuye = false, capture = false, jonction = null, attendJ = null;
 
     /* ---------- où l'on est ---------- */
-    const ditHeure = t => TT.ditHeure(t), sourceDe = n => sources.get(n), nomDe = n => (sources.get(n) || {}).nom || n || "";
+    const ditHeure = t => TT.ditHeure(t), nomDe = n => (sources.get(n) || {}).nom || n || "";
     function clipA(t) { const l = StudioFilm.morceaux(pl, t); return l.length < 2 ? l[0] || null : t - l[1].de > l[0].ts / 2 ? l[1] : l[0]; }
     function clipX() { if (sel && sel.g === "c") { const x = pl.l.find(y => y.c.id === sel.id); if (x && T >= x.de - 1e-6 && T <= x.a + 1e-6) return x; } return clipA(Math.min(T, Math.max(0, pl.duree - 1e-4))); }      // le morceau choisi s'il est sous le curseur, sinon celui qui s'y trouve
     const objet = () => sel && sel.g === "t" ? P.t.find(i => i.id === sel.id) || null : null, dansScene = id => scene && (scene.l.concat(scene.sur || []).find(e => e.x.c.id === id) || {}).img || null;
@@ -77,17 +77,19 @@ const StudioVideo = (() => {
     }
     function notePoint(o, x, c) { const t = StudioFilm.instantMv(o, borne(T - x.de, 0, x.d)), v = o.mv, un = .5 / ((source(o.s) || {}).ips || 25) * (o.v || 1), p = (v.pts || []).filter(y => Math.abs(y[0] - t) > un); p.push([r5(t), r5(c.x), r5(c.y), r5(c.l)]); v.pts = p.sort((a, b) => a[0] - b[0]); }
     E.pointIci = () => { const v = vise(); if (!v || !v.c) return; const N = copie(P), o = N.c.find(c => c.id === v.c.id), c = StudioGeo.complet(StudioFilm.bouge(v.c, T - v.x.de, v.r.cadre, v.img)); if (!o.mv) o.mv = { t: "points", pts: [] }; notePoint(o, v.x, c); pose(P, N, "Poser un point"); };
+    E.versCadre = (u, v) => { const x = vise(), C = StudioGeo.complet(x.r.cadre), M = StudioGeo.complet(StudioFilm.bouge(x.c, borne(T - x.x.de, 0, x.x.d), x.r.cadre, x.img)), f = (k, l, w) => Math.round(borne((M[k] + (w - .5) * M[l] - C[k]) / C[l] + .5, 0, 1) * 100) / 100; return [f("x", "l", u), f("y", "h", v)]; };      // un point de ce qu'on voit, en parts du cadre au repos
     E.vaPoint = i => { const v = vise(); if (!v || !v.c) return; const c = v.c, p = (c.mv.pts || []).slice().sort((a, b) => a[0] - b[0])[i], u = c.g === "video" ? (c.inv ? c.b - p[0] : p[0] - c.a) / (c.v || 1) : p[0]; va(borne(v.x.de + u, v.x.de + v.x.te, v.x.a - v.x.ts - .001)); Pa.montre(); };
+    const plein = k => { if (k.auto && !k.a && !k.pv && !k.ph && !k.lent && k.l > .997 && k.h > .997) Object.assign(k, { x: 0, y: 0, l: 1, h: 1 }); return k; };      // à un cheveu près, toute l'image
     function accorde(N) {             // chaque morceau remplit le film : son cadre en prend la forme, autour du même milieu
       if (!N.f.r) { const c = N.c.find(x => x.g === "video" && source(x.s)) || N.c.find(x => source(x.s)); if (c) N.f.r = r5(rapport(source(c.s), c.r)); } const R = N.f.r; if (!R) return;
       for (const c of N.c) {
         const S_ = source(c.s); if (!S_ || !S_.l || c.entier) continue; const C = StudioGeo.complet(c.r && c.r.cadre), n = tourneR(S_, C) * C.l / C.h; if (Math.abs(n / R - 1) < .003) continue; let k = StudioGeo.plusGrand(S_.l, S_.h, Object.assign({}, C, { v: undefined }), R);
         if (!C.auto) { const a = StudioGeo.plusGrand(S_.l, S_.h, C, n), z = borne(Math.max(C.l / a.l, C.h / a.h), .02, 1), droit = !C.a && !C.pv && !C.ph && !C.lent; k = Object.assign({}, k, { l: k.l * z, h: k.h * z, x: C.x, y: C.y }); if (droit) { k.x = borne(k.x, -(1 - k.l) / 2, (1 - k.l) / 2); k.y = borne(k.y, -(1 - k.h) / 2, (1 - k.h) / 2); } else k = StudioGeo.rentre(S_.l, S_.h, k); } else k.auto = 1;      // z : combien on s'était approché
-        delete k.v; delete k.r; c.r = Object.assign({}, c.r, { cadre: k }); if (StudioGeo.neutre(k)) delete c.r.cadre; if (!Object.keys(c.r).length) delete c.r;
+        delete k.v; delete k.r; plein(k); c.r = Object.assign({}, c.r, { cadre: k }); if (StudioGeo.neutre(k)) delete c.r.cadre; if (!Object.keys(c.r).length) delete c.r;
       }
     }
     V.forme = (r, nom) => {
-      const v = vise(); if (v && v.i) { formeVue(r, nom); return; } const N = copie(P); if (!+r) N.f.libre = 1; else { delete N.f.libre; N.f.r = r5(+r); if (v && v.c && !v.c.entier) { const o = N.c.find(c => c.id === v.c.id); if (o.r && o.r.cadre && Math.abs(rapport(source(o.s), o.r) / r - 1) < .003 && o.r.cadre.auto !== 1) { const k = StudioGeo.plusGrand(source(o.s).l, source(o.s).h, StudioGeo.complet(o.r.cadre), +r); delete k.v; delete k.r; o.r.cadre = Object.assign(k, { auto: 1 }); } } } pose(P, N, nom || "Forme du film");      // la même forme, redemandée : le plus grand cadre
+      const v = vise(); if (v && v.i) { formeVue(r, nom); return; } const N = copie(P); if (!+r) N.f.libre = 1; else { delete N.f.libre; const pareil = N.c.map(c => source(c.s)).find(S_ => S_ && S_.l && Math.abs(naturel(S_) / r - 1) < .003); N.f.r = r5(pareil ? naturel(pareil) : +r); if (v && v.c && !v.c.entier) { const o = N.c.find(c => c.id === v.c.id); if (o.r && o.r.cadre && Math.abs(rapport(source(o.s), o.r) / r - 1) < .003 && o.r.cadre.auto !== 1) { const k = StudioGeo.plusGrand(source(o.s).l, source(o.s).h, StudioGeo.complet(o.r.cadre), +r); delete k.v; delete k.r; o.r.cadre = plein(Object.assign(k, { auto: 1 })); } } } pose(P, N, nom || "Forme du film");      // la même forme, redemandée : le plus grand cadre
     };
     E.forme = r => { V.forme(r, "Forme du film"); Pa.montre(); };
     E.entier = oui => { const N = copie(P), v = clipX(), c = v && N.c.find(y => y.id === v.c.id); if (!c) return; if (oui) { c.entier = 1; c.r = c.r || {}; if (c.r.cadre) { const k = StudioGeo.complet(c.r.cadre); c.r.cadre = Object.assign(StudioGeo.plusGrand(source(c.s).l, source(c.s).h, Object.assign(k, { v: undefined }), 0), { auto: 1 }); delete c.r.cadre.r; delete c.r.cadre.v; if (StudioGeo.neutre(c.r.cadre)) delete c.r.cadre; } if (!c.r.bord) c.r.bord = { fond: "flou" }; } else { delete c.entier; if (c.r) { if (c.r.bord && !c.r.bord.marge && !c.r.bord.coin) delete c.r.bord; if (!Object.keys(c.r).length) delete c.r; } } pose(P, N, oui ? "Entier, avec un fond" : "Remplir le film"); Pa.montre(); };
@@ -100,10 +102,10 @@ const StudioVideo = (() => {
     /* ---------- textes et sons suivent le morceau qu'ils accompagnent ---------- */
     function suis(A_, N) {
       if (!A_.c.length || JSON.stringify(A_.c) === JSON.stringify(N.c)) return; const a = StudioFilm.plan(A_), b = StudioFilm.plan(N);
-      const src = (c, u) => c.g === "video" ? c.inv ? c.b - u * (c.v || 1) : c.a + u * (c.v || 1) : u, dansN = (y, s, c) => { const k = y.c, v = k.v || 1, u = k.g === "video" ? k.inv ? (k.b - s) / v : (s - k.a) / v : s - (k.id === c.id ? 0 : 0); return u; };
+      const src = (c, u) => c.g === "video" ? c.inv ? c.b - u * (c.v || 1) : c.a + u * (c.v || 1) : u, dansN = (y, s) => { const k = y.c, v = k.v || 1; return k.g !== "video" ? s : k.inv ? (k.b - s) / v : (s - k.a) / v; };
       for (const cle of ["t", "s"]) for (const o of N[cle]) {
         const av = A_[cle].find(y => y.id === o.id); if (!av || av.de !== o.de || o.libre || cle === "s" && av.de < .05) continue; const l = StudioFilm.morceaux(a, Math.min(av.de, a.tout - 1e-4)), x = l[l.length - 1]; if (!x) continue; const u = av.de - x.de, s = src(x.c, u), y = b.l.find(k => k.c.id === x.c.id); let de = null;
-        if (y) { const w = dansN(y, s, x.c); if (w >= -1e-3 && w <= y.d + 1e-3) de = y.de + Math.max(0, w); else { const z = b.l.find(k => k !== y && k.c.s === x.c.s && k.c.g === x.c.g && k.c.g === "video" && !A_.c.some(c => c.id === k.c.id) && s >= k.c.a && s <= k.c.b); de = z ? z.de + dansN(z, s, x.c) : w < 0 ? y.de : Math.max(y.de, y.a - .1); } }
+        if (y) { const w = dansN(y, s); if (w >= -1e-3 && w <= y.d + 1e-3) de = y.de + Math.max(0, w); else { const z = b.l.find(k => k !== y && k.c.s === x.c.s && k.c.g === x.c.g && k.c.g === "video" && !A_.c.some(c => c.id === k.c.id) && s >= k.c.a && s <= k.c.b); de = z ? z.de + dansN(z, s) : w < 0 ? y.de : Math.max(y.de, y.a - .1); } }
         else { const avant = a.l.slice(0, x.i).reverse().map(k => b.l.find(z => z.c.id === k.c.id)).find(Boolean); de = avant ? avant.a - avant.ts + Math.min(u, .001) : 0; } de = Math.max(0, Math.min(de, Math.max(0, b.tout - .2))); if (Math.abs(de - o.de) > 5e-4) o.de = r4(de);
       }
     }
@@ -114,7 +116,7 @@ const StudioVideo = (() => {
       suiteF = suite || null; remplace(N); if (suite) Pa.valeurs(); bientotVolet(suite ? 260 : 0); return true;
     }
     function remplace(N) {            // le film devient N : tout ce qui le montre se remet à jour
-      P = N; pl = StudioFilm.plan(P); S.touche = Date.now(); if (sel && !(sel.g === "p" ? P.c : P[sel.g]).some(x => x.id === sel.id)) sel = null; if (!joue) T = borne(T, 0, Math.max(0, pl.duree - 1e-4)); mesure(); relie(); TT.dessine(); barre(); note(); if (joue) relance(); else rafraichit(); V.peint();
+      montreEssai(null); P = N; pl = StudioFilm.plan(P); S.touche = Date.now(); if (sel && !(sel.g === "p" ? P.c : P[sel.g]).some(x => x.id === sel.id)) sel = null; if (!joue) T = borne(T, 0, Math.max(0, pl.duree - 1e-4)); mesure(); relie(); TT.dessine(); barre(); note(); if (joue) relance(); else rafraichit(); V.peint();
     }
     function relie() {                // la scène déjà décodée montre tout de suite les nouveaux réglages
       if (!scene) return; if (!pl.l.length) { scene = null; return; } const l = scene.l.map(e => { const x = pl.l.find(y => y.c.id === e.x.c.id && y.c.s === e.x.c.s); return x ? Object.assign({}, e, { x }) : e; }), sur = (scene.sur || []).map(e => { const c = P.t.find(y => y.id === e.x.c.id); return c ? Object.assign({}, e, { x: { c, de: c.de, a: c.de + c.d, d: c.d } }) : e; }); if (l.length === 2 && !l[0].x.ts) l.length = 1; scene = Object.assign({}, scene, { pl, l, sur });
@@ -150,7 +152,7 @@ const StudioVideo = (() => {
       if (joue && de == null) { arrete(); return; } if (sort || !pl.l.length) return; if (joue) arrete(true); montreEssai(null); vueT = null; if (de != null) T = de; else if (T >= pl.duree - .06) T = 0; const moi = joue = { a: a || 0, apres, son: "" }; V.joue = true; TT.lecture(true); V.peint();
       await Promise.race([StudioFilm.ouvreSons(pl, source).catch(() => {}), attends(2500)]); if (joue !== moi) return; await part(moi); tourne(moi);
     }
-    const voixDe = () => StudioFilm.voix(pl, source); const cleSon = v => JSON.stringify(v, (k, x) => k === "son" && x && typeof x === "object" ? 1 : x) + JSON.stringify(StudioFilm.reglages(pl));
+    const voixDe = () => F_muet ? [] : StudioFilm.voix(pl, source); const cleSon = v => JSON.stringify(v, (k, x) => k === "son" && x && typeof x === "object" ? 1 : x) + JSON.stringify(StudioFilm.reglages(pl));
     async function part(j) { const v = voixDe(); j.son = cleSon(v); j.part = true; await ec.joue(v, T, StudioFilm.reglages(pl)).catch(e => console.warn("son", e)); j.part = false; }
     let minuteS = 0; function relance(vite) { const j = joue; if (!j) return; clearTimeout(minuteS); minuteS = setTimeout(() => { if (joue === j && (vite || cleSon(voixDe()) !== j.son)) { if (!vite) T = ec.temps() == null ? T : ec.temps(); part(j); } }, vite ? 0 : 120); if (vite) j.saut = true; }      // le film a changé pendant qu'on l'écoute
     async function tourne(j) {
@@ -187,7 +189,7 @@ const StudioVideo = (() => {
           if (jonction) ["a", "b", "pa", "pb"].forEach(n => m.rends(jonction[n])); return jonction = r; } catch (e) { console.warn("passage", e); return null; } finally { capture = false; if (attendJ === moi) attendJ = null; encore = false; rafraichit(); }
       })(); return moi.p;
     }
-    E.vignettePassage = (c, id, t) => { const peint = j => { if (!j || !c.isConnected || m.perdu) return; const e = t ? Object.assign(StudioPassages.neuf(t), { tir: 3 }) : { t: "fondu" }, s = StudioPassages.pose(m, j.pa, j.pb, e, t ? .45 : 1, .4), z = F.montre(VIDE, s, {}); c.width = z.width; c.height = z.height; c.getContext("2d").drawImage(z, 0, 0); m.rends(s); }, j = jonctionDe(id); if (jonction && j && jonction.cle === j.cle) peint(jonction); else prepareJ(id).then(peint); };
+    E.vignettePassage = (c, id, t) => { const peint = j => { if (!j || !c.isConnected || m.perdu) return; const e = t ? Object.assign(StudioPassages.neuf(t), { tir: 3 }) : { t: "fondu" }, s = StudioPassages.pose(m, j.pa, j.pb, e, t ? t === "couleur" ? .22 : .45 : 1, .4), z = F.montre(VIDE, s, {}); c.width = z.width; c.height = z.height; c.getContext("2d").drawImage(z, 0, 0); m.rends(s); }, j = jonctionDe(id); if (jonction && j && jonction.cle === j.cle) peint(jonction); else prepareJ(id).then(peint); };
     E.essaiePassage = async (id, p) => { const j = await prepareJ(id); if (!j || joue) return; const d = p ? p.d || .6 : .01; montreEssai({ rend: (L, H, s) => StudioPassages.pose(m, j.a, j.b, p || { t: "fondu" }, borne((s % (d + 1) - .4) / d, 0, 1), s) }); };
     E.voirPassage = id => { const x = pl.l.find(y => y.c.id === id), n = x && pl.l[x.i + 1]; if (!n) return; const mi = x.a - x.ts / 2; lecture(Math.max(0, x.a - x.ts - .7), Math.min(pl.duree, x.a + .7), () => va(mi)); };
     E.vignetteTexte = (c, i, forme) => {
@@ -195,7 +197,7 @@ const StudioVideo = (() => {
     };
 
     /* ---------- ouvrir des fichiers ---------- */
-    function nomUnique(f, s) { const e = M.extDe(f) || { video: "mp4", son: "mp3", image: "png" }[s.sorte] || "mp4", b = A.nomFichier(s.nom); let n = `${b}.${e}`; for (let k = 2; [...sources.keys()].some(x => x.toLowerCase() === n.toLowerCase()); k++) n = `${b} ${k}.${e}`; return n; }
+    function nomUnique(f, s) { const e = s.ext || M.extDe(f) || { video: "mp4", son: "mp3", image: "png" }[s.sorte] || "mp4", b = A.nomFichier(s.nom); let n = `${b}.${e}`; for (let k = 2; [...sources.keys()].some(x => x.toLowerCase() === n.toLowerCase()); k++) n = `${b} ${k}.${e}`; return n; }
     async function ouvreSource(s, nom) { // rend { n, s, S } ; le même fichier du site, ouvert deux fois, reste le même
       if (!nom && s.media) { const d = [...sources.values()].find(x => x.s.media && x.s.media.k === s.media.k && x.S); if (d) return d; } let f = null, url = s.url || ""; if (!url) f = await s.lis(); const n = nom || nomUnique(f ? f.name : url.split(/[?#]/)[0], s), x = { n, s, nom: s.nom, S: null }; sources.set(n, x);
       try { try { x.S = await StudioFilm.source({ url: url || undefined, fichier: f || undefined, nom: n }); } catch (e) { if (!url) throw e; x.S = await StudioFilm.source({ fichier: await s.lis(), nom: n }); } if (S.fini) { StudioFilm.ferme(x.S); return x; } if (x.S.ouvreSon && x.S.sorte !== "image") x.S.ouvreSon().then(son_ => { if (!S.fini) { TT.peint(); if (son_ && Pa.outil() === "son") bientotVolet(0); if (joue) relance(); } }, () => {}); return x; } catch (e) { sources.delete(n); throw e; }
@@ -236,7 +238,7 @@ const StudioVideo = (() => {
       const [p1, p2] = coupeLigne(c.vpts, u); if (p1) { a.vpts = p1; b.vpts = p2; } delete a.p; delete a.fs; delete b.fe; if (c.mv && c.mv.t && c.mv.t !== "points") { const p0 = c.mv.p0 || 0, pf = c.mv.p1 == null ? 1 : c.mv.p1, k = p0 + (pf - p0) * u / d; a.mv.p1 = b.mv.p0 = r4(k); b.mv.p1 = pf; } else if (c.mv && c.g !== "video") b.mv.pts = (c.mv.pts || []).map(p => [r5(p[0] - u)].concat(p.slice(1))); return [a, b];
     }
     function gestes() {
-      const trop = () => S.dit("Le curseur est déjà sur une coupe", 3000), surS = (fn, nom) => { const N = copie(P), c = N.s.find(x => x.id === sel.id); if (c && fn(c, N) !== false) pose(P, N, nom); };
+      const trop = () => S.dit("Le curseur est déjà sur une coupe", 3000);
       const G = {
         coupe() {
           if (!pl.l.length) return; arrete(true); const s = sel || {}, o = s.g === "s" || s.g === "t" ? P[s.g].find(x => x.id === s.id) : null, L = o && (s.g === "s" ? TT.longS(o) : o.d);
@@ -267,7 +269,7 @@ const StudioVideo = (() => {
         debutIci: () => bordIci(true), finIci: () => bordIci(false), photo: () => gardeImage(),
         fond() { A.question(S, { titre: "Un fond de couleur", corps: `<p>Un morceau tout uni, pour un titre ou une respiration.</p><label>Couleur<input type="color" data-c="c" value="#281467"></label><label class="at-case"><input type="checkbox" data-c="deux">En dégradé, vers<input type="color" data-c="d" value="#9781ff"></label>`, boutons: [["", "Annuler"], ["ok", "Ajouter", "fort"]] }).then(async ({ r, c, deux, d }) => { if (!r) return; const f = await uni(c, deux ? d : ""); S.ajoute([A.deFichier(f)], P.c.length && clipX() ? { rang: clipX().i + (T > clipX().de + clipX().d / 2 ? 1 : 0) } : null); }); },
       };
-      void surS; return G;
+      return G;
     }
     async function uni(a, b) { const R = P.f.r || 16 / 9, c = D.createElement("canvas"); c.width = R >= 1 ? 1920 : Math.round(1920 * R); c.height = Math.round(c.width / R); const x = c.getContext("2d"); if (b) { const g = x.createLinearGradient(0, 0, c.width, c.height); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; } else x.fillStyle = a; x.fillRect(0, 0, c.width, c.height); return new File([await new Promise(r => c.toBlob(r, "image/png"))], `Fond ${a.slice(1)}.png`, { type: "image/png" }); }
     function incruste_(y) { const i = { id: StudioTextes.idNeuf(), g: y.S.sorte, s: y.n, de: T, d: 4, x: .5, y: .5, l: r4(Math.min(.42, .6 * naturel(y.S) / (P.f.r || 1.78))), in: { t: "fondu", d: .4 }, out: { t: "fondu", d: .4 } }; if (i.g === "video") { i.a = 0; i.b = r5(y.S.duree); i.d = r4(Math.min(y.S.duree, Math.max(1, pl.tout - T || 4))); } return i; }
@@ -297,7 +299,7 @@ const StudioVideo = (() => {
     const nomFilm = () => garde && garde.nom || premiere && premiere.nom || "";
     function barre() { const ok = !!P.c.length; titreB.lastChild.textContent = nomFilm(); titreB.title = nomFilm(); but("annule").disabled = !rang; but("refait").disabled = rang >= faits.length - 1; but("annule").title = rang ? `Annuler : ${faits[rang].nom} (⌘Z)` : "Annuler (⌘Z)"; but("partage").classList.toggle("on", V.partage()); S.q(".at-garde").disabled = !ok; }
     const G = { annule: () => S.annule(), refait: () => S.refait(), partage: () => { V.partage(!V.partage()); barre(); }, moins: () => V.zoome(V.zoom() / 1.25), plus: () => V.zoome(V.zoom() * 1.25), zoom: () => { if (Math.abs(V.zoom() - 1) < .01) V.ajuste(); else V.zoome(1); }, menu: () => { const r = but("menu").getBoundingClientRect(); ouvreMenu([["garde", "Garder le montage", "⌘S", !P.c.length], ["montages", "Les montages gardés…", ""], ["photo", "Garder l'image sous le curseur…", "", !scene], null, ["copieR", "Copier les réglages de l'image", "⌥⌘C", !vise()], ["colleR", "Coller les réglages", "⌥⌘V", !reglesCopies || !vise()], null, ["ajoute", "Ajouter des fichiers…", "⌘O"], ["fond", "Ajouter un fond de couleur…", ""], ["filmcraft", "Ouvrir ces vidéos dans FilmCraft…", "", !sources.size]], r.left, r.bottom + 4); } };
-    S.q(".at-gestes").onclick = ev => { const b = ev.target.closest("[data-a]"); if (b && !S.occupe) G[b.dataset.a](); };
+    S.q(".at-gestes").onclick = ev => { const b = ev.target.closest("[data-a]"); if (!b || S.occupe) return; G[b.dataset.a](); if (b.dataset.a !== "menu") S.clavier(); };
     let reglesCopies = null; const QUOI = () => Pa.COULEURS.concat(["filtre", "bord"]);
     const MENU = {
       garde: () => gardeVite(), montages: () => A.montages(S, garde), photo: () => gardeImage(), ajoute: () => E.gestes.ajoute(), fond: () => E.gestes.fond(), filmcraft: () => A.filmcraft(S, [...sources.values()].map(x => x.s)),
@@ -383,7 +385,7 @@ const StudioVideo = (() => {
     V.surTient = oui => { q(".st-hote").classList.toggle("original", oui); };
     Object.assign(S, { va, lecture, arrete, pose, choisit, temps: () => T, sel: () => sel, etat: () => ({ T, sel, joue: !!joue, scene, sort, capture, enMarche: !!enMarche, faits: faits.map(f => f.nom), rang, taille: taille0, ips: ips(), essai: !!essai }), pret: async () => { for (let n = 0; n < 600 && (enMarche || capture || encore || S.occupe); n++) await attends(20); } });
     S.adieux.push(() => { noteTout(); arrete(true); montreEssai(null); [W].forEach(w => { w.removeEventListener("pagehide", noteTout); w.removeEventListener("keydown", perdue, true); w.removeEventListener("keyup", perdue, true); }); S.R.removeEventListener("pointerdown", dehors, true); clearTimeout(minuteV); clearTimeout(minuteB); TT.ferme(); V.ferme(); Pa.ferme(); O.ferme(); ec.ferme(); StudioTextes.oublie(m); F.ferme(); sources.forEach(x => { if (x.S) StudioFilm.ferme(x.S); }); m.ferme(); });
-    barre(); void sourceDe; void F_muet;
+    barre();
   }
   return { monte, brouillon: lisB };
 })();

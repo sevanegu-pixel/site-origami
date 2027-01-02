@@ -158,7 +158,7 @@
   const AJOUTS = { image: "imageDroite", rect: "rectangle", ligne: "ligneDroite" };
   const zoomA = v => { const z = $("#zoom"); z.value = v; z.dispatchEvent(new Event("change")); };
   const sortie_ = quoi => fabrique[quoi]();
-  const PENDANT = /^(enregistrer|annuler|retablir|studio-photo|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
+  const PENDANT = /^(enregistrer|annuler|retablir|studio-photo|studio-video|retouche|montage)$/, INSERTIONS = ["texte", "titre", "bouton", "image", "video", "galerie", "rect", "ligne", "section", "fenetre"].map(x => "ajoute:" + x);
   window.atelierMenu = (n, nomFenetre) => {
     if (n === "annuler" || n === "retablir") {      // dans une fenêtre à part : ses champs d'abord, puis ce que cette fenêtre sait défaire
       const f = nomFenetre && ouvertes[nomFenetre] && ouvertes[nomFenetre].f, a = f && f.document.activeElement;

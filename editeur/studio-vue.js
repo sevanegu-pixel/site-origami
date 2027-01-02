@@ -2,7 +2,7 @@
    StudioVue(E, hote) → V. E, « l'établi », vient du studio :
      E.m  le moteur (studio-moteur.js) ; E.img()  l'image chez la carte graphique, ou rien ; E.r()  la recette ; E.change(geste, nom, suite)  la change, avec un pas dans « Annuler »
      E.temps()  l'instant (vidéo), en secondes ; E.bouge(vrai ou faux)  un geste commence ou finit
-     Dans un film : E.film(o) dessine le film entier à cet instant ({ l, h, essai, nu, alerte }) et rend la toile, E.taille() sa taille, E.pret() s'il y a quelque chose à voir ; E.img() est alors l'image du morceau sous le curseur, E.r() sa recette.
+     Dans un film : E.film(o) dessine le film entier à cet instant ({ l, h, essai, nu, alerte }) et rend la toile, E.taille() sa taille, E.pret() s'il y a quelque chose à voir, E.cadreImage(l, h) où y est l'image qu'on règle, si c'en est une posée par-dessus ; E.img() est alors l'image du morceau sous le curseur, E.r() sa recette.
        E.boites()  ce qui est posé dessus à cet instant : [{ id, x, y (milieu), l, h (en parts du film), a, on (choisi), cotes: 1 (se tire aussi par les côtés), haut: 1 (et par le haut et le bas) }] ; E.prendBoite(id), E.poseBoite(id, { x, y, k, l, h, a }, suite), E.ouvreBoite(id)
    V.essai = une recette montrée à la place, le temps d'un survol ; V.peint() redessine ; V.outil(o) choisit ce qu'on règle sur l'image :
      { cadre: 1 }  recadrer ; { zone: () => z, pose: (z, suite) => …, sorte }  une zone ; { point: () => [x, y], pose }  un point ; rien : on regarde. V.pipette(suite) : prendre une couleur sur l'image.
@@ -20,7 +20,7 @@ function StudioVue(E, hote) {
   const cadreDe = r => StudioGeo.complet(r && r.cadre), enCadre = () => !!(outil && outil.cadre) && !V.essai && !(E.film && (V.joue || !E.img())), pret = () => E.film ? E.pret() : !!E.img(), enFilm = () => !!E.film && !enCadre();
   const etendue = r => { const i = E.img(); return StudioGeo.etendue(i.l, i.h, cadreDe(r)); };
   function dims(r) {                  // la taille de ce qu'on montre, en points de l'image d'origine ; x, y : l'image dans sa marge
-    if (enFilm()) { const [l, h] = E.taille(), j = E.img(), p = j ? m.dansFilm(cadreDe(r), j, r.bord || null, [l, h]) : { x: 0, y: 0, l, h }; return { l, h, x: p.x, y: p.y, il: p.l, ih: p.h }; }
+    if (enFilm()) { const [l, h] = E.taille(), j = E.img(), p = E.cadreImage && E.cadreImage(l, h) || (j ? m.dansFilm(cadreDe(r), j, r.bord || null, [l, h]) : { x: 0, y: 0, l, h }); return { l, h, x: p.x, y: p.y, il: p.l, ih: p.h }; }
     const i = E.img(); if (enCadre()) { const [W, K] = StudioGeo.tourne(i.l, i.h, cadreDe(r)), e = etendue(r); return { l: e.l * W, h: e.h * K, x: 0, y: 0, il: e.l * W, ih: e.h * K }; }
     const [l, h] = StudioGeo.taille(i.l, i.h, cadreDe(r)), d = m.dims(l, h, r.bord || null); return Object.assign(d, { il: l, ih: h });
   }
@@ -218,7 +218,7 @@ function StudioVue(E, hote) {
   }
   let survol = null; hote.addEventListener("pointermove", ev => { if (ev.buttons || !boitesLa() || V.joue) return; const b = ev.target === toile || ev.target === hote || ev.target === dessus || ev.target.closest(".st-boite") ? boiteSous(ev) : null, n = b ? b.id : null; if (n !== survol) { survol = n; hote.classList.toggle("sur", !!n); marques(E.r()); } });
   function marqueBoites() {
-    const l = boitesLa() && !V.joue && !V.essai ? E.boites().filter(b => b.on || b.id === survol) : []; if (!l.length && !guides) { dessus.querySelectorAll(".st-boite,.st-guide").forEach(e => e.remove()); return false; }
+    const l = boitesLa() && !V.joue && !V.essai && !V.essaiFilm ? E.boites().filter(b => b.on || b.id === survol) : []; if (!l.length && !guides) { dessus.querySelectorAll(".st-boite,.st-guide").forEach(e => e.remove()); return false; }
     const la = new Map([...dessus.querySelectorAll(".st-boite")].map(e => [e.dataset.id, e])); [...dessus.children].forEach(e => { if (!e.matches(".st-boite,.st-guide")) e.remove(); });
     for (const b of l) {
       const sorte = b.on ? (b.cotes ? "cotes" : "") + (b.haut ? " haut" : "") : "non"; let e = la.get(b.id); la.delete(b.id); if (!e || e.dataset.sorte !== sorte) { const n = D.createElement("div"); n.className = "st-boite" + (b.on ? " on" : ""); n.dataset.id = b.id; n.dataset.sorte = sorte; if (b.on) n.innerHTML = ["hg", "hd", "bd", "bg"].concat(b.cotes ? ["g", "d"] : [], b.haut ? ["h", "b"] : [], ["a"]).map(p => `<i data-p="${p}"></i>`).join(""); n.addEventListener("pointerdown", ev => { if (ev.button || espace || pip) return; const c = E.boites().find(x => x.id === n.dataset.id); if (!c) return; ev.stopPropagation(); if (!c.on) E.prendBoite(c.id); tireBoite(ev, c, ev.target.dataset.p || ""); }); if (e) e.replaceWith(n); else dessus.append(n); e = n; }
