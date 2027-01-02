@@ -157,15 +157,9 @@ const REGLAGES = {
     neuf: () => ({ t: "Nouvel onglet", texte: "Le texte de cet onglet." }),
     volet(d) {
       const items = d.items || (d.items = []);
-      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Onglet", null, true) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + Zones.corps(b, x, i), plus: "Ajouter un onglet" })
+      return groupe("w-onglets", `Onglets (${items.length})`, liste("items", items, { nom: x => x.t, corps: (b, x, i) => champ("Titre", b + ".t", "Onglet", null, true) + OngletsPlus.entree(b, x) + zone("Texte", b + ".texte", { rangs: 5, html: true }) + Zones.corps(b, x, i), plus: "Ajouter un onglet" })
           + `<p class="petit">Sur la page : un clic sur un onglet le montre ; un double-clic sur son texte permet de l'écrire, avec gras, liens et listes. Et n'importe quel objet peut entrer dans un onglet : le glisser dedans, ou « Dans cet onglet ».</p>`, true)
-        + groupe("w-ong", "Présentation", `${segs("Onglets", "a.pos", [["h", "En haut"], ["g", "À gauche"]], true)}${d.pos === "g" ? num("Largeur des onglets", "a.ll", { min: 80, max: 400, u: "px" }) : segs("Alignement", "a.al", TROIS) + coche("a.egal", "Onglets de même largeur, sur toute la ligne")}
-          ${choix("Hauteur", "a.haut", [["", "Celle de l'onglet montré"], ["max", "La même pour tous, celle du plus haut"]], true)}${d.haut === "max" ? "" : coche("a.pousse", "Un onglet plus haut pousse ce qui est dessous")}
-          ${num("Écart", "a.gap", { min: 0, max: 40, u: "px" })}${num("Marge ↔", "a.px", { min: 0, max: 60, u: "px" })}${num("Marge ↕", "a.py", { min: 0, max: 40, u: "px" })}${num("Coins arrondis", "a.rayon", { min: 0, max: 30, u: "px" })}
-          ${sous("Onglets")}${num("Taille", "a.tt", { min: 9, max: 40, u: "px" })}${choix("Graisse", "a.tg", GRAISSES)}${couleur("Couleur", "a.tc")}${couleur("Fond", "a.tf")}
-          ${sous("Onglet choisi")}${couleur("Couleur", "a.ac")}${couleur("Fond", "a.af")}${couleur("Trait", "a.at")}${num("Épaisseur du trait", "a.ae", { min: 0, max: 12, u: "px" })}
-          ${sous("Ligne de séparation")}${num("Épaisseur", "a.le", { min: 0, max: 8, u: "px" })}${couleur("Couleur", "a.lc")}
-          ${sous("Textes")}${num("Taille", "a.ct", { min: 9, max: 40, u: "px" })}${couleur("Couleur", "a.cc")}${couleur("Fond", "a.cf")}${num("Marge intérieure", "a.cp", { min: 0, max: 80, u: "px" })}`);
+        + OngletsPlus.presentation(d);      // mod-onglets.js
     },
   },
   rebours: {

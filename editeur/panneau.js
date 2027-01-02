@@ -479,7 +479,7 @@ function peint() {
   h = h.replace("<!--rubriques-->", barreRubriques(h, S && S.fen ? ["❐", "Fenêtre"] : E ? [E.ic || "✦", E.nom] : G === "image" ? ["▣", "Image"] : G === "video" ? ["▶", "Vidéo"] : / data-g="w-dessin"/.test(h) ? ["✎", "Dessin"] : a && a.type === "ligne" ? ["〰", "Ligne"] : a && a.type === "boite" ? ["⊡", "Boîte"] : (a && a.type === "separateur") || G === "sepsite" ? ["◣", "Séparateur"] : nomContenu(un && !a ? e : null, h)));
   genreVu = n > 1 ? "plusieurs" : S && S.fen ? "fen" : G;
   const haut = panneau.scrollTop; panneau.innerHTML = h; rangeRubriques(); panneau.scrollTop = haut;
-  marqueSurvol(); branchePanneau(); Parties.branche(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
+  marqueSurvol(); branchePanneau(); Parties.branche(); OngletsPlus.branche(); champs();      // le bandeau du mode Survol a ses cases : elles se branchent avec les autres
 }
 /* La valeur d'une case laissée vide (« d'origine ») quand ce n'est pas 0 : son curseur s'y range, un glissé sur la case en part (cases.js). */
 const COURBES_SURVOL = [["", "Douce"], ["linear", "Régulière"], ["ease-in", "Démarre lentement"], ["ease-out", "Finit lentement"], ["cubic-bezier(.34,1.56,.64,1)", "Avec rebond"]];
@@ -620,7 +620,7 @@ function branchePanneau() {
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
   Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
-  Object.assign(fait, Zones.FAITS, Parties.FAITS);
+  Object.assign(fait, Zones.FAITS, Parties.FAITS, OngletsPlus.FAITS);
   brancheReplis(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

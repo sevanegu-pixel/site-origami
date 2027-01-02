@@ -222,11 +222,11 @@ const ELEMENTS = {
   onglets: {
     nom: "Onglets", ic: "⊓", texte: true, css: ["onglets"], auto: () => true,
     html(d) {
-      const items = (d.items || []).filter(Boolean);
-      return `<div class="mepw mepw-ong" data-pos="${d.pos === "g" ? "g" : "h"}"${d.egal ? " data-egal" : ""}${d.haut === "max" ? ' data-haut="max"' : d.pousse ? ' data-pousse="0"' : ""}`
-        + st({ "--mw-gap": px(d.gap), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-tf": d.tf, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-af": d.af, "--mw-ac": d.ac, "--mw-at": d.at, "--mw-ae": px(d.ae), "--mw-le": px(d.le), "--mw-lc": d.lc, "--mw-ll": px(d.ll), "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cp": px(d.cp), "--mw-ct": px(d.ct) })
-        + `><div class="mepw-ong-t" role="tablist">${items.map((x, i) => `<button type="button" role="tab" data-mepw-nav${i ? "" : ' class="on"'}>${esc(x.t || "")}</button>`).join("")}</div>`
-        + `<div class="mepw-ong-p">${items.map((x, i) => garnit(x, "items." + i, `<div class="mepw-ong-c${i ? "" : " on"}" role="tabpanel"`)).join("")}</div></div>`;
+      const items = (d.items || []).filter(Boolean), X = OngletsPlus, k = X.arrivee(d, items);      // X : ce qu'ils ont de plus (mod-onglets.js)
+      return `<div class="mepw mepw-ong" data-pos="${X.pos(d)}"${d.egal ? " data-egal" : ""}${X.attrs(d, k)}`
+        + st(Object.assign({ "--mw-gap": px(d.gap), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-tf": d.tf, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-af": d.af, "--mw-ac": d.ac, "--mw-at": d.at, "--mw-ae": px(d.ae), "--mw-le": px(d.le), "--mw-lc": d.lc, "--mw-ll": px(d.ll), "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cp": px(d.cp), "--mw-ct": px(d.ct) }, X.vars(d)))
+        + `><div class="mepw-ong-t" role="tablist">${items.map((x, i) => `<button type="button" role="tab" data-mepw-nav${i === k ? ' class="on"' : ""}${X.adresse(x, i, d)}${X.bulle(x, d)}${X.rang(d, i)}>${X.titre(x, i, d)}</button>`).join("")}${X.fin(d)}</div>`
+        + `<div class="mepw-ong-p">${items.map((x, i) => garnit(x, "items." + i, `<div class="mepw-ong-c${i === k ? " on" : ""}"${X.rang(d, i)} role="tabpanel"`)).join("")}</div></div>`;
     },
   },
   rebours: {

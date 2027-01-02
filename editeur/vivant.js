@@ -556,21 +556,44 @@ function mepVit(doc) {
     var barre = miens(r, ".mepw-ong-t")[0], boutons = function () { return barre ? [].filter.call(barre.children, function (b) { return b.tagName === "BUTTON"; }) : []; };
     if (!boutons().length) return;
     r.classList.add("mepw-js");
+    var ind = [].filter.call(barre.children, function (x) { return x.tagName === "I"; })[0], minuterie = 0;
+    var place = function () {          // ce qui glisse d'un onglet à l'autre (mod-onglets.js) se pose sur celui qui est choisi
+      var b = boutons()[etat.i]; if (!b || !r.isConnected) return;
+      if (ind) [["x", b.offsetLeft], ["y", b.offsetTop], ["w", b.offsetWidth], ["h", b.offsetHeight]].forEach(function (x) { var v = x[1] + "px"; if (ind.style.getPropertyValue("--mw-i" + x[0]) !== v) ind.style.setProperty("--mw-i" + x[0], v); });
+      if (barre.scrollWidth > barre.clientWidth + 1 && win.getComputedStyle(barre).overflowX === "auto") barre.scrollLeft = b.offsetLeft - (ind || win.getComputedStyle(barre).position !== "static" ? 0 : barre.offsetLeft) - (barre.clientWidth - b.offsetWidth) / 2;
+    };
     var va = function (k) {
       var bs = boutons(), change = [];
-      k = borne(k || 0, 0, bs.length - 1); etat.i = k;
+      k = borne(k || 0, 0, bs.length - 1);
+      if (etat.i != null && etat.i !== k && r.hasAttribute("data-tr")) r.style.setProperty("--mw-sens", k > etat.i ? 1 : -1);      // le sens du passage
+      etat.i = k;
       bs.forEach(function (b, j) { b.classList.toggle("on", j === k); b.setAttribute("aria-selected", j === k ? "true" : "false"); b.tabIndex = j === k ? 0 : -1; });
       miens(r, ".mepw-ong-c").forEach(function (c, j) { if (c.classList.contains("on") !== (j === k)) { c.classList.toggle("on", j === k); c.style.animation = ""; change.push([c, j === k]); } });
       change.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (x) { panneau(x[0], x[1]); });      // celui qui se ferme d'abord
+      place();
     };
-    barre.addEventListener("click", function (ev) { var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0) va(j); });
+    var suite = function () {          // passe au suivant tout seul
+      win.clearInterval(minuterie); var s = parseFloat(r.getAttribute("data-auto")); if (!s) return;
+      minuterie = win.setInterval(function () { if (!r.isConnected) { win.clearInterval(minuterie); return; } if (edition() || doc.hidden || r.matches(":hover,:focus-within") || win.matchMedia("(prefers-reduced-motion:reduce)").matches) return; va((etat.i + 1) % boutons().length); }, s * 1000);
+    };
+    var parAdresse = function (ev) {   // « #son-titre » dans l'adresse de la page, ou dans un lien : cet onglet s'ouvre
+      var h = ""; try { h = decodeURIComponent(win.location.hash.slice(1)); } catch (err) {}
+      var j = h ? boutons().findIndex(function (b) { return b.getAttribute("data-h") === h; }) : -1; if (j < 0 || !r.isConnected) return;
+      va(j); win.clearInterval(minuterie); var y = r.getBoundingClientRect().top; if (ev || y < 0 || y > win.innerHeight * 0.6) win.scrollTo({ top: Math.max(0, win.scrollY + y - 90), behavior: ev ? "smooth" : "auto" });
+    };
+    barre.addEventListener("click", function (ev) { var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0) { va(j); win.clearInterval(minuterie); } });
+    barre.addEventListener("pointerover", function (ev) { if (!r.hasAttribute("data-surv") || edition() || ev.pointerType === "touch") return; var j = boutons().indexOf(ev.target.closest("button")); if (j >= 0 && j !== etat.i) va(j); });
     barre.addEventListener("keydown", function (ev) {
       var bs = boutons(), d = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? -1 : 0;
       if (!d || bs.indexOf(ev.target) < 0) return;
       ev.preventDefault(); va((etat.i + d + bs.length) % bs.length); bs[etat.i].focus();
     });
     r.__mwVa = va; r.__mwSuit = function () { va(etat.i); };      // mis à jour sur place (mepMorphe, applique.js) : il reste sur le même onglet
-    va(etat.i || 0);
+    if (etat.i == null) etat.i = Math.max(0, boutons().findIndex(function (b) { return b.classList.contains("on"); }));      // l'onglet ouvert à l'arrivée
+    va(etat.i);
+    if (win.ResizeObserver && (ind || r.hasAttribute("data-nw") || r.hasAttribute("data-tel"))) { var ro = new win.ResizeObserver(place); ro.observe(barre); boutons().forEach(function (b) { ro.observe(b); }); }
+    suite();
+    if (!edition() && boutons().some(function (b) { return b.hasAttribute("data-h"); })) { win.addEventListener("hashchange", parAdresse); parAdresse(); }
   }
 
   /* ----- compte à rebours ----- */
