@@ -4,7 +4,7 @@ name: Essai des ateliers
 # les photos, ateliers/essai-video.js pour les vidéos) à chaque changement de leurs fichiers, puis les deux programmes (ateliers/essai.js).
 on:
   push:
-    paths: ['ateliers/essai*.js', 'editeur/studio*', 'editeur/mp4.js', 'editeur/aac.js', '.github/workflows/essai-ateliers.yml']
+    paths: ['ateliers/essai*.js', 'editeur/studio*', 'editeur/mp4.js', 'editeur/aac.js', 'editeur/gif.js', '.github/workflows/essai-ateliers.yml']
 permissions:
   contents: read
 jobs:
