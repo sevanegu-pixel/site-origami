@@ -143,6 +143,7 @@ def build_apercu(out):
     formulaires = mep.formulaires(rs["mail"], rs.get("envoi", ""))
     with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
         f.write(mep.adresses_formulaires(mep.charge(), rs))
+    mep.ecrit_fichiers(out, mep.mails_du_site(mep.charge(), SITE["url"] + "/apercu/"))      # les mails automatiques, avec les images de l'aperçu
     ecrit_agenda(out, rs)
     with tempfile.TemporaryDirectory() as brutes:
         dossiers = []
@@ -187,6 +188,7 @@ def build_public(out, base="/"):
     edit(out, lambda s, f: mep.a_la_racine(s, f, r, base))
     with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
         f.write(mep.adresses_formulaires(mep.charge(), r))
+    mep.ecrit_fichiers(out, mep.mails_du_site(mep.charge(), SITE["url"]))
     ecrit_agenda(out, r)
     if not REFERENCE:
         os.remove(os.path.join(out, "sitemap.xml"))

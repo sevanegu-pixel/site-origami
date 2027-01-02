@@ -1,4 +1,4 @@
-/* Origami Atelier : la fenêtre « Réservations » (bouton ✉ du bord gauche). À gauche, les dates de l'agenda avec leur jauge ; au milieu, les gens de la date
+/* Origami Atelier : la fenêtre « Réservations » (bouton ▤ du bord gauche). À gauche, les dates de l'agenda avec leur jauge ; au milieu, les gens de la date
    choisie, et en haut une ligne où l'on écrit une réservation comme on la dirait (« Marie Dupont 3 places marie@exemple.ch 079… ») ; à droite, la fiche de
    la personne, ou, quand personne n'est choisi, les réglages de la date. Aucune question : un geste se fait tout de suite, et le bas de la fenêtre
    propose « Annuler » et « La prévenir ». Ce que sont une réservation et une date : resa-coeur.js ; ce qui vient de l'agenda : resa-liens.js.
