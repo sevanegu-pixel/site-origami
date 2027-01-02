@@ -23,7 +23,7 @@ const boiteTournee = g => {           // la largeur qu'il prend vraiment, tourn�
   const w = +g.w || 0, h = +g.h || 0, a = (g.rot || 0) * Math.PI / 180, k = Math.abs(g.sc == null ? 1 : +g.sc || 0), l = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) * k;
   return { x: (+g.x || 0) + (w - l) / 2, w: l, y: +g.y || 0, h: h * k };
 };
-function largeurUtile(gs, E = 1280) {           // la largeur en dessous de laquelle ces objets, posés ensemble dans une section, ne tiendraient plus : l'un sortirait de l'écran, ou deux d'entre eux se couvriraient
+function largeurUtile(gs, E = 1280, marge) {      // la largeur en dessous de laquelle ces objets, posés ensemble dans une section, ne tiendraient plus : l'un sortirait de l'écran, ou deux d'entre eux se couvriraient
   const l = gs.map(g => {
     const b = boiteTournee(g), a = g.acc === "c" ? 0.5 : g.acc === "d" ? 1 : 0;
     let x = b.x, w = b.w; const de = a * E + x, dep = Math.max(0, -de), pas = Math.max(0, de + w - E), vu = w - dep - pas;
@@ -41,21 +41,23 @@ function largeurUtile(gs, E = 1280) {           // la largeur en dessous de laqu
       const vide_ = p.a * E + p.x - g - o.w; if (vide_ >= 0) L = Math.max(L, (o.x + o.w - p.x + Math.min(8, vide_)) / (p.a - o.a));
     });
   });
-  L *= TAB.de / (TAB.de - (1280 - E));      // sa section laisse des marges de chaque côté : elles restent, c'est elle qui rétrécit d'autant plus vite
+  if (marge && marge.reduite) L += 2 * marge.x;      // une section ajoutée, avec marge : sa marge se réduit avec elle
+  else L *= TAB.de / Math.max(200, TAB.de - (marge ? 2 * marge.x : 1280 - E));      // sa section laisse des marges de chaque côté : elles restent, c'est elle qui rétrécit d'autant plus vite
   return Math.min(1280, Math.ceil(L / 10) * 10);
 }
 const ZONE_LARGE = 960;                // à partir de là, une zone du gabarit (la largeur de la page, moins ses marges) se range comme la page entière
 function reductions(el, aj, sec) {    // la feuille de style qui réduit juste ce qu'il faut, entre le téléphone et l'ordinateur
   const hotes = {}, fens = {}, par = {}, seuls = []; (sec || []).forEach(x => { if (x.fen) fens[cleSection(x)] = 1; else hotes[cleSection(x)] = { gs: [], ks: [], t: 0 }; });
   const parCle = {}, dedans = {}; aj.forEach(a => { parCle[cleAjout(a)] = a; if (estAjout(a.dans)) (dedans[a.dans] = dedans[a.dans] || []).push(a); });
+  const margeHote = h => { const m = mgsDe((el[h] || {}).c); return m ? Object.assign({ reduite: estSection(h) }, mesuresMgs(m, "d")) : {}; };      // la marge de chaque côté de cette section, sa largeur maximum (plus-place.js)
   const aPart = a => { const t = (el[cleAjout(a)] || {}).t; return (t && !t.hide) || (dedans[cleAjout(a)] || []).some(aPart); };      // réglé à part sur tablette, lui ou un objet de sa boîte
   aj.forEach(a => {
     if (parCle[a.dans]) return;         // dans une boîte : il rétrécit avec elle
     const s = cleAjout(a), it = Object.assign({}, el[s]), g = it.d || {}, h = (a.libre && g.ancre) || a.dans; if (fens[h]) return;
     if (!it.t && aPart(a)) it.t = {};
-    const H = hotes[h] = hotes[h] || { gs: [], ks: [], t: 0 }, tenu = a.type === "separateur" || FIXES[g.fixe] || etire(g), petite = it.zl < ZONE_LARGE, suit = tenu || petite;      // ce qui s'étire avec sa section, tient à l'écran, ou vit dans une zone bien moins large que la page (une colonne), n'a pas besoin d'aide
+    const H = hotes[h] = hotes[h] || { gs: [], ks: [], t: 0 }, mg = H.mg = H.mg || margeHote(h), tenu = a.type === "separateur" || FIXES[g.fixe] || etire(g), petite = !mg.x && !mg.l && it.zl < ZONE_LARGE, suit = tenu || petite;      // ce qui s'étire avec sa section, tient à l'écran, ou vit dans une zone bien moins large que la page (une colonne), n'a pas besoin d'aide
     if (!suit && (a.libre || !estSection(a.dans))) H.ks.push(s);
-    if (!suit && !g.hide) { H.gs.push(g); if (it.zl) H.l = it.zl; }
+    if (!suit && !g.hide) { H.gs.push(g); if (mg.x || mg.l) H.l = Math.min(mg.l || 1280, 1280 - 2 * mg.x); else if (it.zl) H.l = it.zl; }
     if (dedans[s] && etire(g) && !petite && !g.hide) {      // une boîte étirée d'un bord à l'autre rétrécit avec sa section : ce sont ses objets qui doivent tenir ensemble
       const G = +g.x || 0, D = g.wl - G - g.w, l = dedans[s].map(b => (el[cleAjout(b)] || {}).d).filter(b => b && !b.hide && !etire(b));
       l.forEach(b => { const v = (g.accy || "h") + (b.accy || "h"); H.gs.push(Object.assign({}, b, { x: (+b.x || 0) + (b.acc === "c" ? (G - D) / 2 : b.acc === "d" ? -D : G), y: (+g.y || 0) + (+b.y || 0), accy: v === "hh" ? "h" : v })); });
@@ -63,7 +65,7 @@ function reductions(el, aj, sec) {    // la feuille de style qui réduit juste c
     }
     if (petite && !tenu && it.t && !it.t.hide && (a.libre || !estSection(a.dans))) seuls.push(s); else if (it.t && !it.t.hide) H.t = 1;      // une place à part, choisie sur un écran de 820 px : sur un écran un peu plus étroit, elle doit tenir aussi
   });
-  Object.keys(hotes).forEach(h => { const H = hotes[h], L = largeurUtile(H.gs, H.l), ks = (estSection(h) ? [h] : []).concat(H.ks); if (ks.length && !(L >= 1280 && !H.ks.length && !H.t)) (par[L + "|" + H.t] = par[L + "|" + H.t] || []).push(...ks); });
+  Object.keys(hotes).forEach(h => { const H = hotes[h], L = largeurUtile(H.gs, H.l, H.mg && (H.mg.x || H.mg.l) ? H.mg : null), ks = (estSection(h) ? [h] : []).concat(H.ks); if (ks.length && !(L >= 1280 && !H.ks.length && !H.t)) (par[L + "|" + H.t] = par[L + "|" + H.t] || []).push(...ks); });
   if (seuls.length) par["0|1"] = (par["0|1"] || []).concat(seuls);
   return Object.keys(par).map(cle => {
     const L = parseInt(cle, 10), t = /1$/.test(cle), z0 = p => p < L ? p / L : 1, pas = t ? PALIERS.concat(TAB.large).sort((a, b) => a - b) : PALIERS, ici = z0(PALIERS[1]);      // « ici » : la réduction sur l'écran de 820 px, où les places à part ont été choisies ; en dessous, elles rétrécissent avec l'écran
@@ -99,7 +101,7 @@ function placesTablette(s, it) {      // pour compile() : [{ g, sel }], ce qui v
 const natures = el => { let r = null; for (const s in el) { const it = el[s]; if (!it.t && it.nat && placeAuto(s, it) && !animeObjet(it)) (r = r || {})[s] = it.nat.slice(0, 3); } return r; };      // ce que mepTablette compare à la page : le milieu et la largeur de l'élément sur ordinateur
 
 /* ---------- dans l'éditeur ---------- */
-const zoomDe = e => appareil === "t" && e ? +win.getComputedStyle(e).getPropertyValue("--mep-z") || 1 : 1;      // de combien cet objet est réduit dans la page
+const zoomDe = e => appareil !== "d" && e ? +win.getComputedStyle(e).getPropertyValue("--mep-z") || 1 : 1;      // de combien cet objet est réduit dans la page
 const zoomSel = s => zoomDe(trouve(s));
 const geoVu = s => { const it = P.el[s]; return (it && (appareil === "t" ? it.t || it.d : it[appareil])) || {}; };      // ce qui ne dépend pas de la largeur de l'écran (masqué, accroche, section, plan), sans rien calculer
 function natureDe(e, it) {            // le milieu et la largeur d'un élément sur ordinateur, avant qu'on le déplace
