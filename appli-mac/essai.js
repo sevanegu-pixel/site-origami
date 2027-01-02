@@ -2290,16 +2290,16 @@ if (Teintes.la()) {
 }
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
-  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
+  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
     const photos99 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
     choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos99, photos99.map(() => null)) : suite(photos99[0], null);
-    window.confirm = () => true;      // « cette page a déjà un en-tête commun : en ajouter un deuxième ? »
     const ids99 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos99.length || !MODELES[id].photos));
     verifie(ids99.length >= (photos99.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids99.length + ")");
     const fautes99 = [];
     for (const id of ids99) {
       const s0 = P.sec.length, a0 = P.aj.length, n = pile.length; NOUVEAUX["mod:" + id]();
+      const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
       if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
@@ -2307,7 +2307,7 @@ if (Teintes.la()) {
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
     verifie(!fautes99.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes99.join(" | ") + ")");
-  } finally { choisirPhoto = photo99; window.confirm = conf99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
+  } finally { choisirPhoto = photo99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P99, "modèles de sections : tout annulé, la page est comme avant");
 }
 // 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
