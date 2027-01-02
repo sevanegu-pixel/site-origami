@@ -200,7 +200,7 @@ var MepFil = (function () {
 
   /* ---------- le fil dans une page ---------- */
   function frontieres(doc, H) {        // les hauteurs où deux sections se touchent
-    var win = doc.defaultView, W = doc.documentElement.clientWidth, Y = [], s = win.scrollY; [].forEach.call(doc.querySelectorAll("mep-s,section,main>*,body>div>section,footer"), function (e) { if (e.closest("mep-a,mep-f,dialog") || /^MEP-(FIL|D|LUM|O|X)$/.test(e.tagName)) return; var r = e.getBoundingClientRect(); if (r.width < W * 0.7 || r.height < (e.tagName === "FOOTER" ? 40 : 150)) return; var p = win.getComputedStyle(e).position; if (p === "fixed" || p === "absolute") return; Y.push(r.top + s); });
+    var win = doc.defaultView, W = doc.documentElement.clientWidth, Y = [], s = win.scrollY; [].forEach.call(doc.querySelectorAll("mep-s,section,main>*,body>div>section,footer"), function (e) { if (e.closest("mep-a,mep-f,dialog") || /^MEP-(FIL|D|LUM|O|X)$/.test(e.tagName)) return; var r = e.getBoundingClientRect(); if (r.width < W * 0.7 || r.height < (e.tagName === "FOOTER" ? 40 : 150)) return; var p = win.getComputedStyle(e).position; if (p === "fixed" || p === "absolute") return; var z = doc.__mepSuite && doc.__mepSuite.haut(e); Y.push(z != null ? z : r.top + s); });
     Y.sort(function (a, b) { return a - b; }); var R = []; Y.forEach(function (y) { if (y > 240 && y < H - 36 && (!R.length || y - R[R.length - 1] > 300)) R.push(y); }); return R;
   }
   function Page(doc) {

@@ -1511,7 +1511,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris", "photos", "filp")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris", "photos", "filp", "suites")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1534,6 +1534,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("photos", []).extend(o["photos"])      # les photos vivantes (editeur/anime-photo.js)
         if o.get("filp"):
             data["filp"] = o["filp"]      # le fil de la page (editeur/anime-fil.js) : un seul, celui de la page passe devant le commun
+        if o.get("suites"):
+            data.setdefault("suites", []).extend(o["suites"])      # d'une section à l'autre (editeur/anime-suite.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("sections"):
@@ -1614,6 +1616,9 @@ def pose(html, version, page, pages=None, commune=""):
         js = blocs(sans_tete("anime-photo.js"), {str((d.get("d") or {}).get("t")) for d in data["photos"]}) + js
     if data.get("filp"):      # le fil de la page, avec son seul tracé, son seul trait et son seul compagnon
         js = blocs(sans_tete("anime-fil.js"), {str(data["filp"].get(k)) for k in "tsb"}) + js
+    if data.get("suites"):      # d'une section à l'autre : les dessins des passages entre deux pages, sous un autre nom (la page peut avoir les siens dans l'en-tête), et la scène
+        prend = {str((d.get("d") or {}).get("t")) for d in data["suites"]}
+        js = blocs(sans_tete("passage.js"), prend).replace("var MepPassage = ", "var MepVolets = ", 1) + blocs(sans_tete("anime-suite.js"), prend) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))

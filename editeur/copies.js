@@ -223,7 +223,7 @@ function nettoieVif(e) {
   a.forEach((x, i) => { (x.__mepI || []).forEach(k => b[i].style.removeProperty(k)); });      // ce qu'un geste de souris demande à un lien (anime-souris.js)
   a.forEach((x, i) => { if (x.__mepPos != null) { if (x.__mepPos) b[i].style.setProperty("object-position", x.__mepPos); else b[i].style.removeProperty("object-position"); if (!b[i].getAttribute("style")) b[i].removeAttribute("style"); } });      // une photo vivante (anime-photo.js)
   a.forEach((x, i) => { if (x.__mepOrig !== undefined) b[i].innerHTML = x.__mepOrig; });
-  c.querySelectorAll("mep-a,mep-b,mep-c,mep-d,mep-f,mep-fil,mep-lum,mep-o,mep-ph,mep-s,mep-x").forEach(x => x.remove());
+  c.querySelectorAll("mep-a,mep-b,mep-c,mep-d,mep-f,mep-fil,mep-lum,mep-o,mep-ph,mep-s,mep-suite,mep-x").forEach(x => x.remove());
   [c, ...c.querySelectorAll("*")].forEach(x => {
     [...x.attributes].forEach(k => { if (/^data-mep(-|[bdu]$)/.test(k.name) && k.name !== "data-mep-c") x.removeAttribute(k.name); });
     [...x.classList].forEach(k => { if (/^mep/.test(k)) x.classList.remove(k); }); if (!x.getAttribute("class")) x.removeAttribute("class");

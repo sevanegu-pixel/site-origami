@@ -66,6 +66,7 @@ function mepApplique(doc, out, sauf) {
   if (typeof MepSouris !== "undefined") MepSouris.pose(doc, out.souris);      // ce qui répond à la souris (anime-souris.js, même chose)
   if (typeof MepPhotos !== "undefined") MepPhotos.pose(doc, out.photos);      // les photos vivantes (anime-photo.js, même chose)
   if (typeof MepFil !== "undefined") MepFil.pose(doc, out.filp);      // le fil de la page (anime-fil.js, même chose)
+  if (typeof MepSuite !== "undefined") MepSuite.pose(doc, out.suites);      // d'une section à l'autre (anime-suite.js, même chose)
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
@@ -276,7 +277,7 @@ function mepCopies(doc, copies) {
    voisin (voir mepCopies).
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
    leur ordre et les sections ajoutées vont à la fin. Un en-tête, un pied de page (place) vont tout en haut ou tout en bas. */
-function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B" && c.tagName !== "MEP-D" && c.tagName !== "MEP-LUM" && c.tagName !== "MEP-PH" && c.tagName !== "MEP-FIL"; }); }
+function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B" && c.tagName !== "MEP-D" && c.tagName !== "MEP-LUM" && c.tagName !== "MEP-PH" && c.tagName !== "MEP-FIL" && c.tagName !== "MEP-SUITE"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
   var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S" && !c.hasAttribute("data-mep-c") && !c.hasAttribute("data-mep-z"); });
   enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
