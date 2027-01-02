@@ -1319,6 +1319,10 @@ def pose(html, version, page, pages=None, commune=""):
         # Sans JavaScript ils sont simplement là ; si le script de la page ne démarre pas, ils se montrent au bout de 4 secondes.
         attente += ('<script>document.documentElement.classList.add("mep-anim");'
                     'setTimeout(function(){if(!window.__mepAnim)document.documentElement.classList.remove("mep-anim")},4000)</script>')
+    if any((a.get("l") or {}).get("e") for a in data["anim"]):
+        # Des textes dont les lettres arrivent une à une : ils sont là, sans se voir, jusqu'à leur tour. Même filet de sécurité.
+        attente += ('<script>document.documentElement.classList.add("mep-let");'
+                    'setTimeout(function(){if(!window.__mepLet)document.documentElement.classList.remove("mep-let")},4000)</script>')
     if any('class="mepw mepw-cp ' in a.get("html", "") for a in data["ajouts"]):
         # Des composants libres (editeur/composants.js) : vivant.js charge leurs fichiers depuis ce dossier, que copie_composants remplit.
         data["cp"] = "../composants/"
@@ -1333,6 +1337,8 @@ def pose(html, version, page, pages=None, commune=""):
             if any(re.search(r' class="mepw-ch[^"]* mepw-dt[ "]', a.get("html", "")) for a in data["ajouts"]):
                 # Ses dates se choisissent autrement que dans le calendrier du navigateur.
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
+    if any(a.get("l") for a in data["anim"]):
+        js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))
