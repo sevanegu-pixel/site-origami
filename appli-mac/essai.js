@@ -1310,14 +1310,14 @@ range();
   }
   verifie(JSON.stringify(P) === P32 && [...sales].sort().join() === sales32, "tout annulé : la page est comme avant");
 }
-// 40. PhotoCraft et FilmCraft : la grande fenêtre, le bouton « Monter » (« Retoucher » ouvre le Studio photo : section 140). Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
+// 40. PhotoCraft et FilmCraft : la grande fenêtre (« Retoucher » ouvre le Studio photo, « Monter » le Studio vidéo : sections 140 et 141). Ce Mac n'a pas toujours de carte graphique, dont ils ont besoin : l'appli doit alors le dire et se refermer (leur vrai travail s'essaie dans ateliers/essai.js)
 {
   choisit(null);
   const A40 = s => document.querySelector(".at" + (s ? " " + s : "")), X40 = s => document.querySelector(".xp " + s), doux40 = localStorage.getItem("mep-ateliers-doux"), prefs40 = localStorage.getItem("photocraft.preferences");
   try {
     await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
     const im40 = xpMedias.medias().find(m => m.sorte === "image" && m.tailles[1800]), vi40 = xpMedias.medias().find(m => m.sorte === "video");
-    xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="montage"]'), "le bouton « Monter »");
+    xpOuvre.instance().montre(vi40.k); await attends(() => X40('.xp-fiche [data-f="video"]'), "le bouton « Monter »");
     verifie(!X40('.xp-fiche [data-f="photo"]'), "une vidéo de « Fichiers » se monte, elle ne se retouche pas");
     xpOuvre.instance().montre(im40.k); atelierOuvre("retouche", [atelierOuvre.deMedia(im40)]);
     await attends(() => A40("iframe"), "la grande fenêtre"); const b40 = A40().getBoundingClientRect(), e40 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -1331,7 +1331,7 @@ range();
     xpOuvre.ferme(); const n40 = pile.length, p40 = JSON.stringify(P);
     try {
       ajoute("film", { source: "fichier", src: vi40.src, commandes: true }, 320, 180, { libre: true }); const f40 = [...panneau.querySelectorAll('[data-act="atelier"]')].map(b => b.dataset.genre).join();
-      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^montage/.test(f40) && b41 && b41.dataset.genre === "photo", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
+      choisit(null); ajoute("image", { src: im40.src }, 320, 220, { libre: true }); const b41 = panneau.querySelector('[data-act="atelier"]'); verifie(/^video/.test(f40) && b41 && b41.dataset.genre === "photo", "dans le volet, « Monter… » sur une vidéo de la page et « Retoucher… » sur une image");
     } finally { choisit(null); while (pile.length > n40) recule(pile, avenir); choisit(null); peint(); }
     verifie(JSON.stringify(P) === p40, "tout annulé : la page est comme avant");
   } finally {
@@ -2317,7 +2317,7 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P360 && tout360() === debut360 && [...sales].sort().join() === sales360 && erreursJs.length === err360, "fil : tout annulé, le site est comme avant, sans erreur (" + [...sales].join() + " ; " + erreursJs.slice(err360, err360 + 2).join(" ; ") + ")");
 }
-// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
+// 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section (ou elle le coupe), et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
@@ -2331,7 +2331,7 @@ if (Teintes.la()) {
       const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
-      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
+      if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || (bas > R.height + 1 && !/hidden|clip/.test(win.getComputedStyle(e).overflowY)) || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
       choisit(null); while (pile.length > n) recule(pile, avenir);
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
@@ -2388,6 +2388,14 @@ if (Teintes.la()) {
     const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
     verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
     passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+    // l'encre qui sort d'une lettre (la barre d'un grand T, un f, dans une police manuscrite) : Safari la couperait dès que la lettre bouge
+    const pl200 = doc.createElement("link"); pl200.rel = "stylesheet"; pl200.href = new URL("polices/playball/police.css", location.href).href; doc.head.appendChild(pl200); await new Promise(f => { pl200.onload = pl200.onerror = f; setTimeout(f, 15000); }); await doc.fonts.load("80px Playball", "Touche fort");
+    const en200 = doc.createElement("div"); en200.style.cssText = "position:absolute;left:0;top:0;font:400 80px/1.2 Playball;letter-spacing:0;white-space:nowrap"; en200.textContent = "Touche fort"; doc.body.appendChild(en200); const wk200 = /Apple/.test(win.navigator.vendor);
+    const de200 = MepTextes.decoupe(en200, true), le200 = de200.lettres.filter(p => !p.blanc), ctx200 = doc.createElement("canvas").getContext("2d"); ctx200.font = "400 80px Playball";
+    const lt200 = le200.map(p => p.el.getBoundingClientRect()), ec200 = [0, 1, 2, 3].map(j => { const m = "Touche"; return Math.abs((lt200[j + 1].left - lt200[0].left) - (ctx200.measureText(m.slice(0, j + 2)).width - ctx200.measureText(m[j + 1]).width) * (lt200[0].width / le200[0].el.offsetWidth)); });
+    verifie(le200[0].enc > 0.05 && (!wk200 || win.getComputedStyle(le200[0].el).outlineStyle === "solid" && parseFloat(win.getComputedStyle(le200[0].el).outlineWidth) >= le200[0].enc * 80 - 2), "l'encre qui sort d'une lettre se voit pendant qu'elle bouge (T : " + (le200[0].enc * 80).toFixed(1) + " px)");
+    verifie(Math.max(...ec200) < 1.6, "chaque lettre est à la place qu'elle a dans le mot d'un seul tenant (" + ec200.map(x => x.toFixed(1)).join(", ") + ")"); MepTextes.recolle(de200);
+    const fe200 = mepEncre(doc, en200); verifie(!wk200 || fe200 && win.getComputedStyle(en200).outlineStyle === "solid", "l'encre qui sort d'un objet entier aussi"); if (fe200) fe200(); verifie(!en200.style.outline, "et il n'en reste rien"); en200.remove(); pl200.remove();
   } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
 }
@@ -2687,7 +2695,7 @@ if (Teintes.la()) {
   if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
-// 140. Le Studio photo (studio-*.js) : « Retoucher », dans « Fichiers » et sur la page. Une image y prend un filtre, un recadrage, des réglages, un effet, une zone, un bord ; elle sort à sa taille ; tout s'annule,
+// 140. Le Studio photo (studio-*.js) : « Retoucher », dans « Fichiers » et sur la page. Une image y prend un filtre, un recadrage, des réglages, un effet, une zone, un bord ; un morceau s'efface, un texte et une image se posent dessus ; elle sort à sa taille ; tout s'annule,
 // et rien ne touche à la page tant qu'on n'enregistre pas. Sans carte graphique, il dit pourquoi et propose PhotoCraft.
 {
   choisit(null); const A140 = s => document.querySelector(".at" + (s ? " " + s : "")), V140 = s => A140(".st-volet " + s), P140 = JSON.stringify(P), n140 = pile.length, cles140 = ["mep-studio-brouillons", "mep-studio-ouverts", "mep-studio-outil"], avant140 = cles140.map(k => localStorage.getItem(k));
@@ -2713,6 +2721,17 @@ if (Teintes.la()) {
       A140('[data-outil="bords"]').click(); await clic140('[data-bord="blanc"]'); verifie(r140().bord && r140().bord.marge > 0, "un cadre blanc");
       const gl140 = S140.E.m.g.getError(), f140 = await S140.sors(x140, { max: 600, type: "image/png" }), i140 = await createImageBitmap(f140); k140.width = i140.width; k140.height = i140.height; g140.drawImage(i140, 0, 0); const coin140 = [...g140.getImageData(3, 3, 1, 1).data];
       verifie(!gl140 && i140.width === 600 && i140.height === 600 && coin140.join() === "255,255,255,255", "l'image sort en png, carrée, son cadre blanc compris (" + i140.width + " × " + i140.height + ", coin " + coin140 + ", " + Math.round(f140.size / 1024) + " Ko, gl " + gl140 + ")");
+      // le pinceau, « Réparer », ce qui se pose dessus
+      const trait140 = async (...pts) => { const h = S140.V.hote, r = h.getBoundingClientRect(), R = S140.V.R, t = h.querySelector(".st-toile"), dis = (n, [u, v]) => t.dispatchEvent(new PointerEvent(n, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "mouse", button: n === "pointermove" ? -1 : 0, buttons: n === "pointerup" ? 0 : 1, clientX: r.left + R.ix + R.il * u, clientY: r.top + R.iy + R.ih * v })); dis("pointerdown", pts[0]); for (const p of pts.slice(1)) dis("pointermove", p); dis("pointerup", pts[pts.length - 1]); await new Promise(f => setTimeout(f, 60)); };
+      const lu140 = (u, v) => { S140.V.force(); const t = S140.V.toile, d = t.getContext("2d").getImageData(Math.round(u * t.width) - 2, Math.round(v * t.height) - 2, 5, 5).data, s = [0, 0, 0]; for (let i = 0; i < 100; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 25; return s.map(Math.round); }, loin140 = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0);
+      A140('[data-outil="local"]').click(); await clic140('[data-zone="pinceau"]'); await trait140([.3, .5], [.5, .5], [.7, .52]); const p140 = r140().loc[1]; verifie(p140 && p140.z.t && p140.z.t.length === 1 && p140.z.t[0].p.length >= 18, "une zone se peint au pinceau");
+      A140('[data-outil="reparer"]').click(); await clic140('[data-repmode="efface"]'); const h140 = lu140(.5, .6); await trait140([.48, .6], [.52, .6]); const q140 = r140().rep; verifie(q140 && q140.length === 1 && q140[0].g === "efface", "« Réparer » : un trait sur ce qui doit disparaître"); await attends(() => !x140.img.chantier && !StudioRepare.manque(S140.E.m, x140.img, r140().rep).length, "le morceau refait", 30000); verifie(!S140.E.m.g.getError(), "… il est refait avec ce qu'il y a autour (" + h140 + " puis " + lu140(.5, .6) + ")");
+      A140('[data-outil="textes"]').click(); await attends(() => V140('[data-modele="titre"]'), "les textes tout faits"); verifie(!V140('[data-o="posevideo"],[data-modele="generique"]'), "« Textes », sur une photo, ne parle pas du temps"); await clic140('[data-modele="tordu"]'); const u140 = r140().sur; verifie(u140 && u140.length === 1 && u140[0].g === "texte" && !u140[0].in && !u140[0].d, "un texte se pose sur la photo"); const s140a = await S140.sors(x140, { max: 400 }), d140 = c => [...c.getContext("2d").getImageData(0, 0, c.width, c.height).data], avec140 = d140(s140a); S140.annule(); const sans140 = d140(await S140.sors(x140, { max: 400 })); S140.refait(); verifie(avec140.length === sans140.length && avec140.reduce((n, v, i) => n + (Math.abs(v - sans140[i]) > 30 ? 1 : 0), 0) > 800, "… et il est dans l'image qui sort");
+      const autre140 = xpMedias.medias().find(m => m.sorte === "image" && m.k !== im140.k && m.tailles[1800]); await S140.TT.poseImages([atelierOuvre.deMedia(autre140)]); const i140b = (r140().sur || [])[1]; verifie(i140b && i140b.g === "image" && i140b.s === "m:" + autre140.k, "une image du site se pose dessus"); await attends(() => A140(".st-boite.on"), "son cadre, prêt à glisser", 10000); const w140 = lu140(i140b.x, i140b.y); await clic140('[data-o="retouche"]'); verifie(!A140(".st-dedans").hidden && S140.E.img() !== x140.img, "elle se retouche à part"); S140.E.change(r => { r.expo = -2; }, "Exposition"); A140(".st-dedans button").click(); verifie(A140(".st-dedans").hidden && r140().sur[1].r.expo === -2 && loin140(w140, lu140(i140b.x, i140b.y)) > 15, "… et revient sur la photo avec ses réglages (" + w140 + " puis " + lu140(i140b.x, i140b.y) + ")");
+      // « Détourer » : un clic sur la personne, puis plus rien autour ; le texte posé passe derrière elle
+      const pile140 = x140.i; S140.E.change(r => { for (const k in r) delete r[k]; }, "essai"); A140('[data-outil="sujet"]').click(); await attends(() => V140('[data-suj="trouve"]'), "« Détourer »"); const tsj140 = performance.now(); await trait140([.4414, .5195]); await attends(() => (r140().suj || {}).p, "la personne montrée d'un clic", 30000); const dsj140 = Math.round(performance.now() - tsj140); await clic140('[data-tenue="rien"]');
+      const f2_140 = await S140.sors(x140, { max: 600, type: "image/png" }), i2_140 = await createImageBitmap(f2_140); k140.width = i2_140.width; k140.height = i2_140.height; g140.clearRect(0, 0, 9999, 9999); g140.drawImage(i2_140, 0, 0); const o2_140 = [[.44, .45], [.43, .6], [.05, .05], [.7, .5], [.44, .95]].map(([u, v]) => g140.getImageData(Math.round(u * k140.width), Math.round(v * k140.height), 1, 1).data[3]);
+      verifie(im140.k.includes("146138bea4f6") ? o2_140.join() === "255,255,0,0,0" : o2_140.includes(255), "« Détourer » : un clic garde la personne, le reste est transparent (" + o2_140 + ", en " + dsj140 + " ms)"); await clic140('[data-suj="texte"]'); await attends(() => (r140().sur || []).length === 1, "un texte derrière"); verifie(r140().sur[0].der === 1, "un texte passe derrière elle"); while (x140.i > pile140) S140.annule();
       const rates140 = []; Object.keys(StudioEffets.EFFETS).forEach(k => { S140.E.change(r => { r.fx = [StudioEffets.neuf(k)]; }, "essai"); try { S140.V.force(); } catch (e) { rates140.push(k + " " + e.message); } const e = S140.E.m.g.getError(); if (e) rates140.push(k + " gl " + e); S140.annule(); }); verifie(!rates140.length, "les " + Object.keys(StudioEffets.EFFETS).length + " effets se dessinent (" + rates140.slice(0, 3).join(" ; ") + ")");
       verifie(S140.change(), "la retouche se sait pas enregistrée"); S140.demandeFerme(); await attends(() => A140(".at-dial"), "la question avant de fermer"); A140('.at-dial [data-r=""]').click(); verifie(A140(), "« Rester » : le Studio reste ouvert");
       let pas140 = 0; while (x140.i && pas140++ < 60) S140.annule(); verifie(!Object.keys(r140()).length && !S140.change() && pt140(.5, .5).every((c, i) => Math.abs(c - milieu140[i]) < 2), "tout annulé, pas à pas : l'image d'origine (" + pas140 + " pas)"); await S140.demandeFerme();
@@ -2728,6 +2747,49 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P140, "Studio photo : tout annulé, la page est comme avant");
 }
+// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4, se garde en montage et se reprend.
+// Sans carte graphique, il dit pourquoi ; là où le moteur ne lit pas les vidéos (WebKit sous Linux), le film se fait avec des photos.
+{
+  choisit(null); const A141 = s => document.querySelector(".at" + (s ? " " + s : "")), P141 = JSON.stringify(P), avant141 = localStorage.getItem("mep-film-brouillon"); localStorage.removeItem("mep-film-brouillon");
+  const clic141 = async s => { await attends(() => A141(s), "dans le Studio vidéo : " + s, 8000); A141(s).click(); }, calme141 = async S => { await S.pret(); await attends(() => S.fini || !S.occupe && !S.etat().joue && !S.etat().enMarche && !S.etat().capture, "le Studio vidéo a fini de dessiner", 20000); };
+  const perdu141 = S => S && S.E && S.E.m && S.E.m.g.isContextLost(), adieu141 = async mot => { await attends(() => A141(".at-dial"), "la raison de s'arrêter", 15000); const t = A141(".at-dial").textContent; verifie(/ne démarre pas|s'est arrêté/.test(t) && /carte graphique/.test(t), mot + " (« " + t.slice(0, 80) + "… »)"); A141('.at-dial [data-r=""]').click(); await attends(() => !A141(), "le Studio vidéo refermé"); };
+  let S141 = null;
+  try {
+    await xpOuvre({ lieu: "tous" }); await attends(() => document.querySelectorAll(".xp .xp-t").length > 60, "les fichiers du site");
+    const vi141 = xpMedias.medias().find(m => m.sorte === "video" && /9031f0ce/.test(m.k)) || xpMedias.medias().find(m => m.sorte === "video"), im141 = xpMedias.medias().filter(m => m.sorte === "image" && m.tailles[1800]).slice(0, 2); xpOuvre.instance().montre(vi141.k); await attends(() => document.querySelector('.xp .xp-fiche [data-f="video"]'), "le bouton « Monter »"); document.querySelector('.xp .xp-fiche [data-f="video"]').click();
+    await attends(() => A141(), "le Studio vidéo"); S141 = atelierOuvre.seance(); await attends(() => A141(".at-dial") || S141.ouvert && !S141.occupe && (S141.projet().c.length || /ne s'ouvre/.test(A141(".at-dit").textContent)), "la vidéo dans le Studio, ou sa raison de ne pas s'ouvrir", 30000);
+    bilan.studioVideo = A141(".at-dial") ? "sans carte graphique" : S141.projet().c.length ? "ouvert" : "ouvert, sans lire les vidéos";
+    if (A141(".at-dial")) await adieu141("sur ce Mac sans carte graphique, le Studio vidéo dit pourquoi il s'arrête");
+    else try {
+      const S = S141, lit141 = S.projet().c.length > 0, D141 = () => S.plan().duree, pas141 = (a, b, t) => Math.abs(a - b) <= (t || .05), pt141 = async t => { await S.va(t); await calme141(S); const [L, H] = S.E.taille(), f = S.E.film({ l: L, h: H }), c = document.createElement("canvas"); c.width = 64; c.height = 36; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(f, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }, ecart141 = (a, b) => a.reduce((n, x, i) => n + Math.abs(x - b[i]), 0) / a.length, b141 = A141().getBoundingClientRect();
+      verifie(b141.width === innerWidth && b141.height === innerHeight && !A141("iframe") && A141(".st-rail") && A141(".tp-barre"), "« Monter » ouvre le Studio vidéo par-dessus « Fichiers », sans autre programme");
+      if (lit141) {
+        const d = D141(), e = vi141.duree || d; verifie(pas141(d, e, .2) && document.querySelectorAll(".at .tp-c").length === 1, "la vidéo du site est entière sur la ligne de temps (" + d.toFixed(2) + " s)");
+        await S.va(2); await calme141(S); await clic141('[data-t="coupe"]'); await calme141(S); verifie(S.projet().c.length === 2 && pas141(S.projet().c[0].b, 2), "« Couper ici » en fait deux morceaux"); await S.va(1); S.choisit({ g: "c", id: S.projet().c[0].id }); await clic141('[data-t="retire"]'); await calme141(S); verifie(S.projet().c.length === 1 && pas141(D141(), d - 2), "« Retirer » enlève le premier"); S.annule(); S.annule(); await calme141(S); verifie(S.projet().c.length === 1 && pas141(D141(), d), "annulé deux fois : entière");
+        await S.va(2); await calme141(S); await clic141('[data-t="coupe"]'); await calme141(S); S.choisit({ g: "c", id: S.projet().c[1].id }); await clic141('[data-t="retire"]'); await calme141(S);
+      } else { verifie(/ne s'ouvre/.test(A141(".at-dit").textContent), "un moteur qui ne lit pas les vidéos : le Studio le dit (« " + A141(".at-dit").textContent.slice(0, 70) + "… »)"); await S.ajoute([atelierOuvre.deMedia(im141[0])]); await calme141(S); }
+      await S.ajoute([atelierOuvre.deMedia(im141[1])]); await calme141(S); const n = S.projet().c.length; verifie(n === 2 && document.querySelectorAll(".at .tp-c").length === 2, "une photo se met à la suite");
+      const a141 = await pt141(.5), z141 = await pt141(D141() - .5); verifie(ecart141(a141, z141) > 3, "chaque moment du film a son image (écart " + ecart141(a141, z141).toFixed(1) + ")");
+      const d0 = D141(); await clic141(".tp-joint"); await clic141('[data-passage="fondu"]'); await calme141(S); const pc = S.projet().c[0].p; verifie(pc && pc.t === "fondu" && D141() < d0, "un fondu entre les deux (" + d0.toFixed(2) + " puis " + D141().toFixed(2) + " s)"); const j = S.plan().l[1].de, m141 = await pt141(j + S.plan().l[0].ts / 2); verifie(ecart141(m141, a141) > 1 && ecart141(m141, z141) > 1, "au milieu du fondu, les deux images se mélangent (" + [ecart141(m141, a141), ecart141(m141, z141), S.temps(), j, S.plan().l[0].ts].map(x => x.toFixed(2)).join(", ") + ")");
+      const nu = await pt141(.5); await clic141('[data-outil="textes"]'); await clic141('[data-modele="titre"]'); await calme141(S); const t = S.projet().t[0]; verifie(S.projet().t.length === 1 && document.querySelectorAll(".at .tp-t").length === 1, "un titre se pose sur le film"); const te = await pt141(t.de + t.d / 2); verifie(ecart141(te, await (async () => { S.annule(); await calme141(S); const x = await pt141(t.de + t.d / 2); S.refait(); await calme141(S); return x; })()) > .3, "… et se voit dans l'image");
+      await S.va(.5); await calme141(S); S.choisit({ g: "c", id: S.projet().c[0].id }); await clic141('[data-outil="filtres"]'); await clic141(`[data-filtre="${StudioFiltres.LISTE.find(f => f.fam === "nb").id}"]`); await calme141(S); const gr = await pt141(.1); let g = 0; for (let i = 0; i < gr.length; i += 4) g = Math.max(g, Math.max(gr[i], gr[i + 1], gr[i + 2]) - Math.min(gr[i], gr[i + 1], gr[i + 2])); verifie(S.projet().c[0].r.filtre && !(S.projet().c[1].r || {}).filtre && ecart141(nu, await pt141(.5)) > .2, "un filtre sur le premier morceau seulement (écart entre les couleurs : " + g + ")");
+      const rates141 = []; Object.keys(StudioPassages.PASSAGES).forEach(k => { try { const m = S.E.m, a = m.cible(64, 36), b = m.cible(64, 36), x = StudioPassages.pose(m, a, b, Object.assign(StudioPassages.neuf(k), { d: .6 }), .5, .3); new Set([a, b, x]).forEach(m.rends); const e = S.E.m.g.getError(); if (e) throw new Error("gl " + e); } catch (e) { rates141.push(k + " " + e.message); } }); verifie(!rates141.length, Object.keys(StudioPassages.PASSAGES).length + " passages se dessinent" + (rates141.length ? " RATÉS " + rates141.slice(0, 3).join(" ; ") : ""));
+      const gl = S.E.m.g.getError(); verifie(!gl, "la carte graphique n'a rien refusé (gl " + gl + ")");
+      // la sortie
+      const fab141 = typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.640028", width: 640, height: 360, bitrate: 1e6, framerate: 10 }).catch(() => ({}))).supported; if (fab141) { const b = await S.sors({ taille: .5, qualite: "legere", ips: 10, son: true }), p = mp4Lis(new Uint8Array(await b.arrayBuffer())), v = p.find(x => x.sorte === "video"), att = Math.round(D141() * 10); verifie(v && Math.abs(v.echantillons.length - att) <= 1, "le film sort en mp4, toutes ses images comptées (" + v.echantillons.length + " pour " + D141().toFixed(2) + " s, " + Math.round(b.size / 1024) + " Ko" + (p.length > 1 ? ", avec le son" : "") + ")"); }
+      // le montage, gardé puis repris
+      verifie(S.change(), "le film se sait pas gardé"); S.demandeFerme(); await attends(() => A141(".at-dial"), "la question avant de fermer"); A141('.at-dial [data-r=""]').click(); verifie(A141(), "« Rester » : le Studio reste ouvert"); const fait141 = JSON.stringify(S.projet());
+      if (lit141) {
+        verifie(await S.gardeMontage() && !S.change(), "le montage se garde" + (S.rate ? " (" + S.rate + ")" : "")); await S.demandeFerme(); await attends(() => !A141(), "fermé sans question"); await attends(() => atelierMontage(vi141.k) && document.querySelector('.xp .xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); document.querySelector('.xp .xp-fiche [data-f="reprise"]').click();
+        await attends(() => A141() && atelierOuvre.seance() !== S && (A141(".at-dial") || atelierOuvre.seance().projet && atelierOuvre.seance().projet().c.length), "le montage rouvert", 30000); S141 = atelierOuvre.seance(); await calme141(S141); verifie(JSON.stringify(S141.projet()) === fait141, "le montage revient tel qu'il était");
+        await clic141('.at-gestes [data-a="menu"]'); await clic141('.st-menu [data-m="montages"]'); await attends(() => A141(".at-montages [data-j]"), "la liste des montages"); const q = () => [...document.querySelectorAll(".at .at-montages li")].find(l => l.textContent.includes(vi141.titre)) || A141(".at-montages li"), ou = atelierMontage(vi141.k); q().querySelector("[data-j]").click(); await new Promise(f => setTimeout(f, 200)); q().querySelector("[data-j]").click(); await attends(() => !atelierMontage(vi141.k), "oublié (" + ou + ")", 8000); const c = A141(".at-dial [data-r=\"\"]"); if (c) c.click();
+      }
+    } catch (e) { if (!perdu141(S141) || S141.fini) throw e; bilan.studioVideo = "carte graphique perdue en route"; await adieu141("la carte graphique s'en va : le Studio vidéo le dit"); }
+  } finally {
+    const s = atelierOuvre.seance(); if (s) { if (s.oublie) s.oublie(); s.ferme(); } xpOuvre.ferme(); await new Promise(f => setTimeout(f, 1100)); if (avant141 == null) localStorage.removeItem("mep-film-brouillon"); else localStorage.setItem("mep-film-brouillon", avant141);
+  }
+  verifie(JSON.stringify(P) === P141 && !atelierOuvre.seance(), "Studio vidéo : la page n'a pas bougé");
+}
 // 250. Les menus qui savent tout faire (elements-menu.js, modeles-menus-plus.js) : leurs genres et leurs vraies images dans « Ajouter », l'effet au survol, les sous-menus à côté
 // d'une colonne, le volet ☰, une barre tenue en bas du téléphone sur toutes les pages, les repères de la page, les images d'exemple dessinées par le logiciel.
 {
@@ -2738,8 +2800,9 @@ if (Teintes.la()) {
     verifie(g250.length >= 8 && im250.length >= 100, "les menus sont rangés par genres, avec leur vraie image (" + g250.length + " genres, " + im250.length + " images)");
     const i250 = new Image(); i250.src = im250[0].src; await i250.decode().catch(() => {}); verifie(i250.naturalWidth > 20, "l'image d'un modèle se lit (" + i250.naturalWidth + " × " + i250.naturalHeight + ")");
     const x250 = new Image(); x250.src = exemple(3); await x250.decode().catch(() => {}); verifie(x250.naturalWidth > 20, "une image d'exemple, dessinée par le logiciel, se lit (" + x250.naturalWidth + " × " + x250.naturalHeight + ")");
-    const c250 = pose250("menu-centre"), l250 = trouve(c250).querySelector(".mepw-liens>li:last-child>a"); passe(4000); const avant = css250(l250, "::after").transform; l250.classList.add("mepw-sur"); await dort250(700);
-    verifie(avant === "matrix(0, 0, 0, 1, 0, 0)" && /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(css250(l250, "::after").transform), "l'effet au survol se montre dans l'appli (" + avant + " puis " + css250(l250, "::after").transform + ")");
+    const c250 = pose250("menu-centre"), l250 = trouve(c250).querySelector(".mepw-liens>li:last-child>a"); passe(4000); const avant = css250(l250, "::after").transform; l250.classList.add("mepw-sur"); const plein250 = () => /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(css250(l250, "::after").transform);
+    for (let k = 0; k < 50 && !plein250(); k++) await dort250(100);      // une machine chargée montre ses images en retard
+    verifie(avant === "matrix(0, 0, 0, 1, 0, 0)" && plein250(), "l'effet au survol se montre dans l'appli (" + avant + " puis " + css250(l250, "::after").transform + ")");
     const s250 = doc.querySelectorAll("mep-s").length, r250 = trouve(pose250("menu-rail-symboles")); ajout().data.items[1].sous = [{ l: "Un", href: "#" }, { l: "Deux", href: "#" }]; finListe(); const r2 = trouve(sel), li = r2.querySelector(".mepw-parent");
     verifie(/^(BODY|MEP-C)$/.test(r2.parentElement.tagName) && ajout().dans === "body" && doc.querySelectorAll("mep-s").length === s250 && css250(r2).position === "fixed", "la colonne de symboles se tient à l'écran, sur toutes les pages, sans ajouter de section");
     const so = li.querySelector(".mepw-sous"), ferme = css250(so).display; li.classList.add("mepw-ouvert"); const q = so.getBoundingClientRect(), qr = r2.getBoundingClientRect();
@@ -2773,6 +2836,93 @@ if (Teintes.la()) {
   const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
   verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
   choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
+// 251. Les agendas (elements-agenda.js, modeles-agendas.js) : leurs genres et leurs vraies images, la section qui suit la hauteur de son agenda (hauteurs.js), changer de modèle sans perdre
+// ses dates, moins de dates au téléphone, l'écriture qui se lit sur toutes les couleurs, et un modèle posé sur un site à fond clair (lisibles.js).
+{
+  choisit(null); range(); const P251 = JSON.stringify(P), n251 = pile.length, k251 = clePartout(), e251 = JSON.stringify(store.pages[k251] || null), sales251 = [...sales], err251 = erreursJs.length;
+  const dort251 = n => new Promise(f => setTimeout(f, n)), css251 = e => win.getComputedStyle(e), pose251 = id => { const a = new Set(P.aj.map(x => x.id)); choisit(null); NOUVEAUX["mod:" + id](); return cleAjout(P.aj.find(x => !a.has(x.id) && x.type === "agenda")); };
+  const aj251 = k => P.aj.find(a => cleAjout(a) === k), sec251 = k => trouve(aj251(k).dans), vues251 = k => [...trouve(k).querySelectorAll(".mepw-ev")].filter(e => e.getClientRects().length).length;
+  const jusque251 = async f => { for (let k = 0; k < 40 && !f(); k++) await dort251(100); return f(); };      // une machine chargée mesure en retard
+  const lum251 = v => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((s, x, i) => { x /= 255; return s + [.2126, .7152, .0722][i] * (x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); }, .05); };
+  const lu251 = (a, b) => { const x = lum251(a), y = lum251(b); return Math.round(Math.max(x, y) / Math.min(x, y) * 10) / 10; };
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Agenda"]'), g = [...f.querySelectorAll("h3[data-gr]")], im = [...f.querySelectorAll('[data-n^="mod:agenda-"] img')];
+    verifie(g.length >= 6 && im.length >= 50, "les agendas sont rangés par genres, avec leur vraie image (" + g.length + " genres, " + im.length + " images)");
+    const a1 = pose251("agenda-cartes"), tient = k => { const q = trouve(k); return q.offsetTop + q.offsetHeight <= sec251(k).offsetHeight + 1; }; await jusque251(() => tient(a1)); const h1 = sec251(a1).offsetHeight, v1 = vues251(a1);
+    verifie(v1 >= 4 && tient(a1), "la section contient son agenda (" + v1 + " dates, " + trouve(a1).offsetHeight + " px dans " + h1 + ")");
+    choisit(trouve(a1)); aj251(a1).data.n = 2; finListe(); await jusque251(() => sec251(a1).offsetHeight < h1 - 40);
+    verifie(vues251(a1) === 2 && sec251(a1).offsetHeight < h1 - 40 && tient(a1), "avec deux dates, la section raccourcit toute seule (" + h1 + " puis " + sec251(a1).offsetHeight + " px)");
+    recule(pile, avenir); await jusque251(() => Math.abs(sec251(a1).offsetHeight - h1) < 3); verifie(vues251(a1) === v1 && Math.abs(sec251(a1).offsetHeight - h1) < 3, "« Annuler » rend ses dates et sa hauteur (" + sec251(a1).offsetHeight + " px)");
+    choisit(trouve(a1)); const it1 = JSON.stringify(aj251(a1).data.items), rate251 = [];
+    for (const id of ["agenda-tampons", "agenda-departs", "agenda-affiches", "agenda-calendrier", "agenda-chemin", "agenda-billets"]) { agendaPrend(id); await jusque251(() => tient(a1)); if (JSON.stringify(aj251(a1).data.items) !== it1 || !tient(a1) || !vues251(a1)) rate251.push(id); }
+    verifie(!rate251.length, "six modèles pris l'un après l'autre gardent les dates et tiennent dans la section (" + rate251.join(" ") + ")");
+    agendaPrend("agenda-affiches"); await dort251(200); const v2 = trouve(a1).querySelector(".mepw-ev"), voile = [...v2.querySelectorAll("*")].some(e => ["", "::before", "::after"].some(q => /gradient/.test((win.getComputedStyle(e, q || null).maskImage || win.getComputedStyle(e, q || null).webkitMaskImage || "")))) || ["::before", "::after"].some(q => /gradient/.test(win.getComputedStyle(v2, q).maskImage || win.getComputedStyle(v2, q).webkitMaskImage || ""));
+    verifie(voile, "le voile des affiches se fond dans la photo");
+    // l'écriture des boutons suit la couleur d'accent, claire ou sombre
+    const c251 = []; agendaPrend("agenda-cartes"); for (const c of ["#141414", "#ffe08a", "#1f7a9e", "#f4f4f4"]) { choisit(trouve(a1)); aj251(a1).data.ca = c; delete aj251(a1).data.bco; delete aj251(a1).data.bf; finListe(); await dort251(350); const b = trouve(a1).querySelector(".mepw-ev-b"); c251.push(b ? lu251(css251(b).color, css251(b).backgroundColor) : 0); }
+    verifie(c251.every(x => x >= 3.5), "le texte des boutons se lit sur quatre couleurs (" + c251.join(" ") + ")");
+    // au téléphone : moins de dates, et la section qui suit
+    const a2 = pose251("agenda-chemin"); const d2 = vues251(a2); aj251(a2).data.nm = 2; finListe(); document.querySelector('#appareil [data-v="m"]').click(); await attends(() => appareil === "m" && doc.documentElement.clientWidth < 500, "vue téléphone", 8000); await jusque251(() => vues251(a2) === 2 && tient(a2));
+    verifie(vues251(a2) === 2 && d2 > 2 && tient(a2), "au téléphone, deux dates au lieu de " + d2 + ", et la section les contient"); document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "vue ordinateur", 8000); await jusque251(() => vues251(a2) === d2); verifie(vues251(a2) === d2, "sur ordinateur, elles y sont toutes (" + vues251(a2) + ")");
+    // un site à fond clair
+    poseAmbiance(AMBIANCES.find(a => a.id === "amb-galerie")); await dort251(600); choisit(null); const av = new Set(P.sec.map(x => x.id)); NOUVEAUX["mod:sec-appel"](); const s3 = P.sec.find(x => !av.has(x.id)), t3 = trouve(cleSection(s3)).querySelector("mep-a h2,mep-a p,mep-a .mep-t") || trouve(cleSection(s3)).querySelector("mep-a"), l3 = lu251(css251(t3).color, css251(trouve(cleSection(s3))).backgroundColor);
+    verifie(l3 >= 3, "une section toute faite se lit avec les couleurs d'un autre site (" + l3 + ")");
+  } finally {
+    if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await dort251(900); }
+    choisit(null); while (pile.length > n251) recule(pile, avenir); choisit(null);
+    if (e251 === "null") delete store.pages[k251]; else store.pages[k251] = JSON.parse(e251); sales = new Set(sales251); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P251 && erreursJs.length === err251, "agendas : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err251).slice(0, 2).join(" ; ") + ")");
+}
+// 252. Les sections toutes faites (modeles-sections-*.js) : leurs groupes et leurs vraies images, des objets qui se suivent sans se chevaucher une fois la police arrivée (lisibles.js),
+// une section qui s'allonge quand on ouvre une question, un formulaire à l'allure du créateur, un pied de page commun. Tout s'annule.
+{
+  choisit(null); range(); const P252 = JSON.stringify(P), n252 = pile.length, k252 = clePartout(), e252 = JSON.stringify(store.pages[k252] || null), sales252 = [...sales], err252 = erreursJs.length, dort252 = n => new Promise(f => setTimeout(f, n));
+  const jusque252 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort252(100); return f(); };
+  const pose252 = async id => { const a = new Set(P.sec.map(x => x.id)); choisit(null); NOUVEAUX["mod:sec-" + id](); if (dlg.hasAttribute("open")) { dlg.querySelector('[data-v="plus"]').click(); await dort252(80); } const n = P.sec.find(x => !a.has(x.id)); await dort252(60); await jusque252(() => !hautAttend); await dort252(160); return n && cleSection(n); };
+  const objets252 = s => P.aj.filter(a => a.dans === s).map(a => [(P.el[cleAjout(a)] || {}).alias || a.type, trouve(cleAjout(a)), a]), nomme252 = (s, n) => (objets252(s).find(x => x[0] === n) || [])[1];
+  try {
+    const f = voletAjouter.querySelector('section[data-fam="Sections"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), im = [...f.querySelectorAll("[data-n] img")];
+    verifie(g.length === ORDRE_GROUPES.Sections.length && g.every((x, i) => x === ORDRE_GROUPES.Sections[i]) && im.length >= 150, "les sections sont rangées en groupes, avec leur vraie image (" + g.length + " groupes, " + im.length + " images)");
+    const rates = []; for (const id of ["marches", "grand-texte", "accrochage", "cassette", "equipe-liste", "revue-de-presse", "chiffres-barres", "chemin-tordu", "fiche-technique", "trois-billets", "questions-fiches", "coup-de-pouce", "carte-postale", "partenaires-mur"]) {
+      const s = await pose252(id), e = s && trouve(s); if (!e) { rates.push(id + " : pas posée"); continue; } const b = e.getBoundingClientRect().bottom, trop = objets252(s).filter(x => /^(texte|bouton|formulaire|accordeon)$/.test(x[2].type) && x[1].getClientRects().length && x[1].getBoundingClientRect().bottom > b + 2);
+      if (trop.length) rates.push(id + " : " + trop[0][0] + " dépasse"); recule(pile, avenir);
+    }
+    verifie(!rates.length && JSON.stringify(P.sec) === JSON.stringify(JSON.parse(P252).sec), "quatorze sections posées puis annulées d'un seul pas, rien n'en dépasse (" + rates.join(" ; ") + ")");
+    const s1 = await pose252("note-d-intention"), t1 = nomme252(s1, "Texte"), g1 = nomme252(s1, "Signature"); const q1 = t1 && t1.getBoundingClientRect(), r1 = g1 && g1.getBoundingClientRect(), d1 = q1 && r1 && Math.round((r1.top + r1.bottom) / 2 - q1.bottom); verifie(d1 > 10, "la signature est sous le texte, une fois ses polices arrivées (" + d1 + " px)"); recule(pile, avenir);
+    const s2 = await pose252("questions-fiches"), a2 = objets252(s2).find(x => x[2].type === "accordeon"), h2 = trouve(s2).offsetHeight; choisit(a2[1]); a2[2].data.items[0].texte = Array(6).fill(a2[2].data.items[0].texte).join(" "); finListe(); await jusque252(() => trouve(s2).offsetHeight > h2 + 60);
+    verifie(trouve(s2).offsetHeight > h2 + 60, "une réponse six fois plus longue : la section s'allonge toute seule (" + h2 + " puis " + trouve(s2).offsetHeight + " px)"); recule(pile, avenir); await dort252(200); recule(pile, avenir);
+    const s3 = await pose252("contact-bancal"), f3 = objets252(s3).find(x => x[2].type === "formulaire"); verifie(f3 && f3[2].data.fx && f3[1].querySelectorAll("input,textarea").length >= 3, "le formulaire bancal est un vrai formulaire du créateur"); recule(pile, avenir);
+    const s4 = await pose252("pied-village"); verifie(s4 && P.sec.find(x => cleSection(x) === s4).partout && trouve(s4).querySelectorAll(".mepw-menu a").length >= 1, "le pied de page du village est commun à toutes les pages, avec le menu du site"); recule(pile, avenir);
+  } finally {
+    choisit(null); while (pile.length > n252) recule(pile, avenir); choisit(null);
+    if (e252 === "null") delete store.pages[k252]; else store.pages[k252] = JSON.parse(e252); sales = new Set(sales252); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P252 && erreursJs.length === err252, "sections : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err252).slice(0, 2).join(" ; ") + ")");
+}
+// 253. Les pages toutes faites (modeles-pages.js) : leurs groupes et leurs images, chacune se décrit sans rien chercher en vain, « Nouvelle page » (chercher, choisir, le nom qui se
+// remplit), la page qui vient de s'ouvrir se garnit, ses sections se suivent dans l'ordre et un seul « Annuler » les retire toutes.
+{
+  choisit(null); range(); const P253 = JSON.stringify(P), n253 = pile.length, sales253 = [...sales], err253 = erreursJs.length, dort253 = n => new Promise(f => setTimeout(f, n)), dit253 = console.warn, mots253 = [];
+  const jusque253 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort253(100); return f(); };
+  try {
+    const l = PagesModeles.liste(), f = voletAjouter.querySelector('section[data-fam="Pages entières"]'), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent);
+    verifie(l.length >= 52 && g.length === ORDRE_GROUPES["Pages entières"].length && f.querySelectorAll("[data-n] img").length === l.length, "les pages entières sont dans « Ajouter », en groupes, avec leur image (" + l.length + " pages, " + g.length + " groupes)");
+    console.warn = (...a) => { mots253.push(a.join(" ")); }; const vides = l.filter(m => { const d = m.fait(); return d.sorte !== "page" || !d.sections.length || d.sections.some(x => !PagesModeles.decrit(x)); }).map(m => m.id); console.warn = dit253;
+    verifie(!vides.length && !mots253.length, "chaque page connaît toutes ses sections et tous leurs objets (" + vides.concat(mots253).slice(0, 3).join(" ; ") + ")");
+    fenetreNouvelle(); const b = dlg.querySelector("[data-ms]"); await jusque253(() => b.querySelectorAll(".ms-carte[data-v]").length === l.length); dlg.querySelector('input[name="modele"][value="modele"]').click();
+    const q = b.querySelector(".ms-cherche"); q.value = "ecole"; q.oninput({ target: q }); const vues = [...b.querySelectorAll(".ms-carte")].filter(x => !x.hidden); verifie(!b.hidden && vues.length && vues.length < 12 && vues.some(x => x.dataset.v === "page-pour-les-ecoles"), "« Nouvelle page » : chercher « ecole » garde les pages pour les écoles (" + vues.length + ")");
+    b.querySelector('[data-v="page-tarifs"]').click(); verifie(dlg.querySelector("[data-nom]").value === MODELES["page-tarifs"].nom && !/^page\.html$/.test(dlg.querySelector("[data-adresse]").textContent), "choisir une page remplit son nom et son adresse (" + dlg.querySelector("[data-adresse]").textContent + ")"); dlg.querySelector("[data-x]").click();
+    for (const id of ["page-tarifs", "page-un-article", "page-contact"]) {
+      const a = P.sec.length, aj = P.aj.length, veut = MODELES[id].fait().sections.length; PagesModeles.attend(page, id); PagesModeles.arrive(); await jusque253(() => !hautAttend); await dort253(150);
+      const R = P.sec.slice(-veut).map(x => trouve(cleSection(x))).map(e => e && e.getBoundingClientRect()), suit = R.every((r, i) => r && r.height > 40 && (!i || Math.abs(r.top - R[i - 1].bottom) < 2)), pas = pile.length - n253;
+      recule(pile, avenir); verifie(P.sec.length === a && P.aj.length === aj && suit && pas === 1, `« ${MODELES[id].nom} » : ${veut} sections à la suite, d'un seul pas, puis annulées (` + [suit, pas, P.sec.length - a].join(", ") + ")");
+    }
+  } finally {
+    console.warn = dit253; if (dlg.open) fermeDlg(); ModelesSites.cache(); choisit(null); while (pile.length > n253) recule(pile, avenir); choisit(null); sales = new Set(sales253); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
 }
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.

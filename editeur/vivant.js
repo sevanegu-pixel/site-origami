@@ -13,6 +13,17 @@ function mepCouverte(doc) {
   }
   return false;
 }
+/* Safari donne à un objet qui bouge une image de la taille de sa boîte, et perd l'encre qui en sort : la boucle d'un grand T, la queue d'un y, dans une police
+   manuscrite. Un contour invisible agrandit cette image sans rien déplacer. Rend de quoi l'ôter, ou rien s'il n'y avait rien à faire. (Lettre par lettre : encre, anime-texte.js) */
+function mepEncre(doc, el) {
+  var win = doc.defaultView, m = 0, i = 0, vus = {}, n, w, c; if (!el || el.style.outline || !/Apple/.test(win.navigator.vendor || "") || !/^(none|auto)?$/.test(win.getComputedStyle(el).outlineStyle)) return null;
+  w = doc.createTreeWalker(el, 4); try { c = doc.createElement("canvas").getContext("2d"); } catch (e) {} if (!c) return null;
+  while (i < 60 && (n = w.nextNode())) {
+    var p = n.parentElement, t = n.data.trim(), s, f, lh; if (!t || !p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.tagName)) continue; i++; s = win.getComputedStyle(p); f = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(" "); c.font = f; lh = parseFloat(s.lineHeight);
+    (s.textTransform === "uppercase" ? t.toLocaleUpperCase() : t).slice(0, 400).split("").forEach(function (z) { if (vus[f + z]) return; vus[f + z] = 1; var x = c.measureText(z), A = x.fontBoundingBoxAscent, B = x.fontBoundingBoxDescent, d = A == null || !lh ? 0 : (lh - A - B) / 2; m = Math.max(m, x.actualBoundingBoxLeft, x.actualBoundingBoxRight - x.width, A == null ? 0 : x.actualBoundingBoxAscent - A - d, B == null ? 0 : x.actualBoundingBoxDescent - B - d); });
+  }
+  if (!(m >= 1)) return null; el.style.outline = Math.ceil(m + 1) + "px solid transparent"; return function () { el.style.outline = ""; };
+}
 function mepVit(doc) {
   var win = doc.defaultView;
   var tous = function (r, s) { return [].slice.call(r.querySelectorAll(s)); };
@@ -182,7 +193,7 @@ function mepVit(doc) {
   function film(r) {
     var b = r.querySelector(".mepw-film-f");
     if (b) b.addEventListener("click", function () {
-      if (edition()) return;
+      if (edition() || !b.getAttribute("data-src")) return;
       var f = doc.createElement("iframe");
       f.src = b.getAttribute("data-src"); f.title = b.getAttribute("aria-label") || "Vidéo";
       f.setAttribute("allow", "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen");
@@ -514,6 +525,12 @@ function mepVit(doc) {
     if (cle === E.cle) return;
     E.cle = cle;
     E.defait.forEach(function (f) { try { f(); } catch (e) {} }); E.defait = [];
+    // l'encre qui sort des objets qui bougent (Safari), une fois les polices là : ceux de la liste, et ceux qui bougent sans fin d'après la feuille de style
+    var encres = function () {
+      if (E.cle !== cle) return; var L = liste.map(function (a) { return a.s && doc.querySelector(a.s); }); try { doc.getAnimations().forEach(function (a) { var f = a.effect; if (/^mep/.test(a.animationName || "") && f && f.target && !f.pseudoElement) L.push(f.target); }); } catch (e) {}
+      L.slice(0, 300).forEach(function (e) { var f = e && mepEncre(doc, e); if (f) E.defait.push(f); });
+    };
+    if (!edition() && !calme) { if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(encres, encres); else encres(); }
     if (edition() || !liste.length) return;
     var q = function (sel) { try { return doc.querySelector(sel); } catch (e) { return null; } };
     var petit = function () { return win.matchMedia("(max-width:760px)").matches; }, tab = function () { return win.matchMedia("(min-width:761px) and (max-width:1100px)").matches; };
@@ -1018,11 +1035,24 @@ function mepVit(doc) {
     });
   }
 
-  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant]];
+  /* ----- un objet qui change de hauteur (un agenda) : sa section et ce qui est dessous le suivent (hauteurs.js a écrit les règles) ----- */
+  function suitHauteur(r) {
+    var h = r.closest("mep-a"), s = h && h.closest("mep-s"), n = h && "--mw-hd-" + h.getAttribute("data-id"), vu = 0; if (!s) return;
+    if (h.__mwHaut) { h.__mwHaut(); return; }      // redessiné dans l'éditeur : son hôte est déjà suivi
+    var voit = h.__mwHaut = function () {
+      if (!h.isConnected) return;
+      var ha = edition() ? 0 : parseFloat(win.getComputedStyle(h).getPropertyValue("--mw-ha")), d = ha > 0 && h.offsetHeight ? h.offsetHeight - ha : 0; if (Math.abs(d) < 2 || (d < 0 && [].some.call(h.querySelectorAll("img"), function (i) { return !i.complete && i.getClientRects().length && i.offsetHeight < 30; }))) d = 0;      // ses photos arrivent : il va encore grandir
+      if (d !== vu) { vu = d; if (d) s.style.setProperty(n, d + "px"); else s.style.removeProperty(n); }
+    };
+    voit(); win.addEventListener("resize", voit); if (win.ResizeObserver) new win.ResizeObserver(voit).observe(h);
+  }
+
+  var sortes = [["mepw-gal", galerie], ["mepw-wid", widget], ["mepw-film", film], ["mepw-menu", menu], ["mepw-rep", reperes], ["mepw-form", formulaire], ["mepw-acc", accordeon], ["mepw-ong", onglets], ["mepw-reb", rebours], ["mepw-part", partage], ["mepw-def", defilant], ["mepw-agd", function (r, etat) { if (typeof mepAgenda === "function") mepAgenda(r, doc, etat); suitHauteur(r); }]];      // un agenda : agenda-vit.js
   tous(doc, "mep-a .mepw").forEach(function (r) {
     if (r.__mw) return; r.__mw = 1;
     var hote = r.closest("mep-a"), etat = hote.__mwEtat || (hote.__mwEtat = {});
     sortes.forEach(function (s) { if (r.classList.contains(s[0])) { try { s[1](r, etat); } catch (e) { if (win.console) win.console.error(e); } } });
+    if (!hote.__mwHaut && !edition() && win.getComputedStyle(hote).getPropertyValue("--mw-ha")) suitHauteur(r);      // un accordéon, une mosaïque, des blocs que leur section suit
   });
   tous(doc, "mep-a img.mepw-zoom").forEach(function (im) {      // une image seule qui s'agrandit au clic
     if (im.__mw) return; im.__mw = 1;

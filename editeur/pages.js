@@ -456,7 +456,7 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
     ${source ? `<p class="petit">${estCreee(source) ? "La copie reprend tout ce que contient la page." : "La copie reprend la page telle que le site la fabrique, avec les réglages faits ici. Elle suivra les changements du gabarit de cette page."}</p>` : `<div class="rang seul"><label><input type="radio" name="modele" value="vide" checked> Page vierge : tout se compose ici, section par section</label></div>
     ${v.gabarit ? `<div class="rang seul"><label><input type="radio" name="modele" value="gabarit"> Avec l'en-tête et le pied de page de cette version du site</label></div>` : ""}
     <div class="rang seul"><label><input type="radio" name="modele" value="modele"> D'après un modèle de page : il prend les couleurs et les styles de texte du site</label></div>
-    <div class="ms-pages" data-ms hidden></div>${!v.gabarit && Entetes.BOUTS.some(b => Entetes.dejaLa(b).length) ? `<div class="rang seul"><label><input type="checkbox" data-bouts checked> Avec l'en-tête et le pied de page du site</label></div>` : ""}`}
+    <div class="ms-pages" data-ms hidden></div>${v.gabarit ? `<div class="rang seul" data-avec hidden><label><input type="checkbox" checked> Avec l'en-tête et le pied de page de cette version du site</label></div>` : ""}${!v.gabarit && Entetes.BOUTS.some(b => Entetes.dejaLa(b).length) ? `<div class="rang seul"><label><input type="checkbox" data-bouts checked> Avec l'en-tête et le pied de page du site</label></div>` : ""}`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Créer la page</button></div>`;
   const nom = $("[data-nom]", dlg), adresse = $("[data-adresse]", dlg);
   nom.oninput = () => { adresse.textContent = adresseNeuve(nom.value); }; nom.oninput();
@@ -464,9 +464,10 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
   let pris = null, auto = "";      // la page de modèle choisie ; le nom qu'elle a mis dans le champ
   const ms = $("[data-ms]", dlg);
   if (ms) {
-    dlg.querySelectorAll('input[name="modele"]').forEach(r => r.onchange = () => { ms.hidden = r.value !== "modele" || !r.checked; });
+    const avec = () => { const a = $("[data-avec]", dlg); if (a) a.hidden = ms.hidden || !(pris && pris.vive); };      // une page faite de sections se pose aussi entre l'en-tête et le pied de page du gabarit
+    dlg.querySelectorAll('input[name="modele"]').forEach(r => r.onchange = () => { ms.hidden = r.value !== "modele" || !r.checked; avec(); });
     ModelesSites.dansNouvelle(ms, x => {
-      pris = x; dlg.querySelector('input[value="modele"]').checked = true; ms.hidden = false;
+      pris = x; dlg.querySelector('input[value="modele"]').checked = true; ms.hidden = false; avec();
       if (!nom.value.trim() || nom.value === auto) { nom.value = auto = x.p.nom; nom.oninput(); }
       $("[data-ok]", dlg).textContent = x.p.erreur && !v.gabarit ? "Poser sur la page d'erreur" : "Créer la page";
     });
@@ -483,7 +484,7 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
           await Fil.geste("Modèle de la page d'erreur", async () => { await ModelesSites.pose(k, pris.m, pris.p); ModelesSites.cache(); fermeDlg(); ouvrePage(ERREUR); }, { page: ERREUR });
           return dit("La page d'erreur (404) reprend le modèle « Page introuvable ». Elle sera en ligne après « Enregistrer ».", 8000);
         }
-        await creeNouvelle("vide", pris);
+        await creeNouvelle(pris.vive && $("[data-avec] input", dlg) && $("[data-avec] input", dlg).checked ? "gabarit" : "vide", pris);
       } catch (e) { bouton.disabled = false; dit("La page n'a pas pu être créée : " + e.message, 8000); }
       return;
     }
@@ -492,7 +493,8 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
   const creeNouvelle = (sorte, pris) => { const f = adresseNeuve(nom.value), n = nom.value.trim() || "Nouvelle page"; return Fil.geste(`Création de la page « ${n} »`, () => pose_(sorte, pris, f, n), { page: f }); };      // la page, sa place dans le menu et les polices de son modèle : une seule action
   const pose_ = async (sorte, pris, f, n) => {
     const k = `${version}/${f}`;
-    if (pris) { ficheDe(k, true).cree = "vide"; await ModelesSites.pose(k, pris.m, pris.p); }
+    const posee = pris && pris.vive ? PagesModeles.attend(f, pris.vive) : null;      // ses sections se posent une fois la page affichée (modeles-pages.js) : c'est encore le même geste
+    if (pris && !posee) { ficheDe(k, true).cree = "vide"; await ModelesSites.pose(k, pris.m, pris.p); }
     if (source) {
       const e = copie(store.pages[`${version}/${source}`] || {}), fiche = Object.assign({}, e.page, { nom: n });
       delete e.out; delete e.page; delete fiche.titre; delete fiche.retiree; delete fiche.plan; delete fiche.polices; delete fiche.theme;
@@ -508,8 +510,8 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
     else if (ps) plan.splice(ps.i + 1, 0, x);
     else { let d = plan.length; while (d > 0 && plan[d - 1].hors) d--; plan.splice(d, 0, x); }
     fixePlan(plan);
-    ModelesSites.cache(); fermeDlg(); ouvrePage(f);
-    dit(`Page « ${n} » créée${pris ? ` d'après « ${pris.p.nom} » (${pris.m.nom})` : ""}${sansMenu() ? "" : " et ajoutée au menu"}. Elle sera en ligne après « Enregistrer ».`, pris ? 8000 : 5000);
+    ModelesSites.cache(); fermeDlg(); ouvrePage(f); if (posee) await posee;
+    dit(`Page « ${n} » créée${pris ? ` d'après « ${pris.p.nom} »${pris.vive ? "" : ` (${pris.m.nom})`}` : ""}${sansMenu() ? "" : " et ajoutée au menu"}. Elle sera en ligne après « Enregistrer ».`, pris ? 8000 : 5000);
   };
   if (!dlg.hasAttribute("open")) ouvreDlg();
   setTimeout(() => nom.focus(), 30);
