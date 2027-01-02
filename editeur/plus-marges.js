@@ -28,7 +28,8 @@ const Marges = (() => {
 
   /* ---------- ce qui en sort ---------- */
   function lecture(e, garde) {         // le cadre de ce qui se lit et se clique dans e, dans la page : ses lettres, ses boutons, ses cases. Un titre centré dans un bloc large n'en occupe que le milieu. garde : ne compter que ce qu'elle accepte
-    let r = null; const prend = q => { if (q.width > 1 && q.height > 1) r = r ? { l: Math.min(r.l, q.left), r: Math.max(r.r, q.right), t: Math.min(r.t, q.top), b: Math.max(r.b, q.bottom) } : { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+    let r = null; const prend = q => { if (q.width > 1 && q.height > 1 && q.left > -5000) r = r ? { l: Math.min(r.l, q.left), r: Math.max(r.r, q.right), t: Math.min(r.t, q.top), b: Math.max(r.b, q.bottom) } : { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+    // (à des milliers de pixels à gauche : ce que la page tient caché, comme la case anti-robots d'un formulaire)
     const type = e.tagName === "MEP-A" ? e.getAttribute("data-type") : "", peint = x => { const c = win.getComputedStyle(x); return parseFloat(c.borderLeftWidth) > 0 || c.backgroundImage !== "none" || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(c.backgroundColor); };
     if (type === "bouton" || (/^(A|BUTTON)$/.test(e.tagName) && peint(e))) prend(rectNet(e));
     const w = doc.createTreeWalker(e, 4), p = doc.createRange();
