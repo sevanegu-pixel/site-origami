@@ -9,7 +9,7 @@ const xpMedias = (() => {
   const LARGEURS = /-(500|900|1800)\.(webp|jpe?g|png)$/;      // une photo gardée en plusieurs largeurs est un seul média
   const EXTENSIONS = { image: "webp jpg jpeg png gif svg avif", video: "mp4 m4v mov webm", son: "mp3 m4a aac ogg oga opus wav flac" };
   const PERMIS = "pdf doc docx odt rtf txt md csv xls xlsx ods ppt pptx odp key pages numbers epub zip ics vcf gpx json ttf otf woff woff2 stl step stp glb gltf dwg dxf ai eps psd indd mid midi srt vtt";      // les documents qu'on peut déposer ; jamais ce qui exécuterait du code à l'adresse du site (html, js, xml…)
-  const ICONES = /^icone-[0-9a-f]+(-tel)?\.png$/;      // les fichiers que l'appli fait de l'icône du site (reglages-site.js) : rien à y choisir ni à y ranger
+  const ICONES = /^(icone-[0-9a-f]+(-tel)?\.png|mail-[0-9a-f]+\.(jpg|png))$/;      // les fichiers que l'appli fait de l'icône du site (reglages-site.js) et des images des mails (mails-images.js) : rien à y choisir ni à y ranger
   const LOURD = 40e6;                 // au-delà, GitHub refuse un envoi depuis l'appli
   const disque = window.ATELIER_DISQUE;      // l'appli Mac : les fichiers et leur rangement vivent dans le dossier du site, synchro.js les envoie en ligne
   const peut = () => !!(disque || jeton);
