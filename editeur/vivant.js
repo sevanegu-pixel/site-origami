@@ -13,6 +13,17 @@ function mepCouverte(doc) {
   }
   return false;
 }
+/* Safari donne à un objet qui bouge une image de la taille de sa boîte, et perd l'encre qui en sort : la boucle d'un grand T, la queue d'un y, dans une police
+   manuscrite. Un contour invisible agrandit cette image sans rien déplacer. Rend de quoi l'ôter, ou rien s'il n'y avait rien à faire. (Lettre par lettre : encre, anime-texte.js) */
+function mepEncre(doc, el) {
+  var win = doc.defaultView, m = 0, i = 0, vus = {}, n, w, c; if (!el || el.style.outline || !/Apple/.test(win.navigator.vendor || "") || !/^(none|auto)?$/.test(win.getComputedStyle(el).outlineStyle)) return null;
+  w = doc.createTreeWalker(el, 4); try { c = doc.createElement("canvas").getContext("2d"); } catch (e) {} if (!c) return null;
+  while (i < 60 && (n = w.nextNode())) {
+    var p = n.parentElement, t = n.data.trim(), s, f, lh; if (!t || !p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.tagName)) continue; i++; s = win.getComputedStyle(p); f = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(" "); c.font = f; lh = parseFloat(s.lineHeight);
+    (s.textTransform === "uppercase" ? t.toLocaleUpperCase() : t).slice(0, 400).split("").forEach(function (z) { if (vus[f + z]) return; vus[f + z] = 1; var x = c.measureText(z), A = x.fontBoundingBoxAscent, B = x.fontBoundingBoxDescent, d = A == null || !lh ? 0 : (lh - A - B) / 2; m = Math.max(m, x.actualBoundingBoxLeft, x.actualBoundingBoxRight - x.width, A == null ? 0 : x.actualBoundingBoxAscent - A - d, B == null ? 0 : x.actualBoundingBoxDescent - B - d); });
+  }
+  if (!(m >= 1)) return null; el.style.outline = Math.ceil(m + 1) + "px solid transparent"; return function () { el.style.outline = ""; };
+}
 function mepVit(doc) {
   var win = doc.defaultView;
   var tous = function (r, s) { return [].slice.call(r.querySelectorAll(s)); };
@@ -675,6 +686,12 @@ function mepVit(doc) {
     if (cle === E.cle) return;
     E.cle = cle;
     E.defait.forEach(function (f) { try { f(); } catch (e) {} }); E.defait = [];
+    // l'encre qui sort des objets qui bougent (Safari), une fois les polices là : ceux de la liste, et ceux qui bougent sans fin d'après la feuille de style
+    var encres = function () {
+      if (E.cle !== cle) return; var L = liste.map(function (a) { return a.s && doc.querySelector(a.s); }); try { doc.getAnimations().forEach(function (a) { var f = a.effect; if (/^mep/.test(a.animationName || "") && f && f.target && !f.pseudoElement) L.push(f.target); }); } catch (e) {}
+      L.slice(0, 300).forEach(function (e) { var f = e && mepEncre(doc, e); if (f) E.defait.push(f); });
+    };
+    if (!edition() && !calme) { if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(encres, encres); else encres(); }
     if (edition() || !liste.length) return;
     var q = function (sel) { try { return doc.querySelector(sel); } catch (e) { return null; } };
     var petit = function () { return win.matchMedia("(max-width:760px)").matches; }, tab = function () { return win.matchMedia("(min-width:761px) and (max-width:1100px)").matches; };
