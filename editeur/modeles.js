@@ -4,22 +4,31 @@
    ---------- le format ----------
    Chaque famille de modèles vit dans son fichier (modeles-sections.js, modeles-boutons.js, modeles-fenetres.js, modeles-menus.js,
    modeles-elements.js, modeles-ambiances.js…), chargé après celui-ci, et s'inscrit par :
-     ajouteModeles(famille, [modèle, …])
+     ajouteModeles(famille, [modèle, …], groupe)
+   groupe (facultatif) : le sous-titre qui les réunit dans leur famille (« Plein écran », « Animés »…) ; il se déplie à part. Une case du
+   catalogue qui n'est pas un modèle se range de la même façon par rangeCases(groupe, ["sec:contact", …]).
    famille : le titre d'une famille du catalogue (« Sections », « Fenêtres surgissantes », « Boutons et liens », « Menus et repères »,
    « Texte », « Images », « Contenus »…) ; les modèles s'y ajoutent après ceux qui y sont déjà. Un autre titre fait une famille de plus,
    rangée avant « Symboles ». Un modèle :
      { id       unique dans toute l'appli, en minuscules, avec le nom de sa famille devant : "sec-diagonale", "bout-neon", "menu-pastilles"
        nom      ce qu'on lit sous sa case (court : 2 lignes au plus dans une case étroite)
        mots     de quoi le trouver en cherchant (facultatif)
-       mini     le petit dessin de sa case, en HTML (facultatif ; sans : une vignette faite de son aperçu, voir plus bas)
+       mini     le petit dessin de sa case, en HTML (facultatif). S'il a une vraie vignette (une image du modèle posé, faite par
+                node outils/modeles/vignettes.js, rangée dans vignettes/ et annoncée dans modeles-vignettes.js), c'est elle qu'on voit
+       vig      de quoi faire cette vignette autrement : { temps: 150 } la prend 150 ms après le début de son effet… (voir outils/modeles/vignettes.js)
+       ex       le numéro de sa première image d'exemple (images-exemple.js), pour un modèle à photos ; sinon il en découle de son id
+       demo     (élément, objet) => ce qui montre, dans l'aperçu, ce qui ne se voit qu'au survol ou au clic (facultatif ; les menus le font seuls)
        photos   "une" ou "plusieurs" : on choisit d'abord des images, que fait(photos) reçoit (facultatif)
        apercu   false : pas d'aperçu au passage de la souris (facultatif ; à mettre seulement si fait() ouvre une fenêtre de l'appli)
        fait     (photos) => ce qu'il pose, l'une de ces sortes :
          { sorte: "section", … }  exactement ce que rend une section toute faite (sections.js) : h, hm, alias, c, bords, partout, place,
                                   objets: [[type, data, place sur ordinateur, place sur téléphone, allure, nom du calque]] (secC, secG, secD)
          { sorte: "fenetre", … }  exactement ce que rend une fenêtre toute faite (fenetres.js) : w, h, wm, hm, d, m, alias, c, bords, fen, objets
-         { sorte: "objet", type, data, w, h, nom, g, c, libre }
+         { sorte: "objet", type, data, w, h, nom, g, c, libre, gd, gm, gt, vue, commun }
                                   un seul objet, posé comme ceux du catalogue : ajoute(type, data, w, h, { nom, g, c, libre }) (editeur.js)
+                                  gd, gm, gt : sa place à part sur ordinateur, téléphone, tablette (gt: "m", comme le téléphone), une fois les
+                                  autres calculées : { hide: true } (masqué), { fixe: "bc", tl: true, h: 64 } (une barre en bas de l'écran)…
+                                  vue : "m", un modèle fait pour le téléphone (on passe à sa vue) ; commun : épinglé sur toutes les pages du site
          { sorte: "objets", w, h, wm, hm, nom, c, objets: [[type, data, place sur ordinateur, place sur téléphone, allure, nom du calque]] }
                                   plusieurs objets ensemble (un bouton et sa flèche, un menu et son logo…) : ils arrivent dans une boîte
                                   invisible de w × h (wm × hm sur téléphone ; c : l'allure de la boîte), au milieu de l'écran, et leurs places
@@ -35,7 +44,7 @@
    La souris s'arrête un instant sur une case : le modèle se pose pour de vrai dans la page, là où il arriverait (une section sous celle qu'on
    regarde, une fenêtre ouverte, un objet au milieu de l'écran), encadré de pointillés. La souris s'en va : tout revient comme avant, sans
    rien dans « Annuler » ni dans ce qu'il reste à enregistrer. Un clic l'ajoute. Ce vaut pour toutes les cases du catalogue, celles d'avant
-   aussi : pendant l'aperçu, les fenêtres de choix d'images répondent seules (des photos du site, sinon des images grises).
+   aussi : pendant l'aperçu, les fenêtres de choix d'images répondent seules (des photos du site, sinon les images d'exemple d'images-exemple.js).
 
    ---------- Mes modèles ----------
    La sélection se garde comme modèle (clic droit, ou « Garder la sélection » dans la famille « Mes modèles ») : ses fiches, comme « Copier ».
@@ -44,12 +53,18 @@
 "use strict";
 const MODELES = {};                   // id → modèle
 const FAMILLES_MODELES = [];          // [[famille, [id, …]], …] dans l'ordre où elles arrivent
-function ajouteModeles(famille, liste) {
+const GROUPES_CASES = {};             // clé d'une case du catalogue → le groupe où elle se range dans sa famille
+const rangeCases = (groupe, cles) => cles.forEach(k => { GROUPES_CASES[k] = groupe; });
+const VIGNETTES = {};                 // id d'un modèle (ou clé d'une case, « sec:contact ») → [largeur, hauteur, empreinte] de son image (modeles-vignettes.js)
+function vignette(k) {                // la vraie image d'un modèle ; une adresse entière : la fenêtre « Modèles » peut vivre dans un autre document
+  const v = VIGNETTES[k]; return v ? `<i class="pv${v[0] > v[1] * 1.7 ? " bande" : ""}"><img src="${esc(new URL(`vignettes/${k.replace(/:/g, "_")}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href)}" width="${v[0]}" height="${v[1]}" alt="" loading="lazy" decoding="async" draggable="false"></i>` : "";
+}
+function ajouteModeles(famille, liste, groupe) {
   let f = FAMILLES_MODELES.find(x => x[0] === famille); if (!f) FAMILLES_MODELES.push(f = [famille, []]);
   (liste || []).forEach(m => {
     if (!m || !m.id || typeof m.fait !== "function") { console.warn("modèle sans id ou sans fait()", m); return; }
     if (MODELES[m.id]) { console.warn("deux modèles portent l'id " + m.id); return; }
-    MODELES[m.id] = Object.assign({ famille }, m); f[1].push(m.id);
+    MODELES[m.id] = Object.assign({ famille }, m); f[1].push(m.id); if (m.groupe || groupe) GROUPES_CASES["mod:" + m.id] = m.groupe || groupe;
     NOUVEAUX["mod:" + m.id] = () => poseModele(m.id);
   });
   if (typeof voletAjouter !== "undefined" && voletAjouter.childElementCount) peintAjouter();      // inscrit après le premier dessin du catalogue
@@ -67,7 +82,10 @@ function poseDecrit(f, nom) {         // pose ce que rend fait() ; un seul pas p
   finTexte();
   if (f.sorte === "section") return poseSectionFaite(f);
   if (f.sorte === "fenetre") return poseFenFaite(f);
-  if (f.sorte === "objet") return ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, c: f.c, libre: f.libre });
+  if (f.sorte === "objet") {
+    let gd = f.gd; if (f.vue && f.vue !== appareil) { if (enApercu) gd = Object.assign({}, f.gm, { w: 390 }, f.gm && f.gm.tl ? { tl: undefined, x: undefined } : {}); else document.querySelector(`#appareil [data-v="${f.vue}"]`).click(); }      // un modèle fait pour le téléphone : on passe à sa vue (l'aperçu, lui, le montre ici même, large comme un téléphone)
+    return ajoute(f.type, copie(f.data), f.w, f.h, { nom: f.nom || nom, g: f.g, gd, gm: f.gm, gt: f.gt, c: f.c, libre: f.libre, commun: f.commun });
+  }
   if (f.sorte === "objets") return poseObjets(f, nom);
   if (f.sorte === "fiches") { if (!pose(copie(f.fiches), 0, 0, true)) dit("Ce modèle n'a rien pu poser ici"); return; }
   if (f.sorte === "geste") { f.fais(); rendu(); valide(); peint(); return; }
@@ -86,20 +104,19 @@ function poseObjets(f, nom) {         // des objets ensemble, dans une boîte in
 }
 
 /* ---------- l'aperçu au passage de la souris ---------- */
-const PHOTO_GRISE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#2a2638"/><path d="M0 600L260 330 420 470 560 360 800 560V600Z" fill="#3d3654"/><circle cx="600" cy="170" r="60" fill="#3d3654"/></svg>');
-function photosPourApercu(n) {        // des photos du site (les plus grandes), sinon des images grises
+function photosPourApercu(n, genre, i) {      // des photos du site (les plus grandes), sinon des dessins d'exemple (images-exemple.js) ; i : le premier, pour ne pas montrer partout le même
   const l = (site && site.photos || []).filter(x => /\.(jpe?g|png|webp|avif)$/i.test(x) && !/-(500|900)\.\w+$/.test(x));
-  return Array.from({ length: n }, (_, i) => l.length ? "../photos/" + l[(i * 7) % l.length] : PHOTO_GRISE);
+  return l.length ? Array.from({ length: n }, (_, i) => "../photos/" + l[(i * 7) % l.length]) : imagesModele(n, { genre, i });
 }
-let apercuEnCours = null, apercuMinute = 0, enApercu = false;      // enApercu : le modèle se pose en ce moment pour l'aperçu
+let apercuEnCours = null, apercuMinute = 0, apercuDemo = 0, enApercu = false;      // enApercu : le modèle se pose en ce moment pour l'aperçu
 function apercuPeut() { return !!doc && mode === "edit" && !enTexte && !jadis && !rec && !document.querySelector("#mep-menu:not([hidden])"); }
 function apercuDebut(k) {             // k : la clé d'une case du catalogue (NOUVEAUX)
   apercuFin(); const geste = NOUVEAUX[k] || (/^st:/.test(k) ? () => texteDuTheme(k.slice(3)) : null);      // les textes du thème (theme.js) s'ajoutent sans passer par NOUVEAUX
   if (!apercuPeut() || !geste || APERCU_NON.test(k) || (MODELES[k.slice(4)] || {}).apercu === false) return;
   const avant = { P: JSON.stringify(P), pages: JSON.stringify(store.pages), sales: [...sales], sel, sels: sels.slice(), fenId, cote, x: win.scrollX, y: win.scrollY, pile: pile.length, dernier };
-  const vrais = { valide, peint, dit, range, noteBrouillon, xpChoisit, confirm: window.confirm };
+  const vrais = { valide, peint, dit, range, noteBrouillon, xpChoisit, confirm: window.confirm }, M0 = MODELES[k.slice(4)] || {}, genre = /portrait/.test(M0.mots || "") ? "portrait" : "", ex = M0.ex != null ? M0.ex : genre ? 0 : [...k].reduce((s, x, i) => s + x.charCodeAt(0) * (i + 1), 0);
   valide = () => {}; peint = () => {}; dit = () => {}; range = () => {}; noteBrouillon = () => {}; window.confirm = () => true;
-  xpChoisit = (sorte, plusieurs, suite) => { const l = sorte === "image" ? photosPourApercu(plusieurs ? 6 : 1) : [""]; suite(plusieurs ? l : l[0], plusieurs ? l.map(() => ({ f: {} })) : { f: {} }); };
+  xpChoisit = (sorte, plusieurs, suite) => { const l = sorte === "image" ? photosPourApercu(plusieurs ? 6 : 1, genre, ex) : [""]; suite(plusieurs ? l : l[0], plusieurs ? l.map(() => ({ f: {} })) : { f: {} }); };
   const ids = new Set(P.aj.map(a => a.id).concat(P.sec.map(x => x.id)));
   try { enApercu = true; geste(); } catch (e) { console.warn("aperçu de " + k, e); }
   finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
@@ -111,11 +128,13 @@ function apercuDebut(k) {             // k : la clé d'une case du catalogue (NO
   st.textContent = neufs.map(s => s + "{outline:2px dashed #9781ff !important;outline-offset:3px}").join("");
   const n = neufs.map(trouve).find(Boolean); if (n && !fenId) { const r = n.getBoundingClientRect(); if (r.bottom < 0 || r.top > win.innerHeight) win.scrollTo({ top: win.scrollY + r.top - 80, behavior: "instant" }); }
   const b = voletAjouter.querySelector(`[data-n="${CSS.escape(k)}"]`); b && b.classList.add("vu");
+  const M = MODELES[k.slice(4)], a = n && ajoutDe(neufs[0]), vu = apercuEnCours, demo = M && M.demo || a && typeof demoObjet === "function" && demoObjet(a);      // ce qui ne se voit qu'au survol ou au clic : un effet, un volet, un sous-menu
+  if (demo) apercuDemo = setTimeout(() => { if (apercuEnCours === vu) try { vu.clot = demo(n, a) || null; } catch (e) { console.warn("démonstration de " + k, e); } }, 420);
   etat("Aperçu : un clic l'ajoute");
 }
 function apercuFin() {                // tout revient comme avant l'aperçu
-  clearTimeout(apercuMinute); if (!apercuEnCours) return;
-  const a = apercuEnCours.avant; apercuEnCours = null;
+  clearTimeout(apercuMinute); clearTimeout(apercuDemo); if (!apercuEnCours) return;
+  const a = apercuEnCours.avant, clot = apercuEnCours.clot; apercuEnCours = null; if (typeof clot === "function") try { clot(); } catch (e) { console.warn(e); }
   P = JSON.parse(a.P); store.pages = JSON.parse(a.pages); sales = new Set(a.sales); pile.length = a.pile; dernier = a.dernier;
   sel = a.sel; sels = a.sels; fenId = a.fenId; cote = a.cote;
   const st = doc && doc.getElementById("mep-apercu-css"); if (st) st.textContent = "";
@@ -290,6 +309,6 @@ function finitMesModeles(racine) {    // après chaque dessin du catalogue : le 
 function dessinModele(k) {            // le petit dessin d'une case de modèle
   if (/^moi:/.test(k)) { const m = MesModeles.liste().find(x => x.id === k.slice(4)); return MINI_MOI[m && m.sorte] || MINI_MOI.objets; }
   const m = MODELES[k.slice(4)]; if (!m) return "";
-  return m.mini || MINI_SORTES[m.famille] || MINI_MOI.objets;
+  return vignette(m.id) || m.mini || MINI_SORTES[m.famille] || MINI_MOI.objets;
 }
 const MINI_SORTES = { "Sections": MINI_MOI.section, "Fenêtres surgissantes": MINI_MOI.fenetre };

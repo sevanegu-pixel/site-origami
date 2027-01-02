@@ -14,7 +14,7 @@
 .mm-haut input[type=search]{flex:1;max-width:340px}
 .mm-haut [data-a="garde"]{margin-left:auto}
 .mm-lieux{grid-area:lieux;overflow:auto;padding:8px 6px;border-right:1px solid var(--trait);display:flex;flex-direction:column;gap:1px}
-.mm-lieux button{justify-content:space-between;border-color:transparent;background:none;text-align:left;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-lieux button{flex:none;justify-content:space-between;border-color:transparent;background:none;text-align:left;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mm-lieux button small{color:var(--doux);font-size:11px;flex:none}
 .mm-lieux button.on{background:var(--fond);border-color:var(--trait)}
 .mm-lieux button.dossier{padding-left:20px}
@@ -31,12 +31,27 @@
 .mm-t>span{flex:none;height:2.3em;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;overflow:hidden}
 .mm-t.on{border-color:var(--lav);color:var(--txt);background:#9781ff1a}
 .mm-t[draggable="true"]{cursor:grab}
+.mm-liste h5{font-size:13px;font-weight:600;color:var(--txt);margin:16px 0 8px}
+.mm-liste h3+h5{margin-top:6px}
+.mm-grille.vraies{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense}      /* de vraies images des modèles (modeles-vignettes.js) : plus grandes ; une bande large (un menu) prend deux places, ou une grande quand il n'y a presque que des bandes */
+.mm-grille.bandes{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.mm-t.vraie{height:auto;padding:0 0 7px!important;justify-content:flex-start!important}
+.mm-t.vraie>.pv{flex:none;display:block;width:100%;aspect-ratio:3/2;overflow:hidden;background:#0b0a10}
+.mm-t.vraie>span{height:auto;min-height:1.3em;padding:0 6px}
+.mm-t.vraie.bande{grid-column:span 2;justify-content:space-between!important}
+.mm-grille.bandes .mm-t.vraie.bande{grid-column:auto}
+.mm-t.vraie.bande>.pv{aspect-ratio:auto;margin:auto 0}
+.mm .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.mm .pv.bande img{height:auto}
 .mm-fiche{grid-area:fiche;overflow:auto;border-left:1px solid var(--trait);padding:14px;display:flex;flex-direction:column;gap:8px}
 .mm-fiche h4{margin:4px 0 0;font-size:15px}
 .mm-fiche .mm-de{margin:0;color:var(--doux);font-size:12px}
 .mm-fiche button{justify-content:flex-start}
 .mm-grand{height:120px;border:1px solid var(--trait);border-radius:8px;background:var(--creux);display:grid;place-items:center;overflow:hidden}
 .mm-grand>*{transform:scale(1.9)}
+.mm-grand.vraie{height:auto;min-height:40px;max-height:260px}
+.mm-grand.vraie>.pv{transform:none;display:block;width:100%}
+.mm-grand.vraie .pv img{height:auto}
 .mm-range{display:flex;gap:8px;align-items:center;color:var(--doux)}
 .mm-range select{flex:1}
 .mm-rien{color:var(--doux);margin:14px 2px;line-height:1.5}
