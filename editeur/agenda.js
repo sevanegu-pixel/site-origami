@@ -19,28 +19,25 @@ const Agd = (() => {
   const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
   const ETATS = [["", "Ouvert"], ["dernieres", "Dernières places"], ["attente", "Liste d'attente"], ["complet", "Complet"], ["gratuit", "Entrée libre"], ["bientot", "Bientôt"], ["reporte", "Reporté"], ["annule", "Annulé"]];
   const COULEURS = ["#9781ff", "#ff4fd8", "#4fc3ff", "#5fe08a", "#ffc44d", "#ff7a59", "#c9a2ff", "#39d0c6"];
-  const GARDE = 120, FRAPPE = 4000;   // pas gardés dans « Annuler » ; une frappe continue dans la même case n'en fait qu'un
+  const FRAPPE = 4000;                // une frappe continue dans la même case ne fait qu'un pas dans « Annuler »
 
   /* ---------- lire et changer ---------- */
   const fuseau = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } };
   const VIDE = Object.freeze({ tz: "", ags: [], lieux: [], evs: [] });
   const forme = a => { a = a && typeof a === "object" ? a : {}; ["ags", "lieux", "evs"].forEach(k => { if (!Array.isArray(a[k])) a[k] = []; }); a.evs.forEach(e => { if (!Array.isArray(e.dates)) e.dates = []; }); return a; };
   const garde = () => ((store.pages[CLE_AGD] || {}).page || {}).agenda || null;
-  let luDe = null, luQuoi = VIDE, plats = null, mien = "null";
+  let luDe = null, luQuoi = VIDE, plats = null;
   function lis() {                    // l'agenda d'aujourd'hui ; ne jamais y écrire : change() s'en charge
     const g = typeof store === "undefined" || !store ? null : garde();
-    if (g !== luDe) {
-      luDe = g; luQuoi = g ? forme(g) : VIDE; plats = null;
-      if (!jadis && (pile.length || avenir.length) && JSON.stringify(g) !== mien) oublie();      // il vient d'ailleurs (un autre ordinateur, l'historique) : « Annuler » ne revient pas à travers lui
-    }
+    if (g !== luDe) { luDe = g; luQuoi = g ? forme(g) : VIDE; plats = null; }
     return luQuoi;
   }
-  const pile = [], avenir = [], ecoutes = new Set();
-  let fond = "", quandFond = 0, minuteur = 0;
+  const ecoutes = new Set();
+  let fond = "", quandFond = 0, frappe = 0, minuteur = 0;
   const avise = quoi => ecoutes.forEach(f => f(quoi));
   function pose(a) {                  // écrit l'agenda entier (rien : il disparaît)
     if (a && (a.evs.length || a.lieux.length || a.ags.length > 1 || a.gab)) store.pages[CLE_AGD] = { page: { nom: "Agenda", agenda: a } }; else delete store.pages[CLE_AGD];
-    mien = JSON.stringify(garde()); marque(CLE_AGD); prevois(); avise();
+    marque(CLE_AGD); prevois(); avise();
   }
   function change(fn, cle_) {         // fn(a) change une copie de l'agenda ; rendre false n'écrit rien. cle_ : la case où l'on tape
     if (jadis) { dit("On regarde un enregistrement d'avant : « Revenir à maintenant » pour toucher à l'agenda."); return false; }
@@ -48,20 +45,13 @@ const Agd = (() => {
     if (fn(a) === false) return false;
     propre(a);
     if (JSON.stringify(a) === avant) return true;
-    if (!(cle_ && cle_ === fond && Date.now() - quandFond < FRAPPE)) { pile.push(avant); if (pile.length > GARDE) pile.shift(); }
-    fond = cle_ || ""; quandFond = Date.now(); avenir.length = 0;
-    pose(a);
+    if (!(cle_ && cle_ === fond && Date.now() - quandFond < FRAPPE)) frappe++;
+    fond = cle_ || ""; quandFond = Date.now();
+    Fil.tient("agenda-" + frappe, () => pose(a));      // une étape dans le fil des actions du site (fil.js) : ⌘Z la défait à son tour, d'ici ou de la page
     return true;
   }
-  function recule(de, vers) {
-    if (jadis || !de.length) return false;
-    vers.push(JSON.stringify(garde())); fond = "";
-    const a = JSON.parse(de.pop()); pose(a && forme(a));
-    return true;
-  }
-  const annule = () => recule(pile, avenir), refait = () => recule(avenir, pile);
-  function oublie() { pile.length = avenir.length = 0; fond = ""; }
-  function relit() { oublie(); luDe = undefined; prevois(); avise(); }      // il a changé sans passer par change() : ce qui en était gardé se refait, les pages qui le montrent aussi
+  const annule = () => Fil.annule(), refait = () => Fil.retablit();      // rendent ce qui vient d'être fait, en mots, ou rien
+  function relit() { fond = ""; luDe = undefined; prevois(); avise(); }      // il a changé sans passer par change() (« Annuler », une reprise de l'historique, une adresse changée partout) : les pages qui le montrent se refont
 
   const CHAMPS_DATE = ["id", "d", "h", "h2", "d2", "l", "cadre", "note", "prix", "etat", "cache", "lab", "plc", "resa"];
   const trie = (x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : (x.h || "") < (y.h || "") ? -1 : (x.h || "") > (y.h || "") ? 1 : 0;
@@ -410,13 +400,14 @@ const Agd = (() => {
     return l;
   }
   function reprendSite() {            // l'agenda prend ces dates, et les pages du gabarit suivront désormais l'agenda
-    const l = duSite(), deja_ = new Set(lis().evs.map(e => e.slug).filter(Boolean)), rend = ajoute(l.filter(p => !deja_.has(p.slug)).map(p => Object.assign(p, { ev: (lis().evs.find(e => e.slug === p.slug) || {}).id })));
-    change(a => {                     // un spectacle sans date y entre aussi : il attend la première
-      spectacles().forEach(s => { if (!a.evs.some(e => e.slug === s.slug)) a.evs.push({ id: neufId("e", a), ag: agendaOffice(a), t: s.t, slug: s.slug, href: s.slug + ".html", txt: s.txt, cat: s.cat, duree: litDuree(s.duree || ""), age: s.age, img: s.img, alt: s.t, dates: [] }); });
-      a.gab = a.gab || {};
-    }, fond);
-    if (rend.length && pile.length > 1) pile.pop();      // tout cela ne fait qu'un pas dans « Annuler »
-    return rend;
+    return Fil.geste("Dates du site reprises dans l'agenda", () => {      // un seul pas dans « Annuler »
+      const l = duSite(), deja_ = new Set(lis().evs.map(e => e.slug).filter(Boolean)), rend = ajoute(l.filter(p => !deja_.has(p.slug)).map(p => Object.assign(p, { ev: (lis().evs.find(e => e.slug === p.slug) || {}).id })));
+      change(a => {                   // un spectacle sans date y entre aussi : il attend la première
+        spectacles().forEach(s => { if (!a.evs.some(e => e.slug === s.slug)) a.evs.push({ id: neufId("e", a), ag: agendaOffice(a), t: s.t, slug: s.slug, href: s.slug + ".html", txt: s.txt, cat: s.cat, duree: litDuree(s.duree || ""), age: s.age, img: s.img, alt: s.t, dates: [] }); });
+        a.gab = a.gab || {};
+      });
+      return rend;
+    }, { reste: true });
   }
   function gabarit(a) {               // ce que mep.py écrira dans les pages du gabarit : { spectacle: [[jour, libellé, lieu], …] }, les plus récentes d'abord
     const r = {};
@@ -438,7 +429,7 @@ const Agd = (() => {
   }
   const montre = () => Object.keys(store.pages).filter(k => k !== CLE_AGD && ((store.pages[k] || {}).aj || []).some(branche)).concat(doc && P && (P.aj || []).some(branche) ? [cle()] : []).filter((k, i, l) => l.indexOf(k) === i);
 
-  return { MOIS, MOIS_COURTS, JOURS, ETATS, COULEURS, lis, change, annule, refait, relit, peutAnnuler: () => pile.length > 0 && !jadis, peutRefaire: () => avenir.length > 0 && !jadis, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); },
+  return { MOIS, MOIS_COURTS, JOURS, ETATS, COULEURS, lis, change, annule, refait, relit, peutAnnuler: () => !jadis && !!Fil.prochaine(true), peutRefaire: () => !jadis && !!Fil.prochaine(false), ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); },
     neufId, evDe, lieuDe, agDe, trouveDate, agendaOffice, lieuNeuf, auj, plus, ecart, iso, deIso, vrai, finDe, minutes, deMinutes, heure, litHeure, duree, litDuree, jourCourt, jourLong, jours, libelle, lieuLong, phrase, etatDit, plat, tout, bouton, lienResa, resaDe,
     nu, mots, litLigne, litTexte, etale, litTableau, litIcs, ics, csv, repete, ajoute, deja, spectacles, duSite, reprendSite, litLieu, gabarit, refaitPages, montre, racine, trie, CHAMPS_DATE };
 })();

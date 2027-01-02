@@ -87,7 +87,7 @@ html.ml-fini [data-e]{cursor:default}
     let m = M.copieDe(modele), sel = null, txt = null, sig, gardee, onglet = gouts.onglet === "plan" ? "plan" : "blocs", vue = "ordi", soir = false, fini = false, imSel = "", voit = "", mots = "";      // voit : "", "tout" ou "peu" (le mail rempli d'un exemple)
     if (!m.a) m.a = { pr: "site" };
     const U = { pile: [], avenir: [] }; let dern = {}, minute = 0, ech = 1, D = null, Fw = null, K = null, survolee = null, plusIci = null;
-    sig = JSON.stringify(m); gardee = o.neuf ? "" : sig; const debut = sig;      // un modèle neuf n'est gardé qu'au premier changement
+    sig = JSON.stringify(m); gardee = o.neuf ? "" : sig; const debut = sig, seance = "mail-" + nouvelId();      // un modèle neuf n'est gardé qu'au premier changement
     R.innerHTML = `<div class="ml ml-cr" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.mot || "Modèles")}</button><input type="text" class="ml-nom" maxlength="80" aria-label="Nom du modèle" spellcheck="false"><span class="ml-etat" role="status"></span>
         <span class="ml-lot"><button type="button" data-a="annule" title="Annuler (⌘Z)">${T("annule")}</button><button type="button" data-a="refait" title="Rétablir (⇧⌘Z)">${T("refait")}</button></span>
         <span class="ml-lot"><button type="button" data-vue="ordi" title="Comme sur un ordinateur">${T("ordi")}</button><button type="button" data-vue="tel" title="Comme sur un téléphone">${T("tel")}</button><button type="button" data-a="soir" title="Comme dans une messagerie en mode sombre">${T("lune")}</button></span>
@@ -126,10 +126,15 @@ html.ml-fini [data-e]{cursor:default}
     const garde = () => { etat("…"); clearTimeout(minute); minute = setTimeout(tient, 450); };
     async function tient() {
       clearTimeout(minute); if (!gardee && sig === debut) return true; if (sig === gardee) { etat(gardee ? "Gardé" : ""); return true; }
-      if (o.ou === "rien") { gardee = sig; etat(""); return true; } const s = sig, x = M.copieDe(m); let ok = false; try { ok = o.ou === "site" ? MM.gardeSite(x) : await MM.garde(x); } catch (e) { console.warn(e); }
+      if (o.ou === "rien") { gardee = sig; etat(""); return true; } const s = sig, x = M.copieDe(m); let ok = false; try { ok = o.ou === "site" ? Fil.tient(seance, () => MM.gardeSite(x)) : await MM.garde(x); } catch (e) { console.warn(e); }
       if (ok === false) { etat("Pas gardé"); return false; }
       gardee = s; if (!fini && sig === s) etat("Gardé"); return true;
     }
+    const suitFil = o.ou !== "site" ? () => {} : Fil.ecoute(cles => {      // annulé ou rétabli depuis la page : le mail ouvert ici suit (fil.js)
+      if (fini || !cles.has(CLE_SITE)) return; const x = MM.lit(m.id); if (!x) { gardee = sig; return void o.retour(); }
+      const s = JSON.stringify(x); if (s === gardee) return; clearTimeout(minute); if (txt) lache();
+      U.pile.push([sig, sel]); U.avenir = []; dern = {}; m = x; sig = gardee = s; nomI.value = m.nom || ""; suit(); peintTete(); etat("Gardé");
+    });
     const gestes = () => { q('[data-a="annule"]').disabled = !U.pile.length; q('[data-a="refait"]').disabled = !U.avenir.length; };
 
     /* ---------- dessiner le mail ---------- */
@@ -671,7 +676,7 @@ html.ml-fini [data-e]{cursor:default}
     nomI.value = m.nom || ""; peintTete(); gauche(); volet(); gestes(); vues_(); verifs(); etat("");
     const moi = ici = {
       R, W, modele: () => m, choisi: () => sel, annule, tient, actif: () => !fini && (Dd !== document ? Dd.hasFocus() : W.contains(Dd.activeElement)), dansTexte: () => txt,
-      async ferme() { if (fini) return; if (txt) { try { ecris(); } catch (e) {} } const p = tient(); fini = true; clearTimeout(minuteV); oeilS.disconnect(); if (typeof pretes === "function") pretes(); Dd.removeEventListener("pointerdown", appuieVolet, true); Dd.removeEventListener("pointerup", leveVolet, true); Dd.removeEventListener("selectionchange", suitChoix); window.removeEventListener("mes-mails", surMorceaux); EC.apercuFin(); EC.ferme(W); if (ici === moi) ici = null; return p; },
+      async ferme() { if (fini) return; if (txt) { try { ecris(); } catch (e) {} } const p = tient(); fini = true; suitFil(); clearTimeout(minuteV); oeilS.disconnect(); if (typeof pretes === "function") pretes(); Dd.removeEventListener("pointerdown", appuieVolet, true); Dd.removeEventListener("pointerup", leveVolet, true); Dd.removeEventListener("selectionchange", suitChoix); window.removeEventListener("mes-mails", surMorceaux); EC.apercuFin(); EC.ferme(W); if (ici === moi) ici = null; return p; },
     };
     window.addEventListener("mes-mails", surMorceaux);
     return moi;
