@@ -11,7 +11,8 @@ Pour en supprimer une : retirer sa ligne de VERSIONS et son dossier.
 """
 import importlib.util, os, shutil, sys, tempfile
 
-from content import SITE, REDIRECTS
+from content import SITE, REDIRECTS, SHOWS
+import medias
 import mep
 import teintes
 mep.ADRESSE, mep.MAIL = SITE["url"], SITE["email"]    # pour l'image de partage des pages réglées dans l'éditeur ; l'adresse de contact que les gabarits écrivent
@@ -93,8 +94,23 @@ def build_version(name, brutes):
 
 NOINDEX, MEDIAS = mep.INVISIBLE, mep.MEDIAS
 # Ce que ce site a de particulier quand il devient le vrai site (mep.a_la_racine). L'appli Mac s'en sert aussi, pour le refabriquer sans connexion (site.json).
-FABRIQUE = {"mail": SITE["email"], "envoi": SITE.get("envoi", ""), "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS, "court": True,
-            "domaines": ["compagnieorigami.com", "cie-origami.com", "sevanegu-pixel.github.io"]}
+FABRIQUE = {"nom": SITE["name"], "mail": SITE["email"], "envoi": SITE.get("envoi", ""), "adresse": SITE["url"], "provisoire": "" if REFERENCE else ADRESSE_PROVISOIRE, "anciennes": REDIRECTS, "court": True,
+            "domaines": ["compagnieorigami.com", "cie-origami.com", "sevanegu-pixel.github.io"],
+            # ce que content.py sait des spectacles : la fenêtre « Agenda » de l'éditeur peut en reprendre les dates, et c'est alors elle qui les tient (dates_agenda)
+            "spectacles": [{"slug": s["slug"], "t": s["title"], "cat": s["genre"], "duree": s["duration"], "age": s["public"], "txt": s["teaser"], "img": medias.photo(s["card"], 1800),
+                            "dates": [list(d) for d in s["dates"]]} for s in SHOWS]}
+
+
+def dates_agenda():
+    """Une fois les dates du site reprises dans l'agenda de l'éditeur, c'est lui qui les donne à toutes les versions, à la place de content.py
+    (elles lisent toutes les mêmes listes)."""
+    d = mep.dates_gabarit(mep.charge())
+    if d is not None:
+        for s in SHOWS:
+            s["dates"][:] = d.get(s["slug"], [])
+
+
+dates_agenda()
 
 
 def edit(folder, fn):
@@ -110,6 +126,14 @@ def copy_medias(out):
         shutil.copytree(os.path.join(HERE, d), os.path.join(out, d))
 
 
+def ecrit_agenda(out, r):
+    """agenda.ics : les dates de l'agenda de l'éditeur, pour qui s'y abonne."""
+    texte = mep.fichier_agenda(mep.charge(), r)
+    if texte:
+        with open(os.path.join(out, "agenda.ics"), "w", encoding="utf-8", newline="") as f:
+            f.write(texte)
+
+
 def build_apercu(out):
     """Toutes les versions, avec le sélecteur, cachées des moteurs de recherche."""
     global DIST
@@ -120,6 +144,7 @@ def build_apercu(out):
     with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
         f.write(mep.adresses_formulaires(mep.charge(), rs))
     mep.ecrit_fichiers(out, mep.mails_du_site(mep.charge(), SITE["url"] + "/apercu/"))      # les mails automatiques, avec les images de l'aperçu
+    ecrit_agenda(out, rs)
     with tempfile.TemporaryDirectory() as brutes:
         dossiers = []
         for name, _ in VERSIONS:
@@ -163,6 +188,7 @@ def build_public(out, base="/"):
     with open(os.path.join(out, "formulaires.json"), "w", encoding="utf-8") as f:
         f.write(mep.adresses_formulaires(mep.charge(), r))
     mep.ecrit_fichiers(out, mep.mails_du_site(mep.charge(), SITE["url"]))
+    ecrit_agenda(out, r)
     if not REFERENCE:
         os.remove(os.path.join(out, "sitemap.xml"))
         with open(os.path.join(out, "robots.txt"), "w") as f:

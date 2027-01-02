@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#0b0a10">
 <link rel="stylesheet" href="editeur.css">
 <link rel="stylesheet" href="outils.css">
+<link rel="stylesheet" href="agenda.css">
 <link rel="stylesheet" href="polices.css">
 <link rel="stylesheet" href="degrades.css">
 <link rel="stylesheet" href="reglages-site.css">
@@ -27,7 +28,8 @@
 <nav id="rail" aria-label="Applications">
   <div class="logo" title="Origami Atelier">O</div>
   <button class="on" title="Édition du site">✎<span>Édition</span></button>
-  <button disabled title="Bientôt">▦<span>Agenda</span></button>
+  <button id="rail-agenda" title="L'agenda du site : ses événements, leurs dates, les lieux">▦<span>Agenda</span></button>
+  <button disabled title="Bientôt">▤<span>Réserv.</span></button>
   <button id="rail-mails" title="Les mails du site : leurs modèles (réservations, formulaires, infolettre, annonces…), à dessiner comme on veut">✉<span>Mails</span></button>
   <button id="rail-fichiers" title="Les fichiers du site rangés en dossiers, les banques d'images libres, les fichiers de l'ordinateur">▣<span>Fichiers</span></button>
   <button id="rail-modeles" title="Tous les modèles (sections, boutons, menus, fenêtres…) et les tiens : les voir sur la page, les ranger en dossiers, les partager">◫<span>Modèles</span></button>
@@ -121,6 +123,7 @@
 <script src="composants/qrcode/qrcode.js"></script>
 <script src="composants.js"></script>
 <script src="widgets.js"></script>
+<script src="agenda.js"></script>
 <script src="sections.js"></script>
 <script src="fenetres.js"></script>
 <script src="separateurs.js"></script>
@@ -145,6 +148,7 @@
 <script src="loupe.js"></script>
 <script src="banques.js"></script>
 <script src="explorateur.js"></script>
+<script src="agenda-fenetre.js"></script>
 <script src="mp4.js"></script>
 <script src="ateliers.js"></script>
 <script src="symboles.js"></script>
