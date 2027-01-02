@@ -295,7 +295,7 @@ const ResaFenetre = (() => {
   function prete(r) {
     r.classList.add("rs");
     r.innerHTML = `<div class="rs-tout" tabindex="-1"><header class="rs-haut"></header><div class="rs-milieu"><nav class="rs-dates" aria-label="Les dates"></nav><main class="rs-gensde"><div class="rs-tete"></div><div class="rs-vite"><input type="text" data-champ="vite" placeholder="Ajouter : Marie Dupont 3 places marie@exemple.ch" aria-label="Ajouter une réservation" autocomplete="off" spellcheck="false"><button class="fort" data-a="vite" disabled title="⌥ clic : en liste d'attente">Ajouter</button><div class="rs-lu"></div></div><div class="rs-corps" role="listbox" aria-multiselectable="true"></div></main><aside class="rs-fiche"></aside></div><div class="rs-porte"></div><div class="rs-site"></div><footer class="rs-pied"></footer></div>`;
-    ResaSite.quitte(); K = ResaCadre(r, { ou: ".rs-tout", peint, pied: () => K.pose(r$(".rs-pied"), piedHtml()), pop: popHtml }); ResaSite.monte(K, r$(".rs-site"), () => jour); ResaPorte.monte(K, r$(".rs-porte"), { jour: () => jour, va: vaDate, dates: datesPorte });
+    ResaSite.quitte(); K = ResaCadre(r, { ou: ".rs-tout", peint, pied: () => K.pose(r$(".rs-pied"), piedHtml()), pop: popHtml }); ResaSite.monte(K, r$(".rs-site"), () => jour); ResaPorte.monte(K, r$(".rs-porte"), { jour: () => jour, va: vaDate, dates: datesPorte, plus: ResaTel });
     const D = r.ownerDocument, KB = D === document ? r : D;
     r.addEventListener("click", ev => {
       const b = ev.target.closest("button,a,[data-id]"); if (!b || !r.contains(b) || b.disabled || b.tagName === "A") return; const d = b.dataset;

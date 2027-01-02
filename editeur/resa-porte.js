@@ -26,7 +26,7 @@ const ResaPorte = (() => {
   /* ---------- peindre ---------- */
   function hautHtml() {
     const x = date(); if (!x) return ""; const c = chiffres(), l = O.dates(), p = Math.round(c.vu / Math.max(1, c.q) * 100), t = (k, m, n) => `<button data-a="p-filtre" data-f="${k}"${V.f === k && !V.q ? ' class="on"' : ""} aria-pressed="${V.f === k}">${m}${n ? ` <b>${n}</b>` : ""}</button>`;
-    return `<div class="rp-titre"><div><b>${e_(x.t)}</b>${l.length > 1 ? `<select data-p="date" aria-label="La date">${l.map(y => `<option value="${e_(y.i)}"${y.i === x.i ? " selected" : ""}>${e_(quand(y) + (l.some(z => z !== y && z.d === y.d && z.h === y.h) ? " · " + y.t : ""))}</option>`).join("")}</select>` : `<small>${e_([quand(x), x.l || x.v].filter(Boolean).join(" · "))}</small>`}</div>${O.plus ? `<button data-a="p-volet" data-v="plus"${V.volet === "plus" ? ' class="on"' : ""}>${e_(O.plus.nom)}</button>` : ""}</div>
+    return `<div class="rp-titre"><div><b>${e_(x.t)}</b>${l.length > 1 ? `<select data-p="date" aria-label="La date">${l.map(y => `<option value="${e_(y.i)}"${y.i === x.i ? " selected" : ""}>${e_(quand(y) + (l.some(z => z !== y && z.d === y.d && z.h === y.h) ? " · " + y.t : ""))}</option>`).join("")}</select>` : `<small>${e_([quand(x), x.l || x.v].filter(Boolean).join(" · "))}</small>`}</div><span class="rp-reste${c.libres !== null && c.libres < 0 ? " mal" : ""}">${c.libres === null ? "" : c.libres > 0 ? `<b>${c.libres}</b> libre${s_(c.libres)}` : c.libres ? `<b>${-c.libres}</b> de trop` : "<b>complet</b>"}</span>${O.plus ? `<button data-a="p-volet" data-v="plus"${V.volet === "plus" ? ' class="on"' : ""}>${e_(O.plus.nom)}</button>` : ""}</div>
       <div class="rp-compte"><span class="rp-grand"><b>${c.vu}</b> entrée${s_(c.vu)}</span><span><b>${c.dehors}</b> attendue${s_(c.dehors)}</span>${c.libres === null ? "" : c.libres < 0 ? `<span class="mal"><b>${-c.libres}</b> de trop</span>` : `<span><b>${c.libres}</b> libre${s_(c.libres)}</span>`}${c.paye ? `<span><b>${e_(argent(c.paye))}</b> reçus</span>` : ""}</div><i class="rp-barre" style="--p:${p}%"></i>
       <div class="rp-outils"><label class="rp-q"><input type="text" data-champ="p-q" value="${e_(V.q)}" placeholder="Un nom" aria-label="Chercher un nom" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><button data-a="p-vide" aria-label="Effacer">✕</button></label><div class="rp-f">${t("attendues", "Attendues", c.dehors)}${t("arrivees", "Entrées", c.vu)}${c.natt || V.f === "attente" ? t("attente", "Liste d'attente", c.att) : ""}${t("bilan", "Bilan")}</div></div>`;
   }
@@ -119,10 +119,10 @@ const ResaPorte = (() => {
     "p-impaye": () => { const r = ouverte(); if (r) fait(`${Resa.nomDe(r)} : pas encore payé`, t => t.pose(r.id, { paye: 0 })); },
     "p-rendu": b => { V.recu = V.recu === +b.dataset.v ? 0 : +b.dataset.v; K.repeint(); }, "p-recu": b => { V.recu = V.recu === +b.dataset.v ? 0 : +b.dataset.v; K.repeint(); },
     "p-plus": b => { V.panier[b.dataset.i] = (V.panier[b.dataset.i] || 0) + 1; V.recu = 0; V.ouvert = ""; K.repeint(); }, "p-moins": b => { V.panier[b.dataset.i] = Math.max(0, (V.panier[b.dataset.i] || 0) - 1); V.recu = 0; K.repeint(); },
-    "p-vend": vend, "p-volet": b => { V.volet = V.volet === b.dataset.v ? "" : b.dataset.v; V.recu = 0; K.repeint(); }, "p-venteNom": () => { V.q = ""; V.volet = "vente"; V.panier = { 0: 1 }; const i = z$('[data-champ="p-q"]'); if (i) i.value = ""; K.repeint(); },
+    "p-vend": vend, "p-volet": b => { V.volet = V.volet === b.dataset.v ? "" : b.dataset.v; V.recu = 0; if (V.volet === "plus" && O.plus) O.plus.ouvre(); K.repeint(); }, "p-venteNom": () => { V.q = ""; V.volet = "vente"; V.panier = { 0: 1 }; const i = z$('[data-champ="p-q"]'); if (i) i.value = ""; K.repeint(); },
     "p-copie": async () => { K.parle(await ResaCadre.copie(bilanTexte(), K.r) ? "Bilan copié : il se colle dans un mail ou un message" : "La copie n'a pas marché"); },
   };
-  function geste(a, b) { if (G[a]) { G[a](b); return true; } return false; }
+  function geste(a, b) { if (G[a]) { G[a](b); return true; } return !!(O.plus && O.plus.geste(a, b)); }
 
   /* au clavier, dans l'appli : écrire cherche, ↩ fait entrer la première personne, ↑ ↓ choisissent, ⌘↩ encaisse */
   function touche(ev, fait_) {
@@ -137,20 +137,20 @@ const ResaPorte = (() => {
 
   /* ---------- poser ---------- */
   function monte(k, z, o) {
-    quitte(); K = k; Z = z; O = o; sel = V.ouvert = ""; connues = null;
+    quitte(); K = k; Z = z; O = o; if (O.plus) O.plus.monte(k, o); sel = V.ouvert = ""; connues = null;
     z.innerHTML = `<div class="rp"><section class="rp-g"><header class="rp-haut"></header><div class="rp-m"><main class="rp-liste"></main><nav class="rp-abc" aria-hidden="true"></nav></div><footer class="rp-bas"></footer></section><aside class="rp-cote"></aside></div>`;
     if (!z.__porte) {
       z.__porte = true;
-      z.addEventListener("click", ev => { const b = ev.target.closest("[data-a]"); if (b && /^p-/.test(b.dataset.a) && z.contains(b)) { ev.stopPropagation(); if (!b.disabled) geste(b.dataset.a, b); } });
-      z.addEventListener("input", ev => { if (ev.target.dataset.champ !== "p-q") return; ev.stopPropagation(); V.q = ev.target.value; sel = ""; V.ouvert = ""; K.repeint(); const l = z$(".rp-liste"); if (l) l.scrollTop = 0; });
-      z.addEventListener("change", ev => { const d = ev.target.dataset; if (d.champ === "p-q") ev.stopPropagation(); if (d.p !== "date") return; ev.stopPropagation(); V.ouvert = V.q = sel = ""; V.panier = {}; connues = null; const v = ev.target.value; K.plusTard(() => O.va(v)); });
+      z.addEventListener("click", ev => { const b = ev.target.closest("[data-a]"); if (b && /^[pt]-/.test(b.dataset.a) && z.contains(b)) { ev.stopPropagation(); if (!b.disabled) geste(b.dataset.a, b); } });
+      z.addEventListener("input", ev => { const c = ev.target.dataset.champ || ""; if (/^t-/.test(c) && O.plus) { ev.stopPropagation(); return O.plus.ecrit(c, ev.target.value); } if (c !== "p-q") return; ev.stopPropagation(); V.q = ev.target.value; sel = ""; V.ouvert = ""; K.repeint(); const l = z$(".rp-liste"); if (l) l.scrollTop = 0; });
+      z.addEventListener("change", ev => { const d = ev.target.dataset; if (/^[pt]-/.test(d.champ || "")) ev.stopPropagation(); if (d.p !== "date") return; ev.stopPropagation(); V.ouvert = V.q = sel = ""; V.panier = {}; connues = null; const v = ev.target.value; K.plusTard(() => O.va(v)); });
       const abc = ev => { const n = ev.target.closest(".rp-abc") || (ev.type === "pointermove" && ev.buttons && z$(".rp-abc.tenu")); if (!n) return; ev.preventDefault(); n.classList.add("tenu"); const t = [...n.children], r = n.getBoundingClientRect(), a = t[0].getBoundingClientRect(), i = Math.max(0, Math.min(t.length - 1, Math.floor((ev.clientY - a.top) / Math.max(1, a.height)))), h = z$(`.rp-liste [data-abc="${t[i].dataset.vers}"]`), li = z$(".rp-liste"); t.forEach((y, j) => y.classList.toggle("on", j === i)); if (h && r) li.scrollTop += h.getBoundingClientRect().top - li.getBoundingClientRect().top; }, lache = () => { const n = z$(".rp-abc.tenu"); if (n) { n.classList.remove("tenu"); [...n.children].forEach(y => y.classList.remove("on")); } };
       z.addEventListener("pointerdown", abc); z.addEventListener("pointermove", abc); z.addEventListener("pointerup", lache); z.addEventListener("pointercancel", lache);
     }
     const W = z.ownerDocument.defaultView; if (W.ResizeObserver) { mesure = new W.ResizeObserver(t => { const r = z$(".rp"), w = t[0].contentRect.width; if (r) r.classList.toggle("large", w >= 760); }); mesure.observe(z); }
     peint();
   }
-  function quitte() { if (mesure) mesure.disconnect(); mesure = null; K = Z = null; }
+  function quitte() { if (mesure) mesure.disconnect(); mesure = null; if (O.plus) O.plus.quitte(); K = Z = null; }
   Resa.ecoute(quoi => {               // quelqu'un vient de réserver sur le site, ou d'entrer par l'autre porte
     if (!K) return; const l = Resa.deDate(O.jour()), n = new Set(l.map(r => r.id)); if (quoi === "recu" && connues) { const r = l.find(y => !connues.has(y.id) && y.src !== "porte" && y.src !== "appli"); if (r) K.parle(`Nouvelle réservation : ${Resa.nomDe(r)}, ${Resa.places(r.q)}${r.s === "attente" ? ", en attente" : ""}`); } connues = n;
   });

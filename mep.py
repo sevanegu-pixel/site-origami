@@ -1620,14 +1620,14 @@ def copie_editeur(out, versions, public, fabrique, depot="sevanegu-pixel/site-or
     # Chaque fichier de l'éditeur porte son empreinte dans son adresse : après une mise à jour,
     # l'appli ne mélange jamais une nouvelle page avec d'anciens scripts gardés en mémoire.
     import hashlib, re
-    page = os.path.join(dest, "index.html")
-    html = open(page, encoding="utf-8").read()
     def empreinte(m):
         f = os.path.join(dest, m.group(2))
         if not os.path.isfile(f):
             return m.group(0)
         return f'{m.group(1)}="{m.group(2)}?v={hashlib.sha1(open(f, "rb").read()).hexdigest()[:10]}"'
-    open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
+    for page in (os.path.join(dest, "index.html"), os.path.join(dest, "billetterie.html")):
+        html = open(page, encoding="utf-8").read()
+        open(page, "w", encoding="utf-8").write(re.sub(r'(src|href)="([\w.-]+\.(?:js|css))"', empreinte, html))
     json.dump(site, open(os.path.join(dest, "site.json"), "w", encoding="utf-8"), ensure_ascii=False)
     json.dump({"pages": charge()}, open(os.path.join(dest, "mise-en-page.json"), "w", encoding="utf-8"), ensure_ascii=False)
     import mediatheque      # les fichiers du site : leur nom lisible, les pages qui s'en servent, leur rangement (pour l'explorateur)

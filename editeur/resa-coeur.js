@@ -267,10 +267,10 @@ const Resa = (() => {
       pris.forEach(y => { delete y.vole; });
       if (souci) { E.souci = souci; rates++; envol = null; garde(); avise("souci"); if (souci !== "cle" && (pris.length || encore)) pousse(Math.min(120000, 4000 * 2 ** Math.min(rates, 5))); encore = false; return false; }
       const faits = new Set(pris.map(y => y.i)); rates = 0;
-      if (r.r) base = new Map(r.r.map(y => [y.id || "L" + sig([y.n, y.p, y.t, y.m]), entier(y)])); else applique(base, pris);
+      if (r.r) base = new Map(r.r.map(y => [y.id || "L" + sig([y.n, y.p, y.t, y.m]), entier(y)])); else { const non = new Set((r.rates || []).map(y => y.i)); applique(base, pris.filter(y => !non.has(y.i))); }
       file = file.filter(y => !faits.has(y.i)); vue = null;
       if (!E.vus[""]) E.vus[""] = maintenant();      // reliée à l'instant : ce qui est déjà là n'est pas « nouveau »
-      Object.assign(E, { v: r.v || E.v, t: Date.now(), souci: "" }); if (r.x) E.x = r.x; ["quota", "feuille", "script"].forEach(k => { if (r[k] != null) E[k] = r[k]; });
+      Object.assign(E, { v: r.v || E.v, t: Date.now(), souci: "" }); if (r.x) E.x = r.x; ["quota", "feuille", "script", "fin", "nom"].forEach(k => { if (r[k] != null) E[k] = r[k]; });
       if (corps.dates) E.sd = sd; if (corps.reglages) E.sg = sg; else if (r.g && (!E.g || (r.g.t || 0) > (E.g.t || 0))) { E.g = r.g; E.sg = sig(r.g); } if (corps.modeles) E.sm = sig(md);
       envol = null; garde(); avise(r.r || pris.length ? "recu" : "pareil");
       const mal = (r.mails || []).filter(y => !y.ok), ab = (r.rates || []); if (mal.length || ab.length) avise({ mails: mal, rates: ab });
@@ -280,7 +280,7 @@ const Resa = (() => {
   }
   function veille(ms) { clearInterval(minuteur); if (ms) minuteur = setInterval(() => { if (relie() && !(typeof document !== "undefined" && document.hidden)) synchro(); }, ms); }
   function regles(k) { if (!k) return E.g || {}; E.g = Object.assign({}, E.g, k, { t: Date.now() }); garde(); avise("regles"); pousse(); return E.g; }
-  const etat = () => ({ relie: relie(), envol: !!envol, attend: file.length, mails: file.filter(o => o.ml).length, t: E.t, souci: E.souci, quota: E.quota, feuille: E.feuille, script: E.script, neuves: neuves() });
+  const etat = () => ({ relie: relie(), envol: !!envol, attend: file.length, mails: file.filter(o => o.ml).length, t: E.t, souci: E.souci, quota: E.quota, feuille: E.feuille, script: E.script, fin: E.fin || 0, nom: E.nom || "", neuves: neuves() });
   function lacheMails(l) { const avant = file.length; file = file.filter(o => !o.ml || o.vole || (l && !l.includes(o.i))); vue = null; garde(); avise("change"); return avant - file.length; }      // « Ne pas l'envoyer »
 
   return { ETATS, SOURCES, branche, charge, garde, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, jalon: carte, toutes, une, deDate, dates, date, compte, attente, rang, repechables, neuve, neuves, vus, tient,

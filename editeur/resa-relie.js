@@ -71,6 +71,7 @@ const ResaRelie = (() => {
     let r; try { r = await parle(envoiSite(), h ? { f: "appareil", a: "ote", h } : { f: "appareil" }); } catch (e) { return false; }
     if (!r || !r.ok) { if (r && r.erreur === "cle") { L.u = ""; ecris(); met("cle"); } return false; } E.l = r.l; avise(); return true;
   }
+  async function porte(o) { try { return await parle(envoiSite(), Object.assign({ f: "appareil", a: "porte" }, o)); } catch (e) { return { ok: false, erreur: casse() }; } }      // une clé pour la billetterie d'un téléphone (resa-tel.js)
   function delie() { L.u = ""; ecris(); Resa.oublieSync(); met("cle", { a: "", l: null }); }      // cet ordinateur ne reçoit plus rien ; ce qu'il sait y reste
 
   /* ---------- le rythme : souvent quand la fenêtre est ouverte, rarement sinon (Google compte le temps) ---------- */
@@ -92,5 +93,5 @@ const ResaRelie = (() => {
     if (typeof doc === "undefined" || !doc || !doc.body) return void setTimeout(depart, 1500);
     setTimeout(() => prete().then(() => { if (relie()) Resa.synchro(); }).catch(() => {}), 3000);
   })();
-  return { prete, empreinte, sha, relie, veut, sert, verifie, demandeCode, donneCode, appareils, delie, veille, etat: () => E, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); } };
+  return { prete, empreinte, sha, relie, veut, sert, verifie, demandeCode, donneCode, appareils, porte, delie, veille, etat: () => E, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); } };
 })();

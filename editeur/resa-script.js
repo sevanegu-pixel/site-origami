@@ -422,7 +422,7 @@ function resaRelie_(r) {
 function resaAppareil_(r) {
   var q = resaQui_(r), l;
   if (!q || q.porte) return { ok: false, erreur: 'cle' };
-  if (r.a === 'porte') return { ok: true, cle: resaNeuf_(r.nom || 'Billetterie', { porte: 1, d: (r.d || []).map(String).slice(0, 40), fin: Math.min(+r.fin || 0, Date.now() + 32 * 86400000) }) };
+  if (r.a === 'porte') { r.fin = Math.min(+r.fin || 0, Date.now() + 370 * 86400000); return { ok: true, fin: r.fin, cle: resaNeuf_(r.nom || 'Billetterie', { porte: 1, d: (r.d || []).map(String).slice(0, 40), fin: r.fin }) }; }
   l = resaAppareils_();
   if (r.a === 'ote') {
     l.forEach(function (y) { if (y.h === RESA_CLE && y.h.slice(0, 12) === r.h) resaProps_().setProperty('RESA_OTES', (resaProps_().getProperty('RESA_OTES') || '') + ' ' + y.h); });
@@ -447,7 +447,7 @@ function resaSynchro_(r) {
       var ote = []; T = resaTable_(); l = resaLignes_(T);
       r.ops.forEach(function (o) {
         var b = l.filter(function (y) { return y.id === o.r; })[0], k = o.k || {}, date = b ? b.d : k.d, vu = o.ml && C.get('op:' + o.i);
-        if (q.porte && (q.d.indexOf(date) < 0 || o.k === null || (k.d && q.d.indexOf(k.d) < 0))) return rend.rates.push({ i: o.i, erreur: 'droit' });
+        if (q.porte && (q.d.indexOf(date) < 0 || (o.k === null && b && b.src !== 'porte') || (k.d && q.d.indexOf(k.d) < 0))) return rend.rates.push({ i: o.i, erreur: 'droit' });
         if (o.k === null) { if (b) { ote.push(b); l.splice(l.indexOf(b), 1); } return; }
         if (!b) {
           if (!o.neuf) return rend.rates.push({ i: o.i, erreur: 'absente' });
@@ -458,7 +458,7 @@ function resaSynchro_(r) {
           Object.keys(k).forEach(function (c) { if (c !== 'id' && c !== 'ligne') b[c] = k[c]; });
           resaEcrit_(T, l, b, k);
         }
-        if (o.ml && !vu) { mails.push([o.ml, b, o.v]); C.put('op:' + o.i, '1', 21600); }      // une demande renvoyée après une coupure n'écrit pas deux fois à la personne
+        if (o.ml && !vu && !q.porte) { mails.push([o.ml, b, o.v]); C.put('op:' + o.i, '1', 21600); }      // une demande renvoyée après une coupure n'écrit pas deux fois à la personne
       });
       ote.sort(function (a, b) { return b.ligne - a.ligne; }).forEach(function (b) { T.f.deleteRow(b.ligne); });
       return { ok: true };
@@ -468,8 +468,8 @@ function resaSynchro_(r) {
     if (mails.length) rend.mails = resaPart_(mails);
   }
   l = resaLignes_(resaTable_());
-  if (q.porte) { l = l.filter(function (y) { return q.d.indexOf(y.d) >= 0; }); rend.x = q.d.map(resaDate_).filter(Boolean); rend.fin = q.fin; }
-  l = l.map(function (b) { var o = {}; Object.keys(b).forEach(function (k) { if (['ligne', 'e', 'j', 'h', 'du'].indexOf(k) < 0 && b[k] && !(Array.isArray(b[k]) && !b[k].length)) o[k] = b[k]; }); return o; });
+  if (q.porte) { l = l.filter(function (y) { return q.d.indexOf(y.d) >= 0; }); rend.x = q.d.map(resaDate_).filter(Boolean); rend.fin = q.fin; rend.nom = q.nom; }      // l'entrée n'a besoin ni des adresses ni des liens secrets
+  l = l.map(function (b) { var o = {}; Object.keys(b).forEach(function (k) { if (['ligne', 'e', 'j', 'h', 'du'].concat(q.porte ? ['c', 'm', 'ml'] : []).indexOf(k) < 0 && b[k] && !(Array.isArray(b[k]) && !b[k].length)) o[k] = b[k]; }); return o; });
   v = resaEmpreinte_(JSON.stringify(l)).slice(0, 16); rend.v = v;
   if (v !== r.v) rend.r = l;
   if (!q.porte) { rend.quota = MailApp.getRemainingDailyQuota(); rend.feuille = resaClasseur_().getUrl(); rend.script = RESA_VERSION; rend.nom = q.nom; rend.g = resaPrend_('reglages'); }
