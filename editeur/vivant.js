@@ -345,7 +345,8 @@ function mepVit(doc) {
   }
 
   /* ----- formulaire : le message part par la messagerie du visiteur, ou par un service d'envoi ----- */
-  function formulaire(f) {
+  function formulaire(f, memo) {
+    if (f.classList.contains("mepw-fx") && typeof mepFormulaire === "function") { mepFormulaire(f, doc, memo); if (typeof suitHauteur === "function") suitHauteur(f); return; }      // fait dans le créateur de formulaires (formulaires-vit.js) ; sa section s'allonge avec lui (hauteurs.js)
     var etat = f.querySelector(".mepw-form-etat"), dit = function (t, mal) { if (etat) { etat.textContent = t; etat.classList.toggle("mal", !!mal); } };
     f.addEventListener("submit", function (ev) {
       ev.preventDefault();

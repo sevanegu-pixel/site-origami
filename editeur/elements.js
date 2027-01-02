@@ -459,11 +459,13 @@ const cssZones = () => {
 const tientZones = aj => aj.some(a => a.type === "boite" && estAjout(a.dans) && aj.some(m => m.type !== "boite" && cleAjout(m) === a.dans));
 function cssElements(aj) {            // les règles dont ces ajouts ont besoin, chacune une seule fois
   const vus = {}, zones = tientZones(aj), tenu = (k, t) => zones && TIENT[k] ? TIENT[k](t) : t, regles = k => tenu(k, CSS_ELEMENTS[k]);
+  let propres = "";    // propres : celles qu'un objet est seul à avoir (un formulaire du créateur, formulaires-allure.js)
   aj.forEach(a => {
     const E = ELEMENTS[a.type];
-    if (E) (typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
+    if (E) (E.cles ? E.cles(a) : typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
+    if (E && E.cssPropre) propres += E.cssPropre(a);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
   const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]);
-  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("") + (zones ? cssZones() : "") : "";
+  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("") + (zones ? cssZones() : "") + propres : "";
 }

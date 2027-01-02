@@ -1,0 +1,66 @@
+/* Origami Atelier : la fenêtre « Passages d'une page à l'autre » (passages.js) */
+.psg-tout{position:absolute;inset:0;display:flex;container:psg/size}
+.psg-pages{flex:none;width:194px;padding:10px 8px;border-right:1px solid var(--trait);background:#100e17;overflow:auto}
+.psg-pages h4{margin:14px 10px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--doux);font-weight:600}
+.psg-pages button{display:block;width:100%;margin:0 0 1px;padding:5px 10px;border-color:transparent;background:none;text-align:left;overflow:hidden}
+.psg-pages button.n1{padding-left:24px}
+.psg-pages b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psg-pages small{display:block;font-size:11px;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psg .psg-pages p{margin:0 10px 6px}
+.psg-pages button.sien small{color:var(--lav)}
+.psg-pages button.on{background:#1d1930;border-color:var(--lav)}
+.psg-corps{flex:1;min-width:0;padding:14px 18px 28px;overflow:auto;container-type:inline-size}
+.psg-corps h3{margin:0 0 10px;font-size:16px}
+.psg-corps h4{margin:0 0 8px;font-size:13px;font-weight:600}
+.psg-opt{margin-top:20px;padding-top:14px;border-top:1px solid var(--trait)}
+.psg .segs{margin:0}.psg .psg-qui{margin:0 0 12px;max-width:460px}
+.psg .petit{margin:6px 0 0;line-height:1.45}
+.psg .rang{grid-template-columns:104px minmax(0,1fr);gap:8px;margin:6px 0 0}
+.psg .rang.seul{display:block}
+.psg .outils{margin:10px 0 0}.psg-montre .outils{grid-template-columns:repeat(3,1fr)}.psg-montre .outils button{padding:5px 4px}
+.psg button.lien{display:inline;width:auto;padding:0;border:0;background:none;color:var(--lav);text-decoration:underline;font-size:inherit}
+.psg input[type=text]{-webkit-user-select:text;user-select:text}
+.psg-haut{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+@container (max-width:520px){.psg-haut{grid-template-columns:minmax(0,1fr)}}
+/* assez de place : l'aperçu et les réglages restent en haut, les vignettes défilent dessous */
+@container psg (min-width:700px) and (min-height:560px){
+  .psg-corps{display:flex;flex-direction:column;padding-bottom:0;overflow:hidden}
+  .psg-corps>*{flex:none}
+  .psg-haut{align-items:stretch}
+  .psg-regl{position:relative}
+  .psg-regl>div{position:absolute;inset:0 -6px 0 0;padding-right:6px;overflow:auto}
+  .psg-bas{flex:1 1 0;min-height:0;margin:12px -18px 0;padding:0 18px 24px;border-top:1px solid var(--trait);overflow:auto}
+  .psg-bas .psg-fam{top:0;margin-top:0}
+}
+.psg-scene{position:relative;aspect-ratio:1280/800;border-radius:8px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--trait);cursor:pointer}
+.psg-ecran{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden;pointer-events:none}
+.psg-ecran>.psg-p,.psg-ecran>canvas{position:absolute;left:0;top:0;width:100%;height:100%;backface-visibility:visible}
+.psg-ecran>canvas{z-index:5}
+.psg-p iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.psg-fausse{position:absolute;inset:0;display:grid;place-items:center;padding:4%;background:#1d1930;color:#fff;font:600 74px/1.1 Georgia,serif;text-align:center}
+.psg-p+.psg-p .psg-fausse{background:var(--lav);color:#150b38}
+.psg-fam{position:sticky;top:-14px;z-index:3;display:flex;flex-wrap:wrap;gap:5px;margin:18px -18px 0;padding:8px 18px;background:var(--noir)}
+.psg-fam button{padding:4px 9px;font-size:12px}
+.psg-fam button.on{border-color:var(--lav);background:#1d1930;color:#fff}
+.psg-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px;margin:4px 0 0}
+.psg-grille button{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:5px 5px 6px;font-size:11.5px;line-height:1.25;text-align:center;white-space:normal}
+.psg-grille button.on,.psg-grille button.coche{border-color:var(--lav);background:#1d1930;color:#fff}
+.psg-grille button.coche::after{content:"✓";position:absolute;top:8px;right:8px;z-index:6;width:17px;height:17px;border-radius:50%;background:var(--lav);color:#150b38;font:700 11px/17px system-ui,sans-serif}
+.psg-grille button>span{display:block}
+.psg-mini{position:relative;isolation:isolate;display:block;width:100%;aspect-ratio:16/10;border-radius:5px;overflow:hidden;background:#000;container-type:size}
+.psg-grille button:not(:has(.psg-mini))::before{content:"";display:block;width:100%;aspect-ratio:16/10;border-radius:5px;background:#100e17}
+.psg-mini.rien{background:repeating-linear-gradient(135deg,#1d1930 0 6px,#14111f 6px 12px)}
+.psg-mini.surprise{display:grid;place-items:center;background:#1d1930;color:var(--lav);font:600 30px/1 Georgia,serif}
+.psg-mini>*{position:absolute;left:0;top:0;width:100%;height:100%}
+.psg-mini>canvas{z-index:5}
+/* les deux petites pages dessinées des vignettes : une claire à gros titre, une violette à bande de travers */
+.psg-a{background:linear-gradient(#150b38,#150b38) 8% 9%/22% 5% no-repeat,linear-gradient(#150b38,#150b38) 92% 9%/34% 3% no-repeat,linear-gradient(#150b38,#150b38) 12% 42%/62% 15% no-repeat,linear-gradient(#150b38,#150b38) 9% 62%/40% 15% no-repeat,linear-gradient(#8f8a9f,#8f8a9f) 9% 84%/52% 4% no-repeat,linear-gradient(#8f8a9f,#8f8a9f) 9% 92%/44% 4% no-repeat,#f4f1ea}
+.psg-n{background:linear-gradient(#fff,#fff) 8% 9%/22% 5% no-repeat,linear-gradient(#fff,#fff) 92% 9%/34% 3% no-repeat,radial-gradient(circle at 70% 55%,#ffd23f 0 24cqh,transparent 24.6cqh),linear-gradient(168deg,transparent 64%,#1d1150 64.5%),#9781ff}
+/* le passage joué en grand, à la place de la page ouverte */
+.psg-arrive{position:absolute!important;inset:0;width:100%;height:100%;border:0}
+#cadre>canvas.psg-arrive{z-index:5;pointer-events:none}
+iframe.psg-arrive{background:#fff}
+body.psg-joue #cadre{overflow:hidden}
+body.psg-joue #frame{position:absolute;inset:0;pointer-events:none}
+body.psg-joue #calque,body.psg-joue #jalons,body.psg-joue #bouclier{visibility:hidden!important}
+.psg-bas:not(:has(*)){border:0!important}
