@@ -11,11 +11,11 @@
 "use strict";
 const CLE_REGLES = "mep-regles", EP_REGLE = 20;
 const GRILLE0 = { d: { on: false, n: 12, e: 20, m: 40, l: 1200 }, t: { on: false, n: 8, e: 16, m: 24, l: 0 }, m: { on: false, n: 4, e: 12, m: 16, l: 0 } };
-const RG = (() => {                   // on : règles et repères montrés · verrou : repères qu'on ne peut plus prendre · obj, rep : à quoi les objets s'aimantent
+const RG = (() => {                   // on : règles et repères montrés · verrou : repères qu'on ne peut plus prendre · obj, rep : à quoi les objets s'aimantent · marges, avert, margesQ : les marges du site (plus-marges.js)
   let r = null;
   try { r = JSON.parse(localStorage.getItem(CLE_REGLES) || "{}"); } catch (e) {}
-  r = Object.assign({ on: false, verrou: false, obj: true, rep: true }, r && typeof r === "object" && !Array.isArray(r) ? r : {});
-  ["grille", "pages"].forEach(k => { if (!r[k] || typeof r[k] !== "object" || Array.isArray(r[k])) r[k] = {}; });
+  r = Object.assign({ on: false, verrou: false, obj: true, rep: true, marges: false, avert: true }, r && typeof r === "object" && !Array.isArray(r) ? r : {});
+  ["grille", "pages", "margesQ"].forEach(k => { if (!r[k] || typeof r[k] !== "object" || Array.isArray(r[k])) r[k] = {}; });
   return r;
 })();
 // jalonSel (déclaré dans editeur.js) : le repère choisi, { k, axe, i }
@@ -30,29 +30,11 @@ function photoJalons() {              // les repères tels qu'on les voit, sans 
 let dernierJ = photoJalons(), tientJ = false;      // les repères tels qu'ils étaient au dernier geste fini ; tientJ : un geste est en cours, il ne comptera qu'une fois
 
 function ecritRegles() { try { localStorage.setItem(CLE_REGLES, JSON.stringify(RG)); } catch (e) {} sigRegles = sigJalons = "?"; }
-function gardeRegles() {              // garde les réglages sur cet ordinateur ; si les repères ont changé, le geste se range pour « Annuler » (pileJ, dans editeur.js), à son tour parmi les gestes sur la page
+function gardeRegles() {              // garde les réglages sur cet ordinateur ; si les repères ont changé, le geste se range parmi les autres, pour « Annuler » (fil.js)
   ecritRegles();
   const j = photoJalons();
   if (tientJ || j === dernierJ) return;
-  pileJ.push({ n: pile.length, r: dernierJ }); if (pileJ.length > 80) pileJ.shift();      // n : la hauteur de la pile de la page à ce moment-là
-  dernierJ = j; avenirJ = []; avenir = [];
-  etat();
-}
-function reculeJalons(arriere) {      // ⌘Z (arriere) ou ⌘⇧Z : si le dernier geste portait sur un repère, c'est lui qu'on défait ou qu'on refait ; rend vrai dans ce cas
-  if (jadis) return false;
-  const de = arriere ? pileJ : avenirJ, vers = arriere ? avenirJ : pileJ, x = de[de.length - 1];
-  if (!x || x.n < (arriere ? pile : avenir).length) return false;      // un geste sur la page est venu après : c'est son tour
-  de.pop();
-  if (x.tei != null) {                // le dernier geste portait sur une couleur ou une police du site (teintes.js)
-    vers.push({ n: (arriere ? avenir : pile).length, tei: Teintes.remet(x.tei, arriere) });
-    dit(arriere ? "Couleurs du site : le dernier geste est annulé" : "Couleurs du site : le geste est rétabli"); peint(); return true;
-  }
-  vers.push({ n: (arriere ? avenir : pile).length, r: dernierJ });
-  RG.pages = JSON.parse(x.r); dernierJ = x.r; jalonSel = null;
-  if (!RG.on) RG.on = true;           // qu'on voie ce qui revient
-  ecritRegles(); habilleRegles();
-  dit(arriere ? "Repères : le dernier geste est annulé" : "Repères : le geste est rétabli"); peint();
-  return true;
+  Fil.repere(dernierJ, j); dernierJ = j; etat();
 }
 const hautPage = () => doc.documentElement.scrollHeight;      // largePage() (editeur.js) : la largeur où la page se met en page
 
@@ -125,7 +107,7 @@ function aimantsRegles() {            // ce à quoi un objet s'aimante en plus d
   if (!RG.rep || !doc || fenId) return R;
   if (RG.on) jalons().forEach(q => R.push(q.axe === "v" ? { l: q.x, r: q.x, t: 0, b: 0, axe: "x", fort: true } : { l: 0, r: 0, t: q.x, b: q.x, axe: "y", fort: true }));      // fort : un repère posé passe avant un objet voisin
   if (grille().on) colonnes().forEach(c => R.push({ l: c.l, r: c.r, t: 0, b: 0, axe: "x", bords: true }));      // bords : une colonne attire par ses deux bords, pas par son milieu
-  return R;
+  return R.concat(Marges.aimants());
 }
 
 /* ---------- les règles ---------- */
@@ -176,19 +158,20 @@ function reglesAJour() {
   dessineRegle(regleY, false, oy, zoom, H, r ? [r.t, r.b] : null, q && q.axe === "h" ? q.x : m ? m.y : null, hp);
 }
 function jalonsAJour() {              // les repères et la grille, par-dessus la page
-  const montre = !!doc && mode === "edit" && !jadis && !fenId, G = montre && grille().on ? grille() : null, L = montre && RG.on ? jalons() : [];      // pas pendant qu'on compose une fenêtre surgissante : elle tient à l'écran, pas à la page
-  const allume = !!RG.on || !!grille().on;      // le bouton 📏 dit si quelque chose est montré (la grille dépend de la version et de l'appareil)
+  const montre = !!doc && mode === "edit" && !jadis && !fenId, G = montre && grille().on ? grille() : null, L = montre && RG.on ? jalons() : [], M = montre ? Marges.aMontrer() : null;      // pas pendant qu'on compose une fenêtre surgissante : elle tient à l'écran, pas à la page
+  const allume = !!RG.on || !!grille().on || !!RG.marges;      // le bouton 📏 dit si quelque chose est montré (la grille dépend de la version et de l'appareil)
   if (allume !== allumeRegles) { allumeRegles = allume; $("#regles").classList.toggle("on", allume); }
   let sig = "";
-  if (montre && (G || L.length)) {
+  if (montre && (G || M || L.length)) {
     const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect();
-    sig = JSON.stringify([zoom, f.left - s.left, f.top - s.top, f.width, f.height, win.scrollX, win.scrollY, largePage(), G, L.map(q => [q.k, q.axe, q.i, q.x]), sel ? 0 : jalonSel, RG.verrou]);
+    sig = JSON.stringify([zoom, f.left - s.left, f.top - s.top, f.width, f.height, win.scrollX, win.scrollY, largePage(), G, L.map(q => [q.k, q.axe, q.i, q.x]), sel ? 0 : jalonSel, RG.verrou, M]);
   }
   if (sig === sigJalons) return;
   sigJalons = sig; voileJalons.textContent = "";
   if (!sig) return;
   const f = frame.getBoundingClientRect(), s = scene.getBoundingClientRect(), ox = f.left - s.left - win.scrollX * zoom, oy = f.top - s.top - win.scrollY * zoom;
   if (G) colonnes().forEach(c => { const d = document.createElement("i"); d.className = "colonne"; d.style.cssText = `left:${ox + c.l * zoom}px;width:${(c.r - c.l) * zoom}px;top:${f.top - s.top}px;height:${f.height}px`; voileJalons.appendChild(d); });
+  if (M) Marges.dessine(M, ox, oy, f.top - s.top, f.height);
   L.forEach((q, n) => {
     const d = document.createElement("i"), ici = !sel && jalonSel && jalonSel.k === q.k && jalonSel.axe === q.axe && jalonSel.i === q.i;
     d.className = "jalon " + q.axe + (q.tous ? " tous" : "") + (ici ? " on" : "") + (RG.verrou ? " fixe" : "");
@@ -248,9 +231,10 @@ function habilleRegles() {            // les règles se montrent ou se cachent :
   document.body.classList.toggle("regles", !!RG.on);
   taille(); signature = ""; sigRegles = sigJalons = "?";
 }
-function basculeRegles(quoi) {        // "on" (Maj+R), "grille" (Maj+G), "verrou", "obj", "rep"
+function basculeRegles(quoi) {        // "on" (Maj+R), "grille" (Maj+G), "marges" (Maj+M), "verrou", "obj", "rep", "avert"
   if (quoi === "grille") { const g = grille(true); g.on = !g.on; dit(g.on ? "Grille de colonnes montrée : les objets s'y aimantent" : "Grille de colonnes cachée"); }
-  else { RG[quoi] = !RG[quoi]; if (quoi === "on") { if (!RG.on) jalonSel = null; dit(RG.on ? "Règles et repères montrés (Maj+R les cache)" : "Règles et repères cachés : vos repères sont gardés"); } }
+  else { RG[quoi] = !RG[quoi]; if (quoi === "on") { if (!RG.on) jalonSel = null; dit(RG.on ? "Règles et repères montrés (Maj+R les cache)" : "Règles et repères cachés : vos repères sont gardés"); }
+    if (quoi === "marges") dit(RG.marges ? "Marges du site montrées (Maj+M les cache)" : "Marges du site cachées"); }
   gardeRegles(); habilleRegles(); peint();
 }
 function milieuVu() {                 // le milieu de ce qu'on voit de la page, pour y poser un repère
@@ -258,11 +242,11 @@ function milieuVu() {                 // le milieu de ce qu'on voit de la page, 
 }
 function menuRegles(x, y, ici) {      // le menu « Affichage » (bouton 📏, coin des règles) ; ici : un point de la page où poser un repère
   const ok = v => (v ? "✓ " : "\u2003 "), edit = jalonsPermis(), m = doc ? ici || milieuVu() : { x: 0, y: 0 };
-  ouvreMenu(x, y, [{ l: ok(RG.on) + "Règles et repères", k: "Maj+R", f: () => basculeRegles("on") }, { l: ok(grille().on) + "Grille de colonnes", k: "Maj+G", f: () => basculeRegles("grille") },
+  ouvreMenu(x, y, [{ l: ok(RG.on) + "Règles et repères", k: "Maj+R", f: () => basculeRegles("on") }, { l: ok(grille().on) + "Grille de colonnes", k: "Maj+G", f: () => basculeRegles("grille") }, { l: ok(RG.marges) + "Marges du site", k: "Maj+M", f: () => basculeRegles("marges") },
     { l: ok(RG.verrou) + "Verrouiller les repères", f: () => basculeRegles("verrou") }, "-",
-    { l: ok(RG.obj) + "S'aimanter aux objets", f: () => basculeRegles("obj") }, { l: ok(RG.rep) + "S'aimanter aux repères et à la grille", f: () => basculeRegles("rep") }, "-",
+    { l: ok(RG.obj) + "S'aimanter aux objets", f: () => basculeRegles("obj") }, { l: ok(RG.rep) + "S'aimanter aux repères, aux marges et à la grille", f: () => basculeRegles("rep") }, "-",
     { l: "Poser un repère vertical" + (ici ? " ici" : ""), off: !edit, f: () => { poseJalon("v", m.x); peint(); } }, { l: "Poser un repère horizontal" + (ici ? " ici" : ""), off: !edit, f: () => { poseJalon("h", m.y); peint(); } },
-    { l: "Effacer les repères de cette page", off: !edit, f: effaceJalons }, { l: "Régler la grille et les repères…", off: !edit, f: () => { if (sel || sels.length) choisit(null); jalonSel = null; plisG.regles = true; peint(); const g = $('[data-g="regles"]', panneau); if (g) g.scrollIntoView({ block: "nearest" }); } }]);
+    { l: "Effacer les repères de cette page", off: !edit, f: effaceJalons }, { l: "Régler les marges, la grille et les repères…", off: !edit, f: () => { if (sel || sels.length) choisit(null); jalonSel = null; plisG.regles = plisG.sitemarges = true; peint(); const g = $('[data-g="sitemarges"]', panneau); if (g) g.scrollIntoView({ block: "nearest" }); } }]);
 }
 
 /* ---------- le volet de droite ---------- */
@@ -285,7 +269,7 @@ function groupeRegles() {             // le groupe « Règles, repères et grill
     <div class="rang"><label>Toutes faites</label><div class="segs">${(appareil === "d" ? [["12", "12 col."], ["6", "6"], ["3", "3"], ["2", "2"]] : appareil === "t" ? [["8", "8 col."], ["4", "4"], ["3", "3"], ["2", "2"]] : [["4", "4 col."], ["2", "2"], ["1", "1"]]).map(o => `<button data-rgp="${o[0]}">${o[1]}</button>`).join("")}</div></div>
     <p class="petit">La grille vaut pour toutes les pages de cette version du site.</p>
     <h3>Aimantation</h3>
-    ${coche("obj", "Aux autres objets", RG.obj, "Bords, milieux et écarts égaux des objets et des zones voisines")}${coche("rep", "Aux repères et à la grille", RG.rep)}
+    ${coche("obj", "Aux autres objets", RG.obj, "Bords, milieux et écarts égaux des objets et des zones voisines")}${coche("rep", "Aux repères, aux marges et à la grille", RG.rep)}
     <p class="petit">⌘ enfoncé pendant qu'on glisse : sans aucun aimant.</p>`);
 }
 function peintJalon() {               // le volet, quand un repère est choisi

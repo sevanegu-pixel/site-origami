@@ -2,9 +2,9 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 600 secondes) sans rien savoir. L'essai entier prend de quatre à cinq
-// minutes sur le Mac de GitHub, et plus de six quand il est lent (le 30.12.2026, arrêté à 360 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 560000))]);
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
+// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -2278,22 +2278,57 @@ if (Teintes.la()) {
     const mail350 = mailSite(); Agd.change(a => { a.evs[0].resa = { m: "mail", u: mail350 }; }); changeMail("essai@exemple.ch"); await dort350(40); verifie(Agd.lis().evs[0].resa.u === "essai@exemple.ch" && !("out" in store.pages[CLE_AGD]), "l'adresse de contact changée suit dans l'agenda"); changeMail(mail350);
     Agd.reprendSite(); await dort350(60); verifie(agendaDates().length === nb + 2 && !!Agd.lis().gab, "les dates des pages entrent dans l'agenda (" + agendaDates().length + " pour " + nb + " + 2)");
   } finally {
-    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
+    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); Fil.dehors([CLE_AGD]); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
 }
+// 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
+// se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
+{
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
+  if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
+  const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
+  try {
+    // un en-tête commun à toutes les pages : une section ajoutée, mise partout, puis supprimée d'un ⌫
+    let s360; verifie(await fait360(() => { ajouteSection(); s360 = sel; }) === 1, "fil : une section ajoutée fait une action"); verifie(await fait360(() => { P.el[s360].alias = "En-tête"; secDe(s360).dans = "main"; partageSection(s360, true); }) === 1 && !!P.sec.find(x => cleSection(x) === s360).partout, "fil : mise sur toutes les pages");
+    await va360("contact.html"); verifie(!!trouve(s360), "fil : elle est sur l'autre page"); await va360("index.html"); const n1 = nb360();
+    choisit(trouve(s360), false, true); supprimer("toutes"); Fil.clos(); verifie(nb360() === n1 + 1 && !trouve(s360), "fil : supprimée, une action de plus"); await va360("contact.html"); verifie(!trouve(s360), "fil : elle manque aussi sur l'autre page");
+    window.atelier.annuler(); await dort360(150); verifie(page === "contact.html" && !!trouve(s360) && /« En-tête » est de retour, sur toutes les pages/.test(mot360()), "fil : « Annuler » depuis l'autre page la ramène, sans changer de page, et le dit (" + mot360() + ")");
+    document.querySelector("#mot button").click(); await dort360(150); verifie(!trouve(s360) && nb360() === n1 + 1, "fil : « Rétablir », au bout du mot, la retire de nouveau"); window.atelier.annuler(); await dort360(150); await va360("index.html"); verifie(!!trouve(s360), "fil : elle est revenue là d'où elle était partie");
+    // ce qui ne se voit que sur une page : l'appli y va, et l'entoure
+    let o360; await fait360(() => { NOUVEAUX.texte(); o360 = sel; }); await fait360(() => couleur360(o360, "#ff0000")); await va360("contact.html"); window.atelier.annuler(); await la360("index.html"); await attends(() => /outline/.test((doc.getElementById("mep-fil-css") || {}).textContent || ""), "le trait autour de ce qui a changé", 3000);
+    verifie(trouve(o360) && P.el[o360].c.color !== "#ff0000" && /sur la page « Accueil »/.test(mot360()), "fil : un réglage d'une seule page, l'appli ouvre la page et l'entoure (" + mot360() + ")");
+    // le thème, un nom de page, l'agenda : depuis n'importe où
+    const c360 = themeSite().couleurs[2], v360 = c360.v; verifie(await fait360(() => { const t = copie(themeSite()); t.couleurs[2].v = "#12ab34"; changeTheme(x => { x.couleurs[2].v = "#12ab34"; }); }) === 1, "fil : une couleur du thème"); await va360("contact.html"); window.atelier.annuler(); await dort360(120); verifie(themeSite().couleurs[2].v === v360 && page === "contact.html", "fil : elle s'annule depuis une autre page, sans en changer");
+    const nom360 = nomPage("contact.html"); verifie(await fait360(() => { nommePage("contact.html", "Nous écrire"); apresPlan(); }) === 1, "fil : une page renommée"); window.atelier.annuler(); await dort360(60); verifie(nomPage("contact.html") === nom360 && /renommée « Nous écrire »/.test(mot360()), "fil : son nom revient (" + mot360() + ")");
+    const a360 = JSON.stringify(store.pages[CLE_AGD] || null); verifie(await fait360(() => Agd.change(a => { a.evs.push({ id: "e360", ag: Agd.agendaOffice(a), t: "La Vouivre", dates: [{ id: "d360", d: "2031-03-12", h: "20:00" }] }); })) === 1, "fil : un événement de l'agenda"); window.atelier.annuler(); await dort360(60); verifie(JSON.stringify(store.pages[CLE_AGD] || null) === a360 && /La Vouivre/.test(mot360()), "fil : il s'annule comme le reste (" + mot360() + ")");
+    window.atelier.retablir(); await dort360(60); verifie(/La Vouivre » est de retour/.test(mot360()), "fil : et se rétablit"); window.atelier.annuler(); await dort360(60);
+    // la main sur un curseur du volet : ⌘Z est pour le site ; dans une case qu'on remplit, pour les lettres
+    await va360("index.html"); choisit(trouve(o360)); const cur360 = panneau.querySelector('input[type="range"][data-k]'), case360 = panneau.querySelector('input[type="number"][data-k]'); verifie(!enSaisie(cur360), "fil : un curseur n'est pas une case où l'on écrit"); case360.dispatchEvent(new Event("input", { bubbles: true })); verifie(enSaisie(case360), "fil : une case qu'on remplit en est une"); case360.dispatchEvent(new Event("change", { bubbles: true })); verifie(!enSaisie(case360), "fil : une fois validée, ⌘Z est de nouveau pour le site"); Fil.clos();
+    // la liste des dernières actions
+    const n2 = nb360(); await fait360(() => couleur360(o360, "#00ff00")); const apres1 = tout360(); await fait360(() => couleur360(o360, "#0000ff")); await va360("contact.html"); await fait360(() => NOUVEAUX.rectangle()); verifie(nb360() === n2 + 3, "fil : trois actions de plus, sur deux pages");
+    document.querySelector("#fil-actions").click(); await dort360(60); const l360 = [...document.querySelectorAll("#fil-liste [data-va]")].map(b => b.textContent); verifie(/^Ajout de « Rectangle »/.test(l360[0]) && /^Couleur de .*Accueil/.test(l360[1]) && l360.length >= 4, "fil : la liste les montre, avec leur page (" + l360.slice(0, 3).join(" | ") + ")");
+    document.querySelector('#fil-liste [data-va="2"]').click(); await la360("index.html"); verifie(nb360() === n2 + 1 && tout360() === apres1, "fil : un clic ramène le site juste après cette action (" + mot360() + ")"); document.querySelector("#mot button").click(); await la360("contact.html"); verifie(nb360() === n2 + 3, "fil : et « Rétablir » fait le chemin inverse");
+    // un geste qui ne va pas dans le fichier du site
+    let hors360 = 2; const ajoute360 = Fil.ajoute; ajoute360("Essai hors du fichier", { defait: () => { hors360 = 1; }, refait: () => { hors360 = 2; }, ou: "Ailleurs", retour: "L'essai est de retour" }); window.atelier.annuler(); verifie(hors360 === 1 && /L'essai est de retour/.test(mot360()), "fil : ce qui vit hors du fichier s'annule à son tour"); window.atelier.retablir(); verifie(hors360 === 2, "fil : et se refait"); window.atelier.annuler();
+  } finally {
+    let g = 0; while (nb360() > n360 && g++ < 60) Fil.recule(true); choisit(null); if (page !== "index.html") await va360("index.html"); if (regles360 === null) localStorage.removeItem("mep-regles"); else localStorage.setItem("mep-regles", regles360);
+  }
+  verifie(JSON.stringify(P) === P360 && tout360() === debut360 && [...sales].sort().join() === sales360 && erreursJs.length === err360, "fil : tout annulé, le site est comme avant, sans erreur (" + [...sales].join() + " ; " + erreursJs.slice(err360, err360 + 2).join(" ; ") + ")");
+}
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
-  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
+  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
     const photos99 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
     choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos99, photos99.map(() => null)) : suite(photos99[0], null);
-    window.confirm = () => true;      // « cette page a déjà un en-tête commun : en ajouter un deuxième ? »
     const ids99 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos99.length || !MODELES[id].photos));
     verifie(ids99.length >= (photos99.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids99.length + ")");
     const fautes99 = [];
     for (const id of ids99) {
       const s0 = P.sec.length, a0 = P.aj.length, n = pile.length; NOUVEAUX["mod:" + id]();
+      const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
       if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
@@ -2301,7 +2336,7 @@ if (Teintes.la()) {
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
     verifie(!fautes99.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes99.join(" | ") + ")");
-  } finally { choisirPhoto = photo99; window.confirm = conf99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
+  } finally { choisirPhoto = photo99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P99, "modèles de sections : tout annulé, la page est comme avant");
 }
 // 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
@@ -2456,6 +2491,35 @@ if (Teintes.la()) {
   } finally { passeSurvol(false); choisit(null); while (pile.length > n301) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P301, "ombres et bordures : tout annulé, la page est comme avant");
 }
+// 302. Les marges du site, en option (plus-marges.js), et les sections « pleine largeur, avec marge » (plus-place.js) : les deux lignes, ce qui en sort,
+// « Ramener », « C'est voulu » ; une section en carte sur ordinateur et sur téléphone ; une section du gabarit dont le contenu rétrécit avec elle.
+{
+  choisit(null); range(); const P302 = JSON.stringify(P), n302 = pile.length, RG302 = JSON.stringify(RG), dort302 = ms => new Promise(f => setTimeout(f, ms)), vue302 = async v => { document.querySelector(`#appareil [data-v="${v}"]`).click(); await dort302(350); };
+  const lignes302 = () => [...voileJalons.querySelectorAll(".marge")].map(m => { const r = m.getBoundingClientRect(); return (r.left + r.width / 2 - frame.getBoundingClientRect().left) / zoom; }), mot302 = () => document.getElementById("mg-note");
+  const ton302 = k => panneau.querySelector(`[data-act="${k}"]`).click(), large302 = k => panneau.querySelector(`[data-act="secMarge"][data-v="${k}"]`).click(), cadre302 = e => { const r = e.getBoundingClientRect(); return [r.left, largePage() - r.right].map(v => Math.round(v * 10) / 10); };
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); RG.marges = false; RG.avert = true; delete RG.margesQ[version]; gardeRegles(); habilleRegles(); peint(); await dort302(60);
+    verifie(!lignes302().length && !Marges.aimants().length, "éteintes, les marges du site ne montrent rien et n'aimantent rien");
+    basculeRegles("marges"); await attends(() => lignes302().length === 2, "les deux lignes des marges du site"); const b302 = Marges.bornes(), l302 = lignes302();
+    verifie(Math.abs(b302.l - 980) < 0.1 && Math.abs(l302[0] - b302.g) < 1.5 && Math.abs(l302[1] - b302.d) < 1.5 && Marges.aimants().length === 2, "allumées : deux lignes à 980 px l'une de l'autre, qui aimantent (" + l302.map(Math.round) + ")");
+    ajoute("texte", { html: "Un texte à poser" }, 300, 40, { c: {} }); const s302 = sel; { const g = geo(true); g.x = Math.round((g.x || 0) + b302.g - 40 - Marges.lecture(trouve(s302)).l); rendu(); valide(); peint(); }
+    await attends(() => mot302() && !mot302().hidden, "le mot sur la marge, dans le volet"); verifie(/Dépasse la marge de gauche de (39|40|41) px/.test(mot302().textContent) && voileJalons.querySelectorAll(".marge-sort.g.ici").length === 1, "un texte qui en sort : un trait, et la mesure dans son volet (" + mot302().textContent + ", " + [...voileJalons.querySelectorAll(".marge-sort")].map(m => m.className) + ")");
+    { const f302 = doc.createElement("form"); f302.innerHTML = '<input name="nom" style="width:90px"><input class="mepw-miel" style="position:absolute;left:-9999px;width:40px">'; trouve(s302).appendChild(f302); const g302 = Marges.lecture(trouve(s302)).l; f302.remove(); verifie(g302 > -200, "la case cachée d'un formulaire, loin à gauche, ne compte pas (" + Math.round(g302) + ")"); }
+    const p302 = pile.length; ton302("margeRamene"); await attends(() => mot302().hidden, "le mot s'en va"); verifie(Math.abs(Marges.lecture(trouve(s302)).l - b302.g) < 1.2 && pile.length === p302 + 1, "« Ramener » le pose sur la ligne, en un geste");
+    recule(pile, avenir); if (sel !== s302) choisit(trouve(s302)); await attends(() => mot302() && !mot302().hidden, "le mot revient"); ton302("margeVoulu"); await attends(() => !voileJalons.querySelector(".marge-sort.ici"), "plus de trait pour lui"); verifie(P.el[s302].hm === 1 && /c'est voulu/.test(mot302().textContent), "« C'est voulu » fait taire l'avertissement pour lui");
+    basculeRegles("marges"); await attends(() => !lignes302().length, "les lignes s'en vont");
+    // une section ajoutée, en carte
+    choisit(null); const S302 = ajouteSection(); rubVoulue = "place"; peint(); large302("carte"); const e302 = trouve(S302), c302 = win.getComputedStyle(e302);
+    verifie(cadre302(e302).every(v => Math.abs(v - 24) < 0.6) && c302.borderTopLeftRadius === "28px" && c302.marginTop === "24px" && /clip|hidden/.test(c302.overflowX), "une section en carte : 24 px de chaque côté, des coins ronds (" + cadre302(e302) + ", " + c302.borderTopLeftRadius + ", " + c302.overflowX + ")");
+    await vue302("m"); await attends(() => appareil === "m" && largePage() < 500, "la vue téléphone"); const m302 = cadre302(trouve(S302)); verifie(m302.every(v => Math.abs(v - 12) < 0.8) && +win.getComputedStyle(trouve(S302)).getPropertyValue("--mep-z") < 1, "sur téléphone, 12 px, et ses objets rétrécissent avec elle (" + m302 + ")"); await vue302("d"); await attends(() => appareil === "d" && largePage() > 1000, "la vue ordinateur");
+    // une section du gabarit (sans le texte de tout à l'heure, qui en dépasserait)
+    choisit(null); while (pile.length > n302) recule(pile, avenir); await dort302(60); const T302 = [...doc.querySelectorAll("main section")].find(e => sectionDe(e) === e && genre(e, null) === "section" && e.querySelector("h1,h2") && e.offsetWidth > largePage() * 0.9), taille302 = () => parseFloat(win.getComputedStyle(T302.querySelector("h1,h2")).fontSize); choisit(T302); rubVoulue = "place"; peint(); const t302 = taille302();
+    large302("milieu"); verifie(T302.offsetWidth === 980 && !Marges.coupe(T302), "une section du site, à la largeur du milieu : rien n'y est coupé (" + T302.offsetWidth + " px, " + JSON.stringify(Marges.coupe(T302)) + ")");
+    if (Marges.unite()) { verifie(Math.abs(taille302() / t302 - 980 / Marges.unite()) < 0.01, "ses textes rétrécissent avec elle (" + [t302, taille302()] + ")"); ton302("margeUnite"); verifie(Math.abs(taille302() - t302) < 0.1, "ou gardent leur taille, décoché"); }
+    large302("toute"); verifie(Math.abs(T302.offsetWidth - largePage()) < 1.5 && Math.abs(taille302() - t302) < 0.1, "« Toute la largeur » la remet comme avant");
+  } finally { Object.assign(RG, JSON.parse(RG302)); gardeRegles(); habilleRegles(); if (appareil !== "d") await vue302("d"); choisit(null); while (pile.length > n302) recule(pile, avenir); choisit(null); peint(); }
+  verifie(JSON.stringify(P) === P302, "marges du site : tout annulé, la page est comme avant");
+}
 // 110. Les modèles de boutons et de fenêtres surgissantes (modeles-boutons.js, modeles-fenetres.js) : leurs cases montrent le vrai bouton,
 // chacun se pose avec son survol et sa police du logiciel, chaque fenêtre s'ouvre avec ses objets, tout s'annule.
 {
@@ -2494,20 +2558,20 @@ if (Teintes.la()) {
 // 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
 // en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
 {
-  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, e98 = erreursJs.length;
   const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
   const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
   try {
-    window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
     verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
-    ids98.forEach(id => {
+    for (const id of ids98) {
       const m = MODELES[id], a = P.aj.length, n = pile.length;
       try { poseModele(id, m.photos ? photosPourApercu(m.photos === "plusieurs" ? 5 : 1) : undefined); } catch (e) { rates98.push(id + " : " + e.message); }
+      const q98 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q98) { q98.click(); for (let i = 0; i < 40 && pile.length === n; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête, un pied de page : celui-ci s'ajoute en plus
       if (!rates98.length && !(P.aj.length > a && pile.length === n + 1)) rates98.push(id + " : " + (P.aj.length - a) + " objet(s), " + (pile.length - n) + " pas");
       choisit(null); while (pile.length > n) recule(pile, avenir);
-    });
+    }
     verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
-  } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  } finally { choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
@@ -2598,6 +2662,37 @@ if (Teintes.la()) {
   verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
   choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
 }
+// 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
+//      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
+{
+  choisit(null); range(); const P330 = JSON.stringify(P), S330 = JSON.stringify(store.pages), n330 = pile.length, sales330 = [...sales], dort330 = ms => new Promise(f => setTimeout(f, ms));
+  const vu330 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat330 = (f, b) => Entetes.etat(f, b).v, phrase330 = b => Entetes.resume(b).replace(/<[^>]+>/g, ""), sans330 = b => Entetes.choix(b).filter(x => x[1] !== "site").map(x => nomPage(x[0])), deja330 = sans330("bas");      // une page vierge, créée plus haut, n'en a pas
+  const autre330 = pagesVersion().find(f => f !== page && f !== "404.html" && !store.pages[version + "/" + f]), clic330 = async s => { const b = panneau.querySelector(s); if (!b) throw new Error("raté : " + s + " manque dans le volet"); b.click(); await dort330(60); };
+  try {
+    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat330(page, b) === "site" && vu330(b)) && (deja330.length ? /^Épinglé sur toutes les pages, sauf ./ : /^Épinglé sur toutes les pages\.$/).test(phrase330("bas")), "l'en-tête et le pied du site sont épinglés sur toutes les pages (" + phrase330("bas") + ")");
+    choisit(doc.body); peint(); await clic330('.rubriques [data-rub="bouts"]'); verifie(panneau.querySelector('[data-act="bout"][data-b="bas"][data-v="aucun"]').getClientRects().length > 0, "« Toute la page », rubrique « Haut et bas » : les trois choix");
+    await clic330('[data-act="bout"][data-b="bas"][data-v="aucun"]'); verifie(etat330(page, "bas") === "aucun" && !vu330("bas") && vu330("haut") && etat330(autre330, "bas") === "site", "« Aucun » : plus de pied, sur cette page seulement");
+    verifie(phrase330("bas").startsWith("Épinglé sur toutes les pages, sauf " + nomPage(page)) && sans330("bas").length === deja330.length + 1 && pile.length === n330 + 1, "la phrase le dit, et c'est une seule action (" + phrase330("bas") + ")"); recule(pile, avenir); verifie(vu330("bas") && etat330(page, "bas") === "site", "« Annuler » le remet");
+    choisit(doc.body); peint(); await clic330('[data-act="bout"][data-b="haut"][data-v="propre"]');
+    const s330 = Entetes.etat(page, "haut").vues.find(s => !/pin-logo/.test(s)), com330 = () => JSON.stringify(((store.pages[clePartout()] || {}).el || {})[s330] || null), c330 = (range(), com330()); choisit(trouve(s330), false, true); ecrire("c.bg", "#123456"); rendu(); valide(); range();
+    verifie(etat330(page, "haut") === "propre" && win.getComputedStyle(trouve(s330)).backgroundColor === "rgb(18, 52, 86)" && com330() === c330 && !P.el[s330].partout, "« Le sien » : ce qu'on y change ne va pas à celui du site");
+    while (pile.length > n330) recule(pile, avenir); verifie(etat330(page, "haut") === "site", "annulé");
+    await fenetrePages(); const L330 = () => racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre330}"]`), ouvre330 = async () => { L330().querySelector('[data-a="bout"]').click(); await dort330(80); return racinePages.querySelector(".pgs-menu"); };
+    verifie(racinePages.querySelectorAll('.pgs-l [data-a="bout"] .bt-vue').length === pagesVersion().length && L330().querySelector('.bt-vue u').getBoundingClientRect().height > 2, "fenêtre « Pages » : une petite page par ligne");
+    let m = await ouvre330(); const r330 = m.getBoundingClientRect(), w330 = racinePages.ownerDocument.defaultView; verifie(r330.height > 120 && r330.top >= 0 && r330.bottom <= w330.innerHeight + 1, "son menu tient dans la fenêtre (" + [r330.top, r330.bottom, w330.innerHeight].map(Math.round) + ")");
+    m.querySelector('[data-bout="bas"][data-v="aucun"]').click(); await dort330(80); verifie(etat330(autre330, "bas") === "aucun" && L330().querySelector(".bt-vue u:last-child").className === "aucun" && page !== autre330, "une page fermée perd son pied, sans s'ouvrir, et sa petite page le montre");
+    verifie([...racinePages.querySelectorAll(".pgs-bout")].some(x => x.textContent.split("sauf ").pop().includes(nomPage(autre330))), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort330(80); verifie(!store.pages[version + "/" + autre330], "remis : rien ne reste noté pour elle");
+    window.ATELIER_FENETRE.ferme("pages"); await dort330(200);
+    choisit(trouve(Entetes.zones("bas")[0].s), false, true); supprimer(); await dort330(80); verifie(dlg.hasAttribute("open") && /^Supprimer le pied de page/.test(dlg.textContent) && dlg.querySelectorAll("[data-v]").length === 2, "supprimer le pied du site demande : de toutes les pages, ou de celle-ci"); dlg.querySelector('[data-v="ici"]').click(); await dort330(120);
+    verifie(!dlg.hasAttribute("open") && etat330(page, "bas") === "aucun" && etat330(autre330, "bas") === "site" && !vu330("bas"), "« De cette page seulement »"); recule(pile, avenir); verifie(vu330("bas"), "« Annuler » le remet aussi");
+    Entetes.fenetre(); await dort330(60); const l330 = dlg.querySelector(`[data-f="${autre330}"] select[data-bout="haut"]`); verifie(dlg.querySelectorAll(".bt-page").length === pagesVersion().length && l330.value === "site", "« Page par page… » : toutes les pages dans une liste");
+    l330.value = "aucun"; l330.dispatchEvent(new Event("change", { bubbles: true })); await dort330(60); verifie(etat330(autre330, "haut") === "aucun" && !dlg.querySelector('[data-commun="haut"] [data-partout]').hidden, "on y change une autre page, et « Épingler partout » paraît"); dlg.querySelector('[data-commun="haut"] [data-partout]').click(); await dort330(60); verifie(etat330(autre330, "haut") === "site", "« Épingler partout » la rend au site"); fermeDlg();
+  } finally {
+    if (dlg.hasAttribute("open")) fermeDlg(); if (racinePages) window.ATELIER_FENETRE.ferme("pages"); choisit(null); while (pile.length > n330) recule(pile, avenir); choisit(null);
+    range(); store.pages = JSON.parse(S330); sales = new Set(sales330); peint();
+  }
+  verifie(JSON.stringify(P) === P330, "en-tête et pied : tout remis, la page est comme avant");
+}
 // 400. Les mails (mails*.js) : la bibliothèque montre les vrais mails, le créateur écrit dans le mail lui-même, met un bloc, change d'allure et défait tout ;
 // un modèle du site s'enregistre prêt à remplir, et un mail s'envoie à plusieurs personnes par celui qui ouvre la fenêtre.
 {
@@ -2665,7 +2760,7 @@ if (Teintes.la()) {
         [...I450().querySelectorAll("input[type=text]:not(.mepw-miel),input[type=tel]")].filter(i => !i.hidden).forEach(i => ecrit450(i, i.type === "tel" ? "079 123 45 67" : "Camille")); I450().querySelector("[type=submit]").click();
         const mail451 = () => { const f = q450(".fs-mail-vrai"); return f && f.contentDocument && f.contentDocument.body ? f.contentDocument.body.textContent.replace(/\s+/g, " ") : ""; }; await attends(() => /a écrit/.test(mail451()), "le modèle de mail dans « Essayer »", 9000);
         verifie(/Camille a écrit/.test(mail451()) && !/Camille Camille|\{\{/.test(mail451()) && q450(".fs-mail-vrai").offsetHeight > 100, "avec un modèle de mail, « Essayer » montre le vrai mail");
-      } finally { delete D450().b.rem; if (e451 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e451); sales = new Set(s451); peint(); } }
+      } finally { delete D450().b.rem; if (e451 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e451); Fil.dehors([CLE_SITE]); sales = new Set(s451); peint(); } }
     ATELIER_FENETRE.ferme("formstudio"); verifie(!R450(), "la fenêtre se referme");
     // vivant, dans la page : « Naviguer »
     choisit(null); ajoute("formulaire", accentsTheme({ fx: 1, s: {}, b: {}, cf: "#ffffff", cc: "#111111", cb: "#111111", champs: [{ id: "a", type: "date", l: "Date de naissance", sd: "cal", req: 1 }, { id: "b", type: "date", l: "Né le", sd: "molettes" }, { id: "c", type: "texte", l: "Parent", si: { r: [["a", "a<", "18"]] } }] }), 420, 420, { nom: "Dates" });
@@ -2682,7 +2777,7 @@ if (Teintes.la()) {
     choisit(null); ajoute("formulaire", { champs: [{ type: "texte", l: "Nom", req: true }, { type: "date", l: "Date de naissance" }], bouton: "Envoyer" }, 400, 300, { nom: "Ancien" }); const a450 = P.aj[P.aj.length - 1], j450 = JSON.stringify(a450); await FormStudio.ouvre({ id: a450.id }); await attends(() => I450() && I450().querySelectorAll(".mepw-dl select").length === 3, "l'ancien formulaire dans le créateur"); ATELIER_FENETRE.ferme("formstudio"); verifie(JSON.stringify(a450) === j450 && trouve(cleAjout(a450)).querySelector('input[type="date"]'), "un ancien formulaire, ouvert puis refermé : il n'a pas bougé");
     choisit(trouve(cleAjout(a450))); FAITS_ELEMENTS.formDates(); await dort450(200); verifie(trouve(cleAjout(a450)).querySelectorAll(".mepw-dl select").length === 3, "« Des dates plus pratiques » : un clic, et il a ses trois listes");
   } finally {
-    if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); ATELIER_FENETRE.ferme("formstudio"); choisit(null); while (pile.length > n450) recule(pile, avenir); choisit(null); if (e450 === "null") delete store.pages[k450]; else store.pages[k450] = JSON.parse(e450); sales = new Set(sales450); posePolices(); peint(); cles450.forEach((k, i) => avant450[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant450[i]));
+    if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); ATELIER_FENETRE.ferme("formstudio"); choisit(null); while (pile.length > n450) recule(pile, avenir); choisit(null); if (e450 === "null") delete store.pages[k450]; else store.pages[k450] = JSON.parse(e450); Fil.dehors([k450]); sales = new Set(sales450); posePolices(); peint(); cles450.forEach((k, i) => avant450[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant450[i]));
   }
   verifie(JSON.stringify(P) === P450 && erreursJs.length === err450, "créateur de formulaires : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err450).slice(0, 2).join(" ; ") + ")");
 }

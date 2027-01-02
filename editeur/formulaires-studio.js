@@ -56,7 +56,7 @@ const FormStudio = (() => {
       if (rien) { delete o[z]; while (pas.length) { const [a, x] = pas.pop(); if (Object.keys(a[x]).length) break; delete a[x]; } } else o[z] = v;
       if (p === "d.nom") { const it = P.el[cleAjout(lui())]; if (it) { if (v) it.alias = String(v).slice(0, 60); else delete it.alias; } }      // son nom se lit aussi dans les calques
     }
-    const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length, avenir.length].join("|"); };
+    const signe = () => { const a = lui(), it = a && P.el[cleAjout(a)]; return [idF, a ? JSON.stringify(a.data) : "", it ? JSON.stringify([it.c, it.d && it.d.w, it.t && it.t.w, it.m && it.m.w]) : "", mode, !!jadis, appareil, couleursTheme().map(c => c.v).join(), pile.length + pileJ.length, avenir.length + avenirJ.length].join("|"); };
     const laPage = () => { clearTimeout(minuteur); if (sale) { sale = false; rendu(); } };
     const bouge = () => { sale = true; if (!tour) tour = Fn.requestAnimationFrame(() => { tour = 0; if (!fini) { apercu(); peintListe(); } }); clearTimeout(minuteur); minuteur = setTimeout(laPage, 200); };      // pendant le geste : l'aperçu suit tout de suite, la page un peu après
     const deborde = () => {            // il a grandi : une section du site coupe ce qui dépasse d'elle, et son bouton avec. Il passe alors par-dessus (« Peut dépasser de sa section »)
@@ -212,9 +212,9 @@ const FormStudio = (() => {
     /* ---------- peindre les volets ---------- */
     function peintHaut() {
       const a = lui(), d = D() || {}, foc = Dd.activeElement === haut.querySelector(".fs-nom");
-      if (foc && haut.querySelector(".fs-nom") && !essai) { const b = haut.querySelectorAll("[data-fait=annule],[data-fait=retablis]"); if (b[0]) { b[0].disabled = !pile.length; b[1].disabled = !avenir.length; } return; }
+      if (foc && haut.querySelector(".fs-nom") && !essai) { const b = haut.querySelectorAll("[data-fait=annule],[data-fait=retablis]"); if (b[0]) { b[0].disabled = !Fil.prochaine(true); b[1].disabled = !Fil.prochaine(false); } return; }
       haut.innerHTML = a ? `<input type="text" class="fs-nom" data-p="d.nom" value="${esc(d.nom || (P.el[cleAjout(a)] || {}).alias || "")}" placeholder="Nom du formulaire" aria-label="Nom du formulaire" title="Son nom, dans les calques et dans les mails reçus : le visiteur ne le voit pas"${essai ? " hidden" : ""}>
-        ${essai ? `<b>Essai</b><span class="sy-petit">Remplir, envoyer : rien ne part pour de vrai.</span>` : `<span class="sy-segs"><button type="button" data-fait="annule" title="Annuler (⌘Z)"${pile.length ? "" : " disabled"}>↶</button><button type="button" data-fait="retablis" title="Rétablir (⇧⌘Z)"${avenir.length ? "" : " disabled"}>↷</button></span>`}
+        ${essai ? `<b>Essai</b><span class="sy-petit">Remplir, envoyer : rien ne part pour de vrai.</span>` : `<span class="sy-segs"><button type="button" data-fait="annule" title="Annuler (⌘Z)"${Fil.prochaine(true) ? "" : " disabled"}>↶</button><button type="button" data-fait="retablis" title="Rétablir (⇧⌘Z)"${Fil.prochaine(false) ? "" : " disabled"}>↷</button></span>`}
         <span class="sy-segs" data-ecran role="group" aria-label="Écran">${[["d", "Ordinateur"], ["t", "Tablette"], ["m", "Téléphone"]].map(x => `<button type="button" data-v="${x[0]}" title="${x[1]}" aria-label="${x[1]}"${ecran === x[0] ? ' class="on"' : ""}>${dessin_("ecran_" + x[0])}</button>`).join("")}</span>
         ${essai ? `<label><input type="checkbox" data-rate${rate ? " checked" : ""}> L'envoi rate</label><span class="fs-d"><button type="button" data-fait="rejoue">↺ Recommencer</button><button type="button" class="fort" data-fait="essai">■ Finir l'essai</button></span>`
           : `<label>Voir <select data-voir>${VOIR.filter(x => x[0] !== "cal" || aCal()).map(x => `<option value="${x[0]}"${voirE === x[0] ? " selected" : ""}>${x[1]}</option>`).join("")}</select></label><span class="fs-d"><button type="button" data-fait="modeles">Modèles…</button><button type="button" class="fort" data-fait="essai" title="Le remplir et l'envoyer pour de faux">▶ Essayer</button></span>`}` : `<b>Créateur de formulaires</b>`;
@@ -526,7 +526,7 @@ const FormStudio = (() => {
 
     /* ---------- les gestes des boutons ---------- */
     const FAITS = {
-      annule: () => { finChamp(); finEcrit(); recule(pile, avenir); }, retablis: () => recule(avenir, pile),
+      annule: () => { finChamp(); finEcrit(); Fil.annule(); }, retablis: () => Fil.retablit(),      // le fil des actions de tout le site (fil.js)
       essai: () => { finChamp(); finEcrit(); essai = !essai; rate = false; voirE = ""; htmlVu = ""; memo = { pas: 0 }; sansMail(); peintTout(); if (essai && form) { const i = form.querySelector(".mepw-i,.mepw-xi"); if (i) { I.focus(); i.focus({ preventScroll: true }); } } else scene.focus({ preventScroll: true }); },
       rejoue: () => { htmlVu = ""; memo = { pas: 0 }; sansMail(); apercu(); },
       modeles: () => tiroir("modeles"), neuf: () => tiroir("neuf"), styles: () => tiroir("styles"), reserve: () => { gauche = "reserve"; peintListe(); },
