@@ -426,7 +426,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
       fermeDlg();
       if (g !== f) renommePage(f, g); else apresPlan();
       Entetes.poseRangs(g, p.bouts);
-    }, { reste: true });
+    }, { reste: true, large: `Réglages de la page « ${p.nom || nomPage(f)} »` });
   };
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }

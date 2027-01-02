@@ -17,9 +17,11 @@
    Ce qui ne change que la traduction (« out »), ou ce que l'appli note pour elle-même, n'est pas une action : l'étape d'avant le prend (prolonge).
    Pour le reste :
      Fil.geste(nom, fn, { page })    tout ce que fait fn, même avec des await, devient une seule étape qui porte ce nom (vide : il se trouve d'après ce
-                                     qui change) ; page : où la chose se voit ; reste : rien n'en paraît sur une page, on reste où l'on est
+                                     qui change) ; page : où la chose se voit ; reste : rien n'en paraît sur une page, on reste où l'on est ;
+                                     retour : ce qu'on dit quand il est annulé ; large : le nom qu'il prend si un geste nommé se fait dedans
      Fil.tient(cle, fn, fini)        un réglage qui dure (la souris traîne dans une palette) : une seule étape tant qu'il n'est pas fini
      Fil.muet(fn)                    l'appli se met à jour toute seule : pas d'étape, et « Rétablir » garde ce qu'il tient
+     Fil.entraine(fn)                ce que fn change suit le geste en cours et s'annule avec lui, mais ce n'est pas lui : ni son nom, ni sa page
      Fil.ajoute(nom, { defait, refait, ou, retour })    un geste fait hors du fichier du site, à noter une fois fini ; ou : ce que dit la liste à la place de la
                                      page ; retour : ce qu'on dit quand il est annulé. defait et refait peuvent rendre une promesse ; false : ce n'était plus possible
      Fil.ecoute(fn)                  fn(cles) après chaque « Annuler » ou « Rétablir », avec l'ensemble des entrées qui viennent de changer : une fenêtre s'y repeint
@@ -32,7 +34,7 @@ const Fil = (() => {
   const ombre = new Map();            // par entrée : ce que le fil en a vu en dernier
   let ouverte = null, frais = null, attend = {}, tour = false;      // ouverte : l'étape hors de la page qui se fait ; frais : le geste sur la page qui vient de finir ; attend : des traductions refaites qui attendent leur étape
   const ecoutes = new Set();          // ceux qui veulent savoir ce qui vient de se défaire (ecoute)
-  let muets = 0, G = null, tenu = null, montrer = null;      // G : le geste composé en cours (geste) ; tenu : le réglage qui dure (tient) ; montrer : ce qu'on montrera quand la page sera là (arrive)
+  let muets = 0, suit = false, G = null, tenu = null, montrer = null;      // G : le geste composé en cours (geste) ; tenu : le réglage qui dure (tient) ; montrer : ce qu'on montrera quand la page sera là (arrive)
 
   /* ---------- lire une entrée ---------- */
   const lu = k => { const e = store.pages[k]; return e ? JSON.stringify(e) : ""; }, lis = s => (s ? JSON.parse(s) : null);
@@ -51,6 +53,7 @@ const Fil = (() => {
     const r = Object.keys(e).length ? JSON.stringify(e) : ""; nus.unshift([s, r]); nus.length = Math.min(nus.length, 8); return r;
   }
   const reel = (a, b) => nu(a) !== nu(b), reelles = x => Object.keys(x.e).filter(k => reel(x.e[k][0], x.e[k][1]));      // les entrées où elle a vraiment changé quelque chose
+  const dites = x => { const l = reelles(x), m = x.suites ? l.filter(k => !x.suites.has(k)) : l; return m.length ? m : l; };      // celles dont on parle : pas ce qui n'a fait que suivre (entraine)
   const corps = e => JSON.stringify(["el", "aj", "sec", "cop", "ord"].map(q => (e && !creux(e[q]) ? e[q] : 0)));      // ce qui se pose sur la page (le reste est sa fiche)
 
   /* ---------- noter ---------- */
@@ -60,7 +63,7 @@ const Fil = (() => {
     const l = arriere ? pile : avenir, J = arriere ? pileJ : avenirJ; let i = l.length, j = J.length;
     while (i || j) yield j && (!i || J[j - 1].n >= i) ? J[--j] : l[--i];
   }
-  function mets(x, k, a, b) { const d = x.e[k]; if (d) d[1] = b; else x.e[k] = [a, b]; if (x.e[k][0] === x.e[k][1]) delete x.e[k]; x.dit = null; }
+  function mets(x, k, a, b) { if (suit) (x.suites = x.suites || new Set()).add(k); else if (x.suites) x.suites.delete(k); const d = x.e[k]; if (d) d[1] = b; else x.e[k] = [a, b]; if (x.e[k][0] === x.e[k][1]) delete x.e[k]; x.dit = null; }
   function prolonge(k, a, b) {        // l'entrée k se dit autrement, sans action : l'étape qui l'a laissée ainsi la prend, celle qui l'attend aussi
     for (const x of suite(true)) if (k in x.e) { if (x.e[k][1] === a) { x.e[k][1] = b; if (x.e[k][0] === b) delete x.e[k]; } break; }
     for (const x of suite(false)) if (k in x.e) { if (x.e[k][0] === a) { x.e[k][0] = b; if (x.e[k][1] === b) delete x.e[k]; } break; }
@@ -125,6 +128,7 @@ const Fil = (() => {
     x.P[1] = j; x.dit = null; dernier = j; range(x);
   }
   function repere(a, b) { clos(); const x = commence(etape({ r: [a, b], n: pile.length })); delete x.futur; pileJ.push(x); limite(); }      // un geste sur les repères posés (regles.js)
+  function entraine(fn) { const a = suit; suit = true; try { return fn(); } finally { suit = a; } }
   function muet(fn) { muets++; try { return fn(); } finally { muets--; } }
   function ajoute(nom, o) {           // dans un geste composé, il en fait partie
     if (muets) return; if (G) { (G.x.hors = G.x.hors || []).push(o); return; }
@@ -135,8 +139,9 @@ const Fil = (() => {
     clos(); const t = tenu; tenu = { cle, plus }; try { return fn(); } finally { tenu = t; clos(); const x = prochaine(true); if (fini && x && x.tient === cle) x.fini = true; }
   }
   function geste(nom, fn, o) {
+    if (G && !muets && nom && G.large) { const x = G.x; x.nom = x.nom || G.large; if (o && o.page) { x.vue = o.page; delete x.reste; } }      // ce qu'une fiche règle aussi sur sa page : le nom de la fiche, et la page à montrer
     if (G || muets) return fn();      // dans un geste plus grand : il en fait partie
-    clos(); const g = G = { x: etape(Object.assign({ nom: nom || "" }, o && o.page ? { vue: o.page } : {}, o && o.reste ? { reste: 1 } : {})) };
+    clos(); const g = G = { large: o && o.large, x: etape(Object.assign({ nom: nom || "" }, o && o.page ? { vue: o.page } : {}, o && o.reste ? { reste: 1 } : {}, o && o.retour ? { retour: o.retour } : {})) };
     const fin = () => {
       if (G !== g) return; G = null; clearTimeout(g.t); const x = g.x; x.vers = page; delete x.casse;
       if (!reelles(x).length && !x.hors) { renonce(x); return; }
@@ -267,7 +272,7 @@ const Fil = (() => {
   const nomDePage = (v, f) => (v === version && typeof nomPage === "function" ? nomPage(f) : nomCle(v + "/" + f));
   function union(x, i) {              // la page telle que la voyait l'étape : le commun, puis ce qu'elle a à elle
     const r = { el: {}, aj: new Map(), sec: new Map(), cop: new Map(), ord: [] }, corps_ = [];
-    Object.keys(x.e).sort((a, b) => commune(b) - commune(a)).forEach(k => {
+    const l = dites(x); Object.keys(x.e).filter(k => l.includes(k) || !(x.suites && x.suites.has(k))).sort((a, b) => commune(b) - commune(a)).forEach(k => {
       const e = lis(x.e[k][i]) || {}, c = commune(k); for (const s in e.el) { if (s === "body") corps_[c ? 1 : 0] = e.el[s]; else r.el[s] = Object.assign({}, e.el[s], c ? { partout: 1 } : {}); }
       ["aj", "sec", "cop"].forEach(q => (e[q] || []).forEach(o => r[q].set(o.id, Object.assign({}, o, c ? { partout: 1 } : {})))); r.ord.push(e.ord || 0);
     });
@@ -320,7 +325,7 @@ const Fil = (() => {
   }
   function ditFiche(x) {              // ce qu'elle a changé dans la fiche d'une page, dans celle du site ou dans ses réglages : quelques mots, ou rien
     const l = [], parts = (a, b) => [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter(c => !pareil((a || {})[c], (b || {})[c]));
-    reelles(x).forEach(k => {
+    dites(x).forEach(k => {
       const a = (lis(x.e[k][0]) || {}).page || {}, b = (lis(x.e[k][1]) || {}).page || {}, p = parts(a, b), q = ditPage(k), n = `« ${court(b.nom || a.nom || nomDePage(ditVersion(k), q))} »`;
       if (k === CLE_SITE) { const s = parts(a.site, b.site), m = ditMails(a.mails, b.mails); l.push(m && !s.length ? m : [1, s.length === 1 ? { nom: "Nom du site", icone: "Icône du site", mail: "Adresse de contact", anciennes: "Anciennes adresses", langue: "Langue du site", adresse: "Adresse du site" }[s[0]] || "Réglages du site" : "Réglages du site"]); return; }
       if (k === CLE_AGD) { l.push(ditAgenda(a.agenda || {}, b.agenda || {})); return; }
@@ -346,7 +351,7 @@ const Fil = (() => {
     if (x.dit) return x.dit;
     const d = { nom: x.nom || "", sorte: "", quoi: "", ou: "", tous: false, entier: !!x.nom, s: [], change: [] }, finit = () => (x.dit = d);      // entier : le nom dit déjà que cela vaut partout
     if (x.r) { d.nom = d.nom || "Repères"; return finit(); }
-    const r = reelles(x); d.tous = r.length > 0 && r.every(commune);
+    const r = dites(x); d.tous = r.length > 0 && r.every(commune);
     const prend = f => { d.sorte = f[2] || ""; d.quoi = f[3] || ""; d.ou = f[4] || ""; d.pluriel = !!f[5]; d.lieu = f[6] || ""; d.entier = true; };
     if (x.nom) { const f = x.reste ? null : ditFiche(x); if (f && !f[0]) prend(f); return finit(); }
     let t, f; try { t = detail(x); f = ditFiche(x); } catch (e) { console.warn(e); d.nom = d.nom || "Modification"; return finit(); }
@@ -386,7 +391,7 @@ const Fil = (() => {
     }
     if (x.reste) return ici || (x.hors && existe(version, page)) ? reste : va([]);
     if (x.vue && existe(x.v, x.vue)) return { v: x.v, f: x.vue };
-    const r = reelles(x); if (r.every(duSite) && existe(version, page)) return reste;      // les réglages du site, l'agenda, une réservation
+    const r = dites(x); if (r.every(duSite) && existe(version, page)) return reste;      // les réglages du site, l'agenda, une réservation
     const vues = r.filter(k => !commune(k) && ditVersion(k) === x.v).filter(k => { const a = lis(x.e[k][0]) || {}, b = lis(x.e[k][1]) || {}, p = a.page || {}, q = b.page || {}; return corps(a) !== corps(b) || !p.cree !== !q.cree || !p.retiree !== !q.retiree; }).map(ditPage).filter(f => existe(x.v, f));      // un nom ou un titre changé ne se voit pas sur la page
     if (vues.length && !(ici && vues.includes(page))) return va([x.f, x.vers].filter(f => vues.includes(f)).concat(vues));
     if (!ici) return va([]);
@@ -419,8 +424,8 @@ const Fil = (() => {
 
   /* ---------- ⌘Z, ⇧⌘Z, ↶ et ↷ ---------- */
   function annonce(x, arriere, ailleurs) {
-    const d = decrit(x), siennes = x.r ? [] : reelles(x).filter(k => !commune(k) && !duSite(k)), la = ailleurs ? nomPage(page) : siennes.length && !siennes.includes(cle()) ? nomDePage(ditVersion(siennes[0]), ditPage(siennes[0])) : "";      // siennes : les pages qu'elle a changées ; la : celle où l'on vient d'aller, ou celle dont il s'agit quand on reste où l'on est
-    const ou = d.tous && !d.entier ? ", sur toutes les pages" : la && !/(^| )page «/i.test(d.nom) ? `, sur la page « ${la} »` : "";
+    const d = decrit(x), siennes = x.r ? [] : dites(x).filter(k => !commune(k) && !duSite(k)), la = ailleurs ? nomPage(page) : siennes.length && !siennes.includes(cle()) ? nomDePage(ditVersion(siennes[0]), ditPage(siennes[0])) : "";      // siennes : les pages qu'elle a changées ; la : celle où l'on vient d'aller, ou celle dont il s'agit quand on reste où l'on est
+    const ou = d.tous && !d.entier ? ", sur toutes les pages" : la && /toutes les pages$/.test(d.nom) ? (ailleurs ? `. Voici la page « ${la} »` : "") : la && !/(^| )page «/i.test(d.nom) ? `, sur la page « ${la} »` : "";
     const mot = arriere && x.retour ? x.retour : x.r || (x.tei && d.nom === "Couleurs du site") ? `${d.nom} : ${arriere ? "le dernier geste est annulé" : "le geste est rétabli"}`
       : d.quoi && d.sorte === (arriere ? "retrait" : "ajout") ? `${d.quoi} ${d.pluriel ? "sont" : "est"} de retour${d.ou}${ou}` : `${arriere ? "Annulé" : "Rétabli"} : ${petit(d.nom)}${ou}`;
     dit(mot, 7000, arriere ? { t: "Rétablir", aide: "Refaire ce qui vient d'être annulé (⇧⌘Z)", f: retablit } : { t: "Annuler", aide: "L'annuler de nouveau (⌘Z)", f: annule }); return mot;
@@ -439,7 +444,7 @@ const Fil = (() => {
   const bouton = $("#fil-actions"), boite = $("#fil-liste"); let combien = 40;
   const ouDit = x => {                // la page, telle qu'on la lit dans la liste
     if (x.ou) return x.ou;
-    const r = x.r ? [] : reelles(x), v = x.v === version ? "" : titreVersion(x.v) + " · ";
+    const r = x.r ? [] : dites(x), v = x.v === version ? "" : titreVersion(x.v) + " · ";
     if (r.length && r.every(duSite)) return decrit(x).lieu || (r.includes(CLE_SITE) ? "Tout le site" : "Agenda");
     return v + (r.length && r.every(commune) ? "Toutes les pages" : nomDePage(x.v, x.vue || (r.map(ditPage).includes(x.f) || x.r || !r.length ? x.f : ditPage(r.find(k => !commune(k))))));
   };
@@ -470,5 +475,5 @@ const Fil = (() => {
   [["#annuler", true, "Annuler", "⌘Z"], ["#retablir", false, "Rétablir", "⇧⌘Z"]].forEach(([s, arriere, mot, touche]) => { const b = $(s); b.onclick = () => agit(arriere); b.addEventListener("pointerenter", () => { const x = !jadis && prochaine(arriere); b.title = x ? `${mot} : ${petit(decrit(x).nom)} (${touche})` : `${mot} (${touche})`; }); });      // l'infobulle dit ce que le bouton fera
   if (window.atelierCommande) atelierCommande({ menu: "Présentation", apres: "regles", titre: "Dernières actions…", nom: "actions" }, () => ouvreListe());
 
-  return { marque, note, pas, pose, encore, redit, relis, repere, muet, ajoute, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, tient, geste, ouvre, dehors, depart, clos, recule: arriere => va(arriere ? 1 : -1), annule, retablit, agit, va: saute, ote, derniereDe, defausse, arrive, decrit, prochaine, suite, liste: ouvreListe, lieu, greffe };
+  return { marque, note, entraine, pas, pose, encore, redit, relis, repere, muet, ajoute, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, tient, geste, ouvre, dehors, depart, clos, recule: arriere => va(arriere ? 1 : -1), annule, retablit, agit, va: saute, ote, derniereDe, defausse, arrive, decrit, prochaine, suite, liste: ouvreListe, lieu, greffe };
 })();
