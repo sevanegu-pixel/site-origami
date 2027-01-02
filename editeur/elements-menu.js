@@ -69,7 +69,7 @@ function cssEffet(k, volet) {
   const E = MN_EFFETS[k]; if (!E) return "";
   const B = volet ? `mep-o.mepw-volet[data-vh="${k}"]` : `mep-a .mepw-menu[data-ef="${k}"]`, S = volet ? B : `html:not(.mep-edit) ${B}`, L = volet ? ">div>ul" : " .mepw-liens";
   const x = { a: q => `${B}${L}>li>a${q}`, s: q => `${S}${L}>li>a:hover${q},${B}${L}>li>a.mepw-sur${q}`, i: q => `${S}${L}>li>a:hover${q},${B}${L}>li>a.mepw-sur${q},${B}${L}>li>a.mepw-ici${q}`,
-    o: q => `${S}${L}:hover>li>a:not(:hover)${q},${B}${L}:has(>li>a.mepw-sur)>li>a:not(.mepw-sur)${q}`, v: [`${S}${L}>li:hover+li>a`, `${S}${L}>li:has(+li:hover)>a`, `${B}${L}>li:has(>a.mepw-sur)+li>a`, `${B}${L}>li:has(+li>a.mepw-sur)>a`] };
+    o: q => `${S}${L}:has(>li>a:hover)>li>a:not(:hover)${q},${B}${L}:has(>li>a.mepw-sur)>li>a:not(.mepw-sur)${q}`, v: [`${S}${L}>li:hover+li>a`, `${S}${L}>li:has(+li:hover)>a`, `${B}${L}>li:has(>a.mepw-sur)+li>a`, `${B}${L}>li:has(+li>a.mepw-sur)>a`] };
   return E[2](x);
 }
 

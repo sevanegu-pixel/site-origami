@@ -50,7 +50,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
   let ids = await p0.evaluate(({ args, FAM, GR, TOUT }) => {
     const sec = Object.keys(SECTIONS_FAITES).map(k => 'sec:' + k).concat(Object.keys(FENS_FAITES).map(k => 'fen:' + k)), tous = Object.keys(MODELES).concat(sec);
     if (args.length) return args.filter(a => tous.includes(a) || (console.warn('inconnu', a), false));
-    return tous.filter(k => { const m = MODELES[k], f = m ? m.famille : /^sec:/.test(k) ? 'Sections' : 'Fenêtres surgissantes', g = GROUPES_CASES[m ? 'mod:' + k : k] || ''; return TOUT ? /^(Sections|Menus et repères|Fenêtres surgissantes|En-têtes et pieds de page|Cartes et listes|Galeries et images|Agendas?|Pages entières)$/.test(f) : (FAM || GR) && (!FAM || f === FAM) && (!GR || g === GR); });
+    return tous.filter(k => { const m = MODELES[k], f = m ? m.famille : /^sec:(entete|pied)$/.test(k) ? 'En-têtes et pieds de page' : /^sec:/.test(k) ? 'Sections' : 'Fenêtres surgissantes', g = GROUPES_CASES[m ? 'mod:' + k : k] || ''; return TOUT ? /^(Sections|Menus et repères|Fenêtres surgissantes|En-têtes et pieds de page|Cartes et listes|Galeries et images|Agendas?|Pages entières)$/.test(f) : (FAM || GR) && (!FAM || f === FAM) && (!GR || g === GR); });
   }, { args, FAM, GR, TOUT });
   if (MANQUE) ids = ids.filter(k => !deja[k]);
   if (!ids.length) { console.log('aucun modèle'); process.exit(1); }

@@ -46,7 +46,7 @@
      En-têtes
      ===================================================================================================================== */
   ajouteModeles(FAM, [
-    tete("verre", "Barre de verre, toujours là", "verre givre flou reste collé transparent", () => ({ h: 84, hm: 68, c: { colle: 1, bg: "#9781ff2e", bflou: 16 }, objets: [
+    tete("verre", "Barre de verre, toujours là", "verre givre flou reste collé transparent", () => ({ h: 84, hm: 68, c: { colle: 1, bg: "#281467cc", bflou: 16 }, objets: [
       nom(G(40, -18, 290, { accy: "m", lh: 1.4 }), G(18, -15, 250, { accy: "m", lh: 1.4 }), "t3"),
       nav(C(-320, -18, 640, { accy: "m" }), TEL(), c(volet("fondu", N + "cc", W, P3, { vfl: 18, vt: 40, vj: "c", vv: "m", vq: "flou", sr: 14 }), { al: "c", gap: 4, px: 16, py: 8, rayon: 30, fs: coulTexte(18), fa: coulTexte(18) })),
       B("Réserver", D(40, -23, 140, { accy: "m", h: 46 }), CACHE, Object.assign(BT_PLEIN(), { rayon: 30 })),
@@ -67,7 +67,7 @@
       nom(G(40, 78, 330, { lh: 1.4 }), G(18, 62, 240, { lh: 1.4 }), "t3"), nav(D(220, 79, 640), TEL(54), c(volet("haut", R, W, N, { vd: "rangs", vr: 0, vt: 26 }), { al: "d", gap: 28, ef: "centre", ec: R })), B("Réserver", D(40, 72, 150, { h: 48 }), CACHE, { bg: R, color: W, gras: "600" }),
     ] })),
 
-    tete("photo", "Grande photo, barre de verre", "image plein écran ouverture verre flottant", () => { const [a] = im(1); return { h: 620, hm: 460, c: { bg: N, bgi: a, bgs: "cover", voile: "#281467a6" }, objets: [
+    tete("photo", "Grande photo, barre de verre", "image plein écran ouverture verre flottant", () => { const [a] = im(1); return { h: 620, hm: 460, c: { bg: N, bgi: a, bgs: "cover", voile: "#120a33a6" }, objets: [
       F("", C(-600, 24, 1200, { h: 76 }), C(-181, 14, 362, { h: 62 }), { bg: "#ffffff26", bflou: 16, rayon: 50, bd: { e: 1, c: "#ffffff45" } }, "Verre"), nom(C(-564, 44, 300, { lh: 1.4 }), C(-158, 30, 240, { lh: 1.4 }), "t3", CL),
       nav(C(-130, 42, 700), C(124, 21, 50, { h: 48, fs: 17 }), c(volet("fondu", N + "b3", W, P3, { vfl: 16, vt: 42, vj: "c", vv: "m" }), { al: "d", gap: 6, px: 16, py: 9, rayon: 30, fs: W, cs: N, fa: W, ca: N }), CL),
       T("Une phrase<br>qui dit tout", C(-560, 384, 900, { fs: 92, lh: 1 }), C(-165, 300, 330, { fs: 52, lh: 1.02 }), "t1", c(CL, entre("monte", { dur: 1 })), "Phrase"),
@@ -113,13 +113,13 @@
       ...[["Édition du soir", G(44, 14, 300), "left"], ["Se lit debout, se plie en quatre", C(-250, 14, 500), "center"], ["Prix : un sourire", D(44, 14, 300), "right"]].map(([t, d, a], i) => T(t, Object.assign(d, { fs: 15, lh: 1.4 }), CACHE, "t5", c(NOIR, { font: pol("Old Standard TT"), align: a, ital: i === 1 ? "italic" : undefined }), ["Édition", "Devise", "Prix"][i])), F("", E(44, { h: 1 }), CACHE, { bg: N }, "Filet du haut"),
       nom(C(-430, 52, 860, { fs: 102, lh: 1.15 }), G(18, 16, 290, { fs: 42, lh: 1.15 }), "t1", NOIR, { font: pol("UnifrakturCook"), gras: "700", maj: "none", ls: 0 }, { align: "center" }),
       ...[["<b>Le temps</b><br>Sec sous la toile, averses à la sortie", C(-600, 68, 158)], ["<b>Dernière heure</b><br>Il reste des places au premier rang", C(442, 68, 158)]].map(([t, d], i) => T(t, Object.assign(d, { fs: 15, lh: 1.25, pt: 9, pb: 10, pl: 9, pr: 9 }), CACHE, "t5", c(NOIR, mil, { font: pol("Old Standard TT"), bd: { e: 1.5, c: N } }), "Oreille " + (i + 1))),
-      F("", E(184, { h: 4 }), Em(80, { h: 3 }), { bg: N }, "Filet épais"), F("", E(191, { h: 1 }), Em(86, { h: 1 }), { bg: N }, "Filet fin"), nav(C(-590, 198, 1180, { fs: 17 }), TEL(18), c(volet("plein", PAPIER, N, "#a3122a", { vt: 46, vg: 6, vd: "rangs", num: "I" }), { al: "c", gap: 26, sep: "·", ef: "double", ec: N, num: "" }), c(NOIR, { font: pol("Old Standard TT"), maj: "uppercase", ls: 1.5 }), .58), F("", E(244, { h: 2 }), Em(126, { h: 2 }), { bg: N }, "Filet du bas"),
+      F("", E(184, { h: 4 }), Em(80, { h: 3 }), { bg: N }, "Filet épais"), F("", E(191, { h: 1 }), Em(86, { h: 1 }), { bg: N }, "Filet fin"), nav(C(-590, 198, 1180, { fs: 17 }), TEL(18), c(volet("plein", PAPIER, N, "#a3122a", { vt: 36, vg: 6, vd: "rangs", num: "I" }), { al: "c", gap: 26, sep: "·", ef: "double", ec: N, num: "" }), c(NOIR, { font: pol("Old Standard TT"), maj: "uppercase", ls: 1.5 }), .58), F("", E(244, { h: 2 }), Em(126, { h: 2 }), { bg: N }, "Filet du bas"),
       T("Édition du soir · Prix : un sourire", CACHE, M(95, { fs: 14, lh: 1.5 }), "t5", c(NOIR, mil, { font: pol("Old Standard TT") }), "Édition, au téléphone"),
     ] })),
 
     tete("terminal", "Terminal", "ordinateur code écran vert pixel mono", () => ({ h: 108, hm: 72, c: { bg: "#07090a", tex: [{ t: "lignes", f: 18 }] }, objets: [
       T(`<span style="opacity:.6">~/</span>${esc(court())} <span style="opacity:.6">$</span>`, G(40, 37, 420, { fs: 24, lh: 1.4 }), G(18, 22, 270, { fs: 18, lh: 1.5 }), "t5", { color: "#39ff14", font: pol("JetBrains Mono"), gras: "700", lt: { t: "neon", c: "#39ff14" }, blanc: "nowrap" }, "Nom du site"),
-      nav(D(40, 40, 760, { fs: 17 }), TEL(12), c(volet("plein", "#07090a", "#39ff14", W, { vt: 30, vg: 8, vh: "crochets" }), { al: "d", gap: 22, pre: "--", ef: "ecrit", fs: "#39ff14", cs: "#07090a", px: 6, py: 2 }), { color: "#39ff14", font: pol("JetBrains Mono") }, .62), F("", E(106, { h: 2 }), Em(70, { h: 2 }), { bg: "#39ff14", op: .6 }, "Ligne"),
+      nav(D(40, 40, 760, { fs: 17 }), TEL(12), c(volet("haut", "#07090a", "#39ff14", W, { vt: 26, vg: 8, vr: 0, vh: "crochets" }), { al: "d", gap: 22, pre: "--", ef: "ecrit", fs: "#39ff14", cs: "#07090a", px: 6, py: 2 }), { color: "#39ff14", font: pol("JetBrains Mono") }, .62), F("", E(106, { h: 2 }), Em(70, { h: 2 }), { bg: "#39ff14", op: .6 }, "Ligne"),
     ] })),
 
     tete("gare", "Panneau de gare", "départs voyage train affichage jaune tournée", () => ({ h: 220, hm: 128, c: { bg: "#14161c" }, objets: [
@@ -168,10 +168,10 @@
     ] })),
 
     tete("plie", "Papier plié", "origami facettes triangles vivant", () => ({ h: 170, hm: 104, c: { bg: V, dec: { t: "papier", cs: [P3, V, R], n: 90, e: 90, lis: 0 } }, objets: [
-      nom(G(44, 50, 520, { fs: 52, lh: 1.15 }), G(18, 30, 270, { fs: 32, lh: 1.2 }), "t1", CL, { ombt: { x: 0, y: 2, f: 12, c: "#0000008c" } }), nav(D(44, 62, 680, { fs: 17 }), TEL(28), c(volet("diagonale", V, W, P3, { vt: 50, vv: "m" }), { al: "d", gap: 8, px: 20, py: 11, lf: N, c: W, fs: R, cs: W, fa: R, ca: W, dc: "biseaux", bf: N, bc: W }), c(CL, { gras: "600" })),
+      F(["bancal", { f: 8, z: 4 }], G(26, 36, 520, { h: 98 }), G(8, 20, 270, { h: 64 }), { bg: N }, "Papier du nom"), nom(G(56, 54, 460, { fs: 50, lh: 1.15 }), G(20, 33, 246, { fs: 30, lh: 1.2 }), "t1", mil, CL), nav(D(44, 62, 680, { fs: 17 }), TEL(28), c(volet("diagonale", V, W, P3, { vt: 50, vv: "m" }), { al: "d", gap: 8, px: 20, py: 11, lf: N, c: W, fs: R, cs: W, fa: R, ca: W, dc: "biseaux", bf: N, bc: W }), c(CL, { gras: "600" })),
     ] })),
 
-    tete("nuit", "Constellation", "ciel étoiles points fils réseau nuit", () => ({ h: 210, hm: 110, c: { deg: { a: 180, c1: "#0b0a1e", c2: V }, dec: { t: "constellation", cs: [P3, R, W], n: 110, lis: 85 } }, objets: [
+    tete("nuit", "Constellation", "ciel étoiles points fils réseau nuit", () => ({ h: 210, hm: 110, c: { deg: { a: 180, c1: "#0b0a1e", c2: "#2a1568" }, dec: { t: "constellation", cs: ["#9780ff", R, W], n: 110, lis: 85 } }, objets: [
       nom(C(-500, 52, 1000, { fs: 56, lh: 1.15 }), G(18, 32, 280, { fs: 32, lh: 1.25 }), "t1", mil, CL), nav(C(-560, 138, 1120, { fs: 16 }), TEL(30), c(volet("fondu", "#0b0a1ee6", W, P3, { vt: 42, vj: "c", vv: "m", vh: "point" }), { al: "c", gap: 40, ef: "point", ec: R }), CL),
     ] })),
 
@@ -187,8 +187,8 @@
       nom(G(44, 62, 560, { fs: 66, lh: 1.1 }), G(18, 38, 280, { fs: 36, lh: 1.2 }), "t1", { color: N }), nav(D(44, 86, 640, { fs: 18 }), TEL(38), c(volet("plein", R, W, N, { vt: 52, vq: "tombe" }), { al: "d", gap: 30, ef: "pastille", ec: JAUNE, cs: N }), c(NOIR, { gras: "600" })),
     ] })),
 
-    tete("degrade", "Dégradé vivant", "couleurs fondu doux mouvement gradient", () => ({ h: 150, hm: 92, c: { bg: V, dec: { t: "degrade", cs: [V, P3, R, N], lis: 0 } }, objets: [
-      nom(G(44, 46, 460, { fs: 40, lh: 1.2 }), G(18, 26, 280, { fs: 30, lh: 1.25 }), "t2", CL), nav(D(44, 52, 720, { fs: 16 }), TEL(22), c(volet("fondu", V + "cc", W, R, { vfl: 20, vt: 42, vj: "c", vv: "m", vq: "flou" }), { al: "d", gap: 8, px: 18, py: 10, rayon: 40, lf: "#ffffff24", fs: W, cs: N, fa: W, ca: N }), c(CL, { gras: "600" })),
+    tete("degrade", "Dégradé vivant", "couleurs fondu doux mouvement gradient", () => ({ h: 150, hm: 92, c: { bg: V, dec: { t: "degrade", cs: [V, P3, R, N], lis: 80 } }, objets: [
+      nom(G(44, 46, 460, { fs: 40, lh: 1.2 }), G(18, 26, 280, { fs: 30, lh: 1.25 }), "t2", CL, { ombt: { x: 0, y: 1, f: 14, c: "#0b0a1080" } }), nav(D(44, 52, 720, { fs: 16 }), TEL(22), c(volet("fondu", V + "cc", W, R, { vfl: 20, vt: 42, vj: "c", vv: "m", vq: "flou" }), { al: "d", gap: 8, px: 18, py: 10, rayon: 40, lf: "#0b0a1099", c: W, fs: W, cs: N, fa: W, ca: N }), c(CL, { gras: "600" })),
     ] })),
   ], "En-têtes animés");
 
@@ -218,7 +218,7 @@
     ] })),
 
     pied("carte", "Carte arrondie", "dégradé arrondi infolettre colonnes application", () => ({ h: 0, hb: 24, hm: 0, hbm: 20, objets: [
-      F("", C(-610, 30, 1220, { h: 380, jusqua: ["Réseaux", "Menu", "Inscription"], pad: 52 }), C(-183, 20, 366, { h: 600, jusqua: "Réseaux", pad: 36 }), { deg: { a: 125, c1: V, c2: R, s: [[V, 0], ["#7a1fe0", 55], [R, 100]] }, rayon: 44 }, "Carte"), T("On se tient<br>au courant ?", C(-550, 84, 560, { fs: 64, lh: 1.02 }), C(-155, 58, 310, { fs: 42, lh: 1.04 }), "t1", CL, "Titre"),
+      F("", C(-610, 30, 1220, { h: 380, jusqua: ["Réseaux", "Menu", "Inscription"], pad: 52 }), C(-183, 20, 366, { h: 600, jusqua: "Réseaux", pad: 36 }), { deg: { a: 125, c1: V, c2: R }, rayon: 44 }, "Carte"), T("On se tient<br>au courant ?", C(-550, 84, 560, { fs: 64, lh: 1.02 }), C(-155, 58, 310, { fs: 42, lh: 1.04 }), "t1", CL, "Titre"),
       X("formulaire", inscription("simple", { fond: "#7a1fe0", hex: "#7a1fe0", sombre: true, coul: W, acc: W }, { cr: 30, br: 30, cf: W, cc: N, bf: N, bc: W }), C(-550, "+26", 440), C(-155, "+20", 310), c(CL, { st: "t5" }), "Inscription"),
       T("Pages", C(110, 92, 180, { fs: 15 }), C(-155, "+32", 150, { fs: 15 }), "t5", c(CL, { op: .8 }), "Titre des pages"), menuPied(C(110, "+10", 200, { fs: 19, lh: 1.4 }), C(-155, "+6", 150, { fs: 18, lh: 1.45 }), { sens: "v", gap: 6, ef: "fleche", ec: W }, CL, { gras: "600" }), T("Nous écrire", C(340, 92, 210, { fs: 15 }), C(10, "+0", 150, { fs: 15, dans: "Titre des pages" }), "t5", c(CL, { op: .8 }), "Titre du contact"), T(`${lienMail("Par mail")}<br>Rue et numéro<br>Code postal, ville`, C(340, "+10", 220, { fs: 18 }), C(10, "+6", 155, { fs: 16 }), "t5", CL, "Contact"),
       rs(44, C(340, "+22", large(44)), C(-155, "+30", large(44), { sous: ["Menu", "Contact"] }), W, V), MIN(mention(), C(-560, "+18", 1120, { fs: 13.5, sous: "Carte" }), M("+16", { fs: 12.5, sous: "Carte" }), mil),
@@ -261,7 +261,7 @@
       F("ellipse", C(-378, 34, 16, { h: 16 }), C(-8, 26, 14, { h: 14 }), { bg: N }, "Clou"), L(C(-500, 42, 130, { h: 90 }), C(-100, 33, 100, { h: 62 }), { pts: [[100, 0], [0, 100]], couleur: N, ep: 3 }, "Ficelle 1"), L(C(-370, 42, 130, { h: 90 }), C(0, 33, 100, { h: 62 }), { pts: [[0, 0], [100, 100]], couleur: N, ep: 3 }, "Ficelle 2"),
       F(["bancal", { f: 4, z: 9 }], C(-560, 124, 380, { h: 200 }), C(-150, 92, 300, { h: 150 }), c({ bg: JAUNE }, ombre(12, 20, "#00000059")), "Pancarte"), T("Ouvert", C(-545, 146, 350, { fs: 92, lh: 1.05 }), C(-140, 104, 280, { fs: 70, lh: 1.05 }), "t1", c(NOIR, mil), "Ouvert"), T("même quand c'est fermé, sur ce site", C(-540, 250, 340, { fs: 18, lh: 1.35 }), C(-130, 186, 260, { fs: 15, lh: 1.35 }), "t5", c(NOIR, mil), "Petite phrase"),
       T("Mardi à vendredi<br>Samedi<br>Dimanche et lundi", C(-60, 118, 230, { fs: 20, lh: 1.9 }), C(-165, 274, 180, { fs: 17, lh: 1.9 }), "t5", CL, "Jours"), T("14 h à 18 h<br>10 h à 17 h<br>on dort", C(180, "+0", 180, { fs: 20, lh: 1.9, dans: "Jours" }), C(25, "+0", 140, { fs: 17, lh: 1.9, dans: "Jours" }), "t5", c(CL, { gras: "700" }), "Heures"), T(`Rue et numéro<br>Code postal, ville<br>${lienMail("Nous écrire")}`, C(390, "+0", 220, { fs: 20, lh: 1.9, dans: "Jours" }), M("+12", { fs: 17, lh: 1.7 }), "t5", CL, "Adresse"),
-      menuPied(C(-60, "+30", 660, { fs: 18, lh: 1.5, sous: "Jours" }), M("+20", { fs: 18, lh: 1.5 }), { gap: 28, ef: "crochets", ec: JAUNE }, CL, { gras: "600" }), rs(42, C(-60, "+22", large(42)), M("+18", { w: large(42) }), JAUNE, N), MIN(mention(), C(-560, 412, 1120, { fs: 14 }), M("+18", { fs: 12.5 }), CL),
+      menuPied(C(-60, "+30", 660, { fs: 18, lh: 1.5, sous: "Jours" }), M("+20", { fs: 18, lh: 1.5 }), { gap: 38, ef: "crochets", ec: JAUNE }, CL, { gras: "600" }), rs(42, C(-60, "+22", large(42)), M("+18", { w: large(42) }), JAUNE, N), MIN(mention(), C(-560, 412, 1120, { fs: 14 }), M("+18", { fs: 12.5 }), CL),
     ] })),
 
     pied("dechire", "Trois papiers déchirés", "collage déchiré couches couleurs contact", () => ({ h: 0, hb: 0, hm: 0, hbm: 0, objets: [
@@ -290,7 +290,7 @@
 
     pied("phrase", "Phrase géante qui défile", "bandeau défilant animé énorme typographie", () => ({ h: 0, hb: 30, hm: 0, hbm: 30, c: { bg: P3, dep: "hidden" }, objets: [
       X("defilant", { texte: "On se voit bientôt\nAmène quelqu'un\nPrends un pull", sep: "✺", vitesse: 90, gap: 50 }, E(34, { h: 210, fs: 168, lh: 1.25 }), Em(28, { h: 104, fs: 78, lh: 1.3 }), { st: "t1", color: N }, "Phrase"), F("", E("+16", { h: 3 , sous: "Phrase" }), Em("+12", { h: 2, sous: "Phrase" }), { bg: N }, "Trait"),
-      menuPied(G(40, "+26", 560, { fs: 18, lh: 1.5, sous: "Trait" }), M("+20", { fs: 18, lh: 1.5, sous: "Trait" }), { gap: 26, ef: "barre", ec: N }, NOIR, { gras: "600" }), T(lienMail(), C(-20, "+0", 300, { fs: 18, lh: 1.5, dans: "Menu" }), M("+14", { fs: 18 }), "t5", NOIR, "Mail"), rs(42, D(40, "-6", large(42), { dans: "Menu" }), M("+16", { w: large(42) }), N, P3), MIN(mention(), G(40, "+20", 700, { fs: 14, sous: "Menu" }), M("+18", { fs: 12.5 }), NOIR),
+      menuPied(G(40, "+26", 560, { fs: 18, lh: 1.5, sous: "Trait" }), M("+20", { fs: 18, lh: 1.5, sous: "Trait" }), { gap: 26, ef: "barre", ec: N }, NOIR, { gras: "600" }), T(lienMail(), C(-20, "+0", 300, { fs: 18, lh: 1.5, dans: "Menu" }), M("+14", { fs: 18 }), "t5", NOIR, "Mail"), rs(42, D(40, "-6", large(42), { dans: "Menu" }), M("+16", { w: large(42) }), W, N), MIN(mention(), G(40, "+20", 700, { fs: 14, sous: "Menu" }), M("+18", { fs: 12.5 }), NOIR),
     ] })),
 
     pied("bd", "À suivre…", "bande dessinée comics bulle onomatopée trame points", () => ({ h: 0, hb: 0, hm: 0, hbm: 30, c: { bg: W, dep: "hidden" }, objets: [
@@ -316,12 +316,12 @@
     ] })),
 
     pied("plie", "Papier plié", "origami facettes miura pliage relief", () => ({ h: 0, hb: 54, hm: 0, hbm: 44, c: { bg: V, dec: { t: "miura", cs: [P3, V, R], lis: 0 } }, objets: [
-      F(["bancal", { f: 6, z: 5 }], C(-420, 54, 840, { h: 372, jusqua: "Mentions", pad: 38 }), C(-178, 40, 356, { h: 400, jusqua: "Mentions", pad: 40 }), c({ bg: W, omb: { x: 0, y: 14, f: 30, c: "#00000059", forme: true } }), "Feuille"), nom(C(-370, 92, 740, { fs: 62, lh: 1.08 }), C(-150, 76, 300, { fs: 42, lh: 1.08 }), "t1", mil, NOIR), T("Déplie-nous un message", C(-370, "+6", 740, { fs: 20 }), C(-150, "+6", 300, { fs: 17 }), "t5", c(mil, NOIR), "Phrase"), B(esc(adresse()), C(-170, "+20", 340, { h: 54 }), C(-145, "+18", 290, { h: 52, fs: 16 }), c({ bg: V, color: W, gras: "600" }, HV({ bg: R, rot: -1.5 })), "Mail"),
-      menuPied(C(-370, "+26", 740, { fs: 18, lh: 1.5 }), C(-150, "+22", 300, { fs: 18, lh: 1.5 }), { al: "c", gap: 28, ef: "epais", ec: P3 }, NOIR), rs(36, C(-large(36) / 2, "+14", large(36)), C(-large(36) / 2, "+16", large(36)), "transparent", V), MIN(mention(), C(-370, "+10", 740, { fs: 13.5 }), C(-150, "+14", 300, { fs: 12.5 }), mil, NOIR),
+      F(["bancal", { f: 6, z: 5 }], C(-420, 54, 840, { h: 372, jusqua: "Mentions", pad: 38 }), C(-178, 40, 356, { h: 400, jusqua: "Mentions", pad: 40 }), c({ bg: "#fffefa", omb: { x: 0, y: 14, f: 30, c: "#00000059", forme: true } }), "Feuille"), nom(C(-370, 92, 740, { fs: 62, lh: 1.08 }), C(-150, 76, 300, { fs: 42, lh: 1.08 }), "t1", mil, NOIR), T("Déplie-nous un message", C(-370, "+6", 740, { fs: 20 }), C(-150, "+6", 300, { fs: 17 }), "t5", c(mil, NOIR), "Phrase"), B(esc(adresse()), C(-170, "+20", 340, { h: 54 }), C(-145, "+18", 290, { h: 52, fs: 16 }), c({ bg: V, color: W, gras: "600" }, HV({ bg: R, rot: -1.5 })), "Mail"),
+      menuPied(C(-370, "+26", 740, { fs: 18, lh: 1.5 }), C(-150, "+22", 300, { fs: 18, lh: 1.5 }), { al: "c", gap: 28, ef: "epais", ec: P3 }, NOIR), rs(40, C(-large(40) / 2, "+14", large(40)), C(-large(40) / 2, "+16", large(40)), N, W), MIN(mention(), C(-370, "+10", 740, { fs: 13.5 }), C(-150, "+14", 300, { fs: 12.5 }), mil, NOIR),
     ] })),
 
-    pied("ciel", "Constellation", "nuit étoiles points fils réseau", () => ({ h: 0, hb: 66, hm: 0, hbm: 130, c: { deg: { a: 180, c1: V, c2: "#0b0a1e" }, dec: { t: "constellation", cs: [P3, R, W], n: 130, lis: 85 } }, objets: [
-      T("Garde le fil", C(-600, 78, 1200, { fs: 92, lh: 1.03 }), M(60, { fs: 58, lh: 1.03 }), "t1", c(mil, CL), "Titre"), T(lienMail(), C(-400, "+14", 800, { fs: 24, lh: 1.4 }), M("+10", { fs: 19, lh: 1.4 }), "t4", c(mil, { color: P3 }), "Mail"), menuPied(C(-500, "+30", 1000, { fs: 18, lh: 1.5 }), M("+24", { fs: 18, lh: 1.5 }), { al: "c", gap: 34, ef: "point", ec: R }, CL), rs(42, C(-large(42) / 2, "+24", large(42)), C(-large(42) / 2, "+20", large(42)), P3, N), MIN(mention(), C(-400, "+26", 800, { fs: 13.5 }), M("+18", { fs: 12.5 }), mil, CL),
+    pied("ciel", "Constellation", "nuit étoiles points fils réseau", () => ({ h: 0, hb: 66, hm: 0, hbm: 130, c: { deg: { a: 180, c1: "#2a1568", c2: "#0b0a1e" }, dec: { t: "constellation", cs: ["#9780ff", R, W], n: 130, lis: 85 } }, objets: [
+      T("Garde le fil", C(-600, 78, 1200, { fs: 92, lh: 1.03 }), M(60, { fs: 58, lh: 1.03 }), "t1", c(mil, CL), "Titre"), T(lienMail(), C(-400, "+14", 800, { fs: 24, lh: 1.4 }), M("+10", { fs: 19, lh: 1.4 }), "t4", c(mil, { color: P3 }), "Mail"), menuPied(C(-500, "+30", 1000, { fs: 18, lh: 1.5 }), M("+24", { fs: 18, lh: 1.5 }), { al: "c", gap: 34, ef: "point", ec: R }, CL), rs(42, C(-large(42) / 2, "+24", large(42)), C(-large(42) / 2, "+20", large(42)), W, N), MIN(mention(), C(-400, "+26", 800, { fs: 13.5 }), M("+18", { fs: 12.5 }), mil, CL),
     ] })),
 
     pied("jardin", "Hautes herbes", "nature jardin prairie vent fleurs vert été", () => { const fl = [[-470, "-24", 74, R, 3.4], [-250, "+14", 58, JAUNE, 2.8], [330, "-12", 70, W, 3.8], [520, "+20", 54, R, 3]], flm = [[-160, "+18", 54], [-40, "+48", 44], [90, "+12", 56]], V1 = "#0f4f2c"; return { h: 0, hb: 0, hm: 0, hbm: 0, c: { deg: { a: 180, c1: "#bfe9ff", c2: "#f4ffd9" }, dep: "hidden" }, objets: [
@@ -335,4 +335,10 @@
       menuPied(C(-500, "+24", 1000, { fs: 18, lh: 1.5 }), M("+18", { fs: 18, lh: 1.5 }), { al: "c", gap: 32, ef: "lueur", ec: "#ffb45e" }, CL, { gras: "600" }), rs(42, C(-large(42) / 2, "+18", large(42)), C(-large(42) / 2, "+18", large(42)), "#fff1d0", "#2a1458"), MIN(mention(), C(-400, "+18", 800, { fs: 14 }), M("+18", { fs: 12.5 }), mil, CL),
     ] })),
   ], "Pieds de page animés");
+
+  /* ---------- la famille : l'ordre de ses groupes, et les modèles d'avant rangés avec les autres ---------- */
+  ORDRE_GROUPES[FAM] = ["En-têtes simples", "En-têtes de caractère", "En-têtes animés", "Pieds de page simples", "Pieds de page de caractère", "Pieds de page animés"];
+  const mod = l => l.map(k => "mod:" + k);
+  rangeCases("En-têtes simples", mod(["tete-centre", "tete-action", "tete-bandeau", "tete-minimal", "tete-capsule", "tete-deux-lignes", "sec-entete-centre", "sec-entete-bouton"]).concat("sec:entete"));
+  rangeCases("Pieds de page simples", mod(["pied-complet", "pied-infolettre", "pied-centre", "pied-mini", "pied-grand", "sec-pied-colonnes"]).concat("sec:pied")); rangeCases("Pieds de page animés", mod(["sec-pied-vague"]));
 })();

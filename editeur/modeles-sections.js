@@ -231,6 +231,21 @@ ajouteModeles("Sections", [
   } },
 
   /* ---------- en-têtes, contact, pieds de page ---------- */
+  { id: "sec-contact-centre", nom: "Contact centré", mots: "contact écrire e-mail adresse réseaux grand lien", mini: ps([[22, 3, 30, 6], [17, 12, 40, 3, "opacity:.85"], [24, 18, 26, 2, "opacity:.6"], [26, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [35, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [44, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"]]), fait: () => {
+    const mail = mailDuSite() || "bonjour@exemple.com";
+    return { sorte: "section", h: 480, hm: 430, alias: "Contact centré",
+      objets: [
+        mdSurtitre("Contact", secC(-300, 100, 600), secC(-165, 60, 330), { align: "center" }),
+        mdTexte("Parlons-en", secC(-500, 135, 1000), secC(-165, 90, 330), "t1", { align: "center" }, "Titre"),
+        mdTexte(`<a href="mailto:${esc(mail)}">${esc(mail)}</a>`, secC(-400, 260, 800), secC(-165, 180, 330), "t3", { align: "center", color: LAVANDE }, "Adresse"),
+        mdTexte("Rue et numéro · Code postal Ville", secC(-300, 315, 600), secC(-165, 240, 330), "t5", { align: "center" }, "Adresse postale"),
+        ["reseaux", { items: reseauxDuSite(), taille: 44, gap: 12, al: "c", bc: LAVANDE, be: 2, couleur: LAVANDE, fond: "transparent" }, secC(-200, 370, 400), secC(-165, 320, 330), {}, null],
+      ] };
+  } },
+]);
+
+/* Les en-têtes et les pieds de page ont leur famille (modeles-entetes.js, qui les range en groupes). */
+ajouteModeles("En-têtes et pieds de page", [
   { id: "sec-entete-centre", nom: "En-tête centré", mots: "header menu logo centré haut", mini: ps([[25, 3, 24, 5], [5, 11, 64, 1, "opacity:.5"], [17, 15, 8, 2], [29, 15, 8, 2], [41, 15, 8, 2], [53, 15, 8, 2]]), fait: () => {
     const items = menuDuSite(), lignes = Math.max(1, Math.ceil(largeurMenu(items, 12, 34) / 1000));      // en majuscules espacées, 15 px : environ 12 px par lettre
     return { sorte: "section", h: 150 + 30 * (lignes - 1), hm: 70, alias: "En-tête", partout: true, place: "haut",
@@ -248,17 +263,6 @@ ajouteModeles("Sections", [
       ["menu", { items, sens: "h", gap: 26, burger: long ? "toujours" : "m", al: "d" }, long ? secD(240, -24, 56, { accy: "m", fs: 17, lh: 1.3 }) : secD(240, -17, 680, { accy: "m", fs: 16, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { color: coulTexte() }, null],
       mdBouton("Réserver", secD(40, -23, 170, { accy: "m", h: 46 }), secD(80, -20, 110, { accy: "m", h: 40, fs: 14 }), Object.assign(BT_PLEIN(), { rayon: 40 })),
     ] };
-  } },
-  { id: "sec-contact-centre", nom: "Contact centré", mots: "contact écrire e-mail adresse réseaux grand lien", mini: ps([[22, 3, 30, 6], [17, 12, 40, 3, "opacity:.85"], [24, 18, 26, 2, "opacity:.6"], [26, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [35, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"], [44, 23, 5, 5, "border-radius:50%;background:none;border:1px solid #9781ff"]]), fait: () => {
-    const mail = mailDuSite() || "bonjour@exemple.com";
-    return { sorte: "section", h: 480, hm: 430, alias: "Contact centré",
-      objets: [
-        mdSurtitre("Contact", secC(-300, 100, 600), secC(-165, 60, 330), { align: "center" }),
-        mdTexte("Parlons-en", secC(-500, 135, 1000), secC(-165, 90, 330), "t1", { align: "center" }, "Titre"),
-        mdTexte(`<a href="mailto:${esc(mail)}">${esc(mail)}</a>`, secC(-400, 260, 800), secC(-165, 180, 330), "t3", { align: "center", color: LAVANDE }, "Adresse"),
-        mdTexte("Rue et numéro · Code postal Ville", secC(-300, 315, 600), secC(-165, 240, 330), "t5", { align: "center" }, "Adresse postale"),
-        ["reseaux", { items: reseauxDuSite(), taille: 44, gap: 12, al: "c", bc: LAVANDE, be: 2, couleur: LAVANDE, fond: "transparent" }, secC(-200, 370, 400), secC(-165, 320, 330), {}, null],
-      ] };
   } },
   { id: "sec-pied-colonnes", nom: "Pied de page en colonnes", mots: "footer bas colonnes liens contact réseaux mentions", mini: ps([[0, 0, 74, 30, "opacity:.12"], [5, 5, 16, 4], [5, 12, 18, 2, "opacity:.6"], [30, 5, 10, 2, "opacity:.8"], [30, 9, 12, 2, "opacity:.5"], [30, 13, 10, 2, "opacity:.5"], [52, 5, 12, 2, "opacity:.8"], [52, 10, 4, 4, "border-radius:50%"], [58, 10, 4, 4, "border-radius:50%"], [5, 22, 64, 1, "opacity:.5"], [5, 25, 24, 2, "opacity:.5"]]), fait: () => {
     const mail = mailDuSite() || "bonjour@exemple.com", items = reseauxDuSite(), liens = menuDuSite().map(x => ({ l: x.l, href: x.href }));

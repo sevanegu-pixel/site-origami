@@ -335,4 +335,4 @@ function dessinModele(k) {            // le petit dessin d'une case de modèle
   const m = MODELES[k.slice(4)]; if (!m) return "";
   return vignette(m.id) || m.mini || MINI_SORTES[m.famille] || MINI_MOI.objets;
 }
-const MINI_SORTES = { "Sections": MINI_MOI.section, "Fenêtres surgissantes": MINI_MOI.fenetre, "Pages entières": ps([[20, 2, 34, 28, "opacity:.3"], [24, 5, 26, 7], [24, 14, 26, 2, "opacity:.8"], [24, 18, 12, 8, "opacity:.7"], [38, 18, 12, 8, "opacity:.7"]]) };
+const MINI_SORTES = { "Sections": MINI_MOI.section, "En-têtes et pieds de page": MINI_MOI.section, "Fenêtres surgissantes": MINI_MOI.fenetre, "Pages entières": ps([[20, 2, 34, 28, "opacity:.3"], [24, 5, 26, 7], [24, 14, 26, 2, "opacity:.8"], [24, 18, 12, 8, "opacity:.7"], [38, 18, 12, 8, "opacity:.7"]]) };

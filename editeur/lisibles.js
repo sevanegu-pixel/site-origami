@@ -25,9 +25,10 @@ const Lisible = (() => {
   const lum = c => c.slice(0, 3).reduce((s, v, i) => { v /= 255; return s + [.2126, .7152, .0722][i] * (v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); }, 0);
   const rapport = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
   const encre = f => rapport(rvb(ENCRE), f) >= rapport(rvb(CLAIR), f) ? ENCRE : CLAIR;
-  const dessous = (v, f) => f && { pur: sur(lit(v, true), f.pur), vrai: sur(lit(v), f.vrai) };      // un fond posé sur un autre ; un fond : { pur, vrai }
+  const dessous = (v, f) => f && (v === "transparent" ? f : { pur: sur(lit(v, true), f.pur), vrai: sur(lit(v), f.vrai) });      // un fond posé sur un autre ; un fond : { pur, vrai }
   /* Ce qui se lisait dans le dessin et ne se lit plus : vrai s'il faut changer. */
-  function perdu(v, f, min) { if (!f || !f.pur || !f.vrai) return false; const a = lit(v, true), b = lit(v); if (!a || !b || b[3] < .3) return false; const r = rapport(sur(b, f.vrai), f.vrai); return r < (min || 3) && r < rapport(sur(a, f.pur), f.pur) * .8; }
+  const neutre = c => Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) < 24;      // de l'encre ou du blanc : rien à perdre à passer de l'un à l'autre, on est donc plus exigeant
+  function perdu(v, f, min) { if (!f || !f.pur || !f.vrai) return false; const a = lit(v, true), b = lit(v); if (!a || !b || b[3] < .3) return false; const r = rapport(sur(b, f.vrai), f.vrai), m = min || 3; return r < (m >= 3 && neutre(b) ? Math.max(m, 4) : m) && r < rapport(sur(a, f.pur), f.pur) * .8; }
   function corrige(o, k, f, min, choix) {        // choix : d'autres couleurs à essayer d'abord (un accent reste une couleur, s'il y en a une qui se lit)
     if (!o || !perdu(o[k], f, min)) return false; const a = (lit(o[k]) || [])[3];
     const v = (choix || []).find(c => rapport(lit(c), f.vrai) >= (min || 3)) || encre(f.vrai); o[k] = a < 1 ? avecAlpha(v, Math.round(a * 100)) : v; return true;
@@ -42,18 +43,33 @@ const Lisible = (() => {
   const voile = (f, g, op) => op == null || op === "" || op >= 1 || !f || !g ? g : { pur: mele(f.pur, g.pur, +op), vrai: mele(f.vrai, g.vrai, +op) };      // une forme à demi transparente laisse voir ce qu'il y a dessous
   const sousForme = (p, f, t) => { const a = voile(f, fondDe(p.c0, f, t), p.c0.op), b = voile(f, fondDe(p.c, f, t), p.c.op); return a && b && { pur: a.pur, vrai: b.vrai }; };      // c0 : la forme telle qu'elle est dessinée
   const PHOTOS = /^(image|film|galerie|diaporama)$/;
-  const cadre = (p, H) => { const w = +p.w || 0, x = (p.acc === "c" ? 640 : p.acc === "d" ? 1280 : 0) + (+p.x || 0); return p.acc === "e" ? [0, +p.y || 0, 1280, +p.h || 0] : [x, +p.y || 0, x + w, (+p.y || 0) + (+p.h || 0)]; };
+  const cadre = (p, L, H) => { const w = +p.w || 0, x = (p.acc === "c" ? L / 2 : p.acc === "d" ? L : 0) + (+p.x || 0), y = (p.accy === "m" ? H / 2 : p.accy === "b" ? H : 0) + (+p.y || 0), b = y + (+p.h || 0); return p.acc === "e" ? [0, y, L, b] : [x, y, x + w, b]; };
   const couleurStyle = id => { const s = stylesTheme().find(x => x.id === id); return (s && s.color) || "var(--mep-c2,#ffffff)"; };
 
   /* Les couleurs d'écriture que les éléments rangent dans leurs données : [écriture, fond, écriture d'office, fond d'office]. */
   const PAIRES = { formulaire: [["bc", "bf", ENCRE, "#9781ff"], ["cc", "cf", ENCRE, CLAIR]], onglets: [["tc", "tf"], ["ac", "af"], ["cc", "cf"]], accordeon: [["tc", "tf"], ["sc", "tf"], ["cc", "cf"]], tableau: [["tc", "tf"]], rebours: [["cc", "cf"]],
     reseaux: [["couleur", "fond"]], partage: [["couleur", "fond"]], blocs: [["couleur", "fond"], ["bco", "bf", ENCRE, "#9781ff"]] };
-  function unObjet(type, data, c, f) {          // f : ce qu'il y a dessous
+  /* Un menu : ses liens au repos, au survol et de la page en cours, ses sous-menus, son ☰, ses boutons et son volet ont chacun leur fond. */
+  function menu(d, c, f, tel) {                 // tel : ce qu'il y a dessous au téléphone, où le menu devient un ☰
+    const P = page(), F = f || P, sur1 = (v, g) => v ? dessous(v, g) : g, T = (k, g, dit, choix) => { const o = { t: d[k] || dit }; if (o.t && corrige(o, "t", g, 3, choix)) d[k] = o.t; };
+    const repos = sur1(d.lf, F), mots = d.c || c.color || couleurStyle(c.st || "t5"), plein = /^(monte|glisse|pastille)$/.test(d.ef) && (d.ec || LAVANDE), vus = f || d.lf;
+    if (!d.pr) {        // en images, les mots sont sur les photos
+      if (d.c || d.lf) { if (vus) T("c", repos, mots); } else if (f) { const v = { c: mots }; if (corrige(v, "c", f, 3)) c.color = v.c; }
+      const lien = d.c || c.color || mots; [["cs", d.fs], ["ca", d.fa]].forEach(([k, b]) => { if (vus || b || plein) T(k, plein ? sur1(plein, repos) : b ? sur1(b, F) : repos, plein ? ENCRE : lien); });
+      if (vus && d.ec && !plein && (MN_EFFETS[d.ef] || [])[1] === "Traits") corrige(d, "ec", repos, 1.5, [ROSE, VIOLET, LAVANDE]);
+    }
+    if (d.sf || d.sc) T("sc", sur1(d.sf || ENCRE, P), CLAIR);
+    if (d.burger) { if (tel || d.bf) T("bc", sur1(d.bf, tel || P), c.color || couleurStyle(c.st || "t5")); const g = sur1(d.vf || ENCRE, P); T("vc", g, CLAIR); T("va", g, null, [ROSE, LAVANDE, VIOLET]); }
+    if (d.lkf || d.lkc) T("lkc", sur1(d.lkf || LAVANDE, F), ENCRE); if (d.lkfs || d.lkcs) T("lkcs", sur1(d.lkfs || d.lkf || LAVANDE, F), d.lkc || ENCRE);
+  }
+  function unObjet(type, data, c, f, tel) {     // f : ce qu'il y a dessous ; tel : au téléphone
     const E = ELEMENTS[type]; if (E && E.lisible) { E.lisible(data, c, { f, page: page(), corrige, perdu, encre, lit, dessous, rapport }); return; }
     if (c.mel === "difference") return;          // ses lettres prennent d'elles-mêmes le contraire de ce qu'il y a dessous
+    if (type === "menu") { menu(data, c, f, tel === undefined ? f : tel); return; }
     if (!f) { if (c.bg) corrige(c, "color", dessous(c.bg, page()), 3); return; }
     if (type === "ligne" || type === "separateur") { corrige(data, "couleur", f, 1.5); return; }
-    if (type === "forme" && c.bg && !(c.op < .5) && !c.mel) corrige(c, "bg", f, 1.35, [ROSE, VIOLET, LAVANDE].filter(v => rapport(lit(v), f.vrai) > 1.8));      // un signe ou un panneau qui se fondrait dans ce qu'il y a dessous
+    const portee = c.omb && !c.omb.int && (lit(c.omb.c || "#00000066") || [])[3] >= .2;      // une feuille claire sur un fond clair se voit à son ombre : elle garde sa couleur
+    if (type === "forme" && c.bg && !(c.op < .5) && !c.mel && !portee) corrige(c, "bg", f, 1.35, [ROSE, VIOLET, LAVANDE].filter(v => rapport(lit(v), f.vrai) > 1.8));      // un signe ou un panneau qui se fondrait dans ce qu'il y a dessous
     if (/^(forme|image|film|galerie|boite)$/.test(type)) { if (c.bd) corrige(c.bd, "c", f, 1.5); return; }
     (PAIRES[type] || []).forEach(([t, b, t0, b0]) => {
       const g = dessous(data[b] || b0 || "#ffffff00", type === "formulaire" || !data.fond || b === "fond" ? f : dessous(data.fond, f)), o = { t: data[t] || t0 || c.color || couleurStyle("t5") };
@@ -67,13 +83,15 @@ const Lisible = (() => {
   }
   function section(f) {
     if (!f || !f.objets || !themeSite()) return f;
-    const r = Object.assign({}, f, { c: copie(f.c || {}), objets: f.objets.map(copie) }), P0 = page(), H = f.h || 600, poses = [];
+    const r = Object.assign({}, f, { c: copie(f.c || {}), objets: f.objets.map(copie) }), P0 = page(), H = f.h || 600, HM = f.hm || H, poses = [];
+    const sol = (q, H, k) => {         // ce qu'il y a sous une place ; k : "q" à l'ordinateur, "m" au téléphone
+      const y = Math.min(H, q[1] + Math.min(20, ((q[3] - q[1]) || 40) / 2)), x = (q[0] + q[2]) / 2; let g = fondDe(r.c, P0, Math.max(0, Math.min(1, y / H)));
+      poses.forEach(p => { const z = p[k]; if (x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) g = p.photo ? null : sousForme(p, g, (y - z[1]) / Math.max(1, z[3] - z[1])); }); return g;
+    };
     r.objets.forEach(o => {
-      const [type, data, d] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, H), y = Math.min(H, q[1] + Math.min(20, ((q[3] - q[1]) || 40) / 2)), x = (q[0] + q[2]) / 2;
-      let g = fondDe(r.c, P0, Math.max(0, Math.min(1, y / H)));
-      poses.forEach(p => { if (x >= p.q[0] && x <= p.q[2] && y >= p.q[1] && y <= p.q[3]) g = p.photo ? null : sousForme(p, g, (y - p.q[1]) / Math.max(1, p.q[3] - p.q[1])); });
-      const c0 = copie(c); try { unObjet(type, data || {}, c, g); } catch (e) { console.error(e); }
-      if (PHOTOS.test(type)) poses.push({ q, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, c, c0 });
+      const [type, data, d, tel] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, 1280, H), m = cadre(tel || d || {}, tel ? 390 : 1280, HM), g = sol(q, H, "q");
+      const c0 = copie(c); try { unObjet(type, data || {}, c, g, type === "menu" && tel ? sol(m, HM, "m") : undefined); } catch (e) { console.error(e); }
+      if (PHOTOS.test(type)) poses.push({ q, m, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, m, c, c0 });
     });
     return r;
   }
