@@ -245,6 +245,7 @@ const ReglagesSite = (() => {
       .map(u => String(u || "").trim().replace(/\/+$/, "").replace(/^http:\/\//i, "https://")).filter(u => ADRESSE.test(u)))];
   };
   const codeActuel = () => EnvoiFormulaires.code(sitesConnus(), nomMontre() || nomIci());
+  const tientResa = () => typeof ResaRelie === "object" && ResaRelie.sert(), sansResa = v => tientResa() && (+v.resa || 0) < RESA_V;      // le script sert aussi aux réservations (resa-script.js) ; celui qui répond ne sait pas encore les tenir
   const etatBon = () => !!repScript && /^(ok|ancien|sites)$/.test(repScript.etat);      // le script répond : les formulaires peuvent s'en servir
   async function copieTexte(t) {      // dans l'appli Mac, la fenêtre est un document à part : c'est le sien qui copie
     const d = R ? R.ownerDocument : document, w = d.defaultView || window;
@@ -260,6 +261,7 @@ const ReglagesSite = (() => {
     const r = Object.assign(await EnvoiFormulaires.verifie(u, sitesConnus()), { u });
     repScript = r;
     if (etatBon() && envoiSite() !== u && regleSite(s => { s.envoi = u; })) poseMail();      // il répond : les formulaires de la page s'en servent dès maintenant
+    if (etatBon() && !sansResa(r) && tientResa()) ResaRelie.verifie();
     repeint();
   }
   async function essaieEnvoi() {
@@ -275,7 +277,7 @@ const ReglagesSite = (() => {
     const maj = `<button class="lien" data-a="envoi-maj">mettre le script à jour</button>`, ou = (v.manque || []).map(x => esc(hote(x))).join(", ");
     const t = {
       attente: ["", "Vérification…"],
-      ok: ["ok", "Le script répond : les formulaires du site envoient leurs messages par mail."],
+      ok: sansResa(v) ? ["mal", `Le script répond et les formulaires marchent, mais il ne tient pas encore les réservations : ${maj}.`] : ["ok", tientResa() ? "Le script répond : les messages du site arrivent par mail, et les réservations dans la fenêtre « Réservations »." : "Le script répond : les formulaires du site envoient leurs messages par mail."],
       garde: ["", "Adresse gardée sans vérification : « Vérifier » une fois en ligne."],
       forme: ["mal", "Ce n'est pas l'adresse d'un script Google : elle commence par https://script.google.com et finit par /exec."],
       hors: ["mal", "Pas de connexion à internet : la vérification se fera une fois en ligne."],
@@ -313,8 +315,9 @@ const ReglagesSite = (() => {
     ["Ce qu'il faut", () => { const a = mailSite(); return `<p>Le site n'a pas de serveur : il ne peut pas envoyer de mail lui-même. Un petit programme gratuit, un « script Google », le fait à sa place, depuis ton compte Google. Tu le crées une fois, en collant le code que l'appli prépare ; ensuite, tout se fait tout seul.</p>
       <ul><li>Il faut un compte Google : une adresse Gmail, ou un compte Google ouvert avec une autre adresse.</li>
       <li>Les messages arrivent ${a ? `à ${esc(a)} (l'adresse ci-dessus)` : "à l'adresse de contact du site"}, ou à celle donnée à un formulaire, dès que le site publié la montre ; sinon dans la boîte du compte Google.</li>
-      <li>C'est gratuit, et rien n'est gardé ailleurs que dans les mails. Avec un compte gratuit, Google permet environ 100 mails par jour.</li>
-      <li>Google demandera ton accord pour que le script envoie des mails : c'est normal, il est à toi.</li></ul>
+      <li>C'est gratuit, et ${tientResa() ? "les messages des formulaires ne se gardent" : "rien n'est gardé"} ailleurs que dans les mails. Avec un compte gratuit, Google permet environ 100 mails par jour.</li>
+      ${tientResa() ? `<li>Les réservations se gardent dans une feuille de calcul Google que le script crée dans ton Drive, et dans l'appli. Jamais sur le site.</li>
+      <li>Google demandera ton accord pour que le script envoie des mails, tienne cette feuille et travaille à heure fixe (le rappel de la veille) : c'est normal, il est à toi.</li>` : `<li>Google demandera ton accord pour que le script envoie des mails : c'est normal, il est à toi.</li>`}</ul>
       ${sitesConnus().length ? "" : `<p class="rgs-souci">Le site n'a pas encore d'adresse (rubrique « Le site ») : en attendant, tous les messages arriveront dans la boîte du compte Google. Une fois l'adresse donnée, « Mettre le script à jour » la lui apprendra.</p>`}`; }],
     ["Copier le code", () => etapeCopie()],
     ["Créer le script", () => `${versGoogle("https://script.google.com/home", "Ouvrir Google Apps Script")}
@@ -335,12 +338,18 @@ const ReglagesSite = (() => {
       ${envoiSite() && etatBon() ? boutonEssai() : ""}
       ${repScript && repScript.etat === "ok" ? mot("C'est en place. Le site publié s'en servira dès sa prochaine publication.") : ""}`],
   ];
-  const ETAPES_MAJ = [
+  const etapesMaj = () => [
     ["Copier le code", () => etapeCopie(true)],
     ["Le coller chez Google", () => `${versGoogle("https://script.google.com/home", "Ouvrir Google Apps Script")}
       <ol><li>Ouvre le projet « Formulaires du site », avec le compte Google qui l'a créé.</li>
       <li>Dans son code, sélectionne tout (⌘A) et colle le nouveau code à la place (⌘V).</li>
       <li>Enregistre : ⌘S, ou l'icône de disquette.</li></ol>`],
+    ...(tientResa() ? [["Donner son accord", () => `<p>Pour tenir les réservations, le script a besoin de deux accords de plus : créer et remplir sa feuille de calcul, et travailler à heure fixe (le rappel de la veille). Google les demande quand on exécute le script une fois à la main.</p>
+      <ol><li>Recharge la page du script (⌘R), pour que Google lise le nouveau code.</li>
+      <li>Au-dessus du code, à côté de « Exécuter », ouvre la liste des fonctions et choisis <b>autoriser</b>.</li>
+      <li>Clique sur « Exécuter ». Google demande ton accord, comme la première fois : accepte tout (coche toutes les cases s'il y en a).</li>
+      <li>En bas, le journal écrit « C'est bon ».</li></ol>
+      ${mot("À faire avant l'étape suivante : sans cet accord, la nouvelle version ne répondrait plus, même aux formulaires.")}`]] : []),
     ["Nouvelle version", () => `<ol><li>En haut à droite, clique sur « Déployer », puis sur « Gérer les déploiements ».</li>
       <li>Clique sur le crayon (« Modifier »).</li>
       <li>Dans « Version », choisis « Nouvelle version », puis clique sur « Déployer ».</li>
@@ -356,7 +365,7 @@ const ReglagesSite = (() => {
       ${mot("Si « Copier le code » ne marche pas : ouvrir « Voir le code », cliquer dans le texte, tout sélectionner (⌘A) et copier (⌘C).")}`;
   }
   function guideEnvoi() {
-    const E = guideMaj ? ETAPES_MAJ : ETAPES, n = Math.max(1, Math.min(E.length, guide)), fini = n === E.length && repScript && repScript.etat === "ok";
+    const E = guideMaj ? etapesMaj() : ETAPES, n = Math.max(1, Math.min(E.length, guide)), fini = n === E.length && repScript && repScript.etat === "ok";
     return `<div class="rgs-guide"><p class="rgs-guide-t">${guideMaj ? "Mettre le script à jour" : "Mettre en place l'envoi direct"} · étape ${n} sur ${E.length}</p>
       <ol class="rgs-etapes">${E.map((x, i) => `<li><button data-a="envoi-etape" data-n="${i + 1}"${i + 1 === n ? ' class="on"' : i + 1 < n ? ' class="fait"' : ""}>${i + 1}. ${x[0]}</button></li>`).join("")}</ol>
       <div class="rgs-etape">${E[n - 1][1]()}</div>
@@ -605,7 +614,7 @@ const ReglagesSite = (() => {
     r.addEventListener("input", change(false)); r.addEventListener("change", change(true));
     const lache = () => { appui = false; if (attendue) { attendue = false; tantot(); } }, W = r.ownerDocument.defaultView;
     r.addEventListener("pointerdown", ev => { appui = !!ev.target.closest("button,[data-teinte]"); }, true);
-    ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, lache, true));
+    ["pointerup", "pointercancel"].forEach(n => W.addEventListener(n, lache, true)); W.addEventListener("blur", ev => { if (ev.target === W) lache(); }, true);      // celui de la fenêtre : quitter une case ne lâche pas le bouton qu'on presse
     r.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.tagName === "INPUT" && /^(text|number)$/.test(ev.target.type)) { ev.preventDefault(); ev.target.blur(); } });
     r.addEventListener("paste", ev => { const e = ev.target, t = ev.clipboardData ? ev.clipboardData.getData("text/plain") : ""; if (!e.matches || !e.matches("[data-de]") || !/\S\s*\r?\n\s*\S/.test(t)) return; ev.preventDefault(); colle(t, +e.closest("[data-i]").dataset.i); });
     /* l'icône à la souris : la glisser, la grossir à la molette */
@@ -626,7 +635,7 @@ const ReglagesSite = (() => {
     }, { passive: false });
   }
 
-  async function fenetre(vers) {
+  async function fenetre(vers, pas) {      // pas : « neuf » ou « maj », le guide du script Google s'ouvre à sa première étape
     finTexte(); if (doc) range();
     if (RUBRIQUES.some(x => x[0] === vers)) { garde(); rub = vers; }
     const r = await window.ATELIER_FENETRE("site", "Réglages du site", 660, 610);
@@ -642,7 +651,7 @@ const ReglagesSite = (() => {
         garde(); R = null; appui = false; clearInterval(horloge); Polices.quitte(FONTE);
       }, { once: true });
     }
-    repeint(); auContact();
+    if (pas && !guide) ouvreGuide(pas === "maj"); else repeint(); auContact();
     await Promise.all([lisGabarit("index.html"), lisGabarit(autrePage())]);
     if (R === r) repeint();
   }
@@ -650,7 +659,7 @@ const ReglagesSite = (() => {
   const identite = async () => { await lisGabarit("index.html"); return { nom: nomMontre() || nomIci(), desc: descMontree(), image: imageMontree(), adresse: adresseMontree(), mail: mailSite() }; };      // pour les mails (mails-modeles.js)
   return { fenetre, repeint, iconeAJour, titreSansLeSien, identite, pages: pagesSite, sites: sitesConnus, LANGUES, hote, adresseFichier, adresseMontree, imageMontree, nomSite: () => nomMontre() || nomIci(), gabaritDe: f => gabarit(f) };      // de LANGUES à gabaritDe : pour la fiche d'une page (plus-page.js)
 })();
-function fenetreSite(rubrique) { return ReglagesSite.fenetre(rubrique); }
+function fenetreSite(rubrique, pas) { return ReglagesSite.fenetre(rubrique, pas); }
 const peintSite = () => ReglagesSite.repeint();
 async function avantSortie() {        // ce qui doit être dans les fichiers du site avant qu'il s'enregistre, se montre dans le navigateur ou s'exporte
   Agd.refaitPages();

@@ -144,21 +144,21 @@ await attends(() => lu6(fm.r.querySelector(".ml-c iframe")).length > 10, "« Mai
   atelier.annuler(); await attends(() => !JSON.stringify(c6m.modele().b).includes("Écrit dans la fenêtre."), "« Annuler » du menu défait dans le mail, pas dans la page", 4000); }
 await ferme6(fm);
 
-// 7 bis. les montages vivent dans le dossier du site ; FilmCraft passe devant les fenêtres à part, et les menus de la page s'éteignent tant qu'il est là (ce Mac n'a pas toujours la carte graphique qu'il lui faut : son vrai travail s'essaie dans ateliers/essai.js)
+// 7 bis. les montages vivent dans le dossier du site ; le Studio vidéo passe devant les fenêtres à part, et les menus de la page s'éteignent tant qu'il est là (ce Mac n'a pas toujours la carte graphique qu'il lui faut : son vrai travail s'essaie dans ateliers/essai-video.js)
 const clef9 = "videos/" + film, range9 = async m => { await D.ecrit("travail/essai/montage.json", JSON.stringify(m)); return essai("copie", "travail/essai/montage.json", "travail/montages/essai.json"); };
 await D.ecrit("travail/montages/essai/note.txt", "à côté"); verifie(!atelierMontage(clef9), "aucun montage pour cette vidéo");
 verifie(await range9({ id: "essai", nom: "Montage d'essai", quand: 1, projet: "{}", sources: [{ n: film, nom: "Film", sorte: "video", k: clef9 }], sorties: [clef9] }), "un montage rapporté par le Finder dans travail/montages");
 await attends(() => atelierMontage(clef9) === "essai", "l'éditeur le relie à sa vidéo", 15000);
 const g9 = await tour6("fichiers", "Fichiers", ".xp-t"); xpOuvre.instance().montre(clef9);
-await attends(() => g9.r.querySelector('.xp-fiche [data-f="montage"]') && g9.r.querySelector('.xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); 
+await attends(() => g9.r.querySelector('.xp-fiche [data-f="video"]') && g9.r.querySelector('.xp-fiche [data-f="reprise"]'), "« Reprendre le montage » sur la fiche de la vidéo", 8000); 
 g9.r.querySelector(".xp-t.on").dispatchEvent(new g9.w.MouseEvent("contextmenu", { bubbles: true, cancelable: true, view: g9.w, clientX: 200, clientY: 200 }));
 await attends(() => /Montrer dans le Finder/.test((g9.r.querySelector(".xp-menu") || {}).textContent) && !/Ouvrir à part/.test(g9.r.querySelector(".xp-menu").textContent), "le clic droit propose « Montrer dans le Finder »", 6000); g9.r.dispatchEvent(new g9.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-g9.r.querySelector('.xp-fiche [data-f="montage"]').click(); await attends(() => document.querySelector("body > .at-plein iframe"), "« Monter » ouvre FilmCraft dans la fenêtre du site");
-await attends(async () => { const l = await fenetres(); return l.length > 1 && l.every(f => !f.attachee); }, "FilmCraft passe devant « Fichiers »", 6000);
+g9.r.querySelector('.xp-fiche [data-f="video"]').click(); await attends(() => document.querySelector("body > .at-plein .at-gestes") && !document.querySelector("body > .at-plein iframe"), "« Monter » ouvre le Studio vidéo dans la fenêtre du site");
+await attends(async () => { const l = await fenetres(); return l.length > 1 && l.every(f => !f.attachee); }, "le Studio vidéo passe devant « Fichiers »", 6000);
 await attendsMenu("Titre", m => !m.actif, "les menus de la page s'éteignent"); await attendsMenu("Enregistrer", m => m.actif, "« Enregistrer » reste, pour le montage");
-const S9 = atelierOuvre.seance(), echec9 = () => document.querySelector(".at-dial"); await attends(() => S9.ouvert || echec9(), "FilmCraft, ou sa raison de ne pas s'ouvrir", 60000); bilan.filmcraft = S9.ouvert && !S9.mort ? "ouvert" : "sans carte graphique";
-if (S9.ouvert && !S9.mort) await S9.demandeFerme(); else echec9().querySelector('[data-r=""]').click();
-await attends(() => !document.querySelector(".at-plein"), "FilmCraft refermé"); await attends(async () => (await fenetres()).some(f => f.attachee), "« Fichiers » revient devant", 6000); await attendsMenu("Titre", m => m.actif, "et les menus se rallument");
+const S9 = atelierOuvre.seance(), echec9 = () => document.querySelector(".at-dial"); await attends(() => S9.ouvert || echec9(), "le Studio vidéo, ou sa raison de ne pas s'ouvrir", 60000); bilan.studioVideo = S9.ouvert && !S9.mort ? "ouvert" : "sans carte graphique";
+if (S9.ouvert && !S9.mort) { await attends(() => !S9.occupe || echec9(), "la vidéo lue par le Studio, ou sa raison", 30000); const fin9 = S9.mort ? echec9().querySelector('[data-r=""]').click() : S9.demandeFerme(); await attends(() => S9.fini || document.querySelector('.at-dial [data-r="jette"]'), "le Studio vidéo se ferme, ou demande s'il garde le montage", 8000); const j9 = document.querySelector('.at-dial [data-r="jette"]'); if (j9) j9.click(); await fin9; } else echec9().querySelector('[data-r=""]').click();
+await attends(() => !document.querySelector(".at-plein"), "le Studio vidéo refermé"); await attends(async () => (await fenetres()).some(f => f.attachee), "« Fichiers » revient devant", 6000); await attendsMenu("Titre", m => m.actif, "et les menus se rallument");
 await ferme6(g9); await D.retire("travail/montages"); await D.retire("travail/essai"); faits.push("les montages sont dans le dossier du site");
 
 // 8. une modification pas enregistrée, puis « Recharger » : elle doit être là à la prochaine ouverture (essai-mac-2.js)
