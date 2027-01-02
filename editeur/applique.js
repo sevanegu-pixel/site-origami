@@ -63,6 +63,8 @@ function mepApplique(doc, out, sauf) {
   doc.__mepTab = out.tab || null; doc.__mepTabVu = "";
   mepCale(doc);
   mepFixes(doc, out.fixes);
+  if (typeof MepDecors !== "undefined") MepDecors.pose(doc, out.decors);      // les décors qui bougent (anime-decor.js, présent seulement si la page en a)
+  if (typeof MepSouris !== "undefined") MepSouris.pose(doc, out.souris);      // ce qui répond à la souris (anime-souris.js, même chose)
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
   doc.__mepCourbes = out.courbes || null; if (typeof MepLettres !== "undefined") MepLettres.pose(doc, sauf);      // les lettres posées une à une
@@ -100,8 +102,8 @@ function mepDessin(e, x) {
     .forEach(function (m) { if (m.mis) { m.vrai.parentNode.replaceChild(m.mis, m.vrai); d.mis.push(m); } });
   (x.a || []).forEach(function (h) { var n = lit(h); if (n) { e.appendChild(n); d.mis.push({ mis: n }); } });
 }
-function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas, ni son image tenue à l'écran (mepFixes)
-  [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A" && x.tagName !== "MEP-B") x.remove(); });
+function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas, ni son image tenue à l'écran (mepFixes), ni son décor (anime-decor.js) ni sa lumière (anime-souris.js)
+  [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A" && x.tagName !== "MEP-B" && x.tagName !== "MEP-D" && x.tagName !== "MEP-LUM") x.remove(); });
   if (html) n.insertAdjacentHTML("afterbegin", html);
 }
 /* Les images de fond qui restent en place quand la page défile (voir fondFixe, moteur.js) : un calque <mep-b> derrière le contenu de l'objet, qui fait
@@ -276,7 +278,7 @@ function mepCopies(doc, copies) {
    voisin (voir mepCopies).
    Un parent qui n'y est plus retrouve son ordre d'origine ; si le gabarit a changé (pas le même nombre d'enfants), ses éléments gardent
    leur ordre et les sections ajoutées vont à la fin. Un en-tête, un pied de page (place) vont tout en haut ou tout en bas. */
-function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B"; }); }
+function mepEnfants(p) { return [].filter.call(p.children, function (c) { return c.tagName !== "MEP-A" && c.tagName !== "MEP-C" && c.tagName !== "MEP-F" && c.tagName !== "MEP-B" && c.tagName !== "MEP-D" && c.tagName !== "MEP-LUM"; }); }
 function mepOrigine(p) {               // les enfants venus du gabarit, dans leur ordre d'origine (noté à la première rencontre)
   var enf = mepEnfants(p).filter(function (c) { return c.tagName !== "MEP-S" && !c.hasAttribute("data-mep-c") && !c.hasAttribute("data-mep-z"); });
   enf.forEach(function (c, i) { if (c.__mepRang === undefined) c.__mepRang = i; });
