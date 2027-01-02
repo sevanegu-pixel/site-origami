@@ -153,7 +153,7 @@ const Lisible = (() => {
         if (f.sorte !== "fenetre") { met(S.d, "h", r.h); met(S.m, "h", r.hm); }
       });
       if (!change) return;
-      rendu(); if (!enApercu && !apercuEnCours) dernier = JSON.stringify(P); calqueAJour();
+      rendu(); if (!enApercu && !apercuEnCours) Fil.redit(); calqueAJour();
     }).finally(() => { hautAttend--; hauteursAJour(); });
   }
   function objet(type, data, c, s) {             // un objet de la page : ce qu'il y a dessous est sa section (ou la boîte qui le tient)

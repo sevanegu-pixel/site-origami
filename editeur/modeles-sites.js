@@ -86,8 +86,10 @@ const ModelesSites = (() => {
         if (!site.photos.includes(n)) site.photos.push(n);
       }
       finTexte();
-      Object.keys(store.pages).forEach(k => { if (k.startsWith(version + "/")) { delete store.pages[k]; marque(k); } });
-      for (const k in d.pages) { const kk = version + k.slice(k.indexOf("/")); store.pages[kk] = d.pages[k]; marque(kk); }
+      Fil.muet(() => {                // le site commence ainsi : rien à annuler
+        Object.keys(store.pages).forEach(k => { if (k.startsWith(version + "/")) { delete store.pages[k]; marque(k); } });
+        for (const k in d.pages) { const kk = version + k.slice(k.indexOf("/")); store.pages[kk] = d.pages[k]; marque(kk); }
+      });
       page = "index.html"; listes(); ouvre();
       dit(`Site créé d'après le modèle « ${m.nom} ». Il est à enregistrer (⌘S).`, 8000);
     } catch (e) { dit("Le modèle n'a pas pu être posé : " + e.message, 8000); }

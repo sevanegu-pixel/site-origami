@@ -178,7 +178,7 @@ const FormesEdit = (() => {
     }
     function annule(refaire) {
       if (suis_) return; if (plume) { if (!refaire) { plume.P.pop(); if (!plume.P.length) plume = null; aide(); peintDessus(); } return; }
-      if (pour !== "libre") { if (dlg.hasAttribute("open")) return; if (refaire) recule(avenir, pile); else recule(pile, avenir); return; }
+      if (pour !== "libre") { if (dlg.hasAttribute("open")) return; if (refaire) Fil.retablit(); else Fil.annule(); return; }
       const a = refaire ? U.avenir : U.pile, b = refaire ? U.pile : U.avenir; if (!a.length) return;
       b.push(U.d); U.d = a.pop(); [T, nom, idM] = JSON.parse(U.d); try { localStorage.setItem(BROUILLON, U.d); } catch (e) {}
       ch = ch.filter(i => lePoint(T, i)); dessine(); peintFiche(); peintHaut();
@@ -521,7 +521,7 @@ const FormesEdit = (() => {
     function peintHaut() {
       const libre = pour === "libre", dessin = Dessins.estDessin(sel && trouve(sel)), onglet = (k, t) => `<button role="tab" data-va="${k}" class="${pour === k ? "on" : ""}" aria-selected="${pour === k}">${t}</button>`, b = (k, t, titre, on, plus) => `<button data-fe="${k}" title="${esc(titre)}" aria-label="${esc(titre)}" class="${on ? "on" : ""}"${plus || ""}>${t}</button>`;
       const h = `<div class="sy-segs" role="tablist">${dessin || pour === "piece" ? onglet("piece", "Pièce du dessin") : ""}${onglet("objet", dessin ? "Sa découpe" : "Objet choisi")}${onglet("libre", "Forme libre")}</div><b class="fe-nom">${esc(libre ? nom : non ? "" : nomDe(trouve(sel)))}</b>`
-        + `<span class="fe-g">${b("annule", "↶", "Annuler (⌘Z)", false, (libre ? U.pile : pile).length ? "" : " disabled")}${b("retablis", "↷", "Rétablir (⇧⌘Z)", false, (libre ? U.avenir : avenir).length ? "" : " disabled")}</span>`
+        + `<span class="fe-g">${b("annule", "↶", "Annuler (⌘Z)", false, (libre ? U.pile.length : Fil.prochaine(true)) ? "" : " disabled")}${b("retablis", "↷", "Rétablir (⇧⌘Z)", false, (libre ? U.avenir.length : Fil.prochaine(false)) ? "" : " disabled")}</span>`
         + `<label title="Une grille, en pixels, où les points se posent">Grille <select data-f="grille">${[0, 5, 10, 20, 50, 100].map(v => `<option value="${v}"${v === gouts.grille ? " selected" : ""}>${v ? v + " px" : "non"}</option>`).join("")}</select></label>${b("aimant", "Aimant", "Les points s'alignent sur le cadre et sur les autres points (⌘ en glissant : non)", gouts.aimant)}${libre ? "" : b("image", pour === "piece" ? "Dessin" : "Image", pour === "piece" ? "Voir le reste du dessin sous la pièce" : "Voir l'image ou le fond de l'objet sous sa forme", gouts.image)}`
         + `<span class="fe-g">${b("moinsz", "−", "Zoom arrière")}${b("ajustez", `<span class="fe-pc">${Math.round(vue.z * 100)} %</span>`, "Tout voir (⌘0)")}${b("plusz", "+", "Zoom avant")}</span>`;
       if (h !== haut.__h) { haut.__h = h; haut.innerHTML = h; }

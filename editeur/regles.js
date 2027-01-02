@@ -30,29 +30,11 @@ function photoJalons() {              // les repères tels qu'on les voit, sans 
 let dernierJ = photoJalons(), tientJ = false;      // les repères tels qu'ils étaient au dernier geste fini ; tientJ : un geste est en cours, il ne comptera qu'une fois
 
 function ecritRegles() { try { localStorage.setItem(CLE_REGLES, JSON.stringify(RG)); } catch (e) {} sigRegles = sigJalons = "?"; }
-function gardeRegles() {              // garde les réglages sur cet ordinateur ; si les repères ont changé, le geste se range pour « Annuler » (pileJ, dans editeur.js), à son tour parmi les gestes sur la page
+function gardeRegles() {              // garde les réglages sur cet ordinateur ; si les repères ont changé, le geste se range parmi les autres, pour « Annuler » (fil.js)
   ecritRegles();
   const j = photoJalons();
   if (tientJ || j === dernierJ) return;
-  pileJ.push({ n: pile.length, r: dernierJ }); if (pileJ.length > 80) pileJ.shift();      // n : la hauteur de la pile de la page à ce moment-là
-  dernierJ = j; avenirJ = []; avenir = [];
-  etat();
-}
-function reculeJalons(arriere) {      // ⌘Z (arriere) ou ⌘⇧Z : si le dernier geste portait sur un repère, c'est lui qu'on défait ou qu'on refait ; rend vrai dans ce cas
-  if (jadis) return false;
-  const de = arriere ? pileJ : avenirJ, vers = arriere ? avenirJ : pileJ, x = de[de.length - 1];
-  if (!x || x.n < (arriere ? pile : avenir).length) return false;      // un geste sur la page est venu après : c'est son tour
-  de.pop();
-  if (x.tei != null) {                // le dernier geste portait sur une couleur ou une police du site (teintes.js)
-    vers.push({ n: (arriere ? avenir : pile).length, tei: Teintes.remet(x.tei, arriere) });
-    dit(arriere ? "Couleurs du site : le dernier geste est annulé" : "Couleurs du site : le geste est rétabli"); peint(); return true;
-  }
-  vers.push({ n: (arriere ? avenir : pile).length, r: dernierJ });
-  RG.pages = JSON.parse(x.r); dernierJ = x.r; jalonSel = null;
-  if (!RG.on) RG.on = true;           // qu'on voie ce qui revient
-  ecritRegles(); habilleRegles();
-  dit(arriere ? "Repères : le dernier geste est annulé" : "Repères : le geste est rétabli"); peint();
-  return true;
+  Fil.repere(dernierJ, j); dernierJ = j; etat();
 }
 const hautPage = () => doc.documentElement.scrollHeight;      // largePage() (editeur.js) : la largeur où la page se met en page
 

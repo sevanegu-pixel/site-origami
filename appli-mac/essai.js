@@ -2,9 +2,9 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 600 secondes) sans rien savoir. L'essai entier prend de quatre à cinq
-// minutes sur le Mac de GitHub, et plus de six quand il est lent (le 30.12.2026, arrêté à 360 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 560000))]);
+// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
+// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
+return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -2278,9 +2278,44 @@ if (Teintes.la()) {
     const mail350 = mailSite(); Agd.change(a => { a.evs[0].resa = { m: "mail", u: mail350 }; }); changeMail("essai@exemple.ch"); await dort350(40); verifie(Agd.lis().evs[0].resa.u === "essai@exemple.ch" && !("out" in store.pages[CLE_AGD]), "l'adresse de contact changée suit dans l'agenda"); changeMail(mail350);
     Agd.reprendSite(); await dort350(60); verifie(agendaDates().length === nb + 2 && !!Agd.lis().gab, "les dates des pages entrent dans l'agenda (" + agendaDates().length + " pour " + nb + " + 2)");
   } finally {
-    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
+    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); Fil.dehors([CLE_AGD]); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
+}
+// 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
+// se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
+{
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
+  if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
+  const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
+  try {
+    // un en-tête commun à toutes les pages : une section ajoutée, mise partout, puis supprimée d'un ⌫
+    let s360; verifie(await fait360(() => { ajouteSection(); s360 = sel; }) === 1, "fil : une section ajoutée fait une action"); verifie(await fait360(() => { P.el[s360].alias = "En-tête"; secDe(s360).dans = "main"; partageSection(s360, true); }) === 1 && !!P.sec.find(x => cleSection(x) === s360).partout, "fil : mise sur toutes les pages");
+    await va360("contact.html"); verifie(!!trouve(s360), "fil : elle est sur l'autre page"); await va360("index.html"); const n1 = nb360();
+    choisit(trouve(s360), false, true); supprimer("toutes"); Fil.clos(); verifie(nb360() === n1 + 1 && !trouve(s360), "fil : supprimée, une action de plus"); await va360("contact.html"); verifie(!trouve(s360), "fil : elle manque aussi sur l'autre page");
+    window.atelier.annuler(); await dort360(150); verifie(page === "contact.html" && !!trouve(s360) && /« En-tête » est de retour, sur toutes les pages/.test(mot360()), "fil : « Annuler » depuis l'autre page la ramène, sans changer de page, et le dit (" + mot360() + ")");
+    document.querySelector("#mot button").click(); await dort360(150); verifie(!trouve(s360) && nb360() === n1 + 1, "fil : « Rétablir », au bout du mot, la retire de nouveau"); window.atelier.annuler(); await dort360(150); await va360("index.html"); verifie(!!trouve(s360), "fil : elle est revenue là d'où elle était partie");
+    // ce qui ne se voit que sur une page : l'appli y va, et l'entoure
+    let o360; await fait360(() => { NOUVEAUX.texte(); o360 = sel; }); await fait360(() => couleur360(o360, "#ff0000")); await va360("contact.html"); window.atelier.annuler(); await la360("index.html"); await attends(() => /outline/.test((doc.getElementById("mep-fil-css") || {}).textContent || ""), "le trait autour de ce qui a changé", 3000);
+    verifie(trouve(o360) && P.el[o360].c.color !== "#ff0000" && /sur la page « Accueil »/.test(mot360()), "fil : un réglage d'une seule page, l'appli ouvre la page et l'entoure (" + mot360() + ")");
+    // le thème, un nom de page, l'agenda : depuis n'importe où
+    const c360 = themeSite().couleurs[2], v360 = c360.v; verifie(await fait360(() => { const t = copie(themeSite()); t.couleurs[2].v = "#12ab34"; changeTheme(x => { x.couleurs[2].v = "#12ab34"; }); }) === 1, "fil : une couleur du thème"); await va360("contact.html"); window.atelier.annuler(); await dort360(120); verifie(themeSite().couleurs[2].v === v360 && page === "contact.html", "fil : elle s'annule depuis une autre page, sans en changer");
+    const nom360 = nomPage("contact.html"); verifie(await fait360(() => { nommePage("contact.html", "Nous écrire"); apresPlan(); }) === 1, "fil : une page renommée"); window.atelier.annuler(); await dort360(60); verifie(nomPage("contact.html") === nom360 && /renommée « Nous écrire »/.test(mot360()), "fil : son nom revient (" + mot360() + ")");
+    const a360 = JSON.stringify(store.pages[CLE_AGD] || null); verifie(await fait360(() => Agd.change(a => { a.evs.push({ id: "e360", ag: Agd.agendaOffice(a), t: "La Vouivre", dates: [{ id: "d360", d: "2031-03-12", h: "20:00" }] }); })) === 1, "fil : un événement de l'agenda"); window.atelier.annuler(); await dort360(60); verifie(JSON.stringify(store.pages[CLE_AGD] || null) === a360 && /La Vouivre/.test(mot360()), "fil : il s'annule comme le reste (" + mot360() + ")");
+    window.atelier.retablir(); await dort360(60); verifie(/La Vouivre » est de retour/.test(mot360()), "fil : et se rétablit"); window.atelier.annuler(); await dort360(60);
+    // la main sur un curseur du volet : ⌘Z est pour le site ; dans une case qu'on remplit, pour les lettres
+    await va360("index.html"); choisit(trouve(o360)); const cur360 = panneau.querySelector('input[type="range"][data-k]'), case360 = panneau.querySelector('input[type="number"][data-k]'); verifie(!enSaisie(cur360), "fil : un curseur n'est pas une case où l'on écrit"); case360.dispatchEvent(new Event("input", { bubbles: true })); verifie(enSaisie(case360), "fil : une case qu'on remplit en est une"); case360.dispatchEvent(new Event("change", { bubbles: true })); verifie(!enSaisie(case360), "fil : une fois validée, ⌘Z est de nouveau pour le site"); Fil.clos();
+    // la liste des dernières actions
+    const n2 = nb360(); await fait360(() => couleur360(o360, "#00ff00")); const apres1 = tout360(); await fait360(() => couleur360(o360, "#0000ff")); await va360("contact.html"); await fait360(() => NOUVEAUX.rectangle()); verifie(nb360() === n2 + 3, "fil : trois actions de plus, sur deux pages");
+    document.querySelector("#fil-actions").click(); await dort360(60); const l360 = [...document.querySelectorAll("#fil-liste [data-va]")].map(b => b.textContent); verifie(/^Ajout de « Rectangle »/.test(l360[0]) && /^Couleur de .*Accueil/.test(l360[1]) && l360.length >= 4, "fil : la liste les montre, avec leur page (" + l360.slice(0, 3).join(" | ") + ")");
+    document.querySelector('#fil-liste [data-va="2"]').click(); await la360("index.html"); verifie(nb360() === n2 + 1 && tout360() === apres1, "fil : un clic ramène le site juste après cette action (" + mot360() + ")"); document.querySelector("#mot button").click(); await la360("contact.html"); verifie(nb360() === n2 + 3, "fil : et « Rétablir » fait le chemin inverse");
+    // un geste qui ne va pas dans le fichier du site
+    let hors360 = 2; const ajoute360 = Fil.ajoute; ajoute360("Essai hors du fichier", { defait: () => { hors360 = 1; }, refait: () => { hors360 = 2; }, ou: "Ailleurs", retour: "L'essai est de retour" }); window.atelier.annuler(); verifie(hors360 === 1 && /L'essai est de retour/.test(mot360()), "fil : ce qui vit hors du fichier s'annule à son tour"); window.atelier.retablir(); verifie(hors360 === 2, "fil : et se refait"); window.atelier.annuler();
+  } finally {
+    let g = 0; while (nb360() > n360 && g++ < 60) Fil.recule(true); choisit(null); if (page !== "index.html") await va360("index.html"); if (regles360 === null) localStorage.removeItem("mep-regles"); else localStorage.setItem("mep-regles", regles360);
+  }
+  verifie(JSON.stringify(P) === P360 && tout360() === debut360 && [...sales].sort().join() === sales360 && erreursJs.length === err360, "fil : tout annulé, le site est comme avant, sans erreur (" + [...sales].join() + " ; " + erreursJs.slice(err360, err360 + 2).join(" ; ") + ")");
 }
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section (ou elle le coupe), et « Annuler » le retire en entier.
 {
@@ -2822,7 +2857,7 @@ if (Teintes.la()) {
     choisit(null); ajoute("formulaire", { champs: [{ type: "texte", l: "Nom", req: true }, { type: "date", l: "Date de naissance" }], bouton: "Envoyer" }, 400, 300, { nom: "Ancien" }); const a450 = P.aj[P.aj.length - 1], j450 = JSON.stringify(a450); await FormStudio.ouvre({ id: a450.id }); await attends(() => I450() && I450().querySelectorAll(".mepw-dl select").length === 3, "l'ancien formulaire dans le créateur"); ATELIER_FENETRE.ferme("formstudio"); verifie(JSON.stringify(a450) === j450 && trouve(cleAjout(a450)).querySelector('input[type="date"]'), "un ancien formulaire, ouvert puis refermé : il n'a pas bougé");
     choisit(trouve(cleAjout(a450))); FAITS_ELEMENTS.formDates(); await dort450(200); verifie(trouve(cleAjout(a450)).querySelectorAll(".mepw-dl select").length === 3, "« Des dates plus pratiques » : un clic, et il a ses trois listes");
   } finally {
-    if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); ATELIER_FENETRE.ferme("formstudio"); choisit(null); while (pile.length > n450) recule(pile, avenir); choisit(null); if (e450 === "null") delete store.pages[k450]; else store.pages[k450] = JSON.parse(e450); sales = new Set(sales450); posePolices(); peint(); cles450.forEach((k, i) => avant450[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant450[i]));
+    if (mode !== "edit") document.querySelector('#mode [data-v="edit"]').click(); ATELIER_FENETRE.ferme("formstudio"); choisit(null); while (pile.length > n450) recule(pile, avenir); choisit(null); if (e450 === "null") delete store.pages[k450]; else store.pages[k450] = JSON.parse(e450); Fil.dehors([k450]); sales = new Set(sales450); posePolices(); peint(); cles450.forEach((k, i) => avant450[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, avant450[i]));
   }
   verifie(JSON.stringify(P) === P450 && erreursJs.length === err450, "créateur de formulaires : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err450).slice(0, 2).join(" ; ") + ")");
 }

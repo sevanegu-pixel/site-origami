@@ -32,10 +32,10 @@ const PagesModeles = (() => {
 
   /* ---------- une page neuve faite d'après l'une d'elles : elle se pose une fois la page affichée ---------- */
   let attendue = null;
-  const attend = (f, id) => { attendue = { f, id }; };
+  const attend = (f, id) => new Promise(fin => { attendue = { f, id, fin }; setTimeout(fin, 15000); });      // rend la main une fois posée (ou si la page ne vient pas)
   function arrive() {                  // la page vient de s'afficher (editeur.js)
-    const a = attendue; if (!a || !doc || page !== a.f) return; attendue = null; const M = MODELES[a.id]; if (!M) return;
-    pose(M.fait()); win.scrollTo({ top: 0, behavior: "instant" }); choisit(null);
+    const a = attendue; if (!a || !doc || page !== a.f) return; attendue = null; const M = MODELES[a.id]; if (!M) return a.fin();
+    try { pose(M.fait()); win.scrollTo({ top: 0, behavior: "instant" }); choisit(null); } finally { a.fin(); }
   }
 
   let G = "";

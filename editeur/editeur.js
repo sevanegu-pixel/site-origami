@@ -21,11 +21,11 @@ let version, page, appareil = "d", mode = "edit", zoom = 1, zoomVoulu = 0;
 let P = { el: {}, aj: [], sec: [], cop: [], ord: {}, com: {} }; // réglages de la page ouverte (ceux de « toutes les pages » portent partout:true) ; sec : sections ajoutées ; cop : copies d'éléments du site (copies.js) ; ord : ordre changé des sections ; com : les réglages communs que cette page cache avec les siens (portee.js)
 let sel = null, sels = [];           // la sélection : sel = l'objet principal, sels = tous les objets choisis
 let cote = "haut", doc = null, win = null, enTexte = null, survol = null, depart = null;
-let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0, motTenu = "";
+let pile = [], avenir = [], dernier = "", signature = "", compteur = 0, presse = null, minuteur = 0, motTenu = "", motBouton = null;      // pile, avenir : les gestes sur la page, pour « Annuler » et « Rétablir » (fil.js) ; motBouton : le bouton au bout du mot qui se montre
 let guides = [], bulle = null, cadreSel = null;   // repères, étiquette de mesure et cadre de sélection en cours
 let fenId = null;                     // la fenêtre surgissante ouverte dans la page pour qu'on la compose (fenetres.js), ou rien
 let jadis = null;                     // l'enregistrement d'avant qu'on regarde (historique.js), ou rien : tant qu'il est là, rien ne s'écrit
-let jalonSel = null, pileJ = [], avenirJ = [];      // le repère posé qui est choisi : { k, axe, i } ; ce qu'étaient les repères avant chaque geste, pour « Annuler » et « Rétablir » (regles.js)
+let jalonSel = null, pileJ = [], avenirJ = [];      // le repère posé qui est choisi : { k, axe, i } ; les gestes faits hors de la page (le thème, les pages, les repères…), à leur tour parmi les autres (fil.js)
 let jeton = localStorage.getItem(JETON) || "";
 /* Les options de travail : comment l'appli se comporte (rien du site). Gardées sur cet ordinateur (localStorage "mep-options").
    Elles se règlent dans la fenêtre « Options » (options.js, qui les décrit) et se lisent là où elles jouent. */
@@ -38,15 +38,15 @@ const fermeDlg = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute("o
 
 /* ---------- la page ouverte ---------- */
 const cle = () => `${version}/${page}`, clePartout = () => `${version}/*`;
-function lisPage() {                  // les réglages de cette page et ceux de toutes les pages (portee.js), réunis
-  const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {}, r = Object.assign({ el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) }, porteeOuvre(a.el || {}, b.el || {}));
-  ["aj", "sec", "cop"].forEach(z => { (b[z] || []).forEach(x => r[z].push(Object.assign(copie(x), { partout: true }))); (a[z] || []).forEach(x => r[z].push(copie(x))); });
-  return r;
+function lisPage() {                  // les réglages de la page ouverte, d'après le fichier : les siens, et ceux de toutes les pages
+  const a = store.pages[cle()] || {}, b = store.pages[clePartout()] || {};
+  const p = Object.assign({ el: {}, aj: [], sec: [], cop: [], ord: copie(a.ord) }, porteeOuvre(a.el || {}, b.el || {}));      // les réglages de cette page et ceux de toutes les pages (portee.js)
+  ["aj", "sec", "cop"].forEach(q => { (b[q] || []).forEach(x => p[q].push(Object.assign(copie(x), { partout: true }))); (a[q] || []).forEach(x => p[q].push(copie(x))); });
+  return p;
 }
 function ouvre() {
-  P = lisPage();
-  sel = null; sels = []; doc = null; pile = []; avenir = []; dernier = JSON.stringify(P); fenId = null;
-  jalonSel = null; pileJ = []; avenirJ = [];
+  P = lisPage(); dernier = JSON.stringify(P); sel = null; sels = []; doc = null; fenId = null; jalonSel = null;
+  Fil.ouvre();                        // ce qu'on a fait sur les autres pages peut toujours s'annuler (fil.js)
   frame.src = `../${version}/${coquePage(page) || page}?edition=1`;      // une page créée ici s'ouvre dans sa page de départ (voir pages.js)
   peintPages();
 }
@@ -54,7 +54,7 @@ function vide(it) {
   const v = o => !o || !Object.keys(o).some(k => k === "ancre" ? false : k === "bords" ? COTES.some(c => o.bords[c] && o.bords[c].type && o.bords[c].type !== "droit") : plein(o[k]));
   return v(it.d) && v(it.m) && !it.t && v(it.c) && !it.ver && !it.alias && !it.grp && !it.hm && !it.apart;
 }
-function range() {                    // de la page ouverte vers le fichier (et le brouillon)
+function range(pas) {                 // de la page ouverte vers le fichier (et le brouillon) ; pas : le geste qui vient de finir, s'il y en a un (valide)
   if (jadis || hauteursSeules()) return;      // on regarde un enregistrement d'avant (historique.js) : rien ne s'écrit ; seuls des agendas ont changé de hauteur tout seuls : rien à ranger (hauteurs.js)
   const moi = { el: {}, aj: [] }, tous = { el: {}, aj: [] };
   for (const s in P.el) {
@@ -73,7 +73,8 @@ function range() {                    // de la page ouverte vers le fichier (et 
     const pg = (store.pages[k] || {}).page;         // les réglages de la page elle-même (titre, description…) : voir pages.js
     if (pg) v.page = pg;
     if (Object.keys(v.el).length || v.aj.length || v.ord || v.sec || v.cop || v.page) { v.out = sortie(k, v); store.pages[k] = v; } else delete store.pages[k];
-    if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k);   // revenu à ce qui est enregistré : plus rien à enregistrer
+    const s = JSON.stringify(store.pages[k] || null); if (s === (base[k] || "null")) sales.delete(k); else sales.add(k);   // revenu à ce qui est enregistré : plus rien à enregistrer
+    Fil.note(k, s, pas);
   });
   noteBrouillon(); peintPages();      // la fenêtre « Pages » liste aussi les fenêtres surgissantes
 }
@@ -82,11 +83,13 @@ function etat(msg) {
   const fait = synchro && site ? synchro.mot() : ["Enregistré", "Tout est enregistré"];      // dans l'appli Mac : enregistré ici, et parti en ligne ou pas encore (synchro.js)
   const long = jadis ? "Vous regardez une version d'avant : rien n'est modifié" : sales.size ? "Des modifications ne sont pas encore enregistrées" : fait[1];
   $("#etat").textContent = msg || (jadis ? "Historique" : sales.size ? "À enregistrer" : fait[0]); $("#etat").title = msg || long;      // dans la barre, la place est comptée : l'état tient en un mot
-  const m = $("#mot"); m.textContent = msg || ""; m.hidden = !msg;      // un message se lit en entier au bas de la page
+  const m = $("#mot"), b = msg && msg === motTenu ? motBouton : null;      // un message se lit en entier au bas de la page, avec le bouton qui l'accompagne s'il en a un
+  if (m.__t !== (msg || "") || m.__b !== b) { m.textContent = m.__t = msg || ""; m.__b = b; if (b) { const x = document.createElement("button"); x.textContent = b.t; x.title = b.aide || ""; x.onclick = b.f; m.append(" ", x); } }      // repeint seulement s'il change : un clic sur le bouton ne se perd pas
+  m.hidden = !msg;
   $("#enregistrer").classList.toggle("fort", sales.size > 0 && !jadis);
   $("#annuler").disabled = !(pile.length || pileJ.length) || !!jadis; $("#retablir").disabled = !(avenir.length || avenirJ.length) || !!jadis;
 }
-function dit(msg, duree) { clearTimeout(minuteur); motTenu = msg; etat(msg); minuteur = setTimeout(() => { motTenu = ""; etat(); }, duree || 5000); }   // un mot dans la barre et au bas de la page, pour quelques secondes
+function dit(msg, duree, bouton) { clearTimeout(minuteur); motTenu = msg; motBouton = bouton || null; etat(msg); minuteur = setTimeout(() => { motTenu = ""; etat(); }, duree || 5000); }   // un mot dans la barre et au bas de la page, pour quelques secondes ; bouton : { t, aide, f }, ce qu'on peut faire tout de suite après
 function amene(e, bloc) {             // amène un élément de la page sous les yeux. scrollIntoView fait aussi défiler les boîtes qui découpent ce qui dépasse (overflow:hidden), ce qu'aucun visiteur ne peut faire : leur contenu se décalerait dans l'appli seulement
   const gardes = [];
   for (let p = e.parentElement; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) { const cs = win.getComputedStyle(p), y = /hidden|clip/.test(cs.overflowY), x = /hidden|clip/.test(cs.overflowX); if (x || y) gardes.push([p, y ? p.scrollTop : null, x ? p.scrollLeft : null]); }
@@ -150,23 +153,9 @@ function valide() {                   // une modification est finie : on la gard
   const j = JSON.stringify(P);
   if (j === dernier) return;
   oublieOrigines();                   // les valeurs de départ se relisent : un réglage posé sur une zone change ce que reçoivent ses textes (origine.js)
-  pile.push(dernier); if (pile.length > 80) { pile.shift(); pileJ.forEach(x => { x.n = Math.max(0, x.n - 1); }); }      // les gestes sur les repères gardent leur tour parmi ceux de la page
-  avenir = []; avenirJ = []; dernier = j; range(); porteeAJour();
+  const pas = Fil.pas(dernier, j); dernier = j; range(pas); Fil.pose(pas); porteeAJour();      // une étape de plus dans le fil des actions, avec ce qu'elle change dans le fichier (fil.js)
 }
-function recule(de, vers) {
-  if (rec) { finRec(false); return; }      // annuler pendant un recadrage : c'est lui qu'on abandonne
-  if (reculeJalons(de === pile)) return;      // le dernier geste portait sur un repère posé : c'est lui qu'on défait, ou qu'on refait (regles.js)
-  if (!de.length) return;
-  finTexte();
-  const suivi = s => Pareils.est(s) ? s : trouve(s), tenus = sels.map(suivi), tenu = suivi(sel);          // l'ordre des sections peut revenir en arrière : on suit les objets choisis, pas leur repère
-  vers.push(dernier); dernier = de.pop(); P = JSON.parse(dernier); P.ord = P.ord || {}; P.sec = P.sec || []; P.cop = P.cop || []; oublieOrigines();
-  reculeTheme(vers[vers.length - 1], de === pile);      // une ambiance posée ou défaite : le thème du site suit (modeles-ambiances.js)
-  if (fenId && !P.sec.some(x => x.fen && x.id === fenId)) fenId = null;      // la fenêtre surgissante ouverte n'existe plus
-  rendu();
-  const nom = e => typeof e === "string" ? e : e && e.isConnected ? selecteur(e) : null;
-  sels = tenus.map(nom).filter(Boolean); sel = nom(tenu) || sels[sels.length - 1] || null;
-  range(); peint();
-}
+function recule(de) { Fil.recule(de === pile); }      // le dernier geste se défait (de : pile) ou se refait (de : avenir), sans changer de page ; ⌘Z y va d'abord, s'il le faut (Fil.annule)
 
 /* ---------- repérer les éléments ---------- */
 function trouve(s) { try { return !s || !doc ? null : Pareils.est(s) ? Pareils.tenu(s) : doc.querySelector(s); } catch (e) { return null; } }
@@ -249,8 +238,8 @@ function normaliseMenus() {           // à l'ouverture d'une page, avant de rie
   if (!coquePage(page) && !cartesMenu[version]) cartesMenu[version] = pur;
   let c = pur;
   if (Object.keys(P.ord || {}).length || P.cop.length) { const o = compile(P.el, P.aj, P.ord, P.sec, P.cop); mepOrdonne(doc, o.ordre, o.sections, o.copies); c = carteMenu(); }      // l'ordre des zones de cette page a été changé : ses repères ont été notés dans cet ordre-là
-  if (renommeCles(P, c)) dernier = JSON.stringify(P);      // sans pas de plus dans « Annuler » : rien n'a changé pour la personne
-  if (planGarde()) migreClesMenu();   // un plan est posé : aucune page de la version ne doit garder d'ancien repère (une reprise de l'historique a pu en ramener)
+  if (renommeCles(P, c)) Fil.redit();      // sans pas de plus dans « Annuler » : rien n'a changé pour la personne
+  if (planGarde()) Fil.muet(migreClesMenu);   // un plan est posé : aucune page de la version ne doit garder d'ancien repère (une reprise de l'historique a pu en ramener)
 }
 function migreClesMenu() {            // les autres pages de la version : mêmes menus, mêmes repères à renommer, et leurs réglages retraduits
   const c = cartesMenu[version] || (doc && !coquePage(page) && !menuSorti() ? carteMenu() : null), v = version + "/";
@@ -260,7 +249,7 @@ function migreClesMenu() {            // les autres pages de la version : mêmes
     const e = store.pages[k];
     if (renommeCles(e, c)) { e.out = sortie(k, e); marque(k); }
   });
-  if (renommeCles(P, c)) { dernier = JSON.stringify(P); range(); }
+  if (renommeCles(P, c)) { Fil.redit(); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
 const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
@@ -1075,7 +1064,7 @@ function brancheCadre() {
   Passages.suitLiens(d);              // en « Naviguer », un lien vers une autre page joue son passage (passages.js)
   porteeArrive();                     // une page ouverte depuis « Vaut pour » : le même élément s'y choisit (portee.js)
   Entetes.arrive();                   // ou pour recevoir un en-tête, un pied de page à elle (entetes.js)
-  const anciens = () => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); };
+  const anciens = () => Fil.muet(() => { accrocheAnciens(); if (doc === d && mode === "edit" && !depart) recadreAnciennes(); });
   win.addEventListener("load", () => setTimeout(anciens, 300));      // une fois la page en place : ses images et ses polices changent encore les mesures
   if (doc.readyState === "complete") setTimeout(anciens, 300);
   doc.addEventListener("mousedown", e => {
@@ -1135,10 +1124,11 @@ function brancheCadre() {
     menuObjet(f.left + e.clientX * zoom, f.top + e.clientY * zoom, sousLePointeur(e.clientX, e.clientY));
   }, true);
   doc.addEventListener("submit", e => { if (mode === "edit") e.preventDefault(); }, true);
-  doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true);
+  doc.addEventListener("keydown", touche, true); doc.addEventListener("keyup", relache, true); suitCases(doc);
   ["copy", "cut", "paste"].forEach(n => doc.addEventListener(n, e => pressePapier(n, e), true));
   win.addEventListener("wheel", molette, { passive: false });
   peint();
+  Fil.arrive();                       // on vient ici pour voir ce que ⌘Z a changé : il s'entoure un instant (fil.js)
 }
 frame.addEventListener("load", brancheCadre);
 /* La molette et le balayage à deux doigts sur la page. Laissé au navigateur, le défilement de la page se fait à part (hors du fil de l'appli) :
@@ -1185,20 +1175,28 @@ function derriere(e, t) {             // l'objet sous celui qui est choisi, au m
   return pile[i + 1] || pile[0] || t;
 }
 
+/* Une case où l'on est en train d'écrire : ⌘Z y reprend d'abord ce qu'on tape. Une fois la case validée (Entrée, ou la main ailleurs), il défait l'action qu'elle a faite. */
+const enSaisie = e => !!e && (e.isContentEditable || (!!e.__tape && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(range|checkbox|radio|color|button|file)$/.test(e.type)))));
+function suitCases(d) { [["input", true], ["change", false], ["focusin", false]].forEach(([n, v]) => d.addEventListener(n, ev => { if (ev.target && ev.target.tagName) ev.target.__tape = v; }, true)); }      // d : le document de l'appli, de la page ou d'une fenêtre à part
+suitCases(document);
 // Les menus Annuler et Rétablir de l'appli Mac (appli-mac/Atelier.swift) : même effet que les raccourcis clavier.
 function defaire(refaire) {
-  const d = enTexte ? doc : document, actif = d.activeElement;
-  if (enTexte || (actif && /INPUT|TEXTAREA/.test(actif.tagName))) d.execCommand(refaire ? "redo" : "undo");
-  else if (!dlg.hasAttribute("open")) refaire ? recule(avenir, pile) : recule(pile, avenir);
+  let a = enTexte ? null : document.activeElement; if (a === frame && doc) a = doc.activeElement;
+  if (enTexte || enSaisie(a)) { (enTexte ? doc : a.ownerDocument).execCommand(refaire ? "redo" : "undo"); return; }
+  if (!dlg.hasAttribute("open")) { refaire ? Fil.retablit() : Fil.annule(); return; }
+  const F = dlg.__fil; if (!F || !F.tete.isConnected) return;      // une fenêtre qui change le site à mesure (« Thème », « Fond des pages ») : ce qu'on y a fait s'y défait. Les autres ne changent rien avant leur bouton
+  const x = Fil.prochaine(!refaire); if (!x || x.quand < F.depuis) return;
+  Fil.agit(!refaire, true); F.repeint();
 }
+function filDlg(repeint) { const F = dlg.hasAttribute("open") && dlg.__fil; dlg.__fil = { depuis: F ? F.depuis : Date.now(), tete: dlg.firstElementChild, repeint }; }
 window.atelier = { annuler: () => defaire(false), retablir: () => defaire(true) };
 const dansChamp = e => /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || "") || dlg.hasAttribute("open");
 function touche(e) {
   if (rec && toucheRec(e)) return;
   if (enTexte) { if (e.key === "Escape" || (e.key === "Enter" && !e.isComposing && enTexte.hasAttribute("data-brut"))) { if (e.key === "Enter") e.preventDefault(); tientTexte = false; finTexte(); } return; }
-  if (dansChamp(e)) return;
   const cmd = e.metaKey || e.ctrlKey, k = (e.key || "").toLowerCase(), fait = f => { e.preventDefault(); f(); };
-  if (cmd && k === "z") return fait(() => e.shiftKey ? recule(avenir, pile) : recule(pile, avenir));
+  if (cmd && k === "z") { if (!enSaisie(e.target)) fait(() => defaire(e.shiftKey)); return; }      // la main sur un curseur, une liste ou une case du volet aussi
+  if (dansChamp(e)) return;
   if (cmd && k === "s") return fait(enregistre);
   if (cmd && (k === "=" || k === "+")) return fait(() => zoome(1));
   if (cmd && k === "-") return fait(() => zoome(-1));
@@ -1345,7 +1343,7 @@ function dupliquer() {
 function poseEnsemble(copies, fs, ici, B) {      // ce qui vient du site (déjà posé : copies, ses éléments), puis les objets libres. Un seul pas pour « Annuler ». Rend leur nombre
   const n = fs.length ? pose(fs, 24, 24, ici, B) : 0; if (!copies.length) return n;
   const neufs = copies.map(selecteur).concat(n ? sels : []); sels = neufs; sel = neufs[0]; rendu();
-  if (!n) valide(); else { dernier = JSON.stringify(P); range(); }
+  if (!n) valide(); else Fil.encore();
   peint(); const e = trouve(sel); if (e) montre(e);
   const c = copieDe(sel), k = copies.length;
   dit(`${k > 1 ? k + " copies posées" : "Copie posée"} ${ici ? "sur cette page" : "juste après l'original"}${c && c.partout ? ", sur toutes les pages" : ""}. ⌘Z ${k > 1 ? "les" : "la"} retire.`);
@@ -1890,7 +1888,7 @@ function passeMode(v) {              // « edit » : on compose ; « nav » : on
   if (v !== "edit") fermeDevoiles();      // en « Naviguer », le site s'ouvre et se ferme comme chez le visiteur (etats.js)
   if (doc) { doc.documentElement.classList.toggle("mep-edit", v === "edit"); doc.querySelectorAll("mep-o").forEach(o => o.remove()); doc.querySelectorAll("mep-f").forEach(f => { f.removeAttribute("data-ouvert"); f.removeAttribute("data-ferme"); }); doc.documentElement.style.overflow = ""; doc.querySelectorAll(".mepw-fx").forEach(f => { if (f.__mxMode) f.__mxMode(); }); rendu(); }   // rien ne reste ouvert par-dessus la page ; les animations se mettent en route ou s'arrêtent
   peint();
-  if (v === "edit") setTimeout(accrocheAnciens, 300);
+  if (v === "edit") setTimeout(() => Fil.muet(accrocheAnciens), 300);
 }
 async function demarre() {
   try {
@@ -1901,6 +1899,7 @@ async function demarre() {
   xpMedias.recents();
   for (const k in store.pages) base[k] = JSON.stringify(store.pages[k]);
   try { const b = JSON.parse(localStorage.getItem(BROUILLON) || "{}"); for (const k in b) { if (b[k]) store.pages[k] = b[k]; else delete store.pages[k]; sales.add(k); } } catch (e) {}
+  Fil.depart();
   const q = new URLSearchParams(location.search);
   version = q.get("version") || localStorage.getItem("mep-version") || site.public; if (!site.versions.some(v => v.nom === version)) version = site.public;
   page = q.get("page") || "index.html";
@@ -1908,12 +1907,11 @@ async function demarre() {
   listes(); taille(); ouvre();
   $("#version").onchange = e => { finTexte(); if (doc) range(); version = e.target.value; page = "index.html"; localStorage.setItem("mep-version", version); listes(); ouvre(); };
   $("#page").onchange = e => { finTexte(); if (doc) range(); page = e.target.value; ouvre(); };
-  boutons("#appareil", v => { finTexte(); jalonSel = null; appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(accrocheAnciens, 300); }, 80); });
+  boutons("#appareil", v => { finTexte(); jalonSel = null; appareil = v; taille(); setTimeout(() => { if (doc) rendu(); peint(); setTimeout(() => Fil.muet(accrocheAnciens), 300); }, 80); });
   monteOutils();
   boutons("#onglets", v => { $("#calques").hidden = v !== "calques"; $("#ajouter").hidden = v !== "ajouter"; });
   $("#zoom").onchange = e => { zoomVoulu = +e.target.value; taille(); signature = ""; };
   $("#replier").onclick = () => { const f = document.body.classList.toggle("sans-gauche"); localStorage.setItem("mep-gauche", f ? "0" : "1"); taille(); signature = ""; };
-  $("#annuler").onclick = () => recule(pile, avenir); $("#retablir").onclick = () => recule(avenir, pile);
   $("#enregistrer").onclick = enregistre; $("#publier").onclick = publie; $("#reglages").onclick = () => fenetreSite(site.depot && !jeton && !synchro ? "connexion" : ""); $("#pages").onclick = fenetrePages; $("#theme").onclick = () => fenetreTheme(); $("#historique").onclick = () => fenetreHistoire(!!jadis);
   window.addEventListener("beforeunload", () => { finTexte(); if (doc) range(); });
   peintAjouter();

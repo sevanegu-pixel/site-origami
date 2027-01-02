@@ -76,7 +76,7 @@ function hauteursAJour() {            // à la fin de rendu() : la hauteur vue d
   if (!change) return;
   hautEnCours = true; try { rendu(); } finally { hautEnCours = false; }
   if (!calme) return;                 // un geste est en cours : tout cela en fait partie, « Annuler » reviendra d'un coup
-  const k = cle(), propre = !sales.has(k) && !sales.has(clePartout()); dernier = JSON.stringify(P);      // sinon, personne n'a rien fait : rien à annuler, rien à enregistrer
+  const k = cle(), propre = !sales.has(k) && !sales.has(clePartout()); Fil.redit();      // sinon, personne n'a rien fait : rien à annuler, rien à enregistrer
   hautCalme = propre || (hautCalme && hautCalme.j === avant) ? { k, b: base[k] || null, c: base[clePartout()] || null, j: dernier } : null;
 }
 /* Rien n'a changé dans la page depuis l'enregistrement, que la hauteur de ses agendas (des dates ont passé) : il n'y a rien à ranger (range(), editeur.js). */

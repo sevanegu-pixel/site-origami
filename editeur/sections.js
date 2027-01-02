@@ -111,9 +111,9 @@ function poseNue(brut, ref, partage) { // la section décrite par « brut », po
   return { s, faits: f.objets.map(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5])) };
 }
 function poseSectionFaite(f, su) {    // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js). su : où va un en-tête, un pied de page quand le site en a déjà un (Entetes.place)
-  fixeTheme();
   const b = f.place, vieux = f.partout && b && !enApercu && su !== "fait" ? Entetes.dejaLa(b) : [], avant = vieux.length ? Entetes.choix(b) : [];
-  if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) poseSectionFaite(f, v); }); return; }
+  if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) Fil.geste("", () => poseSectionFaite(f, v)); }); return; }      // une seule action : la section, et ce que deviennent celles du site
+  fixeTheme();
   const tous = f.partout && su !== "ici", partage = tous ? { partout: true, place: b } : b ? { place: b } : null;
   const r = poseNue(f, null, partage), s = r && r.s;
   if (!s) { dit("La section n'a pas pu être posée sur cette page"); return; }
