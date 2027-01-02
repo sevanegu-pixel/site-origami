@@ -1,7 +1,7 @@
 /* Origami Atelier : les réglages du site, ceux qui valent pour toutes ses pages et toutes ses versions : son nom, sa langue, son adresse, l'icône de
    l'onglet, ce que disent Google et les partages, l'adresse de contact, les anciennes adresses qui renvoient vers les pages d'aujourd'hui, la connexion
    au site en ligne. Ils se règlent dans une fenêtre qu'on garde de côté (fenetreSite ; flottant.js) et valent tout de suite, sans « Valider » ;
-   comme dans la fenêtre « Pages », ⌘Z ne les annule pas. « Enregistrer » les garde avec le reste.
+   ⌘Z les annule comme le reste (fil.js). « Enregistrer » les garde avec le reste.
    Ils sont rangés dans pages["*\/*"].page.site, où n'est noté que ce qui change du gabarit :
      { nom, desc, image, langue, teinte, cache, verif, mail, adresse, anciennes: [{ de: "/ancienne", vers: "page.html" }], icone: { s, u, t, … } }
    mep.py les vérifie (reglages_site) et les pose dans les pages fabriquées (pose_site, a_la_racine, annexes).
@@ -55,9 +55,9 @@ function poseMail() {                 // le gabarit écrit son adresse à lui da
     if (e.__mepAttrs) changeTextes(e.__mepAttrs, f);
   });
 }
-function suisMail(avant) {            // l'adresse du site n'est plus « avant » : tout ce qu'on a posé et qui la portait prend la nouvelle, dans toutes les pages, sans rien retirer à « Annuler »
+function suisMail(avant) {            // l'adresse du site n'est plus « avant » : tout ce qu'on a posé et qui la portait prend la nouvelle, dans toutes les pages
   const neuf = mailSite(); if (!avant || !neuf || neuf === avant) return;
-  const m = motifMail(avant), la = t => t.includes(avant), f = t => la(t) ? t.replace(m, (tout, a) => a + neuf) : t, refait = j => la(j) ? JSON.stringify(changeTextes(JSON.parse(j), f)) : j;
+  const m = motifMail(avant), la = t => t.includes(avant), f = t => la(t) ? t.replace(m, (tout, a) => a + neuf) : t;
   const parts = ["el", "aj", "sec", "cop", "ord", "page"];
   Object.keys(store.pages).forEach(k => {
     const e = store.pages[k]; if (k === CLE_SITE || !la(JSON.stringify(parts.map(q => e[q])))) return;
@@ -65,15 +65,17 @@ function suisMail(avant) {            // l'adresse du site n'est plus « avant �
     if (k === CLE_AGD) Agd.relit(); else e.out = sortie(k, e);
     marque(k);
   });
-  changeTextes(P, f); srcCopies.clear(); pile = pile.map(refait); avenir = avenir.map(refait); dernier = refait(dernier); sels = sels.map(f); sel = sel && f(sel);
+  changeTextes(P, f); srcCopies.clear(); dernier = JSON.stringify(P); sels = sels.map(f); sel = sel && f(sel);
 }
 function changeMail(v) {              // v : la nouvelle adresse (vide : celle du gabarit)
   finTexte(); if (doc) range();
   const avant = mailSite();
-  if (!regleSite(s => { s.mail = v === fabriqueSite().mail ? "" : v; })) return false;
-  if (mailSite() === avant) return true;
-  suisMail(avant); if (doc) { poseMail(); rendu(); range(); peint(); }
-  return true;
+  return Fil.geste("Adresse de contact", () => {
+    if (!regleSite(s => { s.mail = v === fabriqueSite().mail ? "" : v; })) return false;
+    if (mailSite() === avant) return true;
+    suisMail(avant); if (doc) { poseMail(); rendu(); range(); peint(); }
+    return true;
+  }, { reste: true });
 }
 
 /* ---------- les anciennes adresses ---------- */
@@ -212,14 +214,14 @@ const ReglagesSite = (() => {
   async function iconeAJour() {       // ses deux fichiers sont ceux de ses réglages d'aujourd'hui
     garde();
     const i = reglagesSite().icone; if (jadis || !i) return;
-    if (!faite(i)) { if (i.u || i.t) regleSite(s => { delete s.icone.u; delete s.icone.t; }); return; }      // plus d'image, plus de lettres : celle du gabarit
+    if (!faite(i)) { if (i.u || i.t) Fil.muet(() => regleSite(s => { delete s.icone.u; delete s.icone.t; })); return; }      // plus d'image, plus de lettres : celle du gabarit
     const n = "icone-" + empreinte(i), f = [n + ".png", n + "-tel.png"], u = "../fichiers/" + f[0], t = "../fichiers/" + f[1];
     if (!f.every(x => (site.fichiers || []).includes(x))) {
       const m = await matiere(i), b = [await enPng(trace(192, i, m)), await enPng(trace(180, i, m, true))];
       const r = await xpMedias.importe(b.map((x, j) => ({ fichier: new File([x], f[j], { type: "image/png" }), tel: true })), { suite: true });
       if (r.rates.length) throw new Error(r.rates[0].raison);
     }
-    if (i.u !== u || i.t !== t) regleSite(s => { if (s.icone) { s.icone.u = u; s.icone.t = t; } });
+    if (i.u !== u || i.t !== t) Fil.muet(() => regleSite(s => { if (s.icone) { s.icone.u = u; s.icone.t = t; } }));      // de l'intendance : rien à annuler
   }
 
   /* ---------- les morceaux de la fenêtre ---------- */
@@ -582,7 +584,8 @@ const ReglagesSite = (() => {
       else if (d.fit != null) regleIcone(i => { i.fit = d.fit; });
       else if (GESTES[d.a]) GESTES[d.a](b);
     });
-    const change = fini => ev => {
+    const change = fini => ev => { const d = ev.target.dataset; Fil.tient("site-" + (d.c || d.coul || ""), () => regle(ev, fini), fini); };      // tant qu'on n'a pas quitté la case : une seule action pour « Annuler »
+    const regle = (ev, fini) => {
       const e = ev.target, d = e.dataset;
       if (d.k) {                      // une valeur de l'icône : son curseur et sa case disent la même chose
         essaie(i => { if (e.value === "") delete i[d.k]; else i[d.k] = Math.max(+e.min, Math.min(+e.max, +e.value)); });

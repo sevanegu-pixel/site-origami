@@ -75,7 +75,7 @@ const caseModele = id => { const m = MODELES[id]; return ["mod:" + id, m.nom, m.
 function poseModele(id, photos) {
   const m = MODELES[id]; if (!m || !doc) return;
   if (m.photos && photos === undefined) { choisirPhoto(x => poseModele(id, x), m.photos === "plusieurs"); return; }
-  poseDecrit(m.fait(photos), m.nom);
+  Fil.clos(); poseDecrit(m.fait(photos), m.nom);      // ce qui change à partir d'ici (une police, le thème) est à ce geste, pas au précédent (fil.js)
 }
 function poseDecrit(f, nom) {         // pose ce que rend fait() ; un seul pas pour « Annuler »
   if (!f) return;

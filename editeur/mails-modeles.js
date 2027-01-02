@@ -309,9 +309,11 @@ const MailsModeles = (() => {
       const c = garnit(m).c; m.fait = { objet: c.objet, html: c.html, texte: c.texte };
       if (JSON.stringify(m) !== JSON.stringify(l[id])) neufs[id] = m;
     }
-    if (Object.keys(neufs).length) ecritSite(x => Object.assign(x, neufs));
+    if (Object.keys(neufs).length) Fil.muet(() => ecritSite(x => Object.assign(x, neufs)));
     if (soucis.length) dit("Une image des mails n'a pas pu être préparée : " + soucis[0], 9000);
   }
+
+  Fil.ecoute(cles => { if (cles.has(CLE_SITE)) prevoit(""); });      // « Annuler », « Rétablir » : ce qui montre les mails du site se refait
 
   /* ---------- les miens ---------- */
   const DISQUE = window.ATELIER_DISQUE, ICI = "mep-mes-mails", COMMUN = "commun/mails.json", RESERVE = "commun/mails/medias/";

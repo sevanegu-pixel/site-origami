@@ -105,9 +105,9 @@ function sectionFaite(nom) {           // pose une section toute faite après ce
   if (F.photos) choisirPhoto(x => lance(x), F.photos === "plusieurs"); else lance();
 }
 function poseSectionFaite(f, su) {    // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js). su : où va un en-tête, un pied de page quand le site en a déjà un (Entetes.place)
-  fixeTheme();
   const b = f.place, vieux = f.partout && b && !enApercu && su !== "fait" ? Entetes.dejaLa(b) : [], avant = vieux.length ? Entetes.choix(b) : [];
-  if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) poseSectionFaite(f, v); }); return; }
+  if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) Fil.geste("", () => poseSectionFaite(f, v)); }); return; }      // une seule action : la section, et ce que deviennent celles du site
+  fixeTheme();
   const tous = f.partout && su !== "ici", partage = tous ? { partout: true, place: b } : b ? { place: b } : null;
   const d = { h: f.h }, m = { h: f.hm };
   if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }

@@ -5,13 +5,14 @@
    jadis : l'enregistrement qu'on regarde. Tant qu'il est là, store est le fichier d'alors et celui d'aujourd'hui attend dans jadis.store ;
    la page se parcourt comme en mode « Naviguer » et rien ne s'écrit : range(), marque() et noteBrouillon() ne font rien, enregistre() et
    publie() refusent, les volets et les boutons qui modifient sont éteints (habilleJadis).
-   Reprendre remet les entrées choisies dans le store d'aujourd'hui, comme une modification pas encore enregistrée ; reprises garde l'état
-   d'avant chaque reprise pour « Annuler la reprise », jusqu'au prochain enregistrement (ensuite, l'historique lui-même permet de revenir).
+   Reprendre remet les entrées choisies dans le store d'aujourd'hui, comme une modification pas encore enregistrée, que ⌘Z annule (fil.js) ;
+   reprises garde l'état d'avant chaque reprise pour « Annuler la reprise », qui défait aussi ce qu'on a changé depuis, jusqu'au prochain
+   enregistrement (ensuite, l'historique lui-même permet de revenir).
    Lire l'historique ne demande pas de clé : le dépôt du site est public (GitHub limite alors à 60 lectures par heure).
    Les noms donnés aux versions restent sur cet ordinateur (localStorage "mep-versions"). */
 "use strict";
 const NOMS_JADIS = "mep-versions", PAR_PAGE_JADIS = 30;
-// jadis (déclaré dans editeur.js) : { v, d, store, mode, pile, avenir, page, version, occupe }
+// jadis (déclaré dans editeur.js) : { v, d, store, mode, page, version, occupe }
 let reprises = [];                    // l'état d'avant chaque reprise pas encore enregistrée : { pages, sales, de }
 let histoire = null;                  // ce qu'on a lu chez GitHub : { liste: [{ sha, quand, msg, qui }], page, fini, enLigne, publies }
 let filtreJadis = "", tourJadis = 0, tourVoir = 0;
@@ -191,7 +192,7 @@ async function voirJadis(v, bouton) { // montre un enregistrement dans l'appli ;
   if (bouton && (!bouton.isConnected || !dlg.hasAttribute("open"))) { etat(); return; }      // la fenêtre a été refermée ou a changé pendant la lecture
   if (dlg.hasAttribute("open")) fermeDlg();
   finTexte();
-  if (!jadis) { if (doc) range(); jadis = { store, mode, pile, avenir, page, version }; }      // l'état d'aujourd'hui est rangé, puis mis de côté
+  if (!jadis) { if (doc) range(); jadis = { store, mode, page, version }; }      // l'état d'aujourd'hui est rangé, puis mis de côté
   jadis.v = v; jadis.d = d;
   store = d; mode = "nav"; survol = null;
   habilleJadis();
@@ -203,9 +204,7 @@ function quitteJadis() {              // retour à aujourd'hui, sur la page qu'o
   const j = jadis; jadis = null; tourVoir++;
   store = j.store; mode = j.mode; habilleJadis();
   if (!pagesVersion().includes(page)) page = "index.html";
-  const meme = page === j.page && version === j.version;
-  listes(); ouvre();
-  if (meme) { pile = j.pile; avenir = j.avenir; etat(); }      // la même page, intacte : « Annuler » retrouve sa mémoire
+  listes(); ouvre(); etat();          // « Annuler » a gardé sa mémoire
 }
 const triJadis = o => JSON.stringify(o, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((r, x) => { r[x] = v[x]; return r; }, {}) : v);
 function nuJadis(e) {                 // une entrée sans ce qui s'en déduit (la traduction « out », la feuille du thème), les clés dans l'ordre : deux entrées égales se disent pareil
@@ -267,7 +266,7 @@ function fenetreReprise() {           // quoi reprendre : seules les parts qui d
   dlg.innerHTML = `<h3>Reprendre la version ${esc(duJadis(jadis.v.quand))}</h3>
     ${G.length ? `<p>Que faut-il reprendre ?</p><div class="choix-reprise">${G.map(g => `<label><input type="checkbox" data-g="${g[0]}"${g[0] === coche ? " checked" : ""}><span>${g[2]}</span></label>`).join("")}</div>
     ${G.some(g => g[0] === "ici") ? "" : `<p class="petit">La page « ${esc(nomPage(page))} » est la même qu'aujourd'hui.</p>`}
-    <p class="petit">La reprise arrive comme une modification pas encore enregistrée : « Enregistrer » la garde. D'ici là, l'historique (bouton 🕘) propose « Annuler la reprise ».${E.some(k => sales.has(k)) ? " Vos modifications pas encore enregistrées sur ce qui est repris seront remplacées." : ""}</p>` : `<p>Cet enregistrement est identique à ce que vous avez maintenant : il n'y a rien à reprendre.</p>`}
+    <p class="petit">La reprise arrive comme une modification pas encore enregistrée : « Enregistrer » la garde, ⌘Z l'annule.${E.some(k => sales.has(k)) ? " Vos modifications pas encore enregistrées sur ce qui est repris seront remplacées." : ""}</p>` : `<p>Cet enregistrement est identique à ce que vous avez maintenant : il n'y a rien à reprendre.</p>`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok${coche ? "" : " disabled"}>Reprendre</button></div>`;
   const ok = $("[data-ok]", dlg), choisies = () => G.filter(g => $(`[data-g="${g[0]}"]`, dlg).checked);
   dlg.querySelectorAll("[data-g]").forEach(c => c.onchange = () => { ok.disabled = !choisies().length; });
@@ -280,8 +279,9 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
   const j = jadis, vieux = j.d.pages, n = nomsJadis()[j.v.sha], de = (n ? "« " + n + " », " : "") + dateJadis(j.v.quand);
   const quoi = cles.length === 1 && cles[0] === cle() ? `la page « ${nomPage(page)} »` : compteJadis(cles);
   jadis = null; tourVoir++; store = j.store; mode = j.mode; habilleJadis();
+  const R = { pages: copie(store.pages), sales: [...sales], de }; reprises.push(R);
+  Fil.geste(`Reprise de la version ${de}`, () => {
   const mail = mailSite();
-  reprises.push({ pages: copie(store.pages), sales: [...sales], de });
   cles.forEach(k => {
     if (!vieux[k]) { delete store.pages[k]; return; }
     const e = copie(vieux[k]); delete e.out;
@@ -298,18 +298,23 @@ function appliqueReprise(cles) {      // les entrées choisies reprennent leur �
   if (cles.includes(CLE_SITE)) suisMail(mail);
   if (!pagesVersion().includes(page)) page = "index.html";
   listes(); ouvre();
-  dit(`Version ${de} reprise : ${quoi}. ${sales.size ? "« Enregistrer » la garde." : "C'est aussi ce qui est déjà enregistré : il n'y a rien à enregistrer."} Pour revenir en arrière : bouton 🕘, « Annuler la reprise ».`, 12000);
+  }, { fait: arriere => { reprises = arriere ? reprises.filter(x => x !== R) : reprises.concat(R); } });      // défaite par ⌘Z : il n'y a plus de reprise à annuler ici
+  dit(`Version ${de} reprise : ${quoi}. ${sales.size ? "« Enregistrer » la garde." : "C'est aussi ce qui est déjà enregistré : il n'y a rien à enregistrer."} Pour revenir en arrière : ⌘Z.`, 12000);
 }
 function annuleReprise() {            // défait la dernière reprise pas encore enregistrée, et ce qui a été modifié depuis
   const R = reprises[reprises.length - 1];
   if (!R || jadis) return;
   if (!confirm(`Annuler la reprise de la version ${R.de} ? Tout redevient comme juste avant elle : ce que vous avez modifié depuis sera défait aussi.`)) return;
-  finTexte(); reprises.pop();
-  store.pages = R.pages; sales = new Set(R.sales);
-  if (dlg.hasAttribute("open")) fermeDlg();
-  noteBrouillon();
-  if (!pagesVersion().includes(page)) page = "index.html";
-  listes(); ouvre();
+  finTexte(); if (dlg.hasAttribute("open")) fermeDlg();
+  Fil.geste(`Annulation de la reprise (version ${R.de})`, () => {
+    reprises = reprises.filter(x => x !== R);
+    const avant = Object.keys(store.pages); store.pages = copie(R.pages);
+    const cles = [...new Set(avant.concat(Object.keys(store.pages)))];
+    cles.forEach(k => { if (!R.sales.includes(k)) { if (base[k]) store.pages[k] = JSON.parse(base[k]); else delete store.pages[k]; } });      // ce qui n'était pas modifié alors : tel qu'il est enregistré aujourd'hui
+    marque(...cles);
+    if (!pagesVersion().includes(page)) page = "index.html";
+    listes(); ouvre();
+  }, { fait: arriere => { reprises = arriere ? reprises.concat(R) : reprises.filter(x => x !== R); } });
   dit("Reprise annulée : tout est revenu comme juste avant.");
 }
 $("#hist-barre").querySelectorAll("button").forEach(b => b.onclick = () => acteJadis(b.dataset.h));
