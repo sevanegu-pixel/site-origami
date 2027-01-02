@@ -1319,7 +1319,10 @@ def ecrit_sections(html, data):
 
     def balise(a):                 # une boîte conteneur porte la balise de chacun de ses objets, après son lien
         dedans = "".join(balise(b) for b in poses if b.get("dans") == f'mep-a[data-id="{a["id"]}"]') if a["type"] == "boite" else ""
-        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{vivants(a.get("html", ""), fr) if f'mep-a[data-id="{a["id"]}"]' in vifs else a.get("html", "")}{dedans}</mep-a>'
+        h = a.get("html", "")
+        if f'mep-a[data-id="{a["id"]}"]' in vifs:
+            h = vivants(h, fr)
+        return f'<mep-a data-id="{E(a["id"])}" data-type="{E(a["type"])}" data-pose>{h}{dedans}</mep-a>'
 
     corps = ""
     for x in suite:
