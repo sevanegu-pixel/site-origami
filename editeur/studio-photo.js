@@ -66,7 +66,7 @@ const StudioPhoto = (() => {
     S.annule = () => { const x = p(); if (!x || !x.i) return; const f = x.faits[x.i]; x.i--; va(x, "Annulé : " + f.nom); }; S.refait = () => { const x = p(); if (!x || x.i >= x.faits.length - 1) return; x.i++; va(x, "Rétabli : " + x.faits[x.i].nom); };
     function va(x, mot) { x.r = x.faits[x.i].r; x.suite = null; if (x === dedans) verse(); else TT.prepare(x.r, true).catch(() => {}); V.peint(); P.synchro(); barre(); note(); S.dit(mot, 2500); }
     function ouvreMenu() {
-      const x = p(), l = [["copie", "Copier les réglages", "⌥⌘C"], ["colle", "Coller les réglages", "⌥⌘V", !presse], ["toutes", "Appliquer à toutes les images ouvertes", "", photos.length < 2], ["zero", "Revenir à l'original", "", !x || !Object.keys(x.r).length], null, ["ouvre", "Ouvrir d'autres images…", "⌘O"], ["craft", "Continuer dans PhotoCraft (calques, texte, pinceaux)…", "", !x]];
+      const x = p(), l = [["copie", "Copier les réglages", "⌥⌘C"], ["colle", "Coller les réglages", "⌥⌘V", !presse], ["toutes", "Appliquer à toutes les images ouvertes", "", photos.length < 2], ["zero", "Revenir à l'original", "", !x || !Object.keys(x.r).length], null, ["ouvre", "Ouvrir d'autres images…", "⌘O"], ["craft", "Continuer dans PhotoCraft (calques, sélections, peinture)…", "", !x]];
       menu.innerHTML = l.map(e => e ? `<button data-m="${e[0]}"${e[3] ? " disabled" : ""}>${e[1]}<small>${e[2] || ""}</small></button>` : "<hr>").join(""); menu.hidden = !menu.hidden; const r = but("menu").getBoundingClientRect(), s = scene.getBoundingClientRect(); menu.style.left = Math.max(6, Math.min(r.left - s.left, scene.clientWidth - 430)) + "px"; if (!menu.hidden) menu.querySelector("button:not(:disabled)").focus();
     }
     const MENU = {
