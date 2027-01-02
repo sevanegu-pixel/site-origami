@@ -7,38 +7,42 @@
 const GestionModeles = (() => {
   let R = null, lieu = "tous", q = "", choix = null, minute = 0;
   const nu = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  function familles() {               // le catalogue tel qu'il est dessiné : [{ t, cases: [{ k, nom, dessin, mots }] }], sans les symboles
+  function familles() {               // le catalogue tel qu'il est dessiné : [{ t, cases: [{ k, nom, dessin, mots, g }] }], sans les symboles ; g : son groupe dans la famille
     return [...voletAjouter.querySelectorAll("section[data-fam]")].filter(s => s.dataset.fam !== "Symboles" && s.dataset.fam !== "Mes modèles").map(s => ({ t: s.dataset.fam, cases: [...s.querySelectorAll(".cat [data-n]")].map(b => {
       const sp = b.querySelector(":scope > span"), d = b.firstElementChild, st = /^st:/.test(b.dataset.n);
-      return { k: b.dataset.n, nom: st ? d.textContent + (sp ? " · " + sp.textContent : "") : sp ? sp.textContent : (b.title || "").replace(/^Ajouter : /, ""), dessin: d && d !== sp ? d.outerHTML : "", mots: b.dataset.mots || "" };
+      return { k: b.dataset.n, nom: st ? d.textContent + (sp ? " · " + sp.textContent : "") : sp ? sp.textContent : (b.title || "").replace(/^Ajouter : /, ""), dessin: d && d !== sp ? d.outerHTML : "", mots: b.dataset.mots || "", g: b.closest(".cat").dataset.g || "" };
     }) })).filter(f => f.cases.length);
   }
   const miens = () => MesModeles.liste().map(m => ({ k: "moi:" + m.id, nom: m.nom, dessin: dessinModele("moi:" + m.id), mots: nu("mes modeles " + m.nom + " " + m.sorte + " " + (m.dossier || "")), m }));
-  const tuile = c => `<button type="button" class="mm-t${choix === c.k ? " on" : ""}" data-k="${esc(c.k)}"${c.m ? ' draggable="true"' : ""} title="${esc(c.nom)} : un clic pour le choisir, double-clic pour le poser sur la page">${c.dessin}<span>${esc(c.nom)}</span></button>`;
+  const vraie = c => /^<i class="pv/.test(c.dessin), bande = c => /^<i class="pv bande/.test(c.dessin);      // une vraie image du modèle (modeles.js, vignette) ; une bande : bien plus large que haute
+  const tuile = c => `<button type="button" class="mm-t${choix === c.k ? " on" : ""}${vraie(c) ? " vraie" : ""}${bande(c) ? " bande" : ""}" data-k="${esc(c.k)}"${c.m ? ' draggable="true"' : ""} title="${esc(c.nom)} : un clic pour le choisir, double-clic pour le poser sur la page">${c.dessin}<span>${esc(c.nom)}</span></button>`;
   const garde_ = l => q ? l.filter(c => c.mots.includes(nu(q)) || nu(c.nom).includes(nu(q))) : l;
   function peint() {
     if (!R || !R.isConnected) return;
     const F = familles(), M = miens(), D = MesModeles.dossiers(), haut = R.querySelector(".mm-liste") ? R.querySelector(".mm-liste").scrollTop : 0, focus = R.ownerDocument.activeElement === R.querySelector("[data-q]"), dedans = R.contains(R.ownerDocument.activeElement);
-    if (lieu.startsWith("fam:") && !F.some(f => "fam:" + f.t === lieu)) lieu = "tous";
+    const groupes = f => [...new Set(f.cases.map(c => c.g))].filter(Boolean);
+    if (/^(fam|gr):/.test(lieu) && !F.some(f => "fam:" + f.t === lieu || groupes(f).some(g => "gr:" + f.t + " › " + g === lieu))) lieu = "tous";
     if (lieu.startsWith("dos:") && !D.includes(lieu.slice(4))) lieu = "miens";
     const lieuBtn = (v, t, n, plus) => `<button type="button" data-lieu="${esc(v)}" class="${lieu === v ? "on" : ""}${plus || ""}">${t}<small>${n}</small></button>`;
     const nTous = F.reduce((s, f) => s + f.cases.length, 0) + M.length;
     const lieux = lieuBtn("tous", "Tous les modèles", nTous) + lieuBtn("miens", "Mes modèles", M.length)
       + D.map(d => lieuBtn("dos:" + d, "▸ " + esc(d), M.filter(c => c.m.dossier === d).length, " dossier")).join("")
       + `<button type="button" data-a="dossier" class="mm-neuf">＋ Nouveau dossier</button><hr>`
-      + F.map(f => lieuBtn("fam:" + f.t, esc(f.t), f.cases.length)).join("");
+      + F.map(f => lieuBtn("fam:" + f.t, esc(f.t), f.cases.length)      // les groupes d'une famille se montrent sous elle quand on y est
+        + (lieu === "fam:" + f.t || lieu.startsWith("gr:" + f.t + " › ") ? groupes(f).map(g => lieuBtn("gr:" + f.t + " › " + g, esc(g), f.cases.filter(c => c.g === g).length, " dossier")).join("") : "")).join("");
     let corps = "";
-    const grille = l => `<div class="mm-grille">${l.map(tuile).join("")}</div>`;
+    const grille = l => `<div class="mm-grille${l.filter(vraie).length * 2 > l.length ? " vraies" : ""}${l.filter(bande).length * 2 > l.length ? " bandes" : ""}">${l.map(tuile).join("")}</div>`;
+    const rangee = l => { const gs = [...new Set(l.map(c => c.g || ""))]; return gs.length < 2 ? grille(l) : gs.map(g => (g ? `<h5>${esc(g)}</h5>` : "") + grille(l.filter(c => (c.g || "") === g))).join(""); };      // une famille, groupe par groupe
     if (lieu === "tous") {
       const blocs = [["Mes modèles", garde_(M)]].concat(F.map(f => [f.t, garde_(f.cases)])).filter(b => b[1].length);
-      corps = blocs.map(([t, l]) => `<h3>${esc(t)}</h3>${grille(l)}`).join("") || `<p class="mm-rien">Aucun modèle ne correspond à « ${esc(q)} ».</p>`;
+      corps = blocs.map(([t, l]) => `<h3>${esc(t)}</h3>${rangee(l)}`).join("") || `<p class="mm-rien">Aucun modèle ne correspond à « ${esc(q)} ».</p>`;
     } else if (lieu === "miens" || lieu.startsWith("dos:")) {
       const d = lieu.startsWith("dos:") ? lieu.slice(4) : null, l = garde_(d ? M.filter(c => c.m.dossier === d) : M);
       corps = (d ? `<div class="mm-dossier"><h3>${esc(d)}</h3><button type="button" data-a="renomme-dossier">Renommer</button><button type="button" data-a="exporte-dossier">Exporter</button><button type="button" data-a="retire-dossier" class="danger">Supprimer le dossier</button></div>` : "")
         + (l.length ? grille(l) : `<p class="mm-rien">${q ? `Aucun modèle ne correspond à « ${esc(q)} ».` : d ? "Ce dossier est vide : glisser un modèle sur son nom, à gauche, ou « Garder la sélection » pendant qu'il est ouvert." : "Aucun pour l'instant. Choisir sur la page une section, une fenêtre surgissante ou des objets, puis « Garder la sélection ». Un fichier de modèles reçu s'ouvre avec « Importer… »."}</p>`);
     } else {
-      const f = F.find(x => "fam:" + x.t === lieu), l = garde_(f.cases);
-      corps = l.length ? grille(l) : `<p class="mm-rien">Aucun modèle de « ${esc(f.t)} » ne correspond à « ${esc(q)} ».</p>`;
+      const f = F.find(x => "fam:" + x.t === lieu || lieu.startsWith("gr:" + x.t + " › ")), g = lieu.startsWith("gr:") ? lieu.slice(6 + f.t.length) : "", l = garde_(g ? f.cases.filter(c => c.g === g) : f.cases);
+      corps = l.length ? rangee(l) : `<p class="mm-rien">Aucun modèle de « ${esc(g || f.t)} » ne correspond à « ${esc(q)} ».</p>`;
     }
     const fiche = ficheHtml(F, M, D);
     R.innerHTML = `<div class="mm" tabindex="-1"><header class="mm-haut"><input type="search" data-q placeholder="Chercher un modèle…" aria-label="Chercher un modèle" value="${esc(q)}">
@@ -55,7 +59,7 @@ const GestionModeles = (() => {
     const tout = F.flatMap(f => f.cases.map(c => Object.assign({ fam: f.t }, c))).concat(M.map(c => Object.assign({ fam: "Mes modèles" }, c))), c = tout.find(x => x.k === choix);
     if (!c) choix = null;
     const fiche = !c ? `<p class="mm-rien">Passer la souris sur un modèle le pose un instant sur la page, là où il arriverait. Un clic le choisit, un double-clic l'ajoute.</p>`
-      : `<div class="mm-grand">${c.dessin}</div><h4>${esc(c.nom)}</h4><p class="mm-de">${esc(c.fam)}${c.m && c.m.dossier ? " · dossier « " + esc(c.m.dossier) + " »" : ""}${c.m && c.m.quand ? " · gardé le " + esc(new Date(c.m.quand + "T12:00").toLocaleDateString("fr-CH")) : ""}</p>
+      : `<div class="mm-grand${vraie(c) ? " vraie" : ""}">${c.dessin}</div><h4>${esc(c.nom)}</h4><p class="mm-de">${esc(c.fam)}${c.g ? " · " + esc(c.g) : ""}${c.m && c.m.dossier ? " · dossier « " + esc(c.m.dossier) + " »" : ""}${c.m && c.m.quand ? " · gardé le " + esc(new Date(c.m.quand + "T12:00").toLocaleDateString("fr-CH")) : ""}</p>
         <button type="button" class="fort" data-a="pose">Poser sur la page</button>
         ${c.m ? `<button type="button" data-a="renomme">Renommer…</button><button type="button" data-a="duplique">Dupliquer</button>
           <label class="mm-range">Dossier <select data-a="range"><option value="">Hors dossier</option>${D.map(d => `<option${c.m.dossier === d ? " selected" : ""}>${esc(d)}</option>`).join("")}<option value="\u0001">Nouveau dossier…</option></select></label>

@@ -60,10 +60,27 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 #ajouter h2:hover{color:var(--txt)}
 #ajouter:not(.cherche) section.plie .cat{display:none}
 #ajouter section:not(.plie) .cat,#ajouter.cherche .cat{padding-bottom:10px}
+#ajouter section.plie h3{display:none}
+#ajouter.cherche section.plie h3{display:flex}
+#ajouter h3{display:flex;align-items:center;gap:6px;margin:0;padding:6px 10px 7px;font-size:12.5px;font-weight:500;color:var(--txt);cursor:pointer}
+#ajouter h3[hidden],#ajouter .cat[hidden]{display:none!important}
+#ajouter h3::before{content:"▾";width:9px;font-size:9px;color:var(--doux)}
+#ajouter h3.plie::before{content:"▸"}
+#ajouter h3 small{margin-left:auto;font-size:11px;color:var(--doux)}
+#ajouter h3:hover{background:#ffffff0a}
+#ajouter:not(.cherche) h3.plie+.cat{display:none}
 #ajouter .cat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 8px}
 #ajouter .cat button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:76px;padding:6px 2px 5px;font-size:10.5px;color:var(--doux);overflow:hidden;position:relative}
 #ajouter .cat button>:first-child{flex:1;min-height:0;display:grid;place-items:center;color:var(--txt);font-style:normal}
 #ajouter .cat button>span{flex:none;height:2.3em;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;overflow:hidden}      /* le nom tient sur deux lignes au plus, toujours à la même hauteur : les dessins de la rangée restent alignés */
+#ajouter .cat.vraies{grid-template-columns:repeat(2,1fr);grid-auto-flow:dense}      /* de vraies images des modèles (modeles-vignettes.js) : plus grandes ; une bande large (un menu) prend toute la ligne */
+#ajouter .cat.vraies button{height:auto;min-height:76px;justify-content:flex-start;padding:0 0 4px;gap:3px}
+#ajouter .cat.vraies button.bande{grid-column:1/-1;min-height:0}
+#ajouter .cat button>.pv{flex:none;display:block;width:100%;aspect-ratio:3/2;overflow:hidden;border-radius:5px 5px 0 0;background:#0b0a10}
+#ajouter .cat button>.pv.bande{aspect-ratio:auto}
+#ajouter .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+#ajouter .pv.bande img{height:auto}
+#ajouter .cat.vraies button>span{height:auto;min-height:1.3em;padding:0 3px}
 #ajouter .cat button.vu{border-color:var(--lav);color:var(--txt)}
 #ajouter .gestes-modele{position:absolute;top:2px;right:2px;display:none;gap:2px;font-style:normal}
 #ajouter .cat button:hover .gestes-modele{display:flex}
@@ -536,10 +553,12 @@ body.en-survol #cadre{box-shadow:0 0 0 3px #ffd84a}
 #panneau .rubriques button.sv-mod{position:relative}
 #panneau .rubriques button.sv-mod::after{content:"";position:absolute;top:3px;right:6px;width:6px;height:6px;border-radius:50%;background:#ffd84a}
 
-/* une nouvelle version de l'appli Mac, téléchargée, attend ⌘R (synchro.js) */
+/* une nouvelle version attend, dans l'appli Mac : l'éditeur, qui se prend avec ⌘R, ou l'appli elle-même, à rouvrir (synchro.js) */
 #nouvelle-version{position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:10px;background:var(--lav,#9781ff);color:#0b0a10;font:500 13px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 #nouvelle-version b{font-weight:700}
 #nouvelle-version button{border:0;background:rgba(11,10,16,.15);color:#0b0a10;width:24px;height:24px;border-radius:6px;font:700 15px/1 system-ui,sans-serif;cursor:pointer;padding:0}
+#nouvelle-version .va{width:auto;padding:0 12px;font:600 12.5px/24px system-ui,sans-serif;background:#0b0a10;color:#fff;white-space:nowrap}
+#nouvelle-version .va:disabled{opacity:.7;cursor:default}
 /* un objet qui n'apparaît qu'au survol d'un autre (survol.js) */
 body.choix-par #cadre{cursor:crosshair;box-shadow:0 0 0 2px #ffd84a}
 .sv-bandeau .sv-par{display:block;margin-top:4px;font-weight:600}
