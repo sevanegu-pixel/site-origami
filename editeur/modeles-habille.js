@@ -3,7 +3,7 @@
    Ses mots, son adresse, ses liens et sa place restent les siens. L'agenda a la même chose dans son volet (agenda-reglages.js). */
 "use strict";
 const Habille = (() => {
-  const GARDE = ["qd", "trav", "nosel", "pasimp", "svx"], ALLURE_G = ["rot", "fs", "lh", "ls", "al", "forme", "tr", "bords", "pad", "pt", "pb", "pl", "pr", "incx", "incy", "r3x", "r3y", "r3p", "r3o"];
+  const GARDE = ["qd", "trav", "nosel", "pasimp", "svx", "inf"], ALLURE_G = ["rot", "fs", "lh", "ls", "al", "forme", "tr", "bords", "pad", "pt", "pb", "pl", "pr", "incx", "incy", "r3x", "r3y", "r3p", "r3o"];
   const SORTES = {
     bouton: { famille: "Boutons et liens", titre: "Changer l'allure du bouton", va: id => !!MODELES_BOUTONS_ID[id] },
     menu: { famille: "Menus et repères", titre: "Changer l'allure du menu", va: id => !/^(Sur le côté de l'écran|En bas du téléphone|Repères de la page)$/.test(GROUPES_CASES["mod:" + id] || "") },
