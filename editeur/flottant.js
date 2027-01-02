@@ -6,7 +6,7 @@
    « atelier-ferme » ; ATELIER_FENETRE.ferme(nom) la ferme par le code, ATELIER_FENETRE.ouverte(nom) rend sa racine ou rien.
    Ici, la fenêtre est un panneau flottant de la page : on le déplace par sa barre, on le redimensionne par son coin, il garde sa place
    et sa taille d'une fois à l'autre (localStorage "mep-fenetres"). Les touches frappées dedans y restent : les raccourcis de l'éditeur
-   (Suppr, flèches, ⌘Z…) ne touchent pas à la page pendant qu'on travaille dans une fenêtre. L'appli Mac remplace cette fonction par de
+   (Suppr, flèches…) ne touchent pas à la page pendant qu'on travaille dans une fenêtre, sauf ⌘Z. L'appli Mac remplace cette fonction par de
    vraies fenêtres (mac.js), qui mettent un instant à naître : elle rend alors une promesse de la racine, et tout le monde l'attend (await).
    Un script qui a déjà posé window.ATELIER_FENETRE garde la sienne. */
 "use strict";
@@ -63,6 +63,7 @@
     F.querySelector(".flot-coin").addEventListener("pointerdown", ev => tire(ev, (dx, dy, d) => { F.style.width = Math.max(F.__min.w, d.w + dx) + "px"; F.style.height = Math.max(F.__min.h, d.h + dy) + "px"; }));
     F.querySelector("[data-flot-x]").addEventListener("click", () => ferme(nom));
     F.addEventListener("pointerdown", () => { if (pile[pile.length - 1] !== F) devant(F); }, true);
+    F.addEventListener("keydown", ev => { if ((ev.metaKey || ev.ctrlKey) && (ev.key || "").toLowerCase() === "z" && !ev.defaultPrevented && !enSaisie(ev.target)) { ev.preventDefault(); window.atelier[ev.shiftKey ? "retablir" : "annuler"](); } });      // la main sur une fenêtre, hors d'une case où l'on écrit : ⌘Z reste celui de tout le site
     ["keydown", "keyup"].forEach(n => F.addEventListener(n, ev => ev.stopPropagation()));
     return racineDe(F);
   }

@@ -138,9 +138,9 @@ function noteBrouillon() {            // garde sur cet ordinateur ce qui n'est p
   try { sales.size ? localStorage.setItem(BROUILLON, JSON.stringify(b)) : localStorage.removeItem(BROUILLON); } catch (e) {}
   etat();
 }
-function marque(k) {                  // l'entrée k vient de changer hors de la page ouverte : à enregistrer (ou plus, si elle est revenue à ce qui est enregistré)
+function marque(...cles) {            // ces entrées viennent de changer hors de la page ouverte : à enregistrer (ou plus, si elles sont revenues à ce qui est enregistré), et à pouvoir annuler (fil.js)
   if (jadis) return;
-  if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k);
+  cles.forEach(k => { if (JSON.stringify(store.pages[k] || null) === (base[k] || "null")) sales.delete(k); else sales.add(k); Fil.marque(k); });
   noteBrouillon();
 }
 function ficheDe(k, creer) {          // la fiche d'une entrée (une page, ou "<version>/*" pour le site), créée au besoin
@@ -167,7 +167,7 @@ function adresseNeuve(nom, sauf) {    // l'adresse d'une page d'après son nom, 
 /* Une fenêtre de l'appli qu'on garde de côté (ATELIER_FENETRE, flottant.js) : le plan du site en arbre, dans l'ordre des menus. Une ligne se glisse
    par sa prise (vers la droite : elle devient une sous-page), se renomme d'un double-clic, s'ouvre d'un clic ; l'œil la sort des menus ; « ⋯ » donne
    le reste (dupliquer, monter, descendre, supprimer…). Dessous : la page d'erreur, les pages retirées, les fenêtres surgissantes de la version,
-   les polices du site. Tout ce qui s'y fait passe par fixePlan ou par la fiche d'une page : rien ne s'annule avec ⌘Z. */
+   les polices du site. Tout ce qui s'y fait passe par fixePlan ou par la fiche d'une page (marque), et s'annule avec ⌘Z comme le reste (fil.js). */
 function ouvrePage(f) { finTexte(); if (doc) range(); page = f; listes(); ouvre(); }
 let racinePages = null, gestePages = false, clicNom = 0, fenAttendue = null;      // fenAttendue : la fenêtre surgissante à ouvrir, une fois sa page affichée
 const entreePlan = (plan, i, j) => { const x = plan[i]; return (j == null ? x : x && x.sous ? x.sous[j] : null) || null; };
@@ -399,13 +399,15 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
   if ($("[data-sans-image]", dlg)) $("[data-sans-image]", dlg).onclick = () => { lu(); delete p.image; fenetreReglages(f, p); };
   $("[data-ok]", dlg).onclick = () => {
     lu();
-    const fiche = ficheDe(k, true);
-    ["titre", "desc", "image", "cache"].forEach(c => { if (plein(p[c])) fiche[c] = p[c]; else delete fiche[c]; });
-    nettoie(k); marque(k);
-    if (!erreur) nommePage(f, p.nom || "");
-    fermeDlg();
     const g = cree && p.adresse && adresseDe(p.adresse) !== f ? adresseNeuve(p.adresse, f) : f;
-    if (g !== f) renommePage(f, g); else apresPlan();
+    Fil.geste(g !== f ? `Adresse de la page « ${p.nom || nomPage(f)} »` : "", () => {
+      const fiche = ficheDe(k, true);
+      ["titre", "desc", "image", "cache"].forEach(c => { if (plein(p[c])) fiche[c] = p[c]; else delete fiche[c]; });
+      nettoie(k); marque(k);
+      if (!erreur) nommePage(f, p.nom || "");
+      fermeDlg();
+      if (g !== f) renommePage(f, g); else apresPlan();
+    }, { reste: true });
   };
   if (!dlg.hasAttribute("open")) ouvreDlg();
 }
@@ -457,8 +459,7 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
         if (pris.p.erreur && !v.gabarit) {      // « Page introuvable » : la page d'erreur du site, qui existe déjà
           const k = `${version}/${ERREUR}`;
           if (((store.pages[k] || {}).aj || []).length && !confirm("La page d'erreur a déjà des objets : les remplacer par ceux du modèle ?")) { bouton.disabled = false; return; }
-          await ModelesSites.pose(k, pris.m, pris.p);
-          ModelesSites.cache(); fermeDlg(); ouvrePage(ERREUR);
+          await Fil.geste("Modèle de la page d'erreur", async () => { await ModelesSites.pose(k, pris.m, pris.p); ModelesSites.cache(); fermeDlg(); ouvrePage(ERREUR); }, { page: ERREUR });
           return dit("La page d'erreur (404) reprend le modèle « Page introuvable ». Elle sera en ligne après « Enregistrer ».", 8000);
         }
         await creeNouvelle("vide", pris);
@@ -467,8 +468,9 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
     }
     creeNouvelle(choix ? choix.value : "vide", null);
   };
-  const creeNouvelle = async (sorte, pris) => {
-    const f = adresseNeuve(nom.value), k = `${version}/${f}`, n = nom.value.trim() || "Nouvelle page";
+  const creeNouvelle = (sorte, pris) => { const f = adresseNeuve(nom.value), n = nom.value.trim() || "Nouvelle page"; return Fil.geste(`Création de la page « ${n} »`, () => pose_(sorte, pris, f, n), { page: f }); };      // la page, sa place dans le menu et les polices de son modèle : une seule action
+  const pose_ = async (sorte, pris, f, n) => {
+    const k = `${version}/${f}`;
     if (pris) { ficheDe(k, true).cree = "vide"; await ModelesSites.pose(k, pris.m, pris.p); }
     if (source) {
       const e = copie(store.pages[`${version}/${source}`] || {}), fiche = Object.assign({}, e.page, { nom: n });
@@ -493,11 +495,10 @@ function fenetreNouvelle(source) {    // source : la page à dupliquer (sinon un
 function retirePage(f) {              // une page créée ici disparaît pour de bon ; une page du gabarit est retirée du site, et se rétablit
   if (f === "index.html" || f === ERREUR) return;
   const k = `${version}/${f}`, e = store.pages[k] || {}, nom = nomPage(f);
-  if (estCreee(f)) {
-    const n = (e.aj || []).length;
-    if (!confirm(`Supprimer la page « ${nom} »${n ? ` et ses ${n} objet${n > 1 ? "s" : ""}` : ""} ? Cela ne s'annule pas avec ⌘Z.`)) return;
-    delete store.pages[k]; marque(k);
-  } else {
+  const cree = estCreee(f), n = (e.aj || []).length;
+  if (cree && !confirm(`Supprimer la page « ${nom} »${n ? ` et ses ${n} objet${n > 1 ? "s" : ""}` : ""} ? ⌘Z la ramène.`)) return;
+  Fil.geste(`${cree ? "Suppression" : "Retrait"} de la page « ${nom} »`, () => {
+  if (cree) { delete store.pages[k]; marque(k); } else {
     const plan = planSite(), pl = placePlan(plan, f) || { i: plan.length }, x = entreePlan(plan, pl.i, pl.j) || {};
     ficheDe(k, true).retiree = Object.assign({ i: pl.i }, pl.j != null ? { j: pl.j } : {}, x.hors ? { h: 1 } : {});      // sa place dans le plan, pour la lui rendre
     marque(k);
@@ -505,8 +506,10 @@ function retirePage(f) {              // une page créée ici disparaît pour de
   }
   fixePlan(planSite());
   if (f === page) { page = "index.html"; listes(); ouvre(); } else apresPlan();
+  }, { page: f });
 }
 function retablitPage(f) {            // une page retirée revient sur le site, là où elle était dans le plan
+  Fil.geste(`Retour de la page « ${nomPage(f)} »`, () => {
   const k = `${version}/${f}`, fiche = ficheDe(k, true), ou = fiche.retiree && typeof fiche.retiree === "object" ? fiche.retiree : {};
   delete fiche.retiree; nettoie(k); marque(k);
   const plan = planSite(), pl = placePlan(plan, f);      // elle revient en fin de plan, hors du menu
@@ -516,5 +519,6 @@ function retablitPage(f) {            // une page retirée revient sur le site, 
     if (parent) (parent.sous = parent.sous || []).splice(Math.min(ou.j, parent.sous.length), 0, x); else plan.splice(Math.min(ou.i, plan.length), 0, x);
   }
   fixePlan(plan); apresPlan();
+  }, { page: f });
   dit(`Page « ${nomPage(f)} » rétablie.`);
 }

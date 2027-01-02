@@ -178,7 +178,7 @@ function appliqueStyle(id) {          // le style remplace les réglages faits �
 const policesPage = () => doc ? [...new Set([...doc.fonts].map(f => f.family.replace(/["']/g, "")))].sort() : [];
 function fenetreTheme(ouvert) {
   finTexte(); if (doc) range();
-  if (!dlg.hasAttribute("open")) purgeTheme();
+  if (!dlg.hasAttribute("open")) Fil.muet(purgeTheme);
   const tous = themeCourant(), partis = tous.couleurs.filter(c => c.retire).concat(tous.textes.filter(x => x.retire));
   const du = !!themeSite(), v = versionOuverte(), pol = policesPage(), couleurs = couleursTheme(), textes = stylesTheme();
   const optsPolice = s => { const l = pol.map(p => [`"${p}"`, p]).concat(POLICES_SURES); if (s.font && !l.some(x => x[0] === s.font)) l.unshift([s.font, s.font.replace(/["']/g, "").split(",")[0]]); return l.map(x => `<option value="${esc(x[0])}"${x[0] === s.font ? " selected" : ""}>${esc(x[1])}</option>`).join(""); };
@@ -206,7 +206,7 @@ function fenetreTheme(ouvert) {
     <div class="outils"><button data-pluss>＋ Style de texte</button></div>
     <p class="petit">Pour donner un style à un texte : le choisir dans la page, puis « Style du site » dans le volet de droite. Le volet « Ajouter » propose aussi un texte tout prêt par style.</p>
     ${htmlBoutonTheme(couleurs, textes)}
-    <p class="petit">Des ambiances toutes prêtes (couleurs, polices et boutons assortis, en un clic) sont dans le volet « Ajouter », famille « Ambiances ». « Annuler » défait une ambiance posée.</p>
+    <p class="petit">Des ambiances toutes prêtes (couleurs, polices et boutons assortis, en un clic) sont dans le volet « Ajouter », famille « Ambiances ». Tout ce qui se règle ici s'annule avec ⌘Z, une fois cette fenêtre fermée.</p>
     ${partis.length ? `<h3>Retirés, mais encore utilisés</h3><p class="petit">Des objets du site s'en servent encore et gardent leur allure. Ils disparaîtront d'ici quand plus rien ne s'en servira.</p>
     <div class="fil">${partis.map(x => `<button data-remet="${x.id}" title="Remettre dans le thème">${x.v ? `<i class="pastille" style="background:${esc(x.v.slice(0, 7))}"></i>` : ""}${esc(x.nom || x.id)} · remettre</button>`).join("")}</div>` : ""}
     <div class="pied"><button data-x class="fort">Fermer</button></div>`;
@@ -217,8 +217,8 @@ function fenetreTheme(ouvert) {
   const de = (liste, id) => liste.find(x => x.id === id);
   dlg.querySelectorAll(".tc").forEach(r => {
     const id = r.dataset.id, [c, n] = r.querySelectorAll("input");
-    c.oninput = () => changeTheme(th => { de(th.couleurs, id).v = c.value; });      // la page suit pendant qu'on choisit
-    c.onchange = () => { changeTheme(th => { de(th.couleurs, id).v = c.value; }); refait(); };
+    const teint = fini => Fil.tient("theme-" + id, () => changeTheme(th => { de(th.couleurs, id).v = c.value; }), fini);      // la page suit pendant qu'on choisit ; une seule action pour « Annuler »
+    c.oninput = () => teint(false); c.onchange = () => { teint(true); refait(); };
     n.onchange = () => { changeTheme(th => { de(th.couleurs, id).nom = n.value.trim().slice(0, 40); }); refait(); };
     $("[data-sansc]", r).onclick = () => { retire("couleurs", id); refait(); };
   });
@@ -236,8 +236,8 @@ function fenetreTheme(ouvert) {
         else if (x.dataset.n) { const n = parseFloat(x.value); if (isFinite(n)) s[k] = n; else if (k === "fst") delete s.fst; }
         else s[k] = k === "nom" ? x.value.trim().slice(0, 40) : x.value;
       });
-      if (x.type === "color") x.oninput = pose;
-      x.onchange = () => { pose(); refait(id); };
+      if (x.type === "color") x.oninput = () => Fil.tient(`theme-${id}-${k}`, pose);
+      x.onchange = () => { Fil.tient(`theme-${id}-${k}`, pose, true); refait(id); };
     });
     $("[data-sanss]", d).onclick = () => { retire("textes", id); refait(); };
   });

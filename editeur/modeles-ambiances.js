@@ -5,8 +5,7 @@
    Une ambiance change tout le thème du site d'un coup (theme.js) : ses cinq couleurs (Fond, Texte, Accent, Accent doux, Accent vif), la
    police, la taille et l'allure de ses cinq styles de texte, le style de bouton du site (t.bouton) et, sur les pages vierges, le fond, la
    couleur et la police de la page (t.page). Ce qui prend une couleur ou un style du thème suit ; le reste ne bouge pas. Les polices viennent
-   du catalogue du logiciel : elles marchent hors connexion. Le thème n'est pas dans la page (P) : pour que « Annuler » défasse une ambiance,
-   P garde l'état du thème avant et après (P.thmAvant, P.thm), et recule (editeur.js) le remet par reculeTheme.
+   du catalogue du logiciel : elles marchent hors connexion. « Annuler » la défait d'un coup, avec les polices et le fond qu'elle a amenés (fil.js).
 
    Le style de bouton du site : t.bouton = { bg, co, bdc (une couleur du thème « c3 » ou #rrggbb ; bg vide : transparent), r (coins, 999 : tout
    rond), bd (épaisseur de bordure), g (graisse), m (casse), e (écart des lettres), f (le style de texte dont il prend la police), o (ombre :
@@ -54,23 +53,6 @@ function varsBoutonPage(t) {
   return r;
 }
 
-/* ---------- « Annuler » une ambiance ---------- */
-const instantTheme = () => { const p = (store.pages[clePartout()] || {}).page || {}; return JSON.stringify({ t: p.theme || null, p: p.polices || null }); };
-function remetTheme(j) {              // le thème et les polices du site, tels qu'un instant les a gardés
-  const x = JSON.parse(j), k = clePartout(), p = ficheDe(k, true);
-  if (x.t) p.theme = x.t; else delete p.theme;
-  if (x.p) p.polices = x.p; else delete p.polices;
-  nettoie(k); marque(k); poseTheme(); posePolices();
-  if (typeof Degrades !== "undefined" && Degrades.themeChange) Degrades.themeChange();
-  peintTextesTheme();
-}
-function reculeTheme(quitte, arriere) {      // recule (editeur.js) vient de remettre P : quitte est l'état qu'on vient de quitter ; arriere : on annule
-  let L = {}; try { L = JSON.parse(quitte || "{}") || {}; } catch (e) {}
-  if ((P.thm || null) === (L.thm || null)) return;      // pas d'ambiance entre les deux états
-  const voulu = arriere ? L.thmAvant || P.thm : P.thm || L.thmAvant;      // en annulant : le thème juste avant l'ambiance quittée, avec ce qu'on y avait changé à la main depuis celle d'avant
-  if (voulu && voulu !== instantTheme()) remetTheme(voulu);
-}
-
 /* ---------- les ambiances ---------- */
 // couleurs : [fond, texte, accent, accent doux, accent vif] ; T et X : la police des titres et des textes { n, g (famille de secours), gras, maj, ls, ital } ;
 // k et kt : l'échelle des titres et des textes ; tc : la couleur des titres ; b : le style de bouton
@@ -113,7 +95,6 @@ const TAILLES_AMB = [[76, 40, 1.08], [44, 30, 1.15], [27, 21, 1.3], [22, 17, 1.4
 const NOMS_STYLES_AMB = ["Titre 1", "Titre 2", "Titre 3", "Chapô", "Paragraphe"];
 const policeAmb = p => `"${p.n}",${p.g || "sans-serif"}`;
 function poseAmbiance(A) {
-  const avant = instantTheme();
   fixeTheme();
   policeSite(l => [A.T.n, A.X.n].forEach(n => { if (!l.some(x => x.n === n)) l.push({ n }); }));      // du catalogue du logiciel : copiées avec le site, hors connexion
   changeTheme(t => {
@@ -134,7 +115,7 @@ function poseAmbiance(A) {
     t.bouton = Object.assign({ bg: "c3", co: "c1", bdc: "c3", r: 0, bd: 0, g: "600", m: "none", e: 0, f: "t5", o: "" }, A.b);
     t.page = 1; t.amb = A.id;
   });
-  P.thmAvant = avant; P.thm = instantTheme();      // de quoi l'annuler
+  P.thm = nouvelId();                 // elle compte parmi les gestes sur la page (valide), même quand seul le thème a changé
   const F = fondCommun(), suit = !!fondHex(F) && !couleurLiee(F.bg);      // le fond de toutes les pages (portee.js), quand c'est une couleur choisie à la main : il prend celle de l'ambiance, sinon on ne la verrait pas, et leur couleur de texte avec lui. Une image, un dégradé ou une couleur du thème restent
   if (suit) porteeRegleCommun(c => { c.bg = ecritLiee("c1", A.couleurs[0]); if (c.color && !couleurLiee(c.color)) c.color = ecritLiee("c2", A.couleurs[1]); });
   peintTextesTheme();
