@@ -47,7 +47,7 @@ const Resa = (() => {
     const c = carte(); if (parDate.de === c) return parDate.m;
     const m = new Map(); [...c.values()].sort(range).forEach(r => { if (m.has(r.d)) m.get(r.d).push(r); else m.set(r.d, [r]); }); parDate.de = c; return (parDate.m = m);
   }
-  const range = (a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.id < b.id ? -1 : 1;
+  const range = (a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0;      // notées à la même seconde (une liste collée) : elles gardent l'ordre où elles sont venues
   const toutes = () => [...carte().values()], une = id => carte().get(id) || null, deDate = d => (parDate().get(d) || []).slice();
   const dates = () => (O.dates ? O.dates() : E.x) || [], date = id => { const l = dates(); if (date.de !== l) { date.de = l; date.m = new Map(l.map(x => [x.i, x])); } return date.m.get(id) || null; };
   const tient = r => r.s === "ok" || r.s === "propose";
@@ -285,5 +285,5 @@ const Resa = (() => {
 
   return { ETATS, SOURCES, branche, charge, garde, ecoute: f => { ecoutes.add(f); return () => ecoutes.delete(f); }, jalon: carte, toutes, une, deDate, dates, date, compte, attente, rang, repechables, neuve, neuves, vus, tient,
     fait, dehors, annule, refait, peutAnnuler: () => pile.length > 0, peutRefaire: () => avenir.length > 0, dernier: () => pile[pile.length - 1] || null, repartit, connue, oublie, metPlaces, metTarif, lit, litListe, memes, trouve, gens, csv, alpha, nomDe, nomListe, du, argent, places, chiffres, mots, maintenant, neufId, secret,
-    synchro, pousse, veille, regles, etat, relie, lacheMails, oublieSync: () => { E.v = E.sd = E.sg = ""; E.sm = ""; } };
+    synchro, pousse, veille, regles, etat, relie, lacheMails, oublieSync: () => { E.v = E.sd = E.sg = E.sm = ""; E.fin = 0; } };
 })();

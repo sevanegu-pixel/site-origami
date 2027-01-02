@@ -448,6 +448,7 @@ function resaSynchro_(r) {
       r.ops.forEach(function (o) {
         var b = l.filter(function (y) { return y.id === o.r; })[0], k = o.k || {}, date = b ? b.d : k.d, vu = o.ml && C.get('op:' + o.i);
         if (q.porte && (q.d.indexOf(date) < 0 || (o.k === null && b && b.src !== 'porte') || (k.d && q.d.indexOf(k.d) < 0))) return rend.rates.push({ i: o.i, erreur: 'droit' });
+        if (q.porte) { if (b) ['src', 'c', 'm', 'ml', 't'].forEach(function (c) { delete k[c]; }); else k.src = 'porte'; }      // l'entrée ne change ni d'où vient une réservation, ni l'adresse de la personne
         if (o.k === null) { if (b) { ote.push(b); l.splice(l.indexOf(b), 1); } return; }
         if (!b) {
           if (!o.neuf) return rend.rates.push({ i: o.i, erreur: 'absente' });

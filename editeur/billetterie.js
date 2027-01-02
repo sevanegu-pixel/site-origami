@@ -48,7 +48,7 @@ const Billetterie = (() => {
     return dates().length ? "" : p("Aucune date", ["Ce lien ne donne plus aucune date. Elles ont peut-être été retirées de l'agenda."]);
   }
   let montee = false;
-  const K = ResaCadre(R, { ou: "#bt", pied: haut, pop: () => "", peint() {
+  const K = ResaCadre(document.body, { ou: "#bt", pied: haut, pop: () => "", peint() {
     if (finie() && !arret) refusee(); choisis(); const v = page(), z = $(".bt-z"); haut();
     if (v) { if (montee) { ResaPorte.quitte(); montee = false; } K.pose(z, v); return; }
     if (!montee) { z.__h = null; montee = true; ResaPorte.monte(K, z, { jour: () => jour, va: id => { jour = id; met("mep-billetterie-jour", id); K.repeint(); }, dates }); } else ResaPorte.peint();
