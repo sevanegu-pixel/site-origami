@@ -213,11 +213,11 @@ const bouton = (act, texte, plus) => `<button data-act="${act}"${plus || ""}>${t
    retenue par sorte d'objet (un texte rouvre « Texte », une image « Image »…). */
 const RUBRIQUES = [["place", "✥", "Place", "Place, taille, rotation, plan"], ["contenu", "✦", "Contenu", "Ce qui est propre à cet objet"], ["texte", "T", "Texte", "Police, taille, couleur, alignement, ombre des lettres"],
   ["fond", "◧", "Fond", "Couleur, dégradé, image de fond, textures, décors du gabarit"], ["bordure", "▢", "Bordure", "Bordure et coins arrondis"], ["effets", "◐", "Effets", "Ombre, opacité, mélange, filtres, retouches en chaîne"],
-  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["bouts", "▤", "Haut et bas", "L'en-tête et le pied de page de cette page : ceux du site, les siens, ou aucun"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
+  ["anim", "✺", "Animation", "Apparition, effet au défilement, survol de la souris"], ["forme", "◢", "Découpe", "Bords tordus et formes"], ["bouts", "▤", "Haut et bas", "L'en-tête et le pied de page de cette page (ceux du site, les siens, ou aucun), et le passage en y arrivant"], ["nav", "⇄", "Navigation", "Passage d'une page à l'autre, défilement, liens"], ["plus", "⋯", "Plus", "Marges, affichage, réglages avancés"]];
 const blocDegrade = (c, mot) => sous("Dégradé") + (c.deg && c.deg.c1 ? `${Degrades.bande(c.deg)}<div class="outils">${bouton("degradeOuvre", "Modifier le dégradé…")}${bouton("degretire", "Retirer")}</div>${mot ? `<p class="petit">${mot}</p>` : ""}` : `<div class="outils">${bouton("degrade", "Ajouter un dégradé")}</div>`);      // c : l'allure de l'objet ; mot : une ligne d'explication
 const RUBRIQUE_DE = { plusieurs: "place", section: "place", place: "place", fen: "place", ligne: "contenu", separateur: "contenu", boite: "contenu", sepsite: "contenu", image: "contenu", video: "contenu", lien: "contenu", fenouv: "contenu", fenferme: "contenu", texte: "texte", fond: "fond", fenvoile: "fond",
   bordure: "bordure", coins: "bordure", ombre: "effets", effets: "effets", decors: "fond", caches: "contenu", cadresite: "contenu", formsite: "contenu", lienclic: "contenu", scriptanim: "anim", anim: "anim", survol: "anim", revele: "anim", fenanim: "anim", bords: "forme", lettres: "anim", marges: "plus", affichage: "plus", avance: "plus",
-  passage: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place" };
+  passage: "nav", passagepage: "bouts", portenav: "nav", menuhaut: "nav", defile: "nav", barre: "nav", lienstexte: "nav", selection: "nav", bouts: "bouts", boutici: "place" };
 const rubriqueDe = id => RUBRIQUE_DE[id] || (/^w-/.test(id) ? "contenu" : "");      // les réglages d'un élément tout fait (galerie, menu, formulaire…) : sous « Contenu »
 const rubChoisie = {};
 let genreVu = "", rubVoulue = "", ecrivait = false, avantEcrire = null;
@@ -289,7 +289,7 @@ function champsAccroche() {           // montre l'accroche de l'objet choisi : e
 /* ---------- le volet ---------- */
 function peint() {
   etat(); signature = "";
-  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
+  queueMicrotask(() => { Polices.suit(); Teintes.suit(); Degrades.suit(); Options.suit(); Formes.suit(); FormesEdit.suit(); Dessins.suit(); FormStudio.suit(); });      // le volet une fois redessiné, leurs fenêtres suivent l'objet choisi (polices.js, degrades.js, formes.js…)
   suitFen();                           // la fenêtre surgissante de l'objet choisi s'ouvre dans la page (fenetres.js)
   peintCalques(); sousMenus(); VoletVu.suit();
   if (!doc) { panneau.innerHTML = ""; return; }
@@ -614,7 +614,7 @@ function branchePanneau() {
     sansfond: () => { ecrire("c.bg", "#00000000"); rendu(); valide(); peint(); },      // le fond que le gabarit dessinait (couleur, dégradé, image) s'en va
     dorigine: ev => { const g = ev.currentTarget.dataset.v; sels.forEach(s => { const it = P.el[s]; if (it && it.c) { delete it.c[g]; if (g === "omb") delete it.c.ombs; } }); rendu(); valide(); champs(); },      // la bordure, l'ombre, les filtres… du gabarit reviennent
   };
-  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
+  Object.assign(fait, FAITS_ELEMENTS, FAITS_ANIM, FAITS_LETTRES, FAITS_FEN, FAITS_SEP, FAITS_LIGNE, FAITS_SURVOL, FAITS_FORME, FAITS_DECOUPE, Formes.FAITS, FAITS_RECADRE, FAITS_TEXTURES, FAITS_BOITE, FAITS_ETATS, FAITS_SITE, FAITS_LISTE, FAITS_PORTEE, FAITS_NAVIGATION, FAITS_ENTETES, FAITS_PASSAGES, FAITS_PAREILS, Dessins.FAITS, FAITS_MODELES_AMB, Ecriture.FAITS, Allure.FAITS);
   brancheReplis(); brancheFen(pour); brancheSep(); brancheBoite(); brancheListes();
   q("[data-act]").forEach(b => b[b.type === "checkbox" ? "onchange" : "onclick"] = ev => fait[b.dataset.act](ev));
   q("[data-style-site]").forEach(x => x.onchange = () => { if (sel === pour) appliqueStyle(x.value); });

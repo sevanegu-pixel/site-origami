@@ -214,7 +214,51 @@ def adresses_formulaires(pages, r):
     vues = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", json.dumps(pages, ensure_ascii=False)))
     if r.get("mail"):
         vues.add(r["mail"])
-    return json.dumps({"adresses": sorted(a.lower() for a in vues)}, ensure_ascii=False)
+    fiches = fiches_formulaires(pages)
+    return json.dumps(dict({"adresses": sorted(a.lower() for a in vues)}, **({"formulaires": fiches} if fiches else {})), ensure_ascii=False)
+
+
+def _dit(t):
+    """Un intitulé sans ses signes de mise en forme : [mots](adresse), **gras** (nuM, dans formulaires.js)."""
+    return re.sub(r"\[([^\]\n]+)\]\([^)\s]+\)", r"\1", str(t or "")).replace("**", "")
+
+
+def fiches_formulaires(pages):
+    """Les formulaires faits dans le créateur qui répondent au visiteur par mail (b.ar), ou dont les mails ont un modèle (b.rem, b.arm) :
+    { id : { nom, ar, objet, texte, choix, modele, recu, champs } }, que le script relit sur le site publié (fiche_, sures_, dans
+    envoi-formulaires.js). La réponse part à une adresse que n'importe qui peut écrire : ses mots viennent donc d'ici, jamais de la requête.
+    champs, les seules réponses qu'elle peut reprendre : [nom, ce que le formulaire propose], ou [nom, "n" nombre | "d" date | "o" oui, unité, décimales]."""
+    rend = {}
+
+    def champ(c):
+        t, nom = c.get("type"), re.sub(r'[\[\]"<>{}]', "", _dit(c.get("nomm") or c.get("l") or c.get("ph"))).strip()
+        if not nom:
+            return None
+        if t in ("choix", "radio", "cases", "images"):
+            l = [x.strip() for x in str(c.get("opts") or "").split("\n") if x.strip()]
+            return [nom, [_dit(x) for x in l if t == "images" or not x.startswith("#")] + ([str(c["autre"])] if c.get("autre") else [])]
+        if t in ("note", "echelle", "nombre", "compteur", "curseur", "total"):
+            unite = "/ %s" % (c.get("mx") or 5) if t == "note" else "" if t == "echelle" else str(c.get("u", "CHF") if t == "total" else c.get("u") or "")
+            return [nom, "n", unite] + ([c["dec"]] if t == "total" and c.get("dec") not in (None, "") else [])
+        return [nom, "d"] if t in ("date", "dateheure", "heure", "periode") else [nom, "o"] if t in ("coche", "inter") else None
+
+    def cherche(x):
+        if isinstance(x, dict):
+            d = x.get("data")
+            b = (d.get("b") or {}) if x.get("type") == "formulaire" and isinstance(d, dict) and d.get("fx") else {}
+            if b.get("ar") or b.get("rem"):
+                f = {"nom": str(d.get("nom") or "")[:80], "recu": b.get("rem")}
+                if b.get("ar"):
+                    vus = {re.sub(r"[^\w-]", "", str(c.get("id") or "r%d" % i), flags=re.A): champ(c) for i, c in enumerate(d.get("champs") or []) if isinstance(c, dict)}
+                    f.update(ar=1, objet=b.get("aro"), texte=b.get("art"), choix=b.get("arr"), modele=b.get("arm"), champs={k: v for k, v in vus.items() if v})
+                rend.setdefault(re.sub(r"[^\w-]", "", str(x.get("id") or ""), flags=re.A), {k: v for k, v in f.items() if v})
+            for v in x.values():
+                cherche(v)
+        elif isinstance(x, list):
+            for v in x:
+                cherche(v)
+    cherche(pages)
+    return rend
 
 
 def figeScript(vises):
@@ -1198,6 +1242,68 @@ def socle_une_fois(parts):
     return socle + "".join(SOCLE.sub("", p) for p in parts)
 
 
+def blocs(js, garde):
+    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus."""
+    return re.sub(r"/\*\[([\w-]+)\]\*/.*?/\*\[/\1\]\*/\n?", lambda m: m.group(0) if m.group(1) in garde else "", js, flags=re.S)
+
+
+PASSAGES_RYTHMES = ("doux", "regulier", "vif", "lance", "ressort", "rebond", "saccade")
+PASSAGE_AVANT = re.compile(r"@view-transition\{navigation:auto\}::view-transition.*?::view-transition-new\(\*\)\{animation:none!important\}\}", re.S)      # le CSS des passages réglés avant le 2027-01-02 (ils étaient dans « Toute la page »)
+
+
+def passage_de(entree, connus):
+    """Le passage d'une page à l'autre noté dans une entrée (editeur/passages.js) : (le passage, sûr : rien que des noms, des nombres et des couleurs
+    connus ; ou rien), (est-ce qu'il y en a un de noté, « aucun » compris). Ceux d'avant la fenêtre « Passages » sont dans « Toute la page »."""
+    e = entree or {}
+    p = (e.get("page") or {}).get("passage") or ((((e.get("el") or {}).get("body") or {}).get("c") or {}).get("pas"))
+    if not isinstance(p, dict):
+        return None, False
+    nombre = lambda v, a, b: max(a, min(b, round(float(v)))) if re.fullmatch(r"-?\d+(\.\d+)?", str(v)) else None
+    r = {k: nombre(p.get(k), a, b) for k, a, b in (("d", 50, 6000), ("n", 1, 900), ("a", 0, 300), ("g", 0, 99999))}
+    r["t"] = p.get("t") if p.get("t") in connus or p.get("t") == "hasard" else None
+    r["s"] = p.get("s") if p.get("s") in ("g", "b", "h") else None
+    r["r"] = p.get("r") if p.get("r") in PASSAGES_RYTHMES else None
+    r["x"] = str(p["x"])[:80] if p.get("x") else None
+    teintes_ = [c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else "" for c in (p.get("cs") or [p.get("c")])[:4]]
+    r["cs"] = teintes_ if any(teintes_) else None
+    if r["t"] == "hasard":
+        r["l"] = [x for x in p.get("l") or [] if x in connus]
+        r["t"] = "hasard" if r["l"] else None
+    return ({k: v for k, v in r.items() if v is not None} if r["t"] else None), bool(p.get("t"))
+
+
+def pose_passage(html, version, page, pages):
+    """Comment une page du site laisse la place à la suivante : une « transition de vue » entre deux documents (Chrome 126, Safari 18.2 ; ailleurs la page
+    change simplement). Dès qu'une page de la version a un passage, toutes le permettent, car il faut l'accord de celle qu'on quitte et de celle où l'on
+    arrive ; c'est la page où l'on arrive qui dit lequel (editeur/passage.js, dans l'en-tête, avec les seuls passages dont elle a besoin)."""
+    if not any(((e or {}).get("page") or {}).get("passage") or "pas" in (((e or {}).get("el") or {}).get("body") or {}).get("c", {}) for k, e in pages.items() if k.startswith(version + "/")):
+        return html
+    js = open(os.path.join(HERE, "editeur", "passage.js"), encoding="utf-8").read()
+    connus = set(re.findall(r"/\*\[(\w+)\]\*/", js)) - {"site", "appli"}
+    if not any(passage_de(e, connus)[0] for k, e in pages.items() if k.startswith(version + "/")):
+        return html
+    site_, _ = passage_de(pages.get(f"{version}/*"), connus)
+    moi, note = passage_de(pages.get(f"{version}/{page}"), connus)
+    p = moi if note else site_
+    tous = ((pages.get(f"{version}/*") or {}).get("page") or {}).get("passage") or {}
+    S = {k: 1 for k in ("h", "ph") if tous.get(k)}
+    if tous.get("q") == "menu":
+        S["q"] = "menu"
+    if tous.get("rv") == 0:
+        S["rv"] = 0
+    nom = ((pages.get(f"{version}/{page}") or {}).get("page") or {}).get("nom")
+    if nom:
+        S["nom"] = str(nom)[:80]
+    js = blocs(js, {"site"} | set(p["l"] if p and p["t"] == "hasard" else [p["t"]] if p else []))
+    js = re.sub(r"^/\*.*?\*/\n", "", js, count=1, flags=re.S)
+    dit = lambda v: json.dumps(v, ensure_ascii=False).replace("<", "\\u003c")
+    tete = "<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>"
+    if S.get("ph") and "</body>" in html:      # la photo d'arrivée doit être dans la page avant qu'elle se montre : elle attend d'être lue jusqu'au bout
+        tete += '<link rel="expect" href="#mep-fin" blocking="render">'
+        html = html.replace("</body>", '<i id="mep-fin" hidden></i></body>', 1)
+    return html.replace("</head>", f"{tete}<script>{js}MepPassage.site({dit(p)},{dit(S)})</script></head>", 1)
+
+
 def pose(html, version, page, pages=None, commune=""):
     """Rend la page avec sa mise en page (ou telle quelle s'il n'y en a pas). commune : voir pose_site."""
     pages = charge() if pages is None else pages
@@ -1206,6 +1312,7 @@ def pose(html, version, page, pages=None, commune=""):
     mail = (lambda t: re.sub(r"(?<![\w.+-])%s(?![\w-]|\.\w)" % re.escape(MAIL), lambda m: site["mail"], t)) if MAIL and site["mail"] else (lambda t: t)      # l'adresse entière, jamais un bout d'une autre
     html = mail(html)         # avant les textes changés dans l'éditeur, qui portent déjà la bonne
     html = pose_site(regle_page(html, [p.get("page") for p in entrees]), page, (pages.get(f"{version}/{page}") or {}).get("page") or {}, site, commune)
+    html = pose_passage(html, version, page, pages)
     commun, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}") or {}
     outs = []
     for p in entrees:
@@ -1220,6 +1327,7 @@ def pose(html, version, page, pages=None, commune=""):
     if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
+    css = PASSAGE_AVANT.sub("", css)
     css = css.replace("mep-a .mepw{position:relative;display:block;", ":where(mep-a) .mepw{position:relative;display:block;")      # le socle des éléments écrit avant le 2026-12-30 : voir CSS_ELEMENTS.base (elements.js)
     data = {"textes": {}, "attrs": {}, "ajouts": [], "anim": []}
     for o in outs:
@@ -1289,6 +1397,12 @@ def pose(html, version, page, pages=None, commune=""):
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
+        if any('class="mepw mepw-form mepw-fx"' in a.get("html", "") for a in data["ajouts"]):
+            # Un formulaire du créateur de formulaires : ses conditions, ses étapes, ses vérifications. vivant.js l'appelle.
+            js = open(os.path.join(HERE, "editeur", "formulaires-vit.js"), encoding="utf-8").read() + js
+            if any(re.search(r' class="mepw-ch[^"]* mepw-dt[ "]', a.get("html", "")) for a in data["ajouts"]):
+                # Ses dates se choisissent autrement que dans le calendrier du navigateur.
+                js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")

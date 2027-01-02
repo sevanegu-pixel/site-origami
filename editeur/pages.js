@@ -217,7 +217,7 @@ function peintPages() {
     <div class="fil">${pol.map((p, i) => `<button data-sans="${i}" title="Retirer cette police du site">${esc(p.n)} ✕</button>`).join("") || `<span class="petit">Aucune police ajoutée pour l'instant.</span>`}</div>
     <div class="pgs-outils"><button data-polices title="Les polices du logiciel et les vôtres, chacune écrite avec ses lettres">Choisir ou ajouter des polices…</button></div>
     <h4>Tout le site</h4>
-    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button></div>`;
+    <div class="pgs-outils"><button data-site title="Ce qui vaut pour toutes les pages : nom, langue, icône de l'onglet, Google et partages, contact, anciennes adresses">Réglages du site…</button><button data-passages title="Comment une page laisse la place à la suivante quand on clique sur un lien : pour tout le site, et page par page">Passages d'une page à l'autre…</button></div>`;
   if (R.__html === html && R.firstChild) return;      // rien n'a changé : on ne repeint pas (un bouton remplacé entre l'appui et le relâchement de la souris perd son clic)
   R.__html = html; R.innerHTML = html; R.scrollTop = haut;
 }
@@ -230,7 +230,7 @@ function menuPages(L, b) {            // le menu « ⋯ » d'une ligne
   const i = +L.dataset.i, j = L.dataset.j === "" ? null : +L.dataset.j, plan = planSite(), x = entreePlan(plan, i, j);
   if (menuDeja(L, "plus") || !x) return;
   const f = x.f, sous = j != null, liste = sous ? plan[i].sous : plan, rang = sous ? j : i, l = [];
-  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["bouts", "En-tête et pied de page…"], ["fond", "Fond de cette page…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
+  if (f) l.push(["ouvrir", "Ouvrir"], ["renommer", "Renommer"], ["regler", "Régler… (titre, description, partage)"], ["bouts", "En-tête et pied de page…"], ["fond", "Fond de cette page…"], ["passage", "Passage à l'arrivée…"], ["copier", "Dupliquer"]); else l.push(["modifier", "Modifier…"]);
   l.push(null);
   if (sous) l.push(["remonter", "Remonter au premier niveau"]);
   else if (i > 0 && !(x.sous && x.sous.length) && f !== "index.html") l.push(["sous", `En faire une sous-page de « ${nomEntree(plan[i - 1])} »`]);
@@ -258,6 +258,7 @@ function agitPage(a, i, j) {          // une action sur la ligne (i, j) du plan
   else if (a === "renommer") renommeLigne(racinePages.querySelector(`.pgs-liste .pgs-l[data-i="${i}"][data-j="${sous ? j : ""}"]`));
   else if (a === "regler") fenetreReglages(f);
   else if (a === "fond") porteeRegleFond(f);
+  else if (a === "passage") Passages.fenetre(f);
   else if (a === "copier") fenetreNouvelle(f);
   else if (a === "modifier") fenetreLien(i, j);
   else if (a === "oeil") { if (x.hors) delete x.hors; else x.hors = 1; change(); }
@@ -357,6 +358,7 @@ function branchePages(R) {
     else if (b.hasAttribute("data-titre")) fenetreLien(null, null, true);
     else if (b.hasAttribute("data-polices")) fenetrePolices();
     else if (b.hasAttribute("data-site")) fenetreSite();
+    else if (b.hasAttribute("data-passages")) Passages.fenetre("*");
     else if (b.hasAttribute("data-sans")) policeSite(l => l.splice(+b.dataset.sans, 1));
     else if (a === "erreur") { if (page !== ERREUR) ouvrePage(ERREUR); }
     else if (a === "regler-erreur") fenetreReglages(ERREUR);
@@ -405,7 +407,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     <div class="rang seul"><label>Description</label></div><textarea data-c="desc" rows="3" placeholder="${cree ? "Une ou deux phrases qui disent ce qu'on trouve sur la page." : "celle du gabarit"}">${esc(p.desc || "")}</textarea>
     <p class="petit">Google la montre sous le titre, les réseaux quand on partage la page.</p>
     <div class="rang"><label>Image de partage</label><div class="duo">${p.image ? `<img class="mini" src="${esc(p.image)}" alt="">` : `<span class="petit">${cree ? "aucune" : "celle du gabarit"}</span>`}<button data-image>Choisir…</button>${p.image ? `<button data-sans-image>Retirer</button>` : ""}</div></div>
-    ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>`}
+    ${erreur ? "" : `<div class="rang seul"><label><input type="checkbox" data-c="cache"${p.cache ? " checked" : ""}> Ne pas montrer cette page dans Google</label></div>${Passages.rang(f, typeof p.passage === "string" ? p.passage : null)}`}
     <div class="pied"><button data-x>Annuler</button><button class="fort" data-ok>Valider</button></div>`;
   const lu = () => { dlg.querySelectorAll("[data-c]").forEach(c => p[c.dataset.c] = c.type === "checkbox" ? c.checked : c.value.trim()); p.bouts = Entetes.lisRangs(dlg); return p; };
   const T = $('[data-c="titre"]', dlg); ReglagesSite.titreSansLeSien(f, version).then(t => { if (t && T.isConnected) T.placeholder = t; });      // le titre qu'elle a si on n'en donne pas : il finit par le nom du site
@@ -417,6 +419,7 @@ function fenetreReglages(f, saisi) {  // la fiche d'une page : son nom, son adre
     const fiche = ficheDe(k, true);
     ["titre", "desc", "image", "cache"].forEach(c => { if (plein(p[c])) fiche[c] = p[c]; else delete fiche[c]; });
     nettoie(k); marque(k);
+    if (!erreur) Passages.poseRang(f, p.passage);
     if (!erreur) nommePage(f, p.nom || "");
     fermeDlg();
     const g = cree && p.adresse && adresseDe(p.adresse) !== f ? adresseNeuve(p.adresse, f) : f;
