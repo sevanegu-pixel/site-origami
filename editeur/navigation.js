@@ -1,6 +1,6 @@
 /* Origami Atelier : « Toute la page », rubrique « Navigation ». Le passage d'une page à l'autre, le menu du haut en liens ou en ☰, le défilement, la
    barre de défilement, les liens dans les textes, le texte sélectionné : ces réglages valent d'office pour toutes les pages (PORTEE.nav, portee.js) et
-   declNavigation (moteur.js) les traduit. Puis, pour la page ouverte seulement : la montrer sans son en-tête ou sans son pied de page.
+   declNavigation (moteur.js) les traduit.
    Dans c de body : pas { t : l'effet (PASSAGES, moteur.js), s : d'où arrive la nouvelle page, d : sa durée, c : la couleur entre les deux } ;
    mnu { q : « m », « t » ou « toujours », de et r : voir menuBascule } ; doux ; arret ; barr { l, c, f } ; lns { c, sv, u } ; selt { bg, c }. */
 "use strict";
@@ -14,7 +14,7 @@ function vuesPassages() {             // les petits carrés qui montrent chaque 
 }
 function groupesNavigation(c) {       // les groupes de cette rubrique, pour le volet de droite (peint, panneau.js)
   vuesPassages();
-  const p = c.pas || {}, t = PASSAGES[p.t] ? p.t : "", b = c.barr || {}, vide_ = '<i class="pas-vue"><b></b></i>', Z = zonesDePage(), M = menuBascule();
+  const p = c.pas || {}, t = PASSAGES[p.t] ? p.t : "", b = c.barr || {}, vide_ = '<i class="pas-vue"><b></b></i>', M = menuBascule();
   return groupe("passage", "Passage d'une page à l'autre", `${porteeRang("body", "nav")}<p class="petit">Ce qu'on voit quand on clique sur un lien vers une autre page du site.</p>
       <div class="pas-choix">${[["", "Aucun effet", vide_]].concat(Object.keys(PASSAGES).map(k => [k, PASSAGES[k][0], `<i class="pas-vue pas-${k}"><b></b><u></u></i>`])).map(x => `<button data-act="passage" data-v="${x[0]}" class="${x[0] === t ? "on" : ""}" aria-pressed="${x[0] === t}">${x[2]}<span>${esc(x[1])}</span></button>`).join("")}</div>`
       + (t ? (PASSAGES[t][1] ? choix("La nouvelle arrive", "c.pas.s", [["", "De droite"], ["g", "De gauche"], ["b", "D'en bas"], ["h", "D'en haut"]]) : "") + (t === "couleur" ? couleur("Couleur entre les deux", "c.pas.c") : "")
@@ -29,9 +29,7 @@ function groupesNavigation(c) {       // les groupes de cette rubrique, pour le 
     + groupe("lienstexte", "Liens dans les textes", `<p class="petit">Ceux des paragraphes et des textes ajoutés. Les menus, les boutons et un lien réglé à part gardent leur allure.</p>
       ${couleur("Couleur", "c.lns.c")}${couleur("Sous la souris", "c.lns.sv")}${segs("Souligné", "c.lns.u", [["oui", "Oui"], ["sv", "Sous la souris"], ["non", "Non"]])}`)
     + groupe("selection", "Texte sélectionné", `<p class="petit">Quand un visiteur passe la souris sur un texte, bouton appuyé.</p>${couleur("Fond", "c.selt.bg")}${couleur("Lettres", "c.selt.c")}
-      <p class="sel-vue" style="${styleSelection(c.selt)}">Un texte <span>comme ceci</span>, choisi.</p>`)
-    + (Z.length ? groupe("zonespage", "Sur cette page seulement", Z.map(z => `<div class="rang seul zone-page"><label><input type="checkbox" data-act="zonePage" data-v="${esc(z.s)}"${zoneCachee(z.s) ? "" : " checked"}> ${esc(z.nom)}</label>${bouton("zoneVa", "Régler…", ` data-v="${esc(z.s)}"`)}</div>`).join("")
-      + `<p class="petit">Décoché : cette page s'affiche sans. Les autres pages ne changent pas.</p>`) : "");
+      <p class="sel-vue" style="${styleSelection(c.selt)}">Un texte <span>comme ceci</span>, choisi.</p>`);
 }
 const coulNav = v => { v = String(v || ""); const l = couleurLiee(v); return l ? (couleursTheme().find(x => x.id === l.id) || {}).v || l.hex || "" : /^[#\w(),.% -]+$/.test(v) ? v : ""; };
 const styleBarre = b => { b = b || {}; return b.l === "non" ? "scrollbar-width:none" : (b.c || b.f ? `scrollbar-color:${esc(coulNav(b.c) || "#8a8a8a")} ${esc(coulNav(b.f) || "transparent")};` : "") + (b.l === "fine" ? "scrollbar-width:thin" : ""); };
@@ -73,24 +71,8 @@ function voisPassage() {
   d.startViewTransition(() => d.documentElement.appendChild(v)).finished.then(() => new Promise(f => setTimeout(f, 500))).then(() => fini() && d.startViewTransition(() => v.remove()).finished).catch(() => v.remove());
 }
 
-/* ---------- l'en-tête et le pied de page, sur cette page seulement ---------- */
-function zonesDePage() {              // ce qui entoure le contenu et se répète d'une page à l'autre : [{ s, nom }]
-  if (!doc || !doc.body) return [];
-  const l = [...doc.body.children].filter(e => /^(HEADER|FOOTER)$/.test(e.tagName) || e.matches("a.pin-logo")).map(selecteur).concat((P.sec || []).filter(x => x.partout && !x.fen).map(cleSection));
-  return [...new Set(l)].map(s => ({ s, e: trouve(s) })).filter(x => x.e).map(({ s, e }) => ({ s, nom: (P.el[s] || {}).alias || (e.matches("a") ? "Logo" : nomDe(e)) }));
-}
-const zoneCachee = s => { const it = P.el[s]; return !!(it && it.d && it.d.hide && it.m && it.m.hide); };
-function zoneMontre(s, oui) {         // la montrer ou non sur la page ouverte : une exception à ce qui vaut pour toutes les pages (portee.js), qui s'efface quand elle ne dit plus rien
-  if (porteeSait(s).commun) porteeVers(s, "", false);
-  const it = itemDe(s, true); delete it.partout;
-  ["d", "m"].concat(it.t ? "t" : []).forEach(q => { const g = it[q] = it[q] || {}; if (oui) delete g.hide; else g.hide = true; });
-  const com = (P.com || {})[s]; if (com ? porteeDit(com) === porteeDit(it) : vide(it)) { if (com) porteeSuit(s); else delete P.el[s]; }
-  rendu(); valide(); peint();
-}
 const FAITS_NAVIGATION = {
   passage: ev => { ecrire("c.pas.t", ev.currentTarget.dataset.v || undefined); if (!ev.currentTarget.dataset.v) ecrire("c.pas", undefined); rendu(); valide(); peint(); voisPassage(); },
   passageVoir: () => voisPassage(),
   menuQuand: () => { plisG.menuhaut = true; rubVoulue = "nav"; choisit(doc.body); const g = panneau.querySelector('[data-k="c.mnu.q"]'); if (g) g.scrollIntoView({ block: "center" }); },
-  zonePage: ev => zoneMontre(ev.currentTarget.dataset.v, ev.currentTarget.checked),
-  zoneVa: ev => { const e = trouve(ev.currentTarget.dataset.v); if (!e) return; if (zoneCachee(ev.currentTarget.dataset.v)) { dit("Elle est cachée sur cette page : la cocher d'abord."); return; } choisit(e, false, true); amene(e); },
 };
