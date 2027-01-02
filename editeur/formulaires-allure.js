@@ -345,6 +345,7 @@ const FormuAllure = (() => {
 /* ---------- l'élément « formulaire » d'elements.js en profite ---------- */
 (() => {
   const E = ELEMENTS.formulaire, avant = E.html;
+  E.suit = d => Formu.est(d);          // sa hauteur change chez le visiteur (champs qui paraissent, erreurs, étapes, panneau de fin) : sa section le suit (hauteurs.js). Un ancien formulaire garde ce qui est enregistré
   E.html = (d, a, it) => Formu.est(d) ? Formu.html(d, a || {}, it) : avant.call(E, d, a, it);
   E.cles = a => Formu.est((a || {}).data) ? FormuAllure.morceaux(a.data, a) : E.css;      // un formulaire du créateur n'a pas besoin des règles du formulaire simple
   E.cssPropre = (a, voir) => FormuAllure.css(a, voir);
