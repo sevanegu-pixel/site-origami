@@ -9,7 +9,7 @@
    StudioFilm.film(m, source) → F, qui dessine : m, le moteur (studio-moteur.js) ; source(id) → S.
      await F.prepare(plan, t, { joue, avance }) → la scène de cet instant, toutes ses images décodées ; F.compose(scene, L, H, o) → la surface finie ; F.montre(surface) → m.toile ; F.yuv(surface) → les octets pour l'encodeur ; F.prevois(plan, t) ouvre d'avance le morceau d'après
    StudioFilm.voix(plan, source) → tout ce qui s'entend, pour StudioSon ; StudioFilm.son(plan, source, { debit, arret }) → la piste de son du fichier ; StudioFilm.sors(F, plan, o) → le mp4
-   StudioFilm.bouge(morceau, u, cadre, image) → le cadre, u secondes après le début du morceau, quand il avance, recule ou suit quelqu'un (c.mv)
+   StudioFilm.bouge(morceau, u, cadre, image) → le cadre, u secondes après le début du morceau, quand il avance, recule ou suit quelqu'un (c.mv ; pour « Suivre quelqu'un », voir studio-suivi.js)
    Le sommaire des fichiers est lu par mp4Ouvre (mp4.js) ; ce que l'ordinateur ne sait pas décoder image par image passe par une balise <video>, plus lente. */
 "use strict";
 const StudioFilm = (() => {
@@ -157,7 +157,7 @@ const StudioFilm = (() => {
   }
 
   /* ---------- le cadre qui bouge ---------- */
-  const MOUVEMENTS = [["", "Fixe"], ["avance", "Avance"], ["recule", "Recule"], ["gauche", "Vers la gauche"], ["droite", "Vers la droite"], ["haut", "Vers le haut"], ["bas", "Vers le bas"], ["points", "Suivre, point par point"]];
+  const MOUVEMENTS = [["", "Fixe"], ["avance", "Avance"], ["recule", "Recule"], ["gauche", "Vers la gauche"], ["droite", "Vers la droite"], ["haut", "Vers le haut"], ["bas", "Vers le bas"], ["suit", "Suivre quelqu'un"], ["points", "Suivre, point par point"]];
   function courbe(l, t) {             // une valeur qui passe par des points [instant, valeur], sans à-coups et sans dépasser
     const n = l.length; if (!n) return 0; if (n === 1 || t <= l[0][0]) return l[0][1]; if (t >= l[n - 1][0]) return l[n - 1][1]; let i = 0; while (t > l[i + 1][0]) i++;
     const h = j => l[j + 1][0] - l[j][0], p = j => (l[j + 1][1] - l[j][1]) / Math.max(1e-6, h(j)), pente = j => { if (j < 1 || j > n - 2) return 0; const a = p(j - 1), b = p(j); if (a * b <= 0) return 0; const u = 2 * h(j) + h(j - 1), v = h(j) + 2 * h(j - 1); return (u + v) / (u / a + v / b); };
@@ -167,6 +167,7 @@ const StudioFilm = (() => {
   function bouge(c, u, cadre, img) {  // p0, p1 : la part du mouvement que fait ce morceau, quand on l'a coupé en deux
     const v = c.mv, C = StudioGeo.complet(cadre); if (!v || !v.t) return cadre; const d = Math.max(.01, dureeDe(c)), f = (v.f == null ? 30 : v.f) / 100;
     if (v.t === "points") { const P = v.pts || []; if (!P.length) return cadre; const t = instantMv(c, u), de = i => courbe(P.map(p => [p[0], p[i]]), t), l = Math.exp(courbe(P.map(p => [p[0], Math.log(p[3])]), t)), n = Object.assign({}, C, { x: de(1), y: de(2), l, h: l * C.h / C.l }); return img && !n.vide ? StudioGeo.rentre(img.l, img.h, n) : n; }
+    if (v.t === "suit") return img ? StudioSuivi.cadre(c, instantMv(c, u), C, img) : cadre;
     const a0 = v.p0 || 0, p = StudioPassages.allure(v.al || "egal", a0 + ((v.p1 == null ? 1 : v.p1) - a0) * u / d); if (v.t === "avance" || v.t === "recule") { const s = Math.pow(1 + f * 1.5, -(v.t === "avance" ? p : 1 - p)), px = C.x + ((v.x == null ? .5 : v.x) - .5) * C.l, py = C.y + ((v.y == null ? .5 : v.y) - .5) * C.h; return Object.assign({}, C, { x: px + (C.x - px) * s, y: py + (C.y - py) * s, l: C.l * s, h: C.h * s }); }      // vers un point qui reste à sa place
     const couche = v.t === "gauche" || v.t === "droite", droit = !C.a && !C.pv && !C.ph && !C.lent && !C.vide, [m, e] = couche ? ["x", "l"] : ["y", "h"], Z = droit ? 1 : C[e], z = droit ? 0 : C[m], L = Math.min(C[e], Z / (1 + .5 * f)), k = L / C[e], T = f * (Z - L) * .999, c0 = borne(C[m], z - (Z - L) / 2 + T / 2, z + (Z - L) / 2 - T / 2), sens = v.t === "gauche" || v.t === "haut" ? -1 : 1;
     return Object.assign({}, C, { l: C.l * k, h: C.h * k, [m]: c0 + sens * (p - .5) * T });      // d'un bord à l'autre ; s'il n'y a pas la place, le cadre se resserre un peu
@@ -269,5 +270,5 @@ const StudioFilm = (() => {
       const v = await enc.fin(), a = o.son ? await o.son : null; return o.arret && o.arret() ? null : mp4Ecris([v, a]);
     } catch (e) { enc.arrete(); throw e; }
   }
-  return { lecteur, source, flux, ferme, plan, morceaux, instant, dureeDe, MOUVEMENTS, courbe, instantMv, bouge, voix, reglages, ouvreSons, son, film, sors };
+  return { DROIT, lecteur, source, flux, ferme, plan, morceaux, instant, dureeDe, MOUVEMENTS, courbe, instantMv, bouge, voix, reglages, ouvreSons, son, film, sors };
 })();

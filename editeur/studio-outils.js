@@ -31,7 +31,7 @@ function StudioOutils(E) {
   };
   function borneDe(k) {
     const p = k.split("."), l = p.shift(), n = p.join("."); if (l === "p") { if (n === "d") return b("Durée", .1, 4, .05, .6); const e = lis("p") || {}, d = e.t && PS.PASSAGES[e.t] && PS.PASSAGES[e.t].r[n]; return d && typeof d[1] === "number" ? { nom: d[0], min: d[1], max: d[2], pas: d[3], def: d[4] } : { nom: d ? d[0] : "Passage", min: 0, max: 100, pas: 1, def: 0 }; }
-    const d = B[l] && B[l][n]; if (!d) return { nom: NOMS_[k] || "Réglage", min: 0, max: 100, pas: 1, def: 0 }; if (k === "t.ra") { const i = visee("t", E.P()); return Object.assign({}, d, { def: (TX.FORMES[i && i.f] || TX.FORMES.bloc)[1] }); } return d;
+    const d = l === "c" && (lis("c.mv") || {}).t === "suit" && G.BORNES[n] || B[l] && B[l][n]; if (!d) return { nom: NOMS_[k] || "Réglage", min: 0, max: 100, pas: 1, def: 0 }; if (k === "t.ra") { const i = visee("t", E.P()); return Object.assign({}, d, { def: (TX.FORMES[i && i.f] || TX.FORMES.bloc)[1] }); } return d;
   }
   const NOMS_ = { "t.texte": "Texte", "t.coul": "Couleur", "t.police": "Police", "t.al": "Alignement", "t.ital": "Italique", "t.maj": "Majuscules", "t.contc": "Contour", "t.ombc": "Ombre", "t.haloc": "Lueur", "t.fondc": "Fond", "t.fond": "Fond", "t.in.t": "Arrivée", "t.out.t": "Départ", "t.bo.t": "Mouvement", "c.mv.t": "Le cadre bouge", "c.inv": "À l'envers", "a.muet": "Couper le son", "f.ips": "Images par seconde", "f.fc": "Couleur du fondu", "a.ton": "Hauteur du son", "a.boucle": "En boucle", "a.voix": "Voix en avant", "a.coupe": "Sans grondements" };
 
@@ -42,13 +42,14 @@ function StudioOutils(E) {
 
   /* ---------- Morceau ---------- */
   const VITESSES = [[.25, "¼"], [.5, "½"], [.75, "¾"], [1, "1"], [1.5, "1,5"], [2, "2"], [4, "4"]];
-  const MVS = () => StudioFilm.MOUVEMENTS;
+  const MVS = () => { const c = visee("c", E.P()); return StudioFilm.MOUVEMENTS.filter(([t]) => t !== "suit" || c && c.g === "video"); };
   function mouvement() {              // le cadre qui bouge : les mêmes réglages dans « Morceau » et dans « Recadrer »
     const c = visee("c", E.P()), v = c.mv || {}, t = v.t || ""; return `<div class="st-puces">${MVS().map(([a, n]) => `<button data-mv="${a}" data-survol class="${t === a ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
-      ${t && t !== "points" ? rang("c.mv.f") + choix("c.mv.al", ALLURES(), v.al || "egal", "Allure") + (/^(avance|recule)$/.test(t) ? `<button class="st-bout" data-o="mvpoint" title="Puis cliquer sur l'image">${ic("pipe")}Choisir vers où</button>` : "") : ""}
-      ${t === "points" ? points(v) : ""}`;
+      ${t && t !== "points" && t !== "suit" ? rang("c.mv.f") + choix("c.mv.al", ALLURES(), v.al || "egal", "Allure") + (/^(avance|recule)$/.test(t) ? `<button class="st-bout" data-o="mvpoint" title="Puis cliquer sur l'image">${ic("pipe")}Choisir vers où</button>` : "") : ""}
+      ${t === "points" ? points(v) : t === "suit" ? G.html(c, v) : ""}`;
   }
   function points(v) { const l = (v.pts || []).slice().sort((a, b) => a[0] - b[0]), c = visee("c", E.P()), x = E.clipX(), ou = p => c.g === "video" ? (c.inv ? c.b - p[0] : p[0] - c.a) / (c.v || 1) : p[0], u = E.temps() - x.de, pres = l.findIndex(p => Math.abs(ou(p) - u) < .03); return `<p>Avancer dans le film, puis placer le cadre : chaque fois, un point se pose, et le cadre va de l'un à l'autre.</p><div class="st-points">${l.map((p, i) => `<button data-point="${i}" class="${i === pres ? "on" : ""}" title="Aller à ce point">${E.court(Math.max(0, ou(p)))}</button>`).join("")}</div><div class="st-deux"><button data-o="pointici">${ic("plus")}Un point ici</button><button data-o="pointote" ${pres < 0 ? "disabled" : ""}>${ic("jette")}Retirer celui-ci</button></div>`; }
+  const v_ = c => (c.mv || {}).t === "suit" && Z().deplie("mouvement") ? "" : G.travail(c);      // le travail en route, une seule fois dans le volet
   const morceau = {
     nom: "Morceau", trace: "morceau", mis: () => { const c = visee("c", E.P()); return !!c && !!(c.v && c.v !== 1 || c.inv || c.mv && c.mv.t); },
     html() {
@@ -58,7 +59,7 @@ function StudioOutils(E) {
           ${seg("c.inv", [["", "À l'endroit"], ["1", "À l'envers", "Comme si l'on rembobinait"]], c.inv ? 1 : "")}` : `<h5>Durée</h5>${rang("c.d")}${n > 1 ? `<button class="st-bout" data-o="memeduree">La même durée pour toutes les images</button>` : ""}`}
         <h5>Dans le cadre</h5>${E.sousFormes(1)}
         ${sect("mouvement", "Le cadre bouge", ["c.mv"], mouvement)}
-        ${sect("plus", "Et aussi", [], `${film ? `<button class="st-bout" data-o="toute" title="Retrouver ce qui a été coupé au début et à la fin">Reprendre toute la vidéo</button><button class="st-bout" data-o="detache" ${S && S.son && !c.muet ? "" : "disabled"} title="Le son devient un morceau à part : il se déplace et se coupe seul">Détacher le son</button>` : ""}<button class="st-bout" data-o="remplace" title="Garde sa place, sa durée et ses réglages">Remplacer par un autre fichier…</button><button class="st-bout" data-o="photo" title="L'image sous le curseur, en grand, dans « Fichiers » ou sur l'ordinateur">Garder cette image…</button>`)}`;
+        ${sect("plus", "Et aussi", [], `${film ? `${v_(c)}<button class="st-bout" data-suivre="plans" title="Cherche où la caméra change, et coupe là">Couper à chaque plan</button><button class="st-bout" data-o="toute" title="Retrouver ce qui a été coupé au début et à la fin">Reprendre toute la vidéo</button><button class="st-bout" data-o="detache" ${S && S.son && !c.muet ? "" : "disabled"} title="Le son devient un morceau à part : il se déplace et se coupe seul">Détacher le son</button>` : ""}<button class="st-bout" data-o="remplace" title="Garde sa place, sa durée et ses réglages">Remplacer par un autre fichier…</button><button class="st-bout" data-o="photo" title="L'image sous le curseur, en grand, dans « Fichiers » ou sur l'ordinateur">Garder cette image…</button>`)}`;
     },
   };
   const FONDS = [["flou", "Flou", "La vidéo elle-même, agrandie et floue"], ["#000000", "Noir"], ["couleur", "Couleur"]];
@@ -171,7 +172,7 @@ function StudioOutils(E) {
     nom: "Film", trace: "film", sansImage: 1, mis: () => { const f = E.P().f; return !!(f.fe || f.fs || f.boucle || f.ips || f.muet); },
     html() {
       const f = E.P().f, [l, h] = E.taille(), pl = E.pl(), r = l / h; if (!pl.l.length) return `<p>Glisser ici des vidéos, des images, des sons.</p><button class="st-bout fort" data-o="ajoute">Choisir des fichiers…</button>`; return `<p class="st-nom">${E.ditHeure(pl.duree)}<br><small>${l} × ${h}, ${String(Math.round(E.ips() * 100) / 100).replace(".", ",")} images par seconde, ${pl.l.length} morceau${pl.l.length > 1 ? "x" : ""}</small></p>
-        <h5>Forme</h5><div class="st-puces">${[["1.7778", "Large 16:9"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.3333", "4:3"], ["2.3333", "21:9"]].map(([v, n]) => `<button data-format="${v}" class="${Math.abs(v / r - 1) < .01 ? "on" : ""}">${n}</button>`).join("")}<button data-o="recadrer">Autre…</button></div>
+        <h5>Forme</h5><div class="st-puces">${[["1.7778", "Large 16:9"], ["1", "Carré"], ["0.8", "Portrait 4:5"], ["0.5625", "Story 9:16"], ["1.3333", "4:3"], ["2.3333", "21:9"]].map(([v, n]) => `<button data-format="${v}" class="${Math.abs(v / r - 1) < .01 ? "on" : ""}">${n}</button>`).join("")}<button data-o="recadrer">Autre…</button></div>${G.travail(null)}${!G.occupe() && pl.l.some(x => x.c.g === "video") ? `<button class="st-bout" data-suivre="partout" title="Chaque plan est trouvé, et le cadre accompagne la personne qu'on y voit le mieux">Suivre les artistes dans tout le film</button>` : ""}
         ${choix("f.ips", [["", `Comme la vidéo`], ["24", "24, cinéma"], ["25", "25, télévision"], ["30", "30"], ["50", "50, très fluide"], ["60", "60, très fluide"]], f.ips || "", "Images par seconde")}
         <h5>Début et fin</h5>${rang("f.fe", "f.fs")}${f.fe || f.fs ? teinte("f.fc", "#000000", "Couleur") : ""}
         <h5>Boucle sans couture</h5><p>Pour une vidéo qui tourne sans cesse sur une page : la fin se fond dans le début.</p>${rang("f.boucle")}
@@ -200,6 +201,7 @@ function StudioOutils(E) {
     hasardp: () => { const l = Object.keys(PS.PASSAGES); change(N => { let a = ""; N.c.slice(0, -1).forEach(c => { let t; do t = l[Math.floor(Math.random() * l.length)]; while (t === a); a = t; c.p = Object.assign(PS.neuf(t, c.p && c.p.d), { tir: 1 + Math.floor(Math.random() * 99) }); }); }, "Des passages au hasard"); Z().montre(); E.dit("Un passage différent entre chaque morceau. Recliquer en tire d'autres", 5000); },
     tousmorceaux: bt => E.surTous(bt.dataset.pour, TOUS),
   };
+  const G = StudioSuivre(E, { rang, seg, change, surC, visee });
   const vaJoint = s => { const P = E.P(), i = P.c.indexOf(joint(P)) + s; E.choisit({ g: "p", id: P.c[i].id }); };
   function posePassage(t) { const j = joint(E.P()); if (!j) return; change(N => { const c = joint(N), n = passageVoulu(c.p, t); if (n) c.p = n; else delete c.p; }, t ? "Passage : " + PS.PASSAGES[t].nom : "Coupe franche"); E.choisit({ g: "p", id: j.id }, { sans: 1 }); Z().montre(); if (t) E.voirPassage(j.id); }
   const HABITS = { "": {}, 1: { cadre: 1 }, rond: { cadre: 1, bord: { coin: 100 } }, coins: { bord: { coin: 18 } }, blanc: { bord: { marge: 6, fond: "#ffffff" } }, ombre: { bord: { marge: 8, omb: 55, ombf: 50, ombd: 40 } } };
@@ -207,13 +209,13 @@ function StudioOutils(E) {
   function animVoulue(i, quoi, t) { if (!t) { delete i[quoi]; return; } const e = i[quoi] || {}, A = quoi === "bo" ? null : TX.ANIMS[t]; i[quoi] = quoi === "bo" ? { t, v: e.v || 1, f: e.f || 50 } : Object.assign({ t, d: e.d || (A.par ? 1 : .6) }, e.al ? { al: e.al } : null); }
   function clic(bt, ev) {             // rend vrai si le bouton était pour nous
     const s = bt.dataset; void ev;
-    if (s.o) { if (O[s.o]) O[s.o](bt); return true; }
+    if (s.o) { if (O[s.o]) O[s.o](bt); return true; } if (s.suivre) return G.clic(bt);
     if (s.vitesse) { ecris("c.v", +s.vitesse, "Vitesse"); Z().montre(); return true; }
     if (s.ton) { ecris("a.ton", +s.ton ? null : 0, "Hauteur du son"); Z().montre(); return true; }
     if (s.format) { E.forme(+s.format); return true; }
     if (s.entier !== undefined) { E.entier(!!s.entier); return true; }
     if (s.fond) { surC(c => { c.r = c.r || {}; c.r.bord = Object.assign({}, c.r.bord, { fond: s.fond === "couleur" ? "#281467" : s.fond }); }, "Fond"); return true; }
-    if (s.mv !== undefined) { E.montreEssai(null); const t = s.mv; surC(c => { const v = c.mv || {}; if (!t) delete c.mv; else c.mv = t === "points" ? { t, pts: v.pts || [] } : Object.assign({ t }, v.f != null ? { f: v.f } : null, v.al ? { al: v.al } : null); }, t ? "Le cadre bouge" : "Cadre fixe"); if (t === "points") { if (!(lis("c.mv.pts") || []).length) E.pointIci(); Z().montre("recadrer"); } return true; }
+    if (s.mv !== undefined) { E.montreEssai(null); const t = s.mv; surC(c => { const v = c.mv || {}; if (!t) delete c.mv; else c.mv = t === "points" ? { t, pts: v.pts || [] } : t === "suit" ? v.t === t ? v : G.neufMv(c) : Object.assign({ t }, v.f != null ? { f: v.f } : null, v.al ? { al: v.al } : null); }, t ? "Le cadre bouge" : "Cadre fixe"); if (t === "points") { if (!(lis("c.mv.pts") || []).length) E.pointIci(); Z().montre("recadrer"); } return true; }
     if (s.point) { E.vaPoint(+s.point); return true; }
     if (s.prends) { E.choisit({ g: "s", id: s.prends }); return true; } if (s.objet) { E.choisit({ g: "t", id: s.objet }, { va: 1 }); return true; }
     if (s.modele) { E.montreEssai(null); E.ajouteObjet(TX.neuf(s.modele, E.temps(), E.dureeVoulue(s.modele))); return true; } if (s.objetforme) { E.montreEssai(null); E.ajouteObjet(TX.formeNeuve(s.objetforme, E.temps(), E.dureeVoulue())); return true; }
@@ -237,8 +239,8 @@ function StudioOutils(E) {
     if (s.anim !== undefined && i) { const n = E.copie(i); animVoulue(n, mem.animer, s.anim); E.essaieObjet(n, mem.animer); return true; }
     if (s.donnepolice && i) { const n = E.copie(i), k = t.parentNode.dataset.pour; if (k === "t.police") n.police = s.donnepolice; else n.suite = Object.assign({}, n.suite, { police: s.donnepolice }); E.essaieObjet(n, "fixe"); return true; }
     if (s.tdegde && i) { const n = E.copie(i); n.deg = { c: s.tdegde.split(","), a: 20 }; E.essaieObjet(n, "fixe"); return true; }
-    if (s.mv !== undefined) { if (s.mv === "points") { E.montreEssai(null); return true; } const c = visee("c", E.P()), v = c.mv || {}; E.essaieMouvement(s.mv ? { t: s.mv, f: v.f, al: v.al } : null); return true; }
+    if (s.mv !== undefined) { if (s.mv === "points" || s.mv === "suit") { E.montreEssai(null); return true; } const c = visee("c", E.P()), v = c.mv || {}; E.essaieMouvement(s.mv ? { t: s.mv, f: v.f, al: v.al } : null); return true; }
     E.montreEssai(null); return false;
   }
-  return { outils: { morceau, son, textes, passages, film }, traces, pied, sousFormes, borneDe, lis, ecris, clic, champ, essaie, tire, doubleClic, visee, joint, change, ouverts: { tanim: 1, mouvement: 0, ligne: 0 }, mem, ferme() { if (oeil) oeil.disconnect(); clearTimeout(onde); } };
+  return { suivre: G, outils: { morceau, son, textes, passages, film }, traces, pied, sousFormes, borneDe, lis, ecris, clic, champ, essaie, tire, doubleClic, visee, joint, change, ouverts: { tanim: 1, mouvement: 0, ligne: 0 }, mem, ferme() { G.ferme(); if (oeil) oeil.disconnect(); clearTimeout(onde); } };
 }

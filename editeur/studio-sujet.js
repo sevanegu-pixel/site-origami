@@ -199,5 +199,5 @@ const StudioSujet = (() => {
   const devant = (m, avant, apres, S, bo) => m.enchaine("sj-devant", avant, { N: apres, S, bo }, DEVANT);      // avant : l'image sans rien dessus ; apres : avec les textes ; le sujet repasse par-dessus
 
 
-  return { pose, devant, masque, prepare, auto, manque, change, creux, place, lieu, voile, vise, sur, forme, reseau, SORTES };
+  return { pose, devant, masque, prepare, auto, manque, change, creux, place, lieu, voile, vise, sur, forme, reseau, fini, SORTES };
 })();

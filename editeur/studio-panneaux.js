@@ -447,7 +447,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   return {
     tuile, vignettes, borneDe, mem, met, nuances,
     repose() { const O = OUTILS[mem.outil]; if (O && O.pose && !volet.hidden) O.pose(); },      // les vignettes, quand ce qu'elles montrent vient de changer
-    montre, marque, valeurs, nettoie, lis, ecris, rang, rangs, sect, suite: suite_, choix, teinte: teinte_, coche, ic, change, COULEURS, extrait, ameliore, souvenir, outil: () => mem.outil, avant: () => mem.avant, premier: () => { const o = souvenir("outil"); return outils.includes(o) ? o : outils[0]; },
+    montre, marque, valeurs, nettoie, lis, ecris, rang, rangs, sect, suite: suite_, choix, teinte: teinte_, coche, ic, change, COULEURS, extrait, ameliore, souvenir, outil: () => mem.outil, deplie: id => !!mem.ouverts[id], avant: () => mem.avant, premier: () => { const o = souvenir("outil"); return outils.includes(o) ? o : outils[0]; },
     synchro: () => { if (survole) { V.essai = null; survole = null; if (E.essaie) E.essaie(null); } montre(); }, ferme() { file = []; if (roule) F.cancelAnimationFrame(roule); window.removeEventListener("atelier-disque", surDisque); },
   };
 }
