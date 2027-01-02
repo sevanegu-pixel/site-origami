@@ -319,7 +319,7 @@ function masqueBord(cp, tr, g, z) {    // cp : la découpe telle qu'elle s'écri
   const url = `url("data:image/svg+xml,${svg.replace(/%/g, "%25").replace(/#/g, "%23").replace(/</g, "%3C").replace(/>/g, "%3E")}")`;
   return [["mask-image", url], ["mask-size", "100% 100%"], ["mask-repeat", "no-repeat"], ["mask-position", "0 0"], ["mask-origin", "border-box"]].map(([a, v]) => `-webkit-${a}:${v}!important;${a}:${v}` + I).join("") + "mask-mode:alpha" + I;
 }
-const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
+const coupeDe = g => g.forme === "sans" ? "none" : g.forme === "coins" ? coupeCoins(g.cn) : g.forme === "perso" ? traceForme(g.tr, g) || decoupe(g.bords) : g.forme && FORMES[g.forme] ? FORMES[g.forme][1] : decoupe(g.bords);      // la découpe d'un objet ; « sans » : celle que le gabarit lui donnait s'en va
 /* Une bordure sur un objet découpé (c.bd) suit sa découpe. La bordure de CSS reste là pour la place qu'elle prend, mais ne se peint plus (border-image
    transparente, écrite assez fort pour tenir au survol, dont le raccourci « border: » la remettrait). Le contour de la découpe se peint de deux façons :
    - un calque posé par-dessus l'objet (::after, ou ::before quand ::after sert déjà) : un aplat de la couleur de la bordure (--mep-bc, qui change
@@ -334,6 +334,7 @@ function cheminDecoupe(g, W, H, Z) {   // la découpe d'un objet (placé selon g
   if (!g || g.forme === "sans") return "";
   const f = v => +v.toFixed(2), z = Z ? Z[0] : 1, va = (v, i) => Z ? Z[1][i] + (v - Z[1][i]) / z : v, suite = l => "M" + l.map(q => `${f(va(q[0], 0))} ${f(va(q[1], 1))}`).join("L") + "Z";
   if (g.forme === "perso" && g.tr && (g.tr.p || []).length > 2) { const l = contoursForme(tailleTrace(g.tr, g)); if (l.length) return l.map(suite).join(""); }
+  if (g.forme === "coins") return suite(traceCoins(g.cn, W, H));      // des coins travaillés (plus-bords.js)
   const cp = coupeDe(g); if (!cp || cp === "none") return "";
   const val = (t, L) => { let m; t = t.trim();
     if ((m = /^(-?[\d.]+)%$/.exec(t))) return +m[1];
@@ -378,10 +379,11 @@ function bordSuitDecoupe(s, x, it, c, libres, dedans, o) {
   const q = libres & 1 ? "::after" : "::before", cote = k => { const v = dedans ? 0 : coteBd(b, k).e / (z || 1); return v ? `-${v}px` : "0"; };
   const url = `url("${enDonnee(traitDecoupe(b, d, e, "#000"))}")`, cp = coupeDe(g);
   const ici = (it.pa & 4 ? "position:relative" + I : "") + (estAjout(s) && !dedans ? "overflow:visible" + I : "");      // « coupé au bord » couperait le calque au ras de la bordure : la découpe, elle, coupe déjà tout ce qui dépasse
+  const plein = g.forme === "coins" && !/^(dashed|dotted)$/.test(b.s || ""), masque = plein ? "none" : `${url} 0 0/100% 100% no-repeat`, tour = plein ? anneauCoins(g.cn, e) : cp;      // des coins travaillés : la bordure pleine se découpe elle-même, à l'épaisseur juste à toutes les tailles
   return rien + (ici ? `html:not(#_):not(#_) ${sel}{${ici}}` : "")
     + `:is(${sel})${q}{content:""${I}display:block${I}position:absolute${I}inset:${cote("h")} ${cote("d")} ${cote("b")} ${cote("g")}${I}width:auto${I}height:auto${I}margin:0${I}padding:0${I}border:0${I}`
     + `z-index:2147483000${I}pointer-events:none${I}transform:none${I}opacity:1${I}filter:none${I}background:${bdDegUnJour(c) ? "var(--mep-bdg,var(--mep-bc,currentColor))" : "var(--mep-bc,currentColor)"}${I}`
-    + `-webkit-mask:${url} 0 0/100% 100% no-repeat${I}mask:${url} 0 0/100% 100% no-repeat${I}${cp && cp !== "none" ? `-webkit-clip-path:${cp}${I}clip-path:${cp}${I}` : ""}}`;
+    + `-webkit-mask:${masque}${I}mask:${masque}${I}${tour && tour !== "none" ? `-webkit-clip-path:${tour}${I}clip-path:${tour}${I}` : ""}}`;
 }
 
 /* ---------- les séparateurs de section ---------- */
@@ -859,11 +861,12 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
   else if (c.bflou === 0) r += "-webkit-backdrop-filter:none!important;backdrop-filter:none" + I;
   if (c.mel) r += `mix-blend-mode:${c.mel}` + I;
   if (c.sansmasque) r += "-webkit-mask-image:none!important;mask-image:none" + I;      // le masque que le gabarit posait sur l'élément
+  r += declFondu(c);                     // ses bords fondus (plus-bords.js)
   if (c.dep) r += `overflow:${c.dep}` + I;
   if (c.curseur) r += `cursor:${c.curseur}` + I;
   if (c.sv && plein(c.sv)) {
     const u = `${c.sv.duree == null ? 200 : c.sv.duree}ms ${c.sv.courbe || "ease"}`, V = varsFond(c);
-    r += `transition:all ${u}${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u}`).join("") : ""}` + I;      // « all » ne prend pas les variables ; et Safari, lui, animerait aussi l'image de fond, qui ne se fond pas
+    r += `transition:all ${u}${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u}`).join("") : ""}${glisseFondu(c).map(x => `,${x} ${u}`).join("")}` + I;      // « all » ne prend pas les variables ; et Safari, lui, animerait aussi l'image de fond, qui ne se fond pas
   }
   if (c.css) r += String(c.css).replace(/[{}<>]/g, "").trim().replace(/;?$/, ";");
   return r;
@@ -872,7 +875,7 @@ function declCommun(c) {              // l'allure, la même sur tous les apparei
    plus dx, dy, rot, sc (declSurvolGeo), duree, courbe et retard (le passage), et deux réglages d'avant ce mode : bdc (couleur de bordure), lum
    (luminosité). Un groupe en partie réglé (bordure, ombre, filtres) part de celui de l'allure ordinaire (un dégradé, lui, est un tout) : une ombre qui descend
    au survol garde sa couleur, une luminosité ajoutée garde le noir et blanc. */
-const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|fxs|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt|filet|refl|orne)$/;
+const SV_HORS = /^(dx|dy|dw|dh|rot|sc|duree|courbe|retard|ap|bdc|lum|fs|lh|fxs|sv|css|st|html|href|src|alt|an|ga)$/, SV_GROUPES = /^(bd|omb|ombt|contour|fil|lt|dt|filet|refl|orne|fd)$/;
 /* L'écriture de l'état dans la page : un sélecteur où « s » est celui de l'objet. Dans l'éditeur, l'état ne se voit que pendant
    qu'on le règle (la classe sur <html>). */
 const ETAT_CSS = {
@@ -922,7 +925,7 @@ function declSurvol(v, c) {
   const passe = passageFond(c);      // une couleur au survol sur un dégradé ou une image : elle s'y fond peu à peu (passageFond)
   if (passe) { delete m.bg; r0 = passe === "deg" ? arretsDeg(c.deg).map((x, i) => `${varFond(i)}:${v.bg}` + I).join("") + "background-color:transparent" + I : `${varFond("v")}:${v.bg}` + I; }
   lettresSurvol(m, c);              // l'ombre, le contour et l'effet des lettres vont ensemble (plus-lettres.js)
-  ombresSurvol(m, n, c);            // et les ombres de l'objet aussi (plus-allure.js)
+  ombresSurvol(m, n, c); fonduSurvol(m, c);      // et les ombres de l'objet aussi (plus-allure.js), et ses bords fondus (plus-bords.js)
   if (m.bd && n.bd && n.bd.c && !n.bd.deg) delete m.bd.deg;      // une couleur de bordure au survol prend la place du dégradé
   if (n.op != null) m.opf = 1;      // une opacité de 1 au survol s'écrit aussi : l'objet peut être plus pâle d'ordinaire
   const fil = m.fil; delete m.fil;
@@ -1257,7 +1260,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   const plans = plansBas(el, aj), ouEst = {}; aj.forEach(a => { ouEst[cleAjout(a)] = a.dans; });
   const sortes = {}, donnees = {}, ajouts = {}; aj.forEach(a => { ajouts[cleAjout(a)] = a; sortes[cleAjout(a)] = a.type; donnees[cleAjout(a)] = a.data || {}; });
   const cliquees = {}; aj.forEach(a => { if (sortes[a.dans] === "boite" && donnees[a.dans].href) cliquees[cleAjout(a)] = 1; });
-  const filtres = {}, quands = {}, tenus = [], courbes = {};
+  const filtres = {}, quands = {}, tenus = [], courbes = {}, plusO = {};
   for (const s in el) {
     if (garde && !garde(s)) continue;
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
@@ -1282,6 +1285,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     }
     let faitTour = "";
     L.forEach(x => {
+      x.r = joinsFondu(x.r, c);
       const o = ombreDecoupee(s, sortes[s], donnees[s], c, a, x.r); if (o) { x.r = o.decl; sur[x.ou] += o.dedans; }
       if (!seps[s] && sortes[s] !== "ligne") {      // une bordure qui suit la découpe
         const ch = c.fxo === "fond" && filtreChaine(c), pris = (ch ? (c.fxq === "a" ? 1 : 2) : 0) | (TD ? TD.pris : 0) | (zone ? 1 : 0) | (!estAjout(s) && c.ap ? 1 : 0) | (!estAjout(s) && c.av ? 2 : 0);
@@ -1322,15 +1326,15 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
       a += "pointer-events:none;";
       if (sv || (aBoucle(c.an) && c.an.b.survol)) commun += `${s} path{pointer-events:stroke}`;
     }
-    if (sortes[s] === "boite") a += `pointer-events:${fondPeint(c) || sv || donnees[s].href || declenche.has(s) ? "auto" : "none"};`;      // une boîte sans fond laisse passer la souris vers ce qui est dessous (ses objets, eux, la gardent)
-    if (sortes[s] === "forme" && (sv || declenche.has(s))) a += "pointer-events:auto;";      // une forme est un décor qui laisse passer la souris, sauf quand son survol change quelque chose
-    if (cliquees[s] && (sv || declenche.has(s))) a += "pointer-events:auto" + I;      // dans une boîte qui est un lien, un objet laisse passer la souris, sauf s'il répond au survol
+    if (sortes[s] === "boite") a += `pointer-events:${fondPeint(c) || sv || donnees[s].href || declenche.has(s) || aBulle(c) ? "auto" : "none"};`;      // une boîte sans fond laisse passer la souris vers ce qui est dessous (ses objets, eux, la gardent)
+    if (sortes[s] === "forme" && (sv || declenche.has(s) || aBulle(c))) a += "pointer-events:auto;";      // une forme est un décor qui laisse passer la souris, sauf quand son survol change quelque chose
+    if (cliquees[s] && (sv || declenche.has(s) || aBulle(c))) a += "pointer-events:auto" + I;      // dans une boîte qui est un lien, un objet laisse passer la souris, sauf s'il répond au survol
     const boite = sortes[s] === "bouton" ? ">a" : c.alignf && !estAjout(s) ? " " : "";      // un bouton ajouté, ou un bouton du site fait de la même façon (alignf : voir ecrire, panneau.js)
     if (boite) { const marge = estAjout(s) ? declFond(c) || aBordure(c.bd) || c.sb : c.alignf === 2; L.forEach(x => { const b = declBouton(x.g, c, marge); if (b) sur[x.ou] += `${s}${x.sel}${boite.trim()}{${b}}`; }); }
     const remplacee = !fens[s] && (aEntree(c.an) || aBoucle(c.an));      // une apparition ou une boucle choisie ici prend la place de l'animation du gabarit
     if (!estAjout(s) && !remplacee) { if (c.sansanim) a += "animation:none" + I; else if (c.ga) { const G = animGabarit(c.ga, s); a += G.decl; gabC += G.images; if (G.nom) gabC += `${s}{${G.nom}}`; } }
     if (a) commun += `${s}{${a}}`;
-    commun += cssEspace(s, it, c, L, sur); if (aQuand(c)) quands[s] = c.qd; if (tourneAuSurvol(c)) tenus.push(s); if (aCourbe(c)) { courbes[s] = c.cb; if (c.cb.u) commun += `${s}{white-space:nowrap${I}}`; }      // en volume au survol, le curseur, quand il se montre (plus-espace.js)
+    commun += cssEspace(s, it, c, L, sur); if (aMoment(c)) quands[s] = c.qd; { const o = plusDe(c); if (o) plusO[s] = o; } if (tourneAuSurvol(c)) tenus.push(s); if (aCourbe(c)) { courbes[s] = c.cb; if (c.cb.u) commun += `${s}{white-space:nowrap${I}}`; }      // en volume au survol, le curseur, quand il se montre (plus-espace.js)
     commun += cssMedias(s, sortes[s], ajouts[s], it, c, sur, L);      // un symbole, une légende, une seconde image, l'enfoncement au clic… (plus-medias.js)
     commun += reglesTexte(s, sortes[s], donnees[s], c, sur);      // lettrine, première ligne, listes, liens, lignes montrées (plus-lettres.js)
     if (s === "body" && c.zon) commun += declZones(c);      // l'en-tête, le pied de page et les sections de la couleur de la page la suivent (portee.js)
@@ -1356,7 +1360,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (it.svx && it.svx !== s && c.svx && plein(c.svx)) {      // change au survol d'un autre objet (survol.js : svPin)
       const T = it.svx, vx = c.svx, ts = ((el[T] || {}).c || {}).sv || {}, lu = (k, d) => vx[k] != null ? vx[k] : ts[k] != null ? ts[k] : d;
       const u = `${lu("duree", 200)}ms ${lu("courbe", "") || "ease"}`, ret = Math.max(0, Math.round(+lu("retard", 0) || 0)), quand = `html:not(.mep-edit) body:has(${T}:hover)`, V = varsFond(c);
-      const tr = d => `transition:all ${u} ${d}ms${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u} ${d}ms`).join("") : ""}!important;`;      // comme declCommun : les variables nommées, l'image de fond sans fondu (Safari)
+      const tr = d => `transition:all ${u} ${d}ms${V.length ? ",background-image 0s" + V.map(x => `,${x} ${u} ${d}ms`).join("") : ""}${glisseFondu(c).map(x => `,${x} ${u} ${d}ms`).join("")}!important;`;      // comme declCommun : les variables nommées, l'image de fond sans fondu (Safari)
       commun += `${quand} ${s}{${declSurvol(vx, c)}${tr(ret)}}`;      // l'arrivée : sa durée, son allure, son retard
       L.forEach(x => { const vq = declSurvolGeo(x.g, vx); if (vq) sur[x.ou] += `${quand} ${s}${x.sel}{${vq}}`; });
       if (!sv) commun += `${s}{${tr(0)}}`;      // le retour, sans retard ; un objet qui a son propre survol garde le sien
@@ -1378,12 +1382,13 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (c.src) attr(s, "src", c.src);
     if (c.href != null) attr(s, "href", c.href);
     if (c.alt != null) attr(s, "alt", c.alt);
-    if (c.bulle != null) attr(s, "title", c.bulle);
+    if (aBulle(c)) attr(s, "title", null); else if (c.bulle != null) attr(s, "title", c.bulle);
     if (c.cible) { attr(s, "target", "_blank"); attr(s, "rel", "noopener"); }
     if (c.full) attr(s, "data-mep-full", c.full);      // l'image que le site ouvre en grand quand on clique sur celle-ci, et son cadrage (vivant.js)
     if (c.cag) attr(s, "data-mep-cag", texteCag(c.cag));
     if (c.ote && it.d && it.d.hide && it.m && it.m.hide) attr(s, "data-mep-ote", "1");      // une entrée retirée d'une liste ou d'une galerie du site (listes.js) : la visionneuse la saute (vivant.js)
     attrsSite(s, c, attr);              // vidéo, cadre intégré, formulaire, champ, lien au clic d'un élément du site (lot 20)
+    if (c.mid) attr(s, "data-mepp-id", String(c.mid));      // un clic le montre, le cache ou y mène (plus-clics.js)
     attrsMedias(s, c, attr);            // quand une vidéo joue, à quelle vitesse, la seconde image, la loupe (plus-medias.js) : ce choix-là l'emporte sur la lecture automatique
     if (c.fige) (out.fige = out.fige || []).push(typeof c.fige === "string" ? [s, c.fige] : s);      // ses animations faites par le script du gabarit : coupées (mep.py, figeScript)
     if (c.lien) commun += `${s}{cursor:pointer}`;
@@ -1396,10 +1401,12 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   out.css = (out.fixes ? CSS_FIXE : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   if (out.css.includes("--mep-bt)")) out.css += CSS_TOUR;
+  if (out.css.includes("--mep-fdr:")) out.css += CSS_FONDU;
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
   const cadres = Object.keys(pris).filter(s => { const c = (el[s] || {}).c; return suitCadre(c) || suitCadre(c && c.sv); }); if (cadres.length) out.fonds = cadres;      // les images de fond zoomées, dont le script de la page mesure le cadre (vivant.js)
   if (anim.length) out.anim = anim;
   if (Object.keys(quands).length) out.quand = quands;
+  if (Object.keys(plusO).length) out.plus = plusO;      // une bulle, « Lire la suite », un texte à la largeur de son cadre (plus-objets.js)
   if (tenus.length) out.tenus = tenus;
   if (Object.keys(courbes).length) out.courbes = courbes;
   if (Object.keys(filtres).length) out.filtres = Object.keys(filtres).map(k => filtres[k]).join("");

@@ -3,7 +3,8 @@
      c.sv.r3          au survol : « droit » (il se redresse), « plus » (il penche davantage), « volte » (un tour complet)
      g.mnw, mxw, mnh, mxh   largeur et hauteur à ne pas dépasser (un élément du site, qui s'adapte à la place)
      c.qd             quand il se montre : { de, a : deux dates ; tz ; j : jours de la semaine (1 à 7) ; h1, h2 : heures ; inv : il se cache au lieu de se montrer ;
-                      ap : secondes ; df : part de la page descendue ; vi : 1 première visite, 2 les suivantes ; sy : appareils ; lg : langues ; g : sa place reste vide }
+                      ap : secondes ; df : part de la page descendue ; vi : 1 première visite, 2 les suivantes ; sy : appareils ; lg : langues ; g : sa place reste vide ;
+                      cl : caché jusqu'à un clic (plus-clics.js) ; ar : comment il arrive ; dr : en combien de temps }
      c.cur            le curseur de la souris dessiné : { n : symbole, c, t : taille en px, o : le point qui clique }      c.trav : la souris passe à travers
      c.nosel          le texte ne se sélectionne pas, l'image ne s'attrape pas                     c.pasimp : ne s'imprime pas
    Ce qui demande un script chez le visiteur (c.qd) est dans plus-vivant.js. */
@@ -24,8 +25,8 @@ function declLimites(g) {             // ses tailles limites
 }
 const tourneAuSurvol = c => !!(c && c.sv && SURVOLS_3D[c.sv.r3]);      // en tournant, il se dérobe sous la souris : plus-vivant.js le tient pour survolé tant qu'elle est à sa place du départ
 const SURVOLS_3D = { droit: "Il se redresse", plus: "Il penche davantage", volte: "Il fait un tour complet", porte: "Il s'ouvre comme une porte" };
-const DECLENCHEURS = ["de", "a", "j", "h1", "h2", "ap", "df", "vi", "sy", "lg"];
-const aQuand = c => !!(c && c.qd && DECLENCHEURS.some(k => plein(c.qd[k])));
+const DECLENCHEURS = ["de", "a", "j", "h1", "h2", "ap", "df", "vi", "sy", "lg", "cl"];
+const aQuand = c => !!(c && c.qd && DECLENCHEURS.some(k => plein(c.qd[k]))), aMoment = c => aQuand(c) || !!(c && c.qd && (c.qd.ar || c.qd.dr != null));      // aMoment : il a des conditions, ou une façon à lui d'arriver quand un clic le montre
 function cssEspace(s, it, c, L, sur) {
   let r = "";
   if (tourneAuSurvol(c)) L.forEach(x => {
@@ -38,7 +39,7 @@ function cssEspace(s, it, c, L, sur) {
   if (c.trav) r += `html:not(.mep-edit) ${s},html:not(.mep-edit) ${s} *{pointer-events:none${I}}`;
   if (c.nosel) r += `html:not(.mep-edit) ${s},html:not(.mep-edit) ${s} *{-webkit-user-select:none${I}user-select:none${I}-webkit-user-drag:none${I}-webkit-touch-callout:none${I}}`;
   if (c.pasimp) r += `@media print{${s}{display:none${I}}}`;
-  if (aQuand(c)) r += `@media (scripting:enabled){html:not(.mep-edit):not([data-mepp-q]) ${s}{visibility:hidden${I}}}html:not(.mep-edit) ${s}.mepp-cache{${c.qd.g ? "visibility:hidden" : "display:none"}${I}}`;      // jusqu'à ce que plus-vivant.js ait décidé, rien ne clignote
+  if (aMoment(c)) r += `${aQuand(c) ? `@media (scripting:enabled){html:not(.mep-edit):not([data-mepp-q]) ${s}{visibility:hidden${I}}}` : ""}html:not(.mep-edit) ${s}.mepp-cache{${c.qd.g ? "visibility:hidden" : "display:none"}${I}}`;      // jusqu'à ce que plus-vivant.js ait décidé, rien ne clignote
   return r;
 }
 const tailleCurseur = x => Math.max(12, Math.min(96, +x.t || 32));
@@ -83,11 +84,11 @@ const Espace = (() => {
     return repli("esp-quand", "Quand il se montre", champQ("À partir du", "de", "datetime-local") + champQ("Jusqu'au", "a", "datetime-local") + rang("Ces jours-là", `<div class="segs">${JOURS.map(([v, t, n]) => `<button data-act="qdJour" data-v="${v}" title="Le ${n}"${String(q.j || "").includes(v) ? ' class="on"' : ""}>${t}</button>`).join("")}</div>`)
       + rang("Entre", `<div class="esp-h"><input type="time" data-qd="h1" value="${esc(q.h1 || "")}" title="De cette heure"><span>et</span><input type="time" data-qd="h2" value="${esc(q.h2 || "")}" title="À cette heure (elle peut être après minuit)"></div>`)
       + num("Après", "c.qd.ap", { min: 0, max: 120, u: "s", ph: 0, aide: "Quelques secondes après l'ouverture de la page" }) + num("Page descendue de", "c.qd.df", { min: 0, max: 100, pas: 5, u: "%", ph: 0 })
-      + choix("Visiteurs", "c.qd.vi", [["", "Tous"], ["1", "Ceux qui viennent pour la première fois"], ["2", "Ceux qui sont déjà venus"]], true) + rang("Appareils", `<div class="segs esp-sys">${SYS.map(([v, t, n]) => `<button data-act="qdSys" data-v="${v}" title="${n}"${String(q.sy || "").split(" ").includes(v) ? ' class="on"' : ""}>${t}</button>`).join("")}</div>`) + champQ("Langues", "lg", "text", "fr, de… (celle du navigateur)")
+      + choix("Visiteurs", "c.qd.vi", [["", "Tous"], ["1", "Ceux qui viennent pour la première fois"], ["2", "Ceux qui sont déjà venus"]], true) + rang("Appareils", `<div class="segs esp-sys">${SYS.map(([v, t, n]) => `<button data-act="qdSys" data-v="${v}" title="${n}"${String(q.sy || "").split(" ").includes(v) ? ' class="on"' : ""}>${t}</button>`).join("")}</div>`) + champQ("Langues", "lg", "text", "fr, de… (celle du navigateur)") + Clics.cache(c)
       + `<div class="esp-si${actif ? " oui" : ""}"><div>${choix("À ces conditions, il", "c.qd.inv", [["", "se montre"], ["1", "se cache"]])}${coche("c.qd.g", "Sa place reste vide quand il est caché")}<p class="petit esp-etat">${etatQuand(q)}</p><div class="outils">${bouton("qdVide", "Toujours le montrer")}</div></div>${petit("Rien de choisi : toujours visible. Plusieurs choix : il faut qu'ils soient tous vrais. Pour une annonce, un « Complet ce soir », un mot de bienvenue…")}</div>`, actif);
   }
   function etatQuand(q) {              // ce qu'un visiteur verrait à cet instant ; ce qui dépend de lui est tenu pour vrai
-    const d = ["ap", "df", "vi", "sy", "lg"].some(k => plein(q[k])), t = ["de", "a", "h1", "h2", "j"].some(k => plein(q[k])), vu = mepPlusQuand(q, new Date(), { ap: 1e9, df: 100, vi: q.vi, sy: String(q.sy || "").split(" ")[0], lg: String(q.lg || "").split(" ")[0] });
+    if (q.cl) return "◌ Caché jusqu'à ce qu'un clic le montre. Ici, il reste toujours visible."; const d = ["ap", "df", "vi", "sy", "lg"].some(k => plein(q[k])), t = ["de", "a", "h1", "h2", "j"].some(k => plein(q[k])), vu = mepPlusQuand(q, new Date(), { ap: 1e9, df: 100, vi: q.vi, sy: String(q.sy || "").split(" ")[0], lg: String(q.lg || "").split(" ")[0] });
     return (t ? vu ? "◉ En ce moment, un visiteur le voit" + (d ? ", s'il remplit les autres conditions." : ".") : "◌ En ce moment, un visiteur ne le voit pas." : vu ? "◉ Un visiteur le voit dès que ces conditions sont remplies." : "◌ Un visiteur le voit tant que ces conditions ne sont pas remplies.") + " Ici, il reste toujours visible.";
   }
   function curseur(c) {
@@ -107,7 +108,7 @@ const Espace = (() => {
   }
   const LANGUES = { "fran": "fr", "alle": "de", "angl": "en", "ital": "it", "espa": "es", "port": "pt", "arab": "ar", "néer": "nl", "russ": "ru", "chin": "zh", "japo": "ja" };
   const fuseau = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } };
-  const nettoie = () => cibles().forEach(s => { const c = (P.el[s] || {}).c; if (c && c.qd && !aQuand(c)) delete c.qd; });
+  const nettoie = () => cibles().forEach(s => { const c = (P.el[s] || {}).c; if (c && c.qd && !aMoment(c)) delete c.qd; });
   const bascule = (k, v, sep) => { const c = (P.el[sel] || {}).c || {}, l = String((c.qd || {})[k] || "").split(sep).filter(Boolean), i = l.indexOf(v); if (i < 0) l.push(v); else l.splice(i, 1); ecrire("c.qd." + k, l.sort().join(sep) || undefined); if (k === "j" && l.length) ecrire("c.qd.tz", fuseau()); nettoie(); fini(); };
   const suit = (s, k, v, avant) => { const it = itemDe(s, true); if (appareil !== "d") return; placesDe(it).forEach(q => { if (q === "d") return; const g = it[q] = it[q] || {}; if (g[k] !== avant) return; if (v === undefined) delete g[k]; else g[k] = v; }); };
   const FAITS = {

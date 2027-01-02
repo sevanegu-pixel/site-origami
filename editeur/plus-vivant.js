@@ -118,11 +118,26 @@ function mepPlus(doc) {
     });
   }); });
 
+  /* ----- un objet qui arrive, qui s'en va ----- */
+  var ARRIVE = { monte: "translateY(48px)", descend: "translateY(-48px)", gauche: "translateX(-60px)", droite: "translateX(60px)", grandit: "scale(.7)", retrecit: "scale(1.25)", tourne: "rotate(-12deg) scale(.8)", bascule: "perspective(900px) rotateX(70deg)" };
+  function passe(e, q, part) {         // part : il s'en va. Rend l'animation, ou rien quand il n'y en a pas
+    q = q || {}; var d = q.dr != null && q.dr !== "" ? +q.dr : 450, k = { opacity: 0, offset: part ? 1 : 0 }; if (!e.animate || !(d > 0) || (win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)) return null;
+    if (ARRIVE[q.ar]) k.transform = ARRIVE[q.ar]; if (q.ar === "net") return null;
+    try { return e.animate([k], { duration: part ? d * 0.7 : d, easing: part ? "ease-in" : "cubic-bezier(.2,.8,.3,1)", fill: part ? "forwards" : "none" }); } catch (x) { return null; }
+  }
+  var recale = function () { if (typeof mepCale === "function") mepCale(doc); };
+  function pose(e, oui, cls, q, vif) { // le montrer ou le cacher ; vif : en mouvement. Rend vrai si quelque chose a changé
+    var la = !e.classList.contains(cls) && !e.__meppSort; if (la === oui) return false; if (e.__meppSort) { e.__meppSort.onfinish = null; e.__meppSort.cancel(); e.__meppSort = null; if (oui) return true; }
+    if (oui) { e.classList.remove(cls); if (vif) passe(e, q); return true; }
+    var a = vif && passe(e, q, true); if (!a) { e.classList.add(cls); return true; }
+    e.__meppSort = a; a.onfinish = function () { e.__meppSort = null; e.classList.add(cls); a.cancel(); recale(); }; return false;
+  }
+
   /* ----- ce qui ne se montre qu'à certains moments, ou à certains visiteurs ----- */
   (function () {
     var R = doc.__mepQuand || {}, S = Object.keys(R), K = M.q, H = doc.documentElement;
     if (K) { K.fin(); M.q = null; }
-    if (!S.length || edition()) { tous(".mepp-cache").forEach(function (e) { e.classList.remove("mepp-cache"); }); if (edition()) H.removeAttribute("data-mepp-q"); else H.setAttribute("data-mepp-q", ""); return; }
+    if (!S.length || edition()) { tous(".mepp-cache").forEach(function (e) { e.classList.remove("mepp-cache"); }); M.juge = null; if (edition()) H.removeAttribute("data-mepp-q"); else H.setAttribute("data-mepp-q", ""); return; }
     var a = function (k) { return S.some(function (s) { return R[s][k]; }); }, nav = win.navigator, ua = nav.userAgent || "", vu = M.q0 = M.q0 || {}, t0 = M.t0 = M.t0 || Date.now(), minuteries = [];
     var v = { ap: 0, df: 0, vi: 1, lg: String(nav.language || "").slice(0, 2).toLowerCase(), sy: /android/i.test(ua) ? "android" : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && nav.maxTouchPoints > 1) ? "ios" : "ordi" };
     if (a("vi")) try {                 // combien de fois ce visiteur est venu : compté chez lui, et seulement si la page s'en sert
@@ -132,14 +147,12 @@ function mepPlus(doc) {
       var h = H.scrollHeight - win.innerHeight, y = h > 4 ? 100 * (win.pageYOffset || H.scrollTop) / h : 100, change = false; v.ap = (Date.now() - t0) / 1000 + 0.02;
       S.forEach(function (s) {
         var q = R[s]; v.df = y + (q.df && vu[s] !== undefined && vu[s] !== !!q.inv ? 3 : 0);          // une fois là, il ne repart que 3 % plus haut : la page qui s'allonge ne le fait pas clignoter
-        var oui = mepPlusQuand(q, new Date(), v), avant = vu[s]; vu[s] = oui;
-        tous(s).forEach(function (e) {
-          if (e.classList.contains("mepp-cache") !== oui) return; e.classList.toggle("mepp-cache", !oui); change = true;
-          if (oui && avant === false && e.animate && !(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)) try { e.animate([{ opacity: 0, offset: 0 }], { duration: 450, easing: "ease-out" }); } catch (x) {}
-        });
+        var temps = mepPlusQuand(q, new Date(), v); vu[s] = temps;
+        tous(s).forEach(function (e) { var oui = temps && (e.__meppClic !== undefined ? e.__meppClic : !q.cl), avant = e.__meppVu; e.__meppVu = oui; if (pose(e, oui, "mepp-cache", q, oui ? avant === false : !!M.vif)) change = true; });      // ce qu'un clic a montré ou caché le reste
       });
-      H.setAttribute("data-mepp-q", ""); if (change && typeof mepCale === "function") mepCale(doc);
+      H.setAttribute("data-mepp-q", ""); if (change) recale();
     };
+    M.juge = juge;
     var r = 0, defile = function () { if (!r) r = win.requestAnimationFrame(function () { r = 0; juge(); }); };
     juge();
     if (["de", "a", "j", "h1", "h2"].some(a)) { var i = win.setInterval(juge, 15000); minuteries.push(function () { win.clearInterval(i); }); }
@@ -148,8 +161,33 @@ function mepPlus(doc) {
     M.q = { fin: function () { minuteries.forEach(function (f) { f(); }); win.cancelAnimationFrame(r); win.removeEventListener("scroll", defile); win.removeEventListener("resize", defile); win.removeEventListener("load", defile); } };
   })();
 
+  /* ----- ce qu'un clic montre ou cache (#mep-montre=…) ----- */
+  /* L'adresse dit « options;verbe objet;verbe objet… » : b bascule, m montre, c cache ; options : v la page y descend, h un clic ailleurs (ou Échap) le referme,
+     1 ou 2 : on s'en souvient pendant la visite, ou toujours. */
+  function lisMontre(v) { var p = String(v || "").split(";"); return { o: p[0], l: p.slice(1).map(function (x) { return [x.charAt(0), x.slice(2)]; }).filter(function (x) { return x[1]; }) }; }
+  var objets = function (s) { try { return tous(s); } catch (e) { return []; } }, garde = function (k) { try { return k === "2" ? win.localStorage : win.sessionStorage; } catch (e) { return null; } };
+  var souvenirs = function (k) { var g = garde(k); try { return g && JSON.parse(g.getItem("mepp-clics")) || {}; } catch (e) { return {}; } };
+  var regleeDe = function (e) { var R = doc.__mepQuand || {}; for (var s in R) { try { if (e.matches(s)) return R[s]; } catch (x) {} } return null; }, estLa = function (e) { return e.__meppClic !== undefined ? e.__meppClic : !(regleeDe(e) || {}).cl; };
+  function montre(s, v) {              // v : « b », « m », « c ». Rend ce que l'objet devient
+    var l = objets(s), veut = v === "b" ? !l.some(estLa) : v === "m", change = false; l.forEach(function (e) { e.__meppClic = veut; if (!regleeDe(e) && pose(e, veut, "mepp-parti", null, true)) change = true; });
+    if (M.juge) { M.vif = 1; M.juge(); M.vif = 0; } if (change) recale(); return l.length ? veut : null;
+  }
+  function etats() {                   // un lecteur d'écran sait si ce que le bouton ouvre est ouvert
+    tous('[href^="#mep-montre="],[data-mep-lien^="#mep-montre="]').forEach(function (a) { var x; try { x = lisMontre(decodeURIComponent((a.getAttribute("href") || a.getAttribute("data-mep-lien")).slice(12))); } catch (e) { return; } var p = x.l[0], o = p && p[0] !== "c" && objets(p[1]); if (o && o.length) { var la = o.some(estLa); a.setAttribute("aria-expanded", la ? "true" : "false"); a.classList.toggle("mepp-ouvert", la); } });
+  }
+  if (edition()) { tous(".mepp-parti").forEach(function (e) { e.classList.remove("mepp-parti"); }); tous(".mepp-ouvert").forEach(function (e) { e.classList.remove("mepp-ouvert"); e.removeAttribute("aria-expanded"); }); }
+  else if (doc.querySelector('[href^="#mep-montre="],[data-mep-lien^="#mep-montre="]')) {
+    if (!doc.getElementById("mepp-parti")) { var st = doc.createElement("style"); st.id = "mepp-parti"; st.textContent = "html:not(#_):not(#_) .mepp-parti{display:none!important}"; doc.head.appendChild(st); }
+    if (!M.souv) { M.souv = 1; ["2", "1"].forEach(function (k) { var x = souvenirs(k); for (var s in x) objets(s).forEach(function (e) { e.__meppClic = !!x[s]; if (!regleeDe(e)) pose(e, !!x[s], "mepp-parti"); }); }); if (M.juge) M.juge(); recale(); }
+    etats();
+  }
+
   /* ----- les liens qui font quelque chose ----- */
   if (M.gestes) return; M.gestes = 1;
+  var ouverts = [];                    // ce qui se referme d'un clic ailleurs : { l : les objets, e : ce qui les a ouverts, s : leurs noms }
+  function referme(ev) { ouverts = ouverts.filter(function (o) { if (ev && (o.e.contains(ev.target) || o.l.some(function (x) { return x.contains(ev.target); }))) return true; o.s.forEach(function (s) { montre(s, "c"); }); etats(); return false; }); }
+  function hautFixe() { var h = 0; tous("header,nav,mep-s,mep-a").forEach(function (e) { var p = win.getComputedStyle(e).position, q = (p === "fixed" || p === "sticky") && e.getBoundingClientRect(); if (q && q.width > win.innerWidth * 0.6 && q.top <= 1 && q.height < win.innerHeight * 0.4) h = Math.max(h, q.bottom); }); return h; }      // un en-tête qui reste en haut de l'écran cacherait le début de l'objet
+  function descend(e, milieu) { if (!e) return; var q = e.getBoundingClientRect(), y = win.pageYOffset + q.top - (milieu && q.height < win.innerHeight ? (win.innerHeight - q.height) / 2 : hautFixe() + 16); win.scrollTo({ top: Math.max(0, y), behavior: win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   function bulle(t, e) {
     var b = doc.createElement("mep-p"), q = e.getBoundingClientRect(); b.setAttribute("role", "status"); b.textContent = t;
     b.style.cssText = "position:fixed;z-index:2147483600;left:" + borne(q.left + q.width / 2, 80, win.innerWidth - 80) + "px;top:" + (q.top > 60 ? q.top - 12 : q.bottom + 44) + "px;transform:translate(-50%,-100%);padding:8px 14px;border-radius:8px;background:#14121c;color:#fff;font:600 14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px #0006;transition:opacity .3s;pointer-events:none;white-space:nowrap";
@@ -160,6 +198,13 @@ function mepPlus(doc) {
     if (win.navigator.clipboard && win.navigator.clipboard.writeText) win.navigator.clipboard.writeText(t).then(ok, vieux); else vieux();
   }
   var GESTES = {
+    montre: function (v, e) {
+      var x = lisMontre(v), vus = [], noms = []; x.l.forEach(function (p) { if (montre(p[1], p[0])) { vus = vus.concat(objets(p[1])); noms.push(p[1]); } });
+      ouverts = ouverts.filter(function (o) { return o.e !== e; }); if (/h/.test(x.o) && vus.length) ouverts.push({ l: vus, e: e, s: noms });
+      var k = (/[12]/.exec(x.o) || [])[0], g = k && garde(k); if (g) try { var m = souvenirs(k); x.l.forEach(function (p) { var o = objets(p[1])[0]; if (o) m[p[1]] = estLa(o) ? 1 : 0; }); g.setItem("mepp-clics", JSON.stringify(m)); } catch (er) {}
+      if (/v/.test(x.o) && vus[0]) { var q = vus[0].getBoundingClientRect(); if (q.top < hautFixe() || q.bottom > win.innerHeight) descend(vus[0], q.height < win.innerHeight * 0.8); } etats();
+    },
+    va: function (v) { var p = String(v).split(";"); descend(objets(p.slice(1).join(";"))[0], p[0] === "m"); },
     copie: function (v, e) { copie(v, e); },
     adresse: function (v, e) { copie(win.location.href.split("#")[0], e, "Lien copié"); },
     partage: function (v, e) { var u = win.location.href.split("#")[0]; if (win.navigator.share) promis(win.navigator.share({ title: doc.title, url: u })); else copie(u, e, "Lien copié"); },
@@ -169,8 +214,9 @@ function mepPlus(doc) {
     hasard: function (v) { var l = v.split("|").filter(function (x) { return x && !/^\s*(javascript|data|vbscript):/i.test(x) && new URL(x, win.location.href).pathname !== win.location.pathname; }); if (l.length) win.location.href = l[Math.floor(Math.random() * l.length)]; },
     video: function (v) { var x = null; try { x = doc.querySelector(v); } catch (er) {} if (x && x.tagName !== "VIDEO") x = x.querySelector("video"); if (!x) return; if (x.paused) { x.muted = false; var p = x.play(); if (p && p.catch) p.catch(function () { x.muted = true; promis(x.play()); }); var q = x.getBoundingClientRect(); if (q.bottom < 0 || q.top > win.innerHeight) x.scrollIntoView({ behavior: "smooth", block: "center" }); } else x.pause(); },
   };
+  doc.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && ouverts.length && !edition()) referme(null); });
   doc.addEventListener("click", function (ev) {
-    if (edition() || !ev.target.closest) return; var e = ev.target.closest('a[href^="#mep-"],[data-mep-lien^="#mep-"]'); if (!e) return;
+    if (edition() || !ev.target.closest) return; if (ouverts.length) referme(ev); var e = ev.target.closest('a[href^="#mep-"],[data-mep-lien^="#mep-"]'); if (!e) return;
     var m = /^#mep-([a-z]+)(?:=([\s\S]*))?$/.exec(e.getAttribute("href") || e.getAttribute("data-mep-lien") || ""); if (!m || !GESTES[m[1]]) return;
     var v = m[2] || ""; try { v = decodeURIComponent(v); } catch (er) {} ev.preventDefault(); ev.stopPropagation(); GESTES[m[1]](v, e);
   }, true);

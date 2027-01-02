@@ -277,6 +277,17 @@ select,input[type=text],input[type=number],input[type=password],textarea{backgro
 input[data-qd]{min-width:0;width:100%;color-scheme:dark}
 .esp-h input{flex:1;padding:5px 4px;background:var(--fond);color:var(--txt);border:1px solid var(--trait);border-radius:6px;font:inherit}
 .esp-si .outils button{grid-column:1/-1}
+.al-choix button i.bul-v{display:grid;place-items:center;width:34px;height:24px;font:600 12px/1 system-ui;font-style:normal}      /* la bulle au survol (plus-objets-volet.js) */
+.cl-l{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:5px 0;padding:6px;border:1px solid var(--trait);border-radius:8px}      /* ce qu'un clic montre ou cache (plus-clics.js) */
+.cl-l select{flex:0 1 128px;min-width:0}
+.cl-l label{flex:1 0 100%;font-size:12px;color:var(--doux)}
+.cl-nom{flex:1 1 90px;min-width:0;padding:4px 6px;border:0;border-radius:6px;background:#ffffff10;color:var(--txt);font:inherit;font-size:12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.petit .cl-nom{display:inline;max-width:100%;padding:1px 5px;color:var(--lav)}
+.cl-nom:hover:not(:disabled){background:#9781ff33}
+.cl-x{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--doux);font-size:16px;cursor:pointer}
+.cl-x:hover{background:#ff5d5d33;color:#fff}
+.rang.cl-plus{display:flex;gap:5px}
+.cl-plus select{flex:1;min-width:0}
 .al-choix button span{display:block;margin-top:3px;padding:0 2px;font-size:10px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .al-choix button:hover:not(:disabled){border-color:var(--lav)}
 .al-choix button.on,.al-choix:not(:has(button.on)) button[data-v=non]{border-color:var(--lav);background:#34295f}
