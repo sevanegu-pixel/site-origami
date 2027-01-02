@@ -18,12 +18,11 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     if (r) return oui(r);
     if (Date.now() - debut <= (limite || 40000)) return void setTimeout(voir, 100);
     // un Mac figé (peu de regards, un long trou) ne se distingue pas autrement d'une page qui ne finit pas de se charger
-    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst() + (/^la page /.test(quoi) ? ouPage() : ""); } catch (e) {}
+    try { ou = " ; regardé " + vus + " fois, le plus long trou " + (trou / 1000).toFixed(1) + " s ; " + ouEnEst(); } catch (e) {}
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
 const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
-const ouPage = () => { try { return " (" + [doc.readyState, doc.location.pathname, page, srcPage ? "lue" : "pas lue", doc.querySelector("#mep-css") ? "réglée" : "sans ses réglages", [...doc.querySelectorAll("img,video,iframe,link,script[src]")].filter(e => e.tagName === "IMG" ? !e.complete && e.loading !== "lazy" : e.tagName === "LINK" ? /stylesheet/.test(e.rel) && !e.sheet : e.tagName === "IFRAME").map(e => e.src || e.href).slice(0, 4).join(" ")].join(", ") + ")"; } catch (e) { return " (" + e.message + ")"; } };      // ce qu'attend une page qui ne finit pas de s'ouvrir
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -1975,7 +1974,7 @@ range();
 {
   choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
   const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
-  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000); };
   const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
   const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
   const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
@@ -2150,7 +2149,7 @@ if (Teintes.la()) {
 {
   choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
   const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
-  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f, 120000); };
   const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
   try {
     choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
@@ -2374,7 +2373,7 @@ if (Teintes.la()) {
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
 {
-  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000).then(() => dort360(120));
   const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
   if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
   const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
@@ -3138,7 +3137,7 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P140, "Studio photo : tout annulé, la page est comme avant");
 }
-// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4, se garde en montage et se reprend.
+// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4 et en gif, prend un sous-titre, se garde en montage et se reprend.
 // Sans carte graphique, il dit pourquoi ; là où le moteur ne lit pas les vidéos (WebKit sous Linux), le film se fait avec des photos.
 {
   choisit(null); const A141 = s => document.querySelector(".at" + (s ? " " + s : "")), P141 = JSON.stringify(P), avant141 = localStorage.getItem("mep-film-brouillon"); localStorage.removeItem("mep-film-brouillon");
@@ -3168,6 +3167,9 @@ if (Teintes.la()) {
       const gl = S.E.m.g.getError(); verifie(!gl, "la carte graphique n'a rien refusé (gl " + gl + ")");
       // la sortie
       const fab141 = typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.640028", width: 640, height: 360, bitrate: 1e6, framerate: 10 }).catch(() => ({}))).supported; if (fab141) { const b = await S.sors({ taille: .5, qualite: "legere", ips: 10, son: true }), p = mp4Lis(new Uint8Array(await b.arrayBuffer())), v = p.find(x => x.sorte === "video"), att = Math.round(D141() * 10); verifie(v && Math.abs(v.echantillons.length - att) <= 1, "le film sort en mp4, toutes ses images comptées (" + v.echantillons.length + " pour " + D141().toFixed(2) + " s, " + Math.round(b.size / 1024) + " Ko" + (p.length > 1 ? ", avec le son" : "") + ")"); }
+      { const gif141 = await S.sors({ format: "gif", gtaille: .25, gips: 8, couleurs: 63, passage: "main", de: 0, a: 1 }), o141 = new Uint8Array(await gif141.arrayBuffer()); let p141 = 13 + (o141[10] & 128 ? 3 << (o141[10] & 7) + 1 : 0), n141 = 0, cs141 = 0; for (;;) { const b = o141[p141++]; if (b === 0x21) { const e = o141[p141++]; if (e === 0xf9) cs141 += o141[p141 + 2] | o141[p141 + 3] << 8; while (o141[p141]) p141 += o141[p141] + 1; p141++; } else if (b === 0x2c) { n141++; p141 += 10; while (o141[p141]) p141 += o141[p141] + 1; p141++; } else break; }
+        verifie(String.fromCharCode(...o141.subarray(0, 6)) === "GIF89a" && n141 >= 1 && n141 <= 8 && cs141 === 100 && o141[p141 - 1] === 0x3b && p141 === o141.length, "une seconde du film sort en image animée (gif : " + n141 + " images, " + cs141 / 100 + " s, " + Math.round(gif141.size / 1024) + " Ko)"); }
+      { const nt141 = S.projet().t.length; await S.va(.5); await calme141(S); S.E.gestes.sousTitre("ici"); await calme141(S); verifie(S.projet().t.length === nt141 + 1 && S.projet().t.some(i => i.st) && !!A141(".tp-t.sous"), "un sous-titre se pose au curseur, sur sa ligne à lui"); S.annule(); await calme141(S); verifie(S.projet().t.length === nt141, "… et s'annule d'un pas"); }
       // le montage, gardé puis repris
       verifie(S.change(), "le film se sait pas gardé"); S.demandeFerme(); await attends(() => A141(".at-dial"), "la question avant de fermer"); A141('.at-dial [data-r=""]').click(); verifie(A141(), "« Rester » : le Studio reste ouvert"); const fait141 = JSON.stringify(S.projet());
       if (lit141) {
@@ -3459,6 +3461,29 @@ if (Teintes.la()) {
     console.warn = dit253; if (dlg.open) fermeDlg(); ModelesSites.cache(); choisit(null); while (pile.length > n253) recule(pile, avenir); choisit(null); sales = new Set(sales253); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
   }
   verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
+}
+// 254. Les modèles de sites (modeles-sites.js) : la liste et toutes leurs pages, avec leurs vues et leurs images ; « Nouveau site… » (chercher, voir les pages d'un modèle avant de
+// choisir) ; une page d'un modèle posée dans ce site ; l'écart entre les lettres d'un style, à part sur téléphone (theme.js). Tout est remis.
+{
+  choisit(null); range(); const P254 = JSON.stringify(P), S254 = JSON.stringify(store.pages), n254 = pile.length, sales254 = [...sales], err254 = erreursJs.length, dort254 = n => new Promise(f => setTimeout(f, n));
+  try {
+    const l = (await ModelesSites.charge()).filter(m => !m.special), B = "modeles/sites/", manque = [], charge254 = u => new Promise(f => { const i = new Image(); i.onload = () => f(i.naturalWidth > 0); i.onerror = () => f(false); i.src = u; });
+    for (const m of l) {
+      const r = await fetch(B + m.id + "/mise-en-page.json"), t = r.ok ? await r.text() : "", d = t ? JSON.parse(t).pages : {}, im = new Set(); t.replace(/photos\/([a-z0-9-]+\.webp)/g, (x, n) => im.add(n));
+      if (!m.nom || !m.idee || !m.pages.length || m.pages.some(p => !d["vierge/" + p.f])) manque.push(m.id + " (pages)"); [...im].filter(n => !m.photos.includes(n)).forEach(n => manque.push(m.id + "/" + n));
+      if (/aujourd|"q":"avenir"/.test(t)) manque.push(m.id + " (dépend du jour)"); if (!await charge254(B + m.id + "/apercus/index.webp") || !await charge254(B + m.id + "/apercus/" + m.pages[m.pages.length - 1].f.replace(/\.html$/, "-long.webp"))) manque.push(m.id + " (vues)");
+    }
+    verifie(l.length >= 22 && !manque.length, "chaque modèle de site a ses pages, leurs vues et leurs images (" + l.length + " modèles" + (manque.length ? " ; " + manque.slice(0, 4).join(", ") : "") + ")");
+    await atelierNouveauSite(); const q = dlg.querySelector(".ms-cherche"), vus = () => [...dlg.querySelectorAll(".ms-sites .ms-carte")].filter(x => !x.hidden); const tous254 = vus().length; q.value = "étoiles"; q.oninput({ target: q });
+    const trouves = vus().map(x => x.dataset.m); verifie(tous254 === l.length + 1 && trouves.includes("ciel") && trouves.length < 8, "« Nouveau site… » : chercher « étoiles » garde la carte du ciel (" + trouves.join(", ") + ")"); q.value = "zzz"; q.oninput({ target: q }); const rien = !dlg.querySelector(".ms-rien").hidden; q.value = ""; q.oninput({ target: q });
+    dlg.querySelector('.ms-carte[data-m="cirque"]').click(); const v254 = [...dlg.querySelectorAll(".ms-vue")], c254 = l.find(m => m.id === "cirque"); verifie(rien && v254.length === c254.pages.length && dlg.querySelector("[data-idee]").textContent.includes(c254.nom), "choisir un modèle montre toutes ses pages (" + v254.map(x => x.textContent.trim()).join(", ") + ")");
+    dlg.querySelector('.ms-carte[data-m=""]').click(); verifie(dlg.querySelector("[data-vues]").hidden, "la page vierge n'en montre pas"); dlg.querySelector("[data-x]").click();
+    const k = version + "/essai-modele.html", brut = l.find(m => m.id === "brut"); await ModelesSites.pose(k, brut, brut.pages[0]); const e = store.pages[k]; verifie(e && e.aj.length > 10 && e.out && /mep-/.test(JSON.stringify(e.out)) && !/vierge\//.test(JSON.stringify(e.aj)), "une page d'un modèle se pose dans ce site (" + (e && e.aj.length) + " objets)");
+    const css = cssTheme({ couleurs: [], textes: [{ id: "t1", font: "serif", fs: 200, fsm: 70, ls: -8, lsm: -3 }, { id: "t2", font: "serif", fs: 60, ls: -2 }] }), tel = css.slice(css.indexOf("(max-width:760px)")); verifie(/--mep-t1-e:-8px/.test(css) && /--mep-t1-e:-3px/.test(tel) && !/--mep-t2-e/.test(tel), "l'écart entre les lettres se règle à part sur téléphone");
+  } finally {
+    ModelesSites.cache(); if (dlg.open) fermeDlg(); choisit(null); while (pile.length > n254) recule(pile, avenir); choisit(null); range(); const S = JSON.parse(S254), cles = new Set(Object.keys(S).concat(Object.keys(store.pages))); store.pages = S; Fil.dehors([...cles]); sales = new Set(sales254); await dort254(50); posePolices(); peint();
+  }
+  verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
 }
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.

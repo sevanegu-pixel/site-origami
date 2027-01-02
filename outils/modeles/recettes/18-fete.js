@@ -1,0 +1,57 @@
+/* Invitation : toute la fête sur une seule page. Une lettre sous les lampions, le programme de la nuit, un compte à rebours, un plan et la réponse. */
+recette("fete", K => {
+  const { C, M, G, D, E, Em, T, B, F, I, L, X, c, entre, sansfin, CACHE, st, menu } = K, mil = { align: "center" };
+  const k = K.couleurs([["c1", "Crème", "#fff1df"], ["c2", "Aubergine", "#2c0b33"], ["c3", "Tomate", "#e8391f"], ["c4", "Pêche", "#ffb07a"], ["c5", "Citron vert", "#cfe25a"]]);
+  const GL = '"Gloock",serif', PI = '"Pinyon Script",cursive', FI = '"Figtree",sans-serif', N = { color: k.c2 }, P = { color: k.c1 }, R = { color: k.c3 };
+  const bt = (bg, co) => ({ bg, color: co, font: FI, gras: "700", rayon: 99, sv: { bg: k.c5, color: k.c2, sc: 1.04, duree: 250 } });
+  const ancre = nom => X("ancre", { nom, marge: 70 }, C(-600, 0, 10, { h: 10 }), C(-175, 0, 10, { h: 10 }), {}, "Ancre " + nom);
+  const MENU = [["La nuit", "#programme"], ["Y aller", "#plan"], ["Qu'apporter", "#apporter"], ["Répondre", "#repondre"]];
+  const guirlande = (y, my, co, n) => F(["ampoules", { n: n || 16 }], E(y, { h: 120 }), Em(my, { h: 70 }), c({ bg: co }, sansfin("clignote", { dur: 3 })), "Guirlande d'ampoules");
+  return {
+    nom: "Invitation", pour: "Anniversaire, mariage, fête, vernissage",
+    idee: "Toute une fête sur une seule page : la lettre sous les lampions, le programme de la nuit, un compte à rebours, le plan et la réponse.",
+    theme: { polices: ["Gloock", "Pinyon Script", "Figtree"], couleurs: k.liste, textes: [st("t1", "Grand titre", GL, 96, 52, 400, 1), st("t2", "Titre", GL, 50, 33, 400, 1.12), st("t3", "Calligraphie", PI, 84, 58, 400, 1), st("t4", "Chapô", GL, 27, 21, 400, 1.35), st("t5", "Paragraphe", FI, 19.5, 17.5, 500, 1.55)] },
+    passage: { t: "porte", cs: ["#2c0b33"] },
+    fond: () => ({ bg: k.c2, cur: { k: { t: "artifice" } } }),
+    entete: () => ({ alias: "En-tête", partout: true, place: "haut", h: 78, hm: 64, c: { bg: k.c2 }, d: { fixe: "haut" }, objets: [
+      T('<a href="index.html" style="color:inherit;text-decoration:none">Lou</a>', G(40, -30, 160, { accy: "m", fs: 54, lh: 1.1 }), G(20, -24, 120, { accy: "m", fs: 42, lh: 1.15 }), "t3", { color: k.c4 }, "Nom"),
+      X("menu", menu(MENU, { gap: 34, px: 0, py: 8, cs: k.c5, ca: k.c1, ef: "centre", bt: 44, volet: "haut", vd: "rangs", vt: 34, vf: k.c3, vc: k.c1, bf: k.c4, bc: k.c2, br: 99, al: "d" }), D(40, -21, 660, { accy: "m", fs: 19 }), D(12, -22, 44, { accy: "m", fs: 18 }), { color: k.c1, font: FI, gras: "600" }, "Menu"),
+    ] }),
+    pied: () => ({ alias: "Pied de page", partout: true, place: "bas", h: 300, hm: 280, c: { bg: k.c3, dep: "hidden" }, objets: [
+      guirlande(-6, -4, k.a("c4", 90), 18), T("À samedi", C(-500, 104, 1000, { fs: 120 }), M(78, { fs: 76 }), "t3", c(mil, P), "Au revoir"), T("Une question ? Appelez Nour, pas Lou. Lou ne sait rien.", C(-500, 234, 1000), M(178), "t5", c(mil, P), "Contact"),
+    ] }),
+    pages: [
+      { f: "index.html", nom: "La fête", idee: "Une seule page : la lettre, la nuit heure par heure, le compte à rebours, le plan, et la réponse.", sections: () => [
+        { alias: "La lettre", h: 900, hm: 860, c: { bg: k.c2, dep: "hidden" }, objets: [
+          F("cercle", C(-620, 40, 1240, { h: 1240 }), C(-330, 120, 660, { h: 660 }), { bg: k.a("c3", 32) }, "Halo"), guirlande(6, 4, k.a("c4", 90)),
+          I("lampion-rouge", C(-620, -20, 280, { h: 355 }), C(-210, 20, 130, { h: 165 }), sansfin("balance", { amp: 4, dur: 5 }), "Lampion rouge"), I("lampion-citron", C(370, -60, 240, { h: 304 }), C(90, 0, 120, { h: 152 }), sansfin("balance", { amp: 5, dur: 6 }), "Lampion citron"), I("lampion-peche", C(440, 330, 210, { h: 266 }), CACHE, sansfin("balance", { amp: 4, dur: 7 }), "Lampion pêche"),
+          F("arche", C(-320, 90, 640, { h: 860 }), C(-165, 96, 330, { h: 800 }), c({ bg: k.c1 }, K.ombre(20, 60, "#14021a80"), entre("monte", { dur: 1 })), "Lettre"), F("arche", C(-296, 114, 592, { h: 860 }), C(-153, 108, 306, { h: 800 }), c({ bg: "#00000000", bd: { e: 2, c: k.c3 } }, entre("monte", { dur: 1 })), "Filet de la lettre"),
+          T("On vous attend pour les", C(-260, 236, 520), C(-130, 206, 260), "t4", c(mil, N), "Invitation"), T("quarante ans", C(-320, 272, 640, { fs: 112, lh: 1.05 }), C(-165, 246, 330, { fs: 60, lh: 1.05 }), "t3", c(mil, R), "Quarante ans"), T("de Lou", C(-260, 396, 520, { fs: 112 }), C(-140, 316, 280, { fs: 66 }), "t1", c(mil, N), "Prénom"),
+          F(["etoile", { n: 4, k: 24 }], C(-16, 530, 32, { h: 32 }), C(-12, 402, 24, { h: 24 }), { bg: k.c3 }, "Étoile"), T("Samedi 28 août<br>de 18 h à la dernière chanson", C(-240, 582, 480, { fs: 31 }), C(-140, 444, 280, { fs: 23 }), "t4", c(mil, N), "Date"), T("Au jardin des Mirabelles. S'il pleut, dans la grange. S'il neige, aussi.", C(-200, 684, 400), C(-130, 524, 260), "t5", c(mil, N), "Lieu"), B("Je réponds", "#repondre", C(-105, 780, 210, { h: 58, fs: 19 }), C(-90, 640, 180, { h: 54, fs: 18 }), bt(k.c3, k.c1)), I("coupes", CACHE, C(-65, 704, 130, { h: 130 }), {}, "Coupes"),
+          I("gateau", C(-650, 560, 340, { h: 340 }), CACHE, entre("monte", { del: .3 }), "Gâteau"),
+        ] },
+        { alias: "La nuit, heure par heure", h: 1010, hm: 1000, c: { bg: k.c4, dep: "hidden" }, objets: [
+          ancre("programme"), T("La nuit, heure par heure", C(-500, 90, 1000), M(60), "t1", c(mil, N), "Titre"), F("", C(-1, 240, 3, { h: 690 }), C(-150, 196, 3, { h: 740 }), { bg: k.c2 }, "Fil de la nuit"),
+          ...[["18 h", "On arrive", "L'apéro est sous le tilleul, les enfants sont dedans."], ["20 h", "On mange", "Longue table, grandes casseroles. On change de place au fromage."], ["22 h", "Le gâteau", "Il y aura quarante bougies, et un extincteur."], ["23 h", "On danse", "Lou choisit la musique. Personne ne discute."], ["4 h", "La soupe", "À l'oignon, pour celles et ceux qui tiennent encore."]].flatMap(([h, t, x], i) => { const g = i % 2, y = 236 + i * 138, my = 196 + i * 150; return [F("cercle", C(-13, y + 20, 26, { h: 26 }), C(-160, my + 8, 22, { h: 22 }), c({ bg: k.c3, bd: { e: 3, c: k.c4 } }, {}), "Point " + h), T(h, C(g ? -250 : 50, y, 200, { fs: 62, lh: 1, al: g ? "right" : "left" }), C(-118, my - 6, 200, { fs: 42, lh: 1, al: "left" }), "t1", R, "Heure " + h), T(t, C(g ? 50 : -450, y, 400, { fs: 36, al: g ? "left" : "right" }), C(-118, my + 38, 280, { fs: 27, al: "left" }), "t2", N, "Moment " + h), T(x, C(g ? 50 : -390, y + 46, 340, { al: g ? "left" : "right" }), C(-118, my + 74, 280, { al: "left" }), "t5", N, "Détail " + h)]; }),
+        ] },
+        { alias: "Plus que", h: 620, hm: 650, c: { bg: k.c2, dep: "hidden", dec: { t: "confettis" } }, objets: [
+          ...[[-620, 0, 700, 640], [-200, 0, 500, 640]].map(([x, y, w, h], i) => F("", C(x + 100, y, w, { h, forme: "perso", tr: { p: [[46, 10], [54, 10], [100, 100], [i ? 30 : 0, 100]] } }), CACHE, c({ bg: k.a(i ? "c4" : "c3", 26) }, sansfin("pulse", { dur: 5 + i })), "Faisceau")), I("boule", C(-580, 30, 520, { h: 520 }), C(-130, 20, 260, { h: 260 }), sansfin("flotte", { amp: 8, dur: 6 }), "Boule à facettes"),
+          T("Plus que", C(20, 120, 560), M(300), "t3", { color: k.c4, }, "Annonce"), X("rebours", { date: "2027-08-28T18:00", ct: 62, ctm: 37, gap: 16, gapm: 10, cc: k.c1, al: "g", fin: "texte", finTexte: "C'était hier, et c'était bien." }, C(20, 232, 610, { he: 120, fs: 14 }), M(374, { he: 76, fs: 12 }), { font: GL, color: k.c4 }, "Compte à rebours"), T("De quoi trouver une chemise, apprendre un pas de danse et réparer le vélo.", C(20, 390, 480), M(480), "t4", P, "À faire d'ici là"),
+        ] },
+        { alias: "Y aller", h: 760, hm: 1010, c: { bg: k.c1, dep: "hidden" }, objets: [
+          ancre("plan"), T("Y aller, et en revenir", C(-580, 90, 560), M(60), "t1", N, "Titre"),
+          ...[["En train", "Arrêt Mirabelles, puis dix minutes à pied. Suivez la musique."], ["En voiture", "Le pré du voisin fait parking. Le voisin est invité."], ["Dormir", "La grange a douze matelas. Le treizième est à Lou."]].flatMap(([t, x], i) => [T(t, C(-580, i ? "+26" : 330, 500, { fs: 32, sous: i ? "Détail " + ["En train", "En voiture"][i - 1] : undefined }), M(i ? "+20" : 190, { fs: 27 }), "t2", R, "Comment " + t), T(x, C(-580, "+4", 440), M("+4"), "t5", N, "Détail " + t)]),
+          F("carrond", C(20, 90, 560, { h: 580 }), C(-165, 570, 330, { h: 370 }), { bg: k.c5 }, "Plan"), F("ovale", C(310, 120, 230, { h: 150, rot: -14 }), C(20, 590, 125, { h: 84, rot: -14 }), { bg: k.a("c4", 90) }, "Étang"), L(C(20, 340, 560, { h: 240 }), C(-165, 730, 330, { h: 150 }), { pts: [[0, 80], [30, 50], [62, 62], [100, 10]], courbe: true, couleur: k.c1, ep: 20 }, "Route"), L(C(150, 120, 190, { h: 520 }), C(-90, 590, 112, { h: 330 }), { pts: [[10, 0], [60, 40], [40, 70], [90, 100]], courbe: true, couleur: k.c1, ep: 14 }, "Chemin"), L(C(40, 180, 380, { h: 420 }), C(-150, 630, 224, { h: 270 }), { pts: [[0, 96], [24, 70], [56, 74], [70, 40], [96, 30]], courbe: true, couleur: k.c3, ep: 6, trait: "tirets", tl: 14, te: 12 }, "Itinéraire"), F("repere", C(376, 220, 66, { h: 88 }), C(44, 644, 46, { h: 62 }), c({ bg: k.c3 }, sansfin("rebond", { dur: 2 })), "Repère"), T("la fête", C(440, 250, 130, { fs: 46 }), C(88, 660, 76, { fs: 34 }), "t3", N, "La fête"), T("l'étang<br>(froid)", C(360, 160, 140, { fs: 18, lh: 1.2 }), CACHE, "t5", c(mil, N), "Étang"), T("gare", C(84, 590, 100, { fs: 18 }), C(-126, 890, 80, { fs: 15 }), "t5", N, "Gare"),
+        ] },
+        { alias: "Qu'apporter", h: 680, hm: 1180, c: { bg: k.c3, dep: "hidden" }, objets: [
+          ancre("apporter"), T("Qu'apporter ?", C(-500, 80, 1000), M(56), "t1", c(mil, P), "Titre"),
+          ...[["lampion-peche", "Un plat", "Salé si votre prénom commence par A à L. Sucré sinon. Les Maëlle négocient."], ["lampion-citron", "Une chanson", "Une seule, celle qui vous fait lever de votre chaise."], ["lampion-rouge", "Rien du tout", "Et surtout pas de cadeau. Ou alors un petit, bien caché."]].flatMap(([im, t, x], i) => { const X0 = -560 + i * 390, my = 130 + i * 350; return [I(im, C(X0 + 80, 206, 180, { h: 228 }), C(-60, my, 120, { h: 152 }), sansfin("balance", { amp: 3, dur: 5 + i }), "Lampion " + (i + 1)), T(t, C(X0, 446, 340), M(my + 166), "t2", c(mil, P), "Idée " + (i + 1)), T(x, C(X0, "+8", 340), M("+6"), "t5", c(mil, P), "Explication " + (i + 1))]; }),
+        ] },
+        { alias: "Répondre", h: 0, hb: 110, hm: 0, hbm: 70, c: { bg: k.c5, dep: "hidden" }, objets: [
+          ancre("repondre"), T("Alors,<br>vous venez ?", C(-580, 100, 520), M(56), "t1", N, "Titre"), T("Répondez avant le 1er août, pour les chaises.", C(-580, "+20", 400), M("+14"), "t4", N, "Chapô"), I("coupes", C(-600, 440, 420, { h: 420 }), CACHE, entre("grandit"), "Coupes"),
+          F("carrond", C(20, 90, 560, { h: 700, jusqua: "Formulaire", pad: 44 }), M("+28", { h: 680, jusqua: "Formulaire", pad: 28, sous: "Chapô" }), { bg: k.c1 }, "Carton-réponse"), X("formulaire", { champs: [{ l: "Votre nom", type: "texte", req: true }, { l: "Votre e-mail", type: "email", req: true }, { l: "Votre réponse", type: "radio", req: true, opts: "Je viens\nJe viens avec quelqu'un\nJe danse de loin" }, { l: "Votre chanson", type: "texte" }, { l: "Un mot pour Lou", type: "zone", rows: 3 }], objet: "Réponse à l'invitation", bouton: "Envoyer ma réponse", cols: 1, gap: 18, cf: "#ffffff", ce: 2, cb: k.c2, cr: 12, bf: k.c3, bc: k.c1, br: 99 }, C(64, 138, 472, { he: 560 }), C(-139, "+28", 278, { he: 560, dans: "Carton-réponse" }), { color: k.c2, st: "t5" }, "Formulaire"),
+        ] },
+      ] },
+    ],
+  };
+});

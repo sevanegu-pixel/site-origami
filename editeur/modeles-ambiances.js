@@ -110,7 +110,7 @@ function poseAmbiance(A) {
       const coul = t.couleurs.find(x => x.id === tc);
       Object.assign(s, { nom: s.nom || NOMS_STYLES_AMB[i], font: policeAmb(P_), fs: Math.round(z[0] * k), fsm: Math.round(z[1] * k), gras: P_.gras || (titre ? "700" : "400"), ital: P_.ital || "normal",
         maj: titre ? P_.maj || "none" : "none", ls: titre ? P_.ls || 0 : 0, lh: z[2], color: ecritLiee(tc, (coul ? coul.v : A.couleurs[1]).slice(0, 7)) });
-      delete s.retire;
+      delete s.retire; delete s.lsm;
     });
     t.bouton = Object.assign({ bg: "c3", co: "c1", bdc: "c3", r: 0, bd: 0, g: "600", m: "none", e: 0, f: "t5", o: "" }, A.b);
     t.page = 1; t.amb = A.id;

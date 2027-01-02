@@ -1,6 +1,6 @@
 // Les images des modèles de sites (modeles/sites/<id>/photos/) : toutes dessinées ici par du code (SVG rendu par Chromium),
 // sans photo de personne ni image prise ailleurs : libres de droit, et elles marchent sans connexion. Chaque image sort en trois
-// largeurs (-1800, -900, -500 .webp), comme celles que l'appli importe. Usage : node outils/modeles/images.js [modèle…]
+// largeurs (-1800, -900, -500 .webp), comme celles que l'appli importe ; un dessin au fond « none » garde sa transparence. Usage : node outils/modeles/images.js [modèle…]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const RACINE = path.resolve(__dirname, '../../modeles/sites');
 let graine = 1; const hasard = () => { graine = (graine * 16807) % 2147483647; return (graine - 1) / 2147483646; };
@@ -106,6 +106,10 @@ const IMAGES = {
   musique: () => { const l = []; ['#7cf2d4', '#ffb86b', '#ff6f91'].forEach((a, i) => { graine = 1100 + i; l.push(['onde-' + (i + 1), 1800, 1200, ondes(1800, 1200, a, i * 2.1)]); }); graine = 1150; l.push(['disque-1', 1800, 1800, disque(1800, 1800, '#ffb86b', '#1d2550')]); l.push(['disque-2', 1800, 1800, disque(1800, 1800, '#7cf2d4', '#3a1d50')]); return l; },
 };
 
+/* Un fichier par modèle, comme les recettes : images/<id>.js rend, avec les outils d'ici, ses images [nom, largeur, hauteur, dessin SVG]. */
+const DOS = path.join(__dirname, 'images'), OUTILS = { entre, un, grain, voileGrain, svg, hasard, seme: n => { graine = n; } };
+if (fs.existsSync(DOS)) fs.readdirSync(DOS).filter(f => /^[a-z].*\.js$/.test(f)).sort().forEach(f => { IMAGES[f.slice(0, -3)] = () => require(path.join(DOS, f))(OUTILS); });
+
 (async () => {
   const quels = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(IMAGES);
   const b = await chromium.launch(), p = await b.newPage();
@@ -114,8 +118,8 @@ const IMAGES = {
     for (const [nom, W, H, s] of IMAGES[m]()) {
       await p.setViewportSize({ width: W, height: H });
       await p.setContent(`<html><body style="margin:0">${s}</body></html>`);
-      const png = '/tmp/modele-image.png'; await p.screenshot({ path: png });
-      cp.execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\ni=Image.open(sys.argv[1]).convert('RGB')\nfor w in (1800,900,500):\n  i.resize((w,round(i.height*w/i.width)),Image.LANCZOS).save(sys.argv[2]+'-%d.webp'%w,quality=(80 if w==1800 else 82))`, png, path.join(dos, nom)]);
+      const png = '/tmp/modele-image-' + process.pid + '.png'; await p.screenshot({ path: png, omitBackground: true });
+      cp.execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\ni=Image.open(sys.argv[1]).convert('${/<\/defs><rect [^>]*fill="none"\/>/.test(s) ? 'RGBA' : 'RGB'}')\nfor w in (1800,900,500):\n  i.resize((w,round(i.height*w/i.width)),Image.LANCZOS).save(sys.argv[2]+'-%d.webp'%w,quality=(80 if w==1800 else 82),alpha_quality=50,method=6)`, png, path.join(dos, nom)]);
       console.log(m, nom);
     }
   }
