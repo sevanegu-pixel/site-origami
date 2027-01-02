@@ -65,12 +65,12 @@
     };
     return C;
   };
-  /* Inscrit un dessin : l, h la taille de sa scène ; t0 le moment où il se montre immobile ; f(D, C) rend la fonction qui dessine, le sol en y = 0 (marge en dessous : b). */
+  /* Inscrit un dessin : l, h la taille de sa scène ; t0 le moment où il se montre immobile ; f(D, C) rend la fonction qui dessine, le sol en y = 0 (marge en dessous : b ; "c" : l'origine au milieu). */
   var dessin = O.dessin = function (nom, l, h, t0, f, b) {
     S[nom] = function (D) {
-      var C = Crayon(D), L = typeof l === "function" ? l(D) : l, H = typeof h === "function" ? h(D) : h, g = f(D, C, L, H); b = b == null ? 7 : b;
+      var C = Crayon(D), L = typeof l === "function" ? l(D) : l, H = typeof h === "function" ? h(D) : h, g = f(D, C, L, H), B = b == null ? 7 : b === "c" ? H / 2 : b;
       return function (t, dt) {
-        var x = D.x, u = C.u = min(D.w / L, D.h / H) * D.k, m = D.m, s = D.d.mi ? -1 : 1, X = D.w / 2, Y = D.h / 2 + (H / 2 - b) * u;
+        var x = D.x, u = C.u = min(D.w / L, D.h / H) * D.k, m = D.m, s = D.d.mi ? -1 : 1, X = D.w / 2, Y = D.h / 2 + (H / 2 - B) * u;
         C.mx = (m.x - X) / u * s; C.my = (m.y - Y) / u; C.mp = m.p * m.k; x.save(); x.translate(X, Y); x.scale(s * u, u); g(t, dt); x.restore();
       };
     };
