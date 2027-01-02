@@ -2378,7 +2378,40 @@ if (Teintes.la()) {
     });
     verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
   } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
+}
+// 250. Les menus qui savent tout faire (elements-menu.js, modeles-menus-plus.js) : leurs genres et leurs vraies images dans « Ajouter », l'effet au survol, les sous-menus à côté
+// d'une colonne, le volet ☰, une barre tenue en bas du téléphone sur toutes les pages, les repères de la page, les images d'exemple dessinées par le logiciel.
+{
+  choisit(null); range(); const P250 = JSON.stringify(P), n250 = pile.length, k250 = clePartout(), e250 = JSON.stringify(store.pages[k250] || null), sales250 = [...sales], err250 = erreursJs.length;
+  const dort250 = n => new Promise(f => setTimeout(f, n)), pose250 = id => { choisit(null); NOUVEAUX["mod:" + id](); return sel; }, css250 = (e, q) => win.getComputedStyle(e, q);
+  try {
+    const f250 = voletAjouter.querySelector('section[data-fam="Menus et repères"]'), g250 = [...f250.querySelectorAll("h3[data-gr]")], im250 = [...f250.querySelectorAll('[data-n^="mod:menu-"] img')];
+    verifie(g250.length >= 8 && im250.length >= 100, "les menus sont rangés par genres, avec leur vraie image (" + g250.length + " genres, " + im250.length + " images)");
+    const i250 = new Image(); i250.src = im250[0].src; await i250.decode().catch(() => {}); verifie(i250.naturalWidth > 20, "l'image d'un modèle se lit (" + i250.naturalWidth + " × " + i250.naturalHeight + ")");
+    const x250 = new Image(); x250.src = exemple(3); await x250.decode().catch(() => {}); verifie(x250.naturalWidth > 20, "une image d'exemple, dessinée par le logiciel, se lit (" + x250.naturalWidth + " × " + x250.naturalHeight + ")");
+    const c250 = pose250("menu-centre"), l250 = trouve(c250).querySelector(".mepw-liens>li:last-child>a"); passe(4000); const avant = css250(l250, "::after").transform; l250.classList.add("mepw-sur"); await dort250(700);
+    verifie(avant === "matrix(0, 0, 0, 1, 0, 0)" && /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(css250(l250, "::after").transform), "l'effet au survol se montre dans l'appli (" + avant + " puis " + css250(l250, "::after").transform + ")");
+    const s250 = doc.querySelectorAll("mep-s").length, r250 = trouve(pose250("menu-rail-symboles")); ajout().data.items[1].sous = [{ l: "Un", href: "#" }, { l: "Deux", href: "#" }]; finListe(); const r2 = trouve(sel), li = r2.querySelector(".mepw-parent");
+    verifie(/^(BODY|MEP-C)$/.test(r2.parentElement.tagName) && ajout().dans === "body" && doc.querySelectorAll("mep-s").length === s250 && css250(r2).position === "fixed", "la colonne de symboles se tient à l'écran, sur toutes les pages, sans ajouter de section");
+    const so = li.querySelector(".mepw-sous"), ferme = css250(so).display; li.classList.add("mepw-ouvert"); const q = so.getBoundingClientRect(), qr = r2.getBoundingClientRect();
+    verifie(ferme === "none" && q.width > 100 && q.left >= qr.right - 30 && q.right < win.innerWidth, "son sous-menu s'ouvre à côté d'elle (" + Math.round(qr.right) + " puis " + Math.round(q.left) + " px)");
+    for (const id of ["menu-cercle", "menu-rideaux", "menu-carte"]) {
+      const n = trouve(pose250(id)).querySelector(".mepw-menu"); passe(3000); const f = n.__mwVolet(true); await dort250(900); const o = doc.querySelector("mep-o.mepw-volet"), d = o && o.firstElementChild.getBoundingClientRect(), a = o && o.querySelector("ul a");
+      verifie(!!a && a.getClientRects().length > 0 && d.left > -2 && d.right < win.innerWidth + 2 && d.height > 120, "le volet « " + id.slice(5) + " » s'ouvre dans l'écran (" + (d && [d.left, d.top, d.right, d.bottom].map(Math.round).join(" ")) + ")"); f(); doc.querySelectorAll("mep-o.mepw-volet").forEach(x => x.remove()); doc.documentElement.style.overflow = "";
+    }
+    const p250 = trouve(pose250("menu-points")), pt = p250.querySelectorAll("li").length; verifie(pt > 1 && css250(p250).position === "fixed", "les repères trouvent les parties de la page (" + pt + ")");
+    choisit(null); document.querySelector('#appareil [data-v="m"]').click(); await attends(() => appareil === "m" && doc.documentElement.clientWidth < 500, "vue téléphone", 8000);
+    const b250 = trouve(pose250("menu-barre-tel")), qb = b250.getBoundingClientRect(); verifie(css250(b250).position === "fixed" && Math.abs(qb.bottom - win.innerHeight) < 2 && qb.width > doc.documentElement.clientWidth - 3, "au téléphone, la barre de symboles tient en bas de l'écran (" + Math.round(qb.bottom) + " sur " + win.innerHeight + " px)");
+    document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "vue ordinateur", 8000);
+    const b2 = doc.querySelector('mep-a[data-id="' + b250.dataset.id + '"]'); verifie(!!b2 && css250(b2).display === "none", "sur ordinateur, elle ne se montre pas");
+  } finally {
+    if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await dort250(900); }
+    doc.querySelectorAll("mep-o.mepw-volet").forEach(x => x.remove()); doc.documentElement.classList.remove("mep-passe"); choisit(null); while (pile.length > n250) recule(pile, avenir); choisit(null);
+    if (e250 === "null") delete store.pages[k250]; else store.pages[k250] = JSON.parse(e250); sales = new Set(sales250); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P250 && erreursJs.length === err250, "menus : tout annulé, la page est comme avant, sans erreur (" + erreursJs.slice(err250).slice(0, 2).join(" ; ") + ")");
 }
 bilan.theme = themeSite().couleurs.length + " couleurs, " + themeSite().textes.length + " styles";
 bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
