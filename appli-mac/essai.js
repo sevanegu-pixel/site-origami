@@ -2476,6 +2476,30 @@ if (Teintes.la()) {
   } finally { b203.remove(); if (mode !== "edit") passeMode("edit"); MepSouris.arrete(doc); choisit(null); while (pile.length > n203) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   await dort203(100); verifie(JSON.stringify(P) === P203 && !doc.querySelector("mep-lum,mep-cur,[data-mepu]") && erreursJs.length === e203, "souris et lumière : tout annulé, sans erreur (" + erreursJs.slice(e203).join(" ; ") + ")");
 }
+// 204. Les concepts visuels (anime-concepts.js) : chaque scène du catalogue posée, prête pour le site, annulée ; l'aperçu d'une case la fait jouer et n'en laisse rien ; un texte animé à l'envers garde ses lignes
+{
+  choisit(null); const P204 = JSON.stringify(P), n204 = pile.length, e204 = erreursJs.length, dort204 = ms => new Promise(f => setTimeout(f, ms)), calme204 = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const l204 = Object.keys(MODELES).filter(k => /^con-/.test(k)), reste204 = () => doc.querySelectorAll("mep-lum,mep-cur,mep-tx").length;
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" }); const rates = []; verifie(l204.length >= 32 && l204.every(k => VIGNETTES[k]), "les concepts visuels sont au catalogue, chacun avec son image (" + l204.length + ")");
+    for (const k of l204) {
+      try {
+        const J = JSON.stringify(P), N = P.sec.length, H = pile.length; NOUVEAUX["mod:" + k](); await dort204(0); const S = P.sec[P.sec.length - 1], e = P.sec.length === N + 1 && trouve(cleSection(S)), out = e && JSON.stringify(compile(P.el, P.aj, P.ord, P.sec, P.cop));
+        if (!e || e.getBoundingClientRect().height < 200 || e.querySelectorAll("mep-a").length < 2) rates.push(k + " : pas posée"); else if (/undefined|NaN|\[object/.test(out)) rates.push(k + " : un réglage vide");
+        while (pile.length > H) recule(pile, avenir); if (JSON.stringify(P) !== J) rates.push(k + " : pas annulée");
+      } catch (e) { rates.push(k + " : " + e.message); }
+    }
+    verifie(!rates.length, "chaque concept visuel se pose et s'annule (" + (rates.slice(0, 5).join(", ") || l204.length) + ")");
+    apercuDebut("mod:con-poursuite"); verifie(!!apercuEnCours, "l'aperçu d'un concept s'ouvre"); const lum204 = () => doc.querySelector("mep-lum");
+    if (calme204) { await dort204(600); verifie(!!lum204() && !apercuEnCours.clot, "l'aperçu reste calme pour qui demande moins de mouvement"); }
+    else { await attends(() => apercuEnCours.clot && lum204() && parseFloat(lum204().style.getPropertyValue("--p")) > 0.3, "la scène qui joue pendant l'aperçu", 20000); verifie(true, "pendant l'aperçu, la scène joue : sa lampe se promène"); }
+    apercuFin(); await dort204(60); verifie(!reste204() && JSON.stringify(P) === P204, "l'aperçu fini, rien n'en reste");
+    NOUVEAUX["mod:con-envers"](); await dort204(200); const t204 = [...trouve(cleSection(P.sec[P.sec.length - 1])).querySelectorAll("mep-a")].filter(x => x.textContent.trim().length > 3), lignes204 = [];
+    for (const e of t204) { const h = e.innerHTML, droit = e.style.rotate, D0 = (e.style.setProperty("rotate", "none", "important"), MepTextes.decoupe(e, true)), a = D0 && D0.lignes.length; if (D0) MepTextes.recolle(D0); e.style.rotate = "180deg"; const D1 = MepTextes.decoupe(e, true), b = D1 && D1.lignes.length; if (D1) MepTextes.recolle(D1); if (droit) e.style.rotate = droit; else e.style.removeProperty("rotate"); if (!e.getAttribute("style")) e.removeAttribute("style"); lignes204.push(a + "/" + b + (e.innerHTML === h ? "" : " pas rendu")); }
+    verifie(lignes204.length > 1 && lignes204.every(x => /^(\d+)\/\1$/.test(x)), "un texte à l'envers se découpe ligne par ligne comme à l'endroit (" + lignes204.join(", ") + ")"); bilan.concepts = l204.length;
+  } finally { apercuFin(); choisit(null); while (pile.length > n204) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort204(80); verifie(JSON.stringify(P) === P204 && !reste204() && erreursJs.length === e204, "concepts visuels : tout annulé, sans erreur (" + erreursJs.slice(e204).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {

@@ -126,7 +126,7 @@ const CONCEPTS = (() => {
     ]) },
 
     /* ---------- lumière et nuit ---------- */
-    { id: "noir", nom: "Dans le noir", mots: "lampe de poche nuit secret cache cherche souris", groupe: "Lumière et nuit", fait: () => S(780, 620, { bg: "#08070c", lum: { t: "lampe", k: 130, f: 94, rep: "promene" } }, [
+    { id: "noir", vig: 4600, nom: "Dans le noir", mots: "lampe de poche nuit secret cache cherche souris", groupe: "Lumière et nuit", fait: () => S(780, 620, { bg: "#08070c", lum: { t: "lampe", k: 130, f: 94, rep: "promene" } }, [
       tx("il y a quelqu'un ici<br>il y a quelqu'un ici<br>il y a quelqu'un ici<br>il y a quelqu'un ici<br>il y a quelqu'un ici", [-630, 26, 1260, 118, 1.22], [-190, 24, 384, 39, 1.5], "Rubik Wet Paint", { color: VIOLET }, "Mur"), tx("trouvé.", [60, 420, 460, 130, 1.1], [-40, 430, 210, 52, 1.1], "Permanent Marker", { color: "#ffd23f" }, "Secret", { rot: -7 }), fo([-430, 250, 150, 76], [-120, 190, 92, 48], { bg: "#ffffff" }, "Œil gauche", { forme: "ellipse" }), fo([-240, 250, 150, 76], [0, 190, 92, 48], { bg: "#ffffff" }, "Œil droit", { forme: "ellipse" }),
       fo([-382, 262, 52, 52], [-90, 198, 32, 32], { bg: "#08070c", an: { m: { t: "pupille", f: 120, ray: 900 } } }, "Pupille gauche", { forme: "ellipse" }), fo([-192, 262, 52, 52], [30, 198, 32, 32], { bg: "#08070c", an: { m: { t: "pupille", f: 120, ray: 900 } } }, "Pupille droite", { forme: "ellipse" }),
     ]) },
@@ -198,8 +198,21 @@ const CONCEPTS = (() => {
     return ["texte", { html: l }, g([de[0] + i * 104, de[1] + h, 100, 96, 1.5], G), g([-176 + (r % 2 ? 0 : r ? 36 : 14) + i * 58, 50 + r * 96 + h / 2, 56, 48, 1.5], G), { font: `"${F[k % F.length]}"`, color: B[k % B.length][1], bg: B[k % B.length][0], align: "center", omb: { x: 3, y: 5, f: 8, c: "#00000055" }, an: { m: { t: "saute" } } }, "Lettre " + l];
   }
 })();
+/* Pendant l'aperçu, la scène vit sans quitter « Éditer » : son décor, ses textes, ses boucles, et sa lumière sous une souris imaginaire. Rend ce qui l'arrête. */
+function vitScene(x) {
+  const e = x && x.closest("mep-s"); if (!e || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  let va = true; const fins = [], L = [e, ...e.querySelectorAll("mep-a")].map(n => [n, (P.el[selecteur(n)] || {}).c || {}]), clair = L.find(l => aLumiere(l[1]));
+  MepDecors.joue(doc, null, 60); fins.push(() => MepDecors.arrete(doc));
+  if (clair) { MepSouris.joue(doc, clair[0], 60); fins.push(() => MepSouris.arrete(doc)); }
+  L.forEach(([n, c]) => {
+    const v = lettresCompile((c.an || {}).l), t = () => { if (va && n.isConnected) R = MepTextes.essai(n, v, { fini: () => setTimeout(t, 900) }); }; let R = null; if (v) { t(); fins.push(() => R && R.arrete()); }
+    if (!aBoucle(c.an)) return; const b = valB(c.an.b), I = imagesBoucle(b, c);
+    [["transform", "add"], ["opacity", "replace"]].forEach(([k, composite]) => { const K = I.map(q => seul(q[1], k) && Object.assign({ offset: q[0] / 100 }, seul(q[1], k))).filter(Boolean); if (K.length) try { const A = n.animate(K, { duration: b.dur * 1000, delay: b.del * 1000, iterations: Infinity, composite, easing: (COURBES[b.ease] || COURBES.vif)[1] }); fins.push(() => A.cancel()); } catch (err) {} });
+  });
+  return () => { va = false; fins.forEach(f => f()); };
+}
 (() => {
   const mini = (a, b) => `<i class="pf" style="width:60px;height:36px;background:linear-gradient(115deg,${a} 0 46%,${b} 46%)"></i>`, teintes = [["#9781ff", "#0b0a10"], ["#ed11ff", "#281467"], ["#ffd23f", "#c8232c"], ["#fffdf7", "#9781ff"], ["#281467", "#ed11ff"]], G = new Map();
-  CONCEPTS.forEach((K, i) => { if (!G.has(K.groupe)) G.set(K.groupe, []); G.get(K.groupe).push({ id: "con-" + K.id, nom: K.nom, mots: "concept visuel scène affiche hero accueil " + K.mots, ex: i, mini: mini(...teintes[i % 5]), fait: () => { const f = K.fait(); mbPolicesDe(f.objets.map(o => o[4])); return Object.assign({ sorte: "section", alias: K.nom }, f); } }); });
+  CONCEPTS.forEach((K, i) => { if (!G.has(K.groupe)) G.set(K.groupe, []); G.get(K.groupe).push({ id: "con-" + K.id, nom: K.nom, mots: "concept visuel scène affiche hero accueil " + K.mots, ex: i, mini: mini(...teintes[i % 5]), vig: { attend: K.vig || 3600, vit: 1 }, demo: vitScene, fait: () => { const f = K.fait(); mbPolicesDe(f.objets.map(o => o[4])); return Object.assign({ sorte: "section", alias: K.nom }, f); } }); });
   G.forEach((l, nom) => ajouteModeles("Concepts visuels", l, nom));
 })();
