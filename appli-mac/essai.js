@@ -2382,7 +2382,7 @@ if (Teintes.la()) {
   const calque202 = e => e && e.querySelector(":scope>mep-d"), toile202 = e => (calque202(e) || e).querySelector("canvas");
   try {
     const vides = [], c202 = document.createElement("canvas"); c202.width = 320; c202.height = 180; const gl202 = !!document.createElement("canvas").getContext("webgl");      // sans WebGL, un simple dégradé immobile remplace les décors fluides
-    for (const t of Object.keys(DECORS)) { try { const f = MepDecors.vignette(c202, decorCompile({ t }), 1280, 720), q = (MepDecors.scenes[t] || {}).t0 || 12; f(q); const a = lit202(c202); let vif = false; for (const k of [0.7, 1.9, 3.3]) { f(q + k); if (ecart202(a, lit202(c202))) { vif = true; break; } } if (plein202(a) < 6 || !vif && gl202) vides.push(t); } catch (e) { vides.push(t + " : " + e.message); } await dort202(0); }
+    for (const t of Object.keys(DECORS)) { try { const f = MepDecors.vignette(c202, decorNeutre({ t }), 1280, 720), q = (MepDecors.scenes[t] || {}).t0 || 12; f(q); const a = lit202(c202); let vif = false; for (const k of [0.7, 1.9, 3.3]) { f(q + k); if (ecart202(a, lit202(c202))) { vif = true; break; } } if (plein202(a) < 6 || !vif && gl202) vides.push(t); } catch (e) { vides.push(t + " : " + e.message); } await dort202(0); }
     verifie(!vides.length, "les décors se dessinent et bougent (" + (vides.slice(0, 6).join(", ") || Object.keys(DECORS).length) + ")");
     verifie(FAMILLES_MODELES.find(x => x[0] === "Décors animés")[1].every(k => k === "dec-aucun" || VIGNETTES[k]), "chaque décor du catalogue a son image");
     win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel, s202 = trouve(S); s202.scrollIntoView({ block: "center", behavior: "instant" }); rubVoulue = "fond"; peint(); await dort202(60);
