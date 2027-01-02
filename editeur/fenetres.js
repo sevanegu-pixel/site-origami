@@ -60,7 +60,7 @@ function voirFen() {                  // rejoue dans la page l'apparition de la 
   if (win.matchMedia("(prefers-reduced-motion: reduce)").matches) { dit("Cet ordinateur demande « moins de mouvement » : l'apparition ne joue pas ici, elle jouera chez les visiteurs qui ne l'ont pas demandé"); return; }
   v.removeAttribute("data-ouvert"); void v.offsetWidth;
   H.classList.add("mep-voirf"); v.setAttribute("data-ouvert", "");
-  clearTimeout(voirFen.m); voirFen.m = setTimeout(() => H.classList.remove("mep-voirf"), (f.dur == null ? 300 : +f.dur || 0) + 400);
+  clearTimeout(voirFen.m); voirFen.m = setTimeout(() => H.classList.remove("mep-voirf"), dureeFen(f) + 400);
 }
 
 /* ---------- créer ---------- */
@@ -173,13 +173,13 @@ function fenFaite(nom) {              // pose une fenêtre toute faite et l'ouvr
 }
 function poseFenFaite(f) {            // f : ce que rend fait() d'une fenêtre toute faite, ou d'un modèle de fenêtre (modeles.js)
   fixeTheme();
-  f = Lisible.section(Lisible.place(f));
+  const brut = f; f = Lisible.section(Lisible.place(f));
   const d = Object.assign({ w: f.w, h: f.h }, f.d), m = Object.assign({ w: f.wm, h: f.hm }, f.m), c = accentsTheme(copie(f.c));
   if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
   c.fen = copie(f.fen);
   const s = creeFen({ d, m, c, alias: f.alias });
-  f.objets.forEach(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
-  sel = s; sels = [s]; cote = "haut"; rendu(); valide(); peint();
+  const faits = f.objets.map(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
+  sel = s; sels = [s]; cote = "haut"; rendu(); valide(); peint(); Lisible.replace(brut, faits, s);
   const ouv = ((P.el[s].c.fen || {}).ouv) || "";
   dit(`Fenêtre « ${nomFen(fenDe(s))} » ajoutée. ${ouv ? "Elle s'ouvrira toute seule (réglage « Ouverture », à droite)." : "Elle s'ouvre par un lien : groupe « Lien » d'un bouton, « Ouvre la fenêtre »."}`);
 }
@@ -234,8 +234,8 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
     ${f.libre ? `<p class="petit">Pour un bandeau d'information qui ne gêne pas la lecture. Dans l'appli, la page s'assombrit un peu le temps de composer la fenêtre.</p>` : couleur("Couleur", "c.fen.fond") + `<p class="petit">L'opacité du voile : la petite case en %, à côté de la couleur.</p>` + num("Flou de la page", "c.fen.flou", { min: 0, max: 30, u: "px" })
       + sous("Dégradé") + couleur("Vers", "c.fen.vdeg") + num("Angle", "c.fen.vang", { min: 0, max: 360, pas: 5, u: "°", ph: 180 }) + (f.vdeg ? `<div class="outils">${bouton("fenVoileUni", "Sans dégradé")}</div>` : `<p class="petit">Choisir une seconde couleur : le voile passe de l'une à l'autre.</p>`)
       + sous("Image") + `<div class="outils">${bouton("fenVoileImage", f.vimg ? "Changer l'image…" : "Choisir une image…")}${f.vimg ? bouton("fenVoileSans", "Retirer") : ""}</div><p class="petit">L'image remplit l'écran derrière la fenêtre ; la couleur du voile la teinte (baisser son opacité pour mieux voir l'image).</p>`}`);
-  h += groupe("fenanim", "Apparition", `${choix("Elle arrive", "c.fen.anim", [["", "En fondu"], ["zoom", "En grossissant"], ["haut", "Du haut"], ["bas", "Du bas"], ["gauche", "De la gauche"], ["droite", "De la droite"], ["aucune", "D'un coup"]])}
-    ${num("Durée", "c.fen.dur", { min: 0, max: 2000, pas: 50, u: "ms", ph: 300 })}
+  h += groupe("fenanim", "Apparition", `${choix("Elle arrive", "c.fen.anim", [["", "En fondu"], ["zoom", "En grossissant"], ["haut", "Du haut"], ["bas", "Du bas"], ["gauche", "De la gauche"], ["droite", "De la droite"], ["deplie", "Se déplie, comme du papier"], ["retourne", "Se retourne"], ["porte", "S'ouvre comme une porte"], ["tombe", "Tombe et rebondit"], ["ressort", "Surgit, comme un ressort"], ["tourbillon", "Arrive en tourbillon"], ["enseigne", "Se balance, comme une enseigne"], ["feuille", "Tombe comme une feuille"], ["tele", "S'allume, comme un vieux téléviseur"], ["rideau", "S'ouvre comme un rideau"], ["store", "Se déroule comme un store"], ["iris", "S'ouvre en rond"], ["glitch", "Avec un glitch"], ["aucune", "D'un coup"]], true)}
+    ${num("Durée", "c.fen.dur", { min: 0, max: 3000, pas: 50, u: "ms", ph: FEN_ANIMS[f.anim] || 300 })}
     <div class="outils">${bouton("fenVoir", "▶ Voir")}</div>
     ${choix("Elle repart", "c.fen.part", [["", "En fondu"], ["retour", "Par où elle est arrivée"], ["aucune", "D'un coup"]])}`);
   return h;

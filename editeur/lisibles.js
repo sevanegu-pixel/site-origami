@@ -83,13 +83,14 @@ const Lisible = (() => {
   }
   function section(f) {
     if (!f || !f.objets || !themeSite()) return f;
-    const r = Object.assign({}, f, { c: copie(f.c || {}), objets: f.objets.map(copie) }), P0 = page(), H = f.h || 600, HM = f.hm || H, poses = [];
+    const r = Object.assign({}, f, { c: copie(f.c || {}), objets: f.objets.map(copie) }), fen = f.sorte === "fenetre" && (f.fen || {}), H = f.h || 600, HM = f.hm || H, poses = [];
+    const L = f.sorte !== "section" && f.w || 1280, LM = f.sorte !== "section" && (f.wm || f.sorte === "objets" && f.w) || 390, P0 = fen && !fen.libre ? dessous(fen.fond || FEN_VOILE, page()) : page();      // sous une fenêtre, il y a son voile
     const sol = (q, H, k) => {         // ce qu'il y a sous une place ; k : "q" à l'ordinateur, "m" au téléphone
       const y = Math.min(H, q[1] + Math.min(20, ((q[3] - q[1]) || 40) / 2)), x = (q[0] + q[2]) / 2; let g = fondDe(r.c, P0, Math.max(0, Math.min(1, y / H)));
       poses.forEach(p => { const z = p[k]; if (x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3]) g = p.photo ? null : sousForme(p, g, (y - z[1]) / Math.max(1, z[3] - z[1])); }); return g;
     };
     r.objets.forEach(o => {
-      const [type, data, d, tel] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, 1280, H), m = cadre(tel || d || {}, tel ? 390 : 1280, HM), g = sol(q, H, "q");
+      const [type, data, d, tel] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, L, H), m = cadre(tel || d || {}, tel ? LM : L, HM), g = sol(q, H, "q");
       const c0 = copie(c); try { unObjet(type, data || {}, c, g, type === "menu" && tel ? sol(m, HM, "m") : undefined); } catch (e) { console.error(e); }
       if (PHOTOS.test(type)) poses.push({ q, m, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, m, c, c0 });
     });
@@ -186,7 +187,7 @@ const Lisible = (() => {
       L.forEach(([f, faits, s]) => {
         const r = place(f), S = P.el[s]; if (!S) return;
         r.objets.forEach((o, i) => { const it = P.el[faits[i]]; if (!it) return; [["d", 2], ["m", 3]].forEach(([q, n]) => { const p = o[n]; if (!p || !it[q]) return; met(it[q], "y", p.y); if (it[q].h != null) met(it[q], "h", p.h); if (p.ha) met(it[q], "ha", p.ha); if (p.fs != null && it[q].fs !== p.fs) { it[q].fs = p.fs; change = true; } if (p.lh != null) met(it[q], "lh", p.lh); }); });
-        if (f.sorte !== "fenetre") { met(S.d, "h", r.h); met(S.m, "h", r.hm); }
+        if (f.sorte !== "fenetre") { met(S.d, "h", r.h); met(S.m, "h", r.hm); } else { if (f.hb != null && S.d.hv == null) met(S.d, "h", r.h); if (f.hbm != null && S.m.hv == null) met(S.m, "h", r.hm); }      // une fenêtre garde la hauteur qu'elle dit, sauf si elle suit son contenu
       });
       if (!change) return;
       rendu(); if (!enApercu && !apercuEnCours) Fil.redit(); calqueAJour();
