@@ -239,9 +239,9 @@ function accrocheBoite(s, S, e, g, force) {      // la même règle que dans une
 
 /* ---------- ajouter dans une boîte ---------- */
 function boitePour(type, commun) {    // une boîte est choisie, ou un objet dedans : ce qu'on ajoute y arrive (une autre boîte se pose à côté). Pareil dans un onglet, un volet, un bloc, même pour une boîte (zones.js) ; mais pas pour ce qui s'épingle sur toutes les pages (commun)
-  if (sels.length !== 1 || type === "separateur") return null;
+  if (sels.length !== 1 || /^(separateur|reperes)$/.test(type)) return null;
   const V = commun ? null : Zones.cibleAjout(), B = V ? null : type === "boite" ? Zones.autourDe(porteurDe(sel)) : estBoite(sel) ? sel : boiteDe(sel), e = V ? Zones.panneau(V.M, V.i) : B && !(commun && Zones.est(B)) && trouve(B); if (!e) return null;
-  const r = e.getBoundingClientRect(); if (!r.width || r.bottom <= 40 || r.top >= win.innerHeight - 40) return null;
+  const r = e.getBoundingClientRect(); if (!r.width || (V && V.sur ? false : r.bottom <= 40 || r.top >= win.innerHeight - 40)) return null;
   return V ? Zones.cree(V.M, V.i) : B;
 }
 function logeNeuf(s, ici) {           // un objet qu'on vient d'ajouter dans une boîte : sa place, sur chaque appareil ; ici : là où on a cliqué (l'outil « Texte »)

@@ -180,14 +180,14 @@ const Zones = (() => {
         const p = cadreEn(s); pousse([s], Math.max(-p.l, Math.min(0, z.clientWidth - p.r)), Math.max(0, -p.t)); rendu(); return;
       }
       const p = cadreEn(s), c = o.cotes && o.cotes[s] || cote, L = trouve(Z).clientWidth - (p.r - p.l); pousse([s], (c ? L * (c > 0 ? 1 : 0.5) : 0) - p.l, 0);
-      const l = autres(Z, reste), tot = o.ordre && !fin ? l.filter(x => rang(x.s) >= 0 && rang(x.s) < rang(s)) : l; poseBloc([s], tot.map(x => x.p), l.filter(x => !tot.includes(x)));
+      const l = autres(Z, reste.concat(s)), tot = o.ordre && !fin ? l.filter(x => rang(x.s) >= 0 && rang(x.s) < rang(s)) : l; poseBloc([s], tot.map(x => x.p), l.filter(x => !tot.includes(x)));
     };
     const caches = ss.filter(s => geoVu(s).hide), reste = o.ordre ? ss.slice().sort((a, b) => rang(a) - rang(b)) : ss.slice();      // reste : ceux qui n'ont pas encore leur place
     reste.filter(s => !caches.includes(s)).forEach(s => { reste.splice(reste.indexOf(s), 1); un(s); });
     caches.forEach(s => { const g = geoDe(s, true); delete g.hide; reste.splice(reste.indexOf(s), 1); un(s, true); geoDe(s, true).hide = true; rendu(); });      // masqué sur cet appareil : tout en bas, pour le jour où on le montrera
     finPose(ss, avant);
   }
-  function logeNeuf(ss, ici) { const vu = appareil; ["d", "m"].forEach(q => surAppareil(q, () => logeTous(ss, { ici: q === vu ? ici : null }))); }
+  function logeNeuf(ss, ici) { const vu = appareil, tab = ss.filter(s => P.el[s].t); ["d", "m", "t"].forEach(q => { const l = q === "t" ? tab : ss; if (l.length) surAppareil(q, () => logeTous(l, { ici: q === vu ? ici : null })); }); }
   function logeBloc(ss, D) {          // plusieurs objets collés ensemble : dans leur disposition (D, editeur.js), à la suite de ce que le panneau contient, plus petits s'ils n'y tiennent pas
     const Z = boiteDe(ss[0]); devoile(trouve(Z)); const avant = sans(ss, () => assise(moduleDe(Z))), W = trouve(Z).clientWidth;
     ss.forEach((s, i) => { const g = nu(s); g.x = Math.round(D.l[i].x); g.y = Math.round(D.l[i].y); }); rendu();
@@ -270,7 +270,8 @@ const Zones = (() => {
      Un clic dans un onglet, un volet ou un bloc du module choisi dit où l'on veut travailler : c'est là qu'arrive ce qu'on ajoute ensuite (un module qu'on
      vient de poser ou de déplacer, lui, ne prend rien). Pareil pour un objet choisi qui y est déjà. Le panneau s'entoure d'un pointillé. */
   let visee = null;
-  const vise = (M, i) => { visee = { M, i }; marque(); };
+  const vise = (M, i, sur) => { visee = { M, i, sur }; marque(); };      // sur : demandé depuis le volet de droite, c'est là que ça va, même hors de l'écran
+  const enEcran = (M, i) => { const p = panneau(M, i), r = p && p.getBoundingClientRect(); if (r && r.width && (r.bottom <= 40 || r.top >= win.innerHeight - 40)) montre(p); };
   function clic(x) {                  // un simple clic dans la page, sur cet élément
     const q = entreeSous(x); visee = q && sels.length === 1 && sel === q.M && !verrou(q.M) ? q : null; marque();
   }
@@ -286,7 +287,13 @@ const Zones = (() => {
   }
   function marque() {                 // le pointillé du panneau où arrivera ce qu'on ajoute
     if (!doc) return; const V = mode === "edit" ? cibleAjout() : null, Z = !V && mode === "edit" && sels.length === 1 ? autourDe(porteurDe(sel)) : null, q = V || (Z && entreeDe(Z)), p = q && panneau(q.M, q.i);
-    doc.querySelectorAll("[data-mep-vise]").forEach(e => { if (e !== p) e.removeAttribute("data-mep-vise"); }); if (p) p.setAttribute("data-mep-vise", "");
+    doc.querySelectorAll("[data-mep-vise]").forEach(e => { if (e !== p) e.removeAttribute("data-mep-vise"); }); if (p) p.setAttribute("data-mep-vise", ""); devant();
+  }
+  function fondDe(e) { for (; e; e = e.parentElement) { const c = win.getComputedStyle(e).backgroundColor; if (c && c !== "transparent" && !/,\s*0\)$|\/\s*0\)$/.test(c)) return c; } return "#fff"; }      // la couleur qu'on voit derrière
+  function devant() {                 // ici, rien n'est poussé : un module plus haut qu'à l'arrivée sur la page (un volet ouvert) passe devant ce qui est dessous, sur la couleur de sa section, pour se lire et se régler
+    const l = mode === "edit" && doc.__mwEcart ? P.aj.filter(a => a.data && a.data.pousse && /^(onglets|accordeon)$/.test(a.type)).map(a => trouve(cleAjout(a))).filter(m => m && m.offsetWidth && doc.__mwEcart(m) > 1) : [], tous = new Set();
+    l.forEach(m => { for (let p = m; p; p = autour(p)) tous.add(p); const S = zoneAccroche(selecteur(hors(m))) || zoneAccroche(cleAjout(ajoutRacine(ajoutDe(selecteur(m))))); if (S && S !== doc.body) tous.add(S); const r = coque(selecteur(m)); if (r) { r.style.setProperty("--mep-voile", fondDe(m)); tous.add(r); } });
+    doc.querySelectorAll("[data-mep-devant]").forEach(e => { if (!tous.has(e)) { e.removeAttribute("data-mep-devant"); e.style.removeProperty("--mep-voile"); } }); tous.forEach(e => { if (!e.hasAttribute("data-mep-devant")) e.setAttribute("data-mep-devant", ""); });
   }
 
   /* ---------- le volet de droite ---------- */
@@ -320,8 +327,8 @@ const Zones = (() => {
   });
   const FAITS = {
     zoneVoir: ev => { const e = trouve(ev.currentTarget.dataset.s); if (e) { survol = null; choisit(e, false, true); montre(e); } },
-    zoneAjoute: ev => { const { i, n } = ev.currentTarget.dataset; ouvre(sel, +i); vise(sel, +i); NOUVEAUX[n](); },
-    zoneCatalogue: ev => { const i = +ev.currentTarget.dataset.i; ouvre(sel, i); vise(sel, i); if (document.body.classList.contains("sans-gauche")) document.querySelector("#replier").click(); document.querySelector('#onglets [data-v="ajouter"]').click(); dit(`Ce que tu ajoutes maintenant arrive dans ${mot(sel, i, "le")}`, 6000); },
+    zoneAjoute: ev => { const { i, n } = ev.currentTarget.dataset; ouvre(sel, +i); vise(sel, +i, true); enEcran(sel, +i); NOUVEAUX[n](); },
+    zoneCatalogue: ev => { const i = +ev.currentTarget.dataset.i; ouvre(sel, i); vise(sel, i, true); enEcran(sel, i); if (document.body.classList.contains("sans-gauche")) document.querySelector("#replier").click(); document.querySelector('#onglets [data-v="ajouter"]').click(); dit(`Ce que tu ajoutes maintenant arrive dans ${mot(sel, i, "le")}`, 6000); },
     zoneTexte: ev => detache(+ev.currentTarget.dataset.i),
     zoneEmpile: ev => { const i = +ev.currentTarget.dataset.i, x = entrees(ajout())[i], Z = x && x.z ? cleZ(x.z) : null; if (!Z) return; ouvre(sel, i); if (!empile(Z)) { dit("Rien à empiler ici"); return; } valide(); peint(); dit("Objets empilés pour le téléphone"); },
   };
@@ -334,6 +341,7 @@ const Zones = (() => {
 
   const CSS = 'html.mep-edit .mepw-z>mep-a[data-type="boite"]{outline:0!important}html.mep-edit .mepw-z>mep-a[data-type="boite"]::before{content:none!important}'
     + "html.mep-edit [data-mep-vise]{outline:1.5px dashed #9781ff;outline-offset:3px}html.mep-edit [data-mep-lache]{outline:3px solid #9781ff;outline-offset:3px;background-image:linear-gradient(#9781ff1f,#9781ff1f)}"
+    + "html.mep-edit :is(mep-a,mep-s,section,header,footer)[data-mep-devant]{z-index:900!important}html.mep-edit .mepw[data-mep-devant]{background-color:var(--mep-voile)}"
     + "html.mep-edit :is(.mepw-ong-c,.mepw-acc-c):empty{min-height:64px!important;position:relative}"
     + "html.mep-edit :is(.mepw-ong-c,.mepw-acc-c):empty::before{content:'Glisser ou ajouter ici n’importe quel objet';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;text-align:center;font:400 13px/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#fff;text-shadow:0 0 5px #0b0a10,0 0 2px #0b0a10;opacity:.85;pointer-events:none}";
 

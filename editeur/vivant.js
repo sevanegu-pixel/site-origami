@@ -415,8 +415,8 @@ function mepVit(doc) {
     var x = ({ c: 0.5, d: 1 }[a.charAt(0)] || 0) * W + (p[3] || 0) + w / 2, y = ({ m: 0.5, b: 1 }[a.charAt(1)] || 0) * H + p[0] + h / 2;
     return { n: n, g: x - dx, d: x + dx, h: y - dy, b: y + dy, v: a.charAt(1), h0: h, k: co * p[2], tourne: !!p[1] || p[2] !== 1 };
   }
-  function ecart(n) {                 // de combien un module qui pousse est plus haut qu'à l'arrivée sur la page, par les volets qu'on a ouverts ou fermés
-    var r = edition() ? null : [].filter.call(n.children, function (x) { return x.hasAttribute("data-pousse"); })[0], ds = r ? miens(r, "details") : [], t = 0, la, cs, on, k;
+  function ecart(n, vrai) {               // de combien un module qui pousse est plus haut qu'à l'arrivée sur la page, par les volets qu'on a ouverts ou fermés
+    var r = edition() && !vrai ? null : [].filter.call(n.children, function (x) { return x.hasAttribute("data-pousse"); })[0], ds = r ? miens(r, "details") : [], t = 0, la, cs, on, k;
     if (!r) return 0;
     la = r.getAttribute("data-pousse").split(",");
     if (r.classList.contains("mepw-acc")) {
@@ -515,7 +515,7 @@ function mepVit(doc) {
   }
   function zones() {
     var Z = tous(doc, "mep-a").filter(function (z) { return z.__mepZ; }), P = edition() ? [] : tous(doc, "mep-a>.mepw[data-pousse]"), S = doc.__mwZones;
-    doc.__mwHauteurs = hauteurs;
+    doc.__mwHauteurs = hauteurs; doc.__mwEcart = function (n) { return ecart(n, true); };      // l'éditeur, où rien n'est poussé, met devant ce qui s'est allongé (zones.js)
     if (Z.length || P.length || (doc.__mwPousse || []).length) hauteurs();
     if (!Z.length && !P.length) { if (S) { S.ro.disconnect(); S.vus = []; } return; }
     if (!win.ResizeObserver) return;
