@@ -5,7 +5,7 @@
    S'ouvre par tout lien « #resa-<date ou événement> », « #resa » (toutes les dates), et « #resa=<numéro>.<secret> », le lien du mail, pour changer ou annuler.
    La page a déjà tout : la fenêtre s'ouvre tout de suite, et les places qui restent, demandées au script, s'y mettent à jour une seconde plus tard.
    Une demande porte un numéro tiré une fois : renvoyée après une coupure, elle ne réserve pas deux fois.
-   window.mepResa : { ouvre(id), places, pose(données, { phase, apercu }) } ; le dernier sert à l'aperçu de l'éditeur. */
+   window.mepResa : { ouvre(id), sort(), places, met(données), pose(données, { phase, apercu }) } ; les deux derniers servent à l'éditeur, « Naviguer » et l'aperçu. */
 (function () {
   "use strict";
   var win = window, doc = document, src = doc.getElementById("mep-resa"), D = null;
@@ -348,17 +348,21 @@
     if (win.parent === win) try { win.history.pushState({ mepResa: 1 }, "", h); pousse = true; } catch (e) {}      // « Retour » la ferme, et son adresse peut se copier
   }, true);
   win.addEventListener("hashchange", function () { if (!boite || !boite.open) parAdresse(win.location.hash); });
-  win.mepResa = { ouvre: ouvre, places: function () { return P; }, mots: MOTS, pose: function (d, o) {      // l'aperçu dans l'éditeur : rien ne part, rien ne se clique
+  win.mepResa = { ouvre: ouvre, sort: function () { if (boite) { ferme(); racine.host.remove(); boite = racine = S = null; } }, places: function () { return P; }, mots: MOTS, met: function (d) { lis(d); habille(); decore(); }, pose: function (d, o) {      // l'aperçu dans l'éditeur : rien ne part, rien ne se clique
     lis(d); cree(); P = {}; var x = parId[o.date] || L.filter(ouverte)[0] || L[0]; if (!x) return; if (o.reste != null) P[x.i] = o.reste; S = neuve(x); S.apercu = true; S.n[0] = 2; if (o.v) S.v = copie(S.v, o.v); S.phase = o.phase === "attente" ? "form" : o.phase || "form"; if (o.phase === "attente") { x.att = 1; P[x.i] = [0, "attente"]; }
     if (S.phase === "fait") { S.r = { id: S.id, q: 2, pl: x.tf && x.tf.length ? [[x.tf[0][0], 2]] : [], du: aPayer(x), o: [], s: "ok" }; S.mail = true; } if (S.phase === "gere") { S.r = { q: 2, pl: x.tf && x.tf.length ? [[x.tf[0][0], 2]] : [], s: "ok", p: S.v.p, n: S.v.n }; S.avant = ""; }
     if (S.phase === "mal") S.mal = T("eReseau"); allure(null); repeint(); montre();
   } };
   try { lis(JSON.parse(src.textContent)); } catch (e) { return; }
   if (!D.l && !D.u) return;
+  function habille() {
+    if (habille.la) return; habille.la = true; var o = doc.createElement("style"); o.textContent = "mep-resa{all:initial!important;display:contents!important}.mep-resa-off{pointer-events:none;opacity:.6}"; doc.head.appendChild(o);
+  }
   function pret() {
-    var o = doc.createElement("style"); o.textContent = "mep-resa{all:initial!important;display:contents!important}.mep-resa-off{pointer-events:none;opacity:.6}"; doc.head.appendChild(o); decore(); if (!edition()) parAdresse(win.location.hash);
+    habille(); decore(); if (!edition()) parAdresse(win.location.hash);
     var l = doc.querySelectorAll("[data-resa]"); if (!l.length || !D.u || edition()) return;      // les places se demandent quand un bouton approche de l'écran, pas à chaque page ouverte
     if (!win.IntersectionObserver) return places(); var o = new IntersectionObserver(function (e) { if (e.some(function (y) { return y.isIntersecting; })) { o.disconnect(); places(); } }, { rootMargin: "300px" }); [].forEach.call(l, function (b) { o.observe(b); });
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", pret); else pret();
+  win.addEventListener("load", function () { decore(); });      // un agenda écrit par un script de la page arrive après
 })();

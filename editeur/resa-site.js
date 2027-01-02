@@ -107,11 +107,11 @@ const ResaSite = (() => {
   const demandeTout = () => `<p class="rs-sous">Pour toutes les dates qu'on réserve sur le site. Un événement ou une date peut avoir les siens : « Les gens », la date, puis ses réglages à droite.</p>` + demandeHtml("s", G(), null) + `<p class="rs-sous">Le nom et l'e-mail sont toujours demandés : c'est là que part la confirmation. La jauge, les tarifs et les options se règlent sur chaque date.</p>`;
 
   /* dans la fiche de droite : comment cette date se réserve */
-  const mode = r => r.m === "non" ? "" : r.m || "";
+  const facon = r => r.m === "non" ? "" : r.m || "";
   const BOUTONS = [["", "Pas de bouton"], ["site", "Sur ce site"], ["lien", "Un lien, une billetterie"], ["mail", "Par mail"], ["tel", "Par téléphone"]];
   const siens = r => ["att", "tel", "msg", "max", "f", "inf", "pay", "qs"].filter(k => r[k] != null && r[k] !== "" && !(Array.isArray(r[k]) && !r[k].length)).length;
   function deDate(x, r) {
-    const m = mode(r), com = G(), n = siens(r), d = Resa.date(x.i) || {}, seul = !ResaRelie.relie();
+    const m = facon(r), com = G(), n = siens(r), d = Resa.date(x.i) || {}, seul = !ResaRelie.relie();
     return choix("r.m", "Le bouton « Réserver » du site", m, BOUTONS) + (m === "lien" ? champ("r.u", "L'adresse", r.u || "", { p: "https://…", c: r.u && !/^https?:\/\/\S+$/i.test(r.u) ? "mal" : "" }) : m === "mail" ? champ("r.u", "À quelle adresse", r.u || "", { p: mailSite() || "nom@exemple.org" }) : m === "tel" ? champ("r.u", "Le numéro", r.u || "", { p: "+41 22 000 00 00" }) : "")
       + (m === "site" ? `${champ("r.o", "On réserve dès", (r.o || "").replace(" ", "T"), { type: "datetime-local", t: "Vide : tout de suite" })}${ferme("r", r, com)}<button class="rs-plus" data-a="s-plus" aria-expanded="${plus}">${plus ? "▾" : "▸"} Ce qu'on demande${n ? ` (${n} à part)` : ", comme partout"}</button>${plus ? demandeHtml("r", r, com) : ""}
         <div class="rs-gestes un"><button data-a="s-voir">Voir la fenêtre des visiteurs</button></div>${d.cap === undefined || d.cap === "" ? `<p class="rs-sous">Sans jauge, on réserve sans limite.</p>` : ""}${seul ? `<p class="rs-sous">${envoiSite() ? "Le script Google du site n'est pas encore relié" : "Sans script Google"} : la messagerie du visiteur s'ouvre avec sa demande écrite. <button class="lien" data-a="s-google">${envoiSite() ? "Le relier" : "Tout recevoir ici"}</button></p>` : ""}` : "");
@@ -162,8 +162,9 @@ const ResaSite = (() => {
 
   /* ---------- l'aperçu : la vraie fenêtre, sur la page ouverte ---------- */
   const calme = "dialog.rv.calme::before,dialog.rv.calme,dialog.rv.calme *{animation:none!important}";
+  const adresseVit = () => new URL("resa-vit.js" + ((document.querySelector('script[src*="resa-site.js"]') || { src: "" }).src.match(/\?.*$/) || [""])[0], document.baseURI).href;
   function pageHtml() {
-    const json = t => JSON.stringify(t).replace(/</g, "\\u003c"), vit = new URL("resa-vit.js" + ((document.querySelector('script[src*="resa-site.js"]') || { src: "" }).src.match(/\?.*$/) || [""])[0], document.baseURI).href;
+    const json = t => JSON.stringify(t).replace(/</g, "\\u003c"), vit = adresseVit();
     let base = document.baseURI, tete = "", corps = "", ca = "", ht = 'lang="fr"';
     if (typeof doc !== "undefined" && doc && doc.body) {
       base = doc.baseURI; const attr = (e, sans) => [...e.attributes].filter(y => !/^on/i.test(y.name)).map(y => `${y.name}="${e_(y.name === "class" ? y.value.replace(/\bmep-(edit|passe)\b/g, "") : y.value)}"`).join(" ");
@@ -172,6 +173,25 @@ const ResaSite = (() => {
       const m = b.querySelector("main") || b; [...m.children].filter(y => !/^(HEADER|NAV|STYLE)$/.test(y.tagName)).slice(3).forEach(y => y.remove()); corps = b.innerHTML;
     }
     return `<!doctype html><html ${ht}><head><meta charset="utf-8"><base href="${e_(base)}">${tete}<style>html,body{overflow:hidden!important}body>*:not(mep-resa){pointer-events:none}*{animation-duration:.01s!important;transition:none!important}</style></head><body ${ca}>${corps}<script id="mep-resa" type="application/json">${json({ u: "apercu", l: [] })}</script><script src="${e_(vit)}"></script></body></html>`;
+  }
+  /* ---------- « Naviguer » : sur la page ouverte, ce qui se réserve s'ouvre comme chez le visiteur, avec les réglages du moment ---------- */
+  function suitLiens(d) {
+    d.defaultView.addEventListener("click", ev => {
+      const b = ev.target.closest && ev.target.closest('[data-resa],a[href^="#resa"]'), m = b && /^#?resa(?:-([\w-]+))?$/.exec(b.dataset.resa ? "resa-" + b.dataset.resa : b.getAttribute("href")); if (mode !== "nav" || !m || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      ev.preventDefault(); ev.stopPropagation(); if (b.getAttribute("aria-disabled") === "true") return;
+      visiteur(d).then(M => { if (mode === "nav" && !M.ouvre(m[1] || "", b)) dit("Plus rien à réserver ici : les dates sont passées, ou ne se réservent pas sur le site"); }, () => dit("La fenêtre de réservation ne s'est pas chargée"));
+    }, true);
+  }
+  function visiteur(d) {              // la fenêtre des visiteurs dans cette page : celle que le site y a mise, ou la nôtre
+    const W = d.defaultView, g = G(), c = {}; ["lg", "al", "m"].forEach(k => { if (g[k]) c[k] = g[k]; });
+    const met = () => { W.mepResa.met({ u: envoiSite(), mail: mailSite(), nom: reglagesSite().nom || "", tz: A.lis().tz || "Europe/Zurich", c, e: {}, l: L.donnees().map(x => Object.assign({}, x, x.img ? { img: voir(x.img) } : {})) }); return W.mepResa; };
+    if (W.mepResa) return Promise.resolve(met());
+    return visiteur.vole || (visiteur.vole = new Promise((ok, non) => {
+      const o = d.createElement("script"), s = d.createElement("script"); o.id = "mep-resa"; o.type = "application/json"; o.textContent = "{}"; s.src = adresseVit(); s.onload = () => W.mepResa ? ok(met()) : non(); s.onerror = non; d.body.append(o, s);
+    }).finally(() => { visiteur.vole = null; }));
+  }
+  function liens() {                  // où peut mener un lien : toutes les dates, ou un événement
+    const l = L.donnees(), vus = new Map(); l.forEach(x => vus.set(x.ev, x.t)); return l.length ? [["#resa", "toutes les dates"]].concat([...vus].map(x => ["#resa-" + x[0], x[1]])) : [];
   }
   function donneesVue() {
     const g = G(), c = {}, l = L.donnees(), j = jourDe(), x = l.find(y => y.i === j) || (!j || !Resa.date(j) || Resa.date(j).perdue ? l[0] : null) || L.essai(Resa.date(j) && !Resa.date(j).perdue ? j : ((Resa.dates().find(y => !L.passee(y) && !y.perdue)) || {}).i);
@@ -197,7 +217,7 @@ const ResaSite = (() => {
 resaPrend_ = function (k) { return __.prend(k); }; return function (quoi, r, x) { NOM = __.nom(); SITES = [__.site()]; var v = resaValeurs_(r, x, {}); return { v: v, m: resaSimple_(quoi, r, x, v) }; };`)({ nom: () => reglagesSite().nom || "Le nom du site", site: () => fabriqueSite().adresse || "https://exemple.org", esc: e_, prend: k => k === "reglages" ? Resa.regles() : null });
     const o = donneesVue(), x = Object.assign({}, o.d.l.find(y => y.i === o.id), { e: quoi === "annule" ? "annule" : "" }), t = (x.tf || [])[0], q = { id: "R-APERCU", c: "apercu", b: "", d: x.i, n: "Martin", p: "Camille", q: 2, pl: t ? [[t[0], 2, +t[1] || 0]] : [], o: (x.op || []).slice(0, 1), s: quoi === "attente" ? "attente" : quoi === "annulation" || quoi === "annule" ? "annule" : "ok", paye: 0, msg: "", src: "site" };
     const dessine = dessineA(quoi), f = facteur(quoi, q, x), m = dessine ? mailsRempli("resa-" + quoi, Object.assign({}, f.v, { avant: "demain", rang: "3" })) : f.m, g = Resa.regles(); if (dessine) m.html = m.html.replace(/^[\s\S]*?<body[^>]*>|<\/body>[\s\S]*$/gi, "");
-    return `<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{margin:0;background:#fff;color:#1d1a27}header{padding:14px 20px;border-bottom:1px solid #e4e0f0;font:13px/1.6 -apple-system,Arial,sans-serif;color:#6b6680}header b{display:block;color:#1d1a27;font-size:16px;font-weight:600}a{pointer-events:none}main{padding:6px 20px 30px}</style><header><b>${e_(m.objet)}</b>De ${e_(g.exp || reglagesSite().nom || "Le nom du site")} à camille@exemple.ch${g.rep ? `<br>Réponses à ${e_(g.rep)}` : ""}</header><main>${m.html}</main>`;
+    return `<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{margin:0;background:#fff;color:#1d1a27}header{padding:14px 20px;border-bottom:1px solid #e4e0f0;font:13px/1.6 -apple-system,Arial,sans-serif;color:#6b6680}header b{display:block;color:#1d1a27;font-size:16px;font-weight:600}a{pointer-events:none}main{padding:${dessine ? 0 : "6px 20px 30px"}}</style><header><b>${e_(m.objet)}</b>De ${e_(g.exp || reglagesSite().nom || "Le nom du site")} à camille@exemple.ch${g.rep ? `<br>Réponses à ${e_(g.rep)}` : ""}</header><main>${m.html}</main>`;
   }
   function dessineMail() { const f = z$("iframe.ml"); if (!f) return; let h; try { h = mailVue(V.mail); } catch (e) { h = `<p style="font:14px sans-serif;padding:20px">L'aperçu du mail ne se fait pas : ${e_(e && e.message)}</p>`; } if (f.__h !== h) { f.__h = h; f.srcdoc = h; } }
   const boite = () => { const h = F && F.contentDocument && F.contentDocument.querySelector("mep-resa"); return h && h.shadowRoot && h.shadowRoot.querySelector("dialog"); };
@@ -301,11 +321,15 @@ resaPrend_ = function (k) { return __.prend(k); }; return function (quoi, r, x) 
   }
   ResaRelie.ecoute(() => { if (K) K.repeint(); });
   window.addEventListener("mails-change", () => { if (K && V.onglet === "mails") K.repeint(); });
-  return { monte, peint, quitte, geste, ecrit, ecritDate, deDate, montre, donneesVue, ALLURES, V, regle, refait: () => { if (F) charge(); } };
+  return { monte, peint, quitte, geste, ecrit, ecritDate, deDate, montre, donneesVue, suitLiens, liens, ALLURES, V, regle, refait: () => { if (F) charge(); } };
 })();
 
 /* ce que les autres fenêtres demandent */
 function resaReglagesSite(x, r) { return ResaSite.deDate(x, r); }
+function choixLienResa(k, v) {        // dans un groupe « Lien », à côté des fenêtres surgissantes (choixLienFen, fenetres.js) : le clic ouvre la fenêtre où l'on réserve
+  const l = ResaSite.liens(); if (/^#resa/.test(v) && !l.some(x => x[0] === v)) l.push([v, "un événement qui ne se réserve plus"]); if (!l.length) return "";
+  return rang("Réserver", `<select data-fen-lien="${k}">${[["", "Aucune"]].concat(l.map(x => [x[0], x[1][0].toUpperCase() + x[1].slice(1)])).map(x => `<option value="${esc(x[0])}"${x[0] === v ? " selected" : ""}>${esc(x[1])}</option>`).join("")}</select>`, "Le clic ouvre la fenêtre de réservation, sur les dates d'un événement ou sur toutes");
+}
 function resaModes(M) { return [M[0], ["site", "Sur ce site"]].concat(M.slice(1)); }
 function resaReglages(e, x) {         // dans la fiche de l'agenda, quand l'événement se réserve sur le site
   const t = Agd.auj(), d = x || e.dates.find(y => Agd.finDe(y) >= t) || e.dates[0];

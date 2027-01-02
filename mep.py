@@ -555,12 +555,13 @@ def donnees_agenda(s, f, r):
     """Les dates à venir qu'une page montre, dites à Google (schema.org/Event), pour qu'il les présente dans ses résultats. Une page les montre si un
     agenda relié y est posé (« data-agd » sur chaque date), ou si c'est une page de spectacle ou d'agenda que le gabarit écrit d'après l'agenda."""
     pages = r.get("agenda")
-    if not pages or not r.get("adresse") or (r.get("site") or {}).get("cache") or "application/ld+json" in s:
+    if not pages or not r.get("adresse") or (r.get("site") or {}).get("cache") or '"@type":"Event"' in s:
         return s
     a, ids, auj, rend = agenda(pages), set(re.findall(r"""data-agd=\\?["']([\w-]+)""", s)), datetime.date.today().isoformat(), []
     tz, nom = a.get("tz") or "Europe/Zurich", (r.get("site") or {}).get("nom") or r.get("nom") or ""
+    gab = dates_gabarit(pages) or {}
     for o in dates_agenda(pages):
-        la = o["id"] in ids or (isinstance(a.get("gab"), dict) and o["slug"] and f in (o["slug"] + ".html", "agenda.html"))
+        la = o["id"] in ids or (o["slug"] and f in (o["slug"] + ".html", "agenda.html") and any(x[0] == o["d"] and _html.escape(str(x[1])) in s for x in gab.get(o["slug"]) or []))      # la page l'écrit-elle vraiment ? le gabarit peut garder ses dates à venir pour lui
         if not la or (o["d2"] or o["d"]) < auj or not (o["lieu"] or o["ville"]) or len(rend) > 99:      # sans lieu, Google n'en veut pas
             continue
         fin = _fin(o)

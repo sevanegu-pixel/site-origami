@@ -161,8 +161,8 @@
 .agd-coche input{margin:1px 0 0;accent-color:var(--lav)}
 .agd-gestes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:18px 0 0}.agd-gestes.un{margin:0}
 .agd-plus{display:block;width:100%;margin:16px 0 0;border-color:transparent;background:none;padding:4px 0;text-align:left;color:var(--doux)}
-.agd-modes{display:flex;flex-direction:column;gap:4px}
-.agd-modes button{text-align:left;padding:7px 10px}
+.agd-modes{display:flex;flex-wrap:wrap;gap:6px}
+.agd-modes button{padding:6px 10px}
 .agd-modes button.on{border-color:var(--lav);background:#1d1930}
 .agd-lf{display:block;width:100%;margin:3px 0 0;padding:6px 9px;text-align:left;border-color:transparent;background:var(--creux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agd-lf.on{border-color:var(--lav)}.agd-lf b{font-weight:600}.agd-lf small{margin-left:6px}.agd-lf .agd-e{margin-left:6px;padding:0 7px}

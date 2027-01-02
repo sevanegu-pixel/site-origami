@@ -241,12 +241,13 @@ function groupesFen(e, it, g, ou) {   // les groupes de réglages d'une fenêtre
 }
 function choixLienFen(k) {            // dans un groupe « Lien » : ouvrir une fenêtre surgissante (ou fermer celle où l'objet se trouve), sans taper d'adresse
   const fs = fensPage(), a = ajout(), dedans = !!(a && fenDans(a)), v = lire(k) || "";
-  if (!fs.length) return "";
+  const resa = typeof choixLienResa === "function" ? choixLienResa(k, v) : "";      // ou la fenêtre où l'on réserve (resa-site.js)
+  if (!fs.length) return resa;
   const opts = [["", "Aucune"]].concat(fs.map(x => [lienFen(x), "Ouvre « " + nomFen(x) + " »"]), dedans || v === LIEN_FERME ? [[LIEN_FERME, "Ferme la fenêtre"]] : []);
-  return rang("Fenêtre", `<select data-fen-lien="${k}">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === v ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`, "Le clic ouvre une fenêtre surgissante de la page, ou ferme celle où se trouve l'objet");
+  return rang("Fenêtre", `<select data-fen-lien="${k}">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === v ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`, "Le clic ouvre une fenêtre surgissante de la page, ou ferme celle où se trouve l'objet") + resa;
 }
-const optionsLiensFen = () => fensPage().map(x => `<option value="${esc(lienFen(x))}" label="Fenêtre : ${esc(nomFen(x))}">`).join("");      // dans la liste des adresses proposées par les cases de lien
-const estLienFen = v => /^#mep-fen-|^#mep-ferme$/.test(v || "");
+const optionsLiensFen = () => fensPage().map(x => `<option value="${esc(lienFen(x))}" label="Fenêtre : ${esc(nomFen(x))}">`).concat((typeof ResaSite === "object" ? ResaSite.liens() : []).map(x => `<option value="${x[0]}" label="Réserver : ${esc(x[1])}">`)).join("");      // dans la liste des adresses proposées par les cases de lien
+const estLienFen = v => /^#mep-fen-|^#mep-ferme$|^#resa(-|$)/.test(v || "");
 const FAITS_FEN = {
   fenVoir: voirFen, fenFerme: fermeFen,
   fenPlace: ev => { const g = geo(true), v = ev.currentTarget.dataset.v; if (v === "mc") delete g.fp; else g.fp = v; delete g.x; delete g.y; rendu(); valide(); peint(); },      // une autre place : les décalages repartent de zéro
