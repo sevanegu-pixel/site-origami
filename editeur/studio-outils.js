@@ -135,6 +135,7 @@ function StudioOutils(E) {
       ${sect("tplace", "Place, angle, opacité", ["t.a", "t.op", "t.m"], `<div class="st-neuf">${[.1, .5, .9].flatMap(y => [.1, .5, .9].map(x => `<button data-place="${x},${y}" title="${{ .1: "En haut", .5: "Au milieu", .9: "En bas" }[y]}, ${{ .1: "à gauche", .5: "au centre", .9: "à droite" }[x]}"></button>`)).join("")}</div>${rang("t.a", "t.op")}${texte ? "" : rang("t.l")}${choix("t.m", StudioEffets.MELANGES, i.m || "", "Mélange")}`)}
       ${E.photo ? "" : sect("tquand", "Quand", [], rang("t.de", "t.d") + `<button class="st-bout" data-o="toutlong">Tout le long du film</button>`)}
       ${E.P().t.length > 1 ? `<div class="st-deux"><button data-o="dessus" title="Passe par-dessus tous les autres">Mettre devant</button><button data-o="dessous" title="Passe derrière tous les autres">Mettre derrière</button></div>` : ""}
+      ${E.photo && E.gestes.derriere ? `<button class="st-bout${i.der ? " on" : ""}" data-o="derriere" title="La personne, l'objet qu'on voit d'abord passe par-dessus">${ic("derriere")}${i.der ? "Derrière le sujet : oui" : "Le glisser derrière le sujet"}</button>` : ""}
       ${E.photo && E.autres() ? `<button class="st-bout" data-o="partout" title="Un logo, une signature : au même endroit sur chacune">Le poser aussi sur ${E.autres() > 1 ? `les ${E.autres()} autres images` : "l'autre image"}</button>` : ""}`;
   }
   const textes = {
@@ -187,7 +188,7 @@ function StudioOutils(E) {
   const passageVoulu = (e, t) => { if (!t) return null; const n = PS.neuf(t, e && e.d); if (e && e.al) n.al = e.al; return n; };
   const O = {
     memeduree: () => change(N => { const d = visee("c", N).d || 4; N.c.forEach(c => { if (c.g === "image") c.d = d; }); }, "La même durée"),
-    toute: () => surC(c => { const S = E.source(c.s); c.a = 0; c.b = S.duree; delete c.vpts; }, "Toute la vidéo"), detache: () => E.gestes.detache(), remplace: () => E.gestes.remplace(), photo: () => E.gestes.photo(), musique: () => E.gestes.musique(), voix: () => E.gestes.voix(), ajoute: () => E.gestes.ajoute(), recadrer: () => Z().montre("recadrer"),
+    derriere: () => E.gestes.derriere(), toute: () => surC(c => { const S = E.source(c.s); c.a = 0; c.b = S.duree; delete c.vpts; }, "Toute la vidéo"), detache: () => E.gestes.detache(), remplace: () => E.gestes.remplace(), photo: () => E.gestes.photo(), musique: () => E.gestes.musique(), voix: () => E.gestes.voix(), ajoute: () => E.gestes.ajoute(), recadrer: () => Z().montre("recadrer"),
     mvpoint: () => { E.dit("Cliquer sur l'image, là où le cadre doit aller", 8000); E.V.pipette(p => { const [x, y] = E.versCadre(p.u, p.v); surC(c => { c.mv.x = x; c.mv.y = y; }, "Vers où"); E.dit(""); }); },
     pointici: () => { E.pointIci(); Z().montre("recadrer"); }, pointote: () => surC(c => { const x = E.clipX(), t = StudioFilm.instantMv(c, E.temps() - x.de), i = (c.mv.pts || []).findIndex(p => Math.abs(p[0] - t) < .035 * (c.v || 1)); if (i >= 0) c.mv.pts.splice(i, 1); }, "Retirer un point"),
     muet: () => { ecris("a.muet", lis("a.muet") ? null : 1, "Couper le son"); Z().montre(); }, egalise: () => { const a = visee("a", E.P()), v = E.volumeJuste(a); if (v == null) E.dit("Ce son n'est pas encore lu en entier : réessayer dans un instant", 5000); else { ecris("a.vol", v === 100 ? null : v, "Volume juste"); Z().montre(); } },

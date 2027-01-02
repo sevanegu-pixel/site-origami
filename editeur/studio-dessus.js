@@ -41,12 +41,14 @@ const StudioDessus = (() => {
       })(); return e.pr;
     }
     const dites = new Set(); m.posee = k => { const e = sources.get(k); if (e) return e.img; charge(k).then(x => { if (S.fini) return; if (x.img) V().peint(); else if (!dites.has(k)) { dites.add(k); E.dit(`Une image posée sur la photo manque : ${x.rate}`, 9000); } }); return null; };
+    const fondDe = r => { const f = r.suj && r.suj.fond; return f && f.g === "image" && f.s || ""; };
     async function prepare(r, calme) { // tout ce qu'il faut pour sortir la photo : ses images, ses polices, leurs retouches
-      const l = r.sur || []; if (!l.length) return; await Promise.all([TX.polices(l, () => { if (!S.fini) V().peint(); }), ...l.filter(i => i.g === "image").map(i => charge(i.s))]); for (const i of l) if (i.g === "image" && i.r && i.r.rep) { const e = sources.get(i.s); if (e && e.img) await StudioRepare.prepare(m, e.img, i.r.rep); }
+      if (fondDe(r)) await charge(fondDe(r)); for (const i of r.sur || []) if (i.g === "image" && i.r && i.r.suj) { const e = await charge(i.s); if (fondDe(i.r)) await charge(fondDe(i.r)); if (e && e.img) await StudioSujet.prepare(m, e.img, i.r.suj); }
+      const l = r.sur || [], f = fondDe(r); if (f && !(sources.get(f) || {}).img && !calme) throw new Error(`il manque l'image « ${r.suj.fond.n || "du fond"} », derrière le sujet : la remplacer ou changer de fond`); if (!l.length) return; await Promise.all([TX.polices(l, () => { if (!S.fini) V().peint(); }), ...l.filter(i => i.g === "image").map(i => charge(i.s))]); for (const i of l) if (i.g === "image" && i.r && i.r.rep) { const e = sources.get(i.s); if (e && e.img) await StudioRepare.prepare(m, e.img, i.r.rep); }
       const manque = l.filter(i => i.g === "image" && !(sources.get(i.s) || {}).img); if (manque.length && !calme) throw new Error(`il manque l'image « ${manque[0].n || "posée dessus"} », posée sur la photo : la remplacer ou la retirer`);
     }
     function allege(r) {              // les images posées que la photo ouverte n'utilise plus
-      if (sources.size < 12) return; const la = new Set((r.sur || []).map(i => i.s)); for (const [k, e] of sources) if (!la.has(k) && e.img && sources.size > 8) { m.oublie(e.img); sources.delete(k); }
+      if (sources.size < 12) return; const la = new Set((r.sur || []).map(i => i.s).concat(fondDe(r), (r.sur || []).map(i => i.r ? fondDe(i.r) : ""))); for (const [k, e] of sources) if (!la.has(k) && e.img && sources.size > 8) { m.oublie(e.img); sources.delete(k); }
     }
 
     /* ---------- où sont les objets ---------- */
@@ -83,7 +85,8 @@ const StudioDessus = (() => {
       gestes: {
         double: () => surT((i, N) => { const c = Object.assign(copie(i), { id: TX.idNeuf(), x: r4(TX.val(i, "x") + .03), y: r4(TX.val(i, "y") + .04) }); N.t.splice(N.t.indexOf(i) + 1, 0, c); sel = c.id; }, "Dupliquer"), retire: () => { surT((i, N) => { N.t.splice(N.t.indexOf(i), 1); }, "Retirer"); sel = null; montre(); V().peint(); S.clavier(); },
         incruste: () => cherche("Poser une image", "Un logo, une signature, une autre photo : on la glisse et on l'agrandit sur l'image.", l => poseImages(l)), retoucheObjet: () => o.entre(sel),
-        changeObjet: () => { const id = sel; cherche("Remplacer", "L'autre image prend sa place, avec les mêmes bords et les mêmes couleurs.", async l => { S.attente("L'image arrive…"); const x = await source(l[0]).finally(() => S.attente("")); if (!x || S.fini) return; sel = id; surT(i => { i.s = x.k; i.n = x.nom; if (i.r) { delete i.r.cadre; delete i.r.rep; delete i.r.loc; if (!Object.keys(i.r).length) delete i.r; } }, "Remplacer"); }); },
+        derriere: async () => { const id = sel, i = objet(); if (!i) return; if (!i.der && o.sujet && !await o.sujet()) return; sel = id; surT(j => { if (j.der) delete j.der; else j.der = 1; }, i.der ? "Devant le sujet" : "Derrière le sujet"); },
+        changeObjet: () => { const id = sel; cherche("Remplacer", "L'autre image prend sa place, avec les mêmes bords et les mêmes couleurs.", async l => { S.attente("L'image arrive…"); const x = await source(l[0]).finally(() => S.attente("")); if (!x || S.fini) return; sel = id; surT(i => { i.s = x.k; i.n = x.nom; if (i.r) { delete i.r.cadre; delete i.r.rep; delete i.r.loc; delete i.r.suj; if (!Object.keys(i.r).length) delete i.r; } }, "Remplacer"); }); },
         partout: () => { const i = objet(); if (!i) return; const n = o.surAutres(r => { r.sur = (r.sur || []).concat(Object.assign(copie(i), { id: TX.idNeuf() })); }, "Posé aussi ici"); E.dit(`Posé aussi sur ${n > 1 ? `les ${n} autres images ouvertes` : "l'autre image ouverte"}`, 5000); },
       },
     };
@@ -105,10 +108,12 @@ const StudioDessus = (() => {
     const W = S.D.defaultView || window, retour = () => { entree = Date.now(); }; let entree = 0; W.addEventListener("focus", retour); S.adieux.push(() => { W.removeEventListener("focus", retour); sources.forEach(e => { if (e.img) m.oublie(e.img); }); TX.oublie(m); });      // on revient d'une autre appli : ce qu'on y a copié passe avant
 
     async function surSite(r) {       // avant d'enregistrer sur le site : les images venues de l'ordinateur y vont aussi, pour que la retouche se rouvre partout ; rend combien
-      const ks = [...new Set((r.sur || []).filter(i => i.g === "image" && i.s[0] === "r").map(i => i.s))]; if (!ks.length || !M.peut()) return 0; const l = []; for (const k of ks) { const f = await GARDE.lit(k.slice(2)), n = r.sur.find(i => i.s === k).n || "Image posée"; if (!f) throw new Error(`« ${n} » n'est plus sur cet ordinateur`); l.push({ fichier: new File([f], `${A.nomFichier(n)}.${k.split(".").pop()}`, { type: f.type }), fiche: { nom: n } }); }
-      const x = await M.importe(l, { suite: true }); ks.forEach((k, n) => { const c = x.par[n]; if (!c) throw new Error(x.rates[0] ? x.rates[0].raison : "le site n'a pas pris l'image posée dessus"); const e = sources.get(k); if (e && !sources.has("m:" + c)) { sources.set("m:" + c, e); sources.delete(k); } r.sur.forEach(i => { if (i.s === k) i.s = "m:" + c; }); }); return ks.length;
+      const tous = (r.sur || []).filter(i => i.g === "image").concat([r, ...(r.sur || []).map(i => i.r)].filter(x => x && fondDe(x)).map(x => x.suj.fond)), ks = [...new Set(tous.filter(i => i.s[0] === "r").map(i => i.s))]; if (!ks.length || !M.peut()) return 0; const l = []; for (const k of ks) { const f = await GARDE.lit(k.slice(2)), n = tous.find(i => i.s === k).n || "Image posée"; if (!f) throw new Error(`« ${n} » n'est plus sur cet ordinateur`); l.push({ fichier: new File([f], `${A.nomFichier(n)}.${k.split(".").pop()}`, { type: f.type }), fiche: { nom: n } }); }
+      const x = await M.importe(l, { suite: true }); ks.forEach((k, n) => { const c = x.par[n]; if (!c) throw new Error(x.rates[0] ? x.rates[0].raison : "le site n'a pas pris l'image posée dessus"); const e = sources.get(k); if (e && !sources.has("m:" + c)) { sources.set("m:" + c, e); sources.delete(k); } tous.forEach(i => { if (i.s === k) i.s = "m:" + c; }); }); return ks.length;
     }
-    return { outil: O.outils.textes, traces: O.traces, lis: O.lis, ecris: O.ecris, borneDe: O.borneDe, clic: O.clic, champ: O.champ, essaie: O.essaie, ouverts: O.ouverts, vue, touche, prepare, allege, poseImages, surSite, source: k => sources.get(k), choisi: () => sel, oublie: () => { sel = null; } };
+    const uneImage = suite => cherche("Une image derrière le sujet", "Un décor, un ciel, une affiche : elle prend la place du fond.", async l => { S.attente("L'image arrive…"); const x = await source(l[0]).finally(() => S.attente("")); if (x && !S.fini) suite(x.k, x.nom); });
+    const nomDe = k => (sources.get(k) || {}).nom || "Image";
+    return { uneImage, nomDe, ajoute, outil: O.outils.textes, traces: O.traces, lis: O.lis, ecris: O.ecris, borneDe: O.borneDe, clic: O.clic, champ: O.champ, essaie: O.essaie, ouverts: O.ouverts, vue, touche, prepare, allege, poseImages, surSite, source: k => sources.get(k), choisi: () => sel, oublie: () => { sel = null; } };
   }
   return { pose, outil, trie, nu };
 })();

@@ -183,6 +183,9 @@
 .st-pinceau.vise{width:30px!important;height:30px!important;border-color:var(--lav);background:linear-gradient(var(--lav),var(--lav)) 50% 50%/1.5px 100% no-repeat,linear-gradient(var(--lav),var(--lav)) 50% 50%/100% 1.5px no-repeat}
 .st-pinceau.vise i{display:none}
 .st-source{position:absolute;z-index:3;min-width:12px;min-height:12px;border:1.5px dashed var(--lav);border-radius:50%;background:linear-gradient(#fff,#fff) 50% 50%/1.5px 11px no-repeat,linear-gradient(#fff,#fff) 50% 50%/11px 1.5px no-repeat;box-shadow:0 0 0 1px #0008;transform:translate(-50%,-50%);pointer-events:none}
+.st-cherche{position:absolute;z-index:3;width:34px;height:34px;margin:-17px;border:2.5px solid #fff;border-top-color:transparent;border-radius:50%;box-shadow:0 0 0 1px #0006;pointer-events:none;animation:st-tourne .8s linear infinite}@keyframes st-tourne{to{rotate:1turn}}
+.st-vue.vise,.st-vue.vise *{cursor:crosshair!important}
+.st-tenues canvas{object-fit:contain;background:repeating-conic-gradient(#2b2836 0 25%,#211e2b 0 50%) 0 0/10px 10px}
 .st-voile.attend{animation:st-attend .9s ease-in-out infinite alternate}
 @keyframes st-attend{from{opacity:.95}to{opacity:.35}}
 .at .st .st-repere{position:absolute;width:16px;height:16px;margin:-8px;padding:0;border:2px solid #fff;border-radius:50%;background:none;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0006;opacity:.72;cursor:pointer;touch-action:none}
@@ -344,6 +347,7 @@ svg.st-zone{overflow:hidden}
 .st-boite i:is([data-p=g],[data-p=d])::after{inset:4px 8.5px;border-radius:4px}
 .st-boite i:is([data-p=h],[data-p=b])::after{inset:8.5px 4px;border-radius:4px}
 .st-boite i[data-p=a]{top:calc(100% + 28px);left:50%;cursor:grab}
+.st-boite.tete i[data-p=a]{top:-28px}.st-boite.dedans i[data-p=a]{top:calc(100% - 28px)}
 .st-boite i[data-p=a]::after{inset:4px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315131d' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2-5M17 3v4h-4'/%3E%3C/svg%3E") center/11px no-repeat}
 .st-guide{position:absolute;background:#ff5ac8;pointer-events:none!important}
 

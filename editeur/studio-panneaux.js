@@ -26,6 +26,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (/^@pin\./.test(k)) { const q = PIN[k.slice(5)]; return { min: q[0], max: q[1], pas: q[2], def: q[3], nom: q[4], aide: q[5] }; }
     if (k[0] === "@") return Object.assign({ min: 0, max: 100, pas: 1, def: 0, nom: "" }, E.borneDe(k.slice(1)));
     const p = k.split("."), b = (min, max, pas, def, nom, aide) => ({ min, max, pas, def: def || 0, nom, aide }), g = p[p.length - 1];
+    if (p[0] === "suj") return StudioDetoure.borneDe(k, r || E.r());
     if (p[0] === "rep") return g === "f" ? b(0, 100, 1, 100, "Force") : g === "d" ? b(0, 100, 1, 50, "Douceur") : Object.assign(b(.2, 40, .1, .03, "Taille"), { unite: 100 });
     if (p[0] === "loc" && p[2] === "r") return borneDe(p.slice(3).join("."), r);
     if (RE[k]) return Object.assign({}, RE[k], { def: RE[k].def || 0 });
@@ -50,7 +51,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     if (r.eta) { for (const k of ["omb", "moy", "hau", "tout"]) if (r.eta[k] && !r.eta[k][1] && !r.eta[k][2]) delete r.eta[k]; if (!["omb", "moy", "hau", "tout"].some(k => r.eta[k])) delete r.eta; }
     if (r.niv) { for (const k in r.niv) if (ROUGES.niv.every((v, i) => r.niv[k][i] === v)) delete r.niv[k]; if (vide(r.niv)) delete r.niv; }
     if (r.courbe) { for (const k in r.courbe) if (StudioMoteur.droite(r.courbe[k])) delete r.courbe[k]; if (vide(r.courbe)) delete r.courbe; }
-    for (const k of ["rem", "fx", "loc", "rep", "sur"]) if (r[k] && !r[k].length) delete r[k];
+    for (const k of ["rem", "fx", "loc", "rep", "sur"]) if (r[k] && !r[k].length) delete r[k]; if (r.suj) StudioDetoure.nettoie(r);
     if (r.filtre && !r.filtre.r) delete r.filtre;
     if (r.cadre && StudioGeo.neutre(r.cadre) && !r.cadre.r && !r.cadre.vide) delete r.cadre;
     if (r.bord) { for (const k in r.bord) if (r.bord[k] == null || r.bord[k] === 0) delete r.bord[k]; if (!r.bord.marge && !r.bord.bas && !r.bord.format && !r.bord.coin && !r.bord.omb) { if (!r.bord.fond) delete r.bord; } }
@@ -243,7 +244,7 @@ function StudioPanneaux(E, rail, volet, outils) {
       html() {
         const l = E.r().loc || []; if (mem.loc >= l.length) mem.loc = l.length - 1; const x = l[mem.loc], i = mem.loc, P = `loc.${i}.`, compte_ = {}, nomDeZ = z => { compte_[z.g] = (compte_[z.g] || 0) + 1; return NOMSZ[z.g] + (compte_[z.g] > 1 ? " " + compte_[z.g] : ""); };
         return `<p class="st-dit">${l.length ? "Une autre zone :" : "Éclairer un visage, assombrir un fond, adoucir un bord : la retouche n'agit que dans une zone. Choisir comment la montrer :"}</p>
-          <div class="st-trois">${Object.keys(NOMSZ).map(g => `<button data-zone="${g}" title="${AIDEZ[g]}">${ic(ICZ[g] || g)}<span>${NOMSZ[g]}</span></button>`).join("")}</div>
+          <div class="${E.sujet ? "st-quatre" : "st-trois"}">${sortesZ().map(g => `<button data-zone="${g}" title="${AIDEZ[g]}">${ic(ICZ[g] || g)}<span>${NOMSZ[g]}</span></button>`).join("")}</div>
           ${l.length ? `<div class="st-pile">${l.map((e, j) => `<div class="st-fx${j === i ? " ouvert" : ""}${e.off ? " off" : ""}"><h4><button data-locouvre="${j}">${ic(ICZ[e.z.g] || e.z.g)}${nomDeZ(e.z)}</button><button class="pic" data-locdouble="${j}" title="Dupliquer">${ic("copie")}</button><button class="pic" data-locoeil="${j}" title="${e.off ? "Montrer" : "Cacher"}">${ic(e.off ? "non" : "oeil")}</button><button class="pic" data-locote="${j}" title="Retirer">${ic("jette")}</button></h4></div>`).join("")}</div>` : ""}
           ${x ? `<div class="st-corps">${reglesZone(P, x.z)}</div>
           <h5>Tout prêts</h5><div class="st-puces">${Object.entries(PRETS).map(([k, [n, , a]]) => `<button data-pret="${k}"${a ? ` title="${esc(a)}"` : ""} class="${pareil(x, k) ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -267,8 +268,8 @@ function StudioPanneaux(E, rail, volet, outils) {
     },
   };
   /* ---------- une zone : comment on la montre, et le pinceau qui la retouche ---------- */
-  const NOMSZ = { pinceau: "Pinceau", rond: "Rond", bande: "Bande", degrade: "Dégradé", lumiere: "Clair, foncé", couleur: "Couleur" }, ICZ = { pinceau: "zpinceau", lumiere: "zlumiere", couleur: "zcouleur" };
-  const AIDEZ = { pinceau: "Peindre la zone à la main", rond: "Un ovale, à poser sur un visage, un corps, un projecteur", bande: "Une bande, à travers toute l'image", degrade: "D'un côté plein, de l'autre rien", lumiere: "Les parties sombres, moyennes ou claires de l'image", couleur: "Tout ce qui a la couleur qu'on montre : un ciel, un costume, un tapis" };
+  const NOMSZ = { pinceau: "Pinceau", rond: "Rond", bande: "Bande", degrade: "Dégradé", lumiere: "Clair, foncé", couleur: "Couleur", sujet: "Sujet" }, ICZ = { pinceau: "zpinceau", lumiere: "zlumiere", couleur: "zcouleur" };
+  const AIDEZ = { pinceau: "Peindre la zone à la main", rond: "Un ovale, à poser sur un visage, un corps, un projecteur", bande: "Une bande, à travers toute l'image", degrade: "D'un côté plein, de l'autre rien", lumiere: "Les parties sombres, moyennes ou claires de l'image", couleur: "Tout ce qui a la couleur qu'on montre : un ciel, un costume, un tapis", sujet: "La personne ou l'objet qu'on voit d'abord, trouvé tout seul ; ou tout le reste" }, sortesZ = () => Object.keys(NOMSZ).filter(g => g !== "sujet" || E.sujet);
   const PRETS = {                     // nom, réglages, aide
     clair: ["Éclaircir", { expo: .6, omb: 20 }], sombre: ["Assombrir", { expo: -.8, hl: -15 }], peau: ["Peau douce", { text: -65, clar: -18, omb: 8 }, "Lisse la peau sans effacer les traits"], regard: ["Regard vif", { expo: .45, clar: 25, sat: 15, nett: 35 }, "À passer sur les yeux"], dents: ["Dents blanches", { sat: -60, expo: .35, temp: -12 }],
     ciel: ["Ciel profond", { expo: -.35, sat: 25, temp: -18, voile: 22 }], chaud: ["Réchauffer", { temp: 32, tein: 4 }], froid: ["Refroidir", { temp: -32 }], eclat: ["Faire ressortir", { clar: 35, contr: 14, vib: 22 }], eteint: ["Éteindre", { sat: -55, contr: -15, expo: -.3 }], flou: ["Flouter", { flou: 45 }], net: ["Plus net", { nett: 60, text: 20 }], bn: ["Noir et blanc", { sat: -100 }, "Avec « Tout autour », le reste de l'image perd ses couleurs, pas la zone"],
@@ -277,9 +278,9 @@ function StudioPanneaux(E, rail, volet, outils) {
   const modeP = z => z.g === "pinceau" ? mem.main || "plus" : mem.main;      // "", on tire la zone ; "plus" ou "moins", on peint
   function reglesZone(P, z) {
     const g = z.g, peint = modeP(z), k = P + "z.";
-    return suite_(k + "inv", [["", g === "lumiere" || g === "couleur" ? "Ces points" : "Dans la zone"], ["1", "Tout autour"]], z.inv ? 1 : "")
-      + (g === "lumiere" ? `<div class="st-puces">${[["0,35", "Les sombres"], ["30,70", "Les moyens"], ["65,100", "Les clairs"]].map(([v, n]) => `<button data-zlum="${v}" data-pour="${k}" class="${v === (z.mi == null ? 0 : z.mi) + "," + (z.ma == null ? 35 : z.ma) ? "on" : ""}">${n}</button>`).join("")}</div>${rang(k + "mi")}${rang(k + "ma")}` : g === "couleur" ? teinte_(k + "co", z.co || "#808080", "Couleur", true) + rang(k + "tol") : "") + (g === "degrade" || g === "pinceau" ? "" : rang(k + "d"))
-      + `<div class="st-seg st-mains" role="group">${(g === "pinceau" ? [["plus", "zpinceau", "Peindre", "Peindre la zone sur l'image. ⌥ efface"], ["moins", "gomme", "Effacer", "Enlever ce qui déborde"]] : [["", "main", g === "lumiere" || g === "couleur" ? "Regarder" : "Tirer", "Déplacer la zone sur l'image"], ["plus", "zpinceau", "Ajouter", "Agrandir la zone au pinceau"], ["moins", "gomme", "Enlever", "Creuser la zone au pinceau"]]).map(([v, i, n, a]) => `<button data-main="${v}" title="${a}" class="${peint === v ? "on" : ""}">${ic(i)}<span>${n}</span></button>`).join("")}</div>`
+    return suite_(k + "inv", g === "sujet" ? [["", "Le sujet"], ["1", "Le fond"]] : [["", g === "lumiere" || g === "couleur" ? "Ces points" : "Dans la zone"], ["1", "Tout autour"]], z.inv ? 1 : "")
+      + (g === "lumiere" ? `<div class="st-puces">${[["0,35", "Les sombres"], ["30,70", "Les moyens"], ["65,100", "Les clairs"]].map(([v, n]) => `<button data-zlum="${v}" data-pour="${k}" class="${v === (z.mi == null ? 0 : z.mi) + "," + (z.ma == null ? 35 : z.ma) ? "on" : ""}">${n}</button>`).join("")}</div>${rang(k + "mi")}${rang(k + "ma")}` : g === "couleur" ? teinte_(k + "co", z.co || "#808080", "Couleur", true) + rang(k + "tol") : "") + (g === "sujet" ? `<button class="st-bout" data-a="sujet">${ic("sujet")}Changer ce qui est le sujet</button>` : g === "degrade" || g === "pinceau" ? "" : rang(k + "d"))
+      + `<div class="st-seg st-mains" role="group">${(g === "pinceau" ? [["plus", "zpinceau", "Peindre", "Peindre la zone sur l'image. ⌥ efface"], ["moins", "gomme", "Effacer", "Enlever ce qui déborde"]] : [["", "main", /^(lumiere|couleur|sujet)$/.test(g) ? "Regarder" : "Tirer", "Déplacer la zone sur l'image"], ["plus", "zpinceau", "Ajouter", "Agrandir la zone au pinceau"], ["moins", "gomme", "Enlever", "Creuser la zone au pinceau"]]).map(([v, i, n, a]) => `<button data-main="${v}" title="${a}" class="${peint === v ? "on" : ""}">${ic(i)}<span>${n}</span></button>`).join("")}</div>`
       + (peint ? rangs("@pin.r", "@pin.d", "@pin.f") + (E.film ? "" : coche("@pin.c", mem.pin.c, "Ne pas déborder", "Le pinceau s'arrête aux contours : il ne prend que ce qui ressemble à ce qu'il touche en son milieu")) : "") + `<label class="st-coche" title="La zone se montre en rouge"><input type="checkbox" data-voile${mem.voile ? " checked" : ""}>Voir la zone</label>${z.t && z.t.length && g !== "pinceau" ? `<button class="st-bout" data-sanstraits="${P}">${ic("remet")}Oublier les coups de pinceau</button>` : ""}`;
   }
   const vueZone = (chemin, vide) => ({
@@ -298,7 +299,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   function reglesEffet(e, i) {
     const E_ = FX.EFFETS[e.t], P = `fx.${i}.`;
     const un = ([k, d]) => d[1] === "couleur" ? teinte_(P + k, FX.valeur(e, k), d[0], true) : d[1] === "choix" ? (d[3].length < 4 && d[3].every(c => c[1].length < 12) ? `<div class="st-champ"><span>${esc(d[0])}</span>${suite_(P + k, d[3].map(c => [c[0], esc(c[1])]), FX.valeur(e, k))}</div>` : choix(P + k, d[3], FX.valeur(e, k), d[0])) : d[1] === "point" ? `<p class="st-dit">${esc(d[0])} : le point à tirer sur l'image.</p>` : rang(P + k);
-    return Object.entries(E_.r).map(un).join("") + rang(P + "f") + choix(P + "z.g", [["", "Partout"]].concat(Object.entries({ pinceau: "Là où je peins", rond: "Dans un rond", bande: "Dans une bande", degrade: "D'un côté (dégradé)", lumiere: "Selon la lumière", couleur: "Sur une couleur" })), e.z && e.z.g || "", "Où") + (e.z && e.z.g ? reglesZone(P, e.z) : "") + choix(P + "m", FX.MELANGES, e.m || "", "Mélange");
+    return Object.entries(E_.r).map(un).join("") + rang(P + "f") + choix(P + "z.g", [["", "Partout"]].concat(Object.entries({ pinceau: "Là où je peins", rond: "Dans un rond", bande: "Dans une bande", degrade: "D'un côté (dégradé)", lumiere: "Selon la lumière", couleur: "Sur une couleur" }), E.sujet ? [["sujet", "Sur le sujet"]] : []), e.z && e.z.g || "", "Où") + (e.z && e.z.g ? reglesZone(P, e.z) : "") + choix(P + "m", FX.MELANGES, e.m || "", "Mélange");
   }
   function vueEffet(e, i) {           // ce qui se tire sur l'image : la zone, sinon le point de l'effet
     if (e.off) return null; if (e.z && e.z.g) return vueZone(`fx.${i}.z`);
@@ -344,7 +345,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     const d = borneDe(k), u = d.unite || 1, t = i.value === "" ? null : +i.value; if (t != null && !isFinite(t)) return; v = t == null ? null : borne(t, d.min, d.max) / u; if (u !== 1 && v != null) v = Math.round(v * 1e5) / 1e5;
     const autre = [...i.parentNode.querySelectorAll("input")].find(j => j !== i), w = v == null ? arrondi(d.def * u, d.pas) : arrondi(v * u, d.pas), def = arrondi(d.def * u, d.pas);
     if (autre) { if (autre.type === "range") { autre.value = w; remplit(autre, def); } else autre.value = w === def ? "" : w; } if (i.type === "range") remplit(i, def); i.parentNode.classList.toggle("mis", w !== def);
-    if (fini) { if (E.fige) E.fige(); V.geste(false); if (k === "cadre.a") { V.penche = false; V.peint(); } const r = E.r(); if (/^(nett|bord\.omb)$/.test(k) && !!volet.querySelector(k === "nett" ? "[data-k=nettr]" : '[data-k="bord.ombf"]') !== !!lis(k, r)) montre(); return; }
+    if (fini) { if (E.fige) E.fige(); V.geste(false); if (k === "cadre.a") { V.penche = false; V.peint(); } const r = E.r(); const suite = { nett: "nettr", "bord.omb": "bord.ombf", "suj.cont.e": "suj.cont.co", "suj.omb.f": "suj.omb.fl" }[k]; if (suite && !!volet.querySelector(`[data-k="${suite}"]`) !== !!lis(k, r)) montre(); return; }      // ce qui ne se règle qu'une fois celui-là choisi
     V.geste(true); if (k === "cadre.a") V.penche = true;
     if (/^cadre\.(a|pv|ph|lent)$/.test(k)) V.pose({ [k.slice(6)]: v || 0 }, "s" + k, null, d.nom); else met(k, w === def ? null : v, nomDe(k), "s" + k); marque();
   }
@@ -372,7 +373,7 @@ function StudioPanneaux(E, rail, volet, outils) {
     niveau: () => { const a = niveau(); if (a == null) { E.dit("Aucune ligne droite trouvée : « Suivre une ligne » la montre à la main", 6000); return; } const b = borne(-Math.round(a * 10) / 10, -45, 45); if (Math.abs(b - (StudioGeo.complet(E.r().cadre).a)) < .1) E.dit("Elle est déjà droite", 4000); else { V.pose({ a: b }, null, null, "Redresser"); E.dit(`Redressée de ${String(Math.abs(b)).replace(".", ",")}°`, 4000); } montre(); },
     trace: () => { E.dit("Tirer un trait le long de ce qui devrait être droit", 8000); V.trace(t => { V.pose({ a: borne(Math.round((StudioGeo.complet(E.r().cadre).a - t) * 10) / 10, -45, 45) }, null, null, "Redresser"); E.dit(""); montre(); }); },
     g: () => { V.quart(-1); montre(); }, d: () => { V.quart(1); montre(); }, mh: () => { V.miroir("h"); montre(); }, mv: () => { V.miroir("v"); montre(); }, fini: () => E.fini && E.fini(),
-    alerte: () => { V.alerte(!V.alerte()); montre(); },
+    alerte: () => { V.alerte(!V.alerte()); montre(); }, sujet: () => montre("sujet"),
     gris: () => { E.dit("Cliquer sur l'image, sur ce qui devrait être gris ou blanc", 9000); V.pipette(p => { const [t, n] = blancsDe(p.c); change(r => { r.temp = t; r.tein = n; }, "Point gris"); E.dit(""); montre(); }, { nu: 1 }); },
     quelle: () => { E.dit("Cliquer une couleur sur l'image", 8000); V.pipette(p => { mem.teinte = proche(p.c); E.dit(""); montre(); }, { nu: 1 }); },
     remplace: () => { E.dit("Cliquer sur l'image la couleur à changer", 8000); V.pipette(p => { change(r => { r.rem = (r.rem || []).concat({ de: p.hex, en: okhex(.62, .2, (teinteDe(p.c) + 140) % 360), tol: 40, f: 100 }); }, "Remplacer une couleur"); E.dit(""); montre(); }, { nu: 1 }); },
@@ -387,6 +388,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   const proche = c => { const t = teinteDe(c); return TEINTES.slice().sort((a, b) => Math.abs((a[2] - t + 540) % 360 - 180) - Math.abs((b[2] - t + 540) % 360 - 180))[0][0]; }, melange = (a, b) => "#" + [1, 3, 5].map(i => Math.round((parseInt(a.substr(i, 2), 16) + parseInt(b.substr(i, 2), 16)) / 2).toString(16).padStart(2, "0")).join("");
   const POIGNEES_Z = /^(rond|bande|degrade)$/;
   function neuveZone(g, suite) {      // « Une couleur » la demande d'abord, sur l'image
+    if (g === "sujet") { E.sujet().then(oui => { if (oui) { suite({ g }); montre("local" === mem.outil ? "local" : undefined); } else montre(); }); return; }
     if (g !== "couleur") { suite(g === "pinceau" ? { g, t: [] } : g === "lumiere" ? { g, mi: 0, ma: 35, d: 40 } : centre(g)); montre(); return; }
     E.dit("Cliquer la couleur sur l'image", 9000); V.pipette(p => { E.dit(""); suite({ g, co: p.hex, tol: 35, d: 50 }); montre(); }, { nu: 1 });
   }
@@ -436,7 +438,7 @@ function StudioPanneaux(E, rail, volet, outils) {
   });
   volet.addEventListener("pointerdown", ev => { tireCourbe(ev); tireRoue(ev); });
   let survole = null, mi = 0;         // la souris sur une vignette : l'image entière l'essaie
-  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || !E.r().bord ? null : { bord: E.r().bord }, E.r().sur ? { sur: E.r().sur } : null) : null; V.peint(); }, t ? 110 : 40); };
+  const essaie = t => { clearTimeout(mi); if (t === survole) return; survole = t; mi = setTimeout(() => { if (E.essaie && E.essaie(t)) return; const s = t && t.dataset, r = !t ? null : s.filtre != null ? avecFiltre(s.filtre) : s.effet ? avecEffet(s.effet) : s.bord ? avecBord(s.bord) : E.essaieR && E.essaieR(s) || null; if (!r && !V.essai) return; V.essai = r ? Object.assign({}, r, s.bord || r.suj && s.filtre == null && !s.effet || !E.r().bord ? null : { bord: E.r().bord }, E.r().sur ? { sur: E.r().sur } : null) : null; V.peint(); }, t ? 110 : 40); };
   volet.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") essaie(ev.target.closest(".st-tuile:not(.plus),[data-survol]")); }); volet.addEventListener("pointerleave", () => essaie(null)); volet.addEventListener("click", () => { clearTimeout(mi); survole = null; }, true);
   volet.addEventListener("scroll", () => { if (survole) essaie(null); }, { passive: true });
   V.apres = () => { if (mem.outil === "regler") compte(); };

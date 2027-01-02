@@ -129,11 +129,12 @@ const StudioEffets = (() => {
   const MELANGES = [["", "Normal"], ["produit", "Produit"], ["ecran", "Écran"], ["incrust", "Incrustation"], ["douce", "Lumière douce"], ["clair", "Éclaircir"], ["sombre", "Obscurcir"], ["diff", "Différence"], ["couleur", "Couleur seule"], ["lumin", "Lumière seule"]];
 
   /* ---------- poser un effet ---------- */
-  const ZONE = `uniform float zg, za, zd, zi, glent, zmi, zma, ztol; uniform vec2 dim, zc, zt, gasp; uniform vec3 zco; uniform mat3 gM; uniform bool aMk; uniform sampler2D Mk, I;
+  const ZONE = `uniform float zg, za, zd, zi, glent, zmi, zma, ztol; uniform vec2 dim, zc, zt, gasp; uniform vec3 zco; uniform mat3 gM; uniform bool aMk, sjE; uniform sampler2D Mk, I, Sj;
     vec2 dansImage(vec2 u){ vec3 q = gM * vec3(u, 1.); vec2 p = q.xy / q.z; if (glent != 0.) { vec2 r = p * gasp; p *= (1. + glent * dot(r, r)) / (1. + max(0., glent)); } return p * .5 + .5; }
     float laZone(){ float k = 1.; if (zg < .5 && !aMk) return k; vec2 s = dansImage(uv);
       if (zg > .5 && zg < 3.5) { vec2 p = (uv - zc) * dim; float c = cos(za), s = sin(za); p = vec2(c * p.x + s * p.y, c * p.y - s * p.x); float R = max(dim.x, dim.y), z = zg < 1.5 ? length(p / max(zt * R, vec2(1.))) : zg < 2.5 ? abs(p.y) / max(zt.y * R, 1.) : p.y / max(zt.y * R, 1.); k = zg > 2.5 ? smoothstep(1., -1., z) : 1. - smoothstep(1. - zd, 1. + zd * .6, z); }
       else if (zg > 3.5 && zg < 4.5) k = 0.;
+      else if (zg > 6.5) { vec4 a = texture(Sj, sjE ? uv : s); k = sjE ? a.a : a.r; }
       else if (zg > 4.5) { vec3 c = clamp(nu(texture(I, s, 1.)), 0., 1.); if (zg < 5.5) { float l = clarte(c), d = zd * .35 + .004; k = smoothstep(zmi - d, zmi + d * .15, l + (zmi <= 0. ? 1. : 0.)) * (1. - smoothstep(zma - d * .15, zma + d, l - (zma >= 1. ? 1. : 0.))); } else { vec3 q = versLab(versLin(c)) - zco; float e = length(q * vec3(.45, 1.35, 1.35)), t = .015 + ztol * .3; k = 1. - smoothstep(t * (1. - zd * .9), t * (1. + zd * .6) + .004, e); } }
       if (aMk) { vec2 a = texture(Mk, s).rg; k = k * a.g + a.r; } return zi > .5 ? 1. - k : k; }
 `;
@@ -158,11 +159,11 @@ const StudioEffets = (() => {
     if (f < 1 || e.z && e.z.g || e.m) { const s = mele(m, t, n, e, x.geo); m.rends(n); return s; }
     return n;
   }
-  const SORTES_Z = { rond: 1, bande: 2, degrade: 3, pinceau: 4, lumiere: 5, couleur: 6 };
+  const SORTES_Z = { rond: 1, bande: 2, degrade: 3, pinceau: 4, lumiere: 5, couleur: 6, sujet: 7 };
   function reglesZone(m, t, z0, geo) {     // ce que « laZone » doit savoir d'une zone ; rien : partout
     if (!z0 || !SORTES_Z[z0.g] || (!geo || !geo.img) && SORTES_Z[z0.g] > 3) return null; const z1 = zone(z0), z = geo ? StudioGeo.zone(geo.L, geo.H, geo.c, z1) : z1, u = { zg: SORTES_Z[z.g], zc: [z.x, z.y], zt: [z.l, z.h], za: rad(z.a), zd: Math.max(.001, z.d / 100), zi: z.inv ? 1 : 0, dim: [t.l, t.h] };
     if (geo && geo.img) {
-      const k = StudioGeo.carte(geo.L, geo.H, geo.c), Mk = z0.t && z0.t.length ? StudioMasque.donne(m, geo.img, z0.t) : null; Object.assign(u, { gM: k.M, glent: k.lent, gasp: k.asp }); if (Mk) { u.aMk = true; u.Mk = Mk; } if (u.zg > 4) u.I = geo.img;
+      const k = StudioGeo.carte(geo.L, geo.H, geo.c), Mk = z0.t && z0.t.length ? StudioMasque.donne(m, geo.img, z0.t) : null; Object.assign(u, { gM: k.M, glent: k.lent, gasp: k.asp }); if (Mk) { u.aMk = true; u.Mk = Mk; } if (u.zg === 7) { if (geo.forme) { u.sjE = true; u.Sj = geo.forme; } else { const M = StudioSujet.masque(m, geo.img, geo.suj); if (M) u.Sj = M; else u.zg = 4; } } else if (u.zg > 4) u.I = geo.img;
       if (u.zg === 5) { u.zmi = Math.min(z.mi, z.ma) / 100; u.zma = Math.max(z.mi, z.ma) / 100; } if (u.zg === 6) { u.zco = m.lab(z.co); u.ztol = z.tol / 100; }
     } return u;
   }
@@ -170,7 +171,7 @@ const StudioEffets = (() => {
     const mel = Math.max(0, MELANGES.findIndex(c => c[0] === (e.m || ""))); return m.enchaine("mele", t, Object.assign({ A: n, f: (e.f == null ? 100 : e.f) / 100, mel }, reglesZone(m, t, e.z, geo)), ZONE + MELE);
   }
   const voile = (m, t, z, geo, co) => m.enchaine("voile", t, Object.assign({ co }, reglesZone(m, t, z, geo) || { zg: 4 }), ZONE + `uniform vec3 co; void main(){ float k = laZone() * .55; sort = vec4(co * k, k); }`);      // la zone elle-même, en couleur, à poser sur l'image
-  /* Une zone : { g: "rond", "bande", "degrade", "pinceau", "lumiere" (les points dont la clarté va de mi à ma, 0 à 100) ou "couleur" (ceux qui ressemblent à co, à tol près),
+  /* Une zone : { g: "rond", "bande", "degrade", "pinceau", "lumiere" (les points dont la clarté va de mi à ma, 0 à 100), "couleur" (ceux qui ressemblent à co, à tol près) ou "sujet" (ce que r.suj détoure, voir studio-sujet.js),
      x, y (son milieu, en parts de l'image d'origine), l, h (ses rayons, en parts de son grand côté), a (degrés), d (douceur, 0 à 100), inv (1 : tout sauf elle), t: [des traits de pinceau qui l'agrandissent ou la creusent, voir studio-masque.js] } */
   const zone = z => Object.assign({ mi: 0, ma: 35, co: "#808080", tol: 35, x: .5, y: .5, l: .25, h: z.g === "degrade" ? .2 : z.g === "bande" ? .15 : .25, a: 0, d: 50, inv: 0 }, z);
   return { EFFETS, FAMILLES, MELANGES, pose, mele, voile, zone, neuf, valeur, depart };
