@@ -748,36 +748,41 @@
 /*[gl]*/
   /* Une seule toile WebGL sert à tous ces décors, chacun recopie son image dans la sienne. Le code d'un décor rend la couleur du point p (en pixels de la
      page, depuis le coin en haut à gauche) ; taille, t, n, k, e, h, a comme dans D ; m : la souris (x, y, force) ; c0 à c3 les couleurs ; g le tirage.
-     Sans WebGL (très vieux navigateur), un simple dégradé des mêmes couleurs prend la place. */
+     Sans WebGL (très vieux navigateur), ou tant que la carte graphique l'a repris (trop de pages ouvertes, ordinateur sans carte), un simple dégradé des
+     mêmes couleurs prend la place. Peintre.va() : il peint. */
   var Peintre = (function () {
-    var c = null, gl = null, mort = false, pret = {}, TETE = "#extension GL_OES_standard_derivatives:enable\nprecision highp float;uniform vec2 taille,place;uniform float px,haut,t,n,k,e,h,a,g;uniform vec3 m;uniform vec4 c0,c1,c2,c3;" +
+    var c = null, gl = null, mort = false, pret = {}, repris = 0, encore = 0, ne = 0, TETE = "#extension GL_OES_standard_derivatives:enable\nprecision highp float;uniform vec2 taille,place;uniform float px,haut,t,n,k,e,h,a,g;uniform vec3 m;uniform vec4 c0,c1,c2,c3;" +
       "float hz(vec3 p){p=fract(p*vec3(.1137,.0979,.1213));p+=dot(p,p.yzx+21.37);return fract((p.x+p.y)*p.z);}" +
       "float br(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);vec2 u=vec2(1.,0.);return mix(mix(mix(hz(i),hz(i+u.xyy),f.x),mix(hz(i+u.yxy),hz(i+u.xxy),f.x),f.y),mix(mix(hz(i+u.yyx),hz(i+u.xyx),f.x),mix(hz(i+u.yxx),hz(i+u.xxx),f.x),f.y),f.z)*2.-1.;}" +
       "float nu(vec3 p){float v=0.,q=.5;for(int i=0;i<5;i++){v+=q*br(p);p=p*2.03+vec3(11.3,7.1,3.7);p.xy=mat2(.8,.6,-.6,.8)*p.xy;q*=.5;}return v*1.25;}" +
       "float cl(float d,float r){d=clamp(d/r,-1.,1.);d=1.-d*d;return d*d;}vec2 tn(vec2 p,float b){float s=sin(b),c=cos(b);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}float net(float v){float w=fwidth(v)*.75+1e-5;return smoothstep(-w,w,v);}\n";
     function prend() {
-      if (gl || mort) return gl;
+      if (gl && !gl.isContextLost()) { if (repris && Date.now() - ne > 9000) repris = 0; return gl; }
+      if (gl) { gl = null; pret = {}; } if (mort || Date.now() < encore) return null;      // repris : une nouvelle toile, mais pas à chaque image
+      ne = Date.now(); if (repris++) encore = ne + Math.min(30000, 250 << repris);
       c = document.createElement("canvas"); c.width = c.height = 16; var o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" };
-      try { gl = c.getContext("webgl", o) || c.getContext("experimental-webgl", o); } catch (e) {} if (!gl) { mort = true; return null; }
+      try { gl = c.getContext("webgl", o) || c.getContext("experimental-webgl", o); } catch (e) {} if (!gl) { mort = true; return null; } if (gl.isContextLost()) { gl = null; return null; }
       gl.getExtension("OES_standard_derivatives"); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      c.addEventListener("webglcontextlost", function (ev) { ev.preventDefault(); gl = null; pret = {}; }); return gl;
+      c.addEventListener("webglcontextlost", function (ev) { ev.preventDefault(); if (ev.target === c) { gl = null; pret = {}; } }); return gl;
     }
     function machine(cle, code) {
-      if (pret[cle]) return pret[cle]; var P = gl.createProgram(), f = function (s, q) { var S = gl.createShader(s); gl.shaderSource(S, q); gl.compileShader(S); if (!gl.getShaderParameter(S, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn("décor " + cle + " : " + gl.getShaderInfoLog(S)); gl.attachShader(P, S); };
-      f(gl.VERTEX_SHADER, "attribute vec2 s;void main(){gl_Position=vec4(s,0.,1.);}"); f(gl.FRAGMENT_SHADER, TETE + code + "\nvoid main(){vec4 o=peins(vec2(gl_FragCoord.x,haut-gl_FragCoord.y)/px-place);o=clamp(o,0.,1.);gl_FragColor=vec4(o.rgb*o.a,o.a);}"); gl.bindAttribLocation(P, 0, "s"); gl.linkProgram(P);
-      var M = { p: P, ok: gl.getProgramParameter(P, gl.LINK_STATUS), u: {} }; ["taille", "place", "px", "haut", "t", "n", "k", "e", "h", "a", "g", "m", "c0", "c1", "c2", "c3"].forEach(function (u) { M.u[u] = gl.getUniformLocation(P, u); }); return pret[cle] = M;
+      if (pret[cle]) return pret[cle]; var P = gl.createProgram(), f = function (s, q) { var S = P && gl.createShader(s); if (!S) { P = null; return; } gl.shaderSource(S, q); gl.compileShader(S); if (!gl.getShaderParameter(S, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn("décor " + cle + " : " + gl.getShaderInfoLog(S)); gl.attachShader(P, S); };
+      f(gl.VERTEX_SHADER, "attribute vec2 s;void main(){gl_Position=vec4(s,0.,1.);}"); f(gl.FRAGMENT_SHADER, TETE + code + "\nvoid main(){vec4 o=peins(vec2(gl_FragCoord.x,haut-gl_FragCoord.y)/px-place);o=clamp(o,0.,1.);gl_FragColor=vec4(o.rgb*o.a,o.a);}"); if (!P) return null; gl.bindAttribLocation(P, 0, "s"); gl.linkProgram(P);
+      var M = { p: P, ok: gl.getProgramParameter(P, gl.LINK_STATUS), u: {} }; ["taille", "place", "px", "haut", "t", "n", "k", "e", "h", "a", "g", "m", "c0", "c1", "c2", "c3"].forEach(function (u) { M.u[u] = gl.getUniformLocation(P, u); }); if (gl.isContextLost()) return null; return pret[cle] = M;
     }
-    return function (D, cle, fin, code) {
+    var peintre = function (D, cle, fin, code) {
       var x = D.x, toile = x.canvas; code = code.join("\n");
+      var simple = function () { var d = x.createLinearGradient(0, 0, D.w, D.h); for (var j = 0; j < 4; j++) d.addColorStop(j / 3, D.teinte(j, 0.7)); x.fillStyle = d; x.fillRect(0, 0, D.w, D.h); };
       return function (t) {
         var M = prend() && machine(cle, code);
-        if (!M || !M.ok) { var d = x.createLinearGradient(0, 0, D.w, D.h); for (var j = 0; j < 4; j++) d.addColorStop(j / 3, D.teinte(j, 0.7)); x.fillStyle = d; x.fillRect(0, 0, D.w, D.h); return; }
+        if (!M || !M.ok) return simple();
         var W = max(1, Math.ceil(toile.width * fin)), H = max(1, Math.ceil(toile.height * fin)), q = W / toile.width, u = M.u; if (c.width < W) c.width = W; if (c.height < H) c.height = H;
         gl.viewport(0, 0, W, H); gl.useProgram(M.p); gl.disable(gl.BLEND); gl.uniform2f(u.taille, D.w, D.h); gl.uniform2f(u.place, 0, D.dy); gl.uniform1f(u.px, D.q * q); gl.uniform1f(u.haut, H); gl.uniform1f(u.t, t); gl.uniform1f(u.n, D.n); gl.uniform1f(u.k, D.k); gl.uniform1f(u.e, D.e); gl.uniform1f(u.h, D.tr); gl.uniform1f(u.a, D.a); gl.uniform1f(u.g, ((D.d.g || 1) * 3.71) % 97); gl.uniform3f(u.m, D.m.x, D.m.y, D.m.p * D.m.k);
         for (var i = 0; i < 4; i++) { var C = D.ct[i % D.ct.length]; gl.uniform4f(u["c" + i], C.r / 255, C.g / 255, C.b / 255, C.a); }
-        gl.drawArrays(gl.TRIANGLES, 0, 3); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, c.height - H, W, H, 0, 0, toile.width, toile.height); x.restore();
+        gl.drawArrays(gl.TRIANGLES, 0, 3); if (gl.isContextLost()) return simple(); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, 0, c.height - H, W, H, 0, 0, toile.width, toile.height); x.restore();
       };
     };
+    peintre.va = function () { var g = prend(), S = g && g.createShader(g.VERTEX_SHADER); if (S) g.deleteShader(S); return !!S; }; O.peint = peintre.va; return peintre;
   })();
 /*[/gl]*/
 
