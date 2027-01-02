@@ -2921,7 +2921,7 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P140, "Studio photo : tout annulé, la page est comme avant");
 }
-// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4, se garde en montage et se reprend.
+// 141. Le Studio vidéo (studio-video.js et la suite) : « Monter », dans « Fichiers ». Une vidéo du site se coupe, prend une photo à sa suite, un passage, un texte, un filtre, sort en mp4 et en gif, prend un sous-titre, se garde en montage et se reprend.
 // Sans carte graphique, il dit pourquoi ; là où le moteur ne lit pas les vidéos (WebKit sous Linux), le film se fait avec des photos.
 {
   choisit(null); const A141 = s => document.querySelector(".at" + (s ? " " + s : "")), P141 = JSON.stringify(P), avant141 = localStorage.getItem("mep-film-brouillon"); localStorage.removeItem("mep-film-brouillon");
@@ -2951,6 +2951,9 @@ if (Teintes.la()) {
       const gl = S.E.m.g.getError(); verifie(!gl, "la carte graphique n'a rien refusé (gl " + gl + ")");
       // la sortie
       const fab141 = typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.640028", width: 640, height: 360, bitrate: 1e6, framerate: 10 }).catch(() => ({}))).supported; if (fab141) { const b = await S.sors({ taille: .5, qualite: "legere", ips: 10, son: true }), p = mp4Lis(new Uint8Array(await b.arrayBuffer())), v = p.find(x => x.sorte === "video"), att = Math.round(D141() * 10); verifie(v && Math.abs(v.echantillons.length - att) <= 1, "le film sort en mp4, toutes ses images comptées (" + v.echantillons.length + " pour " + D141().toFixed(2) + " s, " + Math.round(b.size / 1024) + " Ko" + (p.length > 1 ? ", avec le son" : "") + ")"); }
+      { const gif141 = await S.sors({ format: "gif", gtaille: .25, gips: 8, couleurs: 63, passage: "main", de: 0, a: 1 }), o141 = new Uint8Array(await gif141.arrayBuffer()); let p141 = 13 + (o141[10] & 128 ? 3 << (o141[10] & 7) + 1 : 0), n141 = 0, cs141 = 0; for (;;) { const b = o141[p141++]; if (b === 0x21) { const e = o141[p141++]; if (e === 0xf9) cs141 += o141[p141 + 2] | o141[p141 + 3] << 8; while (o141[p141]) p141 += o141[p141] + 1; p141++; } else if (b === 0x2c) { n141++; p141 += 10; while (o141[p141]) p141 += o141[p141] + 1; p141++; } else break; }
+        verifie(String.fromCharCode(...o141.subarray(0, 6)) === "GIF89a" && n141 >= 1 && n141 <= 8 && cs141 === 100 && o141[p141 - 1] === 0x3b && p141 === o141.length, "une seconde du film sort en image animée (gif : " + n141 + " images, " + cs141 / 100 + " s, " + Math.round(gif141.size / 1024) + " Ko)"); }
+      { const nt141 = S.projet().t.length; await S.va(.5); await calme141(S); S.E.gestes.sousTitre("ici"); await calme141(S); verifie(S.projet().t.length === nt141 + 1 && S.projet().t.some(i => i.st) && !!A141(".tp-t.sous"), "un sous-titre se pose au curseur, sur sa ligne à lui"); S.annule(); await calme141(S); verifie(S.projet().t.length === nt141, "… et s'annule d'un pas"); }
       // le montage, gardé puis repris
       verifie(S.change(), "le film se sait pas gardé"); S.demandeFerme(); await attends(() => A141(".at-dial"), "la question avant de fermer"); A141('.at-dial [data-r=""]').click(); verifie(A141(), "« Rester » : le Studio reste ouvert"); const fait141 = JSON.stringify(S.projet());
       if (lit141) {

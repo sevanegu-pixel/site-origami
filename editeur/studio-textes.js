@@ -223,7 +223,8 @@ const StudioTextes = (() => {
     m.rends(fl); m.rends(libre); return S;
   }
   function pose(m, film, s, L, H, o) {
-    o = o || {}; const P = s.pl.P, e = o.essai && o.essai.t; let c = film; const l = (P.t || []).filter(i => !i.off).map(i => e && e.id === i.id ? e : i); if (e && !l.includes(e)) l.push(e);
+    o = o || {}; const P = s.pl.P, e = o.essai && o.essai.t; let c = film; let l = (P.t || []).filter(i => !i.off).map(i => e && e.id === i.id ? e : i); if (e && !l.includes(e)) l.push(e); if (o.der != null) l = l.filter(i => !!i.der === !!o.der);      // der : ceux qui passent derrière le sujet se dessinent à part (voir studio-film.js)
+   
     for (const i of l) { const force = e === i && o.essai.u != null; if (!force && (s.t < i.de - 1e-6 || s.t >= i.de + i.d - 1e-6)) continue; const x = (s.sur || []).find(y => y.x.c.id === i.id), n = un(m, c, i, force ? o.essai.u : Math.max(0, s.t - i.de), x && x.img, L, H, o); if (n !== c) { if (c !== film) m.rends(c); c = n; } } return c;
   }
   function boite(i, L, H, img) {      // sans les marges de l'ombre ou du halo

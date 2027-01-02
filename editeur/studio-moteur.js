@@ -337,7 +337,7 @@ const StudioMoteur = (() => {
     }
     /* o : { l, h } la taille voulue (sinon celle du cadre, en points d'origine) ; cadre: un autre cadre que celui de la recette (l'outil « Recadrer ») ;
        nu: 1, la géométrie seule (« avant ») ; simple: 1, sans ce qui dépend des bords (effets, marge) ; t: le temps, pour ce qui bouge (vidéo) ;
-       dim: [L, H], la taille d'un film : l'image y tient en entier, le fond autour (noir, sauf avis contraire) ; vers: où dessiner, au lieu de la toile. Rend la toile, ou « vers ». */
+       dim: [L, H], la taille d'un film : l'image y tient en entier, le fond autour (noir, sauf avis contraire) ; vers: où dessiner, au lieu de la toile ; veut: un objet vide, où l'on met de quoi faire repasser le sujet devant (S, la surface du sujet, à rendre ; bo, où elle tombe). Rend la toile, ou « vers ». */
     m.rendre = (img, r, o) => {
       if (m.perdu || g.isContextLost()) { perdue(); return o && o.vers || toile; } try { return rendre(img, r, o); } catch (e) { if (!g.isContextLost()) throw e; perdue(); return o && o.vers || toile; }
     };
@@ -345,7 +345,7 @@ const StudioMoteur = (() => {
       o = o || {}; const c = StudioGeo.complet(o.cadre || r.cadre), [l0, h0] = StudioGeo.taille(img.l, img.h, c), k0 = Math.min(1, MAX / Math.max(l0, h0)), F = o.dim ? m.dansFilm(c, img, r.bord, o.dim) : null, L = F ? F.l : Math.max(1, Math.round(o.l || l0 * k0)), H = F ? F.h : Math.max(1, Math.round(o.h || L * h0 / l0)), ech = L / l0;
       const { M, lent, asp } = StudioGeo.carte(img.l, img.h, c), droit = !(c.a % 90) && !c.pv && !c.ph && !c.lent, meme = Math.abs(ech - 1) < 1e-3 && droit, t0 = Date.now();
       let faits = 1, t = cible(L, H); passe("geo", t, { T: img, M, lent, asp, n: meme ? 0 : ech < .85 ? 2 : 1, vide: !!c.vide || !!o.cadre });
-      const geo = { L: img.l, H: img.h, c, img, suj: r.suj }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
+      const suj = r.suj || (img.vif ? {} : undefined), geo = { L: img.l, H: img.h, c, img, suj }, suit = n => { if (n && n !== t) { rends(t); faits++; t = n; } };      // la surface d'avant ressert tout de suite : même une très grande photo tient en mémoire
       if (!o.nu) {
         if (r.rep && r.rep.length && typeof StudioRepare !== "undefined") StudioRepare.pose(m, img, t, r.rep, geo);
         const bl = val(r, "brul") / 100, bc = val(r, "bruc") / 100;
@@ -355,7 +355,7 @@ const StudioMoteur = (() => {
         for (const l of r.loc || []) if (!l.off && l.r) { const n = parEndroits(t, l.r, ech); if (n) { suit(StudioEffets.mele(m, t, n, { f: l.f, z: l.z }, geo)); rends(n); } }
         const ne = nettete(t, r, ech); if (ne) suit(ne);
         if (!o.simple) {
-          if (r.suj && typeof StudioSujet !== "undefined") suit(StudioSujet.pose(m, img, t, r, geo, !F && !o.cadre && (r.sur || []).some(i => i.der && !i.off)));      // le sujet détouré : son fond, son contour, son ombre, sa place
+          if (suj && typeof StudioSujet !== "undefined") suit(StudioSujet.pose(m, img, t, r.suj ? r : Object.assign({}, r, { suj }), geo, !!o.veut || !F && !o.cadre && (r.sur || []).some(i => i.der && !i.off)));      // le sujet détouré : son fond, son contour, son ombre, sa place
           const pile = (r.filtre && r.filtre.r && r.filtre.r.fx || []).map(e => Object.assign({}, e, { f: (e.f == null ? 100 : e.f) * (r.filtre.f == null ? 100 : r.filtre.f) / 100 })).concat(r.fx || []);
           for (const e of pile) if (!e.off && typeof StudioEffets !== "undefined") suit(StudioEffets.pose(m, t, e, { ech, t: o.t || 0, ref: Math.max(L, H) / 1800, geo }));
         }
@@ -372,11 +372,11 @@ const StudioMoteur = (() => {
       if (sur) { const e = cible(tl, th); passe("fin", e, u); rends(f); rends(t); let n;
         if (geo.devant) { const x = StudioDessus.pose(m, e, sur.filter(i => i.der), tl, th), y = StudioSujet.devant(m, e, x, geo.devant, [u.boite[0] / tl, u.boite[1] / th, L / tl, H / th]), l = sur.filter(i => !i.der); if (x !== e) rends(x); n = l.length ? StudioDessus.pose(m, y, l, tl, th) : y; if (n !== y) rends(y); }      // ce qui passe derrière le sujet, lui, puis le reste
         else n = StudioDessus.pose(m, e, sur, tl, th); passe("copie", o.vers || null, { T: n }); if (n !== e) rends(n); rends(e); }
-      else { passe("fin", o.vers || null, u); rends(f); rends(t); } rends(geo.devant); m.duree = Date.now() - t0; return o.vers || toile;
+      else { passe("fin", o.vers || null, u); rends(f); rends(t); } if (o.veut && geo.devant) { o.veut.S = geo.devant; o.veut.bo = [u.boite[0] / tl, u.boite[1] / th, L / tl, H / th]; } else rends(geo.devant); m.duree = Date.now() - t0; return o.vers || toile;
     }
     const couvre = (t, e, r) => { const a = t.l / t.h, sx = a > r ? r / a : 1, sy = a > r ? 1 : a / r, z = 1.12; passe("couvre", e, { T: t, k: [sx / z, sy / z] }, `uniform vec2 k; void main(){ sort = vec4(nu(texture(T, (uv - .5) * k + .5)) * .82, 1.); }`); };      // l'image, agrandie pour remplir la marge, un peu plus sombre
     m.voile = (img, r, z, o) => {     // la zone z seule, en rouge, à poser sur l'image : rend la toile
-      const c = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(img.l, img.h, c), L = Math.max(1, Math.round(o.l)), H = Math.max(1, Math.round(L * h / l)), t = cible(L, H), geo = { L: img.l, H: img.h, c, img, suj: r.suj }, v = z.voile ? z.voile(m, t, geo) : StudioEffets.voile(m, t, z, geo, [1, .17, .36]);
+      const c = StudioGeo.complet(r.cadre), [l, h] = StudioGeo.taille(img.l, img.h, c), L = Math.max(1, Math.round(o.l)), H = Math.max(1, Math.round(L * h / l)), t = cible(L, H), geo = { L: img.l, H: img.h, c, img, suj: r.suj || (img.vif ? {} : undefined) }, v = z.voile ? z.voile(m, t, geo) : StudioEffets.voile(m, t, z, geo, [1, .17, .36]);
       if (toile.width !== L || toile.height !== H) { toile.width = L; toile.height = H; } passe("copie", null, { T: v }); rends(t); rends(v); return toile;
     };
     m.dims = (l, h, b) => {           // la taille finie, marge et format compris ; x, y : où est l'image dedans
