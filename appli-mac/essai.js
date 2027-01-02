@@ -2325,6 +2325,41 @@ if (Teintes.la()) {
   } finally { choisit(null); while (pile.length > n95) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P95, "bordure découpée : tout annulé");
 }
+// 200. Les textes animés, lettre par lettre (anime-texte.js, anime-textes.js) : les familles du catalogue, chaque effet joué un instant sans qu'aucune de ses
+// animations soit refusée, le texte rendu à la balise près, ses lignes coupées aux mêmes endroits pendant qu'il bouge, « Naviguer », et « Annuler ».
+{
+  choisit(null); const P200 = JSON.stringify(P), n200 = pile.length, e200 = erreursJs.length, dort200 = ms => new Promise(f => setTimeout(f, ms));
+  const A200 = win.Element.prototype.animate; let refus200 = [];
+  try {
+    win.scrollTo({ top: 0, behavior: "instant" });
+    const fam200 = Object.fromEntries(["Textes animés", "Textes : à l'arrivée", "Textes : sans fin", "Textes : souris et défilement"].map(n => [n, (FAMILLES_MODELES.find(x => x[0] === n) || [0, []])[1].filter(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .lt-mini`)).length]));
+    verifie(fam200["Textes animés"] >= 30 && fam200["Textes : à l'arrivée"] === Object.keys(EFFETS_TX.e).length && fam200["Textes : sans fin"] === Object.keys(EFFETS_TX.b).length, "les textes animés sont au catalogue, chacun avec sa case (" + Object.values(fam200).join(", ") + ")");
+    poseModele("lt-ivre"); const T = sel, a200 = ajout(); await dort200(200); MepTextes.rends(doc);      // posé, il joue une fois de lui-même
+    verifie(a200 && a200.type === "texte" && P.el[T].c.an.l.e.t === "tombe" && P.el[T].c.an.l.d.t === "bourre", "un texte animé arrive dans la page (" + (a200 && a200.data.html) + ")");
+    const c200 = compile(P.el, P.aj, P.ord, P.sec, P.cop), x200 = (c200.anim || []).find(x => x.s === T);
+    verifie(x200 && x200.l.e.t === "tombe" && x200.l.d.t === "bourre" && c200.css.includes("html.mep-let " + T), "ce que le site en recevra est dans la page (" + JSON.stringify(x200 && x200.l).slice(0, 90) + ")");
+    win.Element.prototype.animate = function () { try { return A200.apply(this, arguments); } catch (e) { refus200.push(e.message); throw e; } };
+    const rates200 = []; let joues200 = 0;
+    for (const q of ["e", "b", "s", "d"]) for (const t of Object.keys(EFFETS_TX[q])) {
+      const e = trouve(T).firstElementChild || trouve(T), avant = trouve(T).innerHTML, n = refus200.length, R = MepTextes.essai(e, lettresCompile({ [q]: { t } })), k = doc.querySelectorAll("mep-tx").length; await dort200(12); R.arrete(); joues200++;
+      if (!k || refus200.length > n || trouve(T).innerHTML !== avant) rates200.push(q + " " + t + " : " + (refus200[n] || (k ? "le texte n'est pas revenu tel quel" : "pas découpé")));
+    }
+    verifie(!rates200.length, "chaque effet se joue et rend le texte tel quel (" + (rates200.slice(0, 3).join(" ; ") || joues200 + " effets") + ")");
+    const lus200 = [...doc.querySelectorAll("main h1,main h2,main h3,main p,main li,main a,mep-a")].filter(e => e.textContent.trim().length > 12 && !e.querySelector("p,li,h1,h2,h3,div,img,video,svg") && e.offsetHeight).slice(0, 60), bouge200 = [];
+    for (const e of lus200) {
+      const r = () => { const b = e.getBoundingClientRect(); return [b.width, b.height]; }, a = r(), R = MepTextes.essai(e, lettresCompile({ e: { t: "fondu" } })), b = r(); R.arrete(); const c = r();
+      if (Math.abs(a[0] - b[0]) > 1 || Math.abs(a[1] - b[1]) > 1 || Math.abs(a[1] - c[1]) > 0.1) bouge200.push(e.textContent.trim().slice(0, 24) + " : " + a.map(Math.round).join("×") + " puis " + b.map(Math.round).join("×"));
+    }
+    verifie(lus200.length > 5 && !bouge200.length, "pendant qu'ils bougent, les textes gardent leurs lignes et leur taille (" + (bouge200.slice(0, 3).join(" ; ") || lus200.length + " textes") + ")");
+    choisit(trouve(T), false, true); rubVoulue = "anim"; peint(); await dort200(60);
+    verifie(panneau.querySelectorAll('[data-g="lettres"] select[data-k$=".t"]').length === 4, "le groupe « Lettre par lettre » a ses quatre listes");
+    passeMode("navigue"); trouve(T).scrollIntoView({ block: "center", behavior: "instant" }); await attends(() => win.matchMedia("(prefers-reduced-motion: reduce)").matches || trouve(T).querySelector("mep-tx"), "le texte animé en « Naviguer »", 15000);      // il attend que le logo d'ouverture s'en aille
+    const nav200 = [win.matchMedia("(prefers-reduced-motion: reduce)").matches, trouve(T).querySelectorAll("mep-tx").length, doc.documentElement.classList.contains("mep-let"), win.getComputedStyle(trouve(T)).webkitTextFillColor]; bilan.textes = nav200.join(" ");
+    verifie(nav200[0] ? !nav200[1] && !nav200[2] : nav200[1] > 0, "« Naviguer » : le texte bouge comme sur le site, ou reste là, immobile, pour qui demande moins de mouvement (" + bilan.textes + ")");
+    passeMode("edit"); await dort200(200); verifie(!doc.querySelector("mep-tx") && !doc.documentElement.classList.contains("mep-let"), "de retour à « Éditer », plus rien ne bouge");
+  } finally { win.Element.prototype.animate = A200; if (mode !== "edit") passeMode("edit"); MepTextes.rends(doc); choisit(null); while (pile.length > n200) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  verifie(JSON.stringify(P) === P200 && erreursJs.length === e200, "textes animés : tout annulé, sans erreur (" + erreursJs.slice(e200).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {

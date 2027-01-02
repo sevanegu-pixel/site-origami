@@ -9,12 +9,12 @@ const texte = async u => {
 };
 let pret;
 const prepare = () => pret || (pret = (async () => {
-  const [py, mep, vrai, ici, applique, vivant, polices] = await Promise.all([
+  const [py, mep, vrai, ici, applique, vivant, textes, polices] = await Promise.all([
     loadPyodide({ indexURL: new URL("pyodide/", import.meta.url).href }),
-    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../applique.js"), texte("../vivant.js"), texte("../polices/catalogue.json")]);
+    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../applique.js"), texte("../vivant.js"), texte("../anime-texte.js"), texte("../polices/catalogue.json")]);
   const F = py.FS, pose = (c, t) => { F.mkdirTree(c.slice(0, c.lastIndexOf("/"))); F.writeFile(c, t); };
   pose("/atelier/mep.py", mep); pose("/atelier/vrai_site.py", vrai); pose("/atelier/ici.js", ici);
-  pose("/atelier/editeur/applique.js", applique); pose("/atelier/editeur/vivant.js", vivant);
+  pose("/atelier/editeur/applique.js", applique); pose("/atelier/editeur/vivant.js", vivant); pose("/atelier/editeur/anime-texte.js", textes);
   JSON.parse(polices).forEach(p => pose(`/atelier/editeur/polices/${p.s}/police.css`, ""));      // mep.py regarde seulement si une police est au logiciel
   pose("/atelier/editeur/agenda-vit.js", await texte("../agenda-vit.js"));
   py.runPython('import sys; sys.path.insert(0, "/atelier"); import vrai_site');
