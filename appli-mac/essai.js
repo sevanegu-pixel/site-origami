@@ -2336,6 +2336,28 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P352 && JSON.stringify(store.pages[CLE_AGD] || null) === e352, "la page, l'agenda et les réservations sont comme avant");
 }
+// 353. La billetterie du soir (resa-porte.js) : un appui fait entrer, l'argent et la monnaie, une vente sur place, le bilan, et le panneau « Sur un téléphone » (resa-tel.js). Rien ne part
+{
+  choisit(null); range(); const P353 = JSON.stringify(P), e353 = JSON.stringify(store.pages[CLE_AGD] || null), sales353 = [...sales], vue353 = localStorage.getItem("mep-resa-vue"), dort353 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant353 = null; Resa.branche({ garde: o => { avant353 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, mots = s => { const e = q(s); return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }, clic = s => { const e = q(s); if (!e) throw new Error("pas de " + s); ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); return dort353(60); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 6 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    Resa.fait("essai", t => { t.neuve({ id: "R-P1", n: "Dupont", p: "Marie", q: 3, d: "d1", pl: [["Plein tarif", 2, 25], ["Réduit", 1, 15]] }); t.neuve({ id: "R-P2", n: "Martin", p: "Paul", q: 2, d: "d1" }); });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=porte]"), "la fenêtre « Réservations »", 8000); await clic("[data-a=vue][data-v=porte]"); await attends(() => q('[data-l="R-P1"]'), "la billetterie", 8000);
+    verifie(q(".rp").offsetHeight > 200 && q('[data-l="R-P1"] .rp-p').offsetHeight >= 44 && /0 entrée 5 attendues 1 libre/.test(mots(".rp-compte").replace(/(\d)(?=[a-zé])/g, "$1 ").replace(/(ée|ues)(?=\d)/g, "$1 ").replace(/\s+/g, " ")), "la billetterie montre qui est attendu (" + mots(".rp-compte") + ")");
+    await clic('[data-l="R-P1"] .rp-p'); verifie(Resa.une("R-P1").vu === 3 && /65 CHF à encaisser/.test(mots(".rs-pied")), "un appui : les trois sont entrées (" + mots(".rs-pied") + ")");
+    await clic('[data-a=p-rendu][data-v="100"]'); verifie(/à rendre 35 CHF/.test(mots(".rp-liste")), "elle donne 100 : 35 à rendre"); await clic("[data-a=p-paye]"); verifie(Resa.une("R-P1").paye === 65, "la somme est notée");
+    if (!q(".rp.large")) await clic(".rp-bas button"); await clic('.rp-tp[data-i="0"]'); await clic("[data-a=p-vend]"); const v353 = Resa.toutes().find(r => r.src === "porte"); verifie(v353 && v353.q === 1 && v353.vu === 1 && v353.paye === 25, "une place vendue sur place, entrée et payée"); await clic(".rs-pied [data-a=annule]"); verifie(!Resa.toutes().some(r => r.src === "porte"), "« Annuler » la reprend");
+    await clic("[data-a=p-filtre][data-f=bilan]"); verifie(/Entrées ?3/.test(mots(".rp-bilan")) && /65 CHF/.test(mots(".rp-bilan")), "le bilan compte les entrées et la caisse (" + mots(".rp-bilan").slice(0, 80) + ")");
+    await clic(".rp-titre [data-a=p-volet][data-v=plus]"); verifie(/Sur un téléphone/.test(mots(".rp-cote")) && !q(".rp-qr"), "« Sur un téléphone » s'ouvre, sans rien donner tant que le script n'est pas relié (" + mots(".rp-cote").slice(0, 60) + ")");
+    const t353 = await (await fetch("billetterie.html")).text(); verifie(/resa-porte\.js/.test(t353) && /billetterie\.js/.test(t353), "la page du téléphone est à côté de l'éditeur");
+  } finally {
+    ATELIER_FENETRE.ferme("resa"); await dort353(60); if (e353 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e353); Agd.relit(); Resa.charge(avant353 ? JSON.parse(avant353) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales353); vue353 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue353); await dort353(300); sales = new Set(sales353); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P353 && JSON.stringify(store.pages[CLE_AGD] || null) === e353, "la page, l'agenda et les réservations sont comme avant");
+}
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
