@@ -2282,7 +2282,7 @@ if (Teintes.la()) {
     const mail350 = mailSite(); Agd.change(a => { a.evs[0].resa = { m: "mail", u: mail350 }; }); changeMail("essai@exemple.ch"); await dort350(40); verifie(Agd.lis().evs[0].resa.u === "essai@exemple.ch" && !("out" in store.pages[CLE_AGD]), "l'adresse de contact changée suit dans l'agenda"); changeMail(mail350);
     Agd.reprendSite(); await dort350(60); verifie(agendaDates().length === nb + 2 && !!Agd.lis().gab, "les dates des pages entrent dans l'agenda (" + agendaDates().length + " pour " + nb + " + 2)");
   } finally {
-    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
+    ATELIER_FENETRE.ferme("agenda"); if (e350 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e350); Agd.relit(); Fil.dehors([CLE_AGD]); sales = new Set(sales350); vue350 == null ? localStorage.removeItem("mep-agenda-vue") : localStorage.setItem("mep-agenda-vue", vue350); await dort350(400); sales = new Set(sales350); peint();
   }
   verifie(JSON.stringify(P) === P350 && JSON.stringify(store.pages[CLE_AGD] || null) === e350, "l'agenda du site est comme avant");
 }
