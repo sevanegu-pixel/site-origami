@@ -1,6 +1,7 @@
 /* Fait vivre, sur le site, les formulaires faits dans le créateur de formulaires (classe « mepw-fx », écrits par formulaires.js) : champs qui
    paraissent selon les réponses, étapes, vérifications, total, curseurs, étoiles, fichiers, envoi et ce qui vient après. Collé par mep.py avant
    vivant.js dans les seules pages qui en ont un ; vivant.js l'appelle. Un formulaire simple n'en a pas besoin.
+   Les dates ont leur fichier, formulaires-dates.js, que mep.py colle avant celui-ci quand il en faut : champ[id].__dt est alors leur façon d'être choisies.
    Ses réglages sont dans data-fx, en JSON : { c : { id du champ : { t sorte, n nom dans le mail, si condition, err, mn, mx… } }, b : le comportement }.
    Dans l'éditeur (html.mep-edit), rien ne part, tous les champs se voient et une seule étape à la fois. win.__mepEssai (l'aperçu du créateur) :
    l'envoi est joué, sans rien envoyer. */
@@ -18,7 +19,9 @@ function mepFormulaire(f, doc, etat) {
   tous(f, ".mepw-ch[data-c]").forEach(function (e) { var id = e.getAttribute("data-c"); champ[id] = e; ordre.push(id); });
 
   /* ---------- lire les réponses ---------- */
-  var cases = function (id) { return tous(champ[id], "input,select,textarea"); };
+  var cases = function (id) { var l = tous(champ[id], ".mepw-dv"); return l.length ? l : tous(champ[id], "input,select,textarea"); };      // là où est la réponse ; d'une date, elle est dans un champ caché
+  var gestes = function (id) { var d = champ[id].__dt; return d ? d.commandes() : cases(id); }, prise = function (id) { var d = champ[id].__dt; return d ? d.prise() : cases(id)[0]; };      // là où l'on agit
+  var prend = function (x) { if (x) { try { x.focus({ preventScroll: true }); } catch (e) {} } }, premier = function () { ordre.some(function (id) { var x = champ[id].offsetParent && prise(id); if (x && x.type !== "hidden") prend(x); return x && x.type !== "hidden"; }); };
   var precise = function (x) { var a = x.hasAttribute("data-autre") && x.parentNode.querySelector(".mepw-ai"); return a ? a.value.trim() : ""; };      // ce que le visiteur écrit à côté de « Autre »
   var cochees = function (id, dit) { return cases(id).filter(function (x) { return x.checked; }).map(function (x) { var p = dit && precise(x); return p ? x.value + " : " + p : x.value; }); };
   var efface = function (id) { var e = champ[id]; return !e || e.hasAttribute("data-cache"); };      // un champ que sa condition cache ne répond rien
@@ -31,11 +34,11 @@ function mepFormulaire(f, doc, etat) {
     if (t === "periode") { l = cases(id).map(function (x) { return x.value; }); return l[0] || l[1] ? l : ""; }
     if (t === "fichier") return fichiers(id).map(function (x) { return x.name; });
     if (t === "total") return String(total(id));
-    l = cases(id)[0]; return l ? l.value : "";
+    l = cases(id)[0]; return l ? l.type === "radio" ? cochees(id)[0] || "" : l.value : "";
   }
   var rempli = function (v) { return Array.isArray(v) ? v.some(function (x) { return String(x).trim(); }) : !!String(v).trim(); };
   var nombre = function (v) { v = parseFloat(String(v).replace(/['\u2019\s]/g, "").replace(",", ".")); return isNaN(v) ? 0 : v; };
-  var jolie = function (v) { var m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d))?/.exec(v); return m ? m[3] + "." + m[2] + "." + m[1] + (m[4] ? " à " + m[4] : "") : v; };      // 2027-03-05 → 05.03.2027
+  var jolie = function (v) { var m = /^(\d{4})-(\d\d)(?:-(\d\d)(?:T(\d\d:\d\d))?)?/.exec(v); return !m ? v : m[3] ? m[3] + "." + m[2] + "." + m[1] + (m[4] ? " à " + m[4] : "") : typeof mepDates === "undefined" ? m[2] + "." + m[1] : mepDates.noms(doc.documentElement.lang).m[+m[2] - 1] + " " + m[1]; };      // 2027-03-05 → 05.03.2027 ; 2027-03 → mars 2027
   function argent(n, dec) { dec = dec == null ? (Math.abs(n - Math.round(n)) < 0.005 ? 0 : 2) : dec; var p = Math.abs(n).toFixed(dec).split("."); return (n < 0 ? "-" : "") + p[0].replace(/\B(?=(\d{3})+$)/g, "'") + (p[1] ? "." + p[1] : ""); }
   function texte(id) {                 // la réponse, telle qu'on la lit dans le mail
     var c = C[id], v = val(id), t = c.t;
@@ -43,7 +46,7 @@ function mepFormulaire(f, doc, etat) {
     if (/^(radio|cases|images)$/.test(t)) return cochees(id, true).join(", ");
     if (t === "periode") return v[0] && v[1] ? "du " + jolie(v[0]) + " au " + jolie(v[1]) : v[0] ? "dès le " + jolie(v[0]) : "jusqu'au " + jolie(v[1]);
     if (Array.isArray(v)) return v.join(", ");
-    if (/^(date|dateheure)$/.test(t)) return jolie(v);
+    if (/^(date|dateheure)$/.test(t)) return jolie(v) + (c.age ? " (" + mepDates.age(v) + " ans)" : "");
     if (t === "note") return v + " / " + (c.mx || 5);
     if (t === "total") return argent(+v, c.dec) + (c.u ? " " + c.u : "");
     if (t === "coche" || t === "inter") return v;
@@ -69,6 +72,7 @@ function mepFormulaire(f, doc, etat) {
     if (r[1] === "r") return rempli(v); if (r[1] === "v") return !rempli(v);
     if (r[1] === "=") return l.indexOf(q) >= 0 && rempli(v); if (r[1] === "!") return l.indexOf(q) < 0;
     if (r[1] === "+") return !!q && l.some(function (x) { return x.indexOf(q) >= 0; });
+    if (/^a[<>]$/.test(r[1])) return rempli(v) && typeof mepDates !== "undefined" && (r[1] === "a>" ? mepDates.age(v) >= +r[2] : mepDates.age(v) < +r[2]);      // « a moins de 18 ans »
     if (/^(date|dateheure|heure)$/.test(t)) return rempli(v) && (r[1] === ">" ? String(v) > String(r[2]) : String(v) < String(r[2]));
     return rempli(v) && (r[1] === ">" ? n > nombre(r[2]) : n < nombre(r[2]));
   }
@@ -82,7 +86,7 @@ function mepFormulaire(f, doc, etat) {
         var oui = tient(si); if (oui === !e.hasAttribute("data-cache")) return;
         change = true;
         if (oui) { e.removeAttribute("data-cache"); e.hidden = false; e.classList.toggle("mepw-arrive", pret); } else { e.setAttribute("data-cache", ""); e.hidden = true; faute(id, ""); }
-        cases(id).forEach(function (x) { x.disabled = !oui; });
+        tous(e, "input,select,textarea").forEach(function (x) { x.disabled = !oui; });
       });
     }
   }
@@ -90,15 +94,24 @@ function mepFormulaire(f, doc, etat) {
   /* ---------- vérifier ---------- */
   var MOTS = { req: "Ce champ est à remplir.", choix: "Choisir une réponse.", coche: "Cocher cette case pour continuer.", fichier: "Ajouter un fichier.", mail: "Cette adresse e-mail ne semble pas complète.", tel: "Ce numéro ne semble pas complet.",
     url: "Une adresse commence par https://", nombre: "Écrire un nombre.", min: "Au moins {n}.", max: "Au plus {n}.", court: "Encore {n} caractères au moins.", long: "{n} caractères au plus.", dmin: "Choisir une date dès le {n}.", dmax: "Choisir une date jusqu'au {n}.",
-    ordre: "La fin vient avant le début.", moins: "Choisir au moins {n} réponses.", plus: "Choisir au plus {n} réponses.", forme: "Ce n'est pas la forme attendue.", poids: "Ce fichier est trop lourd ({n} Mo au plus).", sorte: "Cette sorte de fichier n'est pas acceptée.", robot: "Ce n'est pas la bonne réponse.", autre: "Écrire votre réponse à côté de « Autre »." };
+    ordre: "La fin vient avant le début.", moins: "Choisir au moins {n} réponses.", plus: "Choisir au plus {n} réponses.", forme: "Ce n'est pas la forme attendue.", poids: "Ce fichier est trop lourd ({n} Mo au plus).", sorte: "Cette sorte de fichier n'est pas acceptée.", robot: "Ce n'est pas la bonne réponse.", autre: "Écrire votre réponse à côté de « Autre ».",
+    dpart: "La date n'est pas complète.", dheure: "Il manque l'heure.", dfaux: "Cette date n'existe pas.", djour: "Ce jour-là n'est pas possible.", agn: "Il faut avoir au moins {n} ans.", agx: "Il faut avoir {n} ans au plus." };
   var mot = function (k, n) { return String(T[k] || MOTS[k]).replace("{n}", n == null ? "" : n); };
   function jour(v) {                   // « auj », « +3 » (dans trois jours) ou une date : 2027-03-05
     var m = /^(?:auj|([+-]\d+))$/.exec(v || ""); if (!m) return v || "";
     var d = new Date(Date.now() + (+m[1] || 0) * 864e5); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   }
+  function jugeDate(c, l, deb, fin) {  // l : les dates à comparer aux limites ; deb, fin : la première et la dernière
+    var borne = function (k, v) { return jour(c[k]).slice(0, v.length); }, m = ""; deb = deb.slice(0, 10); fin = fin.slice(0, 10);
+    if (c.min && deb && deb < borne("min", deb)) m = mot("dmin", jolie(borne("min", deb))); else if (c.max && fin && fin > borne("max", fin)) m = mot("dmax", jolie(borne("max", fin)));
+    else if (c.d && l.some(function (x) { return x && !mepDates.possible(x, c.d); })) m = mot("djour");
+    else if (c.agn && mepDates.age(deb) < +c.agn) m = mot("agn", c.agn); else if (c.agx && mepDates.age(deb) > +c.agx) m = mot("agx", c.agx);
+    return m;
+  }
   function juge(id) {                  // ce qui ne va pas dans un champ, ou rien
     var c = C[id] || {}, t = c.t, v = val(id), s = Array.isArray(v) ? "" : String(v).trim(), n, e = champ[id], m = "";
     if (efface(id) || /^(titre|par|trait|espace|total|cache)$/.test(t)) return "";
+    if (e.__dt && e.__dt.manque()) return c.err || mot(e.__dt.manque());
     if (!rempli(v)) {
       var x0 = cases(id)[0]; if (x0 && x0.validity && x0.validity.badInput) return c.err || mot("nombre");
       return e.hasAttribute("data-oblig") ? c.err || mot(t === "coche" || t === "inter" ? "coche" : t === "fichier" ? "fichier" : /^(radio|cases|note|echelle|images|choix)$/.test(t) ? "choix" : "req") : "";
@@ -108,8 +121,8 @@ function mepFormulaire(f, doc, etat) {
     else if (t === "tel" && (s.replace(/\D/g, "").length < 6 || /[a-z]/i.test(s))) m = mot("tel");
     else if (t === "url" && !/^https?:\/\/[^\s.]+\.\S{2,}$/i.test(s)) m = mot("url");
     else if (/^(nombre|compteur|curseur)$/.test(t)) { n = nombre(s); if (!/\d/.test(s)) m = mot("nombre"); else if (c.min != null && n < +c.min) m = mot("min", c.min); else if (c.max != null && n > +c.max) m = mot("max", c.max); }
-    else if (/^(date|dateheure)$/.test(t)) { if (c.min && s.slice(0, 10) < jour(c.min)) m = mot("dmin", jolie(jour(c.min))); else if (c.max && s.slice(0, 10) > jour(c.max)) m = mot("dmax", jolie(jour(c.max))); }
-    else if (t === "periode") { if (e.hasAttribute("data-oblig") && !(v[0] && v[1])) m = mot("req"); else if (v[0] && v[1] && v[1] < v[0]) m = mot("ordre"); else if (c.min && v[0] && v[0] < jour(c.min)) m = mot("dmin", jolie(jour(c.min))); else if (c.max && v[1] && v[1] > jour(c.max)) m = mot("dmax", jolie(jour(c.max))); }
+    else if (/^(date|dateheure)$/.test(t)) m = jugeDate(c, [s], s, s);
+    else if (t === "periode") { if (e.hasAttribute("data-oblig") && !(v[0] && v[1])) m = mot("dpart"); else if (v[0] && v[1] && v[1] < v[0]) m = mot("ordre"); else m = jugeDate(c, v, v[0], v[1]); }
     else if (Array.isArray(v) && t !== "fichier") { if (c.cmin && v.length < +c.cmin) m = mot("moins", c.cmin); else if (c.cmax && v.length > +c.cmax) m = mot("plus", c.cmax); }
     else if (t === "fichier") { var lourd = +c.mo || 8, ok = String(c.ext || "").toLowerCase().split(/[\s,;]+/).filter(Boolean); fichiers(id).forEach(function (x) { if (x.size > lourd * 1048576) m = m || mot("poids", lourd); var b = "." + x.name.split(".").pop().toLowerCase(); if (ok.length && ok.indexOf(b) < 0 && ok.indexOf(b.slice(1)) < 0) m = m || mot("sorte"); }); }
     else if (t === "robot") { if (nu(s) !== nu(clair(c.rep))) m = mot("robot"); }
@@ -121,7 +134,7 @@ function mepFormulaire(f, doc, etat) {
   function faute(id, m) {
     var e = champ[id], p = e.querySelector(".mepw-mal");
     e.classList.toggle("mepw-faux", !!m);
-    cases(id).forEach(function (x) { if (m) x.setAttribute("aria-invalid", "true"); else x.removeAttribute("aria-invalid"); });
+    gestes(id).forEach(function (x) { if (m) x.setAttribute("aria-invalid", "true"); else x.removeAttribute("aria-invalid"); });
     if (!m) { if (p) p.remove(); return; }
     if (!p) { p = doc.createElement("small"); p.className = "mepw-mal"; p.setAttribute("role", "alert"); e.appendChild(p); }
     p.textContent = m;
@@ -182,6 +195,10 @@ function mepFormulaire(f, doc, etat) {
       ["dragleave", "drop"].forEach(function (n) { zone.addEventListener(n, function (ev) { ev.preventDefault(); zone.classList.remove("ici"); if (n === "drop" && ev.dataTransfer && ev.dataTransfer.files.length) prend(ev.dataTransfer.files); }); });
     } else if (t === "total") {
       var s = e.querySelector("output"); e.__mx = function () { s.textContent = argent(total(id), c.dec) + (c.u ? " " + c.u : ""); };
+    } else if (e.hasAttribute("data-dt") && e.getAttribute("data-dt") !== "natif" && typeof mepDates !== "undefined") {
+      e.__dt = mepDates.vit({ e: e, c: c, doc: doc, win: win, edition: edition, jour: jour, mot: function (k) { return T[k]; }, libre: function () { return !!win.__mepEssai || edition(); }, bouge: function () { try { f.dispatchEvent(new win.CustomEvent("mepw-bouge")); } catch (x) {} },
+        change: function () { if (pret) { if (!touches[id]) touches[id] = 1; apres(id); } }, fini: function () { if (!edition() && touches[id]) { touches[id] = 2; if (B.qd) verifie(id, true); } } });
+      e.__mx = function () { e.__dt.relit(); };
     } else if (/^(date|dateheure|periode)$/.test(t)) {
       cases(id).forEach(function (x) { ["min", "max"].forEach(function (k) { if (c[k]) x.setAttribute(k, jour(c[k]) + (t === "dateheure" ? k === "min" ? "T00:00" : "T23:59" : "")); }); });
     } else if (t === "zone" && c.gr) {
@@ -217,7 +234,7 @@ function mepFormulaire(f, doc, etat) {
   ["input", "change"].forEach(function (n) { f.addEventListener(n, function (ev) { var id = chezQui(ev); if (!id || edition()) return; if (!touches[id]) touches[id] = 1; var t = (C[id] || {}).t; if (n === "change" && /^(radio|cases|choix|images|echelle|note|coche|inter)$/.test(t) && B.qd) verifie(id, true); apres(id); }); });
   f.addEventListener("focusout", function (ev) {
     var id = chezQui(ev); if (!id || edition() || !touches[id]) return;
-    if (ev.relatedTarget && champ[id].contains(ev.relatedTarget)) return;
+    if (champ[id].__ouvert || (ev.relatedTarget && champ[id].contains(ev.relatedTarget))) return;      // le calendrier est ouvert : on n'a pas quitté le champ
     touches[id] = 2; if (B.qd) verifie(id, true);
   });
   f.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && B.ent && ev.target.tagName === "INPUT" && !/^(submit|button)$/.test(ev.target.type)) ev.preventDefault(); });
@@ -245,7 +262,7 @@ function mepFormulaire(f, doc, etat) {
       var v = edition() ? texte(id) || "…" : texte(id); if (!v || !(C[id] || {}).n || /^(cache|robot|titre|par|trait|espace)$/.test(C[id].t)) return;
       var a = doc.createElement("dt"), b = doc.createElement("dd"); a.textContent = C[id].n; b.textContent = v; d.appendChild(a); d.appendChild(b);
       if (edition()) return;
-      var k = pas.findIndex(function (p) { return p.contains(champ[id]); }), m = doc.createElement("button"); m.type = "button"; m.textContent = T.modif || "Modifier"; m.addEventListener("click", function () { va(k); var x = cases(id)[0]; if (x) x.focus(); }); b.appendChild(doc.createTextNode(" ")); b.appendChild(m);
+      var k = pas.findIndex(function (p) { return p.contains(champ[id]); }), m = doc.createElement("button"); m.type = "button"; m.textContent = T.modif || "Modifier"; m.addEventListener("click", function () { va(k); prend(prise(id)); }); b.appendChild(doc.createTextNode(" ")); b.appendChild(m);
     });
   }
   function va(k, doux) {
@@ -263,7 +280,7 @@ function mepFormulaire(f, doc, etat) {
     var mal = l.filter(function (id) { touches[id] = 2; return !verifie(id, true); });
     if (!mal.length) return true;
     f.classList.remove("mepw-secoue"); f.getBoundingClientRect(); f.classList.add("mepw-secoue");
-    if (B.cur !== 0) { var e = champ[mal[0]], x = cases(mal[0])[0], r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > win.innerHeight) win.scrollTo({ top: win.pageYOffset + r.top - 120, behavior: "smooth" }); if (x) { try { x.focus({ preventScroll: true }); } catch (er) {} } }
+    if (B.cur !== 0) { var e = champ[mal[0]], r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > win.innerHeight) win.scrollTo({ top: win.pageYOffset + r.top - 120, behavior: "smooth" }); prend(prise(mal[0])); }
     return false;
   }
   tous(f, ".mepw-form-pied [data-va]").forEach(function (b) { b.addEventListener("click", function () { if (edition()) return; var d = +b.getAttribute("data-va"); if (d > 0 && !bons(auPas(ici))) return; var k = suivant(ici, d); if (k >= 0 && k < pas.length) va(k); }); });
@@ -284,6 +301,8 @@ function mepFormulaire(f, doc, etat) {
     var t = (C[id] || {}).t, l = cases(id);
     if (/^(radio|cases|images|note|echelle|coche|inter)$/.test(t)) { var q = String(v).split(/\s*[|;]\s*/).map(nu); l.forEach(function (x) { x.checked = t === "coche" || t === "inter" ? /^(1|oui|on|true)$/.test(nu(v)) : q.indexOf(nu(x.value)) >= 0; }); }
     else if (t === "choix") { tous(champ[id], "option").forEach(function (o) { if (nu(o.value) === nu(v) && o.value) l[0].value = o.value; }); }
+    else if (t === "heure" && l[0] && l[0].type === "radio") l.forEach(function (x) { x.checked = x.value === v; });
+    else if (/^(date|dateheure|periode)$/.test(t)) { var h = /(?:T|\s|à)(\d\d?)[:hH](\d\d)/.exec(v); q = t === "periode" ? String(v).split(/\s*(?:[|;]|\bau\b|→)\s*/) : [v]; l.forEach(function (x, i) { var w = q[i] || ""; x.value = typeof mepDates === "undefined" ? w : (w = mepDates.lit(w.replace(/(?:T|\s|à)+\d\d?[:hH]\d\d.*$/, ""), (C[id] || {}).d)) && t === "dateheure" && h ? w + "T" + ("0" + h[1]).slice(-2) + ":" + h[2] : w; }); }
     else if (l[0] && t !== "fichier") l[0].value = v;
   }
   if (!edition()) {
@@ -336,11 +355,11 @@ function mepFormulaire(f, doc, etat) {
     dit(win.__mepEssai && B.ap === "page" ? "(Le visiteur va maintenant à la page " + B.url + ")" : win.__mepEssai && B.ap === "fen" ? "(La fenêtre choisie s'ouvre)" : phrase);
   }
   function remet() {                   // le formulaire, comme au premier jour
-    f.reset(); reserve = {}; touches = {}; ordre.forEach(function (id) { faute(id, ""); champ[id].classList.remove("mepw-juste"); champ[id].__n = 0; if (C[id] && C[id].t === "fichier") listeFichiers(id); });
+    f.reset(); reserve = {}; touches = {}; ordre.forEach(function (id) { faute(id, ""); champ[id].classList.remove("mepw-juste"); champ[id].__n = 0; if (champ[id].__dt) champ[id].__dt.remet(); if (C[id] && C[id].t === "fichier") listeFichiers(id); });
     conditions(); etats(); if (pas.length) va(0, true);
   }
-  var encore = un(".mepw-ok [data-encore]"); if (encore) encore.addEventListener("click", function () { if (edition()) return; envoye = false; t0 = Date.now(); f.classList.remove("mepw-fait"); OK.hidden = true; f.style.minHeight = ""; dit(""); remet(); var x = un(".mepw-ch input,.mepw-ch textarea"); if (x) x.focus(); });
-  var vider = un("[data-raz]"); if (vider) vider.addEventListener("click", function () { if (edition()) return; remet(); dit(""); memoire(cle, null); var x = un(".mepw-ch input,.mepw-ch textarea"); if (x) x.focus(); });
+  var encore = un(".mepw-ok [data-encore]"); if (encore) encore.addEventListener("click", function () { if (edition()) return; envoye = false; t0 = Date.now(); f.classList.remove("mepw-fait"); OK.hidden = true; f.style.minHeight = ""; dit(""); remet(); premier(); });
+  var vider = un("[data-raz]"); if (vider) vider.addEventListener("click", function () { if (edition()) return; remet(); dit(""); memoire(cle, null); premier(); });
   /* Un autre module de l'appli peut prendre l'envoi à son compte (les réservations) : data-envoi porte son nom, et window.mepEnvois[nom] = { pret, envoie }.
      pret(f, o) est appelé à l'ouverture, envoie(f, o) à l'envoi ; il rend une promesse : tenue avec { texte }, le formulaire fait la suite choisie ; rejetée avec { dit },
      le visiteur lit ces mots. o : ses réglages, les réponses, valeur(id du champ), et maj() à appeler quand il a changé un champ lui-même. */
@@ -402,6 +421,7 @@ function mepFormulaire(f, doc, etat) {
   pret = true;
   f.__mxVoir = function (k) { if (pas.length) va(k, true); };      // le créateur montre l'étape du champ choisi
   f.__mxFete = function () { confettis(1); };
+  f.__mxCal = function (id) { var l = ordre.filter(function (x) { return champ[x].__dt && champ[x].offsetParent; }); return (l.indexOf(id) >= 0 ? [id] : []).concat(l).some(function (x) { return champ[x].__dt.voir(true); }); };      // le créateur montre un calendrier ouvert
   f.__mxFaute = function () { ordre.forEach(function (id) { if (champ[id].hasAttribute("data-oblig") || (C[id] || {}).t === "email") faute(id, (C[id] || {}).err || juge(id) || mot("req")); }); };
   if (!edition() && !win.__mepEssai) win.addEventListener("pageshow", function () { conditions(); etats(); });      // le navigateur a remis les réponses d'avant (retour en arrière)
 }

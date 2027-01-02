@@ -1,6 +1,6 @@
 /* Origami Atelier : les formulaires faits dans le créateur de formulaires. Ce fichier dit comment ils s'écrivent dans la page (html, css) ;
    la fenêtre est dans formulaires-studio.js, ses modèles et ses styles tout faits dans formulaires-modeles.js, et ce qui les fait vivre sur
-   le site dans formulaires-vit.js.
+   le site dans formulaires-vit.js (et formulaires-dates.js, pour les dates).
 
    C'est le même élément « formulaire » que celui d'elements.js, avec des réglages en plus. Un formulaire qui n'en a aucun s'écrit comme avant,
    à l'octet près : les pages enregistrées ne changent pas. Le premier réglage du créateur pose data.fx = 1 (prepare) ; il s'écrit alors
@@ -9,7 +9,10 @@
      champs[] : id (jamais repris), type, l, ph, req, opts, rows, et : aide, val, nomm (nom dans le mail), w, wt, wm (largeur en douzièmes : ordinateur,
        tablette, téléphone), ic (icône), av, ap (mots devant, derrière), min, max, pas, u (unité), mn, mx (caractères), cmin, cmax (réponses), cpt (compteur),
        fmt, re (forme), err (mot en cas d'erreur), autre, ox { choix : { p prix, i image, a aide } }, dispo, st (style des choix), g, d (mots aux deux bouts),
-       pl (plusieurs), ext, mo, tr [{ c, p, x }], base, dec, de, cle, rep, a (allure à lui) et si { m : "un" | "tous", x, r : [[champ, signe, valeur]] }
+       pl (plusieurs), ext, mo, tr [{ c, p, x }], base, dec, de, cle, rep, a (allure à lui) et si { m : "un" | "tous", x, r : [[champ, signe, valeur]] } ;
+       pour une date : sd (la façon de la choisir, DATES ; rien : d'après l'usage), ud (usage : naissance, venir, passe, libre), pr (m : mois et année, a : année), fd (ce qui
+       sépare), mo (mois courts ou en chiffres), js (jours de la semaine possibles), df (dates fermées), mm (deux mois), rac (raccourcis), dim, tn, jn, ja, agn, agx, age ;
+       pour une heure : sh (liste, puces), hd, hf, hp
      s : l'allure ; b : le comportement (voir les réglages du créateur, qui les nomment tous). */
 "use strict";
 const Formu = (() => {
@@ -103,17 +106,75 @@ const Formu = (() => {
   const COMPLETE = [[/^pr[ée]nom/i, "given-name"], [/^nom de famille/i, "family-name"], [/^(nom|votre nom)/i, "name"], [/organisation|compagnie|structure|soci[ée]t[ée]|entreprise|association/i, "organization"], [/^(npa|code postal)/i, "postal-code"], [/^(ville|localit[ée]|commune)/i, "address-level2"], [/^(adresse|rue)/i, "street-address"], [/^pays/i, "country-name"]];
   const FORMES_TEXTE = { npa: ["Code postal suisse", "[1-9]\\d{3}", "numeric"], chiffres: ["Des chiffres seulement", "[\\d\\s]+", "numeric"], lettres: ["Des lettres seulement", "[^\\d]+", ""], iban: ["IBAN", "[A-Z]{2}\\d{2}(?:\\s?[A-Z\\d]{2,4}){3,8}", ""], plaque: ["Plaque suisse", "[A-Z]{2}\\s?\\d{1,6}", ""] };
 
-  /* La forme de chaque pièce : cx un champ, oc une case, or un rond, xo une étiquette ou une carte, sg une barre à segments, bt le bouton. Une forme tordue ou dessinée
+  /* ---------- les dates ----------
+     Chacune a sa façon d'être choisie (sd). Sans choix, l'usage décide : trois listes pour une naissance (1997 est à un clic), un calendrier sinon. */
+  const DATES = {
+    cal: ["Calendrier", "Il s'ouvre sous le champ. Un clic sur le mois ou l'année, et l'on y va tout droit ; la date peut aussi s'écrire."], listes: ["Trois listes", "Jour, mois, année : le plus simple pour une date de naissance."],
+    saisie: ["À écrire", "24/01/1997 : les barres se mettent toutes seules. « 24 janvier 1997 » marche aussi."], molettes: ["Molettes", "Trois colonnes à faire défiler, comme sur un téléphone."],
+    calo: ["Calendrier posé", "Toujours ouvert, dans le formulaire."], jours: ["Prochains jours", "Des étiquettes : aujourd'hui, demain, après-demain…"], natif: ["Du navigateur", "Chaque navigateur a le sien, avec son allure à lui."],
+  };
+  const USAGES = { naissance: "Une naissance", venir: "Une date à venir", passe: "Une date passée", libre: "N'importe laquelle" }, EST_DATE = /^(date|dateheure|periode)$/, NAISSANCE = /naissance|\bn[ée](?:\(e\)|[·.]e|e)? le\b|anniversaire/i;
+  const usage = c => USAGES[c.ud] ? c.ud : NAISSANCE.test(nuM(c.l || c.ph || "")) ? "naissance" : "";
+  const faconsDe = c => Object.keys(DATES).filter(k => c.type === "periode" ? /^(cal|listes|saisie|calo|natif)$/.test(k) : !(k === "jours" && c.pr));
+  const selecteur = c => faconsDe(c).includes(c.sd) ? c.sd : usage(c) === "naissance" ? "listes" : "cal";
+  function fermees(t) {               // « 25.12 » (chaque année), « 24.12 au 2.1 », « 1.7.2027 - 20.7.2027 » → ce que lit mepDates.possible
+    const une = x => { x = x.trim(); const v = mepDates.lit(x, { u: "venir" }); if (v) return v; const w = /\d{4}/.test(x) ? "" : mepDates.lit(x.replace(/[.\/\s-]+$/, "") + (/[a-zé]/i.test(x) ? " 2000" : ".2000"), {}); return w ? "-" + w.slice(4) : ""; };
+    return String(t || "").split(/[\n;,]+/).map(l => {
+      const p = l.split(/\s+(?:au|à|-|–|—|→)\s+|\s*(?:–|—|→)\s*/).filter(x => x.trim()), a = p[0] ? une(p[0]) : "", b = p[1] ? une(p[1]) : ""; if (!a || (p[1] && !b)) return "";
+      if (!b) return a; if ((a[0] === "-") === (b[0] === "-")) return a + "/" + b; return a[0] === "-" ? "" : a + "/" + (a.slice(0, 4) + b.slice(1) < a ? +a.slice(0, 4) + 1 : a.slice(0, 4)) + b.slice(1);
+    }).filter(Boolean);
+  }
+  function heures(c) {                // de 9 h à 18 h, toutes les demi-heures
+    const m = (t, x) => { const q = /^(\d{1,2})(?:[:hH.](\d{2}))?/.exec(String(t || "")); return q ? +q[1] * 60 + (+q[2] || 0) : x; }, a = m(c.hd, 540), b = m(c.hf, 1080), p = Math.max(5, n_(c.hp, 30)), l = [];
+    for (let x = a; x <= b && l.length < 97; x += p) l.push(("0" + Math.floor(x / 60) % 24).slice(-2) + ":" + ("0" + x % 60).slice(-2)); return l;
+  }
+
+  /* La forme de chaque pièce : cx un champ, oc une case, or un rond, xo une étiquette ou une carte, sg une barre à segments, ca le calendrier, bt le bouton. Une forme tordue ou dessinée
      (TORDUES) se peint dans un <i class="mepw-fo"> glissé derrière le contenu : son ombre et ses tremblements ne touchent pas au texte. */
   const TORDUES = /^(vague|souligne|crochets|coins|bancal|penche|biseau|main|croquis|feutre)$/, SUIVIES = /^(main|croquis|bancal|feutre|biseau|penche)$/, BARRES = /^(pilule|souple|galet)$/;
   function formes(d) {
     const s = d.s || {}, o = s.o || {}, f = s.f || "", suit = SUIVIES.test(f) ? f : "";      // une case prend d'elle-même la forme des champs, quand elle est tordue
-    return { cx: f, oc: o.f == null ? suit : o.f, or: o.fr || "", xo: o.fo == null ? suit : o.fo, sg: o.fo == null ? suit || (BARRES.test(f) ? f : "") : o.fo, bt: (s.b || {}).f === "comme" ? f : (s.b || {}).f || "" };
+    return { cx: f, oc: o.f == null ? suit : o.f, or: o.fr || "", xo: o.fo == null ? suit : o.fo, sg: o.fo == null ? suit || (BARRES.test(f) ? f : "") : o.fo, ca: (s.d || {}).fo == null ? suit : s.d.fo, bt: (s.b || {}).f === "comme" ? f : (s.b || {}).f || "" };
+  }
+
+  function bornesDate(c, t, S, R, Q) { // ce que le site doit savoir d'une date : ses limites, et d, les réglages de sa façon (formulaires-dates.js les nomme)
+    const u = usage(c), D = {}, met = (k, v) => { if (v) D[k] = v; }, a = /^(cal|calo)$/.test(S) || (S === "jours" && c.ja !== false);
+    if (u === "venir" && !R.min) R.min = "auj"; if (/^(naissance|passe)$/.test(u) && !R.max) R.max = "auj";
+    if (t === "date") { if (n_(c.agn, 0)) R.agn = +c.agn; if (n_(c.agx, 0)) R.agx = +c.agx; if (c.age) R.age = 1; }
+    if (!c.pr) { const js = String(c.js || "").replace(/[^1-7]/g, ""); met("j", js.length < 7 && js); const z = fermees(c.df); if (z.length) D.z = z; }
+    if (S === "natif") { if (D.j || D.z || R.agn || R.agx || R.age) R.d = D; return; }
+    met("u", u === "libre" ? "" : u); met("p", c.pr); if (/^(cal|saisie|jours)$/.test(S)) { met("f", c.fd); if (S !== "jours") met("t", c.tn ? 1 : 0); } if (/^(listes|molettes)$/.test(S)) met("m", c.mo);
+    if (S === "jours") met("n", n_(c.jn, 0)); if (a) { met("w", c.mm ? 1 : 0); met("r", c.rac === false ? 0 : 1); met("l", c.dim ? 1 : 0); met("o", TORDUES.test(Q.ca) ? 1 : 0); met("i", n_(c.ji, 0)); }
+    R.d = D;
+  }
+  function dates(c, t, S, o) {        // le champ d'une date, d'après sa façon ; o : ce que html() sait déjà de ce champ. La réponse est dans .mepw-dv, caché ; ce qu'on touche est à côté
+    const { n, id, lab, aide, dit, fo, fle, devant } = o, M = k => esc(o.tx[k] || mepDates.MOTS[k]), per = t === "periode", P = c.pr || "", F = c.fd || "/", mots_ = [c.g || "du", c.d || "au"], J = o.s.d || {}, bis = o.oblig ? ' aria-required="true"' : "", nais = usage(c) === "naissance";
+    const ini = per ? "" : String(c.val || ""), jour1 = ini.split("T")[0], dv = plus => `<input type="text" class="mepw-dv" name="${esc(n + (plus ? " (" + plus + ")" : ""))}"${attr("value", ini)} hidden>`, V = per ? mots_.map(dv).join("") : dv(""), groupe_ = `role="group"${c.l ? ` aria-labelledby="${id}-l"` : attr("aria-label", n)}${dit}`;
+    const modele = P === "a" ? "aaaa" : P === "m" ? `mm${F}aaaa` : `jj${F}mm${F}aaaa`, bouton = J.bo === "aucun" ? "" : `<button type="button" class="mepw-dj" aria-label="${M("dcal")}" aria-haspopup="dialog" aria-expanded="false">${J.bo === "fleche" ? `<i>${dessin(12, FLECHES_L[((o.s.l || {}).fl) || ""] || FLECHES_L[""])}</i>` : dessin(24, ICONES.date)}</button>`;
+    const ecrire = (i, mot, cal) => { const k = id + (i ? "-2" : ""); return `<label class="mepw-cx" for="${k}">${fo("cx")}${i ? "" : devant}${mot ? `<span class="mepw-av">${esc(mot)}</span>` : ""}<input type="text" id="${k}" class="mepw-i" data-ds inputmode="numeric" autocomplete="${nais && !P ? "bday" : "off"}" placeholder="${esc(o.ph || modele)}"${mot ? ` aria-label="${esc((nuM(c.l || "") + " " + mot).trim())}"` : c.l ? "" : attr("aria-label", n)}${/^\d{4}-/.test(jour1) ? attr("value", mepDates.ecrit(jour1, { f: F })) : ""}${i ? bis : dit}>${cal ? bouton : ""}</label>`; };
+    const fini = (lb, h) => ({ h: lb + V + h + aide, cl: " mepw-dt" }), avecHeure = h => t === "dateheure" ? `<div class="mepw-per mepw-dhs">${h}${o.heure_(1, "Heure")}</div>` : h;
+    if (S === "cal" || S === "saisie") return fini(lab(), per ? `<div class="mepw-per">${mots_.map((m, i) => ecrire(i, m, S === "cal")).join("")}</div>` : avecHeure(ecrire(0, "", S === "cal")));
+    if (S === "listes") {
+      const une = (q, nom, auto) => `<label class="mepw-cx mepw-cx-s mepw-d-${q}">${fo("cx")}<select class="mepw-i" data-q="${q}" aria-label="${nom}"${nais ? ` autocomplete="${auto}"` : ""}${bis}><option value="">${nom}</option></select>${fle}</label>`;
+      const trois = mot => `<div class="mepw-dl">${mot ? `<span class="mepw-dm">${esc(mot)}</span>` : ""}${P ? "" : une("j", M("dj"), "bday-day")}${P === "a" ? "" : une("m", M("dm"), "bday-month")}${une("a", M("da"), "bday-year")}</div>`;
+      return fini(lab(1), `<div class="mepw-dg" ${groupe_}>${per ? mots_.map(trois).join("") : avecHeure(trois(""))}</div>`);
+    }
+    if (S === "molettes") {           // l'exemple écrit dans la page : le site le remplace par les vrais jours, mois et années
+      const col = (q, nom, l) => `<div class="mepw-mo" data-q="${q}" tabindex="0" role="spinbutton" aria-label="${nom}">${l.map((x, i) => `<span${i === 1 ? ' class="on"' : ""}>${x}</span>`).join("")}</div>`, N = c.mo === "n" ? ["12", "01", "02"] : [11, 0, 1].map(x => (c.mo === "c" ? mepDates.BREFS : mepDates.MOIS)[x]);
+      return fini(lab(1), avecHeure(`<div class="mepw-cx mepw-mos" ${groupe_}>${fo("cx")}${P ? "" : col("j", M("dj"), [23, 24, 25])}${P === "a" ? "" : col("m", M("dm"), N)}${col("a", M("da"), [1996, 1997, 1998])}</div>`));
+    }
+    if (S === "calo") {
+      const ex = mepDates.calendrier({ v: P || "j", a: 2027, m: 6, de: "", au: "", sur: "" }, { a1: 2022, a2: 2033, d: { p: P, l: c.dim ? 1 : 0, i: n_(c.ji, 0) }, rac: c.rac !== false, fo: TORDUES.test(o.Q.ca), nu: 1 });
+      return fini(lab(1), avecHeure(`<div class="mepw-cal mepw-cal-o" ${groupe_}>${ex}</div>`));
+    }
+    const sept = Array.from({ length: Math.min(14, n_(c.jn, 0) || 7) }, (_, i) => `<label class="mepw-xo mepw-jo"><input type="radio" class="mepw-xi" name="${esc(n)} (jour)" value="">${fo("xo")}<span class="mepw-xt"><small data-jr>${mepDates.JOURS[i % 7].slice(0, 3)}.</small><b data-jr>${14 + i}</b><small data-jr>juin</small></span></label>`).join("");
+    return fini(lab(1), `<div class="mepw-xs mepw-jos" data-st="puce" data-d="lig" ${groupe_.replace('"group"', '"radiogroup"')}>${sept}${c.ja === false ? "" : `<label class="mepw-xo mepw-jo" data-dautre><input type="radio" class="mepw-xi" name="${esc(n)} (jour)" value="">${fo("xo")}<span class="mepw-xt">${M("dautre")}</span></label>`}</div>${c.ja === false ? "" : `<div class="mepw-dsu" data-dsuite hidden>${ecrire(0, "", true)}</div>`}${t === "dateheure" ? o.heure_(1, "Heure") : ""}`);
   }
 
   /* ---------- le formulaire, tel qu'il s'écrit dans la page ---------- */
   function html(d, a) {
     const s = d.s || {}, b = d.b || {}, o = s.o || {}, et = b.et || {}, fid = String((a && a.id) || "x").replace(/[^\w-]/g, ""), noms = {}, X = { id: fid, c: {} }, L = (d.champs || []).filter(Boolean), connus = new Set(L.map(ident));
+    const fl = FLECHES_L[(s.l || {}).fl || ""] || FLECHES_L[""], fle = fl[1] ? `<i class="mepw-fle" aria-hidden="true">${dessin(12, fl)}</i>` : "";
     const prenom = L.some(c => /^pr[ée]nom/i.test(c.l || "")), Q = formes(d), fo = k => TORDUES.test(Q[k]) ? `<i class="mepw-fo" aria-hidden="true"></i>` : "";
     const signe = (radio) => { const k = radio ? o.osr || "point" : o.os || "coche"; return `<i class="mepw-oc${radio ? " mepw-or" : ""}" aria-hidden="true">${fo(radio ? "or" : "oc")}${dessin(20, SIGNES[k] || SIGNES.coche)}</i>`; };
     const condition = si => { const r = ((si || {}).r || []).filter(x => x && connus.has(x[0]) && x[1]); return r.length ? Object.assign({ r }, si.m === "un" ? { m: "un" } : {}, si.x ? { x: 1 } : {}) : null; };
@@ -125,7 +186,8 @@ const Formu = (() => {
       if (si) R.si = si;
       ["min", "max"].forEach(x => { if (c[x] != null && c[x] !== "" && /^(nombre|curseur|compteur|date|dateheure|periode)$/.test(t)) R[x] = c[x]; });
       if (c.err) R.err = c.err;
-      const lp = BOITES.test(t) ? s.lp || "" : s.lp === "g" && !muet ? "g" : "", oblig = c.req && !muet, mq = s.obm == null ? "*" : s.obm;
+      const Sd = EST_DATE.test(t) ? selecteur(c) : "", plusieurs = Sd ? t === "periode" || (Sd !== "natif" && (t === "dateheure" || !/^(cal|saisie)$/.test(Sd))) : t === "heure" && c.sh === "puces";      // plusieurs boîtes dans un même champ : son intitulé reste dessus
+      const lp = BOITES.test(t) && !plusieurs ? s.lp || "" : s.lp === "g" && !muet ? "g" : "", oblig = c.req && !muet, mq = s.obm == null ? "*" : s.obm;
       const marque = oblig ? (mq === "aucune" || mq === "fac" ? "" : ` <b class="mepw-ob"${mq === "mot" ? "" : ' aria-hidden="true"'}>${mq === "mot" ? "(obligatoire)" : esc(mq)}</b>`) : mq === "fac" && !muet && !/^(coche|inter|total|cache)$/.test(t) ? ` <em class="mepw-fac">(facultatif)</em>` : "";
       const aide = c.aide ? `<small class="mepw-aide" id="${id}-a">${mots(c.aide)}</small>` : "", dit = (c.aide ? ` aria-describedby="${id}-a"` : "") + (oblig ? ' aria-required="true"' : "");
       const lab = groupe => c.l ? groupe ? `<div class="mepw-lab" id="${id}-l">${mots(c.l)}${marque}</div>` : `<label class="mepw-lab${lp === "cache" ? " mepw-nv" : ""}" for="${id}">${mots(c.l)}${marque}</label>` : "";
@@ -138,7 +200,9 @@ const Formu = (() => {
         return `<label class="mepw-xo"><input type="${genre}" class="mepw-xi" name="${esc(n)}" value="${esc(nuM(v))}"${val.has(v) ? " checked" : ""}>${st === "puce" || st === "carte" ? fo("xo") : ""}${t === "images" ? `<span class="mepw-xv">${x.i ? img(x.i, "", [420, 200]) : ""}</span>` : ""}${nom}<span class="mepw-xt">${mots(v)}${x.p != null && x.p !== "" && c.pv !== false ? ` <em class="mepw-xp">${esc(String(x.p) + " " + (c.u || "CHF"))}</em>` : ""}${x.a ? `<small>${mots(x.a)}</small>` : ""}</span>${plus || ""}</label>`; };
       const autre = genre => c.autre ? `<label class="mepw-xo mepw-xa"><input type="${genre}" class="mepw-xi" name="${esc(n)}" value="${esc(c.autre)}" data-autre>${st === "puce" || st === "carte" ? fo("xo") : ""}${st === "puce" || st === "seg" ? (o.mq ? signe(genre === "radio") : "") : st === "inter" ? `<i class="mepw-sw" aria-hidden="true"></i>` : st === "trait" ? "" : signe(genre === "radio")}<span class="mepw-xt">${esc(c.autre)}</span><input type="text" class="mepw-ai" aria-label="${esc(c.autre)}" placeholder="…"></label>` : "";
       const groupeChoix = (genre, l) => { if (genre === "checkbox") { if (c.cmin) R.cmin = +c.cmin; if (c.cmax) R.cmax = +c.cmax; } return lab(1) + `<div class="mepw-xs${t === "images" ? " mepw-xs-im" : ""}" role="${genre === "radio" ? "radiogroup" : "group"}"${attr("data-st", st)}${attr("data-d", dispo)}${c.l ? ` aria-labelledby="${id}-l"` : ""}${dit}>${st === "seg" ? `${fo("sg")}<span class="mepw-sg">` : ""}${l.map(v => option(v, genre)).join("")}${autre(genre)}${st === "seg" ? "</span>" : ""}</div>`; };
-      let h = "", cl = lp ? ` mepw-lp-${lp}` : "";
+      const heure_ = (at, nom) => { const l = heures(c), v = c.val || ""; return c.sh === "puces" ? `<div class="mepw-xs mepw-xs-h" data-st="puce" data-d="lig" role="radiogroup"${nom ? ` aria-label="${nom}"` : c.l ? ` aria-labelledby="${id}-l"` : ""}${at ? "" : dit}${at ? " data-dh" : ""}>${l.map(x => `<label class="mepw-xo"><input type="radio" class="mepw-xi" name="${esc(n + (at ? " (heure)" : ""))}" value="${x}"${v === x ? " checked" : ""}>${fo("xo")}<span class="mepw-xt">${x}</span></label>`).join("")}</div>`
+        : c.sh === "liste" ? `<label class="mepw-cx mepw-cx-s">${fo("cx")}${at ? "" : devant}<select${at ? ` class="mepw-i" data-dh aria-label="${nom}"` : com}><option value="">${at ? nom : esc(ph || (lp === "flot" || lp === "bord" ? "" : "Choisir…"))}</option>${l.map(x => `<option${v === x ? " selected" : ""}>${x}</option>`).join("")}</select>${fle}</label>` : `<label class="mepw-cx">${fo("cx")}<input type="time" class="mepw-i" data-dh aria-label="${nom}"></label>`; };
+      let h = "", cl = lp ? ` mepw-lp-${lp}` : "", plusCh = "";
       if (c.ic && ICONES[c.ic]) cl += " mepw-a-ic"; if (c.av) cl += " mepw-haut";
       if (t === "titre") h = `<div class="mepw-ti" role="heading" aria-level="${n_(c.niv, 2) + 1}" data-n="${n_(c.niv, 2)}">${mots(c.l)}</div>${aide}`;
       else if (t === "par") h = `<div class="mepw-pa">${mots(c.l)}</div>`;
@@ -147,8 +211,7 @@ const Formu = (() => {
       else if (t === "zone") { if (c.mn) R.mn = +c.mn; if (c.mx) R.mx = +c.mx; if (c.gr) R.gr = 1; h = lab() + boite(`<textarea${com} rows="${bornes(c.rows, 1, 30, 5)}"${attr("placeholder", ph)}${attr("maxlength", c.mx)}>${esc(c.val || "")}</textarea>`, " mepw-cx-z") + (c.cpt ? `<small class="mepw-cpt"></small>` : "") + aide; }
       else if (t === "choix") {
         let ouvert = false; const li = opts.map(v => v[0] === "#" ? (ouvert ? "</optgroup>" : "") + ((ouvert = true), `<optgroup label="${esc(v.slice(1).trim())}">`) : `<option${val.has(v) ? " selected" : ""}>${esc(nuM(v))}</option>`).join("") + (ouvert ? "</optgroup>" : "");
-        const fl = FLECHES_L[(s.l || {}).fl || ""] || FLECHES_L[""];
-        h = lab() + boite(`<select${com}><option value="">${esc(ph || (lp === "flot" || lp === "bord" ? "" : "Choisir…"))}</option>${li}</select>${fl[1] ? `<i class="mepw-fle" aria-hidden="true">${dessin(12, fl)}</i>` : ""}`, " mepw-cx-s") + aide;
+        h = lab() + boite(`<select${com}><option value="">${esc(ph || (lp === "flot" || lp === "bord" ? "" : "Choisir…"))}</option>${li}</select>${fle}`, " mepw-cx-s") + aide;
       } else if (t === "radio" || t === "cases") h = groupeChoix(t === "radio" ? "radio" : "checkbox", opts.filter(v => v[0] !== "#")) + aide;
       else if (t === "images") { if (c.pl) R.pl = 1; h = groupeChoix(c.pl ? "checkbox" : "radio", opts) + aide; }
       else if (t === "coche" || t === "inter") h = `<label class="mepw-xo mepw-xseul"><input type="checkbox" class="mepw-xi" id="${id}" name="${esc(n)}" value="oui"${/^(1|oui|true)$/.test(String(c.val || "")) ? " checked" : ""}${dit}>${t === "inter" ? `<i class="mepw-sw" aria-hidden="true"></i>` : signe()}<span class="mepw-xt">${mots(c.l)}${marque}</span></label>${aide}`;
@@ -156,10 +219,12 @@ const Formu = (() => {
       else if (t === "echelle") { const p = Math.round(n_(c.min, 0)), q = Math.min(p + 20, Math.round(n_(c.max, 10))); h = lab(1) + `<div class="mepw-ech"><div class="mepw-xs" data-st="${st === "puce" ? "puce" : "seg"}" role="radiogroup"${c.l ? ` aria-labelledby="${id}-l"` : ""}${dit}>${st === "puce" ? "" : `${fo("sg")}<span class="mepw-sg">`}${Array.from({ length: Math.max(0, q - p + 1) }, (_, j) => `<label class="mepw-xo"><input type="radio" class="mepw-xi" name="${esc(n)}" value="${p + j}"${String(c.val || "") === String(p + j) ? " checked" : ""}>${st === "puce" ? fo("xo") : ""}<span class="mepw-xt">${p + j}</span></label>`).join("")}${st === "puce" ? "" : "</span>"}</div>${c.g || c.d ? `<div class="mepw-ech-l"><span>${esc(c.g || "")}</span><span>${esc(c.d || "")}</span></div>` : ""}</div>` + aide; }
       else if (t === "curseur") { const p = n_(c.min, 0), q = Math.max(p + 1, n_(c.max, 100)), v = bornes(n_(c.val, (p + q) / 2), p, q, p); if (c.u) R.u = c.u; h = lab() + `<div class="mepw-cur"${attr("data-v", c.vv === "~" ? "" : c.vv || (s.r || {}).v)}><div class="mepw-ra"><input type="range" class="mepw-ri" id="${id}" name="${esc(n)}" min="${p}" max="${q}" step="${n_(c.pas, 1)}" value="${v}"${nomme}${dit}></div><output for="${id}" style="min-width:${Math.max(String(p).length, String(q).length) + (c.u ? String(c.u).length + 1 : 0)}ch">${v}${c.u ? " " + esc(c.u) : ""}</output></div>${c.g || c.d ? `<div class="mepw-ech-l"><span>${esc(c.g || "")}</span><span>${esc(c.d || "")}</span></div>` : ""}` + aide; }
       else if (t === "compteur") { if (c.u) R.u = c.u; h = lab() + `<div class="mepw-cx mepw-cx-n">${fo("cx")}<button type="button" data-n="-1" aria-label="Moins">−</button><input type="number"${com}${attr("min", c.min)}${attr("max", c.max)} step="${n_(c.pas, 1)}"${attr("value", c.val)} inputmode="numeric"><button type="button" data-n="1" aria-label="Plus">+</button></div>` + aide; }
+      else if (Sd && Sd !== "natif") { const D_ = dates(c, t, Sd, { n, id, R, lab, aide, dit, fo, fle, devant, ph: lp === "flot" || lp === "bord" ? c.ph : ph, heure_, oblig, tx: b.tx || {}, s, Q }); h = D_.h; cl += D_.cl; plusCh = ` data-dt="${Sd}"`; }
       else if (t === "periode") { const un = (k2, mot) => `<label class="mepw-cx">${fo("cx")}<span class="mepw-av">${esc(mot)}</span><input type="date" class="mepw-i" name="${esc(n + " (" + mot + ")")}"${k2 ? "" : ` id="${id}"`} aria-label="${esc(nuM(c.l || "") + " " + mot)}"${dit}></label>`; h = lab() + `<div class="mepw-per">${un(0, c.g || "du")}${un(1, c.d || "au")}</div>` + aide; }
       else if (t === "fichier") { if (c.pl) R.pl = 1; if (c.ext) R.ext = c.ext; if (c.mo) R.mo = +c.mo; const ext = String(c.ext || "").split(/[\s,;]+/).filter(Boolean).map(x => (x.includes("/") || x[0] === "." ? "" : ".") + x).join(","); h = lab() + `<div class="mepw-cx mepw-fic">${fo("cx")}<input type="file" class="mepw-fi" id="${id}" name="${esc(n)}"${c.pl ? " multiple" : ""}${attr("accept", ext)}${nomme}${dit}><i class="mepw-fic-i" aria-hidden="true">${dessin(24, ["", "M12 16V4.5M7 9l5-5 5 5M4 15v5h16v-5"])}</i><span class="mepw-fic-t">${mots(c.ph || (c.pl ? "Choisir des fichiers, ou les glisser ici" : "Choisir un fichier, ou le glisser ici"))}</span></div><ul class="mepw-fic-l"></ul>` + aide; }
       else if (t === "total") { Object.assign(R, { l: (c.tr || []).filter(x => x && (!x.c || connus.has(x.c)) && (!x.x || connus.has(x.x))).map(x => Object.assign({}, x.c ? { c: x.c } : {}, n_(x.p, null) == null ? {} : { p: +x.p }, x.x ? { x: x.x } : {})) }, c.u === "" ? {} : { u: c.u || "CHF" }, n_(c.base, 0) ? { base: +c.base } : {}, c.dec == null || c.dec === "" ? {} : { dec: +c.dec }); h = `<div class="mepw-tot"><span>${mots(c.l || "Total")}</span><output>${n_(c.base, 0)}${R.u ? " " + esc(R.u) : ""}</output></div>` + aide; }
       else if (t === "cache") { ["de", "cle"].forEach(x => { if (c[x]) R[x] = c[x]; }); h = `<input type="hidden" id="${id}" name="${esc(n)}" value="${esc(c.val || "")}">`; }
+      else if (t === "heure" && c.sh) { h = (c.sh === "puces" ? lab(1) : lab()) + heure_("", "") + aide; if (ph) cl += " mepw-haut"; }
       else {                          // un champ à écrire : texte, e-mail, téléphone, nombre, date…
         const type = { email: "email", tel: "tel", nombre: "number", date: "date", heure: "time", dateheure: "datetime-local", url: "url" }[t] || "text", F = FORMES_TEXTE[c.fmt], num = t === "nombre";
         const auto = t === "robot" ? "off" : { email: "email", tel: "tel", url: "url" }[t] || (t === "texte" ? (COMPLETE.find(x => x[0].test(nuM(c.l || c.ph || ""))) || [])[1] : "");
@@ -168,9 +233,10 @@ const Formu = (() => {
         if (/^(date|heure|dateheure)$/.test(t)) cl += " mepw-haut";
       }
       if (t === "choix") cl += ph ? " mepw-haut" : "";
+      if (Sd) { bornesDate(c, t, Sd, R, Q); if (Sd === "natif" && R.d) { cl += " mepw-dt"; plusCh = ' data-dt="natif"'; } }
       if (Object.keys(R).length > 1 || t !== "texte") X.c[k] = R;
       const larg = (q, v) => v == null || v === "" ? null : d1(bornes(+v, 1, 12, 12) / 12 * 1e4) / 1e4;
-      return `<div class="mepw-ch${cl}" data-c="${k}" data-t="${t}"${oblig ? " data-oblig" : ""}${st_(Object.assign({ "--w": larg("w", c.w), "--wt": larg("wt", c.wt), "--wm": larg("wm", c.wm) }, t === "curseur" ? { "--p": d1(100 * (bornes(n_(c.val, 50), n_(c.min, 0), n_(c.max, 100), 0) - n_(c.min, 0)) / Math.max(1, n_(c.max, 100) - n_(c.min, 0))) / 100 } : {}))}>${h}</div>`;
+      return `<div class="mepw-ch${cl}" data-c="${k}" data-t="${t}"${plusCh}${oblig ? " data-oblig" : ""}${st_(Object.assign({ "--w": larg("w", c.w), "--wt": larg("wt", c.wt), "--wm": larg("wm", c.wm) }, t === "curseur" ? { "--p": d1(100 * (bornes(n_(c.val, 50), n_(c.min, 0), n_(c.max, 100), 0) - n_(c.min, 0)) / Math.max(1, n_(c.max, 100) - n_(c.min, 0))) / 100 } : {}))}>${h}</div>`;
     };
     const st_ = x => st(Object.fromEntries(Object.entries(x).filter(([, v]) => v != null)));
 
@@ -214,5 +280,5 @@ const Formu = (() => {
       + `<div class="mepw-corps">${corps}</div>${ok}</form>`;
   }
 
-  return { SORTES, NEUVES, ENVOIS, TORDUES, formes, ICONES, SIGNES, ETOILES, FLECHES_L, FORMES_TEXTE, MUETS, BOITES, CHOIX, est, prepare, html, dessin, idNeuf, ident, lignes, nuM, alea, clarte, surCouleur };
+  return { SORTES, NEUVES, ENVOIS, TORDUES, DATES, USAGES, EST_DATE, usage, faconsDe, selecteur, fermees, heures, formes, ICONES, SIGNES, ETOILES, FLECHES_L, FORMES_TEXTE, MUETS, BOITES, CHOIX, est, prepare, html, dessin, idNeuf, ident, lignes, nuM, alea, clarte, surCouleur };
 })();

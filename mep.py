@@ -1144,6 +1144,9 @@ def pose(html, version, page, pages=None, commune=""):
         if any('class="mepw mepw-form mepw-fx"' in a.get("html", "") for a in data["ajouts"]):
             # Un formulaire du créateur de formulaires : ses conditions, ses étapes, ses vérifications. vivant.js l'appelle.
             js = open(os.path.join(HERE, "editeur", "formulaires-vit.js"), encoding="utf-8").read() + js
+            if any(re.search(r' class="mepw-ch[^"]* mepw-dt[ "]', a.get("html", "")) for a in data["ajouts"]):
+                # Ses dates se choisissent autrement que dans le calendrier du navigateur.
+                js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))
