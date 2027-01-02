@@ -235,7 +235,7 @@ const Entetes = (() => {
     if (!oui) { const b = x.place, autres = pagesVersion().length > 1; partageSection(s, false); if (autres) dit(`${b ? `${b === "haut" ? "Cet en-tête" : "Ce pied de page"} n'est plus que` : "Cette section n'est plus que"} sur cette page : les autres ne l'ont plus. ⌘Z l'annule.`, 8000); return; }
     const b = x.place || bordDe(n), vieux = dejaLa(b), avant = choix(b), su = vieux.length ? await place(b, (P.el[s] || {}).alias || NOM[b], true) : "plus";
     if (!su || secDe(s) !== x) { peint(); return; }
-    if (su === "remplace") { Object.assign(x, { partout: true }); P.el[s].partout = true; placeSection(x, b); enfantsSection(s).forEach(a => suitPartage(cleAjout(a))); rendu(); remplace(b, s, vieux, avant); } else partageSection(s, true);
+    if (su === "remplace") Fil.geste(`Partage de « ${(P.el[s] || {}).alias || NOM[b]} » sur toutes les pages`, () => { Object.assign(x, { partout: true }); P.el[s].partout = true; placeSection(x, b); enfantsSection(s).forEach(a => suitPartage(cleAjout(a))); rendu(); remplace(b, s, vieux, avant); }); else partageSection(s, true);
     dit(`${NOM[b]} épinglé sur toutes les pages${su === "remplace" ? ", à la place de l'ancien" : ""}.`, 7000);
   }
 
