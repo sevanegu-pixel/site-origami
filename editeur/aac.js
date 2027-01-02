@@ -1,6 +1,6 @@
 /* Le son en aac, écrit par le logiciel lui-même (profil LC, norme ISO/IEC 14496-3) : tous les navigateurs savent le lire, aucun n'est sûr de savoir l'écrire.
    aacEncodeur({ taux: 48000 ou 44100, voies: 1 ou 2, debit }) → { ajoute([gauche, droite]), fin() → { fiche, paquets, debut, taux, voies, debit } }, ce que mp4PisteSon (mp4.js) attend.
-   Chaque paquet porte 1024 instants ; le premier ne sert qu'à lancer le décodeur (debut : 1024 instants à sauter).
+   Chaque paquet porte 1024 instants ; les deux premiers ne servent qu'à lancer le décodeur (debut : 2112 instants à sauter, comme les encodeurs d'Apple : ses lecteurs les sautent sans regarder la fiche).
    Le chemin d'un paquet : 2048 instants passent en fréquences (MDCT, ou huit petites quand un son éclate, pour que le bruit ne le précède pas) ; un modèle de l'oreille dit quel bruit chaque bande peut porter
    sans qu'on l'entende ; gauche et droite deviennent « milieu et côtés » là où c'est plus court ; les bandes sont arrondies à la finesse permise, puis rangées avec les douze codes de la norme. */
 const aacEncodeur = (() => {
@@ -25,7 +25,7 @@ const aacEncodeur = (() => {
     };
   }
   const sinus = n => Float64Array.from({ length: n }, (_, i) => Math.sin(Math.PI / (2 * n) * (i + .5)));       // la montée d'une fenêtre
-  const MLONG = mdct(2048), MCOURT = mdct(256), SL = sinus(1024), SC = sinus(128), F = new Float64Array(2048), Fc = new Float64Array(256), LONG = 0, DEBUT = 1, COURT = 2, FIN = 3;
+  const MLONG = mdct(2048), MCOURT = mdct(256), SL = sinus(1024), SC = sinus(128), F = new Float64Array(2048), Fc = new Float64Array(256), LONG = 0, DEBUT = 1, COURT = 2, FIN = 3, DEBUT_ = 2112;
   function frequences(x, d, sorte, X) {          // x, à partir de d : 2048 instants ; X : 1024 fréquences, ou huit fois 128
     if (sorte === COURT) { for (let w = 0; w < 8; w++) { const o = d + 448 + 128 * w; for (let i = 0; i < 128; i++) { Fc[i] = x[o + i] * SC[i]; Fc[255 - i] = x[o + 255 - i] * SC[i]; } MCOURT(Fc, X, 128 * w); } return; }
     if (sorte === FIN) for (let i = 0; i < 1024; i++) F[i] = i < 448 ? 0 : i < 576 ? x[d + i] * SC[i - 448] : x[d + i]; else for (let i = 0; i < 1024; i++) F[i] = x[d + i] * SL[i];
@@ -101,7 +101,7 @@ const aacEncodeur = (() => {
   return ({ taux = 48000, voies = 2, debit = 192000 }) => {
     const rangTaux = { 48000: 3, 44100: 4 }[taux]; if (!rangTaux) throw new Error("le son doit être à 48 000 ou 44 100 instants par seconde");
     const k1 = debit / voies / 1000, limite = Math.min(20200, k1 < 48 ? 9000 + k1 * 130 : 12600 + k1 * 95), BL = bandes(LONGUES, 1024, taux, limite), BC = bandes(COURTES, 128, taux, limite), moyen = debit * 1024 / taux, trop = 6144 * voies - 64, W = ecrivain(), paquets = [], brut = new Float64Array(1024);
-    const V = Array.from({ length: voies }, () => ({ x: new Float32Array(8192), h: 0, y: 0, acc: 0, thr: null })); let plein = 1024, lus = 0, faits = 0, avant = LONG, ici = -2, bord = false, solde = 0, peMoy = 0, ratio = .85;
+    const V = Array.from({ length: voies }, () => ({ x: new Float32Array(8192), h: 0, y: 0, acc: 0, thr: null })); let plein = DEBUT_, lus = 0, faits = 0, avant = LONG, ici = -2, bord = false, solde = 0, peMoy = 0, ratio = .85;
     function eclat(d) {              // un son éclate dans les 1024 instants qui suivent d ? → dans quel huitième, ou -1
       let r = -1; for (const v of V) for (let w = 0; w < 8; w++) { let e = 0; for (let k = d + 128 * w, z = k + 128; k < z; k++) { const a = v.x[k] * 32768, y = .7548 * (a - v.h) + .5095 * v.y; v.h = a; v.y = y; e += y * y; } if (e > 10 * v.acc && e > 1e6 && (r < 0 || w < r)) r = w; v.acc = .7 * v.acc + .3 * e; }
       const b = bord; bord = r === 7; return r === 0 && b ? -1 : r;
@@ -134,7 +134,7 @@ const aacEncodeur = (() => {
     }
     return {
       ajoute(sons) { const n = sons[0].length; for (let a = 0; a < n;) { const m = Math.min(n - a, 8192 - plein); V.forEach((v, i) => v.x.set((sons[i] || sons[0]).subarray(a, a + m), plein)); plein += m; lus += m; a += m; while (plein >= 3072) paquet(); } },
-      fin() { const veut = Math.ceil(lus / 1024) + 1; while (faits < veut) { if (plein < 3072) { for (const v of V) v.x.fill(0, plein, 3072); plein = 3072; } paquet(); } return { fiche: Uint8Array.from([2 << 3 | rangTaux >> 1, (rangTaux & 1) << 7 | voies << 3]), paquets, debut: 1024, taux, voies, debit, n: lus }; },
+      fin() { const veut = Math.ceil((lus + DEBUT_) / 1024); while (faits < veut) { if (plein < 3072) { for (const v of V) v.x.fill(0, plein, 3072); plein = 3072; } paquet(); } return { fiche: Uint8Array.from([2 << 3 | rangTaux >> 1, (rangTaux & 1) << 7 | voies << 3]), paquets, debut: DEBUT_, taux, voies, debit, n: lus }; },
     };
   };
 })();
