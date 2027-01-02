@@ -1,0 +1,42 @@
+{
+ "id": "phrase",
+ "ordre": 22,
+ "special": false,
+ "nom": "Une phrase",
+ "idee": "Une seule phrase par écran, et chacune fait ce qu'elle dit : elle crie, elle penche, elle tombe, elle a peur de la souris.",
+ "pour": "Autrice, poésie, conversation, page d'accueil",
+ "couleurs": [
+  "#f6f1e7",
+  "#17120e",
+  "#ff4a26",
+  "#2433d6",
+  "#ffd633",
+  "#ffb5cd"
+ ],
+ "polices": [
+  "Instrument Serif",
+  "Instrument Sans"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "La conversation",
+   "idee": "Onze écrans, onze phrases : on descend comme on tourne les pages d'une conversation."
+  },
+  {
+   "f": "phrases.html",
+   "nom": "Toutes les phrases",
+   "idee": "Les phrases à la suite, grandes, séparées d'un trait ; chaque ligne prend sa couleur sous la souris."
+  },
+  {
+   "f": "qui-parle.html",
+   "nom": "Qui parle",
+   "idee": "Un portrait en une longue phrase, sans un seul point avant la fin."
+  },
+  {
+   "f": "repondre.html",
+   "nom": "Répondre",
+   "idee": "Un formulaire d'une seule question, écrite en grand."
+  }
+ ]
+}

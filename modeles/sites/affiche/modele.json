@@ -1,0 +1,46 @@
+{
+ "id": "affiche",
+ "ordre": 8,
+ "special": false,
+ "nom": "Grande affiche",
+ "idee": "Le site est une affiche suisse : rouge, noir, blanc, des lettres si grandes que le bord les coupe, et tout penche du même angle. Aucune photo : que des formes à changer.",
+ "pour": "Théâtre, salle, centre culturel",
+ "couleurs": [
+  "#ffffff",
+  "#0a0a0a",
+  "#ff2a1a",
+  "#f1ede4",
+  "#0b3bff"
+ ],
+ "polices": [
+  "Archivo Black",
+  "Archivo"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "Le chiffre de la saison, énorme et de travers, la liste des spectacles en très grand, trois affiches, l'abonnement."
+  },
+  {
+   "f": "saison.html",
+   "nom": "Saison",
+   "idee": "Les huit spectacles de l'année, l'un sous l'autre, en lettres énormes."
+  },
+  {
+   "f": "affiche.html",
+   "nom": "À l'affiche",
+   "idee": "Un spectacle : son affiche en géant, le texte, la distribution, les horaires."
+  },
+  {
+   "f": "lieu.html",
+   "nom": "Le lieu",
+   "idee": "L'histoire du bâtiment, ses mesures en géant, et une grande flèche pour venir."
+  },
+  {
+   "f": "pratique.html",
+   "nom": "Pratique",
+   "idee": "Les tarifs en grands chiffres, les questions, un formulaire de réservation."
+  }
+ ]
+}

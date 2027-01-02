@@ -2870,6 +2870,29 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
 }
+// 254. Les modèles de sites (modeles-sites.js) : la liste et toutes leurs pages, avec leurs vues et leurs images ; « Nouveau site… » (chercher, voir les pages d'un modèle avant de
+// choisir) ; une page d'un modèle posée dans ce site ; l'écart entre les lettres d'un style, à part sur téléphone (theme.js). Tout est remis.
+{
+  choisit(null); range(); const P254 = JSON.stringify(P), S254 = JSON.stringify(store.pages), n254 = pile.length, sales254 = [...sales], err254 = erreursJs.length, dort254 = n => new Promise(f => setTimeout(f, n));
+  try {
+    const l = (await ModelesSites.charge()).filter(m => !m.special), B = "modeles/sites/", manque = [], charge254 = u => new Promise(f => { const i = new Image(); i.onload = () => f(i.naturalWidth > 0); i.onerror = () => f(false); i.src = u; });
+    for (const m of l) {
+      const r = await fetch(B + m.id + "/mise-en-page.json"), t = r.ok ? await r.text() : "", d = t ? JSON.parse(t).pages : {}, im = new Set(); t.replace(/photos\/([a-z0-9-]+\.webp)/g, (x, n) => im.add(n));
+      if (!m.nom || !m.idee || !m.pages.length || m.pages.some(p => !d["vierge/" + p.f])) manque.push(m.id + " (pages)"); [...im].filter(n => !m.photos.includes(n)).forEach(n => manque.push(m.id + "/" + n));
+      if (/aujourd|"q":"avenir"/.test(t)) manque.push(m.id + " (dépend du jour)"); if (!await charge254(B + m.id + "/apercus/index.webp") || !await charge254(B + m.id + "/apercus/" + m.pages[m.pages.length - 1].f.replace(/\.html$/, "-long.webp"))) manque.push(m.id + " (vues)");
+    }
+    verifie(l.length >= 22 && !manque.length, "chaque modèle de site a ses pages, leurs vues et leurs images (" + l.length + " modèles" + (manque.length ? " ; " + manque.slice(0, 4).join(", ") : "") + ")");
+    await atelierNouveauSite(); const q = dlg.querySelector(".ms-cherche"), vus = () => [...dlg.querySelectorAll(".ms-sites .ms-carte")].filter(x => !x.hidden); const tous254 = vus().length; q.value = "étoiles"; q.oninput({ target: q });
+    const trouves = vus().map(x => x.dataset.m); verifie(tous254 === l.length + 1 && trouves.includes("ciel") && trouves.length < 8, "« Nouveau site… » : chercher « étoiles » garde la carte du ciel (" + trouves.join(", ") + ")"); q.value = "zzz"; q.oninput({ target: q }); const rien = !dlg.querySelector(".ms-rien").hidden; q.value = ""; q.oninput({ target: q });
+    dlg.querySelector('.ms-carte[data-m="cirque"]').click(); const v254 = [...dlg.querySelectorAll(".ms-vue")], c254 = l.find(m => m.id === "cirque"); verifie(rien && v254.length === c254.pages.length && dlg.querySelector("[data-idee]").textContent.includes(c254.nom), "choisir un modèle montre toutes ses pages (" + v254.map(x => x.textContent.trim()).join(", ") + ")");
+    dlg.querySelector('.ms-carte[data-m=""]').click(); verifie(dlg.querySelector("[data-vues]").hidden, "la page vierge n'en montre pas"); dlg.querySelector("[data-x]").click();
+    const k = version + "/essai-modele.html", brut = l.find(m => m.id === "brut"); await ModelesSites.pose(k, brut, brut.pages[0]); const e = store.pages[k]; verifie(e && e.aj.length > 10 && e.out && /mep-/.test(JSON.stringify(e.out)) && !/vierge\//.test(JSON.stringify(e.aj)), "une page d'un modèle se pose dans ce site (" + (e && e.aj.length) + " objets)");
+    const css = cssTheme({ couleurs: [], textes: [{ id: "t1", font: "serif", fs: 200, fsm: 70, ls: -8, lsm: -3 }, { id: "t2", font: "serif", fs: 60, ls: -2 }] }), tel = css.slice(css.indexOf("(max-width:760px)")); verifie(/--mep-t1-e:-8px/.test(css) && /--mep-t1-e:-3px/.test(tel) && !/--mep-t2-e/.test(tel), "l'écart entre les lettres se règle à part sur téléphone");
+  } finally {
+    ModelesSites.cache(); if (dlg.open) fermeDlg(); choisit(null); while (pile.length > n254) recule(pile, avenir); choisit(null); range(); const S = JSON.parse(S254), cles = new Set(Object.keys(S).concat(Object.keys(store.pages))); store.pages = S; Fil.dehors([...cles]); sales = new Set(sales254); await dort254(50); posePolices(); peint();
+  }
+  verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
+}
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {

@@ -1,0 +1,47 @@
+{
+ "id": "herbier",
+ "ordre": 15,
+ "special": false,
+ "nom": "L'herbier",
+ "idee": "L'herbier de plantes qui n'existent pas : des planches à l'encre et au lavis sur vieux papier, des étiquettes de récolte et des notes écrites à la main.",
+ "pour": "Botanique, jardin, illustration, poésie",
+ "couleurs": [
+  "#f5eddb",
+  "#2b2a1c",
+  "#3d5228",
+  "#b8505f",
+  "#e2b13c"
+ ],
+ "polices": [
+  "IM Fell English",
+  "Homemade Apple",
+  "EB Garamond"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "L'herbier",
+   "idee": "Une grande planche annotée à la main, puis trois plantes et leurs étiquettes."
+  },
+  {
+   "f": "planches.html",
+   "nom": "Les planches",
+   "idee": "Les six planches de l'herbier, grandes, avec leurs étiquettes et leurs particularités."
+  },
+  {
+   "f": "promenades.html",
+   "nom": "Promenades",
+   "idee": "Les sorties botaniques, avec l'heure, le lieu et ce qu'on espère ne pas trouver."
+  },
+  {
+   "f": "serre.html",
+   "nom": "La serre",
+   "idee": "La visite de la serre, ses horaires et ses règles, sous verre."
+  },
+  {
+   "f": "ecrire.html",
+   "nom": "Écrire",
+   "idee": "Une fiche de récolte à remplir, avec la plante qu'on a cru voir."
+  }
+ ]
+}
