@@ -2,8 +2,9 @@
    - apparition : l'objet arrive (fondu, glissement, taille, rotation, flou, bascule, rideau) quand il entre à l'écran ;
    - boucle : il bouge sans fin (pulsation, flottement, balancement…) ;
    - défilement : il glisse, tourne, grandit ou s'éclaire à mesure qu'on fait défiler la page ;
-   - épinglé : il reste à l'écran (réglage de place, par appareil).
-   Réglages dans c.an = { e, b, s } ; le CSS part dans « out.css », ce que le script du site doit savoir dans « out.anim » (lu par vivant.js).
+   - épinglé : il reste à l'écran (réglage de place, par appareil) ;
+   - lettre par lettre : les lettres d'un texte bougent une à une (c.an.l : anime-textes.js et anime-texte.js).
+   Réglages dans c.an = { e, b, s, l } ; le CSS part dans « out.css », ce que le script du site doit savoir dans « out.anim » (lu par vivant.js).
    Les valeurs animées (opacité, place, taille, rotation, filtre) perdent leur « !important » pour l'objet animé :
    une animation ne passe jamais devant une déclaration « !important ».
    Les mouvements écrits en « transform » (boucles, bascule) s'ajoutent à la transformation que l'objet a déjà
@@ -159,7 +160,8 @@ function animCompile(s, it, L) {        // L : ses places par appareil (voir com
   if (S) d.d = { py: S.py || 0, zone: Math.max(0, Math.min(100, S.zone == null || S.zone === "" ? 35 : S.zone)) / 100, sortie: S.sortie ? 1 : 0, q: (S.k != null && S.k !== "" && S.k !== 100) || (S.op != null && S.op !== "" && S.op !== 1) || S.flou ? 1 : 0 };
   const apres = q => (it[q] && FIXES[it[q].fixe] && it[q].apres > 0 ? it[q].apres : 0);
   if (apres("d") || apres("m") || apres("t")) { d.f = { d: apres("d"), m: apres("m") }; if (it.t) d.f.t = apres("t"); }
-  if (d.e || d.d || d.f) r.donnee = d;
+  const l = lettresCompile(an.l); if (l) { d.l = l; if (estPareils(s)) d.tous = 1; if (l.e) r.commun += cssLettres(s); }      // ses lettres, une à une
+  if (d.e || d.d || d.f || d.l) r.donnee = d;
   return r;
 }
 const animeObjet = it => { const c = it.c || {}; return aEntree(c.an) || aBoucle(c.an) || aDefile(c.an) || ["d", "m", "t"].some(q => it[q] && FIXES[it[q].fixe] && it[q].apres > 0); };
@@ -321,7 +323,7 @@ const FAITS_ANIM = {
     if (L.length) L.forEach(x => { x.currentTime = 0; x.play(); }); else dit("Cet ordinateur demande moins de mouvement, ou l'animation ne joue qu'à un autre moment (au survol, par exemple)");
   },
   gaOublie: ev => { const k = ev.currentTarget.dataset.v.split(".")[1], c = (P.el[sel] || {}).c || {}, o = k ? c[k] : c; if (!o || !o.ga) return; delete o.ga; if (k && !plein(o)) delete c[k]; rendu(); valide(); peint(); },
-  anRetire: () => { sels.forEach(s => { const it = P.el[s]; if (it && it.c) delete it.c.an; }); rendu(); valide(); peint(); },
+  anRetire: () => { sels.forEach(s => { const it = P.el[s], l = it && it.c && it.c.an && it.c.an.l; if (it && it.c) { if (l) it.c.an = { l }; else delete it.c.an; } }); rendu(); valide(); peint(); },      // celles de l'objet ; ses lettres gardent les leurs
   fixe: ev => epingle(ev.currentTarget.dataset.v),
   fixePartout: ev => { epinglePartout(sel, ev.currentTarget.checked); rendu(); valide(); peint(); },
 };
