@@ -127,7 +127,7 @@ const Zones = (() => {
   const assise = M => { const r = []; for (let b = M; b; b = porteurDe(b)) if (!est(b)) r.push({ s: b, r: cadreArrivee(b) }); return r; };      // le module, et les boîtes, les modules qui le portent : leur cadre, avant qu'on le garnisse
   const sans = (ss, f) => { const es = ss.map(trouve).filter(Boolean); es.forEach(e => e.style.setProperty("display", "none", "important")); mesure(); try { return f(); } finally { es.forEach(e => e.style.removeProperty("display")); mesure(); } };      // f(), ces objets-là ôtés de la page un instant
   function espace(avant) {            // avant : assise(), prise juste avant. Rend vrai si la page a bougé
-    if (appareil === "t") return false; let n = 0;
+    if (appareil === "t") return false; let n = 0; mesure();      // la page ne reprend les hauteurs qu'à l'image suivante
     avant.forEach(({ s, r: A }) => {
       const B = A && cadreArrivee(s), S = B && B.b > A.b + 1 ? zoneAccroche(s) : null; if (!S) return;
       const la = (p, q) => p.l < q.r - 1 && p.r > q.l + 1, l = P.aj.filter(a => a.type !== "separateur").map(cleAjout).filter(x => x !== s && zoneAccroche(x) === S && !est(x)).map(x => ({ x, e: trouve(x) })).filter(o => o.e && o.e.offsetWidth && !cache(o.e)).map(o => Object.assign(o, { r: rectPage(o.e) })).filter(o => o.r.t >= A.b - 4);

@@ -2734,6 +2734,11 @@ if (Teintes.la()) {
       choisit(null); NOUVEAUX.texte(); const T = sel; ajoutDe(T).dans = ajoutDe(K).dans; Object.assign(P.el[T].d, { y: P.el[K].d.y + trouve(K).offsetHeight + 20, x: P.el[K].d.x, acc: P.el[K].d.acc || "g" }); rendu(); valide(); peint(); amene(trouve(K), "center"); await dort500(200);
       const y0 = rectPage(trouve(T)).t; document.querySelector('[data-v="nav"]').click(); await dort500(300); const s = Zones.miens(trouve(K), "summary")[1]; s.click(); await dort500(500); const y1 = rectPage(trouve(T)).t, k1 = rectPage(trouve(K)).b; s.click(); await dort500(500); const y2 = rectPage(trouve(T)).t; document.querySelector('[data-v="edit"]').click(); await dort500(300);
       verifie(y1 > y0 + 150 && y1 >= k1 - 1 && Math.abs(y2 - y0) < 1.5, "un volet qui s'ouvre pousse le texte d'en dessous, et le rend en se fermant (" + [y0, y1, y2].map(Math.round).join(", ") + " px)"); }
+    { // des photos qui prennent leur taille après coup : le module, puis la section, s'allongent, sans pas de plus dans « Annuler »
+      choisit(null); NOUVEAUX.section(); NOUVEAUX.onglets(); const G = sel, S = ajoutDe(G).dans, garde = choisirPhoto, PH = (site.photos || []).filter(p => /-900\./.test(p)).slice(-6).map(p => "../photos/" + p); choisirPhoto = f => f(PH, PH.map(() => ({ f: {} })));
+      Zones.vise(G, 1, true); Zones.ouvre(G, 1); const n = pile.length; try { NOUVEAUX.galerieMosaique(); } finally { choisirPhoto = garde; }
+      for (let i = 0; i < 30 && [...trouve(G).querySelectorAll("img")].some(i => !i.complete); i++) await dort500(100); await dort500(500); const g = rectPage(trouve(G)), b = rectPage(trouve(S));
+      verifie(PH.length > 2 && g.b - g.t > 250 && b.b >= g.b - 1 && pile.length === n + 1 && dernier === JSON.stringify(P), "des photos arrivent dans un onglet : la section s'allonge avec lui (" + [g.b - g.t, b.b - g.b].map(Math.round).join(", ") + " px)"); }
     verifie(erreursJs.length === err500, "aucune erreur pendant qu'on garnit les modules" + (erreursJs[err500] ? " : " + erreursJs[err500] : ""));
   } finally {
     if (mode !== "edit") document.querySelector('[data-v="edit"]').click(); choisit(null); while (pile.length > n500) recule(pile, avenir); choisit(null); range(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
