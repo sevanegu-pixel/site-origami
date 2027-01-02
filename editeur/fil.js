@@ -249,13 +249,14 @@ const Fil = (() => {
 
   /* ---------- dire ce qu'une étape a fait ---------- */
   const SORTES = [                    // les réglages d'un objet, par mot : le premier qui convient
-    [/^c\.html$|^data\.html$/, "Texte"], [/^(c|data)\.(src|alt)$/, "Image"], [/^c\.(fit|posx|posy|zoom|cadre|colle)$/, "Cadrage"], [/^c\.color$/, "Couleur"], [/^c\.font$/, "Police"],
-    [/^c\.(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|voile|tex|bgtexte|av|ap|zon|bflou)$/, "Fond"], [/^c\.(bd|bordv)$/, "Bordure"], [/^c\.(rayons?|rond)$/, "Coins"], [/^c\.mgs$/, "Largeur"], [/^hm$/, "Avertissement des marges"], [/^c\.omb$/, "Ombre"], [/^c\.(opf?|mel)$/, "Transparence"],
-    [/^c\.(fil|fx\w*)$/, "Effets"], [/^c\.dec$/, "Décor animé"], [/^c\.(lum|cur)$/, "Souris et lumière"], [/^c\.(an|defil|par|dep|fige|sansanim|arret|doux)$/, "Animation"], [/^(c\.)?sv(x|par)?$/, "Survol"], [/^c\.(lien|lienc|href|cible|bulle)$|^data\.(href|cible)$/, "Lien"], [/^c\.st$/, "Style de texte"],
-    [/^c\.sb$/, "Style de bouton"], [/^c\.des$/, "Dessin"], [/^c\.fen$/, "Fenêtre"], [/^c\.(pas|mnu|barr|lns|selt)$/, "Navigation"],
+    [/^c\.html$|^data\.html$/, "Texte"], [/^(c|data)\.(src|alt)$|^c\.(im2|imph|loupe)$/, "Image"], [/^(c|data)\.lgt?$/, "Légende"], [/^c\.vd$/, "Lecture"], [/^c\.ic$/, "Symbole"], [/^c\.(fit|posx|posy|zoom|cadre|colle)$/, "Cadrage"], [/^c\.color$/, "Couleur"], [/^c\.font$/, "Police"],
+    [/^c\.(bg|deg|bgi|bgs|bgsv|bgz|bgn|bgx|bgy|bgr|bga|dia|voile|tex|bgtexte|texd|texpos|av|ap|zon|bflou)$/, "Fond"], [/^c\.(bd|bordv|filet|orne)$/, "Bordure"], [/^c\.(rayons?|rond)$|^g\.cn$/, "Coins"], [/^c\.fd$/, "Bords fondus"], [/^c\.inf$/, "Bulle au survol"], [/^c\.(sui|lgr)$/, "Écriture"], [/^c\.tf$/, "Forme du texte"], [/^c\.imt$/, "Image dans le texte"], [/^c\.mid$/, "Lien"], [/^c\.mgs$/, "Largeur"], [/^hm$/, "Avertissement des marges"], [/^c\.ombs?$/, "Ombre"], [/^c\.(opf?|mel)$/, "Transparence"],
+    [/^c\.(fil|refl|fx\w*)$/, "Effets"], [/^c\.dec$/, "Décor animé"], [/^c\.(lum|cur)$/, "Souris et lumière"], [/^c\.(an|defil|par|dep|fige|sansanim|arret|doux|kb)$/, "Animation"], [/^(c\.)?sv(x|par)?$|^c\.gs$/, "Survol"], [/^c\.(lien|lienc|href|cible|bulle)$|^data\.(href|cible|clic\w*)$/, "Lien"], [/^c\.st$/, "Style de texte"],
+    [/^c\.cb$/, "Lettres"], [/^c\.qd$/, "Moment d'affichage"], [/^c\.(dcur|curseur)$/, "Curseur"], [/^c\.(trav|nosel|pasimp)$/, "Affichage"], [/^c\.cl$/, "Clic"], [/^c\.css$/, "CSS"],
+    [/^c\.sb$/, "Style de bouton"], [/^c\.des$/, "Dessin"], [/^c\.fen$/, "Fenêtre"], [/^c\.(pas|mnu|doux|snap|arret|prot|barr|lns|selt)$/, "Navigation"],
     [/^c\.(gras|ital|maj|ls|ws|deco|dt|alignf?|retrait|ombt|contour|lt|cap|chif|lig|mots|equi|cols|colst|colsm|colg|blanc|lett|puce|lmax|lmaxt|lmaxm|sensx)$|^g\.(fs|lh|al)$/, "Écriture"],
-    [/^g\.(x|y|ancre|acc|accy|lib)$|^(dans|libre)$/, "Déplacement"], [/^g\.(w|h|wl|hp|minh|mh|sc)$/, "Taille"], [/^g\.(rot|incx|incy|tr)$/, "Rotation"], [/^g\.z$/, "Ordre des calques"], [/^g\.hide$/, "Visibilité"], [/^g\.(forme|bords)$/, "Découpe"],
-    [/^g\.fixe$/, "Épinglage"], [/^g\.(pad|pied|hv|pl|pr)$/, "Marges"], [/^alias$/, "Nom"], [/^ver$/, "Verrou"], [/^grp$/, "Groupe"], [/^partout$/, "Portée"], [/^data\./, "Contenu"],
+    [/^g\.(x|y|ancre|acc|accy|lib)$|^(dans|libre)$/, "Déplacement"], [/^g\.(w|h|wl|hp|minh|mh|sc|m[nx][wh])$/, "Taille"], [/^g\.(rot|incx|incy|tr|r3\w)$/, "Rotation"], [/^g\.z$/, "Ordre des calques"], [/^g\.hide$/, "Visibilité"], [/^g\.(forme|bords)$/, "Découpe"],
+    [/^g\.fixe$/, "Épinglage"], [/^g\.(pad|pied|hv|p[tblr]|m[tblr])$/, "Marges"], [/^alias$/, "Nom"], [/^ver$/, "Verrou"], [/^grp$/, "Groupe"], [/^partout$/, "Portée"], [/^data\./, "Contenu"],
   ];
   const PORTE = /^(partout|px|tp)(\.|$)/;      // pour qui un réglage vaut (portee.js)
   const sorteDe = c => (SORTES.find(x => x[0].test(c)) || [0, "Réglages"])[1];

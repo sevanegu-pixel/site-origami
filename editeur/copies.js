@@ -287,7 +287,7 @@ function ficheSite(s, loin) {         // un élément du site avec ce qui a ét�
   const lieu = k => { if (!vues.has(k)) { const x = k && !estAjout(k) && !estSection(k) ? trouve(k) : null, y = x && (x === e || e.contains(x)) ? N.de(x) : null; vues.set(k, y ? placeDans(N.o, y) : null); } return vues.get(k); };
   const note = k => { const v = lieu(k); if (v != null) refs[k] = v; };
   const dedans = Object.keys(P.el).filter(k => lieu(k) != null).map(k => ({ v: lieu(k), it: copie(P.el[k]) }));
-  const objets = [].concat(...P.aj.filter(a => lieu(a.dans) != null).map(a => [a].concat(a.type === "boite" ? contenuDe(cleAjout(a)) : []))).map(a => ({ a: copie(a), it: copie(P.el[cleAjout(a)]) }));
+  const objets = [].concat(...P.aj.filter(a => lieu(a.dans) != null).map(a => [a].concat(contenuDe(cleAjout(a))))).map(a => ({ a: copie(a), it: copie(P.el[cleAjout(a)]) }));
   dedans.concat(objets).forEach(f => { chaqueGeo(f.it, g => note(g.ancre)); note(f.it.svpar); note(f.it.svx); if (f.a) note(f.a.dans); });
   const zone = !section && entreeDe(e) && !/^(BODY|MAIN)$/.test(e.parentElement.tagName), y = P.cop.find(x => x.id === ((loin || estCopie(e)) && e.closest("[data-mep-c]") || e).getAttribute("data-mep-c"));
   return { site: true, s, version, nom: nomDe(e), section, tag: e.tagName, cls: classesDe(e)[0] || "", zone: zone ? zoneVide(e.parentElement) : "", h: N.o.outerHTML, c: (y && y.c) || "", allure: loin ? allureDe(e, N.o, zone ? N.o.parentElement : null, section) : [], refs, dedans, objets };
@@ -304,7 +304,7 @@ function poseFiche(f, ref, avant, change, dans, seul) {      // repose une fiche
   }, commune);
   noteOrdre(p);
   const s = cleCopie(x), n = trouve(s), noms = {};
-  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (commune) it.partout = true; return Groupes.suis(it); };
+  const regle = it => { it = copie(it); delete it.nat; delete it.partout; if (it.c && it.c.mid) { const m = Math.random().toString(36).slice(2, 8); noms[`[data-mepp-id="${it.c.mid}"]`] = `[data-mepp-id="${m}"]`; it.c.mid = m; } if (commune) it.partout = true; return Groupes.suis(it); };
   for (const k in f.refs) { const y = suisPlace(n, f.refs[k]); if (y) noms[k] = selecteur(y); }
   const neufs = f.dedans.map(d => { const y = suisPlace(n, d.v), k = y && selecteur(y); if (k) P.el[k] = regle(d.it); return k; }).filter(Boolean);
   const poses = poseContenu(f.objets, noms); if (commune) poses.forEach(k => { ajoutDe(k).partout = true; P.el[k].partout = true; });

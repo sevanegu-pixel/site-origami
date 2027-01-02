@@ -6,6 +6,8 @@ function mepApplique(doc, out, sauf) {
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
   if (doc.__mepTx) doc.__mepTx.rends();      // les textes découpés en lettres (anime-texte.js) redeviennent eux-mêmes le temps de poser la page ; vivant.js les relance
+  if (typeof MepLettres !== "undefined") MepLettres.rends(doc);      // ceux dont les lettres sont posées une à une (plus-courbe.js) aussi
+  if (typeof MepVif !== "undefined") MepVif.rends(doc);      // « {année} » reprend ses accolades (plus-vif.js)
   mepOrdonne(doc, out.ordre, out.sections, out.copies);      // d'abord les copies, les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
   mepMenu(doc, out.menu, out.ici || mepIci(doc), sauf);      // puis les menus du gabarit, rangés d'après le plan du site
   for (s in out.textes || {}) {
@@ -39,6 +41,7 @@ function mepApplique(doc, out, sauf) {
       if (!calque) { calque = doc.createElement("mep-c"); doc.body.appendChild(calque); }
       hote = calque;
     } else hote = q(x.dans) || doc.body;
+    if (x.z && hote !== doc.body) hote = mepCase(hote, x.id);      // la zone d'un module (un onglet, un volet…) : dans la case qu'il lui garde
     var n = null;
     doc.querySelectorAll("mep-a").forEach(function (m) { if (m.getAttribute("data-id") === x.id) n = m; });
     if (n && n.parentNode !== hote && (hote.tagName === "MEP-A" || n.parentNode.tagName === "MEP-A" || x.type === "boite")) {      // il entre dans une boîte, il en sort, ou c'est la boîte qui change de place : le même, avec ce qu'il montre
@@ -56,6 +59,7 @@ function mepApplique(doc, out, sauf) {
     if (n.__mepHtml !== x.html && !(sauf && n.contains(sauf))) { if (x.type === "boite") mepBoite(n, x.html); else mepGarnit(n, x.html, n.__mepHtml); n.__mepHtml = x.html; }
     n.__mepAncre = x.libre ? x.ancre || { d: x.dans, m: x.dans } : { d: x.dans, m: x.dans };
     n.__mepAcc = x.acc || null;
+    n.__mepZ = x.z || 0; n.__mepZy = x.zy || null;      // une zone, et ce qu'elle tient (vivant.js lui donne la hauteur de son contenu)
     garde[x.id] = 1;
   });
   doc.querySelectorAll("mep-a").forEach(function (m) { if (!garde[m.getAttribute("data-id")]) m.remove(); });
@@ -67,10 +71,18 @@ function mepApplique(doc, out, sauf) {
   if (typeof MepPhotos !== "undefined") MepPhotos.pose(doc, out.photos);      // les photos vivantes (anime-photo.js, même chose)
   if (typeof MepFil !== "undefined") MepFil.pose(doc, out.filp);      // le fil de la page (anime-fil.js, même chose)
   if (typeof MepSuite !== "undefined") MepSuite.pose(doc, out.suites);      // d'une section à l'autre (anime-suite.js, même chose)
+  if (out.prot && doc.__mepProt === undefined) ["contextmenu", "dragstart"].forEach(function (t) { doc.addEventListener(t, function (e) { if (doc.__mepProt && !doc.documentElement.classList.contains("mep-edit") && e.target.closest && e.target.closest("img,video,picture")) e.preventDefault(); }); });
+  if (out.prot || doc.__mepProt) doc.__mepProt = !!out.prot;      // « Gêner la copie des images » (navigation.js)
   doc.__mepFonds = out.fonds || [];   // images de fond zoomées (lues par vivant.js)
   doc.__mepAnim = out.anim || [];     // apparitions, effets au défilement (lus par vivant.js)
+  if (typeof MepVif !== "undefined") MepVif.pose(doc, out.vifs, sauf);      // les textes qui se mettent à jour seuls : l'année, la date, les jours restants
+  doc.__mepCourbes = out.courbes || null; if (typeof MepLettres !== "undefined") MepLettres.pose(doc, sauf);      // les lettres posées une à une
   doc.__mepFen = (out.sections || []).filter(function (x) { return x.fen; });      // fenêtres surgissantes : vivant.js les ouvre et les ferme
   doc.__mepCp = out.cp || "";       // d'où charger les composants libres (vivant.js) ; dans l'appli, c'est elle qui le dit (composants.js)
+  doc.__mepTenus = out.tenus || null; doc.__mepQuand = out.quand || null; doc.__mepPlusO = out.plus || null;      // ce qui ne se montre qu'à certains moments (plus-espace.js)
+  if (typeof mepPlus === "function") mepPlus(doc);    // vitesse et boutons d'une vidéo, seconde image, loupe, liens qui font quelque chose (plus-vivant.js, présent seulement si la page en a)
+  if (typeof mepSousTitres === "function") mepSousTitres(doc);      // les sous-titres d'une vidéo (plus-soustitres.js : de même)
+  if (typeof mepObjets === "function") mepObjets(doc);      // une bulle, « Lire la suite », un texte à la largeur de son cadre (plus-objets.js : de même)
   if (typeof mepVit === "function") mepVit(doc);      // diaporamas, onglets, menus, animations… (vivant.js, présent seulement si la page en a)
   if (!doc.__mepSuivi) {   // les ajouts suivent leur section quand la page change de taille
     doc.__mepSuivi = 1;
@@ -101,6 +113,12 @@ function mepDessin(e, x) {
     .forEach(function (m) { if (m.mis) { m.vrai.parentNode.replaceChild(m.mis, m.vrai); d.mis.push(m); } });
   (x.a || []).forEach(function (h) { var n = lit(h); if (n) { e.appendChild(n); d.mis.push({ mis: n }); } });
 }
+function mepCase(m, id) {               // la case qu'un module garde à une de ses zones ; son entrée n'est plus là : une case cachée, plutôt que la zone n'importe où dans la page
+  var r = null;
+  [].forEach.call(m.querySelectorAll(".mepw-z"), function (c) { if (c.getAttribute("data-z") === id && c.closest("mep-a") === m) r = c; });
+  if (!r) { r = m.ownerDocument.createElement("div"); r.className = "mepw-z"; r.setAttribute("data-z", id); r.style.display = "none"; m.appendChild(r); }
+  return r;
+}
 function mepBoite(n, html) {           // une boîte : seulement ce qui est à elle (son lien), devant ses objets dans l'ordre de la page ; eux ne bougent pas, ni son image tenue à l'écran (mepFixes), ni son décor (anime-decor.js) ni sa lumière (anime-souris.js)
   [].slice.call(n.childNodes).forEach(function (x) { if (x.tagName !== "MEP-A" && x.tagName !== "MEP-B" && x.tagName !== "MEP-D" && x.tagName !== "MEP-LUM") x.remove(); });
   if (html) n.insertAdjacentHTML("afterbegin", html);
@@ -112,14 +130,15 @@ function mepFixes(doc, liste) {
   var win = doc.defaultView, F = doc.__mepB || (doc.__mepB = { l: [] }), garde = [];
   (liste || []).forEach(function (x) {
     var e = null; try { e = doc.querySelector(x.s); } catch (err) {}
-    if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN)$/.test(e.tagName) || e.closest("mep-f")) return;
-    var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = x.n.join("");
+    if (!e || !/^(MEP-S|MEP-A|SECTION|HEADER|FOOTER|MAIN|BODY)$/.test(e.tagName) || (e.closest("mep-f") && (!x.d || x.n[0]))) return;
+    var b = [].filter.call(e.children, function (c) { return c.tagName === "MEP-B"; })[0], n = (x.d ? "d" : "") + x.n.join("");
     if (!b) { b = doc.createElement("mep-b"); b.setAttribute("aria-hidden", "true"); }
     if (e.tagName === "MEP-S") { if (b !== e.firstElementChild) e.insertBefore(b, e.firstElementChild); }      // sous les objets de la section, qui sont au même plan ou plus haut
     else if (b !== e.lastElementChild) e.appendChild(b);      // ailleurs, le dernier : le rang des autres ne change pas
-    if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); }
+    if (b.__n !== n) { b.__n = n; b.innerHTML = x.n.map(function (f) { return f ? '<i class="f"></i>' : "<i></i>"; }).join(""); if (x.d) b.firstChild.classList.add("dia"); }
+    if (x.d && typeof mepDiapo === "function") mepDiapo(doc, b, x);      // plusieurs images qui se suivent (plus-diapo-vit.js, présent seulement si la page en a)
     if (!e.hasAttribute("data-mepb")) e.setAttribute("data-mepb", "");
-    if (win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
+    if (e !== doc.body && win.getComputedStyle(e).position === "static") { e.style.position = "relative"; b.__rel = 1; }
     garde.push(b);
   });
   F.l.forEach(function (b) {
@@ -147,7 +166,7 @@ function mepFixes(doc, liste) {
       if (!b.classList.contains("suit") || !b.offsetWidth) return;
       var r = b.getBoundingClientRect(), kx = r.width / b.offsetWidth || 1, ky = r.height / b.offsetHeight || 1, z = parseFloat(win.getComputedStyle(b).zoom) || 1;
       [].forEach.call(b.children, function (i) {
-        if (i.className !== "f") return;
+        if (!i.classList.contains("f")) return;
         i.style.width = doc.documentElement.clientWidth / kx + "px"; i.style.height = win.innerHeight / ky + "px";
         i.style.transform = "translate(" + -r.left / kx + "px," + -r.top / ky + "px)";
       });
@@ -166,13 +185,16 @@ function mepFixes(doc, liste) {
    et elle se fermerait pour se rouvrir ; un cadre (YouTube, une carte) repartirait de zéro. Donc, quand seule l'allure change (« style »), elle
    change sur place ; sinon le contenu est refait, et les images et vidéos qui y étaient déjà passent telles quelles de l'ancien au nouveau.
    « sizes » n'est pas récrit sur une image déjà chargée : Safari la viderait un instant, pour la choisir de nouveau.
+   Ce que tiennent ses zones n'est jamais refait : le module change autour (mepMorphe), ou elles passent telles quelles dans leurs nouvelles cases.
    avant : le contenu écrit la dernière fois. */
 function mepGarnit(n, html, avant) {
-  var vieux = [].slice.call(n.querySelectorAll("img,video"));
-  if (!vieux.length && !n.querySelector("iframe")) { n.innerHTML = html; return; }
+  var mien = function (x) { return x.closest("mep-a") === n; }, zones = [].filter.call(n.querySelectorAll(".mepw-z"), mien), vieux = [].filter.call(n.querySelectorAll("img,video"), mien);
+  if (!vieux.length && !zones.length && !n.querySelector("iframe")) { n.innerHTML = html; return; }
   var ailleurs = n.ownerDocument.implementation.createHTMLDocument(""), lit = function (h) { var d = ailleurs.createElement("div"); d.innerHTML = h; return d; };      // un document à part, où rien ne se charge
   var d = lit(html), la = function (x) { return x.tagName === "IMG" && x.complete && x.naturalWidth > 0; };
   if (avant && mepAllure(n, lit(avant), d, la)) return;
+  if (avant && zones.length && mepMorphe(n, lit(avant), d, la)) return;
+  var tenues = zones.map(function (c) { return [c.getAttribute("data-z"), [].slice.call(c.childNodes)]; });
   var pris = [];
   [].forEach.call(d.querySelectorAll("img,video"), function (m) {
     var i = vieux.findIndex(function (x) { return x && x.tagName === m.tagName && x.getAttribute("src") === m.getAttribute("src") && (x.getAttribute("srcset") || "") === (m.getAttribute("srcset") || "") && x.className === m.className && x.innerHTML === m.innerHTML; });
@@ -185,6 +207,40 @@ function mepGarnit(n, html, avant) {
   n.textContent = "";
   while (d.firstChild) n.appendChild(d.firstChild);
   pris.forEach(function (p) { p[0].parentNode.replaceChild(p[1], p[0]); });
+  var cases = {}; [].forEach.call(n.querySelectorAll(".mepw-z"), function (c) { cases[c.getAttribute("data-z")] = c; });
+  tenues.forEach(function (t) { var c = cases[t[0]]; if (c) t[1].forEach(function (x) { c.appendChild(x); }); });
+}
+/* Un module qui a des zones change sur place quand il garde la même forme (les mêmes balises, le même nombre d'entrées) : un formulaire à moitié rempli,
+   une vidéo en route dans un de ses onglets ne repartent pas de zéro parce qu'une couleur ou un titre a changé. v : l'ancien contenu, r : le nouveau ;
+   ils sont suivis ensemble, balise par balise. Rend faux, sans avoir rien touché, quand ils ne se ressemblent plus. Le script du module reprend
+   ensuite son état (__mwSuit, vivant.js). */
+function mepMorphe(n, v, r, la) {
+  var faire = [], ecrit = function (x) { return [].some.call(x.childNodes, function (t) { return t.nodeType === 3 && t.data.trim(); }); };
+  if (!/^(onglets|accordeon|blocs|tableau)$/.test(n.getAttribute("data-type"))) return false;      // ailleurs (une galerie, un bandeau qui défile), le script ajoute ses propres balises
+  var suit = function (e, a, b) {
+    var i, A = a.children, B = b.children;
+    if (!e || a.tagName !== b.tagName || (a !== v && e.tagName !== a.tagName) || a.getAttribute("data-z") !== b.getAttribute("data-z")) return false;
+    if (a !== v) faire.push(function () { mepAttrs(e, a, b, la); });
+    if (a.innerHTML === b.innerHTML) return true;
+    if (A.length !== B.length || !A.length || ecrit(a) || ecrit(b) || b.hasAttribute("data-e")) {      // un texte, un signe : récrit d'un bloc
+      if (a.querySelector(".mepw-z") || b.querySelector(".mepw-z")) return false;
+      faire.push(function () { e.innerHTML = b.innerHTML; });
+      return true;
+    }
+    for (i = 0; i < A.length; i++) if (!suit(e.children[i], A[i], B[i])) return false;
+    return true;
+  };
+  if (!suit(n, v, r)) return false;
+  faire.forEach(function (f) { f(); });
+  [].forEach.call(n.children, function (x) { if (x.__mwSuit) x.__mwSuit(); });
+  return true;
+}
+function mepAttrs(e, a, b, la) {      // les attributs qui ont changé d'une écriture à l'autre ; les classes une à une : celles que le script de la page a posées restent
+  var mots = function (x) { return (x.getAttribute("class") || "").split(/\s+/).filter(Boolean); }, A = mots(a), B = mots(b);
+  [].slice.call(a.attributes).forEach(function (t) { if (t.name !== "class" && !b.hasAttribute(t.name)) e.removeAttribute(t.name); });
+  [].slice.call(b.attributes).forEach(function (t) { if (t.name !== "class" && a.getAttribute(t.name) !== t.value && !(t.name === "sizes" && la(e))) e.setAttribute(t.name, t.value); });
+  A.forEach(function (c) { if (B.indexOf(c) < 0) e.classList.remove(c); });
+  B.forEach(function (c) { if (A.indexOf(c) < 0) e.classList.add(c); });
 }
 function mepAllure(n, v, r, la) {     // v : l'ancien contenu, r : le nouveau. S'ils ne diffèrent que par l'allure, la pose sur place et rend vrai
   var nu = function (d) { var c = d.cloneNode(true); [].forEach.call(c.querySelectorAll("[style],[sizes]"), function (e) { e.removeAttribute("style"); e.removeAttribute("sizes"); }); return c.innerHTML; };
@@ -574,7 +630,7 @@ function mepCale(doc) {
     return z === 1 ? r : { left: r.left * z, top: r.top * z, right: r.right * z, bottom: r.bottom * z, width: r.width * z, height: r.height * z };
   };
   doc.querySelectorAll("mep-a").forEach(function (n) {
-    if (n.parentNode.tagName === "MEP-A") {      // dans une boîte : sa place est en CSS, et il se montre et se cache avec elle
+    if (n.__mepZ || n.parentNode.tagName === "MEP-A") {      // dans une boîte, ou la zone d'un module : sa place est en CSS, et il se montre et se cache avec elle
       if (n.__mepX !== "b") { n.style.left = n.style.top = n.style.visibility = ""; n.style.removeProperty("--mw-l"); n.__mepX = n.__mepY = "b"; n.__mepL = ""; }
       return;
     }

@@ -158,7 +158,7 @@ REGLAGES.reperes = {
 Object.assign(FAITS_ELEMENTS, {
   symbolePetitOuvre: ev => { const c = sel + "|" + ev.currentTarget.dataset.pour; grilleSymbole = grilleSymbole === c ? "" : c; peint(); },
   symbolePetitPrend: ev => { const b = ev.currentTarget.dataset; if (b.v) grilleSymbole = ""; ecritSymbole(b.pour, b.v); },
-  symbolePetitAutre: ev => { const k = ev.currentTarget.dataset.pour, pour = sel; symboles.ouvre({ pour: { texte: "Le prendre pour ce réglage", fait: d => { if (sel !== pour || !ajout()) { dit("L'objet n'est plus choisi : le rechoisir, puis reprendre le symbole"); return false; } grilleSymbole = ""; ecritSymbole(k, { vb: d.vb, corps: d.corps, credit: d.credit && d.credit.citer ? d.credit : undefined }); dit(`« ${d.titre || "Symbole"} » est en place`); return true; } } }); },
+  symbolePetitAutre: ev => { const k = ev.currentTarget.dataset.pour, pour = sel; symboles.ouvre({ pour: { texte: "Le prendre pour ce réglage", fait: d => { if (sel !== pour || (/^a\./.test(k) && !ajout())) { dit("L'objet n'est plus choisi : le rechoisir, puis reprendre le symbole"); return false; } grilleSymbole = ""; ecritSymbole(k, { vb: d.vb, corps: d.corps, credit: d.credit && d.credit.citer ? d.credit : undefined }); dit(`« ${d.titre || "Symbole"} » est en place`); return true; } } }); },
   menuEffet: ev => { const b = ev.currentTarget.dataset; ecrire(b.pour, b.v || undefined); finListe(); if (b.pour === "a.ef" && b.v) setTimeout(() => montreEffetMenu(trouve(sel)), 60); },
   menuVoirEffet: () => montreEffetMenu(trouve(sel)),
   menuVolet: () => VoletVu.bascule(),

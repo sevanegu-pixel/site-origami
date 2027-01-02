@@ -104,8 +104,9 @@ function poseObjets(f, nom) {         // des objets ensemble, dans une boîte in
   if (f.wm || f.hm) {                 // sa taille sur téléphone : au milieu de l'écran, quelle que soit l'accroche que la pose lui a donnée
     const wm = f.wm || it.m.w; Object.assign(it.m, { acc: "c", x: -Math.round(wm / 2), w: wm }); delete it.m.wl; if (f.hm) it.m.h = f.hm;
   }
+  const dansZone = Zones.est(boiteDe(B)); if (dansZone) { Object.assign(it.d, { w: f.w, h: f.h }); if (!f.wm) it.m.w = Math.min(f.w, 300); }      // dans un onglet, un volet : garnie à sa taille, puis ajustée à son panneau avec ce qu'elle tient
   f.objets.forEach(o => poseDans(B, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
-  sel = B; sels = [B]; rendu(); valide(); peint();
+  sel = B; sels = [B]; rendu(); if (dansZone) Zones.logeNeuf([B]); valide(); peint();
 }
 
 /* ---------- l'aperçu au passage de la souris ---------- */
@@ -127,7 +128,7 @@ function apercuDebut(k, case_) {      // k : la clé d'une case du catalogue (NO
   try { enApercu = true; geste(); } catch (e) { console.warn("aperçu de " + k, e); }
   finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
   apercuEnCours = { k, avant };
-  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
+  const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).filter(s => !Zones.est(s)).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
   if (!neufs.length && avant.P === JSON.stringify(P) && !M0.demoSeule) { apercuEnCours = null; return; }
   let st = doc.getElementById("mep-apercu-css");
   if (!st) { st = doc.createElement("style"); st.id = "mep-apercu-css"; doc.head.appendChild(st); }

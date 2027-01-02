@@ -222,5 +222,5 @@ const Allure = (() => {
     cadreDeg: () => { if (!DEG_CADRE.lit()) { cibles().forEach(s => pose(s, (z, n) => { if (orneVu(n || z)) (z.orne = z.orne || {}).deg = degNeuf((n || z).orne.c); })); fini(); } Degrades.fenetre(DEG_CADRE); },
     cadreDegRetire: () => { cibles().forEach(s => pose(s, z => { if (z.orne) delete z.orne.deg; })); fini(); },
   };
-  return { ombres, bordure, reflet, FAITS, OMBRES, BORDS };
+  return { ombres, bordure, reflet, FAITS, OMBRES, BORDS, tuiles, enBoite, apercuBord, vueCadre };
 })();

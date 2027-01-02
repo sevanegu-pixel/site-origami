@@ -19,6 +19,14 @@ const absent = msg => `<div class="mepw mepw-vide">${esc(msg)}</div>`;      // n
 const bornes = (v, a, b, d) => Math.max(a, Math.min(b, v == null || isNaN(v) ? d : v));
 const aPartTab = (v, a, b) => v == null || v === "" || isNaN(v) ? null : bornes(+v, a, b);      // un réglage de tablette : laissé vide, celui de l'ordinateur y vaut (null)
 const ALIGNE = { g: "flex-start", c: "center", d: "flex-end", e: "space-between" };
+/* Les zones : là où un module (un onglet, un volet d'accordéon, un bloc…) accueille n'importe quel objet de la page. L'entrée la nomme (x.z), la page
+   lui garde une case, et la zone elle-même est un ajout de type « boite » tenu par le module (zones.js). Sans zone, le module s'écrit comme avant. */
+const caseZone = x => x && x.z ? `<div class="mepw-z" data-z="${esc(x.z)}"></div>` : "";
+const garnit = (x, ou, balise) => {   // le contenu d'un panneau : son texte, et sa zone s'il en a une (x.zh : au-dessus du texte). balise : ce qui ouvre le panneau, sans son « > »
+  const e = ` data-e="${ou}.texte"`, t = x.texte || "";
+  if (!x.z) return `${balise}${e}>${t}</div>`;
+  const texte = `<div class="mepw-x"${e}>${t}</div>`; return `${balise}>${x.zh ? caseZone(x) + texte : texte + caseZone(x)}</div>`;
+};
 
 function propre(html) {               // un texte écrit dans la page, sans ce qui pourrait y exécuter du code
   if (!/<(script|iframe|object|embed|link|meta|style|base|form)\b|\son\w+\s*=|javascript:/i.test(html)) return html;
@@ -56,6 +64,7 @@ function filmAdresse(d, lance) {      // l'adresse du lecteur de YouTube ou de V
     if (d.boucle) q.push("loop=1", "playlist=" + m[1]);
     if (d.commandes === false) q.push("controls=0");
     if (d.debut) q.push("start=" + Math.round(d.debut));
+    if (d.cc) q.push("cc_load_policy=1", "cc_lang_pref=" + (/^[a-z]{2}$/.test(d.ccl || "") ? d.ccl : "fr"));
     q.push("rel=0", "playsinline=1", "hl=fr");
     return `https://www.youtube-nocookie.com/embed/${m[1]}?${q.join("&")}`;
   }
@@ -80,31 +89,31 @@ const pastilles = d => ({ "--mw-t": px(d.taille), "--mw-gap": px(d.gap), "--mw-a
 const ELEMENTS = {
   galerie: {
     nom: "Galerie", ic: "▦", texte: true, css: ["galerie", "vis"],
-    auto: d => !/^(diapo|bande)$/.test(d.mode),
+    auto: d => !GaleriePlus.cadre(d),      // GaleriePlus : ce qu'elle a de plus (mod-galerie.js)
     regle(a, it) {                    // grille et mosaïque prennent la hauteur de leurs images ; diaporama et bande ont un cadre
       if (this.auto(a.data)) { chaqueGeo(it, g => { delete g.h; }); return; }
-      chaqueGeo(it, g => { if (g.h == null) g.h = Math.round((g.w || 300) * (a.data.mode === "bande" ? 0.36 : 0.62)); });
+      chaqueGeo(it, g => { if (g.h == null) g.h = Math.round((g.w || 300) * (a.data.mode === "bande" ? 0.36 : a.data.mode === "sansfin" ? 0.24 : a.data.mode === "eventail" ? 0.5 : 0.62)); });
     },
     html(d, a, it) {
       const items = (d.items || []).filter(x => x && x.src);
       if (!items.length) return absent("Galerie vide : ajouter des images dans le volet de droite");
-      const mode = /^(mosaique|diapo|bande)$/.test(d.mode) ? d.mode : "grille", defile = mode === "diapo" || mode === "bande", fondu = mode === "diapo" && d.effet === "fondu";
+      const X = GaleriePlus, mode = X.mode(d), defile = mode === "diapo" || mode === "bande", fx = X.fx(d), fondu = mode === "diapo" && (d.effet === "fondu" || !!fx);
       const vis = mode === "bande" ? bornes(d.vis, 1, 12, 3) : 1, vism = mode === "bande" ? bornes(d.vism, 1, 6, 1) : 1, cols = bornes(d.cols, 1, 12, 3), colsm = bornes(d.colsm, 1, 6, 2), vist = mode === "bande" ? aPartTab(d.vist, 1, 12) : null, colst = aPartTab(d.colst, 1, 12);
       const wd = (it && it.d && it.d.w) || 640, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd, larg = defile ? [wd / vis, wm / vism, wt / (vist || vis)] : [wd / cols, wm / colsm, wt / (colst || cols)], leg = d.legendes || "";
-      const cases = items.map(x => {
-        const taille = mode === "mosaique" && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
+      const cases = items.map((x, k) => {
+        const taille = (mode === "mosaique" || mode === "sansfin") && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
         const dans = img(x.src, x.alt || x.legende, grossie(larg, x.cad), attr("data-leg", x.legende) + attr("data-autre", x.full ? adresse(x.full) : "") + attr("data-cag", texteCag(x.cag)) + st(Object.assign(styleCad(x.cad), taille ? { height: "100%" } : {}))) + (x.legende && (leg === "dessus" || leg === "survol") ? `<span class="mepw-leg">${esc(x.legende)}</span>` : "");
         const cadre = d.clic === "lien" && x.href ? `<a class="mepw-cadre" href="${esc(adresse(x.href))}"${ailleurs(x)}${st({ "aspect-ratio": taille || null })}>${dans}</a>` : `<span class="mepw-cadre"${st({ "aspect-ratio": taille || null })}>${dans}</span>`;
-        return `<figure class="mepw-im">${cadre}${x.legende && leg === "dessous" ? `<figcaption class="mepw-leg">${esc(x.legende)}</figcaption>` : ""}</figure>`;
+        return `<figure class="mepw-im${X.image(d, x, k)}"${X.fig(d, x, k)}>${cadre}${x.legende && leg === "dessous" ? `<figcaption class="mepw-leg">${esc(x.legende)}</figcaption>` : ""}</figure>`;
       }).join("");
       const f = FLECHES[d.fl] || FLECHES.chevron, plusieurs = items.length > 1;
       const vig = mode === "diapo" && plusieurs && /^[bhgd]$/.test(d.vig) ? d.vig : "", vigt = bornes(d.vigt, 20, 240, 64), vigk = (([a, b]) => a / b)((/^\d+\/\d+$/.test(d.vigr) ? d.vigr : "1/1").split("/"));      // les vignettes d'un diaporama : sous l'image, au-dessus, à gauche ou à droite
       const vigs = vig ? `<div class="mepw-vigs">${items.map((x, i) => `<button type="button" data-mepw-nav aria-label="Image ${i + 1}">${img(x.src, "", grossie([vigt * vigk, vigt * vigk], x.cav || x.cad), st(styleCad(x.cav || (x.cad ? { x: x.cad.x, y: x.cad.y, z: x.cad.f === "contain" ? 1 : x.cad.z } : null))))}</button>`).join("")}</div>` : "";
-      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}`
+      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}${X.attrs(d, items.length)}`
         + (defile ? `${attr("data-effet", fondu ? "fondu" : "")}${attr("data-auto", d.auto !== false && plusieurs ? bornes(d.duree, 1, 60, 4) : "")}${d.boucle === false ? ' data-boucle="0"' : ""}${d.pause === false ? ' data-pause="0"' : ""} tabindex="0"` : "")
         + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-v": vis, "--mw-vtb": vist, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null,
-          "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null })
-        + `><div class="mepw-piste">${cases}</div>`
+          "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null, "--mw-dz": fx === "zoom" && d.auto !== false ? bornes(d.duree, 1, 60, 4) + "s" : null, ...X.vars(d) })
+        + `>${X.tri(d)}<div class="mepw-piste">${cases}${X.doubles(d, cases, items.length)}</div>${X.plus(d, items.length)}`
         + (defile && plusieurs && d.fleches !== false ? `<button type="button" class="mepw-fl mepw-prec" data-mepw-nav aria-label="Image précédente">${f[0]}</button><button type="button" class="mepw-fl mepw-suiv" data-mepw-nav aria-label="Image suivante">${f[1]}</button>` : "")
         + vigs + (defile && plusieurs && d.points !== false ? `<div class="mepw-points"></div>` : "") + (defile && d.compteur ? `<span class="mepw-cpt"></span>` : "") + `</div>`;
     },
@@ -126,8 +135,9 @@ const ELEMENTS = {
     },
   },
   son: {
-    nom: "Son", ic: "♪", texte: true, css: ["son"], auto: () => true,
+    nom: "Son", ic: "♪", texte: true, css: ["son"], auto: () => true, regle: (a, it, k) => SonPlus.regle(a, it, k),
     html(d) {
+      if (SonPlus.lect(d)) return SonPlus.html(d);      // mod-son.js
       if (!d.src && !d.titre) return absent("Son : choisir un fichier dans le volet de droite");      // avec son titre seul, le lecteur attend son fichier
       return `<div class="mepw mepw-son"${st({ "--mw-tc": d.tc, "--mw-tt": px(d.tt) })}>${d.titre ? `<p class="mepw-son-t">${esc(d.titre)}</p>` : ""}<audio${d.src ? ` src="${esc(adresse(d.src))}"` : ""} controls preload="metadata"${d.boucle ? " loop" : ""}${d.sansTel ? ' controlslist="nodownload"' : ""}></audio></div>`;
     },
@@ -175,7 +185,8 @@ const ELEMENTS = {
   },
   plan: {
     nom: "Carte", ic: "⌖", css: ["plan"],
-    html(d) {
+    html(d) { const h = this.simple(d), m = PlanPlus.plus(d) ? /^<div class="mepw mepw-plan">(<iframe[^]*?<\/iframe>)([^]*)<\/div>$/.exec(h) : null; return m ? PlanPlus.html(d, m[1], m[2]) : h; },      // mod-plan.js
+    simple(d) {
       const titre = esc(d.titre || "Carte");
       if (d.source === "google") {
         const m = /https:\/\/www\.google\.com\/maps\/embed\?pb=[^"'\s<>]+/.exec(String(d.code || "").replace(/&amp;/g, "&"));
@@ -207,24 +218,25 @@ const ELEMENTS = {
   accordeon: {
     nom: "Accordéon", ic: "≡", texte: true, css: ["accordeon"], auto: () => true,
     html(d) {
-      return `<div class="mepw mepw-acc" data-signe="${/^(chevron|fleche|aucun)$/.test(d.signe) ? d.signe : "plus"}"${d.cote === "g" ? ' data-cote="g"' : ""}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}`
-        + st({ "--mw-gap": px(d.gap), "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-tf": d.tf, "--mw-ts": d.ts, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-sc": d.sc, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-ct": px(d.ct) })
-        + `>${(d.items || []).filter(Boolean).map((x, i) => `<details${x.ouvert ? " open" : ""}><summary data-mepw-nav><span>${esc(x.t || "")}</span><i aria-hidden="true"></i></summary><div class="mepw-acc-c" data-e="items.${i}.texte">${x.texte || ""}</div></details>`).join("")}</div>`;
+      return `<div class="mepw mepw-acc" data-signe="${AccordeonPlus.signe(d)}"${d.cote === "g" ? ' data-cote="g"' : ""}${AccordeonPlus.attrs(d)}${d.un ? " data-un" : ""}${d.traits ? " data-traits" : ""}${d.pousse ? ` data-pousse="${(d.items || []).filter(Boolean).map((x, i) => x.ouvert ? i : -1).filter(i => i >= 0).join(",")}"` : ""}`
+        + st({ "--mw-gap": px(d.gap), "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-tf": d.tf, "--mw-ts": d.ts, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-sc": d.sc, "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-ct": px(d.ct), ...AccordeonPlus.vars(d) })      // AccordeonPlus : ce qu'il a de plus (mod-accordeon.js)
+        + `>${(d.items || []).filter(Boolean).map((x, i) => `<details${x.ouvert ? " open" : ""}${AccordeonPlus.adresse(x, i, d)}><summary data-mepw-nav><span>${AccordeonPlus.titre(x, i, d)}</span><i aria-hidden="true"${AccordeonPlus.signes(d)}></i></summary>${garnit(x, "items." + i, '<div class="mepw-acc-c"')}</details>`).join("")}</div>`;
     },
   },
   onglets: {
     nom: "Onglets", ic: "⊓", texte: true, css: ["onglets"], auto: () => true,
     html(d) {
-      const items = (d.items || []).filter(Boolean);
-      return `<div class="mepw mepw-ong" data-pos="${d.pos === "g" ? "g" : "h"}"${d.egal ? " data-egal" : ""}`
-        + st({ "--mw-gap": px(d.gap), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-tf": d.tf, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-af": d.af, "--mw-ac": d.ac, "--mw-at": d.at, "--mw-ae": px(d.ae), "--mw-le": px(d.le), "--mw-lc": d.lc, "--mw-ll": px(d.ll), "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cp": px(d.cp), "--mw-ct": px(d.ct) })
-        + `><div class="mepw-ong-t" role="tablist">${items.map((x, i) => `<button type="button" role="tab" data-mepw-nav${i ? "" : ' class="on"'}>${esc(x.t || "")}</button>`).join("")}</div>`
-        + `<div class="mepw-ong-p">${items.map((x, i) => `<div class="mepw-ong-c${i ? "" : " on"}" role="tabpanel" data-e="items.${i}.texte">${x.texte || ""}</div>`).join("")}</div></div>`;
+      const items = (d.items || []).filter(Boolean), X = OngletsPlus, k = X.arrivee(d, items);      // X : ce qu'ils ont de plus (mod-onglets.js)
+      return `<div class="mepw mepw-ong" data-pos="${X.pos(d)}"${d.egal ? " data-egal" : ""}${X.attrs(d, k)}`
+        + st(Object.assign({ "--mw-gap": px(d.gap), "--mw-al": ALIGNE[d.al], "--mw-px": px(d.px), "--mw-py": px(d.py), "--mw-r": px(d.rayon), "--mw-tf": d.tf, "--mw-tc": d.tc, "--mw-tt": px(d.tt), "--mw-tg": d.tg, "--mw-af": d.af, "--mw-ac": d.ac, "--mw-at": d.at, "--mw-ae": px(d.ae), "--mw-le": px(d.le), "--mw-lc": d.lc, "--mw-ll": px(d.ll), "--mw-cf": d.cf, "--mw-cc": d.cc, "--mw-cp": px(d.cp), "--mw-ct": px(d.ct) }, X.vars(d)))
+        + `><div class="mepw-ong-t" role="tablist">${items.map((x, i) => `<button type="button" role="tab" data-mepw-nav${i === k ? ' class="on"' : ""}${X.adresse(x, i, d)}${X.bulle(x, d)}${X.rang(d, i)}>${X.titre(x, i, d)}</button>`).join("")}${X.fin(d)}</div>`
+        + `<div class="mepw-ong-p">${items.map((x, i) => garnit(x, "items." + i, `<div class="mepw-ong-c${i === k ? " on" : ""}"${X.rang(d, i)} role="tabpanel"`)).join("")}</div></div>`;
     },
   },
   rebours: {
     nom: "Compte à rebours", ic: "⏱", texte: true, css: ["rebours"], auto: () => true,
     html(d) {
+      if (ReboursPlus.plus(d)) return ReboursPlus.html(d);      // mod-rebours.js
       const quand = d.date ? new Date(d.date) : null, iso = quand && !isNaN(quand) ? quand.toISOString() : "", L = Object.assign({ j: "jours", h: "heures", m: "minutes", s: "secondes" }, d.libelles);
       const u = ["j", "h", "m", "s"].filter(k => !(d.u && d.u[k] === false));
       return `<div class="mepw mepw-reb" data-date="${iso}" data-fin="${/^(texte|cacher)$/.test(d.fin) ? d.fin : "zero"}"`
@@ -235,6 +247,7 @@ const ELEMENTS = {
   reseaux: {
     nom: "Réseaux", ic: "◎", texte: true, css: ["reseaux"], auto: () => true,
     html(d) {
+      if (PastillesPlus.plus(d)) return PastillesPlus.html(d, "reseaux");      // mod-pastilles.js
       const noms = d.aff === "nom";
       return `<ul class="mepw mepw-res" data-sens="${d.sens === "v" ? "v" : "h"}" data-aff="${noms ? "nom" : "initiales"}"${st(pastilles(d))}>${(d.items || []).filter(x => x && x.href).map(x => {
         const r = RESEAUX[x.r] || [x.nom || "Lien", "↗"], nom = x.nom || r[0];
@@ -245,6 +258,7 @@ const ELEMENTS = {
   partage: {
     nom: "Partage", ic: "↗", texte: true, css: ["reseaux"], auto: () => true,
     html(d) {
+      if (PastillesPlus.plus(d)) return PastillesPlus.html(d, "partage");      // mod-pastilles.js
       const noms = d.aff === "nom", quoi = Object.keys(PARTAGES).filter(k => d.sur && d.sur[k]);
       return `<ul class="mepw mepw-res mepw-part" data-sens="${d.sens === "v" ? "v" : "h"}" data-aff="${noms ? "nom" : "initiales"}"${attr("data-texte", d.texte)}${st(pastilles(d))}>${quoi.map(k => {
         const p = PARTAGES[k], dans = `<span>${esc(noms ? p[0] : p[1])}</span>`, nom = k === "copier" || k === "natif" ? p[0].replace("…", "") : "Partager sur " + p[0];
@@ -253,8 +267,9 @@ const ELEMENTS = {
     },
   },
   defilant: {
-    nom: "Bandeau défilant", ic: "⇠", texte: true, css: ["defilant"], auto: () => true,
+    nom: "Bandeau défilant", ic: "⇠", texte: true, css: ["defilant"], auto: d => !d.vert, regle: (a, it, k) => DefilantPlus.regle(a, it, k),
     html(d) {
+      if (DefilantPlus.plus(d)) return DefilantPlus.html(d);      // mod-defilant.js
       const phrases = String(d.texte || "").split("\n").map(s => s.trim()).filter(Boolean);
       if (!phrases.length) return absent("Bandeau défilant : écrire le texte dans le volet de droite");
       const sep = d.sep ? `<i aria-hidden="true">${esc(d.sep)}</i>` : "", unite = cache => `<span${cache ? ' aria-hidden="true"' : ""}>${phrases.map(p => `<em>${esc(p)}</em>${sep}`).join("")}</span>`;
@@ -266,15 +281,17 @@ const ELEMENTS = {
     html(d, a, it) {
       const items = (d.items || []).filter(Boolean), cols = bornes(d.cols, 1, 6, 3), colst = aPartTab(d.colst, 1, 6), colsm = bornes(d.colsm, 1, 3, 1), k = d.img === "g" ? bornes(d.il, 10, 80, 40) / 100 : 1;
       const wd = (it && it.d && it.d.w) || 900, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd;
-      return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}`
+      const X = BlocsPlus;             // ce qu'ils ont de plus (mod-blocs.js)
+      return `<div class="mepw mepw-blocs"${d.img === "g" ? ' data-img="g"' : ""}${d.zoom ? " data-zoom" : ""}${d.tout ? " data-tout" : ""}${X.attrs(d)}`
         + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-gap": px(d.gap), "--mw-f": d.fond, "--mw-co": d.couleur, "--mw-r": px(d.rayon), "--mw-be": px(d.be), "--mw-bc": d.bc, "--mw-al": d.al, "--mw-ratio": d.ratio, "--mw-fit": d.fit, "--mw-il": d.img === "g" ? bornes(d.il, 10, 80, 40) + "%" : null, "--mw-p": px(d.pad),
-          "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal] })
-        + `>${items.map((x, i) => `<article class="mepw-bloc">${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k, wt / (colst || cols) * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}<div class="mepw-bloc-c">${x.t ? `<h3>${esc(x.t)}</h3>` : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>`;
+          "--mw-tt": px(d.tt), "--mw-tc": d.tc, "--mw-xt": px(d.xt), "--mw-bf": d.bf, "--mw-bco": d.bco, "--mw-br": px(d.br), "--mw-bp": px(d.bp), "--mw-bt": px(d.bt), "--mw-ba": { g: "flex-start", c: "center", d: "flex-end", e: "stretch" }[d.bal], ...X.vars(d) })
+        + `>${items.map((x, i) => `<article class="mepw-bloc"${X.taille(x)}>${x.img ? `<div class="mepw-bloc-i">${img(x.img, x.alt || x.t, grossie([wd / cols * k, wm / colsm * k, wt / (colst || cols) * k], x.cad), st(styleCad(x.cad)))}</div>` : ""}${X.devant(x, i, d)}<div class="mepw-bloc-c">${X.tete(x, i, d)}${x.t ? `<h3>${esc(x.t)}</h3>` : ""}${x.zh ? caseZone(x) : ""}<div class="mepw-bloc-x" data-e="items.${i}.texte">${x.texte || ""}</div>${x.zh ? "" : caseZone(x)}${x.bl ? `<a class="mepw-bt" href="${esc(adresse(x.href || "#"))}"${ailleurs(x)}>${esc(x.bl)}</a>` : ""}</div></article>`).join("")}</div>${X.suite(d, items)}`;
     },
   },
   tableau: {
     nom: "Tableau", ic: "▦", texte: true, css: ["tableau"], auto: () => true,
     html(d) {
+      if (d.cases) return TableauPlus.html(d);      // dès qu'on travaille ses cases une à une (mod-tableau.js)
       const lignes = String(d.lignes || "").split("\n").filter(l => l.trim()).map(l => l.split("|").map(c => c.trim())), n = Math.max(1, ...lignes.map(l => l.length));
       if (!lignes.length) return absent("Tableau vide : écrire les lignes dans le volet de droite");
       const rang = (l, t) => `<tr>${Array.from({ length: n }, (_, i) => `<${t}>${esc(l[i] || "")}</${t}>`).join("")}</tr>`, tete = d.entete !== false && lignes.length > 1;
@@ -425,14 +442,42 @@ const CSS_ELEMENTS = {
     + `mep-a .mepw-tab[data-traits="h"] th,mep-a .mepw-tab[data-traits="h"] td{border-width:0 0 var(--mw-be,1px)}mep-a .mepw-tab[data-traits="aucun"] th,mep-a .mepw-tab[data-traits="aucun"] td{border:0}`
     + `mep-a .mepw-tab thead th{font-weight:700;background:var(--mw-tf,transparent);color:var(--mw-tc,inherit)}mep-a .mepw-tab[data-col1] tbody td:first-child{font-weight:700}mep-a .mepw-tab[data-raies] tbody tr:nth-child(even) td{background:var(--mw-rf,#80808026)}`,
 };
+/* Ce qu'un module ne demande qu'avec certains réglages : ces règles ne s'écrivent que sur les pages qui s'en servent, les autres gardent exactement les leurs.
+   [la clé du module dans CSS_ELEMENTS, quand, les règles] */
+const CSS_SELON = [
+  ["onglets", d => d.haut === "max", `mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-p{display:grid;grid-template-columns:minmax(0,1fr)}mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-c{display:block;grid-area:1/1;min-width:0}`
+    + `mep-a .mepw-ong[data-haut="max"].mepw-js .mepw-ong-c:not(.on){visibility:hidden;pointer-events:none}`],      // tous les panneaux l'un sur l'autre : la hauteur est celle du plus haut
+];
+/* Quand une page a des zones, un module peut en contenir un autre (un accordéon dans un onglet) et des objets simples (un texte, un bouton). Ses règles sont
+   alors tenues à ses propres parties, et celles du socle ne touchent plus ce qui n'est pas un module. Une page sans zone garde exactement ses règles d'avant. */
+const AJOUTS_SIMPLES = ["texte", "bouton", "image", "forme", "ligne", "symbole"];
+const TIENT = {
+  base: t => t.replace(/mep-a \.mepw (button|a|ul|ol|li|p|p:last-child|img)(?=[,{])/g, `mep-a .mepw $1:where(:not(${AJOUTS_SIMPLES.map(x => `mep-a[data-type="${x}"] *`).join(",")}))`),
+  onglets: t => t.replace(/ \.mepw-ong-t button/g, ">.mepw-ong-t>button").replace(/ \.mepw-ong-([tp])/g, ">.mepw-ong-$1").replace(/ \.mepw-ong-c/g, ">.mepw-ong-p>.mepw-ong-c"),
+  accordeon: t => t.replace(/ details\[open\]>summary i/g, ">details[open]>summary>i").replace(/ details\[open\]>/g, ">details[open]>").replace(/ details\{/g, ">details{").replace(/ summary i/g, ">details>summary>i").replace(/ summary/g, ">details>summary").replace(/ \.mepw-acc-c/g, ">details>.mepw-acc-c"),
+  blocs: t => t.replace(/ \.mepw-bloc(:hover)?( \.mepw-bloc-i img|\{)/g, (x, h, b) => `>.mepw-bloc${h || ""}${b === "{" ? "{" : ">.mepw-bloc-i img"}`).replace(/ (\.mepw-bloc-[ic])/g, ">.mepw-bloc>$1").replace(/ (h3|\.mepw-bloc-x|\.mepw-bt)/g, ">.mepw-bloc>.mepw-bloc-c>$1"),
+  tableau: t => t.replace(/([^{}]+)\{/g, (x, s) => s.split(",").flatMap(q => { const r = q.replace(/ tbody tr(\S*) td/, "§table>tbody>tr$1>td").replace(/ (thead|tbody) (t[hd])/, "§table>$1>tr>$2").replace(/ (t[hd])$/, "§table>*>tr>$1").replace(/ table$/, "§table"); return r.includes("§") ? [r.replace("§", ">"), r.replace("§", ">.mepw-tab-d>")] : [r]; }).join(",") + "{"),
+};
+/* Une zone suit le fil du module : elle prend la largeur de sa case, et sa hauteur est celle de ce qu'elle contient (vivant.js). Les variables du module
+   s'arrêtent à sa porte : un accordéon posé dans un onglet ne prend ni ses couleurs ni ses coins. */
+let varsModules = "";
+const cssZones = plus => {             // plus : les règles de CSS_SELON que la page demande ; leurs variables aussi s'arrêtent là
+  if (!varsModules) varsModules = [...new Set(Object.values(CSS_ELEMENTS).join("").match(/--mw-[a-z0-9-]+/g))].sort().map(v => v + ":initial").join(";");
+  const v = [...new Set((plus || "").match(/--mw-[a-z0-9-]+/g) || [])].filter(x => !varsModules.split(";").includes(x + ":initial")).sort().map(x => ";" + x + ":initial").join("");
+  return `mep-a .mepw-z{display:block;position:relative;min-width:0;margin:0;padding:0;${varsModules}${v}}`
+    + `mep-a .mepw-z>mep-a{position:relative!important;left:auto!important;top:auto!important;width:auto!important;z-index:0;visibility:inherit;overflow:visible}`
+    + `mep-a .mepw-x:empty{display:none}mep-a .mepw-x:not(:empty)+.mepw-z,mep-a .mepw-z+.mepw-x:not(:empty){margin-top:14px}`;
+};
+const tientZones = aj => aj.some(a => a.type === "boite" && estAjout(a.dans) && aj.some(m => m.type !== "boite" && cleAjout(m) === a.dans));
 function cssElements(aj) {            // les règles dont ces ajouts ont besoin, chacune une seule fois
-  const vus = {}; let propres = "";    // propres : celles qu'un objet est seul à avoir (un formulaire du créateur, formulaires-allure.js)
+  const vus = {}, zones = tientZones(aj), tenu = (k, t) => zones && TIENT[k] ? TIENT[k](t) : t, regles = k => tenu(k, CSS_ELEMENTS[k]);
+  let propres = "";    // propres : celles qu'un objet est seul à avoir (un formulaire du créateur, formulaires-allure.js)
   aj.forEach(a => {
     const E = ELEMENTS[a.type];
     if (E) (E.cles ? E.cles(a) : typeof E.css === "function" ? E.css(a.data || {}) : E.css).forEach(k => vus[k] = 1);
     if (E && E.cssPropre) propres += E.cssPropre(a);
     if (a.type === "image" && a.data && a.data.clic === "agrandir") vus.vis = 1;
   });
-  const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]);
-  return k.length ? (k.some(x => x !== "vis") ? CSS_ELEMENTS.base : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(x => CSS_ELEMENTS[x]).join("") + propres : "";
+  const k = Object.keys(CSS_ELEMENTS).filter(x => vus[x]), selon = CSS_SELON.filter(x => vus[x[0]] && aj.some(a => a.type === x[0] && x[1](a.data || {}))).map(x => tenu(x[0], x[2])).join("");
+  return k.length ? (k.some(x => x !== "vis") ? regles("base") : "@keyframes mepw-fondu{from{opacity:0}}") + k.map(regles).join("") + selon + (zones ? cssZones(selon) : "") + propres : "";
 }

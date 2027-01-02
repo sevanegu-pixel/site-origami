@@ -16,8 +16,8 @@
    verrouillée (verrou, editeur.js) : ni glisser, ni flèches, ni poignées. */
 "use strict";
 const Pareils = (() => {
-  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|decoranime|bordure|ombre|effets|survol|marges|lettres|gestes|photovive|lumsouris|cursouris)$/;
-  const est = s => estPareils(s || ""), la = () => est(sel);
+  const HORS = ":not(mep-a *)", RUBS = /^(texte|fond|decoranime|bordure|fondus|ombre|effets|survol|marges|lettres|gestes|photovive|lumsouris|cursouris)$/;
+  const est = s => estPareils(s || "") || Parties.est(s), la = () => est(sel);      // une partie d'un module se choisit et se règle de la même façon (mod-parties.js)
   let tenu = null, regles = { d: null, l: [] }, cles = new WeakMap();      // tenu : l'élément d'où l'on est parti, celui que le volet lit ; regles : celles du gabarit de cette page
 
   function coupe(t) {                 // « a, b:is(c,d) » : [a, b:is(c,d)]
@@ -41,7 +41,7 @@ const Pareils = (() => {
     });
     return m && !/^(\*|html|body|:root)$/.test(m.s) ? m.s : null;
   }
-  const aTexte = e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
+  const aTexte = e => [...e.childNodes].some(n => (n.nodeType === 3 || /^MEP-(LX|V)$/.test(n.nodeName)) && n.textContent.trim());
   function parRegle(e) {              // ce qui dit son genre dans la feuille du gabarit : la règle de sa taille (un texte), de son fond ou de sa bordure (une boîte)
     const texte = aTexte(e), boite = ["background-color", "background-image", "border-top-width", "border-top-left-radius", "box-shadow", "padding-top"], mots = ["font-size"], img = /^(IMG|VIDEO|SVG)$/i.test(e.tagName) ? ["object-fit", "width", "height", "border-top-left-radius"] : [];
     let s = regleDe(e, texte ? mots : img.length ? img : boite) || regleDe(e, texte ? ["color", "font-weight", "line-height", "letter-spacing", "text-transform", "font-family"].concat(boite) : boite);
@@ -67,7 +67,7 @@ const Pareils = (() => {
     tenu = e; sel = k; sels = [k]; jalonSel = null; cote = "haut"; oublieOrigines(); suitSurvol(); peint(); surveilleOrigine();
   }
   function sort() {                   // de retour à l'élément seul
-    if (!la()) return false; const e = trouve(sel); oublieOrigines(); choisit(e && e.isConnected ? e : null, false, true); return true;
+    if (!la()) return false; if (Parties.la()) return Parties.sort(); const e = trouve(sel); oublieOrigines(); choisit(e && e.isConnected ? e : null, false, true); return true;
   }
   const autres = () => { const v = frame.getBoundingClientRect(), h = v.height / (zoom || 1), e = trouve(sel); return tous(sel).filter(x => { if (x === e) return false; const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < h; }).slice(0, 80); };      // ceux qu'on voit : leur cadre se dessine avec celui de l'élément choisi
   const PLURIEL = { Titre: "titres pareils", Texte: "textes pareils", Lien: "liens pareils", Bouton: "boutons pareils", Image: "images pareilles", Photo: "photos pareilles", Date: "dates pareilles", Ligne: "lignes pareilles", Zone: "zones pareilles", Morceau: "morceaux pareils" };
@@ -77,14 +77,15 @@ const Pareils = (() => {
     return `<div class="outils">${k ? un(k) : ""}${l.map(x => un(x, true)).join("")}</div>`;
   }
   function entete(e, ou) {            // le haut du volet, à la place de celui de l'élément
+    if (Parties.la()) return Parties.entete(e, ou);
     const n = tous(sel).length, mot = (e.textContent || "").replace(/\s+/g, " ").trim(), t = mot ? ` « ${mot.length > 28 ? mot.slice(0, 27).trim() + "…" : mot} »` : "";
     return `<div class="entete"><span class="ic">⧉</span><div><b>Tous les pareils</b><small>${esc(nomDe(e))} · ${n} sur cette page · réglages pour ${ou}</small></div></div>${voletTablette(sels)}
     <div class="bloc"><p class="petit">Ce qui se règle ici change tout ce que le site dessine comme${esc(t) || " cet élément"}. Un élément réglé à part garde ses réglages à lui.</p>${porteeRang(sel)}
     <div class="outils">${bouton("pareilsSort", "← Celui-ci seulement", ' title="Revenir à l\'élément choisi (Échap)"')}${bouton("zero", "↺ D'origine", ' title="Oublier ces réglages : retrouver ce que le site dessinait"')}</div></div><!--rubriques-->`;
   }
   function refuse(quoi) {             // un geste qui n'a pas de sens pour tous à la fois
-    if (!la()) return false; dit(`« ${quoi} » vaut pour un seul élément. Cliquer d'abord sur lui dans la page.`, 6000); return true;
+    if (!la()) return false; if (Parties.la()) return Parties.refuse(quoi); dit(`« ${quoi} » vaut pour un seul élément. Cliquer d'abord sur lui dans la page.`, 6000); return true;
   }
-  return { est, la, cle, tous, autres, entre, sort, bouton: bouton_, entete, refuse, RUBS, tenu: s => s !== sel ? null : tenu && tenu.isConnected && tenu.ownerDocument === doc && va(tenu, s) ? tenu : doc.querySelector(s) };
+  return { est, la, cle, tous, autres, entre, sort, bouton: bouton_, entete, refuse, regle: id => (Parties.la() ? Parties.RUBS : RUBS).test(id), nom: () => Parties.la() ? "✎ " + Parties.nom(sel) : "⧉ Tous les pareils", tenu: s => Parties.est(s) ? Parties.tenu(s) : s !== sel ? null : tenu && tenu.isConnected && tenu.ownerDocument === doc && va(tenu, s) ? tenu : doc.querySelector(s) };
 })();
 const FAITS_PAREILS = { pareils: ev => Pareils.entre(trouve(sel), ev.currentTarget.dataset.v), pareilsSort: () => Pareils.sort() };

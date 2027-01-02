@@ -9,12 +9,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# Plusieurs envois de suite sur une branche : seul le dernier attend son tour (celui qui tourne finit). Chaque commit de main garde le sien.
+concurrency:
+  group: appli-mac-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: false
 jobs:
   fabrique:
     # Un Mac Intel de GitHub : le 25.12.2026, les Mac Apple Silicon (macos-latest) n'étaient pas disponibles (trois fabrications annulées
     # faute de machine). L'appli est fabriquée pour les deux familles de Mac de toute façon (voir fabrique.sh), et l'essai porte sur WebKit.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -99,7 +103,8 @@ jobs:
         run: |
           python3 appli-mac/essai-serveur.py "$RUNNER_TEMP/site" 8799 & SERVEUR=$!
           trap 'kill $SERVEUR' EXIT
-          sleep 1
+          # un Mac chargé met parfois plus d'une seconde à lancer le serveur (nc ne fait que toquer : une vraie demande userait le premier refus)
+          N=0; until nc -z 127.0.0.1 8799 2>/dev/null || [ $N -ge 60 ]; do sleep 1; N=$((N + 1)); done
           export ATELIER_SOURCE="http://127.0.0.1:8799/apercu/" ATELIER_APPUI="$RUNNER_TEMP/appui-ralenti" ATELIER_SITES="$RUNNER_TEMP/Origami Atelier ralenti"
           ATELIER_ESSAI="$RUNNER_TEMP/essai-ralenti.png" ATELIER_ESSAI_JS="$PWD/appli-mac/essai-ouverture.js" sh appli-mac/essaie.sh "$RUNNER_TEMP/essai-ralenti.log"
           grep -q "demande d'attendre : pause" "$RUNNER_TEMP/essai-ralenti.log" || { echo "ESSAI : le script a échoué : aucune pause n'a été demandée" | tee -a "$RUNNER_TEMP/essai-ralenti.log"; exit 1; }
