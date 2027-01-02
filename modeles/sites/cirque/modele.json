@@ -1,0 +1,46 @@
+{
+ "id": "cirque",
+ "ordre": 7,
+ "special": false,
+ "nom": "Sous la toile",
+ "idee": "Un petit cirque qui ouvre sa toile : des lambrequins en haut de chaque section, des guirlandes, des affiches qui se balancent, et la tournée en billets.",
+ "pour": "Cirque, arts de la rue, fête",
+ "couleurs": [
+  "#fff3dc",
+  "#1b1240",
+  "#e0262b",
+  "#ffc22e",
+  "#1f6fd6"
+ ],
+ "polices": [
+  "Bungee",
+  "Signika"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Accueil",
+   "idee": "L'ouverture sous les rayons avec une affiche qui se balance, trois numéros, la piste et ses chiffres, les prochains billets."
+  },
+  {
+   "f": "spectacle.html",
+   "nom": "Le spectacle",
+   "idee": "La grande image, la fiche, les numéros le long d'une corde, les photos."
+  },
+  {
+   "f": "troupe.html",
+   "nom": "La troupe",
+   "idee": "L'équipe lancée en l'air comme des balles, et la maison qui roule."
+  },
+  {
+   "f": "tournee.html",
+   "nom": "Tournée",
+   "idee": "Chaque date est un billet à détacher, avec ce qu'il faut savoir pour venir."
+  },
+  {
+   "f": "inviter.html",
+   "nom": "Nous inviter",
+   "idee": "Ce qu'il faut pour planter la toile, le dossier à télécharger et un formulaire."
+  }
+ ]
+}

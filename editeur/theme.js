@@ -1,10 +1,11 @@
 /* Origami Atelier : le thème du site. Des couleurs et des styles de texte communs à toutes les pages d'une version.
    Il est rangé dans la fiche du site : pages["<version>/*"].page.theme = { couleurs: [{ id, nom, v }], textes: [{ id, nom, font, fs, fst, fsm,
-   gras, ital, maj, ls, lh, color }], css }. « css » en est la traduction, que mep.py pose telle quelle dans chaque page de la version :
+   gras, ital, maj, ls, lsm, lh, color }], css }. « css » en est la traduction, que mep.py pose telle quelle dans chaque page de la version :
    rien que des variables (--mep-c1 ; --mep-t1-f, -s, -g, -i, -m, -e, -l, -c pour la police, la taille, la graisse, l'italique, la casse,
    l'écart entre les lettres, l'interligne et la couleur d'un style).
    Un objet qui prend une couleur du thème note « var(--mep-c3,#9781ff) » (la couleur du moment en secours) ; un texte qui prend un style
-   note c.st = "t1" (voir declCommun dans moteur.js). fst, la taille sur tablette, est facultative : sans elle, c'est celle de l'ordinateur. Changer le thème ne retouche donc aucune page : les variables changent, tout suit. */
+   note c.st = "t1" (voir declCommun dans moteur.js). fst, la taille sur tablette, et lsm, l'écart entre les lettres sur
+   téléphone, sont facultatifs : sans eux, c'est comme sur l'ordinateur. Changer le thème ne retouche donc aucune page : les variables changent, tout suit. */
 "use strict";
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const LIEE = /^(?:color-mix\(in srgb,)?var\(--mep-(c\d+),(#[0-9a-f]{6})\)(?: (\d+(?:\.\d+)?)%,transparent\))?$/i;
@@ -67,6 +68,7 @@ function cssTheme(t) {                // la traduction du thème : des variables
       `${p}m:${CASSES.some(x => x[0] === s.maj) ? s.maj : "none"}`, `${p}e:${+s.ls || 0}px`, `${p}l:${+s.lh || 1.4}`, `${p}c:${coul(s.color)}`);
     if (+s.fst > 0) moyen.push(`${p}s:${+s.fst}px`);
     petit.push(`${p}s:${+s.fsm || +s.fs || 16}px`);
+    if (s.lsm != null && s.lsm !== "") petit.push(`${p}e:${+s.lsm || 0}px`);
   });
   grand.push(...Teintes.vars(t));      // les couleurs et les polices du site lui-même (teintes.js)
   grand.push(...varsBoutonPage(t, coul));      // le style de bouton du site et l'allure des pages vierges (modeles-ambiances.js)
@@ -200,7 +202,7 @@ function fenetreTheme(ouvert) {
       ${ligne("Italique", `<select data-s="ital"><option value="normal">Droit</option><option value="italic"${s.ital === "italic" ? " selected" : ""}>Italique</option></select>`)}
       ${ligne("Casse", `<select data-s="maj">${CASSES.map(x => `<option value="${x[0]}"${x[0] === s.maj ? " selected" : ""}>${x[1]}</option>`).join("")}</select>`)}
       ${ligne("Interligne", `<input type="number" data-s="lh" data-n="1" min="0.7" max="3" step="0.05" value="${+s.lh}">`)}
-      ${ligne("Entre les lettres", `<input type="number" data-s="ls" data-n="1" min="-5" max="40" step="0.1" value="${+s.ls || 0}"><span class="u">px</span>`)}
+      ${ligne("Entre les lettres", `<input type="number" data-s="ls" data-n="1" min="-20" max="40" step="0.1" value="${+s.ls || 0}" title="Sur ordinateur"><span class="u">px</span><input type="number" data-s="lsm" data-n="1" min="-20" max="40" step="0.1" value="${s.lsm == null ? "" : +s.lsm}" placeholder="${+s.ls || 0}" title="Sur téléphone. Vide : comme sur ordinateur"><span class="u">px tél.</span>`)}
       ${ligne("Couleur", `<select data-s="lien">${optsCouleur(s)}</select>${couleurLiee(s.color) && couleurs.some(c => c.id === couleurLiee(s.color).id) ? "" : `<input type="color" data-s="color" value="${hexCouleur(s.color) || "#ffffff"}">`}`)}
       <div class="outils"><button data-sanss title="Retirer ce style du thème : les textes qui le portent gardent leur allure">Retirer ce style</button></div></details>`).join("")}</div>
     <div class="outils"><button data-pluss>＋ Style de texte</button></div>
@@ -233,7 +235,7 @@ function fenetreTheme(ouvert) {
       const pose = () => changeTheme(th => {
         const s = de(th.textes, id);
         if (k === "lien") { const c = de(th.couleurs, x.value); s.color = c ? ecritLiee(c.id, c.v.slice(0, 7)) : hexCouleur(s.color) || "#ffffff"; }
-        else if (x.dataset.n) { const n = parseFloat(x.value); if (isFinite(n)) s[k] = n; else if (k === "fst") delete s.fst; }
+        else if (x.dataset.n) { const n = parseFloat(x.value); if (isFinite(n)) s[k] = n; else if (k === "fst" || k === "lsm") delete s[k]; }
         else s[k] = k === "nom" ? x.value.trim().slice(0, 40) : x.value;
       });
       if (x.type === "color") x.oninput = () => Fil.tient(`theme-${id}-${k}`, pose);

@@ -1,0 +1,46 @@
+{
+ "id": "arcanes",
+ "ordre": 12,
+ "special": false,
+ "nom": "Arcanes",
+ "idee": "Un jeu de cartes de voyante dessiné à l'or : on tire trois cartes qui se dévoilent sous la souris, et chaque page a son cadre, comme une carte.",
+ "pour": "Voyance, conte, magie, spectacle intime",
+ "couleurs": [
+  "#f4e8cf",
+  "#0b231f",
+  "#d9a441",
+  "#b5452c",
+  "#0f3b33"
+ ],
+ "polices": [
+  "Forum",
+  "Spectral"
+ ],
+ "pages": [
+  {
+   "f": "index.html",
+   "nom": "Le tirage",
+   "idee": "Un éventail de cartes retournées, puis trois cartes qui se dévoilent : passé, présent, futur."
+  },
+  {
+   "f": "arcanes.html",
+   "nom": "Les arcanes",
+   "idee": "Les six cartes du jeu, une par une, avec leur chiffre et leur présage."
+  },
+  {
+   "f": "voyante.html",
+   "nom": "La voyante",
+   "idee": "Le portrait de Madame Orphée, et ce qu'elle a vu venir, année par année."
+  },
+  {
+   "f": "seances.html",
+   "nom": "Séances",
+   "idee": "Les soirs de séance, sous le soleil, avec le prix à la tête du client."
+  },
+  {
+   "f": "consulter.html",
+   "nom": "Consulter",
+   "idee": "Une grande carte crème avec le formulaire, posée sur un jeu étalé."
+  }
+ ]
+}

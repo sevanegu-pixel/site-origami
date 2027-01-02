@@ -8,7 +8,7 @@ const args = process.argv.slice(2), tel = args.includes('--tel'), quels = args.f
   const ids = quels.length ? quels : fs.readdirSync(RACINE).filter(d => fs.existsSync(path.join(RACINE, d, 'mise-en-page.json')));
   const b = await chromium.launch();
   for (const id of ids) {
-    const tmp = '/tmp/modeles-ap/' + id, fiche = JSON.parse(fs.readFileSync(path.join(RACINE, id, 'modele.json'), 'utf8'));
+    const tmp = '/tmp/modeles-ap/' + id + (tel ? '-tel' : ''), fiche = JSON.parse(fs.readFileSync(path.join(RACINE, id, 'modele.json'), 'utf8'));
     cp.execSync(`rm -rf ${tmp} && mkdir -p ${tmp}`);
     cp.execSync(`python3 -c "import mep; mep.FICHIER='${path.join(RACINE, id, 'mise-en-page.json')}'; import build; build.build_apercu('${tmp}/apercu')"`, { cwd: DEPOT, stdio: ['ignore', 'ignore', 'inherit'] });
     const ph = path.join(RACINE, id, 'photos'); if (fs.existsSync(ph)) fs.readdirSync(ph).forEach(f => fs.copyFileSync(path.join(ph, f), path.join(tmp, 'apercu/photos', f)));
@@ -22,7 +22,8 @@ const args = process.argv.slice(2), tel = args.includes('--tel'), quels = args.f
       await p.goto(`http://127.0.0.1:${port}/apercu/vierge/${pg.f}`, { waitUntil: 'load' });
       await p.evaluate(async () => { await document.fonts.ready; for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
       await p.addStyleTag({ content: '.vbar{display:none!important}' }); await p.waitForTimeout(400);
-      const png = `/tmp/ap-${id}.png`, nom = pg.f.replace(/\.html$/, '');
+      await p.evaluate(async () => { for (const d of document.querySelectorAll('mep-d')) { d.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise(r => setTimeout(r, 350)); } window.scrollTo(0, 0); });      // un décor animé ne se dessine que s'il est à l'écran
+      const png = `/tmp/ap-${id}${tel ? '-tel' : ''}.png`, nom = pg.f.replace(/\.html$/, '');
       await p.screenshot({ path: png, fullPage: true });
       const py = tel ? `from PIL import Image\ni=Image.open('${png}').convert('RGB')\ni.save('${dest}/${nom}.png')`
         : `from PIL import Image\ni=Image.open('${png}').convert('RGB')\nh=i.crop((0,0,1280,min(i.height,800))).resize((640,400),Image.LANCZOS)\nh.save('${dest}/${nom}.webp',quality=80)\nl=i.resize((480,round(i.height*480/1280)),Image.LANCZOS)\nl=l.crop((0,0,480,min(l.height,2400)))\nl.save('${dest}/${nom}-long.webp',quality=76)`;
