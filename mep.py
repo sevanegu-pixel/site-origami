@@ -1439,6 +1439,8 @@ def pose(html, version, page, pages=None, commune=""):
         # Des composants libres (editeur/composants.js) : vivant.js charge leurs fichiers depuis ce dossier, que copie_composants remplit.
         data["cp"] = "../composants/"
     js = open(os.path.join(HERE, "editeur", "applique.js"), encoding="utf-8").read()
+    if any('class="mepw mepw-agd"' in a.get("html", "") for a in data["ajouts"]):
+        js = open(os.path.join(HERE, "editeur", "agenda-vit.js"), encoding="utf-8").read() + js      # un agenda : ses dates passées, ses filtres, son calendrier (vivant.js l'appelle)
     if data["anim"] or data.get("fonds") or any(x.get("fen") for x in data.get("sections") or []) or any('class="mepw' in a.get("html", "") for a in data["ajouts"]) \
             or any(k.startswith("data-mep-") for a in data["attrs"].values() for k in a):
         # Des éléments qui vivent (diaporama, menu, onglets, formulaire…), des animations ou des fenêtres surgissantes : leur script vient avant, applique.js l'appelle.
