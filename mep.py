@@ -32,6 +32,7 @@ FICHIER = os.path.join(HERE, "mise-en-page.json")
 ADRESSE = ""        # l'adresse du site (https://…), donnée par build.py : pour l'image de partage d'une page
 MAIL = ""           # l'adresse de contact que les gabarits écrivent dans leurs pages, donnée par build.py : « Réglages du site » peut en mettre une autre
 CLE_SITE = "*/*"    # l'entrée des réglages du site, communs à toutes ses versions : pages["*/*"].page.site (editeur/reglages-site.js)
+CLE_AGENDA = "*/agenda"    # celle de l'agenda : pages["*/agenda"].page.agenda (editeur/agenda.js dit sa forme)
 BASE_CSS = ("mep-a{position:absolute;left:0;top:0;display:block;box-sizing:border-box;z-index:5;visibility:hidden}"
             "mep-a>*{display:block;width:100%;height:100%;box-sizing:border-box}"
             "mep-a>mep-a{width:auto;height:auto;visibility:inherit;pointer-events:auto}"      # un objet dans une boîte conteneur
@@ -87,6 +88,22 @@ def charge():
     if not os.path.exists(FICHIER):
         return {}
     return json.load(open(FICHIER, encoding="utf-8")).get("pages", {})
+
+
+def agenda(pages):
+    """L'agenda du site, tel que le garde la fenêtre « Agenda » de l'éditeur ; vide s'il n'y en a pas."""
+    a = ((pages.get(CLE_AGENDA) or {}).get("page") or {}).get("agenda")
+    return a if isinstance(a, dict) else {}
+
+
+def dates_gabarit(pages):
+    """Les dates à écrire dans les pages que font les gabarits, quand l'agenda les a reprises : { spectacle: [(jour, libellé, lieu), …] }, les plus
+    récentes d'abord. None tant qu'il ne les a pas : les gabarits gardent alors les leurs (content.py)."""
+    g = agenda(pages).get("gab")
+    if not isinstance(g, dict):
+        return None
+    return {k: [(str(x[0]), str(x[1]), str(x[2])) for x in v if isinstance(x, list) and len(x) == 3 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x[0]))]
+            for k, v in g.items() if isinstance(v, list)}
 
 
 def coque(dossier):
@@ -233,6 +250,7 @@ def a_la_racine(s, f, r, base="/"):
     for d in MEDIAS + ("polices", "composants"):
         s = s.replace(f"../{d}/", f"{d}/")
     if f.endswith(".html"):
+        s = donnees_agenda(s, f, r).replace("../agenda.ics", "agenda.ics") if f != "404.html" else s
         if r.get("mail") or r.get("envoi"):
             s = s.replace("</body>", formulaires(r.get("mail") or "", r.get("envoi", "")) + "</body>", 1)
         if r.get("provisoire") and f != "404.html":
@@ -244,6 +262,171 @@ def a_la_racine(s, f, r, base="/"):
         old = json.dumps({re.sub(r"\.html?$", "", a): "" if b == "index.html" else b.strip("/") for a, b in (r.get("anciennes") or {}).items()}).replace("<", "\\u003c")
         s = s.replace("<head>", f'<head><base href="{base}">{INVISIBLE}<script>(function(){{var r={old},b="{base}",p="/"+location.pathname.slice(b.length).replace(/(\\.html?)?\\/?$/,"");if(r.hasOwnProperty(p))location.replace(/^https?:/.test(r[p])?r[p]:b+r[p])}})()</script>', 1)
     return s
+
+
+# ---------- l'agenda du site (fenêtre « Agenda » de l'éditeur) : ce qu'en lisent Google et les agendas des visiteurs ----------
+MIDI_MINUIT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+# Les fuseaux à l'heure de Genève et Paris : d'été du dernier dimanche de mars au dernier d'octobre. (L'appli Mac refabrique le site dans un Python qui n'a pas la liste des fuseaux.)
+CENTRE = re.compile(r"Europe/(Zurich|Paris|Brussels|Berlin|Rome|Madrid|Amsterdam|Vienna|Luxembourg|Monaco|Prague|Copenhagen|Stockholm|Oslo|Warsaw|Budapest|Ljubljana|Zagreb|Belgrade|Malta|Andorra|Vaduz|San_Marino|Vatican)")
+
+
+def dates_agenda(pages):
+    """Toutes les dates montrées de l'agenda (pas les brouillons), dans l'ordre du temps, chacune avec ce que son événement et son lieu en disent :
+    ce que fait Agd.tout() dans editeur/agenda.js."""
+    a, rend = agenda(pages), []
+    lieux = {x.get("id"): x for x in a.get("lieux") or [] if isinstance(x, dict)}
+
+    def heure(v):
+        return v if isinstance(v, str) and MIDI_MINUIT.fullmatch(v) else ""
+    for e in a.get("evs") or []:
+        if not isinstance(e, dict) or e.get("cache"):
+            continue
+        for x in e.get("dates") or []:
+            if not isinstance(x, dict) or x.get("cache") or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x.get("d") or "")):
+                continue
+            o = {k: e.get(k) or "" for k in ("t", "st", "txt", "cat", "cie", "img", "alt", "href", "slug", "duree", "age")}
+            l = lieux.get(x.get("l") or e.get("l")) or {}
+            o.update({"id": str(x.get("id") or ""), "d": x["d"], "d2": x["d2"] if str(x.get("d2") or "") > x["d"] else "", "h": heure(x.get("h")), "h2": heure(x.get("h2")), "etat": x.get("etat") or "",
+                      "cadre": x.get("cadre") or "", "note": x.get("note") or "", "prix": x.get("prix") or e.get("prix") or "", "lieu": l.get("nom") or "", "ville": l.get("ville") or "", "adr": l.get("adr") or "", "pays": l.get("pays") or ""})
+            r, s = e.get("resa") or {}, x.get("resa") or {}
+            r = s if s.get("m") and s.get("m") != r.get("m") else dict(r, **s)
+            o["resa"] = r.get("u") or "" if r.get("m") == "lien" and re.match(r"https?://\S+$", str(r.get("u") or "")) else "site" if r.get("m") == "site" else ""
+            if o["h"] and not o["h2"] and not o["d2"] and isinstance(o["duree"], (int, float)) and o["duree"] > 0:
+                m = (int(o["h"][:2]) * 60 + int(o["h"][3:]) + int(o["duree"])) % 1440
+                o["h2"] = f"{m // 60:02d}:{m % 60:02d}"
+            rend.append(o)
+    return sorted(rend, key=lambda o: (o["d"], o["h"]))
+
+
+def _lendemain(j, n=1):
+    return (datetime.date.fromisoformat(j) + datetime.timedelta(days=n)).isoformat()
+
+
+def _decalage(j, tz):
+    """« +01:00 » ou « +02:00 » ce jour-là ; rien pour un fuseau qu'on ne sait pas calculer (l'heure est alors celle du lieu, sans plus de précision)."""
+    if CENTRE.fullmatch(tz or ""):
+        d, dernier = datetime.date.fromisoformat(j), lambda m: max(datetime.date(int(j[:4]), m, x) for x in range(25, 32) if datetime.date(int(j[:4]), m, x).weekday() == 6)
+        return "+02:00" if dernier(3) <= d < dernier(10) else "+01:00"
+    try:
+        from zoneinfo import ZoneInfo
+        z = datetime.datetime.fromisoformat(j + "T12:00").replace(tzinfo=ZoneInfo(tz)).strftime("%z")
+        return z[:3] + ":" + z[3:5]
+    except Exception:
+        return ""
+
+
+def _fin(o):
+    """(jour, heure) de la fin d'une date qui a une heure de fin : après minuit, c'est le lendemain."""
+    return (o["d2"] or (_lendemain(o["d"]) if o["h2"] <= o["h"] else o["d"]), o["h2"]) if o["h"] and o["h2"] else None
+
+
+def _page_de(o, r):
+    """L'adresse entière de la page d'un événement ; rien s'il n'en a pas."""
+    h = str(o["href"] or "")
+    return h if re.match(r"https?://", h) else adresse_page(h, r) if r.get("adresse") and re.fullmatch(r"[a-z0-9][a-z0-9-]*\.html", h) else ""
+
+
+CANTONS = "AG AI AR BE BL BS FR GE GL GR JU LU NE NW OW SG SH SO SZ TG TI UR VD VS ZG ZH".split()
+PAYS = {"suisse": "CH", "france": "FR", "belgique": "BE", "italie": "IT", "allemagne": "DE", "espagne": "ES", "luxembourg": "LU", "autriche": "AT", "portugal": "PT", "pays-bas": "NL", "royaume-uni": "GB", "canada": "CA", "québec": "CA", "argentine": "AR"}
+
+
+def _pays(o):
+    """Le code du pays d'une date, d'après son lieu (« Suisse », « Chêne-Bourg (GE) », « Nantes (France) ») ; rien si on ne le devine pas."""
+    m = re.search(r"\(([^)]+)\)\s*$", str(o["ville"])) or re.search(r"\(([^)]+)\)\s*$", str(o["lieu"]))
+    return PAYS.get(str(o["pays"]).strip().lower()) or (m and (PAYS.get(m.group(1).strip().lower()) or ("CH" if m.group(1) in CANTONS else ""))) or ""
+
+
+def _adresse(o):
+    sans = lambda v: re.sub(r"\W+", " ", str(v).lower())
+    return ", ".join(x for x in (o["lieu"], o["adr"], "" if o["adr"] and o["ville"] and sans(o["ville"]) in sans(o["adr"]) else o["ville"], o["pays"]) if x)
+
+
+def fichier_agenda(pages, r):
+    """agenda.ics, à la racine du site : les dates de l'agenda, pour qui s'y abonne depuis son propre agenda (Google, Apple, Outlook). Vide sans agenda."""
+    dates = dates_agenda(pages)
+    depuis = (datetime.date.today() - datetime.timedelta(days=400)).isoformat()
+    dates = [o for o in dates if (o["d2"] or o["d"]) >= depuis]
+    if not dates:
+        return ""
+    tz = agenda(pages).get("tz") or "Europe/Zurich"
+    tz = tz if re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+-]+)*", tz) else "Europe/Zurich"
+    maintenant = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    def z(v):
+        return re.sub(r"([,;])", r"\\\1", str(v).replace("\\", "\\\\").replace("\r\n", "\n").replace("\n", "\\n"))
+
+    def pli(l):      # 75 octets par ligne au plus, sans couper une lettre
+        rend, c, n = [], "", 0
+        for x in l:
+            k = len(x.encode("utf-8"))
+            if n + k > 73:
+                rend.append(c)
+                c, n = " ", 1
+            c, n = c + x, n + k
+        return "\r\n".join(rend + [c])
+    nom = (r.get("site") or {}).get("nom") or r.get("nom") or "Agenda"
+    L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Origami Atelier//Agenda//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + z(nom), "X-WR-TIMEZONE:" + tz, "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H"]
+    if CENTRE.fullmatch(tz):
+        L += ["BEGIN:VTIMEZONE", "TZID:" + tz, "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+              "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD", "END:VTIMEZONE"]
+    for o in dates:
+        j, f = (lambda v: v.replace("-", "")), _fin(o)
+        L += ["BEGIN:VEVENT", f"UID:{z(o['id'])}@origami-atelier", "DTSTAMP:" + maintenant, f"DTSTART;TZID={tz}:{j(o['d'])}T{o['h'].replace(':', '')}00" if o["h"] else "DTSTART;VALUE=DATE:" + j(o["d"])]
+        if f:
+            L.append(f"DTEND;TZID={tz}:{j(f[0])}T{f[1].replace(':', '')}00")
+        elif not o["h"]:
+            L.append("DTEND;VALUE=DATE:" + j(_lendemain(o["d2"] or o["d"])))
+        elif o["d2"]:
+            L.append(f"DTEND;TZID={tz}:{j(o['d2'])}T235900")
+        L.append("SUMMARY:" + z({"annule": "Annulé : ", "reporte": "Reporté : "}.get(o["etat"], "") + str(o["t"])))
+        dit = "\n".join(str(o[k]) for k in ("st", "cadre", "txt", "note", "prix") if o[k])
+        L += ["LOCATION:" + z(_adresse(o))] if _adresse(o) else []
+        L += ["DESCRIPTION:" + z(dit)] if dit else []
+        L += ["URL:" + _page_de(o, r)] if _page_de(o, r) else []
+        L += ["CATEGORIES:" + z(o["cat"])] if o["cat"] else []
+        L += ["STATUS:CANCELLED"] if o["etat"] == "annule" else []
+        L.append("END:VEVENT")
+    return "\r\n".join(pli(x) for x in L + ["END:VCALENDAR"]) + "\r\n"
+
+
+def donnees_agenda(s, f, r):
+    """Les dates à venir qu'une page montre, dites à Google (schema.org/Event), pour qu'il les présente dans ses résultats. Une page les montre si un
+    agenda relié y est posé (« data-agd » sur chaque date), ou si c'est une page de spectacle ou d'agenda que le gabarit écrit d'après l'agenda."""
+    pages = r.get("agenda")
+    if not pages or not r.get("adresse") or (r.get("site") or {}).get("cache") or "application/ld+json" in s:
+        return s
+    a, ids, auj, rend = agenda(pages), set(re.findall(r"""data-agd=\\?["']([\w-]+)""", s)), datetime.date.today().isoformat(), []
+    tz, nom = a.get("tz") or "Europe/Zurich", (r.get("site") or {}).get("nom") or r.get("nom") or ""
+    for o in dates_agenda(pages):
+        la = o["id"] in ids or (isinstance(a.get("gab"), dict) and o["slug"] and f in (o["slug"] + ".html", "agenda.html"))
+        if not la or (o["d2"] or o["d"]) < auj or not (o["lieu"] or o["ville"]) or len(rend) > 99:      # sans lieu, Google n'en veut pas
+            continue
+        fin = _fin(o)
+        adresse = {k: v for k, v in (("@type", "PostalAddress"), ("streetAddress", o["adr"]), ("addressLocality", re.sub(r"\s*\([^)]*\)$", "", str(o["ville"]))), ("addressCountry", _pays(o))) if v}
+        e = {"@context": "https://schema.org", "@type": "Event", "name": str(o["t"]), "startDate": o["d"] + (f"T{o['h']}:00" + _decalage(o["d"], tz) if o["h"] else ""),
+             "endDate": fin[0] + f"T{fin[1]}:00" + _decalage(fin[0], tz) if fin else o["d2"], "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+             "eventStatus": "https://schema.org/Event" + {"annule": "Cancelled", "reporte": "Postponed"}.get(o["etat"], "Scheduled"),
+             "location": {"@type": "Place", "name": str(o["lieu"] or o["ville"]), "address": adresse if len(adresse) > 1 else _adresse(o)},
+             "description": str(o["txt"] or o["st"]), "url": _page_de(o, r) or adresse_page(f, r)}
+        if str(o["img"]).startswith("../"):
+            e["image"] = [r["adresse"].rstrip("/") + "/" + str(o["img"])[3:]]
+        elif re.match(r"https://", str(o["img"])):
+            e["image"] = [o["img"]]
+        if o["cie"] or nom:
+            e["performer"] = {"@type": "PerformingGroup", "name": str(o["cie"] or nom)}
+        if nom:
+            e["organizer"] = {"@type": "Organization", "name": nom, "url": r["adresse"]}
+        p = re.match(r"\s*(\d+(?:[.,]\d{1,2})?)(?:\s*[/–-]\s*\d+(?:[.,]\d{1,2})?)*\s*(CHF|fr|€|eur)", str(o["prix"]), re.I)
+        if o["etat"] == "gratuit":
+            e["isAccessibleForFree"] = True
+        if o["resa"] or p:
+            e["offers"] = {k: v for k, v in (("@type", "Offer"), ("url", o["resa"] if o["resa"].startswith("http") else e["url"]), ("price", p and p.group(1).replace(",", ".")), ("priceCurrency", p and ("EUR" if p.group(2).lower() in ("€", "eur") else "CHF")),
+                                             ("availability", "https://schema.org/" + {"complet": "SoldOut", "attente": "SoldOut", "dernieres": "LimitedAvailability", "bientot": "PreOrder", "annule": "Discontinued"}.get(o["etat"], "InStock"))) if v}
+        rend.append({k: v for k, v in e.items() if v != "" and v is not None})
+    if not rend:
+        return s
+    texte = json.dumps(rend if len(rend) > 1 else rend[0], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return s.replace("</head>", f'<script type="application/ld+json">{texte}</script></head>', 1)
 
 
 # ---------- les réglages du site (fenêtre « Réglages du site » de l'éditeur) ----------
@@ -279,6 +462,8 @@ def reglages_site(pages, r=None):
         "cache": bool(e.get("cache")),
     }
     r = dict(r or {}, site=s)
+    if agenda(pages):
+        r["agenda"] = {CLE_AGENDA: pages[CLE_AGENDA]}      # pour dire ses dates à Google (donnees_agenda)
     if s["mail"]:
         r["mail"] = s["mail"]
     envoi = bon(e.get("envoi"), ENVOI)
@@ -378,6 +563,7 @@ def annexes(dossier, version, pages, r):
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
     if r.get("envoi"):      # le script des formulaires y lit les adresses auxquelles il peut écrire (editeur/envoi-formulaires.js)
         rend["formulaires.json"] = adresses_formulaires(pages, r)
+    rend["agenda.ics"] = fichier_agenda(pages, r)
     return {f: x for f, x in rend.items() if x}
 
 
