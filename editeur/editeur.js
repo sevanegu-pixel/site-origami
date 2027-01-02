@@ -100,7 +100,7 @@ function ecritFeuille(st, css) {
   st.textContent = css; if (st.sheet) { st.sheet.disabled = true; st.sheet.disabled = false; }
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
-  if (!doc) return;
+  if (!doc) return; Parties.pose();      // P.el sait lire les parties des modules (mod-parties.js)
   MepTextes.rends(doc);               // un texte animé qui joue (« Voir », « Naviguer ») redevient lui-même avant qu'on touche à la page
   marqueSeps(); mesureFonds(); porteeZones();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
@@ -142,6 +142,7 @@ function provisoire(out) {            // un fichier tout juste importé n'est pa
 }
 const adresseSite = u => { const n = u && Object.keys(imports).find(k => imports[k] === u); return n ? `../${(site.videos || []).includes(n) ? "videos" : (site.fichiers || []).includes(n) ? "fichiers" : "photos"}/${n}` : u; };      // et l'inverse, pour ce qu'on relit dans la page
 function valide() {                   // une modification est finie : on la garde pour « Annuler » et on range
+  if (Parties.menage()) rendu();      // une partie d'un module sans réglage ne laisse rien (mod-parties.js)
   if (Zones.menage()) rendu();        // un onglet retiré part avec ses objets, un onglet dupliqué a les siens (zones.js)
   Formes.ajuste();                    // une forme de la banque se refait aux nouvelles proportions de son objet (formes.js)
   if (porteeRend()) rendu();          // un réglage propre à cette page retiré d'un coup : le réglage commun revient (portee.js)
@@ -369,7 +370,8 @@ function itemDe(s, creer) {
   if (!P.el[s] && creer) {
     const e = trouve(s);
     P.el[s] = { d: {}, m: {}, c: {} }; drapeaux(P.el[s], e);
-    if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
+    if (Parties.est(s)) ;
+    else if (Pareils.est(s)) { P.el[s].partout = true; P.el[s].nom = "Tous les pareils · " + nomDe(e); }
     else if (communAuSite(e) && !estAjout(s) && !estSection(s) && !Entetes.aPart(e)) P.el[s].partout = true;      // l'en-tête, les menus, le pied de page : un réglage y vaut d'office pour toutes les pages (« Vaut pour », portee.js, le change)
   }
   const it = P.el[s];
@@ -513,7 +515,7 @@ function calqueAJour() {              // redessine le cadre de sélection quand 
   }
   if (GR.G) { Groupes.peintCadre(GR.G); return; }
   if (!p || p.rien) return;
-  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (Pareils.la() ? "⧉ Tous les pareils · " : verrou(sel) ? "🔒 " : "") + ((P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
+  const m = margeCadre(p, a), b = boite(p, verrou(sel) ? "verrou" : survolMontre === sel ? "survole" : "", (Pareils.la() ? Pareils.nom() + (Parties.la() ? "" : " · ") : verrou(sel) ? "🔒 " : "") + (Parties.la() ? "" : (P.el[sel] || {}).alias || nomDe(e)) + (survolMontre === sel ? " · survol" : enSurvol && estRevele(sel) ? " · apparaît au survol" : estTouche(sel) ? ` · au survol de « ${nomPar(svPin)} »` : ""), m), k = p.ech * zoom;
   if (enTexte || verrou(sel) || e === doc.body || (survolMontre === sel && !enSurvol)) return;      // l'état survolé qui se regarde seulement : ses poignées reviennent avec l'état ordinaire ; en mode Survol, elles règlent la place survolée (geoSurvol)
   const poignee = (c, x, y, titre, fn) => { const h = document.createElement("i"); h.className = "poignee " + c; h.style.left = x + "%"; h.style.top = y + "%"; h.title = titre; h.addEventListener("mousedown", fn); b.appendChild(h); };
   if (p.sep) { const bas = coinSep(e)[0] === "b"; poignee(bas ? "n" : "s", 50, bas ? 0 : 100, "Hauteur du séparateur", ev => tireSep(ev, e, bas)); return; }      // un séparateur du site : une seule poignée, du côté libre, règle sa hauteur
@@ -1087,6 +1089,7 @@ function brancheCadre() {
     if (outilPresse(e)) return;        // un autre outil que « Libre » est en main (outils.js)
     e.preventDefault(); finTexte();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // valide la case en cours du panneau
+    if (Parties.presse(e)) { clicNet = true; return; }      // une autre partie du module qu'on dessine (mod-parties.js)
     let t = cible(e);
     const ici = { x: e.clientX, y: e.clientY, sx: win.scrollX, sy: win.scrollY, t, bouge: false, un: e.detail < 2 };
     if (t === doc.documentElement || t === doc.body) { if (!e.shiftKey) choisit(null); depart = Object.assign(ici, { cadre: true, ajoute: e.shiftKey }); return; }

@@ -1229,6 +1229,7 @@ function pareilsDabord(el) {          // leurs réglages s'écrivent les premier
 }
 function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que ces éléments-là (portee.js) ; les autres restent connus, pour ce qui dépend d'eux
   el = pareilsDabord(el || {});
+  { const avec = Parties.etend(el, aj), g0 = garde; if (avec !== el) { el = avec; if (g0) garde = s => g0(Parties.moduleDe(s) || s); } }      // les parties réglées des modules (un onglet, la barre…), rangées dans leurs données (mod-parties.js)
   let commun = "", animC = "", gabC = "";
   const sur = { grand: "", vaste: "", tab: "", petit: "" }, animSur = { grand: "", vaste: "", tab: "", petit: "" };      // plus large que le téléphone ; au-delà de la tablette ; la tablette ; le téléphone
   const out = { textes: {}, attrs: {} }, anim = [], fort = "html:not(#_):not(#_) ";
