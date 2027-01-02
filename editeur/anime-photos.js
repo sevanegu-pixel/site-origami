@@ -78,7 +78,7 @@ const RECETTES_PHOTOS = [
 ];
 const PALETTES_PHOTO = [["Le thème", ["@c4", "@c3", "@c5", "@c2"]], ["Encre et papier", ["#16131f", "#f6f1e6", "#d8cfbc", "#8a7f6a"]], ["Nuit violette", ["#160a33", "#9781ff", "#ff5fc8", "#fff1d6"]], ["Affiche", ["#16131f", "#f6f1e6", "#ffd23f", "#ff4f5e"]], ["Riso", ["#1d3fa8", "#fff4e0", "#ff6f91", "#ffc83d"]], ["Forêt", ["#0f2a22", "#f1ecd8", "#7bb661", "#e0a44a"]], ["Braise", ["#1b0b08", "#ffe3b0", "#ff7a3c", "#c4281c"]], ["Négatif", ["#f6f1e6", "#16131f", "#3a3550", "#9781ff"]]];
 /* Ce qui change dans les petites images, pour qu'on comprenne en petit. */
-const PHOTO_MINI = { accordeon: { n: 75 }, miura: { n: 70 }, trame: { k: 150 }, gravure: { k: 150 }, points: { k: 135 }, signes: { k: 88 }, hachures: { k: 105 }, marey: { c: 1 }, kaleido: { k: 75 }, dessin: { k: 150 }, glitch: { f: 170, n: 150 }, vhs: { f: 150, k: 180 }, rvb: { f: 130 }, pluie: { k: 170 }, travelling: { f: 130 }, pixels: { k: 130 }, rasante: { k: 150 }, anaglyphe: { f: 140 }, coulure: { n: 130 } };
+const PHOTO_MINI = { accordeon: { n: 75 }, miura: { n: 70 }, trame: { k: 150 }, gravure: { k: 150 }, points: { k: 135 }, signes: { k: 108, c: 1 }, hachures: { k: 105 }, marey: { c: 1 }, kaleido: { k: 75 }, dessin: { k: 150 }, glitch: { f: 170, n: 150 }, vhs: { f: 150, k: 180 }, rvb: { f: 130 }, pluie: { k: 170 }, travelling: { f: 130 }, pixels: { k: 130 }, rasante: { k: 150 }, anaglyphe: { f: 140 }, coulure: { n: 130 } };
 const photoMini = x => Object.assign({}, PHOTO_MINI[x.t], x);
 
 /* ---------- de la mise en page au site ---------- */
@@ -95,10 +95,11 @@ const CSS_PHOTO = "mep-ph{display:block!important;position:absolute!important;bo
 /* ---------- le volet de droite ---------- */
 const posImage = img => MepPhotos.position(img);      // où l'image est cadrée, même pendant qu'un effet la cache
 const photoVa = (e, G) => !!e && (/^(IMG|VIDEO)$/.test(e.tagName) || e.tagName === "MEP-A" && /^(image|film|galerie)$/.test(e.getAttribute("data-type")));
-let photoFam = "";                     // la famille que montre le choix
+let photoFam = "", photoPour = "";     // la famille que montre le choix, et l'objet pour lequel on l'a ouverte
+let photoDit = false;                  // « moins de mouvement » : dit une fois, pas à chaque réglage
 const photoImage = k => { const v = VIGNETTES["pho-" + k]; return v ? `<img src="${esc(new URL(`vignettes/pho-${k}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""; };
 function choixPhoto(pris) {
-  const f = FAMILLES_PHOTOS.some(x => x[0] === photoFam) ? photoFam : pris ? PHOTOS[pris][1] : "papier";
+  const f = photoFam && (!pris || photoPour === sel) ? photoFam : pris ? PHOTOS[pris][1] : "papier";
   return `<div class="dec-fams">${FAMILLES_PHOTOS.map(x => `<button data-act="phoFamille" data-v="${x[0]}"${x[0] === f ? ' class="on"' : ""}>${x[1]}</button>`).join("")}</div>
     <div class="dec-grille">${Object.keys(PHOTOS).filter(k => PHOTOS[k][1] === f).map(k => `<button data-act="phoChoisit" data-v="${k}" data-pho="${k}"${k === pris ? ' class="on"' : ""} title="${esc(PHOTOS[k][0])}"><i>${photoImage(k)}</i><span>${esc(PHOTOS[k][0])}</span></button>`).join("")}</div>`;
 }
@@ -121,15 +122,15 @@ function groupePhoto(c) {
 const cadresPhoto = () => (Pareils.la() ? Pareils.tous(sel).slice(0, 24) : (sels.length ? sels : [sel]).map(s => s && trouve(s))).filter(Boolean);
 function voirPhoto(s, fort) {
   if (!doc || enTexte) return; let n = 0; cadresPhoto().forEach(e => { n += MepPhotos.joue(doc, e, s || 8); }); if (n && fort && !MepPhotos.va()) { dit("Cet ordinateur ne prête pas sa carte graphique à l'appli pour l'instant : la photo reste telle quelle.", 7000); return; }
-  if (n && (fort || !photoFam.dit) && win.matchMedia("(prefers-reduced-motion: reduce)").matches) dit("Cet ordinateur demande « moins de mouvement » : l'effet reste immobile ici, il bougera chez les visiteurs qui ne l'ont pas demandé", 7000);
+  if (n && (fort || !photoDit) && win.matchMedia("(prefers-reduced-motion: reduce)").matches) { photoDit = true; dit("Cet ordinateur demande « moins de mouvement » : l'effet reste immobile ici, il bougera chez les visiteurs qui ne l'ont pas demandé", 7000); }
 }
 const chaquePhoto = fn => { (sels.length ? sels : [sel]).forEach(s => { const it = s && itemDe(s, true); if (it) fn(it.c, s); }); rendu(); valide(); peint(); };
 function posePhoto(c, d) {             // d : { t, et ce qu'il change à ses réglages de départ } ; le moment et le rythme restent quand on change d'effet
   const a = c.pho || {}, garde = {}; ["q", "v", "sac", "sk"].forEach(k => { if (plein(a[k])) garde[k] = a[k]; }); c.pho = Object.assign(garde, copie(d)); delete c.pho.cs; const B = PHOTOS[d.t][2].cs; if (B) c.pho.cs = couleursPret(B.map((x, i) => (d.cs || [])[i] || x));
 }
 const FAITS_PHOTOS = {
-  phoFamille: ev => { photoFam = ev.currentTarget.dataset.v; const y = panneau.scrollTop; peint(); panneau.scrollTop = y; },
-  phoChoisit: ev => { const t = ev.currentTarget.dataset.v; photoFam = PHOTOS[t][1]; chaquePhoto(c => posePhoto(c, { t })); voirPhoto(); },
+  phoFamille: ev => { photoFam = ev.currentTarget.dataset.v; photoPour = sel; const y = panneau.scrollTop; peint(); panneau.scrollTop = y; },
+  phoChoisit: ev => { const t = ev.currentTarget.dataset.v; photoFam = PHOTOS[t][1]; photoPour = sel; chaquePhoto(c => posePhoto(c, { t })); voirPhoto(); },
   phoPalette: ev => { const p = PALETTES_PHOTO[+ev.currentTarget.dataset.v][1]; chaquePhoto(c => { const B = c.pho && PHOTOS[c.pho.t] && PHOTOS[c.pho.t][2].cs; if (B) c.pho.cs = couleursPret(B.map((x, i) => p[i])); }); voirPhoto(5); },
   phoHasard: () => { chaquePhoto(c => { if (c.pho) c.pho.g = Math.floor(Math.random() * 9999) + 1; }); voirPhoto(5); },
   phoCache: () => chaquePhoto(c => { if (c.pho) { if (c.pho.cache) delete c.pho.cache; else c.pho.cache = 1; } }),
@@ -170,8 +171,8 @@ function ciblesPhoto() {               // les images choisies ; rien de choisi :
 }
 function posePhotoPrete(x) {
   const l = ciblesPhoto(); if (!l.length) { dit(x ? "Il n'y a pas d'image à l'écran : choisir d'abord l'image à animer." : "Choisir d'abord l'image.", 6000); return; }
-  l.forEach(s => { const it = itemDe(s, true); if (!it) return; if (x) { delete it.c.pho; posePhoto(it.c, x); } else delete it.c.pho; }); if (enApercu || !x) return;
-  setTimeout(() => { const e = trouve(l[0]); if (!e) return; rubVoulue = "anim"; if (!sels.includes(l[0])) choisit(e, false, true); else { signature = ""; peint(); } l.forEach(s => MepPhotos.joue(doc, trouve(s), 10)); }, 60);      // on la voit vivre, et ses réglages s'ouvrent
+  l.forEach(s => { const it = itemDe(s, true); if (!it) return; if (x) { delete it.c.pho; posePhoto(it.c, x); } else delete it.c.pho; }); if (enApercu || !x) return; const avant = sel;
+  setTimeout(() => { const e = trouve(l[0]); if (!e || sel !== avant) return; rubVoulue = "anim"; if (!sels.includes(l[0])) choisit(e, false, true); else { signature = ""; peint(); } l.forEach(s => MepPhotos.joue(doc, trouve(s), 10)); }, 60);      // on la voit vivre, et ses réglages s'ouvrent
 }
 (() => {
   const st = document.createElement("style"); st.id = "css-anime-photos"; st.textContent = CSS_PHOTO; document.head.appendChild(st);

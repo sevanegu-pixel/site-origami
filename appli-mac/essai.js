@@ -2645,6 +2645,36 @@ if (Teintes.la()) {
   } finally { if (mode !== "edit") passeMode("edit"); MepDecors.arrete(doc); choisit(null); while (pile.length > n206) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   verifie(JSON.stringify(P) === P206 && !doc.querySelector("mep-d,[data-mepd]") && erreursJs.length === e206, "dessins animés : tout annulé, sans erreur (" + erreursJs.slice(e206).join(" ; ") + ")");
 }
+// 207. Les photos vivantes (anime-photo.js, anime-photos.js) : chaque effet se dessine, change la photo et la laisse intacte quand il n'agit pas ; un effet posé du catalogue sur une image,
+// réglé, parti pour le site ; l'image cachée retrouve sa place ; une galerie ; « Naviguer » : sous la souris, puis plus. Sans carte graphique : la photo reste.
+{
+  choisit(null); const P207 = JSON.stringify(P), n207 = pile.length, e207 = erreursJs.length, dort207 = ms => new Promise(f => setTimeout(f, ms)), calme207 = win.matchMedia("(prefers-reduced-motion: reduce)").matches || !win.matchMedia("(hover: hover)").matches;
+  const lit207 = c => { const t = document.createElement("canvas"); t.width = t.height = 48; const x = t.getContext("2d"); if (c && c.width) x.drawImage(c, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, encre207 = p => p.filter((v, i) => i % 4 === 3 && v > 20).length, ecart207 = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  const image207 = s => trouve(s).querySelector("img"), toile207 = s => { const m = trouve(s) && trouve(s).querySelector("mep-ph"); return m && +getComputedStyle(m).opacity ? m.querySelector("canvas") : null; }, g207 = () => panneau.querySelector('.grp[data-g="photovive"]'), regle207 = (k, v) => { const i = g207().querySelector(`[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
+  try {
+    const noms = Object.keys(PHOTOS), rates = [], c = document.createElement("canvas"), va = MepPhotos.va(), photo = await MiniPhotos.exemple(); c.width = 150; c.height = 100;
+    if (va) for (const t of noms) {
+      try { const f = MepPhotos.vignette(c, photoNeutre({ t }), photo, 420), T = MepPhotos.effets[t].t0 || 6.3; if (f(T, 0) === false) { if (!MepPhotos.va()) break; rates.push(t + " : rien"); continue; } const a = lit207(c); f(T, 1, [180, 120, 1], [200, 130]); const b = lit207(c); f.jette(); if (encre207(a) < 900) rates.push(t + " : la photo n'est pas intacte"); if (encre207(b) < 150 || ecart207(a, b) < 1) rates.push(t + " : ne change rien (" + ecart207(a, b).toFixed(1) + ")"); }
+      catch (e) { rates.push(t + " : " + e.message); } if (!(noms.indexOf(t) % 8)) await dort207(0);
+    }
+    verifie(noms.length >= 53 && !rates.length, "les photos vivantes se dessinent (" + (rates.slice(0, 6).join(", ") || noms.length + (va ? "" : ", sans carte graphique")) + ")"); bilan.photos = noms.length + (va ? "" : " (sans carte graphique)");
+    const famille = FAMILLES_MODELES.find(x => x[0] === "Photos vivantes")[1]; verifie(famille.length >= 70 && famille.every(k => k === "pho-aucun" || VIGNETTES[k]), "chaque effet du catalogue a son image (" + famille.length + ")");
+    win.scrollTo({ top: 0, behavior: "instant" }); NOUVEAUX.section(); const S = sel; trouve(S).scrollIntoView({ block: "center", behavior: "instant" }); const src = "../photos/" + site.photos.filter(n => /-900\.webp$/.test(n))[2];
+    ajoute("image", { src, alt: "" }, 420, 280, { nom: "Photo" }); const I = sel; await attends(() => image207(I).complete && image207(I).naturalWidth, "la photo", 20000); const pos = win.getComputedStyle(image207(I)).objectPosition, avant = pile.length;
+    poseModele("pho-miura"); await dort207(150); verifie(sel === I && pile.length === avant + 1 && P.el[I].c.pho.t === "miura" && !!g207() && !g207().hidden, "un effet se pose d'un clic sur l'image choisie, et ses réglages s'ouvrent sous « Photo vivante »");
+    if (va) { await attends(() => !MepPhotos.va() || toile207(I) && encre207(lit207(toile207(I))) > 800, "la photo pliée", 20000); if (MepPhotos.va()) verifie(/99999/.test(image207(I).style.objectPosition) && posImage(image207(I)) === pos && image207(I).getBoundingClientRect().width > 300, "la photo s'efface sous ses plis, et garde sa place (" + posImage(image207(I)) + ")"); }
+    regle207("c.pho.n", "60"); regle207("c.pho.q", "survol"); const x = (compile(P.el, P.aj, P.ord, P.sec, P.cop).photos || []).find(x => x.d.t === "miura"); verifie(!!x && x.d.n === 60 && x.d.q === "survol" && !/undefined|NaN|null/.test(JSON.stringify(x)), "ses réglages et « Quand » partent sur le site");
+    await dort207(200); MepPhotos.arrete(doc); await dort207(100); verifie(!toile207(I) && !/99999/.test(image207(I).getAttribute("style") || ""), "« Quand la souris est dessus » : en édition, la photo telle quelle");
+    ajoute("galerie", { items: [0, 3, 6].map(i => ({ src: "../photos/" + site.photos.filter(n => /-500\.webp$/.test(n))[i] })), mode: "grille", cols: 3, colsm: 3, gap: 8, ratio: "1/1" }, 420, 150, { nom: "Galerie" }); const G = sel; await attends(() => trouve(G).querySelectorAll("img").length === 3, "la galerie", 20000); poseModele("pho-trame"); await attends(() => trouve(G).querySelectorAll("mep-ph").length === 3, "les trois photos de la galerie", 20000); verifie(true, "une galerie : chacune de ses photos");
+    choisit(null); passeMode("navigue"); await dort207(300); trouve(I).scrollIntoView({ block: "center", behavior: "instant" }); await dort207(400);
+    if (va && !calme207 && MepPhotos.va()) {
+      const r = trouve(I).getBoundingClientRect(), bouge = (x, y) => (doc.elementFromPoint(x, y) || doc.body).dispatchEvent(new win.PointerEvent("pointermove", { bubbles: true, clientX: x, clientY: y, pointerType: "mouse", pointerId: 1 })); bouge(1, 1); await attends(() => !toile207(I), "la photo telle quelle", 20000);
+      const h = setInterval(() => bouge(r.left + r.width / 2 + Math.random() * 4, r.top + r.height / 2), 60); try { await attends(() => !MepPhotos.va() || toile207(I), "les plis sous la souris", 20000); } finally { clearInterval(h); } bouge(1, 1); await attends(() => !toile207(I) && !/99999/.test(image207(I).getAttribute("style") || ""), "la photo revenue", 20000); verifie(true, "« Naviguer » : elle se plie sous la souris, et redevient elle-même");
+    }
+    passeMode("edit"); await dort207(150);
+  } finally { if (mode !== "edit") passeMode("edit"); MepPhotos.arrete(doc); choisit(null); while (pile.length > n207) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  await dort207(60); verifie(JSON.stringify(P) === P207 && !doc.querySelector("mep-ph") && ![...doc.images].some(i => /99999/.test(i.style.objectPosition)) && erreursJs.length === e207, "photos vivantes : tout annulé, sans erreur (" + erreursJs.slice(e207).join(" ; ") + ")");
+}
 // 300. Les lettres et les lignes d'un texte (plus-lettres.js, plus-texte.js) : les vignettes d'effets, au survol aussi, la lettrine, les lignes montrées,
 // le texte de côté et un passage mis en forme pendant qu'on écrit.
 {

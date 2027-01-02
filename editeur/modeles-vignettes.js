@@ -628,7 +628,7 @@ Object.assign(VIGNETTES, {
   "pho-relief": [300, 200, "188272"],
   "pho-rvb": [300, 200, "f34d73"],
   "pho-serigraphie": [300, 200, "90bcf1"],
-  "pho-signes": [300, 200, "5fc32e"],
+  "pho-signes": [300, 200, "fa7aef"],
   "pho-solaire": [300, 200, "65b849"],
   "pho-tourbillon": [300, 200, "f5c7dd"],
   "pho-trame": [300, 200, "a4a6b5"],

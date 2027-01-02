@@ -1598,17 +1598,18 @@ def pose(html, version, page, pages=None, commune=""):
             if any(re.search(r' class="mepw-ch[^"]* mepw-dt[ "]', a.get("html", "")) for a in data["ajouts"]):
                 # Ses dates se choisissent autrement que dans le calendrier du navigateur.
                 js = open(os.path.join(HERE, "editeur", "formulaires-dates.js"), encoding="utf-8").read() + js
+    sans_tete = lambda n: re.sub(r"\A/\*.*?\*/\s*", "", open(os.path.join(HERE, "editeur", n), encoding="utf-8").read(), flags=re.S)      # un script sans son en-tête, qui n'est écrit que pour nous
     if any(a.get("l") for a in data["anim"]):
-        js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+        js = sans_tete("anime-texte.js") + js      # les textes animés, lettre par lettre
     if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
-        scenes = [open(os.path.join(HERE, "editeur", f), encoding="utf-8").read() for f in SCENES]
+        scenes = [sans_tete(f) for f in SCENES]
         tous, montre = besoins_blocs("".join(scenes)), {str((d.get("d") or {}).get("t")) for d in data["decors"]}
-        js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + "".join(blocs(s, montre, tous) for s in scenes) + js
+        js = sans_tete("anime-decor.js") + "".join(blocs(s, montre, tous) for s in scenes) + js
     if data.get("souris"):      # les effets de souris, avec les seuls gestes, lumières et curseurs que cette page montre
         prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
-        js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
+        js = blocs(sans_tete("anime-souris.js"), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
     if data.get("photos"):      # les photos vivantes, avec les seuls effets que cette page montre
-        js = blocs(open(os.path.join(HERE, "editeur", "anime-photo.js"), encoding="utf-8").read(), {str((d.get("d") or {}).get("t")) for d in data["photos"]}) + js
+        js = blocs(sans_tete("anime-photo.js"), {str((d.get("d") or {}).get("t")) for d in data["photos"]}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))

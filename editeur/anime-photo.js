@@ -100,7 +100,7 @@ var MepPhotos = (function () {
   function position(img) { var win = img.ownerDocument.defaultView, c = img.__mepPos != null, r; if (c) cacheImage(img, false); r = win.getComputedStyle(img).objectPosition || "50% 50%"; if (c) cacheImage(img, true); return r; }
   function Photo(P, e, img, x) {
     var doc = P.doc, win = P.win, d = x.d, X = EFFETS[d.t], cacher = false, ote = false, m = doc.createElement("mep-ph"), toile = doc.createElement("canvas"), ctx = toile.getContext("2d"), V = d.v == null || d.v === "" ? 1 : d.v / 100, film = img.tagName === "VIDEO";
-    var I = { e: e, img: img, m: m, d: d, cle: x.cle, vu: false, joue: false, jusqua: 0, debut: 0 }, T = x.temps != null ? x.temps : X.t0 || 6.3, E = 0, pose = null, w = 0, h = 0, q = 1, mg = 0, zoom = 1, finesse = 1, lent = 0, peine = 0, avant = 0, tic = 9, montre = false, perdu = false, secours = null, vide = true, M = [0, 0, 0], M2 = [0, 0], clic = null, parti = false, chrono = -1;
+    var I = { e: e, img: img, m: m, d: d, cle: x.cle, vu: false, joue: false, jusqua: 0, debut: 0 }, T = x.temps != null ? x.temps : X.t0 || 6.3, E = 0, pose = null, w = 0, h = 0, q = 1, mg = 0, zoom = 1, finesse = 1, lent = 0, peine = 0, avant = 0, tic = 9, montre = false, perdu = false, secours = null, vide = true, M = [0, 0, 0], M2 = [0, 0], clic = null, parti = false, chrono = -1, vue = "", sac = d.sac || 0;
     var ph = Peintre(d, x.cs); m.setAttribute("aria-hidden", "true"); m.appendChild(toile); m.style.setProperty("opacity", "0", "important"); I.temps = function () { return T; };
     /* le calque à côté de l'image, à sa place */
     var voisin = img.parentNode.tagName === "PICTURE" ? img.parentNode : img, v = voisin.nextElementSibling; while (v && win.getComputedStyle(v).position === "static") v = v.nextElementSibling;      // une légende posée sur l'image reste devant
@@ -148,11 +148,11 @@ var MepPhotos = (function () {
     I.avance = function (nu) {
       var vrai = avant ? (nu - avant) / 1000 : 0.016, dt = min(vrai, 0.06); if (avant && vrai < 0.0135) return; avant = nu; var r = img.getBoundingClientRect(); I.place(); if (!w) return;
       var B = vise(r, dt), passe = /^(une|chaque|clic|defil)$/.test(d.q || ""); E = passe || I.joue && d.q === "defil" ? B : E + (B - E) * min(1, dt * 5); if (Math.abs(B - E) < 0.002) E = B; souris(r, dt); T += dt * V; if (E < 0.003 && !montre) return;
-      if (d.sac) { tic += dt; if (tic < 1 / d.sac && montre && E >= 0.003) return; tic = 0; } I.dessine();
-      if (vrai < 0.25) { lent = lent * 0.95 + vrai * 0.05; if (lent > 0.029 && ++peine > 45) { peine = 0; lent = 0.016; if (finesse > 0.45) { finesse *= 0.75; I.place(); vide = true; } } }      // l'ordinateur peine : une toile moins fine
+      if (sac) { tic += dt; if (tic < 1 / sac && montre && E >= 0.003) return; tic = 0; } I.dessine();
+      if (vrai < 0.25) { lent = lent * 0.95 + vrai * 0.05; if (lent > 0.029 && ++peine > 45) { peine = 0; lent = 0.016; if (finesse > 0.6) { finesse *= 0.75; I.place(); vide = true; } else if (!sac) sac = 12; } }      // l'ordinateur peine : une toile moins fine, puis douze images par seconde
     };
     I.fige = function () {             // immobile : l'effet qui dure se montre dans sa pose, l'effet qui passe laisse l'image intacte
-      avant = 0; if (!I.joue) { E = P.edition() || P.calme ? repos() : /^(une|chaque)$/.test(d.q || "") && !parti ? 1 : E || repos(); M[2] = 0; if (P.edition() || P.calme) T = X.t0 || 6.3; } if (I.place() && w) I.dessine();
+      avant = 0; if (!I.joue) { E = P.edition() || P.calme ? repos() : /^(une|chaque)$/.test(d.q || "") && !parti ? 1 : E || repos(); M[2] = 0; if (P.edition() || P.calme) T = X.t0 || 6.3; } if (P.edition()) { var s = win.getComputedStyle(img), l = [s.objectFit, position(img), s.clipPath, s.borderRadius].join("|"); if (l !== vue) { vue = l; vide = true; } } if (I.place() && w) I.dessine();
     };
     I.sort = function () { if (d.q === "chaque") { parti = false; chrono = -1; } };
     I.reprend = function () { avant = 0; }; I.va = function (nu) { return I.vu && !P.calme && !perdu && (!P.edition() || nu < I.jusqua); };
@@ -185,7 +185,7 @@ var MepPhotos = (function () {
         if (!I || I.cle !== cle || !I.m.isConnected) {
           var n = { vu: false }; if (I) { n = { vu: I.vu, joue: I.joue, jusqua: I.jusqua, debut: I.debut, t: I.d.t === x.d.t ? I.temps() : null }; I.fini(); P.l.splice(P.l.indexOf(I), 1); }
           I = Photo(P, e, img, { d: x.d, cs: cs.map(couleur), cle: cle, temps: n.t }); I.vu = n.vu; I.joue = !!n.joue; I.jusqua = n.jusqua || 0; I.debut = n.debut || 0; P.l.push(I); if (!img.__mepP) { img.__mepP = 1; img.addEventListener(img.tagName === "VIDEO" ? "loadeddata" : "load", P.charge); if (P.voit) P.voit.observe(img); if (P.taille) P.taille.observe(img); } if (!P.voit) I.vu = true; if (I.vu) { I.fige(); P.reveille(); }
-        } else if (I.vu && P.edition() && !I.joue) I.fige();
+        } else if (I.vu && P.edition()) { if (I.joue) I.neuve(); else I.fige(); }
         garde.push(I);
       });
     });
