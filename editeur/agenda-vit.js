@@ -10,7 +10,7 @@ function mepAgenda(r, doc, etat) {
   var deux = function (v) { return (v < 10 ? "0" : "") + v; }, iso = function (d) { return d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()); }, jour = function (s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +(p[2] || 1), 12); };
   var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }, nu = function (t) { t = String(t || "").toLowerCase(); return t.normalize ? t.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : t; };
   var calme = !!win.matchMedia && win.matchMedia("(prefers-reduced-motion:reduce)").matches;
-  var lis = tous(".mepw-ev"), vue = lit(r, "vue"), quoi = lit(r, "q") || "avenir", max = +lit(r, "n") || 0, lg = lit(r, "lg") || "fr", auj = iso(new Date());
+  var lis = tous(".mepw-ev"), vue = lit(r, "vue"), quoi = lit(r, "q") || "avenir", etroit = win.matchMedia && win.matchMedia("(max-width:760px)"), max = 0, lg = lit(r, "lg") || "fr", auj = iso(new Date());
   var F = etat.f || (etat.f = {}), liste = un(".mepw-agd-l"), plus = un(".mepw-agd-p"), vide = un(".mepw-agd-0"), cal = un(".mepw-cal"), apres = [];
 
   /* ----- quelles dates se voient ----- */
@@ -24,6 +24,7 @@ function mepAgenda(r, doc, etat) {
     return !(F.mois && (d.slice(0, 7) > F.mois || f.slice(0, 7) < F.mois)) && !(F.jour && (d > F.jour || f < F.jour));
   }
   function peint() {
+    max = +(etroit && etroit.matches && lit(r, "nm") || lit(r, "n")) || 0;      // sur téléphone, moins de dates au départ si on l'a voulu
     var l = lis.filter(function (li) { return tient(li); }), ici = edition() && etat.ici != null ? un('.mepw-ev[data-i="' + etat.ici + '"]') : null, n = F.jour || !max ? l.length : Math.min(l.length, Math.max(max, edition() ? l.indexOf(ici) + 1 : etat.n || 0));
     lis.forEach(function (li) { li.hidden = true; });
     l.slice(0, n).forEach(function (li, i) { li.hidden = false; li.style.setProperty("--i", i); li.setAttribute("data-p", i % 2 ? "p" : "i"); if (i) li.removeAttribute("data-un"); else li.setAttribute("data-un", ""); });
@@ -34,6 +35,7 @@ function mepAgenda(r, doc, etat) {
     tous(".mepw-agd-th,.mepw-agd-n,.mepw-agd-r,.mepw-agd-su").forEach(function (e) { e.hidden = !n; });
     apres.forEach(function (f) { f(); });
   }
+  if (lit(r, "nm") && etroit && etroit.addEventListener) etroit.addEventListener("change", function () { if (r.isConnected) peint(); });
   if (plus) plus.addEventListener("click", function () { if (edition()) return; etat.n = Math.max(max, etat.n || 0) + max; peint(); });
 
   /* ----- les filtres : un choix qui ne mène plus à rien (un mois passé) ne se montre pas ----- */

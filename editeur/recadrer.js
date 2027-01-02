@@ -20,6 +20,7 @@ function vuesDe(s, i) {               // les vues d'une image, dans l'ordre où 
   const a = ajoutDe(s), e = trouve(s);
   if (i != null) {
     const d = (a || {}).data || {}, x = (d.items || [])[i]; if (!x || !(x.src || x.img)) return [];
+    if (a.type === "agenda") return [["cad", "Dans l'agenda"]];
     if (a.type === "blocs") return [["cad", "Dans le bloc"]];
     return [["cad", d.mode === "diapo" ? "Dans le diaporama" : d.mode === "bande" ? "Dans la bande" : "Miniature"]].concat(d.mode === "diapo" && /^[bhgd]$/.test(d.vig) && d.items.length > 1 ? [["cav", "Vignette"]] : [], d.clic === "agrandir" ? [["grand", "En grand"]] : []);
   }
@@ -30,6 +31,7 @@ function vuesDe(s, i) {               // les vues d'une image, dans l'ordre où 
 const recadrable = s => { const e = s && trouve(s), m = mediaDe(e); return !!m && !verrou(s) && !!(m.currentSrc || m.getAttribute("src") || m.querySelector("source[src]")) && !(m.tagName === "IMG" && /\.svg(\?|$)/i.test(m.getAttribute("src") || "") && !m.naturalWidth); };
 function viseImage(e, vise) {         // le rang de l'image d'une galerie ou d'un bloc qu'on a visée
   if (!e || e.tagName !== "MEP-A" || !vise || !vise.closest) return null;
+  const ev = vise.closest(".mepw-ev-i") && vise.closest(".mepw-ev"); if (ev) { const a = ajoutDe(selecteur(e)), i = +ev.dataset.i; return a && a.type === "agenda" && a.data.source !== "site" && (a.data.items || [])[i] ? { i, vue: "cad" } : null; }      // une date d'agenda dit elle-même son rang
   const v = vise.closest(".mepw-vigs button"), c = vise.closest(".mepw-im,.mepw-bloc-i"); if (!v && !c) return null;
   const a = ajoutDe(selecteur(e)), k = v ? [].indexOf.call(v.parentNode.children, v) : [...e.querySelectorAll(c.classList.contains("mepw-im") ? ".mepw-im" : ".mepw-bloc-i")].indexOf(c); if (!a || k < 0) return null;
   const pleins = (a.data.items || []).map((x, i) => [x, i]).filter(([x]) => x && (a.type === "blocs" ? x.img : x.src));      // les entrées sans image ne sont pas dessinées
@@ -41,7 +43,8 @@ const xRec = () => { const a = ajoutDe(rec.s); return rec.i != null ? ((a || {})
 function elRec() {                    // l'image de la page dont le cadre est celui qu'on règle (elle est refaite à chaque réglage d'une galerie)
   const e = trouve(rec.s); if (!e) return null;
   if (rec.i == null) return mediaDe(e);
-  const a = ajoutDe(rec.s), rang = a.data.items.slice(0, rec.i).filter(x => x && (a.type === "blocs" ? x.img : x.src)).length;
+  const a = ajoutDe(rec.s); if (a.type === "agenda") return e.querySelector(`.mepw-ev[data-i="${rec.i}"] .mepw-ev-i img`);
+  const rang = a.data.items.slice(0, rec.i).filter(x => x && (a.type === "blocs" ? x.img : x.src)).length;
   return (rec.vue === "cav" ? e.querySelectorAll(".mepw-vigs img") : e.querySelectorAll(a.type === "blocs" ? ".mepw-bloc-i img" : ".mepw-cadre img"))[rang] || null;
 }
 const filmRec = () => { const a = ajoutDe(rec.s); return a && a.type === "film" ? a.data : null; };      // une vidéo ajoutée range son remplissage avec ses autres réglages (« Remplissage » de sa rubrique)

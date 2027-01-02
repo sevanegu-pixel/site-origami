@@ -1,4 +1,4 @@
-/* Origami Atelier : la place suit les objets dont la hauteur change toute seule (ELEMENTS.<type>.suit ; un agenda, par exemple). Les dates
+/* Origami Atelier : la place suit les objets dont la hauteur change toute seule (ELEMENTS.<type>.suit, ou une fonction de ses données ; un agenda, par exemple). Les dates
    passent, d'autres arrivent, le visiteur trie ou demande la suite, un téléphone est plus étroit : la section qui tient l'agenda s'allonge ou
    raccourcit avec lui, ce qui est dessous descend ou remonte, une forme ou une boîte posée autour de lui s'étire.
    - Dans l'éditeur (hauteursAJour, à la fin de rendu()), la hauteur vue est notée dans la place de l'objet, une par appareil : ha. Quand elle
@@ -9,7 +9,7 @@
    Réglage data.suit === false : la section garde la hauteur qu'on lui donne. */
 "use strict";
 const HAUT_ECRANS = [["d", "vaste"], ["t", "tab"], ["m", "petit"]];      // l'appareil, et les règles de compile() où il s'écrit
-const hauteurVive = a => !!(a && ELEMENTS[a.type] && ELEMENTS[a.type].suit && (a.data || {}).suit !== false && !a.libre);
+const hauteurVive = a => { const E = a && ELEMENTS[a.type], d = (a && a.data) || {}; return !!E && !!(typeof E.suit === "function" ? E.suit(d) : E.suit) && d.suit !== false && !a.libre; };
 const hautPlace = (el, s, q) => { const it = el[s] || {}; return (q === "t" ? it.t || it.d : it[q]) || null; };
 const hautTenu = g => !g || g.hide || !!FIXES[g.fixe] || g.pied || (g.accy && g.accy !== "h");      // accroché au milieu ou au bas de sa section, il la suit déjà ; épinglé à l'écran, il n'en dépend pas
 /* Ce qui suit l'objet a sur l'appareil q, de proche en proche jusqu'à sa section : [[repère, "bas" (il descend) ou "haut" (il s'étire), sa place, niveau]] */
