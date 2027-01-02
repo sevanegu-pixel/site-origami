@@ -2,9 +2,11 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
-// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
+// Un essai qui n'avance plus (cinq minutes sans une vérification de plus) dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 1500 secondes) sans
+// rien savoir. L'essai entier prend de huit à treize minutes sur le Mac de GitHub, selon la machine, et s'allonge à chaque nouveauté : c'est son immobilité qui
+// compte, pas sa durée. Les vérifications les plus lentes sont dans le bilan (lentes).
+const marques = [Date.now()];
+return Promise.race([essai(), new Promise((oui, non) => { const t0 = Date.now(), v = setInterval(() => { if (Date.now() - marques[marques.length - 1] < 300000 && Date.now() - t0 < 1440000) return; clearInterval(v); non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications, " + Math.round((Date.now() - t0) / 1000) + " s)")); }, 2000); })]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -20,7 +22,7 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -1972,7 +1974,7 @@ range();
 {
   choisit(null); const page97 = page, autre97 = pagesVersion().find(f => f !== page && f !== ERREUR && !estCreee(f)), fond97 = () => win.getComputedStyle(doc.body).backgroundColor;
   const garde97 = () => { range(); return JSON.stringify(["*", page97, autre97].map(f => { const e = copie(store.pages[version + "/" + f] || null); if (e) delete e.out; return e; })) + [...sales].sort(); }, avant97 = garde97(), origine97 = fond97();
-  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f); };
+  const va97 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000); };
   const clic97 = q => { choisit(doc.body); peint(); const b = panneau.querySelector('.portee[data-de="fond"] ' + q); if (!b || b.hidden) throw new Error("pas de bouton " + q); b.click(); };
   const couleur97 = v => { choisit(doc.body); peint(); const i = panneau.querySelector('input[type=color][data-k="c.bg"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
   const ligne97 = f => dlg.querySelector(f ? `.fpg[data-f="${f}"]` : ".fpg.commun");
@@ -2147,7 +2149,7 @@ if (Teintes.la()) {
 {
   choisit(null); const P92 = JSON.stringify(P), n92 = pile.length, page92 = page, presse92 = presse, vu92 = e => !!e && e.getClientRects().length > 0;
   const act92 = a => { peint(); const b = panneau.querySelector('[data-act="' + a + '"]'); if (!b || b.disabled) throw new Error("pas de bouton « " + a + " » (" + sel + ")"); b.click(); };
-  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f); };
+  const va92 = async f => { ouvrePage(f); await attends(() => doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + f), "la page " + f, 120000); };
   const S92 = [...doc.querySelectorAll("main > section")].filter(vu92), un92 = S92[1], haut92 = un92.offsetHeight, fond92 = win.getComputedStyle(un92).backgroundColor;
   try {
     choisit(un92); dupliquer(); const c = trouve(sel); verifie(estCopie(c) && c.previousElementSibling === un92 && Math.abs(c.offsetHeight - haut92) < 2, "une section du site se duplique, juste après elle, pareille (" + c.offsetHeight + " pour " + haut92 + ")");
@@ -2330,7 +2332,9 @@ if (Teintes.la()) {
     Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
     document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
     await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
-    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); const allure = () => (Agd.lis().resa || {}).al || {}, teinte = () => vu() ? vu().style.getPropertyValue("--rv-f").trim() : "";
+    await attends(() => allure().f && teinte() === allure().f, "l'aperçu dans l'allure choisie", 15000).catch(() => {});      // l'aperçu se redessine à l'image suivante de sa fenêtre : sur un Mac chargé, elle peut attendre
+    const al = allure(), fond = teinte(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
     clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
     const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
     ATELIER_FENETRE.ferme("resa"); await dort352(60);
@@ -2369,7 +2373,7 @@ if (Teintes.la()) {
 // 360. Le fil des actions (fil.js) : ⌘Z et ⇧⌘Z d'une page à l'autre. Un en-tête commun supprimé revient depuis une autre page, sans en changer ; ce qui ne
 // se voit que sur une page y ramène ; le thème, un nom de page et l'agenda suivent ; la liste ramène le site juste après une action ; rien n'en reste.
 {
-  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f).then(() => dort360(120));
+  const dort360 = ms => new Promise(f => setTimeout(f, ms)), va360 = async f => { ouvrePage(f); await la360(f); }, la360 = f => attends(() => page === f && doc && doc.readyState === "complete" && srcPage && doc.querySelector("#mep-css") && doc.location.pathname.endsWith("/" + (coquePage(f) || f)), "la page " + f, 120000).then(() => dort360(120));
   const mot360 = () => (document.querySelector("#mot").hidden ? "" : document.querySelector("#mot").textContent), nb360 = () => [...Fil.suite(true)].length, tout360 = () => { range(); return JSON.stringify(Object.keys(store.pages).sort().map(k => [k, store.pages[k]])); };
   if (page !== "index.html") await va360("index.html"); await va360("contact.html"); await va360("index.html"); choisit(null); if (!themeSite()) fixeTheme(); Fil.clos(); const P360 = JSON.stringify(P), n360 = nb360(), debut360 = tout360(), sales360 = [...sales].sort().join(), err360 = erreursJs.length, regles360 = localStorage.getItem("mep-regles");
   const fait360 = async fn => { const n = nb360(); await fn(); Fil.clos(); await dort360(30); return nb360() - n; }, couleur360 = (s, v) => { choisit(trouve(s)); ecrire("c.color", v); rendu(); valide(); peint(); };
@@ -2986,6 +2990,29 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P253 && erreursJs.length === err253, "pages entières : la page est comme avant, sans erreur (" + erreursJs.slice(err253).slice(0, 2).join(" ; ") + ")");
 }
+// 254. Les modèles de sites (modeles-sites.js) : la liste et toutes leurs pages, avec leurs vues et leurs images ; « Nouveau site… » (chercher, voir les pages d'un modèle avant de
+// choisir) ; une page d'un modèle posée dans ce site ; l'écart entre les lettres d'un style, à part sur téléphone (theme.js). Tout est remis.
+{
+  choisit(null); range(); const P254 = JSON.stringify(P), S254 = JSON.stringify(store.pages), n254 = pile.length, sales254 = [...sales], err254 = erreursJs.length, dort254 = n => new Promise(f => setTimeout(f, n));
+  try {
+    const l = (await ModelesSites.charge()).filter(m => !m.special), B = "modeles/sites/", manque = [], charge254 = u => new Promise(f => { const i = new Image(); i.onload = () => f(i.naturalWidth > 0); i.onerror = () => f(false); i.src = u; });
+    for (const m of l) {
+      const r = await fetch(B + m.id + "/mise-en-page.json"), t = r.ok ? await r.text() : "", d = t ? JSON.parse(t).pages : {}, im = new Set(); t.replace(/photos\/([a-z0-9-]+\.webp)/g, (x, n) => im.add(n));
+      if (!m.nom || !m.idee || !m.pages.length || m.pages.some(p => !d["vierge/" + p.f])) manque.push(m.id + " (pages)"); [...im].filter(n => !m.photos.includes(n)).forEach(n => manque.push(m.id + "/" + n));
+      if (/aujourd|"q":"avenir"/.test(t)) manque.push(m.id + " (dépend du jour)"); if (!await charge254(B + m.id + "/apercus/index.webp") || !await charge254(B + m.id + "/apercus/" + m.pages[m.pages.length - 1].f.replace(/\.html$/, "-long.webp"))) manque.push(m.id + " (vues)");
+    }
+    verifie(l.length >= 22 && !manque.length, "chaque modèle de site a ses pages, leurs vues et leurs images (" + l.length + " modèles" + (manque.length ? " ; " + manque.slice(0, 4).join(", ") : "") + ")");
+    await atelierNouveauSite(); const q = dlg.querySelector(".ms-cherche"), vus = () => [...dlg.querySelectorAll(".ms-sites .ms-carte")].filter(x => !x.hidden); const tous254 = vus().length; q.value = "étoiles"; q.oninput({ target: q });
+    const trouves = vus().map(x => x.dataset.m); verifie(tous254 === l.length + 1 && trouves.includes("ciel") && trouves.length < 8, "« Nouveau site… » : chercher « étoiles » garde la carte du ciel (" + trouves.join(", ") + ")"); q.value = "zzz"; q.oninput({ target: q }); const rien = !dlg.querySelector(".ms-rien").hidden; q.value = ""; q.oninput({ target: q });
+    dlg.querySelector('.ms-carte[data-m="cirque"]').click(); const v254 = [...dlg.querySelectorAll(".ms-vue")], c254 = l.find(m => m.id === "cirque"); verifie(rien && v254.length === c254.pages.length && dlg.querySelector("[data-idee]").textContent.includes(c254.nom), "choisir un modèle montre toutes ses pages (" + v254.map(x => x.textContent.trim()).join(", ") + ")");
+    dlg.querySelector('.ms-carte[data-m=""]').click(); verifie(dlg.querySelector("[data-vues]").hidden, "la page vierge n'en montre pas"); dlg.querySelector("[data-x]").click();
+    const k = version + "/essai-modele.html", brut = l.find(m => m.id === "brut"); await ModelesSites.pose(k, brut, brut.pages[0]); const e = store.pages[k]; verifie(e && e.aj.length > 10 && e.out && /mep-/.test(JSON.stringify(e.out)) && !/vierge\//.test(JSON.stringify(e.aj)), "une page d'un modèle se pose dans ce site (" + (e && e.aj.length) + " objets)");
+    const css = cssTheme({ couleurs: [], textes: [{ id: "t1", font: "serif", fs: 200, fsm: 70, ls: -8, lsm: -3 }, { id: "t2", font: "serif", fs: 60, ls: -2 }] }), tel = css.slice(css.indexOf("(max-width:760px)")); verifie(/--mep-t1-e:-8px/.test(css) && /--mep-t1-e:-3px/.test(tel) && !/--mep-t2-e/.test(tel), "l'écart entre les lettres se règle à part sur téléphone");
+  } finally {
+    ModelesSites.cache(); if (dlg.open) fermeDlg(); choisit(null); while (pile.length > n254) recule(pile, avenir); choisit(null); range(); const S = JSON.parse(S254), cles = new Set(Object.keys(S).concat(Object.keys(store.pages))); store.pages = S; Fil.dehors([...cles]); sales = new Set(sales254); await dort254(50); posePolices(); peint();
+  }
+  verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
+}
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
 {
@@ -3192,6 +3219,7 @@ bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
 bilan.verifications = faits.length;
+bilan.lentes = faits.map((f, i) => [Math.round((marques[i + 1] - marques[i]) / 1000), f]).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[0] + " s : " + x[1].slice(0, 60)).join(" ; ");
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
 }

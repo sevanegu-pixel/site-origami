@@ -1,0 +1,80 @@
+/* Ciseaux : un fanzine découpé et recollé. Lettres anonymes, papier déchiré, ruban adhésif, images en points de trame roses et bleus. */
+recette("collage", K => {
+  const { C, M, G, D, E, Em, T, B, F, I, L, X, c, entre, sansfin, CACHE, st, menu, incline } = K, mil = { align: "center" };
+  const k = K.couleurs([["c1", "Papier", "#f6f0e1"], ["c2", "Encre", "#17140f"], ["c3", "Rose", "#ff4f81"], ["c4", "Bleu", "#2b50e8"], ["c5", "Jaune", "#ffd92e"]]);
+  const RM = '"Rubik Mono One",sans-serif', MA = '"Permanent Marker",cursive', CP = '"Courier Prime",monospace', N = { color: k.c2 }, P = { color: k.c1 }, papier = { tex: [{ t: "papier", f: 14 }] };
+  const dur = (x, y, a) => ({ omb: { x: x == null ? 5 : x, y: y == null ? 8 : y, f: 12, c: a || "#17140f40" } });
+  /* Une lettre anonyme : chaque caractère a son papier, sa police, son angle. Un seul texte, qui se relit et se corrige. */
+  const rancon = mot => { let g = [...mot].reduce((a, x) => (a * 31 + x.charCodeAt(0)) % 9973, 7); const al = n => { g = (g * 167 + 13) % 9973; return g % n; }, S = [[k.c2, k.c1], [k.c3, k.c2], [k.c5, k.c2], [k.c1, k.c2], [k.c4, k.c1], ["#ffffff", k.c3]], F_ = ["'Rubik Mono One',sans-serif", "'Permanent Marker',cursive", "'Courier Prime',monospace", "'Rubik Mono One',sans-serif"]; let d = -1;
+    return mot.split("|").map(li => li.split(" ").map(m => `<span style="white-space:nowrap">${[...m].map(x => { let i = al(6); if (i === d) i = (i + 1) % 6; d = i; const f = al(4); return `<span style="display:inline-block;background:${S[i][0]};color:${S[i][1]};font-family:${F_[f]};font-weight:${f === 2 ? 700 : 400};transform:rotate(${al(15) - 7}deg) translateY(${al(9) - 4}%);padding:.06em ${f === 2 ? ".2em" : ".1em"} .02em;margin:0 .02em;line-height:1;${f === 2 ? "font-size:1.08em" : f === 1 ? "font-size:1.02em" : "font-size:.84em"}">${x}</span>`; }).join("")}</span>`).join(" ")).join("<br>"); };
+  /* Un contour coupé aux ciseaux : n coups, un tirage */
+  const coupe = (g, am) => { let s = g * 7919 % 9973; const r = a => { s = (s * 167 + 13) % 9973; return Math.round((s / 9973) * a * 10) / 10; }, a = am || 9; return { forme: "perso", tr: { p: [[r(a), r(a)], [22 + r(14), r(a * .5)], [62 + r(16), r(a * .7)], [100 - r(a), r(a)], [100 - r(a * .5), 45 + r(20)], [100 - r(a), 100 - r(a)], [64 + r(14), 100 - r(a * .6)], [26 + r(16), 100 - r(a * .5)], [r(a), 100 - r(a)], [r(a * .6), 40 + r(20)]] } }; };
+  const scotch = (x, y, w, r, mx, my, mw, mr, co) => F("scotch", C(x, y, w, { h: w * .3, rot: r }), mx == null ? CACHE : C(mx, my, mw, { h: mw * .3, rot: mr == null ? r : mr }), { bg: co || k.a("c5", 78) }, "Ruban adhésif");
+  const mor = (im, x, y, w, h, r, mx, my, mw, mh, mr, g, o) => I(im, C(x, y, w, Object.assign({ h, rot: r }, coupe(g, (o || {}).am))), mx == null ? CACHE : C(mx, my, mw, Object.assign({ h: mh, rot: mr == null ? r : mr }, coupe(g, (o || {}).am))), c(dur(), { sv: { rot: -r, sc: 1.03, duree: 250 } }, (o || {}).an || {}), "Découpage " + im);
+  const bt = (bg, co) => c({ bg, color: co, font: RM, rayon: 0, sv: { rot: -3, sc: 1.05, duree: 120 } }, dur(4, 5, "#17140f66"));
+  const MENU = [["Numéros", "numeros.html"], ["Manifeste", "manifeste.html"], ["Atelier", "atelier.html"], ["Écrire", "ecrire.html"]];
+  const dech = (y, my, co, h, hm) => F("dechirebande", E(y, { h }), Em(my, { h: hm }), co, "Papier déchiré");
+  return {
+    nom: "Ciseaux", pour: "Fanzine, édition, collectif, militants",
+    idee: "Un fanzine découpé et recollé : des lettres anonymes, du papier déchiré, du ruban adhésif et des images en points roses et bleus.",
+    theme: { polices: ["Rubik Mono One", "Permanent Marker", "Courier Prime"], couleurs: k.liste, textes: [st("t1", "Grand titre", RM, 110, 50, 400, 1.12), st("t2", "Titre", RM, 44, 27, 400, 1.12), st("t3", "Au feutre", MA, 30, 23, 400, 1.2), st("t4", "Chapô", CP, 27, 21, 700, 1.35), st("t5", "Paragraphe", CP, 20, 17.5, 400, 1.5)] },
+    passage: { t: "dechire", cs: ["#f6f0e1", "#ff4f81"] },
+    fond: () => c({ bg: k.c1 }, papier, { cur: { f: { t: "ciseaux" } } }),
+    entete: () => ({ alias: "En-tête", partout: true, place: "haut", h: 90, hm: 70, c: { bg: "#00000000" }, objets: [
+      F("", G(20, 16, 190, { h: 58, rot: -2, forme: "perso", tr: { p: [[2, 8], [97, 0], [100, 90], [0, 100]] } }), G(10, 12, 140, { h: 46, rot: -2, forme: "perso", tr: { p: [[2, 8], [97, 0], [100, 90], [0, 100]] } }), c({ bg: k.c3 }, dur(3, 4)), "Étiquette"), T('<a href="index.html" style="color:inherit;text-decoration:none">CISEAUX</a>', G(20, 30, 190, { fs: 26, lh: 1.2, rot: -2 }), G(10, 23, 140, { fs: 19, lh: 1.25, rot: -2 }), "t2", c(mil, N), "Nom"),
+      X("menu", menu(MENU, { gap: 10, px: 16, py: 10, cs: k.c2, fs: k.c5, fa: k.c2, ca: k.c1, bt: 46, volet: "haut", vd: "rangs", vt: 26, vf: k.c5, vc: k.c2, bf: k.c2, bc: k.c1, br: 0 }), D(24, 22, 760, { fs: 22 }), D(12, 12, 46, { fs: 18 }), { color: k.c2, font: MA }, "Menu"),
+    ] }),
+    pied: () => ({ alias: "Pied de page", partout: true, place: "bas", h: 360, hm: 430, c: c({ bg: k.c3, dep: "hidden" }), bords: { haut: { type: "main", amp: 22, n: 30, graine: 4 } }, objets: [
+      T(rancon("COLLEZ PARTOUT"), C(-580, 100, 900, { fs: 62 }), M(80, { fs: 36, lh: 1.25 }), "t1", {}, "Au revoir"), T("Recopiez, découpez, photocopiez. On ne vous demandera rien.<br><strong>ciseaux@exemple.ch</strong>", C(-580, 212, 640), M(196), "t5", N, "Adresse"), X("reseaux", K.reseaux(["instagram", "mail"], { fond: k.c2, couleur: k.c1, taille: 56, forme: "carre" }), D(50, 212, 200), D(30, 318, 200), {}, "Réseaux"), F(["etoile", { n: 9 }], D(60, 50, 120, { h: 120 }), CACHE, c({ bg: k.c5 }, sansfin("tourne", { dur: 20 })), "Étoile"),
+    ] }),
+    pages: [
+      { f: "index.html", nom: "Couverture", idee: "La couverture : un titre en lettres anonymes, un œil, une bouche et une main découpés.", sections: () => [
+        { alias: "Couverture", h: 900, hm: 720, c: { dep: "hidden" }, objets: [
+          F("dechire", C(60, 60, 680, { h: 640, rot: 4 }), C(-150, 250, 420, { h: 400, rot: 4 }), c({ bg: k.c4 }, dur()), "Papier bleu"), F("dechire", C(-640, 500, 560, { h: 300, rot: -3 }), C(-230, 470, 330, { h: 190, rot: -4 }), c({ bg: k.c5 }, dur()), "Papier jaune"),
+          mor("main", 330, 260, 330, 470, 12, 40, 380, 190, 270, 10, 3, { an: entre("monte", { del: .35 }) }), mor("oeil", -20, 110, 500, 356, -5, -110, 268, 290, 206, -4, 5, { an: entre("descend", { del: .2 }) }), mor("bouche", -170, 480, 460, 290, 5, -180, 476, 230, 150, 6, 8, { an: entre("versDroite", { del: .5 }) }),
+          scotch(150, 70, 170, -8, -20, 250, 100), scotch(560, 250, 140, 48, 120, 366, 80, 30, k.a("c3", 80)), scotch(-120, 460, 120, -20, -80, 462, 70),
+          T(rancon("COUPE|COLLE|RATE|RECOLLE"), C(-600, 44, 760, { fs: 112, lh: 1.16 }), C(-168, 16, 340, { fs: 52, lh: 1.14 }), "t1", entre("fondu"), "Grand titre"),
+          F("sceau", C(470, 50, 170, { h: 170, rot: 12 }), C(64, 40, 104, { h: 104, rot: 12 }), c({ bg: k.c3 }, dur(3, 5)), "Éclat"), T("n° 7<br>5.-", C(470, 92, 170, { fs: 34, lh: 1.15, rot: 12 }), C(64, 66, 104, { fs: 22, lh: 1.15, rot: 12 }), "t3", c(mil, N), "Numéro et prix"),
+          T("Un fanzine fait à la main, sur la table de la cuisine, entre le café et la vaisselle.", C(-600, 650, 410), C(-165, 636, 330, { fs: 18 }), "t4", N, "Chapô"), B("LE SOMMAIRE", "#sommaire", C(-600, 814, 250, { h: 50, fs: 17 }), CACHE, bt(k.c2, k.c5)),
+        ] },
+        { alias: "Au sommaire", ancre: "sommaire", h: 0, hb: 130, hm: 0, hbm: 90, c: { bg: k.c4, dep: "hidden" }, bords: { haut: { type: "main", amp: 26, n: 34, graine: 2 }, bas: { type: "main", amp: 22, n: 30, graine: 7 } }, objets: [
+          F("", C(-500, 110, 1000, { h: 300, jusqua: "Sommaire", pad: 60 }), M(70, { h: 300, jusqua: "Sommaire", pad: 30 }), c({ bg: k.c1 }, papier, dur(8, 12)), "Page"), scotch(-570, 90, 170, -38, -180, 60, 90), scotch(400, 92, 170, 36, 92, 62, 90, 30, k.a("c3", 80)),
+          T("Au sommaire", C(-440, 160, 700), C(-145, 104, 290), "t2", N, "Titre"), X("tableau", { lignes: "3 | Comment plier un journal pour qu'il tienne debout\n8 | Interview de la dame qui collectionne les tickets de caisse\n14 | Sept slogans qui n'ont servi à rien\n19 | Recette : colle à la farine, version rapide\n22 | Un poster, à l'envers", entete: false, col1: true, traits: "h", be: 2, bc: k.c2, tc: k.c2, c1: k.c3, px: 12, py: 15 }, C(-440, "+20", 880, { he: 330, fs: 22 }), C(-145, "+12", 290, { he: 440, fs: 17 }), { st: "t5", color: k.c2 }, "Sommaire"),
+        ] },
+        { alias: "Le dernier cri", h: 700, hm: 760, c: { dep: "hidden" }, objets: [
+          mor("radio", -590, 110, 640, 460, -4, -178, 60, 330, 240, -3, 4), scotch(-360, 90, 170, 5, -60, 46, 100), T("On a une radio !", C(120, 130, 480, { rot: -3, fs: 52 }), M(330, { rot: -3, fs: 34 }), "t3", { color: k.c3 }, "Titre au feutre"), T("Tous les jeudis à 21 h, une heure de bruits découpés : des portes, des gares, une machine à laver et le répondeur de quelqu'un.", C(120, 220, 440), M(390), "t4", N, "Texte"), B("ÉCOUTER", "#", C(120, 440, 210, { h: 58, fs: 19 }), M(560, { w: 180, h: 54, fs: 17 }), bt(k.c5, k.c2)),
+          F("flechetordue", C(350, 430, 130, { h: 90, rot: 170 }), C(50, 560, 84, { h: 56, rot: 170 }), { bg: k.c4 }, "Flèche"), T("fort, de préférence", C(440, 490, 200, { fs: 21, rot: -6 }), C(28, 624, 150, { fs: 18, rot: -5 }), "t3", { color: k.c4 }, "Remarque"),
+        ] },
+      ] },
+      { f: "numeros.html", nom: "Numéros", idee: "Toutes les couvertures, scotchées au mur.", sections: () => [
+        { alias: "Les numéros", h: 1400, hm: 1610, c: { dep: "hidden" }, objets: [
+          T(rancon("LES NUMÉROS"), C(-580, 40, 1000, { fs: 92 }), M(24, { fs: 46, lh: 1.2 }), "t1", {}, "Grand titre"), T("Tirés à 200 exemplaires, sauf le 3, tiré à 11 parce que l'encre a coulé.", C(-580, 168, 760), M(146), "t4", N, "Chapô"),
+          ...[["tour", "n° 6", "La ville vue d'en bas", k.c3, -3], ["fleur", "n° 5", "Ce qui pousse dans les fissures", k.c5, 2], ["bouche", "n° 4", "Parler la bouche pleine", k.c4, -1.5], ["main", "n° 3", "Montrer du doigt (épuisé)", k.c5, 3], ["oeil", "n° 2", "Regarder ailleurs", k.c3, -2], ["radio", "n° 1", "Allô ?", k.c4, 1.5]].flatMap(([im, n, t, co, r], i) => { const x = -570 + (i % 3) * 395, y = 270 + Math.floor(i / 3) * 540, mx = i % 2 ? 6 : -168, my = 250 + Math.floor(i / 2) * 440, q = incline(x + 170, y + 230, r), mw = 162, m = incline(mx + 81, my + 200, r * .7), cl = co === k.c5 ? k.c2 : k.c1; return [
+            F("", q(x, y, 340, 460), m(mx, my, mw, 400), c({ bg: co }, dur(6, 10), { sv: { sc: 1.03, duree: 200 } }), "Couverture " + (i + 1)), I(im, q(x + 20, y + 20, 300, 300), m(mx + 10, my + 10, mw - 20, 200), {}, "Image " + (i + 1)), T(n, q(x + 20, y + 334, 300, 44, { fs: 36 }), m(mx + 12, my + 222, mw - 24, 34, { fs: 27 }), "t3", { color: cl }, "Numéro " + (i + 1)), T(t, q(x + 20, y + 382, 300, 60, { lh: 1.3 }), m(mx + 12, my + 262, mw - 24, 120, { lh: 1.3, fs: 17 }), "t5", { color: cl }, "Sujet " + (i + 1)), scotch(x + 110, y - 22, 120, r - 4, mx + 46, my - 14, 70, r, [k.a("c5", 82), k.a("c3", 82)][co === k.c3 ? 0 : 1])]; }),
+        ] },
+      ] },
+      { f: "manifeste.html", nom: "Manifeste", idee: "Le manifeste en sept points, écrit au feutre sur du papier déchiré.", sections: () => [
+        { alias: "Le manifeste", h: 1330, hm: 1440, c: { bg: k.c5, dep: "hidden" }, objets: [
+          T(rancon("MANIFESTE"), C(-580, 50, 1160, { fs: 124 }), M(38, { fs: 41 }), "t1", mil, "Grand titre"),
+          ...["On ne demande pas la permission à une agrafeuse.", "Toute faute de frappe est une trouvaille.", "Le gris n'existe pas, il n'y a que des points trop petits.", "Une page blanche est une page qui a peur.", "On signe ensemble, ou pas du tout.", "Ce qui est droit sera découpé.", "Le point sept a été mangé par le chien."].flatMap((t, i) => { const g = i % 2, x = g ? -60 : -600, y = 230 + i * 142, r = g ? 1.6 : -1.8, my = 150 + i * 172; return [F("dechire", C(x, y, 660, { h: 124, rot: r }), C(-180 + g * 10, my, 350, { h: 150, rot: r * .7 }), c({ bg: [k.c1, k.c3, k.c1, k.c4][i % 4] }, dur(4, 7), entre(g ? "versGauche" : "versDroite")), "Papier " + (i + 1)), T(String(i + 1), C(x + 30, y + 28, 70, { fs: 60, lh: 1.1, rot: r }), C(-160 + g * 10, my + 42, 50, { fs: 40, lh: 1.1, rot: r * .7 }), "t2", { color: [k.c3, k.c1, k.c4, k.c5][i % 4] }, "Point " + (i + 1)), T(t, C(x + 114, y + 26, 500, { rot: r, fs: 28, he: 72 }), C(-106 + g * 10, my + 30, 258, { rot: r * .7, fs: 22 }), "t3", { color: i % 4 === 3 ? k.c1 : k.c2 }, "Phrase " + (i + 1))]; }),
+        ] },
+      ] },
+      { f: "atelier.html", nom: "Atelier", idee: "L'atelier du samedi : ce qu'on y fait, ce qu'on apporte, et les dates.", sections: () => [
+        { alias: "L'atelier", h: 0, hb: 120, hm: 0, hbm: 90, c: { dep: "hidden" }, objets: [
+          T(rancon("SAMEDI|ON COUPE"), C(-580, 50, 700, { fs: 92, lh: 1.16 }), M(28, { fs: 50, lh: 1.16 }), "t1", {}, "Grand titre"), T("Deux heures, une table, des vieux magazines et des ciseaux qui coupent vraiment. On repart avec ses huit pages.", C(-580, "+24", 560), M("+18"), "t4", N, "Chapô"), B("JE VIENS", "ecrire.html", C(-580, "+26", 220, { h: 58, fs: 19 }), M("+20", { w: 190, h: 54, fs: 17 }), bt(k.c3, k.c2)),
+          mor("fleur", 180, 60, 380, 500, 5, -130, null, null, null, null, 6).map((v, i) => i === 3 ? C(-120, "+36", 240, Object.assign({ h: 310, rot: 4 }, coupe(6))) : v), scotch(300, 46, 160, -6), F("", C(-10, 600, 10, { h: 30 }), CACHE, { bg: "#00000000" }, "Écart"),
+        ] },
+        { alias: "À apporter", h: 560, hm: 760, c: { bg: k.c3, dep: "hidden" }, bords: { haut: { type: "main", amp: 24, n: 32, graine: 9 }, bas: { type: "main", amp: 24, n: 32, graine: 3 } }, objets: [
+          ...[["À apporter", "un vieux magazine<br>une phrase entendue dans le bus<br>un tablier, si vous y tenez", k.c1, -2], ["On a déjà", "les ciseaux, la colle<br>la photocopieuse (susceptible)<br>du thé", k.c5, 1.5], ["Les dates", "sa 11 avril, 14 h<br>sa 9 mai, 14 h<br>sa 13 juin, 14 h", k.c1, -1]].flatMap(([t, x, co, r], i) => { const px = -590 + i * 400, my = 70 + i * 218, q = incline(px + 185, 270, r), m = incline(0, my + 95, r * .7); return [F(["note", {}], q(px, 110, 370, 320), m(-165, my, 330, 190), c({ bg: co }, dur(6, 9)), "Papier " + (i + 1)), T(t, q(px + 30, 146, 310, 44, { fs: 36 }), m(-142, my + 20, 280, 32, { fs: 27 }), "t3", { color: k.c4 }, "Liste " + (i + 1)), T(x, q(px + 30, 210, 310, 150), m(-142, my + 58, 244, 100, { fs: 16.5, lh: 1.4 }), "t5", N, "Contenu " + (i + 1))]; }),
+        ] },
+      ] },
+      { f: "ecrire.html", nom: "Écrire", idee: "Une lettre à remplir, posée sur la table, avec son timbre.", sections: () => [
+        { alias: "La lettre", h: 0, hb: 130, hm: 0, hbm: 90, c: { bg: k.c4, dep: "hidden" }, objets: [
+          F("", C(-500, 60, 1000, { h: 600, jusqua: "Formulaire", pad: 60 }), M(30, { x: -176, w: 352, h: 600, jusqua: "Formulaire", pad: 30 }), c({ bg: k.c1 }, papier, dur(10, 14)), "Lettre"), T(rancon("ÉCRIVEZ NOUS"), C(-440, 110, 640, { fs: 66 }), C(-150, 60, 210, { fs: 36, lh: 1.25 }), "t1", {}, "Grand titre"), F(["timbre", {}], C(300, 90, 150, { h: 180, rot: 5 }), C(74, 50, 86, { h: 104, rot: 5 }), { bg: k.c3 }, "Timbre"), I("bouche", C(316, 108, 118, { h: 144, rot: 5 }), C(84, 61, 66, { h: 82, rot: 5 }), {}, "Image du timbre"),
+          T("Un texte, une image, une plainte, une recette. On publie presque tout, et on répond à la main.", C(-440, 290, 640), C(-150, 180, 300), "t4", N, "Chapô"), X("formulaire", { champs: [{ l: "Votre nom, ou un faux", type: "texte", req: true }, { l: "Votre e-mail, un vrai", type: "email", req: true }, { l: "Ce que vous avez à dire", type: "zone", req: true, rows: 6 }], objet: "Une lettre pour Ciseaux", bouton: "Glisser sous la porte", cols: 1, gap: 18, cf: "#ffffff", ce: 3, cb: k.c2, cr: 0, bf: k.c3, bc: k.c2, br: 0 }, C(-440, "+26", 880, { he: 440 }), C(-150, "+18", 300, { he: 430 }), { color: k.c2, st: "t5" }, "Formulaire"),
+          scotch(-580, 40, 180, -40, -190, 16, 90), scotch(420, 620, 170, -42, null),
+        ] },
+      ] },
+    ],
+  };
+});
