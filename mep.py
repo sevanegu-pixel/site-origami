@@ -210,8 +210,10 @@ document.addEventListener("submit",function(e){var f=e.target;if(!f.hasAttribute
 def adresses_formulaires(pages, r):
     """formulaires.json, à la racine du site : les adresses auxquelles le script des formulaires accepte d'envoyer (celle du site, et toutes
     celles qu'écrivent ses pages et ses réglages, donc celles données aux formulaires). Le script la relit sur le site en ligne : un visiteur ne
-    peut pas faire partir de mail vers une adresse que le site ne montre pas."""
-    vues = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", json.dumps(pages, ensure_ascii=False)))
+    peut pas faire partir de mail vers une adresse que le site ne montre pas. Les modèles de mails, eux, ne sont pas dans les pages."""
+    def sans_mails(k, e):
+        return dict(e, page={c: x for c, x in e["page"].items() if c != "mails"}) if k == CLE_SITE and isinstance(e, dict) and isinstance(e.get("page"), dict) else e
+    vues = set(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", json.dumps({k: sans_mails(k, e) for k, e in pages.items()}, ensure_ascii=False)))
     if r.get("mail"):
         vues.add(r["mail"])
     fiches = fiches_formulaires(pages)
@@ -259,6 +261,31 @@ def fiches_formulaires(pages):
                 cherche(v)
     cherche(pages)
     return rend
+
+
+ADRESSE_MAILS = "https://mails.invalid/"      # MailsModeles.BASE (editeur/mails-modeles.js) : l'adresse convenue des images et des polices d'un mail
+
+
+def mails_du_site(pages, base):
+    """Les mails automatiques du site (fenêtre « Mails » de l'éditeur), prêts à remplir : { "mails/<numéro>.json": { objet, html, texte } }. Les scripts
+    Google du site (formulaires, réservations) les lisent là. base : l'adresse du site en ligne ; sans elle, rien : les images d'un mail en ont besoin."""
+    if not base:
+        return {}
+    base, rend = base.rstrip("/") + "/", {}
+    mails = ((pages.get(CLE_SITE) or {}).get("page") or {}).get("mails")
+    for k, m in sorted(mails.items() if isinstance(mails, dict) else ()):
+        fait = m.get("fait") if isinstance(m, dict) else None
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,60}", k) and isinstance(fait, dict):
+            rend[f"mails/{k}.json"] = json.dumps({c: str(fait.get(c) or "").replace(ADRESSE_MAILS, base) for c in ("objet", "html", "texte")}, ensure_ascii=False)
+    return rend
+
+
+def ecrit_fichiers(out, fichiers):
+    for f, texte in fichiers.items():
+        p = os.path.join(out, *f.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as e:
+            e.write(texte)
 
 
 def figeScript(vises):
@@ -607,6 +634,8 @@ def annexes(dossier, version, pages, r):
         rend["robots.txt"] += f"Sitemap: {r['adresse']}/sitemap.xml\n"
     if r.get("envoi"):      # le script des formulaires y lit les adresses auxquelles il peut écrire (editeur/envoi-formulaires.js)
         rend["formulaires.json"] = adresses_formulaires(pages, r)
+    if not r.get("provisoire"):
+        rend.update(mails_du_site(pages, r.get("adresse")))
     rend["agenda.ics"] = fichier_agenda(pages, r)
     return {f: x for f, x in rend.items() if x}
 
@@ -834,10 +863,15 @@ def polices_ici(dossiers):
         print("Police pas encore rapatriée (outils/polices_pages.py) :", a)
 
 
+POLICE_MAIL = re.compile(r'url\("https?://[^"]*/polices/([a-z0-9-]+)/police\.css"\)')      # comme l'écrit MailsMoteur.compile
+
+
 def copie_polices(out, dossiers):
-    """Copie dans out/polices/ les polices du logiciel dont se servent les pages de ces dossiers, et elles seules."""
-    import shutil
+    """Copie dans out/polices/ les polices du logiciel dont se servent les pages de ces dossiers et les mails du site, et elles seules."""
+    import glob, shutil
     vues = set()
+    for p in glob.glob(os.path.join(glob.escape(out), "mails", "*.json")):
+        vues.update(POLICE_MAIL.findall(json.load(open(p, encoding="utf-8"))["html"]))
     for d in dossiers:
         for f in os.listdir(d):
             if f.endswith(".html"):
@@ -1571,7 +1605,7 @@ def inventaire(out, nom, depot="sevanegu-pixel/site-origami"):
                 site[c[len(BRUT):]], ou[c[len(BRUT):]] = valeur, c
             elif c.startswith("editeur/") and c not in A_PART:
                 logiciel[c] = valeur
-            elif c.startswith("editeur/") or not (c.endswith(".html") and "/" in c):      # une page de l'aperçu, avec ses réglages, ne sert qu'en ligne
+            elif c.startswith("editeur/") or not (c.endswith(".html") and "/" in c or c.startswith("mails/")):      # une page de l'aperçu, avec ses réglages, ne sert qu'en ligne ; les mails prêts aussi
                 site[c] = valeur
     commit = os.environ.get("GITHUB_SHA") or ""
     if not commit:
