@@ -40,8 +40,8 @@
 .ml-mot button{background:none;border:0;padding:0;color:#b9a9ff;font-weight:600}
 .ml-apercu{position:absolute;z-index:55;width:330px;padding:8px;background:#1b1826;border:1px solid #3a3553;border-radius:12px;box-shadow:0 16px 50px #000b;pointer-events:none}
 .ml-apercu p{margin:7px 2px 0;font-size:11.5px;color:var(--doux)}
-.ml-vig{position:relative;overflow:hidden;background:#fff;border-radius:6px}
-.ml-vig iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
+.ml-vig{position:relative;overflow:hidden;background:#1b1826;border-radius:6px}
+.ml-vig iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:inherit}
 
 /* ---------- le créateur ---------- */
 .ml-cr{display:grid;grid-template:"haut haut haut" auto "gauche centre droite" minmax(0,1fr) / 232px minmax(0,1fr) 312px}

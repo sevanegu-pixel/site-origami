@@ -97,13 +97,13 @@ const MailsEcran = (() => {
   const hauteurDe = D => { const t = D.body.lastElementChild; return t ? Math.ceil(t.getBoundingClientRect().bottom - D.body.getBoundingClientRect().top) : 0; };
   const rempli = (m, valeurs) => MM.remplit(MM.compile(m, { but: "voir" }), Object.assign(MM.exemple(m.pour), valeurs));
 
-  /* ---------- les vignettes : le vrai mail, en petit, dessiné quand il arrive à l'écran ---------- */
+  /* ---------- les vignettes : le vrai mail, en petit, dessiné quand il arrive à l'écran (un cadre déplacé dans la page se recharge, vide : il est redessiné) ---------- */
   const vues = new Set(); let minute = 0;
   function dessine(E) {
     const v = E.__vig; if (!v || !v.vue) return;
-    if (!v.cadre) { v.cadre = cadre(E.ownerDocument); v.cadre.f.tabIndex = -1; v.cadre.f.setAttribute("aria-hidden", "true"); v.cadre.f.setAttribute("scrolling", "no"); E.appendChild(v.cadre.f); v.cadre.pret.then(() => { v.la = true; dessine(E); }); return; }
+    if (!v.cadre) { v.cadre = cadre(E.ownerDocument); v.cadre.f.tabIndex = -1; v.cadre.f.setAttribute("aria-hidden", "true"); v.cadre.f.setAttribute("scrolling", "no"); E.appendChild(v.cadre.f); v.cadre.pret.then(() => { v.la = true; dessine(E); v.cadre.f.addEventListener("load", () => { v.html = null; dessine(E); }); }); return; }
     if (!v.la || !E.isConnected) return;
-    const c = rempli(v.m, v.valeurs); if (v.html === c.html) return cale(E); v.html = c.html; montre(v.cadre.f.contentDocument, lis(c.html)); v.cadre.f.contentDocument.documentElement.style.overflow = "hidden"; cale(E);
+    const c = rempli(v.m, v.valeurs); if (v.html === c.html) return cale(E); v.html = c.html; E.style.backgroundColor = (/<body[^>]*background-color:([^;"]+)/.exec(c.html) || [])[1] || ""; montre(v.cadre.f.contentDocument, lis(c.html)); v.cadre.f.contentDocument.documentElement.style.overflow = "hidden"; cale(E);
   }
   function cale(E) {
     const v = E.__vig, l = E.clientWidth; if (!v || !v.cadre || !l) return;
