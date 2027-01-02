@@ -415,7 +415,8 @@ const Fil = (() => {
       ecritFeuille(st, s.join(",") + "{outline:3px solid #ffd400!important;outline-offset:3px!important}"); clearTimeout(montre.t); montre.t = setTimeout(() => { if (st.isConnected) ecritFeuille(st, ""); }, 1300);
     }, ecran ? 260 : 0);
   }
-  function arrive() { const m = montrer; montrer = null; if (m && m.v === version && m.f === page) setTimeout(() => montre(m.x, m.arriere), 60); }      // la page demandée vient de s'afficher (brancheCadre, editeur.js)
+  function ditLa(mot, duree, b) { dit(mot, duree, b); if (montrer) montrer.redit = () => { if (!motTenu || motTenu === mot) dit(mot, duree, b); }; }      // l'appli change de page : le mot compte son temps à partir de l'arrivée (un ordinateur lent met plusieurs secondes)
+  function arrive() { const m = montrer; montrer = null; if (m && m.v === version && m.f === page) { if (m.redit) m.redit(); setTimeout(() => montre(m.x, m.arriere), 60); } }      // la page demandée vient de s'afficher (brancheCadre, editeur.js)
   function amene(x, arriere) {        // l'appli va là où la chose se voit. Rend vrai si elle a changé de page
     const L = lieu(x, arriere); if (L.v === version && L.f === page) { montre(x, arriere); return false; }
     if (L.v !== version) { version = L.v; try { localStorage.setItem("mep-version", version); } catch (e) {} }
@@ -428,7 +429,7 @@ const Fil = (() => {
     const ou = d.tous && !d.entier ? ", sur toutes les pages" : la && /toutes les pages$/.test(d.nom) ? (ailleurs ? `. Voici la page « ${la} »` : "") : la && !/(^| )page «/i.test(d.nom) ? `, sur la page « ${la} »` : "";
     const mot = arriere && x.retour ? x.retour : x.r || (x.tei && d.nom === "Couleurs du site") ? `${d.nom} : ${arriere ? "le dernier geste est annulé" : "le geste est rétabli"}`
       : d.quoi && d.sorte === (arriere ? "retrait" : "ajout") ? `${d.quoi} ${d.pluriel ? "sont" : "est"} de retour${d.ou}${ou}` : `${arriere ? "Annulé" : "Rétabli"} : ${petit(d.nom)}${ou}`;
-    dit(mot, 7000, arriere ? { t: "Rétablir", aide: "Refaire ce qui vient d'être annulé (⇧⌘Z)", f: retablit } : { t: "Annuler", aide: "L'annuler de nouveau (⌘Z)", f: annule }); return mot;
+    ditLa(mot, 7000, arriere ? { t: "Rétablir", aide: "Refaire ce qui vient d'être annulé (⇧⌘Z)", f: retablit } : { t: "Annuler", aide: "L'annuler de nouveau (⌘Z)", f: annule }); return mot;
   }
   function agit(arriere, surPlace) {  // rend ce qui vient d'être fait, en mots, ou rien ; surPlace : depuis une fenêtre qui le montre, sans changer de page
     fermeListe(); if (rec) { finRec(false); return ""; }
@@ -465,7 +466,7 @@ const Fil = (() => {
     fermeListe(); if (!n || jadis || G) return; const x = va(n); if (!x) return;
     const y = n > 0 ? prochaine(true) : x, ailleurs = y ? amene(y, false) : false, combien_ = Math.abs(n);
     if (!y && !existe(version, page)) { page = "index.html"; listes(); window.ouvre(); }
-    dit(`${combien_ > 1 ? combien_ + " actions" : "Une action"} ${n > 0 ? "annulée" : "rétablie"}${combien_ > 1 ? "s" : ""}${y ? `. Dernière action ${n > 0 ? "gardée" : "faite"} : ${petit(decrit(y).nom)}` : " : le site est comme à l'ouverture"}${ailleurs ? `, sur la page « ${nomPage(page)} »` : ""}`, 8000, { t: n > 0 ? "Rétablir" : "Annuler", aide: "Revenir là où l'on était", f: () => saute(-n) });
+    ditLa(`${combien_ > 1 ? combien_ + " actions" : "Une action"} ${n > 0 ? "annulée" : "rétablie"}${combien_ > 1 ? "s" : ""}${y ? `. Dernière action ${n > 0 ? "gardée" : "faite"} : ${petit(decrit(y).nom)}` : " : le site est comme à l'ouverture"}${ailleurs ? `, sur la page « ${nomPage(page)} »` : ""}`, 8000, { t: n > 0 ? "Rétablir" : "Annuler", aide: "Revenir là où l'on était", f: () => saute(-n) });
   }
   bouton.onclick = () => (boite.hidden ? ouvreListe() : fermeListe());
   boite.addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; if (b.dataset.va != null) saute(+b.dataset.va); else if ("plus" in b.dataset) { const L = boite.querySelector(".fil-l"), h = L.scrollTop; combien += 80; peintListe(); boite.querySelector(".fil-l").scrollTop = h; } else if ("histoire" in b.dataset) { fermeListe(); fenetreHistoire(); } });
