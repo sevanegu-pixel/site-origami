@@ -11,7 +11,7 @@ const AgdFenetre = (() => {
   const noteVue = () => { try { localStorage.setItem(CLE_VUE, JSON.stringify(V)); } catch (e) {} };
   const MANQUES = { h: ["sans heure", x => !x.h && !x.d2], l: ["sans lieu", x => !x.lieu && !x.ville], b: ["en brouillon", x => x.cache] };
   let R = null, mois = A.auj().slice(0, 7), choix = [], sur = null, ancre = "", q = "", manque = "", vite = "", pop = null, grand = null, mot = null, horlogeMot = 0;
-  let appui = false, attendue = false, muet = false, vu = null, horloge = 0, tape = null, gestes = null;
+  let appui = false, attendue = false, muet = false, enPose = false, vu = null, horloge = 0, tape = null, gestes = null;
   const r$ = s => R && R.querySelector(s), D_ = () => R ? R.ownerDocument : document;
   const ic = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
   const IC = { double: ic("M5.5 5.5h8v8h-8zM10.500 5.500v-3h-8v8h3"), ote: ic("M3 4.500h10M6.500 4.500v-2h3v2M4.500 4.500l.6 9h5.800l.6-9"), loupe: ic("M7 2.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM10.300 10.300l3.200 3.200"), image: ic("M2.500 3.500h11v9h-11zM2.500 10.500l3-3 3 3 2-2 3 3"), lieu: ic("M8 14s4.500-4.500 4.500-7.500a4.500 4.500 0 0 0-9 0C3.500 9.500 8 14 8 14zM8 5v3") };
@@ -40,7 +40,7 @@ const AgdFenetre = (() => {
   function pose(z, html) {
     if (!z || z.__h === html) return;
     const a = z.ownerDocument.activeElement, dedans = a && a !== z && z.contains(a), k = dedans ? a.dataset.k || a.dataset.champ : "", sel_ = k && /^(text|search|textarea)$/.test(a.type) ? [a.selectionStart, a.selectionEnd] : null, y = z.scrollTop, frappe = k && a.dataset.k && tape === a && a.value !== a.defaultValue ? a.value : null;      // frappe : ce qu'on y tape, pas encore noté
-    if (dedans) a.__du = false; z.__h = html; z.innerHTML = html; z.scrollTop = y; tape = null;
+    if (dedans) a.__du = false; z.__h = html; enPose = true; try { z.innerHTML = html; } finally { enPose = false; } z.scrollTop = y; tape = null;
     if (k) { const n = z.querySelector(`[data-k="${k}"],[data-champ="${k}"]`); if (n) { muet = true; n.focus({ preventScroll: true }); muet = false; if (frappe !== null && n.value !== frappe) { n.value = frappe; n.__du = true; tape = n; } if (sel_) try { n.setSelectionRange(sel_[0], sel_[1]); } catch (e) {} } }
     else if (dedans) foyer();
   }
@@ -523,7 +523,7 @@ const AgdFenetre = (() => {
       if (d.sugg) propose(e);
     });
     r.addEventListener("change", ev => {
-      const e = ev.target, d = e.dataset; e.__du = false; if (e.tagName === "SELECT") setTimeout(lache, 0);
+      const e = ev.target, d = e.dataset; if (enPose) return; e.__du = false; if (e.tagName === "SELECT") setTimeout(lache, 0);
       if (d.champ) { if (e.tagName === "SELECT" || e.type !== "checkbox") champLibre(d.champ, e.value, true); return; }
       if (!d.k) return;
       if (pop && pop.t === "sugg" && pop.k === d.k && appui) return;      // le clic sur une proposition arrive : c'est elle qui compte
@@ -544,7 +544,7 @@ const AgdFenetre = (() => {
     }, true);
     r.addEventListener("mousedown", ev => { if (ev.target.closest(".agd-pop") && !/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) ev.preventDefault(); });
     const lache = () => { appui = false; if (attendue) { attendue = false; tantot(); } };
-    ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, ev => { if (!(ev.target && ev.target.tagName === "SELECT")) setTimeout(lache, 0); }, true)); W.addEventListener("pointermove", ev => { if (appui && !ev.buttons && !(D_().activeElement || {}).matches("select")) lache(); }, true);
+    ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, ev => { if (n === "blur" && ev.target !== W) return; if (!(ev.target && ev.target.tagName === "SELECT")) setTimeout(lache, 0); }, true)); W.addEventListener("pointermove", ev => { if (appui && !ev.buttons && !(D_().activeElement || {}).matches("select")) lache(); }, true);
     r.addEventListener("focusout", ev => { const e = ev.target; if (e.tagName === "SELECT") setTimeout(lache, 0); if (e.__du) e.dispatchEvent(new Event("change", { bubbles: true })); });      // une case refaite pendant qu'on y tapait ne dit pas d'elle-même qu'elle a changé
     K.addEventListener("keydown", ev => {
       const e = ev.target, cmd = ev.metaKey || ev.ctrlKey, k = ev.key, ecrire = /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|radio|color)$/.test(e.type), c = (e.dataset || {}).champ, fait = fn => { ev.preventDefault(); ev.stopPropagation(); fn(); };

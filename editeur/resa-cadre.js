@@ -9,12 +9,12 @@ const ResaCadre = (() => {
   const ECRIT = /^(INPUT|TEXTAREA|SELECT)$/, ecrire = e => !!e && ECRIT.test(e.tagName || "") && !/^(checkbox|radio|color|button)$/.test(e.type);
   function cadre(r, o) {
     const D = () => r.ownerDocument, r$ = s => r.querySelector(s), tout = () => r$(o.ou);
-    let appui = false, attendue = false, muet = false, fini = false, retenu = false; const C = { pop: null, mot: null, tape: null };
+    let appui = false, attendue = false, muet = false, enPose = false, fini = false, retenu = false; const C = { pop: null, mot: null, tape: null };
     /* une zone ne se refait que si elle change, et rend sa place à la case où l'on est */
     function pose(z, html) {
       if (!z || z.__h === html) return;
       const a = D().activeElement, dedans = a && a !== z && z.contains(a), k = dedans ? a.dataset.k || a.dataset.champ : "", sel_ = k && /^(text|search|textarea)$/.test(a.type) ? [a.selectionStart, a.selectionEnd] : null, y = z.scrollTop, frappe = k && a.dataset.k && C.tape === a && a.value !== a.defaultValue ? a.value : null;      // frappe : ce qu'on y tape, pas encore noté
-      if (dedans) a.__du = false; z.__h = html; z.innerHTML = html; z.scrollTop = y; if (dedans) C.tape = null;
+      if (dedans) a.__du = false; z.__h = html; enPose = true; try { z.innerHTML = html; } finally { enPose = false; } z.scrollTop = y; if (dedans) C.tape = null;
       if (k) { const n = z.querySelector(`[data-k="${k}"],[data-champ="${k}"]`); if (n) { muet = true; n.focus({ preventScroll: true }); muet = false; if (frappe !== null && n.value !== frappe) { n.value = frappe; n.__du = true; C.tape = n; } if (sel_) try { n.setSelectionRange(sel_[0], sel_[1]); } catch (e) {} } else foyer(); }
       else if (dedans) foyer();
     }
@@ -41,9 +41,10 @@ const ResaCadre = (() => {
     function fermePop() { if (C.pop) { C.pop = null; peintPop(); } }
     function propose(c, l) { if (!l || !l.length) { if (C.pop && C.pop.t === "sugg") fermePop(); return; } C.pop = { t: "sugg", l, i: -1, k: c.dataset.k || c.dataset.champ, ancre: ancreDe(c), large: c.offsetWidth }; peintPop(); }
     function bougePop(sens) { const p = C.pop, n = p && p.l ? p.l.length : 0; if (!n) return false; p.i = (p.i + sens + n + (p.i < 0 && sens < 0 ? 1 : 0)) % n; peintPop(); const x = r$(".rs-pop .rs-s.on"); if (x) x.scrollIntoView({ block: "nearest" }); return true; }
-    /* tant que le bouton est enfoncé, ou qu'une liste est dépliée, rien ne se repeint dessous : le clic ou le choix se perdrait */
+    /* (Chrome dit « change » d'une case à moitié écrite qu'on lui retire en repeignant : enPose le fait taire. Le « blur » écouté plus bas est celui de la fenêtre, pas des cases)
+       tant que le bouton est enfoncé, ou qu'une liste est dépliée, rien ne se repeint dessous : le clic ou le choix se perdrait */
     const lache = () => { appui = false; if (attendue) { attendue = false; tantot(); } };
-    const W = D().defaultView, leve = ev => { if (!(ev.target && ev.target.tagName === "SELECT")) setTimeout(lache, 0); }, passe = ev => { if (appui && !ev.buttons && !(D().activeElement || {}).matches("select")) lache(); };
+    const W = D().defaultView, leve = ev => { if (ev.type === "blur" && ev.target !== W) return; if (!(ev.target && ev.target.tagName === "SELECT")) setTimeout(lache, 0); }, passe = ev => { if (appui && !ev.buttons && !(D().activeElement || {}).matches("select")) lache(); };
     r.addEventListener("pointerdown", ev => {
       const t = ev.target; if (C.pop && !t.closest(".rs-pop") && !(t.dataset && t.dataset.sugg)) fermePop();
       if (t.closest(".rs-pop") && !ECRIT.test(t.tagName)) ev.preventDefault();      // la case garde le clavier pendant qu'on choisit une proposition
@@ -52,7 +53,7 @@ const ResaCadre = (() => {
     r.addEventListener("mousedown", ev => { if (ev.target.closest(".rs-pop") && !ECRIT.test(ev.target.tagName)) ev.preventDefault(); });
     r.addEventListener("click", () => { const due = attendue; appui = attendue = false; if (due) tantot(); }, true);
     r.addEventListener("focusout", ev => { const e = ev.target; if (e.tagName === "SELECT") setTimeout(lache, 0); if (e.__du) e.dispatchEvent(new Event("change", { bubbles: true })); });      // une case refaite pendant qu'on y tapait ne dit pas d'elle-même qu'elle a changé
-    r.addEventListener("change", ev => { ev.target.__du = false; if (ev.target.tagName === "SELECT") setTimeout(lache, 0); }, true);
+    r.addEventListener("change", ev => { if (enPose) return ev.stopImmediatePropagation(); ev.target.__du = false; if (ev.target.tagName === "SELECT") setTimeout(lache, 0); }, true);
     ["pointerup", "pointercancel", "blur"].forEach(n => W.addEventListener(n, leve, true)); W.addEventListener("pointermove", passe, true);
     const ferme = () => { fini = true; clearTimeout(parle.t); clearTimeout(tantot.t); ["pointerup", "pointercancel", "blur"].forEach(n => W.removeEventListener(n, leve, true)); W.removeEventListener("pointermove", passe, true); };
     return Object.assign(C, { r, r$, tout, D, pose, foyer, repeint, tantot, plusTard, parle, motHtml, peintPied, peintPop, ouvrePop, fermePop, propose, bougePop, ancreDe, ferme, muet: () => muet, appui: v => { if (v !== undefined) { appui = v; if (!v) attendue = false; } return appui; } });
