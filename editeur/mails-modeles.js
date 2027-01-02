@@ -299,7 +299,7 @@ const MailsModeles = (() => {
     const neufs = {}, soucis = [];
     for (const id of ids) {
       const m = copie(l[id]), manque = garnit(m).manque;
-      if (manque.length) soucis.push(...(await MailsImages.range(manque)).map(x => `« ${m.nom} » : ${x}`));
+      if (manque.length) soucis.push(...(await MailsImages.range(manque).catch(e => [e.message])).map(x => `« ${m.nom} » : ${x}`));
       const c = garnit(m).c; m.fait = { objet: c.objet, html: c.html, texte: c.texte };
       if (JSON.stringify(m) !== JSON.stringify(l[id])) neufs[id] = m;
     }
