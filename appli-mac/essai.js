@@ -2310,6 +2310,32 @@ if (Teintes.la()) {
   }
   verifie(JSON.stringify(P) === P351 && JSON.stringify(store.pages[CLE_AGD] || null) === e351, "l'agenda et les réservations sont comme avant");
 }
+// 352. Réserver sur le site (resa-site.js, resa-vit.js) : l'aperçu de la fenêtre des visiteurs suit les réglages, les mails se lisent, et en « Naviguer » un bouton
+// de la page l'ouvre. Rien ne part. L'agenda, la page et les réservations sont remis comme ils étaient.
+{
+  choisit(null); range(); const P352 = JSON.stringify(P), n352 = pile.length, e352 = JSON.stringify(store.pages[CLE_AGD] || null), sales352 = [...sales], vue352 = localStorage.getItem("mep-resa-vue"), dort352 = ms => new Promise(f => setTimeout(f, ms));
+  await ResaLiens.prete(); let avant352 = null; Resa.branche({ garde: o => { avant352 = JSON.stringify(o); } }); Resa.garde(); Resa.branche({ garde: () => {} });
+  const an = new Date().getFullYear() + 1, q = s => { const r = ATELIER_FENETRE.ouverte("resa"); return r && r.querySelector(s); }, vu = () => { const f = q(".rs-ss iframe:not(.ml)"), h = f && f.contentDocument && f.contentDocument.querySelector("mep-resa"); return h && h.shadowRoot && h.shadowRoot.querySelector("dialog"); };
+  const mots = b => b ? b.textContent.replace(/\s+/g, " ") : "", clic = e => { ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(t => e.dispatchEvent(new (t[0] === "p" ? PointerEvent : MouseEvent)(t, { bubbles: true, cancelable: true, button: 0 }))); e.click(); }, page = () => { const h = doc.querySelector("mep-resa"); return h && h.shadowRoot.querySelector("dialog"); };
+  try {
+    localStorage.removeItem("mep-resa-vue"); Resa.charge(null);
+    Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
+    document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
+    await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
+    const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
+    ATELIER_FENETRE.ferme("resa"); await dort352(60);
+    win.scrollTo({ top: 0, behavior: "instant" }); ajoute("bouton", { html: "Je réserve", href: "#resa-e1" }, 200, 50, { nom: "Réserver" }); rendu(); valide(); peint(); await dort352(60);
+    const c = document.querySelector("#panneau [data-fen-lien]"); verifie([...document.querySelectorAll("#panneau [data-fen-lien]")].some(x => x.value === "#resa-e1" && /pâtes/.test(x.selectedOptions[0].textContent)), "le volet du bouton dit qu'il mène à cette réservation (" + (c && c.value) + ")");
+    const b = doc.querySelector('mep-a a[href="#resa-e1"]'); clic(b); await dort352(150); verifie(!page(), "en « Éditer », le bouton n'ouvre rien");
+    passeMode("nav"); clic(b); await attends(() => page() && page().open, "la fenêtre des visiteurs sur la page", 8000); verifie(/Des pâtes au seum/.test(mots(page())) && /Réduit/.test(mots(page())), "en « Naviguer », il ouvre la réservation comme chez le visiteur");
+    passeMode("edit"); verifie(!doc.querySelector("mep-resa"), "revenir à « Éditer » la ferme");
+  } finally {
+    passeMode("edit"); ATELIER_FENETRE.ferme("resa"); choisit(null); while (pile.length > n352) recule(pile, avenir); await dort352(60); if (e352 === "null") delete store.pages[CLE_AGD]; else store.pages[CLE_AGD] = JSON.parse(e352); Agd.relit(); Resa.charge(avant352 ? JSON.parse(avant352) : null); Resa.branche({ garde: ResaLiens.garde }); sales = new Set(sales352); vue352 == null ? localStorage.removeItem("mep-resa-vue") : localStorage.setItem("mep-resa-vue", vue352); await dort352(300); sales = new Set(sales352); choisit(null); peint();
+  }
+  verifie(JSON.stringify(P) === P352 && JSON.stringify(store.pages[CLE_AGD] || null) === e352, "la page, l'agenda et les réservations sont comme avant");
+}
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
   choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
