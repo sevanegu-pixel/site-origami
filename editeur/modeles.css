@@ -1,6 +1,6 @@
 /* Origami Atelier : le gestionnaire de modèles (gestion-modeles.js). Tout est sous .mm et se suffit : la fenêtre peut vivre dans un autre document. */
 .mm{--noir:#0b0a10;--fond:#15131d;--creux:#100e17;--trait:#2c2840;--lav:#9781ff;--txt:#eceaf6;--doux:#9d98b5;color-scheme:dark;color:var(--txt);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
-  position:relative;height:100%;min-height:0;display:grid;grid-template:"haut haut haut" auto "lieux liste fiche" minmax(0,1fr) / 190px minmax(0,1fr) 250px;background:var(--noir);overflow:hidden;outline:0}
+  position:relative;height:100%;min-height:0;display:grid;grid-template:"haut haut haut" auto "lieux liste fiche" minmax(0,1fr) / 216px minmax(0,1fr) 250px;background:var(--noir);overflow:hidden;outline:0}
 .mm *{box-sizing:border-box}
 .mm [hidden]{display:none!important}
 .mm button,.mm select,.mm input{font:inherit;color:inherit;margin:0}
@@ -27,7 +27,8 @@
 .mm-dossier h3{margin:0 auto 0 0;font-size:15px;text-transform:none;letter-spacing:0;color:var(--txt)}
 .mm-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .mm-t{flex-direction:column;justify-content:flex-end!important;gap:6px!important;height:104px;padding:8px 4px 6px!important;color:var(--doux);font-size:11px!important;overflow:hidden}
-.mm-t>:first-child{flex:1;min-height:0;display:grid;place-items:center;color:var(--txt);font-style:normal}
+.mm-t>:first-child{flex:1;min-height:0;max-width:100%;display:grid;place-items:center;color:var(--txt);font-style:normal}
+.mm-d{padding:0 4px}
 .mm-t>span{flex:none;height:2.3em;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;overflow:hidden}
 .mm-t.on{border-color:var(--lav);color:var(--txt);background:#9781ff1a}
 .mm-t[draggable="true"]{cursor:grab}
@@ -44,6 +45,8 @@
 .mm .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 .mm .pv.bande img{height:auto}
 .mm .pv.entier img{object-fit:contain}      /* une carte, un bouton : jamais coupés */
+.mm-t.vraie>.pv.plat{aspect-ratio:2.2}
+.mm .pv.plat img{object-position:50% 50%}
 .mm-fiche{grid-area:fiche;overflow:auto;border-left:1px solid var(--trait);padding:14px;display:flex;flex-direction:column;gap:8px}
 .mm-fiche h4{margin:4px 0 0;font-size:15px}
 .mm-fiche .mm-de{margin:0;color:var(--doux);font-size:12px}

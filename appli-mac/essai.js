@@ -2197,6 +2197,8 @@ if (Teintes.la()) {
     await GestionModeles.ouvre(); const R96 = window.ATELIER_FENETRE.ouverte("modeles"); const r96 = R96 && (R96.then ? await R96 : R96);
     await attends(() => r96 && r96.querySelector(".mm .mm-t"), "le gestionnaire « Modèles » s'ouvre", 15000);
     const mm96 = r96.querySelector(".mm"); verifie(mm96.ownerDocument.defaultView.getComputedStyle(mm96).display === "grid" && r96.querySelectorAll(".mm-t").length > 60, "le gestionnaire montre tous les modèles, habillé (" + r96.querySelectorAll(".mm-t").length + ")");
+    const sans96 = [...r96.querySelectorAll(".mm-t")].filter(t => { const s = t.lastElementChild, d = t.firstElementChild; return !s || s === d || !s.textContent.trim() || !d.firstElementChild && !d.textContent.trim(); }).map(t => t.dataset.k), amb96 = r96.querySelector(".amb-mini");
+    verifie(!sans96.length && amb96 && mm96.ownerDocument.defaultView.getComputedStyle(amb96).display === "flex" && amb96.closest(".mm-t").textContent.includes("Galerie blanche"), "chaque modèle du gestionnaire a son dessin et son nom (sans : " + sans96.slice(0, 6).join(", ") + ")");
     window.ATELIER_FENETRE.ferme("modeles");
     verifie(await MesModeles.retire(m96.id) && MesModeles.liste().length === avant96, "le modèle gardé se supprime");
   } finally {
@@ -2848,16 +2850,17 @@ if (Teintes.la()) {
   const css110 = () => [...doc.querySelectorAll("style")].map(x => x.textContent).join("\n");
   try {
     verifie(b110.length >= 30 && f110.length >= 15, "les modèles de boutons et de fenêtres sont inscrits (" + b110.length + " boutons, " + f110.length + " fenêtres)");
-    const c110 = b110.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .mb>i`)).filter(Boolean);
-    verifie(c110.length === b110.length && c110.every(i => i.getAttribute("style").length > 40) && document.getElementById("mb-css") && /:hover \.mb-neon>i/.test(document.getElementById("mb-css").textContent), "chaque case montre le vrai bouton réduit, et son survol");
-    const neon = c110[b110.indexOf("bout-neon")]; verifie(!!neon && /57, 255, 20/.test(getComputedStyle(neon).color), "la case « Néon » a sa couleur (" + (neon && getComputedStyle(neon).color) + ")");
+    const c110 = b110.map(k => voletAjouter.querySelector(`[data-n="mod:${k}"] .pv img`));
+    verifie(c110.every((i, n) => i && i.getAttribute("src").includes("/" + b110[n] + ".webp")), "chaque case montre la vraie image de son bouton (sans : " + b110.filter((k, n) => !c110[n]).join(", ") + ")");
     win.scrollTo({ top: 0, behavior: "instant" });
-    const ratesB = [];
+    const ratesB = []; let neon110 = "";
     for (const k of b110) {
-      choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, it = P.el[s] || {};
-      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !it.c || !it.c.sv || !css110().includes(s + ":hover")) ratesB.push(k);
+      choisit(null); const a = doc.querySelectorAll('mep-a[data-type="bouton"]').length; NOUVEAUX["mod:" + k](); const s = sel, c = (P.el[s] || {}).c || {}, an = c.an || {};
+      if (doc.querySelectorAll('mep-a[data-type="bouton"]').length !== a + 1 || !(c.sv ? css110().includes(s + ":hover") : an.m || (an.l || {}).s)) ratesB.push(k);      // son survol est une règle de la page, ou un geste de la souris (anime-souris.js, anime-texte.js)
+      if (k === "bout-neon") neon110 = win.getComputedStyle(trouve(s)).color;
     }
-    verifie(!ratesB.length, "les " + b110.length + " boutons se posent, chacun avec son survol dans la feuille de la page (ratés : " + ratesB.join(", ") + ")");
+    verifie(!ratesB.length, "les " + b110.length + " boutons se posent, chacun avec son effet sous la souris (ratés : " + ratesB.join(", ") + ")");
+    verifie(/57, 255, 20/.test(neon110), "le bouton « Néon » a sa couleur (" + neon110 + ")");
     verifie(["Press Start 2P", "Caveat", "Bebas Neue", "Anton"].every(n => policesSite().some(p => p.n === n)), "leurs polices du logiciel rejoignent le site (" + policesSite().map(p => p.n).join(", ") + ")");
     choisit(null); NOUVEAUX["mod:bout-verre"](); const v110 = win.getComputedStyle(trouve(sel)), r110 = css110().split("}").find(x => x.includes(sel + "{")) || "";
     bilan.verre = "règle : " + (/backdrop-filter:blur\(12px\)/.test(r110) ? "flou 12 px" : "sans flou") + " ; lu : " + v110.webkitBackdropFilter + " / " + v110.backdropFilter + " ; transparence réduite : " + win.matchMedia("(prefers-reduced-transparency: reduce)").matches;
@@ -3146,6 +3149,39 @@ if (Teintes.la()) {
     ModelesSites.cache(); if (dlg.open) fermeDlg(); choisit(null); while (pile.length > n254) recule(pile, avenir); choisit(null); range(); const S = JSON.parse(S254), cles = new Set(Object.keys(S).concat(Object.keys(store.pages))); store.pages = S; Fil.dehors([...cles]); sales = new Set(sales254); await dort254(50); posePolices(); peint();
   }
   verifie(JSON.stringify(P) === P254 && JSON.stringify(store.pages) === S254 && erreursJs.length === err254, "modèles de sites : tout est remis, sans erreur (" + erreursJs.slice(err254).slice(0, 2).join(" ; ") + ")");
+}
+// 255. Les boutons, les cartes, les en-têtes et pieds de page tout faits (modeles-boutons-plus.js, modeles-cartes.js, modeles-entetes.js) et « Changer l'allure… » (modeles-habille.js) : chacun rangé avec sa vraie
+// image, l'allure d'un bouton ou d'un menu changée sans toucher à ses mots ni à ses liens, le vrai nom du site écrit dans ce qu'on pose, même très long, et tout lisible dans un site clair. Tout s'annule.
+{
+  choisit(null); range(); const P255 = JSON.stringify(P), n255 = pile.length, k255 = clePartout(), e255 = JSON.stringify(store.pages[k255] || null), site255 = JSON.stringify(store.pages[CLE_SITE] || null), sales255 = [...sales], err255 = erreursJs.length, dort255 = n => new Promise(f => setTimeout(f, n));
+  const jusque255 = async f => { for (let k = 0; k < 60 && !f(); k++) await dort255(100); return f(); }, css255 = (e, q) => win.getComputedStyle(e, q);
+  const pose255 = async id => { const a = new Set(P.sec.map(x => x.id)); choisit(null); NOUVEAUX["mod:" + id](); if (dlg.hasAttribute("open")) { dlg.querySelector('[data-v="plus"]').click(); await dort255(80); } const n = P.sec.find(x => !a.has(x.id)); await dort255(60); await jusque255(() => !hautAttend); await dort255(200); return n && cleSection(n); };
+  const dans255 = (s, n) => { const a = P.aj.find(a => a.dans === s && (P.el[cleAjout(a)] || {}).alias === n); return a && trouve(cleAjout(a)); }, pas255 = n => { while (pile.length > n) recule(pile, avenir); };
+  const nomme255 = n => { const r = store.pages[CLE_SITE] = store.pages[CLE_SITE] || { page: {} }; r.page = Object.assign({}, r.page, { site: Object.assign({}, (r.page || {}).site, { nom: n }) }); };
+  const lum255 = t => { const c = (/^rgba?\(([^)]+)\)/.exec(t) || [, "0,0,0"])[1].split(",").slice(0, 3).map(v => { v = +v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, lisible255 = (a, b) => { const x = lum255(a) + .05, y = lum255(b) + .05; return x > y ? x / y : y / x; };
+  try {
+    const fam255 = (n, mini) => { const f = voletAjouter.querySelector(`section[data-fam="${n}"]`), g = [...f.querySelectorAll("h3[data-gr] span")].map(x => x.textContent), nus = [...f.querySelectorAll('[data-n^="mod:"]')].filter(b => !b.querySelector("img")).length, l = f.querySelectorAll("[data-n] img").length; verifie(g.join() === ORDRE_GROUPES[n].join() && !nus && l >= mini, "« " + n + " » : rangés par genres, chacun avec sa vraie image (" + g.length + " genres, " + l + " images, " + nus + " sans)"); };
+    fam255("En-têtes et pieds de page", 70); fam255("Cartes et listes", 62);
+    // l'allure d'un bouton : montrée quand la souris passe, gardée d'un clic ; ses mots et son adresse restent
+    NOUVEAUX["mod:bout-pilule"](); const b255 = sel, d255 = ajoutDe(b255).data; d255.html = "Voir toutes les dates"; d255.href = "https://exemple.ch/dates"; rendu(); valide(); peint(); const vu255 = () => JSON.stringify([P.el[b255], ajoutDe(b255).data]), a0 = vu255(), p0 = pile.length;
+    panneau.querySelector('[data-act="habille"]').click(); const h255 = document.getElementById("habille"), cases = [...h255.querySelectorAll("[data-hab]")], c1 = cases.find(b => b.dataset.hab !== "bout-pilule" && /billet/i.test(b.textContent)) || cases[20]; verifie(cases.length >= 130, "« Changer l'allure… » montre tous les boutons (" + cases.length + ")");
+    c1.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); await jusque255(() => vu255() !== a0); const a1 = vu255(); c1.dispatchEvent(new PointerEvent("pointerout", { bubbles: true })); await dort255(60); verifie(a1 !== a0 && vu255() === a0 && pile.length === p0, "la souris sur une case montre l'allure sur le bouton, puis il revient comme il était");
+    c1.click(); await dort255(60); const d1 = ajoutDe(b255).data; verifie(vu255() !== a0 && d1.html === "Voir toutes les dates" && d1.href === "https://exemple.ch/dates" && pile.length === p0 + 1, "un clic la garde : ses mots et son adresse restent (« " + c1.textContent + " »)"); recule(pile, avenir); verifie(vu255() === a0, "« Annuler » lui rend son allure d'avant"); pas255(n255); choisit(null);
+    NOUVEAUX["mod:menu-centre"](); const m255 = sel, l255 = () => JSON.stringify(ajoutDe(m255).data.items.map(x => [x.l, x.href])), l0 = l255(), ef0 = JSON.stringify(ajoutDe(m255).data); Habille.habille(m255, "menu-bandes-penchees"); verifie(l255() === l0 && JSON.stringify(ajoutDe(m255).data) !== ef0 && trouve(m255).getBoundingClientRect().width > 100, "un menu change d'allure en gardant ses liens"); pas255(n255); choisit(null);
+    // une carte, et son effet au passage de la souris
+    const v255 = photosPourApercu(1); poseModele("cl-vinyle", MODELES["cl-vinyle"].photos ? (MODELES["cl-vinyle"].photos === "plusieurs" ? photosPourApercu(3) : v255[0] || v255) : undefined); const q255 = sel, tenus = P.aj.filter(a => a.dans === q255).length; verifie(q255 && tenus >= 3 && /:hover/.test(doc.getElementById("mep-css").textContent.split(q255).slice(1).join(" ")), "une carte se pose d'un bloc, avec son effet au survol (" + tenus + " pièces)"); pas255(n255); choisit(null);
+    // le vrai nom du site, à sa place même s'il est très long
+    nomme255("Le Cirque"); const s1 = await pose255("tete-journal"), t1 = dans255(s1, "Nom du site"), r1 = P.sec.find(x => cleSection(x) === s1); verifie(t1 && t1.textContent.trim() === "Le Cirque" && r1.partout === true && trouve(s1).querySelectorAll(".mepw-menu a").length >= 1, "l'en-tête de journal porte le vrai nom du site, sur toutes les pages, avec son menu (« " + (t1 && t1.textContent.trim()) + " »)"); pas255(n255);
+    const long255 = "Association des Amis du Théâtre de Poche"; nomme255(long255); const deb255 = []; for (const id of ["tete-deux-menus", "tete-gare", "tete-bd", "pied-grille", "pied-lettre"]) { const s = await pose255(id), e = trouve(s), t = dans255(s, "Nom du site"), q = t && t.getBoundingClientRect(), b = e.getBoundingClientRect(); if (!t || !t.textContent.includes("Amis") || t.scrollWidth > t.clientWidth + 3 || q.bottom > b.bottom + 3 || q.right > b.right + 3) deb255.push(id + (t ? " (" + [t.scrollWidth, t.clientWidth, Math.round(q.bottom - b.bottom)] + ")" : " : sans nom")); pas255(n255); }
+    verifie(!deb255.length, "un nom de quarante lettres tient dans cinq modèles, sans déborder (" + deb255.join(" ; ") + ")");
+    // un site clair : le menu et le ☰ se lisent
+    poseModele("amb-galerie"); await dort255(200); const n1 = pile.length, s3 = await pose255("tete-onglets"), e3 = trouve(s3), on3 = [...e3.querySelectorAll(".mepw-liens>li>a")].map(a => lisible255(css255(a).color, css255(a).backgroundColor)); verifie(on3.length >= 1 && Math.min(...on3) >= 3, "dans un site clair, les onglets du menu se lisent (" + on3.map(x => x.toFixed(1)).join(", ") + ")");
+    const bu255 = e3.querySelector(".mepw-burger"), g3 = lisible255(css255(bu255).color, css255(e3).backgroundColor); verifie(g3 >= 3, "… et son ☰ aussi, au téléphone (" + g3.toFixed(1) + ")"); pas255(n1); pas255(n255);
+  } finally {
+    Habille.ferme(); choisit(null); pas255(n255); choisit(null); if (site255 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(site255);
+    if (e255 === "null") delete store.pages[k255]; else store.pages[k255] = JSON.parse(e255); sales = new Set(sales255); posePolices(); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+  }
+  verifie(JSON.stringify(P) === P255 && erreursJs.length === err255, "boutons, cartes, en-têtes : tout annulé, la page est comme avant" + (erreursJs.length > err255 ? " (" + erreursJs.slice(err255, err255 + 2).join(" ; ") + ")" : ""));
 }
 // 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
 //      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.

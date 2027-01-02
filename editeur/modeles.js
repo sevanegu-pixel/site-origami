@@ -62,8 +62,8 @@ const ORDRE_GROUPES = {};             // famille → ses groupes, dans l'ordre v
 const rangeCases = (groupe, cles) => cles.forEach(k => { GROUPES_CASES[k] = groupe; });
 const VIGNETTES = {};                 // id d'un modèle (ou clé d'une case, « sec:contact ») → [largeur, hauteur, empreinte] de son image (modeles-vignettes.js)
 const adresseVignette = k => { const v = VIGNETTES[k]; return v ? new URL(`vignettes/${k.replace(/:/g, "_")}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href : ""; };      // une adresse entière : la fenêtre « Modèles » peut vivre dans un autre document
-function vignette(k) {                // la vraie image d'un modèle
-  const v = VIGNETTES[k]; return v ? `<i class="pv${v[0] > v[1] * 1.7 ? " bande" : /^(Cartes et listes|Boutons et liens)$/.test((MODELES[k] || {}).famille) ? " entier" : ""}"><img src="${esc(adresseVignette(k))}" width="${v[0]}" height="${v[1]}" alt="" loading="lazy" decoding="async" draggable="false"></i>` : "";
+function vignette(k) {                // la vraie image d'un modèle ; « bande » : bien plus large que haute, elle prend toute la ligne (un bouton, lui, tient dans une case basse)
+  const v = VIGNETTES[k], f = (MODELES[k] || {}).famille, bouton = f === "Boutons et liens"; return v ? `<i class="pv${v[0] > v[1] * (bouton ? 3.5 : 1.7) ? " bande" : bouton ? " entier plat" : f === "Cartes et listes" ? " entier" : ""}"><img src="${esc(adresseVignette(k))}" width="${v[0]}" height="${v[1]}" alt="" loading="lazy" decoding="async" draggable="false"></i>` : "";
 }
 function ajouteModeles(famille, liste, groupe) {
   let f = FAMILLES_MODELES.find(x => x[0] === famille); if (!f) FAMILLES_MODELES.push(f = [famille, []]);
