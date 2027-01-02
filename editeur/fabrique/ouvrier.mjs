@@ -9,12 +9,13 @@ const texte = async u => {
 };
 let pret;
 const prepare = () => pret || (pret = (async () => {
-  const [py, mep, vrai, ici, applique, vivant, textes, passage, polices] = await Promise.all([
+  const [py, mep, vrai, ici, applique, vivant, textes, passage, decor, scenes, polices] = await Promise.all([
     loadPyodide({ indexURL: new URL("pyodide/", import.meta.url).href }),
-    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../applique.js"), texte("../vivant.js"), texte("../anime-texte.js"), texte("../passage.js"), texte("../polices/catalogue.json")]);
+    texte("mep.py"), texte("vrai_site.py"), texte("ici.js"), texte("../applique.js"), texte("../vivant.js"), texte("../anime-texte.js"), texte("../passage.js"), texte("../anime-decor.js"), texte("../anime-scenes.js"), texte("../polices/catalogue.json")]);
   const F = py.FS, pose = (c, t) => { F.mkdirTree(c.slice(0, c.lastIndexOf("/"))); F.writeFile(c, t); };
   pose("/atelier/mep.py", mep); pose("/atelier/vrai_site.py", vrai); pose("/atelier/ici.js", ici);
   pose("/atelier/editeur/applique.js", applique); pose("/atelier/editeur/vivant.js", vivant); pose("/atelier/editeur/anime-texte.js", textes); pose("/atelier/editeur/passage.js", passage);
+  pose("/atelier/editeur/anime-decor.js", decor); pose("/atelier/editeur/anime-scenes.js", scenes);
   JSON.parse(polices).forEach(p => pose(`/atelier/editeur/polices/${p.s}/police.css`, ""));      // mep.py regarde seulement si une police est au logiciel
   py.runPython('import sys; sys.path.insert(0, "/atelier"); import vrai_site');
   return py;

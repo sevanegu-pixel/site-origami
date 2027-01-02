@@ -212,7 +212,7 @@ var MepTextes = (function () {
     var doc = el.ownerDocument, win = doc.defaultView, D = { el: el, mots: [], lettres: [], tx: [], lignes: [], blocs: [], vides: [], traits: [] }, w, n, notes = [], total = 0, rg = doc.createRange();
     w = doc.createTreeWalker(el, 5, { acceptNode: function (x) {
       if (x.nodeType === 3) return x.data && !VIDE.test(x.data) ? 1 : 2;
-      return /^(svg|style|script|noscript|textarea|select|button|option|iframe|video|audio|canvas|object|mep-a|mep-b|mep-s|mep-o|mep-k|mep-tx|math)$/i.test(x.tagName) && !(x.tagName === "BUTTON" && x === el) || x.isContentEditable || copieCachee(win, x, el) ? 2 : 3;
+      return /^(svg|style|script|noscript|textarea|select|button|option|iframe|video|audio|canvas|object|mep-a|mep-b|mep-d|mep-s|mep-o|mep-k|mep-tx|math)$/i.test(x.tagName) && !(x.tagName === "BUTTON" && x === el) || x.isContentEditable || copieCachee(win, x, el) ? 2 : 3;
     } });
     while ((n = w.nextNode())) notes.push({ n: n, p: n.parentNode });
     notes = notes.filter(function (o) { rg.selectNodeContents(o.n); return rg.getClientRects().length; });

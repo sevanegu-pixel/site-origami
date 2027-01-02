@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page

@@ -221,9 +221,9 @@ function nettoieVif(e) {
   const c = e.cloneNode(true), a = [e, ...e.querySelectorAll("*")], b = [c, ...c.querySelectorAll("*")];
   a.forEach((x, i) => { const y = b[i], m = x.__mepAttrs || {}; for (const k in m) { if (m[k] == null) y.removeAttribute(k); else y.setAttribute(k, m[k]); } });
   a.forEach((x, i) => { if (x.__mepOrig !== undefined) b[i].innerHTML = x.__mepOrig; });
-  c.querySelectorAll("mep-a,mep-b,mep-c,mep-f,mep-o,mep-s,mep-x").forEach(x => x.remove());
+  c.querySelectorAll("mep-a,mep-b,mep-c,mep-d,mep-f,mep-o,mep-s,mep-x").forEach(x => x.remove());
   [c, ...c.querySelectorAll("*")].forEach(x => {
-    [...x.attributes].forEach(k => { if (/^data-mep-/.test(k.name) && k.name !== "data-mep-c") x.removeAttribute(k.name); });
+    [...x.attributes].forEach(k => { if (/^data-mep(-|[bd]$)/.test(k.name) && k.name !== "data-mep-c") x.removeAttribute(k.name); });
     [...x.classList].forEach(k => { if (/^mep/.test(k)) x.classList.remove(k); }); if (!x.getAttribute("class")) x.removeAttribute("class");
     if (x.style) { [...x.style].forEach(k => { if (/^--(mw|mep)/.test(k)) x.style.removeProperty(k); }); if (!x.getAttribute("style")) x.removeAttribute("style"); }
   });

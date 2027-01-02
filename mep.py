@@ -1199,8 +1199,16 @@ def socle_une_fois(parts):
 
 
 def blocs(js, garde):
-    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus."""
-    return re.sub(r"/\*\[([\w-]+)\]\*/.*?/\*\[/\1\]\*/\n?", lambda m: m.group(0) if m.group(1) in garde else "", js, flags=re.S)
+    """Un script du site, allégé : les morceaux marqués « /*[nom]*/ … /*[/nom]*/ » dont le nom n'est pas dans garde n'y sont plus. Un morceau peut dire de
+    quels autres il a besoin : « /*[nom autre…]*/ »."""
+    besoins = {n: b.split() for n, b in re.findall(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/", js)}
+    garde, suite = set(), list(garde)
+    while suite:
+        n = suite.pop()
+        if n not in garde:
+            garde.add(n)
+            suite += besoins.get(n, [])
+    return re.sub(r"/\*\[([\w-]+)((?: [\w-]+)*)\]\*/\n?(.*?)/\*\[/\1\]\*/\n?", lambda m: m.group(3) if m.group(1) in garde else "", js, flags=re.S)
 
 
 PASSAGES_RYTHMES = ("doux", "regulier", "vif", "lance", "ressort", "rebond", "saccade")
@@ -1280,7 +1288,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1295,6 +1303,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("dessins", {}).update(o["dessins"])      # les dessins du gabarit redessinés ou remplacés (mepDessin, dans applique.js)
         if o.get("fixes"):
             data.setdefault("fixes", []).extend(o["fixes"])      # les images de fond qui restent en place : le script pose leur calque (mepFixes, dans applique.js)
+        if o.get("decors"):
+            data.setdefault("decors", []).extend(o["decors"])      # les décors qui bougent (editeur/anime-decor.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("sections"):
@@ -1353,6 +1363,9 @@ def pose(html, version, page, pages=None, commune=""):
         js = open(os.path.join(HERE, "editeur", "vivant.js"), encoding="utf-8").read() + js
     if any(a.get("l") for a in data["anim"]):
         js = open(os.path.join(HERE, "editeur", "anime-texte.js"), encoding="utf-8").read() + js      # les textes animés, lettre par lettre
+    if data.get("decors"):      # les décors qui bougent, avec les seules scènes que cette page montre
+        scenes = open(os.path.join(HERE, "editeur", "anime-scenes.js"), encoding="utf-8").read()
+        js = open(os.path.join(HERE, "editeur", "anime-decor.js"), encoding="utf-8").read() + blocs(scenes, {str((d.get("d") or {}).get("t")) for d in data["decors"]}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))

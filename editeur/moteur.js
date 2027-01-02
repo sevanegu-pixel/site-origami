@@ -703,8 +703,8 @@ function declFond(c) {
    par-dessus la page (fo) reste plein : la première couleur du dégradé, ou celle qui est derrière l'image. */
 function declZones(c) {
   const deg = !!(c.deg && c.deg.c1 && c.deg.c2), opaque = v => { v = String(v || ""); const m = /^color-mix\(in srgb,(var\([^()]*\)) /.exec(v); return m ? m[1] : /^#[0-9a-f]{8}$/i.test(v) ? v.slice(0, 7) : v; }, o = opaque(deg ? c.deg.c1 : c.bg);
-  const nu = deg || c.bgi || listeTextures(c).length || o !== c.bg;
-  return aFond(c) ? `:root{--mep-fp:${nu ? "transparent" : c.bg}${/^(#[0-9a-f]{6}|var\(--mep-c\d+,#[0-9a-f]{6}\))$/i.test(o) ? `;--mep-fo:${o}` : ""}}` : "";
+  const dec = aDecor(c) && !decorDevant(c.dec), nu = dec || deg || c.bgi || listeTextures(c).length || o !== c.bg;      // dec : un décor qui bouge, derrière toute la page
+  return aFond(c) || dec ? `:root{--mep-fp:${nu ? "transparent" : c.bg}${/^(#[0-9a-f]{6}|var\(--mep-c\d+,#[0-9a-f]{6}\))$/i.test(o) ? `;--mep-fo:${o}` : ""}}` : "";
 }
 const aFond = c => !!(c && ((c.bg && !/^#[0-9a-f]{6}00$/i.test(c.bg)) || c.bgi || (c.deg && c.deg.c1 && c.deg.c2) || listeTextures(c).length));
 /* « Toute la page », rubrique « Navigation » (navigation.js) : le défilement (c.doux, c.arret), la barre de défilement (c.barr), le menu du haut en
@@ -1254,7 +1254,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     { const ch = filtreChaine((el[s] || {}).c); if (ch) filtres[ch.id] = ch.svg; }      // la chaîne des retouches : son filtre SVG, posé dans la page (<mep-x>)
     { const c = (el[s] || {}).c || {}, ch = c.fxo === "fond" && filtreChaine(c), q = c.fxq === "a" ? "::after" : "::before";      // sur le fond seul : une copie du fond, glissée sous le contenu, porte la chaîne ; le contenu reste net
       const ouverte = estSection(s) && q === "::before" && plans[s] !== null;      // une section ajoutée n'enferme pas ses objets : sa copie du fond se glisse sous eux sans l'isoler
-      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
+      if (ch) commun += `${s}{isolation:${ouverte ? "auto" : "isolate"}!important${c.fxpos ? ";position:relative!important" : ""}}:is(${s})${q}{content:""!important;display:block!important;position:absolute!important;inset:0!important;z-index:${ouverte ? 0 : fondFixe(s, c) || aDecor(c) ? -10000 : -1}!important;background:inherit!important;border-radius:inherit!important;pointer-events:none!important;-webkit-filter:url(#${ch.id})!important;filter:url(#${ch.id})!important}`; }
     const it = el[s], cs = seps[s] ? ">mep-i" : (it.c || {}).dv ? ">.dv" : "", [fsep, rsep] = cs ? separeFond(it.c) : [null, it.c || {}], c = it.svpar && it.svpar !== s && rsep.sv ? sansSv(rsep) : rsep;      // cs : les couches d'un séparateur, ajouté ou du site (dv : noté par marqueSeps, separateurs.js) ; elles portent son dégradé, son image, ses textures
     if (cs && aFondSep(fsep)) { const fl = flouTexture(fsep); commun += `${c.dv ? fort : ""}${s}${cs}{${declFond(fsep)}${fl ? `-webkit-backdrop-filter:blur(${fl}px)!important;backdrop-filter:blur(${fl}px)` + I : ""}}`; }
     const img = declImage(c), sv = c.sv && plein(c.sv) && !it.svpar ? c.sv : null, hors = `html:not(.mep-edit) ${s}:hover`;      // un objet qui n'apparaît qu'au survol d'un autre n'a pas de survol à lui : son c.sv dit seulement le temps de son apparition (revele)
@@ -1326,6 +1326,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
       const F = cssFondFixe(s, c, estSection(s) && plans[s] !== null), ch = c.fxo === "fond" && filtreChaine(c); (out.fixes = out.fixes || []).push({ s, n: F.n });
       commun += F.css + (ch ? `${s}>mep-b>i{-webkit-filter:url(#${ch.id});filter:url(#${ch.id})}` : "");
     }
+    if (!cs && aDecor(c)) { (out.decors = out.decors || []).push(Object.assign({ s, d: decorCompile(c.dec) }, estPareils(s) ? { tous: 1 } : {})); commun += cssDecor(s, c, estSection(s) && plans[s] !== null); }      // un décor qui bouge (anime-decors.js)
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
@@ -1378,7 +1379,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
-  out.css = (out.fixes ? CSS_FIXE : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
+  out.css = (out.fixes ? CSS_FIXE : "") + (out.decors ? CSS_DECOR : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   if (out.css.includes("--mep-bt)")) out.css += CSS_TOUR;
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)
