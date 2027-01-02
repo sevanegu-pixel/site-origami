@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -101,6 +101,7 @@ function ecritFeuille(st, css) {
 }
 function rendu() {                    // repose toute la mise en page sur la page affichée
   if (!doc) return;
+  MepTextes.rends(doc);               // un texte animé qui joue (« Voir », « Naviguer ») redevient lui-même avant qu'on touche à la page
   marqueSeps(); mesureFonds(); porteeZones();
   const out = provisoire(compile(P.el, P.aj, P.ord, P.sec, P.cop)), menus = menuSorti();
   if (menus) out.menu = menus;        // les menus du gabarit suivent le plan du site (pages.js)
@@ -261,7 +262,7 @@ function migreClesMenu() {            // les autres pages de la version : mêmes
   if (renommeCles(P, c)) { dernier = JSON.stringify(P); range(); }
 }
 const bruit = e => BRUIT.test(e.tagName) || (e.classList && (e.classList.contains("vbar") || e.classList.contains("mepf-x")));      // mepf-x : la croix d'une fenêtre surgissante (elle se règle avec sa fenêtre)
-const texteDirect = e => [].some.call(e.childNodes, n => n.nodeType === 3 && n.textContent.trim());
+const texteDirect = e => [].some.call(e.childNodes, n => (n.nodeType === 3 || n.nodeName === "MEP-TX") && n.textContent.trim());      // mep-tx : un texte dont les lettres bougent en ce moment (anime-texte.js)
 const estFeuille = e => e.tagName === "MEP-A" || (e.tagName !== "MEP-S" && (MEDIA.test(e.tagName) || !e.firstElementChild || texteDirect(e)));      // une section ajoutée, même vide, reste une zone
 const estFond = e => /(^|[-_])(bg|fond|background)([-_]|$)/i.test(String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || ""));
 function mediaDeFond(e) {             // une image ou une vidéo posée en fond de sa section : dans une boîte « fond » du gabarit, fixée à l'écran, ou étalée derrière tout le contenu
@@ -884,7 +885,7 @@ function texte(el, vise) {           // vise : l'endroit précis du double-clic 
   }
   else if (!texteDirect(el)) return;
   cacheSurvol();
-  finTexte();
+  finTexte(); MepTextes.rends(doc);      // ses lettres ne bougent plus : c'est le vrai texte qu'on écrit
   enTexte = el; if (el.__mepOrig === undefined) el.__mepAvant = el.innerHTML;
   el.setAttribute("contenteditable", "true"); el.focus();
   Correcteur.suit(el);                // les fautes soulignées pendant qu'on écrit, si le correcteur est en marche (correcteur.js)

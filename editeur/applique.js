@@ -5,6 +5,7 @@ function mepApplique(doc, out, sauf) {
   var win = doc.defaultView;
   var q = function (s) { try { return s ? doc.querySelector(s) : null; } catch (e) { return null; } };
   var s, e, a;
+  if (doc.__mepTx) doc.__mepTx.rends();      // les textes découpés en lettres (anime-texte.js) redeviennent eux-mêmes le temps de poser la page ; vivant.js les relance
   mepOrdonne(doc, out.ordre, out.sections, out.copies);      // d'abord les copies, les sections ajoutées et l'ordre des sections : tous les repères sont notés dans cet ordre-là
   mepMenu(doc, out.menu, out.ici || mepIci(doc), sauf);      // puis les menus du gabarit, rangés d'après le plan du site
   for (s in out.textes || {}) {
