@@ -82,7 +82,7 @@ function litOrigine(e) {              // ce que la page dessine pour cet éléme
   if (+cs.columnCount > 1) { o.cols = +cs.columnCount; o.colg = n(cs.columnGap); }
   o.blanc = cs.whiteSpace;
   const im = e.tagName === "PICTURE" ? e.querySelector("img") : /^(IMG|VIDEO)$/.test(e.tagName) ? e : null;
-  if (im) { const ci = win.getComputedStyle(im), p = /^([\d.]+)% ([\d.]+)%$/.exec(ci.objectPosition || ""); o.fit = ci.objectFit; if (p) { o.posx = n(p[1]); o.posy = n(p[2]); } }
+  if (im) { const ci = win.getComputedStyle(im), p = /^([\d.]+)% ([\d.]+)%$/.exec(posImage(im)); o.fit = ci.objectFit; if (p) { o.posx = n(p[1]); o.posy = n(p[2]); } }
   if (cs.overflowX === cs.overflowY) o.dep = cs.overflowX;
   if (L("clipPath") && cs.clipPath !== "none") o.decoupe = cs.clipPath;
   if (((cs.maskImage || cs.webkitMaskImage || "none") + "") !== "none") o.masque = 1;

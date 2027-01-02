@@ -1329,6 +1329,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     }
     if (!cs && aDecor(c)) { (out.decors = out.decors || []).push(Object.assign({ s, d: decorCompile(c.dec) }, estPareils(s) ? { tous: 1 } : {})); commun += cssDecor(s, c, estSection(s) && plans[s] !== null); }      // un décor qui bouge (anime-decors.js)
     if (!cs && !fens[s] && aSouris(c)) { (out.souris = out.souris || []).push(Object.assign(sourisCompile(s, c), estPareils(s) ? { tous: 1 } : {})); if (aLumiere(c)) commun += cssLum(s, c, estSection(s) && plans[s] !== null); }      // ce qui répond à la souris (anime-souris-volet.js)
+    if (!cs && aPhoto(c)) (out.photos = out.photos || []).push(Object.assign({ s: s + (sortes[s] === "galerie" ? " img" : ""), d: photoCompile(c.pho) }, estPareils(s) || sortes[s] === "galerie" ? { tous: 1 } : {}));      // une photo vivante (anime-photos.js)
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
@@ -1382,7 +1383,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
   if (ord && Object.keys(ord).length) out.ordre = ord;      // l'ordre des sections changé à la main (voir mepOrdonne dans applique.js)
   const cssF = Object.keys(fens).map(s => cssFenetre(fens[s], el[s] || {})).join("");
   const OU = { grand: `(min-width:${TAB.de}px)`, vaste: TAB_AU_DELA, tab: TAB_ICI, petit: "(max-width:760px)" }, ecrans = o => Object.keys(OU).map(k => o[k] ? `@media ${OU[k]}{${o[k]}}` : "").join("");
-  out.css = (out.fixes ? CSS_FIXE : "") + (out.decors ? CSS_DECOR : "") + (out.souris ? CSS_SOURIS : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
+  out.css = (out.fixes ? CSS_FIXE : "") + (out.decors ? CSS_DECOR : "") + (out.souris ? CSS_SOURIS : "") + (out.photos ? CSS_PHOTO : "") + (cssF ? CSS_FENETRE + cssF : "") + cssElements(aj) + commun + reductions(el, aj, sec) + ecrans(sur);
   [...new Set(out.css.match(/--mep-f(\d+|v)(?=:)/g) || [])].forEach(n => { out.css += `@property ${n}{syntax:"<color>";inherits:false;initial-value:transparent}`; });      // les couleurs d'un fond qui se fondent au survol (passageFond)
   if (out.css.includes("--mep-bt)")) out.css += CSS_TOUR;
   const pris = garde ? Object.fromEntries(Object.keys(el).filter(garde).map(s => [s, el[s]])) : el, nat = natures(pris); if (nat) out.tab = nat;      // les éléments du site déplacés, dont la place sur tablette dépend de la façon dont le gabarit s'y range (mepTablette, dans applique.js)

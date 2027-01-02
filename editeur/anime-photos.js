@@ -68,17 +68,17 @@ const PHOTOS = {
   solaire: ["Couleurs fantômes", "lumiere", {}, { f: "Force", n: "Nombre de couleurs", k: "Taille des nappes", m: "Les couleurs tournent sous la souris." }, "solarisation psychédélique arc-en-ciel thermique"],
   anaglyphe: ["Lunettes 3D", "lumiere", {}, { f: "Écart", m: "L'écart suit la souris." }, "anaglyphe rouge cyan relief"],
 };
-/* Des effets réglés pour un moment. [id, nom, c.pho, mots] */
+/* Des effets réglés pour un moment. [id, nom, c.pho, mots, ce qui change dans sa petite image] */
 const RECETTES_PHOTOS = [
   ["deplie", "Se déplie en arrivant", { t: "miura", q: "une", f: 130 }, "origami entrée papier"], ["paravent", "S'ouvre comme un paravent", { t: "accordeon", q: "chaque", f: 140 }, "entrée accordéon"], ["glitch-survol", "Glitch sous la souris", { t: "glitch", q: "survol", f: 120 }, "bug"],
   ["glitch-arrive", "Arrive en glitch", { t: "glitch", q: "une", f: 180, n: 160 }, "entrée bug"], ["dessin-photo", "Du dessin à la photo", { t: "dessin", q: "une" }, "croquis entrée crayon"], ["photo-dessin", "Devient un dessin sous la souris", { t: "dessin", q: "survol" }, "croquis crayon"],
   ["pixels-net", "Devient nette sous la souris", { t: "pixels", q: "sauf", f: 160 }, "pixels révèle mystère"], ["journal", "Journal, puis photo sous la souris", { t: "trame", q: "sauf" }, "trame points noir blanc"], ["evapore-defile", "S'évapore en quittant l'écran", { t: "evapore", q: "defil", f: 190 }, "fumée défilement"],
   ["verre-clic", "Se brise au clic", { t: "brise", q: "clic", f: 240, n: 150 }, "éclats verre cassé"], ["store", "Un store qui s'ouvre", { t: "lames", q: "chaque", f: 120 }, "persienne entrée"], ["carreaux", "Carreau par carreau", { t: "tuiles", q: "chaque" }, "mosaïque entrée"],
-  ["plouf", "Ronds dans l'eau au clic", { t: "ondes", n: 20 }, "caillou"], ["coule", "Coule en défilant", { t: "coulure", q: "defil", n: 180 }, "pixels défilement"], ["aquarelle-arrive", "Se peint à l'aquarelle", { t: "aquarelle", q: "une", f: 160 }, "peinture entrée"], ["serie-survol", "Sérigraphie sous la souris", { t: "serigraphie", q: "survol" }, "affiche riso"],
+  ["plouf", "Ronds dans l'eau au clic", { t: "ondes", n: 10 }, "caillou", { n: 100 }], ["coule", "Coule en défilant", { t: "coulure", q: "defil", n: 180 }, "pixels défilement"], ["aquarelle-arrive", "Se peint à l'aquarelle", { t: "aquarelle", q: "une", f: 160 }, "peinture entrée"], ["serie-survol", "Sérigraphie sous la souris", { t: "serigraphie", q: "survol" }, "affiche riso"],
 ];
 const PALETTES_PHOTO = [["Le thème", ["@c4", "@c3", "@c5", "@c2"]], ["Encre et papier", ["#16131f", "#f6f1e6", "#d8cfbc", "#8a7f6a"]], ["Nuit violette", ["#160a33", "#9781ff", "#ff5fc8", "#fff1d6"]], ["Affiche", ["#16131f", "#f6f1e6", "#ffd23f", "#ff4f5e"]], ["Riso", ["#1d3fa8", "#fff4e0", "#ff6f91", "#ffc83d"]], ["Forêt", ["#0f2a22", "#f1ecd8", "#7bb661", "#e0a44a"]], ["Braise", ["#1b0b08", "#ffe3b0", "#ff7a3c", "#c4281c"]], ["Négatif", ["#f6f1e6", "#16131f", "#3a3550", "#9781ff"]]];
 /* Ce qui change dans les petites images, pour qu'on comprenne en petit. */
-const PHOTO_MINI = { accordeon: { n: 75 }, miura: { n: 70 }, trame: { k: 150 }, gravure: { k: 150 }, points: { k: 135 }, signes: { k: 150 }, hachures: { k: 140 }, dessin: { k: 150 }, glitch: { f: 170, n: 150 }, vhs: { f: 150, k: 180 }, rvb: { f: 130 }, pluie: { k: 170 }, travelling: { f: 130 }, pixels: { k: 130 }, rasante: { k: 150 }, anaglyphe: { f: 140 }, coulure: { n: 130 } };
+const PHOTO_MINI = { accordeon: { n: 75 }, miura: { n: 70 }, trame: { k: 150 }, gravure: { k: 150 }, points: { k: 135 }, signes: { k: 88 }, hachures: { k: 105 }, marey: { c: 1 }, kaleido: { k: 75 }, dessin: { k: 150 }, glitch: { f: 170, n: 150 }, vhs: { f: 150, k: 180 }, rvb: { f: 130 }, pluie: { k: 170 }, travelling: { f: 130 }, pixels: { k: 130 }, rasante: { k: 150 }, anaglyphe: { f: 140 }, coulure: { n: 130 } };
 const photoMini = x => Object.assign({}, PHOTO_MINI[x.t], x);
 
 /* ---------- de la mise en page au site ---------- */
@@ -93,7 +93,8 @@ const CSS_PHOTO = "mep-ph{display:block!important;position:absolute!important;bo
   + "mep-ph>canvas{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;display:block!important;opacity:1!important;filter:none!important;transform:none!important;object-fit:fill!important;animation:none!important;transition:none!important}";
 
 /* ---------- le volet de droite ---------- */
-const photoVa = (e, G) => !!e && (/^(IMG|VIDEO)$/.test(e.tagName) || e.tagName === "MEP-A" && /^(image|video|galerie)$/.test(G));
+const posImage = img => MepPhotos.position(img);      // où l'image est cadrée, même pendant qu'un effet la cache
+const photoVa = (e, G) => !!e && (/^(IMG|VIDEO)$/.test(e.tagName) || e.tagName === "MEP-A" && /^(image|film|galerie)$/.test(e.getAttribute("data-type")));
 let photoFam = "";                     // la famille que montre le choix
 const photoImage = k => { const v = VIGNETTES["pho-" + k]; return v ? `<img src="${esc(new URL(`vignettes/pho-${k}.webp${v[2] ? "?v=" + v[2] : ""}`, location.href).href)}" alt="" loading="lazy" decoding="async" draggable="false">` : ""; };
 function choixPhoto(pris) {
@@ -175,7 +176,7 @@ function posePhotoPrete(x) {
 (() => {
   const st = document.createElement("style"); st.id = "css-anime-photos"; st.textContent = CSS_PHOTO; document.head.appendChild(st);
   const demo = () => { MepPhotos.joue(doc, null, 60); return () => MepPhotos.arrete(doc); }, mini = `<i class="pf" style="width:52px;height:34px"></i>`, sans = `<i class="pf" style="width:52px;height:34px;background:none;border:2px dashed #9781ff"></i>`, F = "Photos vivantes";
-  const une = (id, nom, x, mots) => ({ id: "pho-" + id, nom, mots: "photo image vivante animée effet " + PHOTOS[x.t][0] + " " + PHOTOS[x.t][4] + " " + mots, mini, pho: photoMini(x), demo, fait: () => ({ sorte: "geste", fais: () => posePhotoPrete(x) }) });
-  ajouteModeles(F, RECETTES_PHOTOS.map(r => une("r-" + r[0], r[1], r[2], r[3])).concat([{ id: "pho-aucun", nom: "La photo telle quelle", mots: "photo image retirer enlever aucun effet", mini: sans, fait: () => ({ sorte: "geste", fais: () => posePhotoPrete(null) }) }]), "Au bon moment");
+  const une = (id, nom, x, mots, mieux) => ({ id: "pho-" + id, nom, mots: "photo image vivante animée effet " + PHOTOS[x.t][0] + " " + PHOTOS[x.t][4] + " " + mots, mini, pho: Object.assign(photoMini(x), mieux), demo, fait: () => ({ sorte: "geste", fais: () => posePhotoPrete(x) }) });
+  ajouteModeles(F, RECETTES_PHOTOS.map(r => une("r-" + r[0], r[1], r[2], r[3], r[4])).concat([{ id: "pho-aucun", nom: "La photo telle quelle", mots: "photo image retirer enlever aucun effet", mini: sans, fait: () => ({ sorte: "geste", fais: () => posePhotoPrete(null) }) }]), "Au bon moment");
   FAMILLES_PHOTOS.forEach(([f, titre]) => ajouteModeles(F, Object.keys(PHOTOS).filter(k => PHOTOS[k][1] === f).map(k => une(k, PHOTOS[k][0], { t: k }, "")), titre));
 })();

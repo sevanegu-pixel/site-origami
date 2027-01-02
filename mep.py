@@ -1511,7 +1511,7 @@ def pose(html, version, page, pages=None, commune=""):
             outs += [o for part, o in (p["out"].get("corps") or {}).items() if part not in miennes]
             outs += [o for s, o in (p["out"].get("apart") or {}).items() if s not in (moi.get("el") or {})]
     menu = next((o["menu"] for o in outs if o.get("menu")), None)      # le plan du site, quand il n'est plus celui du gabarit
-    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris")):
+    if not menu and not any(o.get(k) for o in outs for k in ("textes", "attrs", "dessins", "ajouts", "css", "anim", "sections", "copies", "ordre", "filtres", "tab", "fige", "decors", "souris", "photos")):
         return html         # rien à poser (seulement un titre, une description ou des polices) : la page n'a besoin ni de style ni de script
     css = BASE_CSS + socle_une_fois([o.get("css", "") for o in outs])
     css = PASSAGE_AVANT.sub("", css)
@@ -1530,6 +1530,8 @@ def pose(html, version, page, pages=None, commune=""):
             data.setdefault("decors", []).extend(o["decors"])      # les décors qui bougent (editeur/anime-decor.js)
         if o.get("souris"):
             data.setdefault("souris", []).extend(o["souris"])      # ce qui répond à la souris (editeur/anime-souris.js)
+        if o.get("photos"):
+            data.setdefault("photos", []).extend(o["photos"])      # les photos vivantes (editeur/anime-photo.js)
         if o.get("fonds"):
             data.setdefault("fonds", []).extend(o["fonds"])      # les images de fond zoomées : le script mesure leur cadre
         if o.get("sections"):
@@ -1605,6 +1607,8 @@ def pose(html, version, page, pages=None, commune=""):
     if data.get("souris"):      # les effets de souris, avec les seuls gestes, lumières et curseurs que cette page montre
         prend = {f"{q}-{(d.get(q) or {}).get('t')}" for d in data["souris"] for q in "ml"} | {f"{q}-{((d.get('c') or {}).get(q) or {}).get('t')}" for d in data["souris"] for q in "fqk"}
         js = blocs(open(os.path.join(HERE, "editeur", "anime-souris.js"), encoding="utf-8").read(), {"g" + n[1:] if n[0] == "m" else n for n in prend}) + js
+    if data.get("photos"):      # les photos vivantes, avec les seuls effets que cette page montre
+        js = blocs(open(os.path.join(HERE, "editeur", "anime-photo.js"), encoding="utf-8").read(), {str((d.get("d") or {}).get("t")) for d in data["photos"]}) + js
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("</head>", f'<style id="mep-css"{media}>{css}</style>{attente}</head>', 1)
     filtres = "".join(dict.fromkeys(o["filtres"] for o in outs if FILTRES.fullmatch(o.get("filtres") or "") and not FILTRE_INTERDIT.search(o["filtres"])))

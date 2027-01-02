@@ -138,7 +138,7 @@ const FormesEdit = (() => {
       if (pour === "piece") { peintDessin(); return; }
       const e = pour === "objet" && !non && gouts.image ? trouve(sel) : null, m = e && mediaDe(e), cs = e && win.getComputedStyle(e), fond = cs && !m && (cs.backgroundImage !== "none" || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(cs.backgroundColor));
       const src = m ? (m.tagName === "IMG" ? m.currentSrc || m.src : "video") : "", n = m ? win.getComputedStyle(m) : null, c = e ? (itemDe(sel) || {}).c || {} : {};
-      const pose_ = m ? `object-fit:${n.objectFit};object-position:${n.objectPosition};` + (m !== e ? `scale:${n.scale};transform:${n.transform};transform-origin:${n.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "") : fond ? ["background-image", "background-color", "background-size", "background-position", "background-repeat", "background-origin", "background-clip"].map(k => `${k}:${cs.getPropertyValue(k)}`).join(";") : "";
+      const pose_ = m ? `object-fit:${n.objectFit};object-position:${posImage(m)};` + (m !== e ? `scale:${n.scale};transform:${n.transform};transform-origin:${n.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "") : fond ? ["background-image", "background-color", "background-size", "background-position", "background-repeat", "background-origin", "background-clip"].map(k => `${k}:${cs.getPropertyValue(k)}`).join(";") : "";
       const s = calque_ ? "calque" + calque_.u : m || fond ? JSON.stringify([src, pose_]) : "";
       if (s !== sigI) {
         sigI = s; I.textContent = ""; if (calque_) { const i = Dd.createElement("img"); i.src = calque_.u; i.className = "a-calquer"; I.appendChild(i); }

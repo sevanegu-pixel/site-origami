@@ -78,30 +78,47 @@ var MepPhotos = (function () {
     x.clearRect(0, 0, L, Ht); x.imageSmoothingQuality = "high"; x.drawImage(im, P[0], P.length > 1 ? P[1] : (Ht - h) / 2, w, h);
   }
 
+  /* La forme de l'image (sa découpe, ses coins), pour les effets qui en sortent : elle se découpe alors dans ses points, plus dans la page. dx, dy : ce que sa bordure prend. */
+  function taille(x, s, w, h, L, Ht, W, H, dx, dy) {
+    var v = function (t, n) { var r = 0; String(t).replace(/calc\(|\)/g, "").replace(/- /g, "-").replace(/\+ /g, "").split(/\s+/).forEach(function (q) { var f = parseFloat(q); if (isFinite(f)) r += /%$/.test(q) ? f * n / 100 : f; }); return r; }, mots = function (t) { return t.match(/calc\([^)]*\)|[^\s]+/g) || []; };
+    var c = s.clipPath || "", m, D = window.Path2D ? new Path2D() : null, l; if (!D) return; x.setTransform(L / w, 0, 0, Ht / h, 0, 0); x.translate(-dx, -dy);
+    if ((m = /^polygon\((?:evenodd,|nonzero,)?\s*(.*)\)$/.exec(c))) { m[1].split(/,(?![^(]*\))/).forEach(function (p, i) { var q = mots(p.trim()); D[i ? "lineTo" : "moveTo"](v(q[0], W), v(q[1], H)); }); D.closePath(); }
+    else if ((m = /^path\((?:evenodd,|nonzero,)?\s*["'](.*)["']\)$/.exec(c))) D = new Path2D(m[1]);
+    else if ((m = /^(ellipse|circle)\((.*?)(?: at (.*))?\)$/.exec(c))) { l = mots(m[2]); var o = mots(m[3] || "50% 50%"); D.ellipse(v(o[0], W), v(o[1], H), l[0] ? v(l[0], m[1] === "circle" ? Math.hypot(W, H) / Math.SQRT2 : W) : W / 2, l[0] ? v(l[1] || l[0], m[1] === "circle" ? Math.hypot(W, H) / Math.SQRT2 : H) : H / 2, 0, 0, TAU); }
+    else { l = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map(function (k) { return v((s["border" + k + "Radius"] || "0").split(" ")[0], W); }); if (!l.some(function (r) { return r > 0.5; }) || !D.roundRect) { x.setTransform(1, 0, 0, 1, 0, 0); return; } D.roundRect(0, 0, W, H, l.map(function (r) { return min(r, W / 2, H / 2); })); }
+    x.globalCompositeOperation = "destination-in"; x.fillStyle = "#000"; x.fill(D); x.globalCompositeOperation = "source-over"; x.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
   /* ---------- les photos posées dans une page ---------- */
-  var FIN = 2.4e6, CACHE = "-99999px 0px";
+  var FIN = 2.4e6;
+  /* L'image s'efface sous un effet qui a des trous ou qui la déborde : elle glisse hors de son cadre, sa bordure et son ombre restent. Sa vraie place est gardée dans __mepPos. */
+  function cacheImage(img, oui) {
+    var win = img.ownerDocument.defaultView, s = img.style, lent = win && !/^0s(, 0s)*$/.test(win.getComputedStyle(img).transitionDuration), t = s.getPropertyValue("transition"), p = s.getPropertyPriority("transition"); if (lent) s.setProperty("transition", "none", "important");
+    if (oui) { if (img.__mepPos == null) img.__mepPos = s.getPropertyValue("object-position"); s.setProperty("object-position", "-99999px 0px", "important"); } else if (img.__mepPos != null) { if (img.__mepPos) s.setProperty("object-position", img.__mepPos); else s.removeProperty("object-position"); img.__mepPos = null; }
+    if (lent) { void win.getComputedStyle(img).objectPosition; if (t) s.setProperty("transition", t, p); else s.removeProperty("transition"); } if (!img.getAttribute("style")) img.removeAttribute("style");
+  }
+  function position(img) { var win = img.ownerDocument.defaultView, c = img.__mepPos != null, r; if (c) cacheImage(img, false); r = win.getComputedStyle(img).objectPosition || "50% 50%"; if (c) cacheImage(img, true); return r; }
   function Photo(P, e, img, x) {
-    var doc = P.doc, win = P.win, d = x.d, X = EFFETS[d.t], m = doc.createElement("mep-ph"), toile = doc.createElement("canvas"), ctx = toile.getContext("2d"), V = d.v == null || d.v === "" ? 1 : d.v / 100, film = img.tagName === "VIDEO";
+    var doc = P.doc, win = P.win, d = x.d, X = EFFETS[d.t], cacher = false, ote = false, m = doc.createElement("mep-ph"), toile = doc.createElement("canvas"), ctx = toile.getContext("2d"), V = d.v == null || d.v === "" ? 1 : d.v / 100, film = img.tagName === "VIDEO";
     var I = { e: e, img: img, m: m, d: d, cle: x.cle, vu: false, joue: false, jusqua: 0, debut: 0 }, T = x.temps != null ? x.temps : X.t0 || 6.3, E = 0, pose = null, w = 0, h = 0, q = 1, mg = 0, zoom = 1, finesse = 1, lent = 0, peine = 0, avant = 0, tic = 9, montre = false, perdu = false, secours = null, vide = true, M = [0, 0, 0], M2 = [0, 0], clic = null, parti = false, chrono = -1;
-    var ph = Peintre(d, x.cs); m.setAttribute("aria-hidden", "true"); m.appendChild(toile); m.style.visibility = "hidden"; I.temps = function () { return T; };
+    var ph = Peintre(d, x.cs); m.setAttribute("aria-hidden", "true"); m.appendChild(toile); m.style.setProperty("opacity", "0", "important"); I.temps = function () { return T; };
     /* le calque à côté de l'image, à sa place */
     var voisin = img.parentNode.tagName === "PICTURE" ? img.parentNode : img, v = voisin.nextElementSibling; while (v && win.getComputedStyle(v).position === "static") v = v.nextElementSibling;      // une légende posée sur l'image reste devant
     if (v) voisin.parentNode.insertBefore(m, voisin.nextSibling); else voisin.parentNode.appendChild(m);
-    var ecrit = function (t) { var cle = JSON.stringify(t); if (cle === pose) return; pose = cle; for (var k in t) if (t[k] != null && t[k] !== "") m.style.setProperty(k, t[k], "important"); };
+    var ecrit = function (t) { var cle = JSON.stringify(t); if (cle === pose) return; pose = cle; for (var k in t) if (t[k] != null && t[k] !== "" && (k !== "opacity" || montre)) m.style.setProperty(k, t[k], "important"); else if (k === "visibility") m.style.removeProperty(k); };
     I.place = function () {
       var s = win.getComputedStyle(img), cl = img.clientLeft, ct = img.clientTop, pl = parseFloat(s.paddingLeft) || 0, pt = parseFloat(s.paddingTop) || 0, nw = img.clientWidth - pl - (parseFloat(s.paddingRight) || 0), nh = img.clientHeight - pt - (parseFloat(s.paddingBottom) || 0), L = img.offsetLeft, Y = img.offsetTop;
       if (m.offsetParent && img.offsetParent !== m.offsetParent) { var o = img.offsetParent, b = m.offsetParent; while (o && o !== b && b.contains(o)) { L += o.offsetLeft + o.clientLeft; Y += o.offsetTop + o.clientTop; o = o.offsetParent; } }
-      if (nw < 4 || nh < 4) { w = 0; return false; } var r = img.getBoundingClientRect(); zoom = r.width && img.offsetWidth && s.rotate === "none" && !/matrix/.test(s.transform) ? r.width / img.offsetWidth : 1;
+      if (nw < 4 || nh < 4) { w = 0; return false; } var r = img.getBoundingClientRect(); cacher = !!(X.m || X.nu || s.opacity < 0.99 || s.mixBlendMode !== "normal"); zoom = r.width && img.offsetWidth && s.rotate === "none" && !/matrix/.test(s.transform) ? r.width / img.offsetWidth : 1;
       var g = Math.ceil((X.m || 0) * min(nw, nh) * min(1.6, max(0.4, pc(d.f)))), org = s.transformOrigin.split(" ").map(parseFloat), dx = cl + pl - g, dy = ct + pt - g;
-      ecrit({ left: L + dx + "px", top: Y + dy + "px", width: nw + 2 * g + "px", height: nh + 2 * g + "px", "z-index": parseInt(s.zIndex) || 0, transform: s.transform, translate: s.translate, rotate: s.rotate, scale: s.scale, "transform-origin": org[0] - dx + "px " + (org[1] - dy) + "px", "border-radius": g ? "0" : s.borderRadius, "clip-path": g ? "none" : s.clipPath, filter: s.filter, opacity: s.opacity, "mix-blend-mode": s.mixBlendMode });
+      ecrit({ left: L + dx + "px", top: Y + dy + "px", width: nw + 2 * g + "px", height: nh + 2 * g + "px", "z-index": parseInt(s.zIndex) || 0, visibility: s.visibility === "hidden" ? "hidden" : "", transform: s.transform, translate: s.translate, rotate: s.rotate, scale: s.scale, "transform-origin": org[0] - dx + "px " + (org[1] - dy) + "px", "border-radius": g ? "0" : s.borderRadius, "clip-path": g ? "none" : s.clipPath, "-webkit-mask": g ? "none" : s.webkitMask || s.mask, filter: cacher ? s.filter : s.filter.replace(/ ?drop-shadow\((?:[^()]|\([^()]*\))*\)/g, "") || "none", opacity: s.opacity, "mix-blend-mode": s.mixBlendMode });
       var change = nw !== w || nh !== h || g !== mg; w = nw; h = nh; mg = g; var Q = min(2, win.devicePixelRatio || 1) * min(1.5, zoom) * finesse; Q = min(Q, Math.sqrt(FIN / ((w + 2 * g) * (h + 2 * g)))); var TW = max(1, Math.round((w + 2 * g) * Q)), TH = max(1, Math.round((h + 2 * g) * Q)); if (toile.width !== TW || toile.height !== TH) { toile.width = TW; toile.height = TH; vide = true; change = true; } q = TW / (w + 2 * g); return change || true;
     };
     var lit = function () {            // l'image, cadrée comme dans la page, prête pour la carte graphique
-      var s = win.getComputedStyle(img), o = img.style.getPropertyValue("object-position"), cache = o.indexOf("-99999px") === 0, pos; if (cache) { remet(); pos = s.objectPosition; cacheImage(); } else pos = s.objectPosition;
-      var b = min(1, 1700 / max(w, h)) * min(1.7, max(1, q)); ph.source.__w = w; ph.source.__h = h; cadre(ph.source, max(1, Math.round(w * b)), max(1, Math.round(h * b)), secours || img, s.objectFit, pos); ph.neuf();
+      var s = win.getComputedStyle(img), pos = position(img);
+      var b = min(1, 1700 / max(w, h)) * min(1.7, max(1, q)); ph.source.__w = w; ph.source.__h = h; var L = max(1, Math.round(w * b)), Ht = max(1, Math.round(h * b)); cadre(ph.source, L, Ht, secours || img, s.objectFit, pos); if (mg) taille(ph.source.getContext("2d"), s, w, h, L, Ht, img.offsetWidth, img.offsetHeight, img.clientLeft + (parseFloat(s.paddingLeft) || 0), img.clientTop + (parseFloat(s.paddingTop) || 0)); ph.neuf();
     };
-    var avantPos = null, cacheImage = function () { if (avantPos == null) avantPos = img.style.getPropertyValue("object-position"); img.style.setProperty("object-position", CACHE, "important"); }, remet = function () { if (avantPos == null) return; if (avantPos) img.style.setProperty("object-position", avantPos); else img.style.removeProperty("object-position"); avantPos = null; if (!img.getAttribute("style")) img.removeAttribute("style"); };
-    var voit = function (oui) { if (oui === montre) return; montre = oui; m.style.visibility = oui ? "" : "hidden"; if (oui && (X.m || X.nu)) cacheImage(); else remet(); };
+    var voit = function (oui) { if (oui !== montre) { montre = oui; m.style.display = ""; m.style.setProperty("opacity", oui ? pose && JSON.parse(pose).opacity || "1" : "0", "important"); } if ((oui && cacher) !== ote) { ote = oui && cacher; cacheImage(img, ote); } };
     I.neuve = function () { vide = true; };
     var prete = function () { return film ? img.readyState > 1 : img.complete && img.naturalWidth > 0; };
     /* Une image d'un autre site ne prête pas ses points à la carte graphique, sauf si ce site le permet : on la lui demande une fois ainsi. */
@@ -139,7 +156,7 @@ var MepPhotos = (function () {
     };
     I.sort = function () { if (d.q === "chaque") { parti = false; chrono = -1; } };
     I.reprend = function () { avant = 0; }; I.va = function (nu) { return I.vu && !P.calme && !perdu && (!P.edition() || nu < I.jusqua); };
-    I.fini = function () { remet(); ph.jette(); m.remove(); }; I.commence = function () { chrono = -1; E = repos(); };
+    I.fini = function () { if (ote) cacheImage(img, false); ph.jette(); m.remove(); }; I.commence = function () { chrono = -1; E = repos(); };
     return I;
   }
   function Page(doc) {
@@ -255,7 +272,7 @@ var MepPhotos = (function () {
     "vec4 rend(vec2 p,vec2 u){vec2 d=mix(vec2(cos(t*1.1),sin(t*.8)),clamp((m.xy-taille*.5)/S*2.,-1.,1.),m.z)*S*.045*F,e=tn(d,2.1),h=tn(d,4.2);vec4 x=im((p-d)/taille),y=im((p-e)/taille),z=im((p-h)/taille);vec4 o=vec4(x.r*x.a,y.g*y.a,z.b*z.a,max(x.a,max(y.a,z.a)));o.rgb/=max(o.a,.001);return o;}"] };
 /*[/rvb]*/
 /*[etire]*/
-  EFFETS.etire = { t0: 2.6, du: 1.7, c: [
+  EFFETS.etire = { t0: 5.6, du: 1.7, c: [
     "vec4 rend(vec2 p,vec2 u){bool s=mod(choix,2.)>.5,r=choix>1.5;vec2 v=s?u.yx:u,M=(s?m.yx:m.xy)/(s?taille.yx:taille);if(r){v.x=1.-v.x;M.x=1.-M.x;}float l=.5+.36*sin(t*.6)+br(vec2(v.y*3.,t*.3))*.05*f;l=mix(l,M.x,m.z);l=mix(1.02,l,E);if(v.x>l)v.x=l+(v.x-l)*.015;if(r)v.x=1.-v.x;if(s)v=v.yx;return vec4(ph(v),im(u).a);}"] };
 /*[/etire]*/
 /*[pixels]*/
@@ -357,7 +374,7 @@ var MepPhotos = (function () {
     "vec2 C=O*s,z=C-m.xy;float h=h2(G+2.),e=B*s,x=F*(.7+.3*sin(t*.9+h*6.));vec2 v=(vec2(h2(G+4.),h2(G+6.))-.5)*S*.07*x+m.z*normalize(z+.1)*S*.05*F*exp(-length(z)/(S*.3));vec2 w=(tn(p-C-v,(h-.5)*.3*x)+C)/taille;vec4 c=im(w);c.rgb*=1.+(h2(G+11.)-.5)*.34*F;c.rgb+=F*(.5*smoothstep(3.2,1.2,e)+.1*smoothstep(9.,3.,e));c.a*=mix(1.,smoothstep(.2,1.4,e),min(F,1.));return c;}"] };
 /*[/brise]*/
 /*[kaleido]*/
-  EFFETS.kaleido = { t0: 4, du: 2.2, c: [
+  EFFETS.kaleido = { t0: 24, du: 2.2, c: [
     "vec4 rend(vec2 p,vec2 u){vec2 C=mix(taille*.5,m.xy,m.z*.7),q=p-C;float N=max(2.,floor(6.*n+.5)),s=6.28318/N,b=atan(q.y,q.x)+t*.08*f,r=length(q)*1.25/k,c=abs(mod(b,s)-s*.5)+t*.13*f;vec2 v=(taille*.5+vec2(cos(c),sin(c))*r+vec2(sin(t*.3),cos(t*.23))*S*.12)/taille;return vec4(mix(ph(mix(u,mi(v),E*E*.3)),ph(mi(v)),smoothstep(0.,1.,E)),im(u).a);}"] };
 /*[/kaleido]*/
 /*[gelee]*/
@@ -435,5 +452,5 @@ var MepPhotos = (function () {
   EFFETS.anaglyphe = { t0: 0.9, du: 1.5, c: [
     "vec4 rend(vec2 p,vec2 u){float z=lu(fl(u))-.4,d=S*.03*F*(.7+.4*sin(t*.9))*(1.+z*1.6)+m.z*(m.x-W*.5)*.06*F;vec3 a=ph(u+vec2(d/W,0.)),b=ph(u-vec2(d/W,0.));float l=lu(a),r=lu(b);return vec4(mix(ph(u),vec3(mix(l,a.r,.25),mix(vec2(r),b.gb,.25)),E),im(u).a);}"] };
 /*[/anaglyphe]*/
-  return { pose: pose, joue: joue, arrete: arrete, vignette: vignette, va: va, effets: EFFETS };
+  return { pose: pose, position: position, joue: joue, arrete: arrete, vignette: vignette, va: va, effets: EFFETS };
 })();

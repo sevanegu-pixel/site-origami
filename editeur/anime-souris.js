@@ -293,7 +293,7 @@ var MepSouris = (function () {
   function aCote(P, e) {
     var n = P.doc.createElement("mep-lum"), voisin = e.parentNode.tagName === "PICTURE" ? e.parentNode : e, win = P.win, dernier = ""; n.setAttribute("aria-hidden", "true");
     var q = voisin.nextElementSibling; while (q && win.getComputedStyle(q).position === "static") q = q.nextElementSibling;      // une légende posée sur l'image reste devant la lumière
-    if (q) voisin.parentNode.insertBefore(n, voisin.nextSibling); else voisin.parentNode.appendChild(n);
+    if (q) voisin.parentNode.insertBefore(n, (voisin.nextElementSibling.tagName === "MEP-PH" ? voisin.nextElementSibling : voisin).nextSibling); else voisin.parentNode.appendChild(n);
     n.__a = function () {
       var c = win.getComputedStyle(e), x = e.offsetLeft, y = e.offsetTop; if (n.offsetParent && e.offsetParent !== n.offsetParent) { var o = e.offsetParent, b = n.offsetParent; while (o && o !== b && b.contains(o)) { x += o.offsetLeft + o.clientLeft; y += o.offsetTop + o.clientTop; o = o.offsetParent; } }
       var t = { left: x + "px", top: y + "px", right: "auto", bottom: "auto", width: e.offsetWidth + "px", height: e.offsetHeight + "px", "z-index": parseInt(c.zIndex) || 0, transform: c.transform, translate: c.translate, rotate: c.rotate, scale: c.scale, "transform-origin": c.transformOrigin, "border-radius": c.borderRadius, "clip-path": c.clipPath, visibility: c.visibility };

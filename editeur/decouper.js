@@ -172,7 +172,7 @@ function fantomeForme(e, V, bord) {   // l'image entière en transparence, hors 
   }
   const { H, n } = fantome, cs = win.getComputedStyle(m), c = (itemDe(sel) || {}).c || {}, f = q => `${(q[0] / 100 * V.w).toFixed(1)} ${(q[1] / 100 * V.h).toFixed(1)}`;
   H.style.cssText = `left:${V.cx - V.w / 2}px;top:${V.cy - V.h / 2}px;width:${V.w}px;height:${V.h}px;transform:matrix(${V.m.map(v => +v.toFixed(5)).join(",")},0,0);clip-path:path(evenodd,"M0 0H${V.w}V${V.h}H0Z${bord.map(c => "M" + c.map(f).join("L") + "Z").join("")}")`;
-  n.style.cssText = `object-fit:${cs.objectFit};object-position:${cs.objectPosition};` + (m !== e ? `scale:${cs.scale};transform:${cs.transform};transform-origin:${cs.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "");
+  n.style.cssText = `object-fit:${cs.objectFit};object-position:${posImage(m)};` + (m !== e ? `scale:${cs.scale};transform:${cs.transform};transform-origin:${cs.transformOrigin}` : zoomImage(c) ? `transform:${transfoZoom(c)}` : "");
   return H;
 }
 function decoupeAJour() {             // appelée à chaque image par la boucle de l'éditeur ; rend faux quand le dessin ordinaire convient (une ligne, un séparateur)

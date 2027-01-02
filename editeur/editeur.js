@@ -13,7 +13,7 @@ const NOMS = { H1: "Titre", H2: "Titre", H3: "Titre", H4: "Titre", H5: "Titre", 
   TABLE: "Tableau", HR: "Trait", I: "Morceau", B: "Morceau", EM: "Morceau", STRONG: "Morceau", SMALL: "Petit texte", TIME: "Date", AUDIO: "Son", CANVAS: "Dessin", PICTURE: "Image", "MEP-S": "Section ajoutée" };
 const TYPES = { texte: "Texte ajouté", bouton: "Bouton ajouté", image: "Image ajoutée", forme: "Forme ajoutée", ligne: "Ligne ajoutée", separateur: "Séparateur", boite: "Boîte" };
 const SECTIONS = /^(SECTION|HEADER|FOOTER|MAIN|ARTICLE)$/;
-const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|MEP-RESA|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
+const BRUIT = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|WBR|MEP-C|MEP-O|MEP-F|MEP-X|MEP-B|MEP-D|MEP-LUM|MEP-PH|MEP-CUR|MEP-TX|MEP-M|MEP-L|MEP-N|MEP-K|MEP-RESA|HEAD|TITLE|SOURCE|TRACK|OPTION|BASE)$/;
 const MEDIA = /^(IMG|VIDEO|SVG|CANVAS|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|AUDIO|PICTURE|HR|OBJECT|EMBED)$/i;
 
 let site, store = { pages: {} }, sales = new Set(), base = {};   // sales : pages à enregistrer · base : ce qui est déjà enregistré, page par page
@@ -914,7 +914,7 @@ function glisse(e) {                  // la souris bouge, bouton enfoncé, dans 
     d.sv = !rv && enSurvol && seul && cs_[0] === sel && !mediaDeFond(seul) && !estSepSite(seul);      // en mode Survol, l'objet choisi glisse vers sa place survolée (geoSurvol)
     if (!d.sv && !rv) { quitteSurvol("déplacer l'objet"); cacheSurvol(); }
     if (seul && mediaDeFond(seul)) {    // une image ou une vidéo de fond ne se déplace pas : la glisser la recadre dans sa bande
-      const c = itemDe(cs_[0], true).c, pos = win.getComputedStyle(seul).objectPosition.split(" ").map(parseFloat), lu = (v, i) => v == null ? (isNaN(pos[i]) ? 50 : pos[i]) : v;
+      const c = itemDe(cs_[0], true).c, pos = posImage(seul).split(" ").map(parseFloat), lu = (v, i) => v == null ? (isNaN(pos[i]) ? 50 : pos[i]) : v;
       /* jx, jy : le jeu de l'image dans sa boîte (largeur de la boîte moins celle de l'image dessinée ; négatif quand l'image déborde, le cas d'un fond
          qui couvre sa bande). Une image dont on ne sait pas encore la taille (vidéo pas chargée) se cadre comme si elle débordait d'une demi-boîte. */
       const nw = seul.naturalWidth || seul.videoWidth || 0, nh = seul.naturalHeight || seul.videoHeight || 0, bw = seul.clientWidth, bh = seul.clientHeight, fit = win.getComputedStyle(seul).objectFit;

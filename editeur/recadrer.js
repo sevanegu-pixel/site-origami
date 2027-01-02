@@ -77,7 +77,7 @@ function lisRec() {                   // l'état de départ, lu dans la page ; e
   if (rec.vue === "grand") {
     const c = cagDe(), r = rec.nw / rec.nh; return c ? { x: sinon(c.x, 50), y: sinon(c.y, 50), e: sinon(c.z, 1), r: c.r } : { x: 50, y: 50, e: 1, r };
   }
-  const m = elRec(), f = cadreRec(), cs = win.getComputedStyle(m), p = (cs.objectPosition || "").split(" "), pc = (t, i) => /%$/.test(t || "") ? parseFloat(t) : 50;
+  const m = elRec(), f = cadreRec(), cs = win.getComputedStyle(m), p = posImage(m).split(" "), pc = (t, i) => /%$/.test(t || "") ? parseFloat(t) : 50;
   const z = rec.i != null ? parseFloat(cs.scale) || 1 : zoomImage((itemDe(rec.s) || {}).c) || 1, plein = pleinRec(f), fit = cs.objectFit;
   const k = fit === "contain" ? Math.min(...RATIOS(f)) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, ...RATIOS(f)) : plein;
   return { x: pc(p[0], 0), y: pc(p[1], 1), e: k * z / plein };
