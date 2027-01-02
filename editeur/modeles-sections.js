@@ -237,7 +237,7 @@ ajouteModeles("Sections", [
     objets: [
       mdTexte("Nom du site", secC(-300, 30, 600), secG(18, -15, 230, { accy: "m", lh: 1.4 }), "t2", { align: "center" }, "Nom du site"),
       mdLigne(secC(-520, 92, 1040, { h: 20 }), secC(-165, 60, 330, { h: 2 }), { couleur: "#9781ff44", ep: 1 }, "Trait"),
-      ["menu", { items, sens: "h", gap: 34, trait: true, burger: "m", al: "c" }, secC(-520, 112, 1040, { fs: 15, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { maj: "uppercase", ls: 2 }, null],
+      ["menu", { items, sens: "h", gap: 34, trait: true, burger: "m", al: "c" }, secC(-520, 112, 1040, { fs: 15, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { color: coulTexte(), maj: "uppercase", ls: 2 }, null],
     ] };
   } },
   { id: "sec-entete-bouton", nom: "En-tête avec bouton", mots: "header menu logo bouton réserver haut", mini: ps([[4, 6, 14, 4], [30, 7, 7, 2], [39, 7, 7, 2], [48, 7, 7, 2], [58, 5, 13, 6, "border-radius:3px"], [0, 15, 74, 1, "opacity:.5"]]), fait: () => {
@@ -245,7 +245,7 @@ ajouteModeles("Sections", [
     return { sorte: "section", h: 90, hm: 70, alias: "En-tête", partout: true, place: "haut",
     objets: [
       mdTexte("Nom du site", secG(40, -19, 300, { accy: "m", lh: 1.4 }), secG(18, -15, 200, { accy: "m", lh: 1.4 }), "t3", {}, "Nom du site"),
-      ["menu", { items, sens: "h", gap: 26, burger: long ? "toujours" : "m", al: "d" }, long ? secD(240, -24, 56, { accy: "m", fs: 17, lh: 1.3 }) : secD(240, -17, 680, { accy: "m", fs: 16, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), {}, null],
+      ["menu", { items, sens: "h", gap: 26, burger: long ? "toujours" : "m", al: "d" }, long ? secD(240, -24, 56, { accy: "m", fs: 17, lh: 1.3 }) : secD(240, -17, 680, { accy: "m", fs: 16, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { color: coulTexte() }, null],
       mdBouton("Réserver", secD(40, -23, 170, { accy: "m", h: 46 }), secD(80, -20, 110, { accy: "m", h: 40, fs: 14 }), Object.assign(BT_PLEIN(), { rayon: 40 })),
     ] };
   } },

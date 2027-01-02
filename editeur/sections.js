@@ -23,7 +23,7 @@ const SECTIONS_FAITES = {
     h: 90, hm: 70, alias: "En-tête", partout: true, place: "haut",
     objets: [
       ["texte", { html: "Nom du site" }, secG(40, -19, 340, { accy: "m", lh: 1.4 }), secG(18, -15, 230, { accy: "m", lh: 1.4 }), styleSec("t3"), "Nom du site"],
-      ["menu", { items: menuDuSite(), sens: "h", gap: 28, trait: true, burger: "m", al: "d" }, secD(40, -17, 640, { accy: "m", fs: 17, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), {}, null],
+      ["menu", { items: menuDuSite(), sens: "h", gap: 28, trait: true, burger: "m", al: "d" }, secD(40, -17, 640, { accy: "m", fs: 17, lh: 1.3 }), secD(12, -24, 56, { accy: "m", fs: 17, lh: 1.3 }), { color: coulTexte() }, null],
     ] }) },
   bandeau: { nom: "Bandeau titre", mots: "hero accueil grand titre bienvenue", fait: () => ({
     h: 620, hm: 540, alias: "Bandeau", c: { bg: "#281467" }, bords: { bas: { type: "penche", inc: -16 } },
@@ -104,18 +104,21 @@ function sectionFaite(nom) {           // pose une section toute faite après ce
   const lance = choix => { fixeTheme(); poseSectionFaite(F.fait(choix)); };      // le thème du site existe dès la première section toute faite : elle en prend les styles et les couleurs
   if (F.photos) choisirPhoto(x => lance(x), F.photos === "plusieurs"); else lance();
 }
-function poseSectionFaite(f) {        // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js)
+function poseSectionFaite(f, su) {    // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js). su : où va un en-tête, un pied de page quand le site en a déjà un (Entetes.place)
   fixeTheme();
-  const partage = f.partout ? { partout: true, place: f.place } : null;
-  if (partage && P.sec.some(x => x.partout && x.place === f.place && (P.el[cleSection(x)] || {}).alias === f.alias) && !confirm(`Cette page a déjà une section « ${f.alias} » commune à toutes les pages. En ajouter une deuxième ?`)) return;
+  const b = f.place, vieux = f.partout && b && !enApercu && su !== "fait" ? Entetes.dejaLa(b) : [], avant = vieux.length ? Entetes.choix(b) : [];
+  if (vieux.length && !su) { Entetes.place(b, f.alias).then(v => { if (v) poseSectionFaite(f, v); }); return; }
+  const tous = f.partout && su !== "ici", partage = tous ? { partout: true, place: b } : b ? { place: b } : null;
   const d = { h: f.h }, m = { h: f.hm };
   if (f.bords) { d.bords = copie(f.bords); m.bords = copie(f.bords); }
   const s = creeSection({ d, m, c: accentsTheme(copie(f.c)), alias: f.alias }, null, partage);
   if (!trouve(s)) { dit("La section n'a pas pu être posée sur cette page"); return; }
-  if (partage) P.el[s].partout = true;
+  if (tous) P.el[s].partout = true;
   f.objets.forEach(o => poseDans(s, o[0], copie(o[1]), copie(o[2]), copie(o[3]), copie(o[4]), o[5]));
-  sel = s; sels = [s]; rendu(); valide(); peint(); montre(trouve(s));
-  dit(`Section « ${f.alias} » ajoutée${partage ? ", commune à toutes les pages" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
+  sel = s; sels = [s]; rendu();
+  if (su === "remplace") Entetes.remplace(b, s, vieux, avant); else if (su === "ici") Entetes.seule(b, s); else { valide(); peint(); }
+  montre(trouve(s));
+  dit(`Section « ${f.alias} » ajoutée${tous ? su === "remplace" ? " sur toutes les pages, à la place de celle d'avant" : ", commune à toutes les pages" : b ? " sur cette page seulement" : ""}. Tout s'y déplace et s'y règle comme ailleurs.`);
 }
 Object.keys(SECTIONS_FAITES).forEach(k => { NOUVEAUX["sec:" + k] = () => sectionFaite(k); });
 /* Les petits dessins du catalogue : des traits et des blocs, rien d'autre. */
