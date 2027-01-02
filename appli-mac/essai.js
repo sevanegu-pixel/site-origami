@@ -2730,7 +2730,7 @@ if (Teintes.la()) {
 
     const choix = mailsChoisit({ pour: "form" }); await attends(() => q(".ml-bi.choix .ml-c"), "choisir un modèle pour un formulaire", 10000); tous(".ml-c")[0].click(); await attends(() => q('.ml-fiche [data-a="prend"]'), "sa fiche", 5000); q('.ml-fiche [data-a="prend"]').click(); const pris = await choix; verifie(/^(form|infolettre)-/.test(pris) && !!MailsModeles.duSite()[pris] && !ATELIER_FENETRE.ouverte("mails"), "un formulaire choisit son mail (" + pris + ")");
   } finally {
-    window.removeEventListener("mails-change", note400); ATELIER_FENETRE.ferme("mails"); if (e400 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e400); sales = new Set(sales400); g400.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); peint();
+    window.removeEventListener("mails-change", note400); ATELIER_FENETRE.ferme("mails"); if (e400 === "null") delete store.pages[CLE_SITE]; else store.pages[CLE_SITE] = JSON.parse(e400); Fil.dehors([CLE_SITE]); sales = new Set(sales400); g400.forEach(([k, v]) => v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); peint();
   }
   verifie(erreursJs.length === err400, "les mails ne font aucune erreur (" + erreursJs.slice(err400).slice(0, 3).join(" ; ") + ")");
 }
