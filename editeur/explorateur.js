@@ -50,11 +50,7 @@ const { xpMonte, xpOuvre } = (() => {
     else ajoute("bouton", { html: "Télécharger " + esc(m.titre), href: m.src, cible: true }, 280, 54, { nom: "Bouton de téléchargement", c: { bg: "#9781ff", color: "#0b0a10", gras: "600" } });
   }
   function placeA(s, x, y) { const g = geoDe(s, true); rattrape(s, g, [x, y]); rangeParPlace(s); reancre(); accroches([s]); rendu(); valide(); }      // le milieu de l'objet vient sous la souris, dans la section qu'elle montre
-  function dUnGeste(fn) {             // plusieurs objets posés d'un coup : un seul « Annuler » les retire
-    const avant = dernier; fn();
-    const i = pile.lastIndexOf(avant); if (i >= 0) pile.length = i + 1;
-    peint();
-  }
+  function dUnGeste(fn) { Fil.geste("", fn); peint(); }      // plusieurs objets posés d'un coup : un seul « Annuler » les retire
   async function posePage(ms, o) {    // o.x, o.y : là où on lâche ; o.galerie : tout dans une galerie
     o = o || {}; const non = empeche(); if (non) { dit(non); return false; }
     ms = ms.filter(Boolean); if (!ms.length) return false;
