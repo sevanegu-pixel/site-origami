@@ -2,9 +2,11 @@
 // C'est le corps d'une fonction asynchrone, lancé par l'appli quand ATELIER_ESSAI est donné
 // (voir .github/workflows/appli-mac.yml). Une vérification qui échoue arrête l'essai.
 const faits = [];
-// Un essai qui n'avance plus dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 900 secondes) sans rien savoir. L'essai entier prend de cinq à neuf
-// minutes sur le Mac de GitHub, et plus de neuf et demie quand il est lent (le 02.01.2027, arrêté à 560 secondes alors qu'il avançait encore).
-return Promise.race([essai(), new Promise((oui, non) => setTimeout(() => non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications)")), 860000))]);
+// Un essai qui n'avance plus (cinq minutes sans une vérification de plus) dit où il en est, avant que l'appli ne l'arrête (essaie.sh : 1500 secondes) sans
+// rien savoir. L'essai entier prend de huit à treize minutes sur le Mac de GitHub, selon la machine, et s'allonge à chaque nouveauté : c'est son immobilité qui
+// compte, pas sa durée. Les vérifications les plus lentes sont dans le bilan (lentes).
+const marques = [Date.now()];
+return Promise.race([essai(), new Promise((oui, non) => { const t0 = Date.now(), v = setInterval(() => { if (Date.now() - marques[marques.length - 1] < 300000 && Date.now() - t0 < 1440000) return; clearInterval(v); non(new Error("bloqué après : " + (faits[faits.length - 1] || "rien") + " (" + faits.length + " vérifications, " + Math.round((Date.now() - t0) / 1000) + " s)")); }, 2000); })]);
 async function essai() {
 const attends = (ok, quoi, limite) => new Promise((oui, non) => {
   const debut = Date.now();
@@ -20,7 +22,7 @@ const attends = (ok, quoi, limite) => new Promise((oui, non) => {
     non(new Error("trop long : " + quoi + ou + " (après : " + (faits[faits.length - 1] || "rien") + ")"));
   })();
 });
-const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); };
+const verifie = (ok, quoi) => { if (!ok) throw new Error("raté : " + quoi + " (après : " + (faits[faits.length - 1] || "rien") + ")"); faits.push(quoi.replace(/ \(.*$/, "")); marques.push(Date.now()); };
 const souris = (type, x, y, cible, plus) => cible.dispatchEvent(new win.MouseEvent(type, Object.assign({ bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, view: win }, plus || {})));
 const pose = (k, v) => { const i = panneau.querySelector(`input[type=number][data-k="${k}"], select[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); };
 
@@ -2330,7 +2332,9 @@ if (Teintes.la()) {
     Agd.change(a => { a.tz = "Europe/Zurich"; a.ags = [{ id: "a1", nom: "Essai", c: "#9781ff" }]; a.lieux = [{ id: "l1", nom: "Théâtricul", ville: "Chêne-Bourg", cap: 10 }]; delete a.resa; a.evs = [{ id: "e1", ag: "a1", t: "Des pâtes au seum", resa: { m: "site", tf: [["Plein tarif", 25], ["Réduit", 15]] }, dates: [{ id: "d1", d: an + "-03-12", h: "20:00", l: "l1" }, { id: "d2", d: an + "-03-13", h: "20:00", l: "l1" }] }]; });
     document.querySelector("#rail-resa").click(); await attends(() => q("[data-a=vue][data-v=site]"), "la fenêtre « Réservations »", 8000); clic(q("[data-a=vue][data-v=site]"));
     await attends(() => /Plein tarif/.test(mots(vu())), "l'aperçu de la fenêtre des visiteurs", 15000); verifie(/Des pâtes au seum/.test(mots(vu())) && /25 CHF/.test(mots(vu())), "l'aperçu montre la vraie fenêtre, avec les tarifs de l'agenda (" + mots(vu()).slice(0, 90) + ")");
-    clic(q("[data-a=s-allure][data-i='3']")); await dort352(500); const al = (Agd.lis().resa || {}).al || {}, fond = vu().style.getPropertyValue("--rv-f").trim(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
+    clic(q("[data-a=s-allure][data-i='3']")); const allure = () => (Agd.lis().resa || {}).al || {}, teinte = () => vu() ? vu().style.getPropertyValue("--rv-f").trim() : "";
+    await attends(() => allure().f && teinte() === allure().f, "l'aperçu dans l'allure choisie", 15000).catch(() => {});      // l'aperçu se redessine à l'image suivante de sa fenêtre : sur un Mac chargé, elle peut attendre
+    const al = allure(), fond = teinte(); verifie(!!al.de && !!al.f && fond === al.f, "une allure toute faite se pose, et l'aperçu la prend (" + [al.de, al.f, fond].join(" ; ") + ")");
     clic(q("[data-a=s-onglet][data-v=mails]")); await attends(() => { const f = q(".rs-ss iframe.ml"); return f && !f.hidden && /pâtes au seum/i.test(f.srcdoc || ""); }, "l'aperçu du mail", 8000); verifie(/C'est réservé/.test(q(".rs-ss iframe.ml").srcdoc.replace(/&#39;|’/g, "'")), "le mail de confirmation se lit, écrit par le script lui-même");
     const code = EnvoiFormulaires.code(["https://exemple.ch"], "Essai"); verifie(/function resaPost_\(/.test(code) && /function autoriser\(/.test(code), "le script à coller chez Google tient les réservations (" + code.length + " signes)");
     ATELIER_FENETRE.ferme("resa"); await dort352(60);
@@ -3217,6 +3221,7 @@ bilan.polices = [...new Set([...doc.fonts].map(f => f.family))].length;
 bilan.erreurs = window.__erreurs || [];
 verifie(!bilan.erreurs.length, "aucune erreur dans la page (" + bilan.erreurs.join(" | ") + ")");
 bilan.verifications = faits.length;
+bilan.lentes = faits.map((f, i) => [Math.round((marques[i + 1] - marques[i]) / 1000), f]).sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[0] + " s : " + x[1].slice(0, 60)).join(" ; ");
 await new Promise(f => setTimeout(f, 600));
 return JSON.stringify(bilan);
 }
