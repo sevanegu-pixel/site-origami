@@ -21,11 +21,13 @@ const MailsEnvois = (() => {
     const communes = {}; Object.entries(o.valeurs || {}).forEach(([k, v]) => { communes[MX.cle(k)] = v; });
     R.innerHTML = `<div class="ml ml-en" tabindex="-1"><header class="ml-haut"><button type="button" data-a="retour" class="ml-retour">‹ ${esc(o.motRetour || "Modèles")}</button><b class="ml-titre"></b><span class="ml-etat" role="status"></span>
         <span class="ml-lot"><button type="button" data-vue="ordi" title="Comme sur un ordinateur">${T("ordi")}</button><button type="button" data-vue="tel" title="Comme sur un téléphone">${T("tel")}</button></span><button type="button" data-a="plus" title="D'autres façons de l'envoyer" aria-label="Plus">⋯</button><span class="ml-lot"><button type="button" data-a="envoie" class="fort"></button><button type="button" data-a="heures" class="fort" title="L'envoyer plus tard" aria-label="L'envoyer plus tard">${T("bas")}</button></span></header>
+      ${EC.onglets([["gens", "À qui"], ["mail", "Le mail"], ["reg", "Réglages"]])}
       <aside class="ml-gens"><form class="ml-ajout"><input type="text" data-ajout placeholder="Une adresse, ou coller une liste" aria-label="Ajouter des personnes" autocomplete="off" spellcheck="false"><button type="submit" title="Ajouter">＋</button></form><div class="ml-qui-liste" role="listbox" tabindex="0" aria-label="Les personnes"></div><footer><span></span><button type="button" data-a="fichier" title="Un fichier .csv, venu d'un tableur : chaque colonne devient une variable">Importer une liste…</button></footer><input type="file" data-liste accept=".csv,.tsv,.txt,text/csv,text/plain" hidden><input type="file" data-joint multiple hidden></aside>
       <main class="ml-centre"><div class="ml-lettre"><div class="ml-pas"><button type="button" data-a="avant" title="La personne d'avant (↑)">‹</button><span></span><button type="button" data-a="apres" title="La personne d'après (↓)">›</button></div><p class="ml-objet"></p><p class="ml-vers"></p></div><div class="ml-scn"><div class="ml-page"></div></div></main>
       <aside class="ml-droite"><div class="ml-reg"></div></aside></div>`;
     const W = R.firstElementChild, q = s => W.querySelector(s), L = q(".ml-qui-liste"), P = q(".ml-reg"), scn = q(".ml-scn"), page = q(".ml-page"), dit = (t, x) => EC.mot(W, t, x);
     const cadre = EC.cadre(Dd, "ml-f"), F = cadre.f; page.appendChild(F);
+    EC.volets(W, gens.length ? "mail" : "gens", k => { if (k === "mail") setTimeout(() => mesure(), 0); });      // dans une fenêtre étroite, un volet à la fois
 
     /* ---------- ce que chacun lira ---------- */
     const aMoi = () => gens[la] || { email: "", prenom: "", nom: "", valeurs: {} };
@@ -92,13 +94,13 @@ const MailsEnvois = (() => {
     const aFaire = () => gens.filter(p => MX.valide(p.email) && !fait(p) && p.etat !== "flou"), rates = () => gens.filter(p => p.etat === "mal");
     function haut() {
       const n = aFaire().length, partis = gens.filter(p => p.etat === "ok").length, progs = gens.filter(p => p.etat === "prog").length, B = q('[data-a="envoie"]'), un = gens.length === 1, R_ = rates().length;
-      q(".ml-titre").textContent = o.titre || (un ? `Écrire à ${nomDe(gens[0])}` : gens.length ? `Écrire à ${gens.length} personnes` : "Écrire un mail");
+      const t_ = q('[data-volet="gens"]'); t_.textContent = gens.length ? `À qui (${gens.length})` : "À qui"; q(".ml-titre").textContent = o.titre || (un ? `Écrire à ${nomDe(gens[0])}` : gens.length ? `Écrire à ${gens.length} personnes` : "Écrire un mail");
       q(".ml-etat").textContent = enCours ? `${enCours.fait} sur ${enCours.n}…` : partis || progs ? [partis && nb(partis, "mail parti", "mails partis"), progs && nb(progs, "mail programmé", "mails programmés"), R_ && `${R_} à refaire`].filter(Boolean).join(", ") : "";
       q('[data-a="heures"]').hidden = !!attente || !!enCours || !n || !(porte() || {}).joint;
       if (attente) { q(".ml-etat").textContent = "Les images se mettent en ligne, l'envoi suivra…"; B.textContent = "Ne plus attendre"; B.disabled = false; return; }
       if (enCours) { B.textContent = "Arrêter"; B.disabled = false; return; }
       if (!porte()) { B.textContent = "Copier ce mail"; B.disabled = false; B.title = "Mis en forme, à coller dans Gmail ou dans une autre messagerie"; return; }
-      B.disabled = !n; B.textContent = !n && partis ? "C'est envoyé" : !n && progs ? "C'est programmé" : R_ && R_ === n ? `Réessayer ${R_ > 1 ? `les ${R_}` : "ce mail"}` : n === 1 ? "Envoyer" : n ? `Envoyer à ${n} personnes` : "Envoyer"; B.title = n ? "" : gens.length ? "" : "Choisir d'abord à qui écrire";
+      B.disabled = !n; B.textContent = !n && partis ? "C'est envoyé" : !n && progs ? "C'est programmé" : R_ && R_ === n ? `Réessayer ${R_ > 1 ? `les ${R_}` : "ce mail"}` : n < 2 ? "Envoyer" : W.classList.contains("mince") ? `Envoyer (${n})` : `Envoyer à ${n} personnes`; B.title = n ? "" : gens.length ? "" : "Choisir d'abord à qui écrire";
     }
     const enLigne = u => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(false), 9000); i.onload = () => { clearTimeout(t); ok(true); }; i.onerror = () => { clearTimeout(t); ok(false); }; i.src = u; });
     async function images() {         // avant d'envoyer : les images du mail sont-elles en ligne ? rend le mail prêt, ou null si on renonce
@@ -171,10 +173,10 @@ const MailsEnvois = (() => {
       if (ev.target.closest(".ml-voile,.ml-bulle")) return; const cas = /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName); if (cas) { if (ev.key === "Escape") ev.target.blur(); return; }
       if (/^Arrow(Up|Down)$/.test(ev.key)) { ev.preventDefault(); va(la + (ev.key === "ArrowDown" ? 1 : -1)); } else if (/^(Backspace|Delete)$/.test(ev.key) && gens[la] && !enCours && !fait(gens[la])) { ev.preventDefault(); ote(la); }
     });
-    const oeil = EC.surTaille(Fn, mesure); oeil.observe(scn); const pretes = MI.ecoute(() => { if (!fini) bientot(); });
+    const oeil = EC.surTaille(Fn, mesure), oeilW = EC.largeurs(W, { etroit: 980, mince: 720, mini: 360 }, autre => { if (autre) haut(); mesure(); }); oeil.observe(scn); const pretes = MI.ecoute(() => { if (!fini) bientot(); });
     cadre.pret.then(d => { if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = "html{overflow:hidden}a{cursor:default}"; D.head.appendChild(s); D.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("a")) ev.preventDefault(); }, true); lettre(); EC.surTaille(Fw, mesure).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); W.classList.add("la"); });
     vues(); tout(); if (!gens.length) A.focus();
-    return { nom: "envoi", W, gens: () => gens, modele: () => m, enCours: () => !!enCours, ferme() { if (fini) return; fini = true; clearTimeout(minute); oeil.disconnect(); if (typeof pretes === "function") pretes(); EC.ferme(W); } };
+    return { nom: "envoi", W, gens: () => gens, modele: () => m, enCours: () => !!enCours, ferme() { if (fini) return; fini = true; clearTimeout(minute); oeil.disconnect(); oeilW.disconnect(); if (typeof pretes === "function") pretes(); EC.ferme(W); } };
   }
   return { ouvre };
 })();

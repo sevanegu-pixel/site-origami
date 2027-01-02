@@ -59,7 +59,10 @@ const Mails = (() => {
     const r = await fenetre(); if (!r) return; await fenetre.pret; if (!x.envoie && !x.modele && (x.a || []).length === 1 && MailsPorte.comptes().length) return boite({ ecrire: { a: x.a, valeurs: x.valeurs || {} } });      // une seule personne, sans modèle : un mail ordinaire
     await quitte(); const retour = x.retour || (() => biblio()); ecran = MailsEnvois.ouvre(R, Object.assign({}, x, { retour, suit: id => boite({ envoi: id }), motRetour: x.retour ? x.motRetour || "Retour" : "Modèles", modifie: (m, etat) => creeProvisoire(m, y => ecrit(Object.assign({}, x, etat, { modele: y }))) })); return ecran;
   }
-  const enLettre = x => { const m = MM.neuf("mot"); m.nom = "Ce mail"; m.objet = x.objet; m.b = m.b.slice(0, 1); m.b[0].h = M.lave(MailsLecture.propre(x.html)); return m; };      // ce qui est tapé dans un mail ordinaire, prêt pour plusieurs
+  function enLettre(x) {              // ce qui est tapé dans un mail ordinaire, prêt pour plusieurs : « Bonjour Camille » devient le prénom de chacun
+    const m = MM.neuf("mot"), p = String((x.a[0] || {}).prenom || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); let h = M.lave(MailsLecture.propre(x.html)).replace(/\[Prénom\]/g, "{{prenom}}").replace(/\[Nom\]/g, "{{nom}}"); if (p) h = h.replace(new RegExp(`(Bonjour|Bonsoir|Salut|Coucou|Hello|Chère?|Ch[eè]re?)((?:\\s|&nbsp;)+)${p}(?![\\p{L}-])`, "giu"), "$1$2{{prenom}}");
+    return Object.assign(m, { id: nouvelId(), nom: "", objet: x.objet, b: [Object.assign(m.b[0], { h })] });
+  }
   async function creeProvisoire(m, suite, mots_) {      // retoucher un mail pour cet envoi-là, sans changer le modèle
     await quitte(); const s = MailsCreateur.ouvre(R, Object.assign(M.copieDe(m), { id: nouvelId() }), Object.assign({ ou: "rien", mot: "Envoi", motEcrire: "Revenir à l'envoi", retour: x => suite(x), ecrit: x => suite(x) }, mots_)); ecran = { nom: "createur", ferme: s.ferme, createur: s };
   }
@@ -82,7 +85,7 @@ const Mails = (() => {
     R.innerHTML = `<div class="ml ml-bi${c ? " choix" : ""}" tabindex="-1"><header class="ml-haut">${c ? `<b class="ml-titre">${esc(c.titre)}</b>` : `<span class="segs ml-onglets"><button type="button" data-a="boite"></button><button type="button" class="on">Modèles</button></span>`}<input type="search" data-q placeholder="Chercher un modèle…" aria-label="Chercher un modèle" value="${esc(mots)}"><span class="ml-etat"></span>
       <button type="button" data-a="ton" title="Les modèles de départ disent vous, ou tu"></button>${c ? `<button type="button" data-a="aucun">${esc(c.aucun)}</button>` : `<button type="button" data-a="importe" title="Ouvrir un fichier de modèles (.mails.json) reçu ou exporté ailleurs">Importer…</button><button type="button" data-a="neuf" class="fort">＋ Nouveau mail</button>`}<input type="file" accept=".json,application/json" hidden></header>
       <nav class="ml-lieux" aria-label="Les modèles"></nav><div class="ml-liste"></div><aside class="ml-fiche"></aside></div>`;
-    ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); peint(); return ecran;
+    ecran = { nom: "biblio", ferme: () => { EC.apercuFin(); EC.ferme(W()); } }; branche(W()); EC.largeurs(W(), { etroit: 900, mince: 680, mini: 360 }); peint(); return ecran;
   }
   function peint() {
     if (!R || !ecran || ecran.nom !== "biblio" || !W().classList.contains("ml-bi")) return; const w = W(), D = MM.dossiers(), n = MM.miens(), q = s => w.querySelector(s);

@@ -177,5 +177,9 @@ const MailsEcran = (() => {
   const sansAccent = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w .()-]+/g, " ").replace(/\s+/g, " ").trim() || "mail";      // un nom de fichier qui passe partout
   function telecharge(nom, contenu, type) { const a = document.createElement("a"), u = URL.createObjectURL(contenu instanceof Blob ? contenu : new Blob([contenu], { type: type || "application/octet-stream" })); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 
-  return { bulle, menu, ferme, question, mot, cadre, lis, morphe, montre, hauteurDe, rempli, vignette, repeint, surTaille, apercu, apercuFin, picto, trait, copie: copie_, telecharge, sansAccent, situe };
+  /* Une fenêtre étroite montre un volet à la fois. largeurs : W porte « moyen », « etroit », « mince », « mini » selon la place ; volets : des onglets, et data-vu dit lequel se voit. */
+  function largeurs(W, L, f) { const va = () => { const l = W.clientWidth, a = W.className; if (!l) return; Object.entries(L).forEach(([c, n]) => W.classList.toggle(c, l < n)); if (f) f(a !== W.className); }, o = surTaille(W.ownerDocument.defaultView || window, va); o.observe(W); va(); return o; }
+  const onglets = l => `<nav class="ml-trois">${l.map(([k, n]) => `<button type="button" data-volet="${k}">${n}</button>`).join("")}</nav>`;
+  function volets(W, vu, f) { const va = k => { W.dataset.vu = k; W.querySelectorAll("[data-volet]").forEach(b => b.classList.toggle("on", b.dataset.volet === k)); if (f) f(k); }; W.addEventListener("click", ev => { const b = ev.target.closest("[data-volet]"); if (b) va(b.dataset.volet); }); va(vu); return va; }
+  return { largeurs, onglets, volets, bulle, menu, ferme, question, mot, cadre, lis, morphe, montre, hauteurDe, rempli, vignette, repeint, surTaille, apercu, apercuFin, picto, trait, copie: copie_, telecharge, sansAccent, situe };
 })();

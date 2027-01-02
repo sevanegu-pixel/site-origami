@@ -135,7 +135,8 @@ const MailsEcrire = (() => {
     }
     const peintPhrases = () => { phr.e.innerHTML = phr.L.map((p, i) => `<button type="button" data-m="${i}" tabindex="-1" class="${i === phN ? "on" : ""}"><b>${esc(p.nom)} <small>;${esc(p.rac)}</small></b><small>${esc(PH.clair(p).slice(0, 90))}</small></button>`).join(""); phr.situe(); };
     function prendPhrase(p) { const x = tapee(); if (phr) phr.ferme(); if (x) { const r = Dd.createRange(), s = Dd.getSelection(); r.setStart(x.n, x.de); r.setEnd(x.n, x.a); s.removeAllRanges(); s.addRange(r); } metsPhrase(p); }
-    function metsPhrase(p) { const r = PH.pose(p, valeursDe(E)); E.cases = [...new Set((E.cases || []).concat(r.cases))]; commande("insertHTML", r.html); if (r.cases.length) vaCase(r.cases[0], true); }
+    function metsPhrase(p) { const v = valeursDe(E); if (E.a.length > 1) ["prenom", "nom", "email"].forEach(k => delete v[k]); const r = PH.pose(p, v);      // à plusieurs, le prénom du premier ne vaut pas pour les autres
+      E.cases = [...new Set((E.cases || []).concat(r.cases))]; commande("insertHTML", r.html); if (r.cases.length) vaCase(r.cases[0], true); }
     function vaCase(mot, arriere) {   // choisit la prochaine case à remplir ; taper la remplace
       const f = feuille(), s = Dd.getSelection(), C_ = mot ? [mot] : E.cases || []; if (!f || !C_.length) return false; const w = Dd.createTreeWalker(f, 4), L = []; while (w.nextNode()) C_.forEach(c => { for (let i = w.currentNode.data.indexOf(c); i >= 0; i = w.currentNode.data.indexOf(c, i + 1)) L.push([w.currentNode, i, c.length]); }); if (!L.length) return false;
       const ici = s.rangeCount ? s.getRangeAt(0) : null, apres = L.filter(([n, i]) => ici && ici.comparePoint(n, i) > 0), avant = L.filter(x => !apres.includes(x)), c = arriere ? avant[avant.length - 1] || L[0] : apres[0] || L[0], r = Dd.createRange(); r.setStart(c[0], c[1]); r.setEnd(c[0], c[1] + c[2]); s.removeAllRanges(); s.addRange(r); return true;

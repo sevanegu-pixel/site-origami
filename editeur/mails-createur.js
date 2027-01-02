@@ -93,6 +93,7 @@ html.ml-fini [data-e]{cursor:default}
         <span class="ml-lot"><button type="button" data-vue="ordi" title="Comme sur un ordinateur">${T("ordi")}</button><button type="button" data-vue="tel" title="Comme sur un téléphone">${T("tel")}</button><button type="button" data-a="soir" title="Comme dans une messagerie en mode sombre">${T("lune")}</button></span>
         <button type="button" data-a="voir" title="Le mail fini, rempli avec un exemple">${T("oeil")}<span>Voir rempli</span></button><button type="button" data-a="verifs" class="ml-verifs"></button><button type="button" data-a="plus" title="Dupliquer, exporter…" aria-label="Plus">⋯</button>
         ${o.choisit ? `<button type="button" data-a="choisir" class="fort">Utiliser ce modèle</button>` : `<button type="button" data-a="ecrire" class="fort">${esc(o.motEcrire || "Écrire avec…")}</button>`}</header>
+      ${EC.onglets([["blocs", "Ajouter"], ["mail", "Le mail"], ["reg", "Réglages"]])}
       <aside class="ml-gauche"><nav class="segs"><button type="button" data-onglet="blocs">Ajouter</button><button type="button" data-onglet="plan">Plan</button></nav><div class="ml-gc"></div></aside>
       <main class="ml-centre"><div class="ml-outils" role="toolbar" aria-label="Mise en forme du texte"></div><div class="ml-scn"><div class="ml-tete"><div class="ml-l"><label>Objet</label><div class="ml-champ" data-e="objet" data-ph="${esc(PLACES.objet)}" role="textbox" aria-label="Objet"></div><small></small><button type="button" data-var-tete="objet" title="Mettre une variable (prénom, date…)">{ }</button></div>
         <div class="ml-l gris"><label>Ligne grise</label><div class="ml-champ" data-e="avant" data-ph="${esc(PLACES.avant)}" role="textbox" aria-label="La ligne grise, à côté de l'objet"></div><button type="button" data-var-tete="avant" title="Mettre une variable (prénom, date…)">{ }</button></div></div><div class="ml-page"></div></div></main>
@@ -662,7 +663,7 @@ html.ml-fini [data-e]{cursor:default}
 
     /* ---------- c'est parti ---------- */
     const pretes = MI.ecoute(() => { if (!fini) { clearTimeout(pretes_.t); pretes_.t = setTimeout(rend, 60); } }), pretes_ = {};
-    const oeilS = EC.surTaille(Fn, mesure); oeilS.observe(scn);
+    const oeilS = EC.surTaille(Fn, mesure); oeilS.observe(scn); const voletVu = EC.volets(W, "mail", k => { if (k === "mail") setTimeout(() => mesure(), 0); }), oeilW = EC.largeurs(W, { moyen: 1060, etroit: 900, mince: 680, mini: 360 }); G.addEventListener("click", ev => { if (W.classList.contains("mince") && ev.target.closest(".ml-blocs button,.ml-morceaux>*") && !ev.target.closest(".ml-morceaux button button")) voletVu("mail"); });      // ajouté, le bloc se voit
     cadre.pret.then(d => {
       if (fini || !d) return; D = d; Fw = d.defaultView; const s = D.createElement("style"); s.textContent = AIDE; D.head.appendChild(s); K = D.createElement("div"); K.id = "ml-k"; K.innerHTML = `<div class="s" hidden><b></b></div><div class="c" hidden></div><div class="b" hidden></div><div class="p" hidden><button title="Ajouter un bloc ici">${T("plus")}</button></div><div class="l" hidden></div><div class="v" hidden></div>`; D.documentElement.appendChild(K);
       brancheMail(); rend(); EC.surTaille(Fw, mesure).observe(D.body); if (D.fonts) D.fonts.ready.then(() => mesure()); outils(); W.classList.add("la");
