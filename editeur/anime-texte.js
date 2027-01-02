@@ -206,6 +206,23 @@ var MepTextes = (function () {
     for (; e; e = e.offsetParent) { x += e.offsetLeft + (e === d ? 0 : e.clientLeft || 0); y += e.offsetTop + (e === d ? 0 : e.clientTop || 0); }
     return [x, y];
   }
+  /* Un texte tourné d'un quart de tour, mis à l'envers ou vu dans un miroir : ses lignes ne se lisent plus dans les rectangles de la page. Ce qui le tourne
+     s'enlève le temps de le mesurer (rien ne se peint entre-temps). → ce qui remet tout en place, ou null quand il est à peu près droit. */
+  function redresse(win, el) {
+    var L = [], m = null, M = win.DOMMatrix, p, c, r, t, x; if (!M) return null;
+    for (p = el; p && p !== win.document.documentElement; p = p.parentElement) {
+      c = win.getComputedStyle(p); r = c.rotate && c.rotate !== "none" ? c.rotate.split(/\s+/) : []; t = c.transform && c.transform !== "none" ? c.transform : ""; x = /-/.test(c.scale || "") ? "scale(" + c.scale.split(/\s+/).slice(0, 2).join(",") + ")" : "";
+      if (!r.length && !t && !x) continue;
+      try { x = new M((r.length === 1 ? "rotate(" + r[0] + ")" : r.length === 2 ? "rotate" + r[0].toUpperCase() + "(" + r[1] + ")" : r.length ? "rotate3d(" + r.join(",") + ")" : "") + x + t); } catch (e) { continue; }
+      m = m ? x.multiply(m) : x; L.push({ e: p, s: p.getAttribute("style") });
+    }
+    if (!m || (m.a > 0 && m.d > 0 && Math.abs(m.b) < 0.25 * m.a && Math.abs(m.c) < 0.25 * m.d)) return null;
+    L.forEach(function (o) { [["transition", "none"], ["rotate", "none"], ["scale", "none"], ["transform", "translate(0px,0px)"]].forEach(function (v) { o.e.style.setProperty(v[0], v[1], "important"); }); });      // translate(0) : ce qui est placé d'après lui le reste
+    return function () {
+      L.forEach(function (o) { o.e.setAttribute("style", (o.s || "") + ";transition:none!important"); }); void win.getComputedStyle(L[0].e).transform;      // il revient d'un coup, sans transition
+      L.forEach(function (o) { if (o.s === null) o.e.removeAttribute("style"); else o.e.setAttribute("style", o.s); });
+    };
+  }
   var POLICE = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontStretch", "fontVariantCaps", "fontVariantLigatures", "fontVariantNumeric", "fontVariantAlternates", "fontFeatureSettings", "fontVariationSettings", "fontKerning", "fontOpticalSizing", "letterSpacing", "textTransform", "textRendering"];
   /* Découpe le texte de « el ». lettres : jusqu'aux lettres (sinon, un seul morceau par mot). Rend null s'il n'y a rien à découper. */
   function decoupe(el, lettres) {
@@ -221,7 +238,7 @@ var MepTextes = (function () {
     if (total > MAX_LETTRES) lettres = false;
     feuille(doc);
     // ce qu'il faut savoir avant de toucher à la page : la police de chaque morceau, où les lignes commencent, les mots que la page coupe en deux, ceux qui se collent au morceau d'avant
-    var styles = [], blocs = [], avant = null, blanc = true;
+    var styles = [], blocs = [], avant = null, blanc = true, remet = redresse(win, el);
     notes.forEach(function (o) {
       var k = null, c, pos = 0;
       styles.forEach(function (s) { if (s.p === o.p && !s.pose) k = s; });
@@ -247,6 +264,7 @@ var MepTextes = (function () {
       });
       o.b = suite;
     });
+    if (remet) remet();
     mesure(doc, notes, styles);
     var tous = []; notes.forEach(function (o) { o.b.forEach(function (b) { if (!b[1]) { b.r = tous.length; tous.push(b); } else b.r = tous.length - 1; }); });      // r : son rang parmi les mots (pour un blanc, celui du mot d'avant)
     var mot = -1;
