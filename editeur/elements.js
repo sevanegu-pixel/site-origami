@@ -88,31 +88,31 @@ const pastilles = d => ({ "--mw-t": px(d.taille), "--mw-gap": px(d.gap), "--mw-a
 const ELEMENTS = {
   galerie: {
     nom: "Galerie", ic: "▦", texte: true, css: ["galerie", "vis"],
-    auto: d => !/^(diapo|bande)$/.test(d.mode),
+    auto: d => !GaleriePlus.cadre(d),      // GaleriePlus : ce qu'elle a de plus (mod-galerie.js)
     regle(a, it) {                    // grille et mosaïque prennent la hauteur de leurs images ; diaporama et bande ont un cadre
       if (this.auto(a.data)) { chaqueGeo(it, g => { delete g.h; }); return; }
-      chaqueGeo(it, g => { if (g.h == null) g.h = Math.round((g.w || 300) * (a.data.mode === "bande" ? 0.36 : 0.62)); });
+      chaqueGeo(it, g => { if (g.h == null) g.h = Math.round((g.w || 300) * (a.data.mode === "bande" ? 0.36 : a.data.mode === "sansfin" ? 0.24 : a.data.mode === "eventail" ? 0.5 : 0.62)); });
     },
     html(d, a, it) {
       const items = (d.items || []).filter(x => x && x.src);
       if (!items.length) return absent("Galerie vide : ajouter des images dans le volet de droite");
-      const mode = /^(mosaique|diapo|bande)$/.test(d.mode) ? d.mode : "grille", defile = mode === "diapo" || mode === "bande", fondu = mode === "diapo" && d.effet === "fondu";
+      const X = GaleriePlus, mode = X.mode(d), defile = mode === "diapo" || mode === "bande", fx = X.fx(d), fondu = mode === "diapo" && (d.effet === "fondu" || !!fx);
       const vis = mode === "bande" ? bornes(d.vis, 1, 12, 3) : 1, vism = mode === "bande" ? bornes(d.vism, 1, 6, 1) : 1, cols = bornes(d.cols, 1, 12, 3), colsm = bornes(d.colsm, 1, 6, 2), vist = mode === "bande" ? aPartTab(d.vist, 1, 12) : null, colst = aPartTab(d.colst, 1, 12);
       const wd = (it && it.d && it.d.w) || 640, wm = (it && it.m && it.m.w) || 300, wt = (it && it.t && it.t.w) || wd, larg = defile ? [wd / vis, wm / vism, wt / (vist || vis)] : [wd / cols, wm / colsm, wt / (colst || cols)], leg = d.legendes || "";
-      const cases = items.map(x => {
-        const taille = mode === "mosaique" && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
+      const cases = items.map((x, k) => {
+        const taille = (mode === "mosaique" || mode === "sansfin") && x.cad && sinon(x.cad.r, 0) > 0 ? x.cad.r : 0;      // mosaïque : chaque image peut avoir son format
         const dans = img(x.src, x.alt || x.legende, grossie(larg, x.cad), attr("data-leg", x.legende) + attr("data-autre", x.full ? adresse(x.full) : "") + attr("data-cag", texteCag(x.cag)) + st(Object.assign(styleCad(x.cad), taille ? { height: "100%" } : {}))) + (x.legende && (leg === "dessus" || leg === "survol") ? `<span class="mepw-leg">${esc(x.legende)}</span>` : "");
         const cadre = d.clic === "lien" && x.href ? `<a class="mepw-cadre" href="${esc(adresse(x.href))}"${ailleurs(x)}${st({ "aspect-ratio": taille || null })}>${dans}</a>` : `<span class="mepw-cadre"${st({ "aspect-ratio": taille || null })}>${dans}</span>`;
-        return `<figure class="mepw-im">${cadre}${x.legende && leg === "dessous" ? `<figcaption class="mepw-leg">${esc(x.legende)}</figcaption>` : ""}</figure>`;
+        return `<figure class="mepw-im${X.image(d, x, k)}"${X.fig(d, x, k)}>${cadre}${x.legende && leg === "dessous" ? `<figcaption class="mepw-leg">${esc(x.legende)}</figcaption>` : ""}</figure>`;
       }).join("");
       const f = FLECHES[d.fl] || FLECHES.chevron, plusieurs = items.length > 1;
       const vig = mode === "diapo" && plusieurs && /^[bhgd]$/.test(d.vig) ? d.vig : "", vigt = bornes(d.vigt, 20, 240, 64), vigk = (([a, b]) => a / b)((/^\d+\/\d+$/.test(d.vigr) ? d.vigr : "1/1").split("/"));      // les vignettes d'un diaporama : sous l'image, au-dessus, à gauche ou à droite
       const vigs = vig ? `<div class="mepw-vigs">${items.map((x, i) => `<button type="button" data-mepw-nav aria-label="Image ${i + 1}">${img(x.src, "", grossie([vigt * vigk, vigt * vigk], x.cav || x.cad), st(styleCad(x.cav || (x.cad ? { x: x.cad.x, y: x.cad.y, z: x.cad.f === "contain" ? 1 : x.cad.z } : null))))}</button>`).join("")}</div>` : "";
-      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}`
+      return `<div class="mepw mepw-gal mepw-gal-${mode}${defile ? " mepw-gal-defile" : ""}${fondu ? " mepw-gal-fondu" : ""}" data-mode="${mode}"${attr("data-clic", d.clic === "agrandir" ? "agrandir" : "")}${attr("data-leg", leg)}${attr("data-survol", d.survol)}${attr("data-vig", vig)}${X.attrs(d, items.length)}`
         + (defile ? `${attr("data-effet", fondu ? "fondu" : "")}${attr("data-auto", d.auto !== false && plusieurs ? bornes(d.duree, 1, 60, 4) : "")}${d.boucle === false ? ' data-boucle="0"' : ""}${d.pause === false ? ' data-pause="0"' : ""} tabindex="0"` : "")
         + st({ "--mw-c": cols, "--mw-ctb": colst, "--mw-cm": colsm, "--mw-v": vis, "--mw-vtb": vist, "--mw-vm": vism, "--mw-gap": px(d.gap), "--mw-ratio": mode === "grille" ? d.ratio : null, "--mw-rayon": px(d.rayon), "--mw-fit": d.fit, "--mw-lt": px(d.lt), "--mw-lc": d.lc, "--mw-lf": d.lf, "--mw-la": d.la, "--mw-ft": px(d.ft), "--mw-ff": d.ff, "--mw-fc": d.fc, "--mw-pc": d.pc, "--mw-vf": d.vf, "--mw-fd": d.fd ? d.fd + "s" : null,
-          "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null })
-        + `><div class="mepw-piste">${cases}</div>`
+          "--mw-vt": vig ? px(vigt) : null, "--mw-vk": vig && vigk !== 1 ? vigk : null, "--mw-vg": vig ? px(d.vigg) : null, "--mw-vo": vig ? d.vigo : null, "--mw-vc": vig ? d.vigc : null, "--mw-vr": vig ? px(d.vign) : null, "--mw-dz": fx === "zoom" && d.auto !== false ? bornes(d.duree, 1, 60, 4) + "s" : null, ...X.vars(d) })
+        + `>${X.tri(d)}<div class="mepw-piste">${cases}${X.doubles(d, cases, items.length)}</div>${X.plus(d, items.length)}`
         + (defile && plusieurs && d.fleches !== false ? `<button type="button" class="mepw-fl mepw-prec" data-mepw-nav aria-label="Image précédente">${f[0]}</button><button type="button" class="mepw-fl mepw-suiv" data-mepw-nav aria-label="Image suivante">${f[1]}</button>` : "")
         + vigs + (defile && plusieurs && d.points !== false ? `<div class="mepw-points"></div>` : "") + (defile && d.compteur ? `<span class="mepw-cpt"></span>` : "") + `</div>`;
     },

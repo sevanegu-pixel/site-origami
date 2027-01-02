@@ -7,8 +7,8 @@
 const STYLES_MODULES = {}, MONO = "'Courier New',Courier,monospace";
 
 const Styles = (() => {
-  const GARDE = { onglets: /^(items|pousse|auto|surv|liens)$/, accordeon: /^(items|pousse|un|liens)$/, blocs: /^(items|tout|ratio)$/ };
-  const DE_ENTREE = /^(ic)$/, A_STYLE = { blocs: ["l", "r"] };      // ce que l'on garde d'une entrée si elle l'a déjà ; ce qui n'est que de l'allure
+  const GARDE = { onglets: /^(items|pousse|auto|surv|liens)$/, accordeon: /^(items|pousse|un|liens)$/, blocs: /^(items|tout|ratio)$/, galerie: /^(items|clic|max|maxt|filtres|tout|hasard|vx|legendes|duree|boucle)$/ };
+  const DE_ENTREE = /^(ic)$/, A_STYLE = { blocs: ["l", "r"], galerie: ["l", "r"] };      // ce que l'on garde d'une entrée si elle l'a déjà ; ce qui n'est que de l'allure
   const ajout_ = () => sel ? ajoutDe(sel) : null, entrees = d => (d.items || []).filter(Boolean);
 
   /* ---------- les couleurs ---------- */
@@ -33,7 +33,7 @@ const Styles = (() => {
   const styleDe = (type, id) => (STYLES_MODULES[type] || []).find(x => x.id === id);
   function applique(id) {
     const a = ajout_(), st = a && styleDe(a.type, id); if (!st) return;
-    a.data = donnees(a.type, st, a.data || {}, couleurs(sel)); rendu(); valide(); peint(); dit(`Style « ${st.n} ». Tout se règle encore, et ⌘Z revient à l'allure d'avant.`);
+    a.data = donnees(a.type, st, a.data || {}, couleurs(sel)); const E = ELEMENTS[a.type]; if (E.regle) E.regle(a, P.el[sel] || (P.el[sel] = {}), "mode"); rendu(); valide(); peint(); dit(`Style « ${st.n} ». Tout se règle encore, et ⌘Z revient à l'allure d'avant.`);
   }
 
   /* ---------- changer de module en gardant le contenu ---------- */
@@ -46,25 +46,31 @@ const Styles = (() => {
   function transforme(type) {
     const a = ajout_(); if (!a || !TRANSFORME[type] || a.type === type) return; const d0 = a.data || {}, garde = {}, C = couleurs(sel);
     entrees(d0).forEach(x => { delete x.parts; }); garde.items = d0.items; if (d0.pousse) garde.pousse = d0.pousse;
+    if (a.type === "galerie") {         // ses images deviennent des blocs qui défilent, leurs légendes des titres
+      const defile = GaleriePlus.cadre(d0), g = P.el[sel] || {}, h = (g.d || {}).h; garde.items = entrees(d0).filter(x => x.src).map(x => Object.assign({ img: x.src, t: x.legende || "", texte: "" }, x.alt ? { alt: x.alt } : {}, x.cad ? { cad: x.cad } : {}, x.href ? { href: x.href, bl: "En savoir plus" } : {}));
+      chaqueGeo(g, q => { delete q.h; }); a.type = type; a.data = Object.assign(NEUFS.blocs(), { cols: defile && d0.mode !== "bande" ? 1 : Math.min(3, d0.vis || d0.cols || 3), dispo: "dessus", bh: defile && h ? h : 300, rayon: d0.rayon || 0, gap: d0.gap == null ? 12 : d0.gap, couleur: BLANC }, defile ? { def: true, pts: true } : {}, defile && d0.auto !== false && d0.mode === "diapo" ? { auto: d0.duree || 5 } : {}, garde);
+      rendu(); valide(); choisit(trouve(cleAjout(a)) || null); dit("Chaque image est maintenant un bloc : on y pose du texte, un bouton, un formulaire… ⌘Z pour revenir."); return;
+    }
     a.type = type; a.data = Object.assign(NEUFS[type](), type === "onglets" ? { ac: C.a() } : { [type === "accordeon" ? "tf" : "fond"]: C.t(8) }, garde);
     if (type === "blocs") a.data.cols = Math.min(3, Math.max(1, entrees(d0).length)); rendu(); valide(); choisit(trouve(cleAjout(a)) || null); dit(`C'est maintenant ${type === "onglets" ? "des onglets" : type === "accordeon" ? "un accordéon" : "des blocs"}, avec le même contenu. ⌘Z pour revenir.`);
   }
 
   /* ---------- les vignettes : le module lui-même, en petit ---------- */
-  const faites = new Map(), LARGE = { onglets: 410, accordeon: 340, blocs: 460 };
+  const faites = new Map(), LARGE = { onglets: 410, accordeon: 340, blocs: 460, galerie: 420 };
   const court = (t, n) => { t = String(t || "").trim(); return t.length > n ? t.slice(0, n - 1).trim() + "…" : t; };
   function exemple(type, d) {         // ses vrais titres, trois au plus, un peu de texte
     const l = entrees(d).slice(0, 3), noms = ["Un", "Deux", "Trois"]; while (l.length < 3) l.push({});
+    if (type === "galerie") { const ph = entrees(d).filter(x => x.src), s = (site.photos || []).filter(p => /-900\./.test(p)).map(p => ({ src: "../photos/" + p })); return ph.concat(s, Exemples.images(7).map(src => ({ src }))).slice(0, 7).map(x => ({ src: x.src, cad: x.cad, legende: "" })); }
     return l.map((x, i) => Object.assign({ t: court(x.t, 9) || noms[i], texte: "<p>Un peu de texte, pour voir l'allure de ce style.</p>" }, x.img ? { img: x.img } : {}, x.ic ? { ic: x.ic } : {}, type === "accordeon" && !i ? { ouvert: true } : {}));
   }
   function peintVignette(h, type, st, a, C) {
     const d1 = { items: exemple(type, a.data || {}) }, d = donnees(type, st, Object.assign({}, a.data, d1), C); ["pousse", "auto", "haut", "hp"].forEach(k => delete d[k]);
     const cle = JSON.stringify([type, st.id, d]); let t = faites.get(cle);
     if (!t) { let css = ""; const x = { id: "vignette", dans: "body", type, data: d }; try { const o = compile({}, [x], {}, [], []); css = o.css.split("html:not(#_):not(#_) ").join("").replace(/@media \(max-width:[^{]*\{(?:[^{}]*\{[^{}]*\})*\}/g, ""); t = `<style>${css}
-:host{display:block;position:relative;overflow:hidden}mep-a{position:absolute!important;left:14px!important;top:14px!important;display:block!important;width:${LARGE[type]}px!important;transform-origin:0 0!important;transform:scale(var(--k,.3));margin:0!important;font:16px/1.4 system-ui,sans-serif;color:${C.t()}}button{font:inherit;border:0}</style><mep-a data-id="vignette" data-mep-a>${ELEMENTS[type].html(d, {})}</mep-a>`; } catch (e) { console.warn("vignette", st.id, e); t = " "; } if (faites.size > 200) faites.clear(); faites.set(cle, t); }
+:host{display:block;position:relative;overflow:hidden}mep-a{position:absolute!important;left:14px!important;top:14px!important;display:block!important;width:${LARGE[type]}px!important;${type === "galerie" && GaleriePlus.cadre(d) ? "height:262px!important;" : ""}transform-origin:0 0!important;transform:scale(var(--k,.3));margin:0!important;font:16px/1.4 system-ui,sans-serif;color:${C.t()}}button{font:inherit;border:0}</style><mep-a data-id="vignette" data-mep-a>${ELEMENTS[type].html(d, {})}</mep-a>`; } catch (e) { console.warn("vignette", st.id, e); t = " "; } if (faites.size > 200) faites.clear(); faites.set(cle, t); }
     const r = h.shadowRoot || h.attachShadow({ mode: "open" }); r.innerHTML = t; const m = r.querySelector("mep-a"); if (!m) return;
     m.style.setProperty("--k", (h.clientWidth - 20) / LARGE[type]); m.style.setProperty("left", "10px", "important"); m.querySelectorAll(".mepw").forEach(x => x.classList.add("mepw-js"));
-    m.querySelectorAll("button,a,summary,input").forEach(x => { x.tabIndex = -1; }); if (type === "onglets") OngletsPlus.pose(m.firstElementChild);
+    m.querySelectorAll("button,a,summary,input").forEach(x => { x.tabIndex = -1; }); if (type === "onglets") OngletsPlus.pose(m.firstElementChild); if (type === "galerie") GaleriePlus.pose(m.firstElementChild);
   }
   let oeil = null;
   function volet(a) {

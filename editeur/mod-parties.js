@@ -72,6 +72,10 @@ const Parties = (() => {
     galerie: { l: [
       { k: "im", f: "i", n: "Les images", q: G + ".mepw-piste>.mepw-im>.mepw-cadre" },
       { k: "leg", f: "l", n: "Les légendes", q: G + ".mepw-piste>.mepw-im .mepw-leg", si: d => !!d.legendes },
+      { k: "fig", f: "g", n: "Chaque image et sa légende", q: G + ".mepw-piste>.mepw-im", si: d => !des(d) },
+      { k: "tri", f: "t", n: "Les boutons de tri", q: G + ".mepw-tri>button", si: d => GaleriePlus.toutes(d).length > 0 },
+      { k: "trion", f: "t", n: "Le bouton de tri choisi", q: G + ".mepw-tri>button" + ON, etat: 1, si: d => GaleriePlus.toutes(d).length > 0 },
+      { k: "plus", f: "b", n: "Le bouton « Voir plus »", q: G + ".mepw-plus>button", si: d => GaleriePlus.limite(d, 1e9) > 0 },
       { k: "fl", f: "f", n: "Les flèches", q: G + ".mepw-fl", si: d => des(d) && d.fleches !== false },
       { k: "flg", f: "f", n: "La flèche de gauche", q: G + ".mepw-fl.mepw-prec", si: d => des(d) && d.fleches !== false },
       { k: "fld", f: "f", n: "La flèche de droite", q: G + ".mepw-fl.mepw-suiv", si: d => des(d) && d.fleches !== false },

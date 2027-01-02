@@ -12,7 +12,7 @@ const BLOC_FLECHES = [["", "‹ ›"], ["fl", "← →"], ["tr", "◂ ▸"], ["n
 const BlocsPlus = (() => {
   const dans = (l, v) => l.includes(v) ? v : "", dispo = d => dans(["dessus", "survol", "retourne", "frise", "frise2"], d.dispo), sur_ = d => /^(dessus|survol)$/.test(dispo(d)), ligne = d => !!d.def, tel = d => !d.def && d.tel === "defile";
   const garni = d => !!MN_COMPTE[d.num] || (d.items || []).some(x => x && (x.ic || String(x.p || "").trim())), grands = d => !ligne(d) && !/^frise/.test(dispo(d)) && (d.items || []).some(x => x && (x.l > 1 || x.r > 1));
-  const attrs = d => attr("data-dispo", dispo(d)) + (ligne(d) ? " data-def" : "") + (tel(d) ? ' data-tel="defile"' : "") + (ligne(d) && d.auto > 0 ? attr("data-auto", bornes(d.auto, 1, 120, 5)) : "");
+  const attrs = d => attr("data-dispo", dispo(d)) + (ligne(d) ? " data-def" : "") + (grands(d) ? " data-pave" : "") + (tel(d) ? ' data-tel="defile"' : "") + (ligne(d) && d.auto > 0 ? attr("data-auto", bornes(d.auto, 1, 120, 5)) : "");
   const vars = d => ({ "--mw-bh": px(d.bh), "--mw-vo": sur_(d) && d.vd != null ? bornes(d.vd, 0, 100, 70) + "%" : null, "--mw-vc": sur_(d) ? d.vc : null, "--mw-it": garni(d) ? px(d.ict) : null, "--mw-fc": /^frise/.test(dispo(d)) ? d.fc : null, "--mw-rd": dispo(d) === "retourne" && d.rd ? d.rd + "ms" : null });
   const taille = x => st({ "--mw-sl": x.l > 1 ? bornes(x.l, 2, 6, 2) : null, "--mw-sr": x.r > 1 ? bornes(x.r, 2, 6, 2) : null });
   const numero = (d, i) => MN_COMPTE[d.num] ? `<em class="mepw-n" aria-hidden="true">${OngletsPlus.numero(d.num, i)}</em>` : "";
@@ -31,7 +31,7 @@ const BlocsPlus = (() => {
     [d => d.bh, `${R}${B}{min-height:var(--mw-bh)}`],
     [garni, q("", [[C + ">.mepw-ic", "display:block;flex:none;width:var(--mw-it,2.4em);height:var(--mw-it,2.4em)"], [C + ">.mepw-ic.g", "width:auto;height:auto;font-size:var(--mw-it,2.2em);line-height:1;font-style:normal"], [C + ">.mepw-n", "font-size:2em;font-style:normal;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;opacity:.6"], [C + ">.mepw-p", "display:block;font-size:.78em;line-height:1.3;opacity:.7"]])
       + `${R}[style*="--mw-al:center"]${C}>.mepw-ic{align-self:center}${R}[style*="--mw-al:right"]${C}>.mepw-ic{align-self:flex-end}`],
-    [d => grands(d), `${R}${B}{grid-column:span var(--mw-sl,1);grid-row:span var(--mw-sr,1)}${R}{grid-auto-flow:dense}${TEL}{${R}${B}{grid-column:auto;grid-row:auto}}`],
+    [d => grands(d), `${R}[data-pave]${B}{grid-column:span var(--mw-sl,1);grid-row:span var(--mw-sr,1)}${R}[data-pave]{grid-auto-flow:dense}${TEL}{${R}[data-pave]${B}{grid-column:auto;grid-row:auto}}`],
     [d => grands(d), `${R}${B}[style*="--mw-sr"]>.mepw-bloc-i{flex:1 1 auto;aspect-ratio:auto;min-height:0}`],
     [sur_, `${R}:is(${SUR})${B}{min-height:var(--mw-bh,300px);justify-content:flex-end}${R}:is(${SUR})${I}{position:absolute;left:0;top:0;width:100%;height:100%;aspect-ratio:auto}`
       + `${R}:is(${SUR})${C}{position:relative;z-index:1;flex:none;padding-top:calc(var(--mw-p,18px)*2.5);background:linear-gradient(transparent,color-mix(in srgb,var(--mw-vc,#000) var(--mw-vo,70%),transparent) 60%)}`],
