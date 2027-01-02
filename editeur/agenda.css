@@ -165,7 +165,7 @@
 .agd-modes button{padding:6px 10px}
 .agd-modes button.on{border-color:var(--lav);background:#1d1930}
 .agd-lf{display:block;width:100%;margin:3px 0 0;padding:6px 9px;text-align:left;border-color:transparent;background:var(--creux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.agd-lf.on{border-color:var(--lav)}.agd-lf b{font-weight:600}.agd-lf small{margin-left:6px}.agd-lf .agd-e{margin-left:6px;padding:0 7px}
+.agd-lf.on{border-color:var(--lav)}.agd-lf b{font-weight:600}.agd-lf small{margin-left:6px}.agd-lf small.vif{color:#ecd268}.agd-lf .agd-e{margin-left:6px;padding:0 7px}
 .agd-pa{margin:10px 0 0;color:var(--doux);font-size:12px}.agd-pa summary{cursor:pointer}.agd-pa p{margin:4px 0 0}
 .agd-tout.lecture .agd-f-corps,.agd-tout.lecture .agd-g{pointer-events:none;opacity:.7}.agd-tout.lecture .agd-vite{display:none}
 
@@ -174,7 +174,7 @@
 .agd-pied span{overflow:hidden;text-overflow:ellipsis}
 .agd-pied .agd-mot{color:var(--txt);flex:0 1 auto}
 .agd-pied button.lien.on{color:var(--txt);text-decoration:none}
-.agd-avert{color:#ffb3a1}
+.agd-avert{color:#ffb3a1}.agd-dire{color:#ecd268}
 
 /* ce qui s'ouvre dessus */
 .agd-pop{position:absolute;z-index:20;min-width:150px;max-width:340px;max-height:330px;overflow:auto;padding:6px;background:#1a1726;border:1px solid #3a3454;border-radius:11px;box-shadow:0 18px 50px #000c}

@@ -42,11 +42,25 @@ const ResaLiens = (() => {
   const donnees = () => {             // les dates telles que les reçoivent le site et le script : celles qu'on réserve sur le site, finies d'écrire
     const hier = A.plus(A.auj(), -2); return deAgenda().filter(x => x.site && !x.br && finDe(x) >= hier).map(x => { const o = Object.assign({}, x), tf = (x.tf || []).filter(t => t[0] || t[1]).map(t => [String(t[0] || "Entrée"), nb(t[1])]), op = (x.op || []).filter(t => String(t).trim()); delete o.br; if (tf.length) o.tf = tf; else delete o.tf; if (op.length) o.op = op; else delete o.op; o.tz = o.tz || "Europe/Zurich"; return o; });
   };
+  /* ce qu'on savait d'une date quand les gens ont réservé : si le jour, l'heure ou le lieu changent ensuite, memo[id].av garde ce qu'ils ont en tête, jusqu'à ce qu'on les ait prévenus */
+  const place = y => [y.d || "", y.h || "", y.l || ""].join("|");
+  function retient(m, x) {
+    const n = { t: x.t, d: x.d, h: x.h, l: x.l, v: x.v }; if (!m) return n;
+    const av = m.av || (place(m) !== place(n) ? { d: m.d, h: m.h, l: m.l, v: m.v, le: Resa.maintenant() } : null); if (av && place(av) !== place(n)) n.av = av;      // revenu à ce qu'il était : plus rien à dire
+    if (place(m) !== place(n)) setTimeout(() => Resa.garde(), 0); return n;
+  }
+  function changee(id) {              // { dit, l } : ce qui a changé, et ceux qui avaient réservé avant ; ou rien
+    const x = Resa.date(id), a = x && !x.perdue && !passee(x) && !/^(annule|reporte)$/.test(x.e || "") && (memo[id] || {}).av; if (!a) return null;
+    const l = Resa.deDate(id).filter(r => r.s !== "annule" && (r.t || "") <= a.le && Resa.connue(r)); if (!l.length) return null;
+    const q = [[(a.d || "") !== (x.d || ""), "Le jour", quand({ d: a.d })], [(a.h || "") !== (x.h || ""), "L'heure", a.h ? A.heure(a.h) : "pas encore dite"], [(a.l || "") !== (x.l || ""), "Le lieu", a.l || "pas encore dit"]].filter(y => y[0]);
+    return { l, dit: `${q.length === 1 ? `${q[0][1]} a changé` : "Cette date a changé"} (c'était ${q.map(y => y[2]).join(", ")})` };
+  }
+  function changeDite(id) { if (memo[id]) delete memo[id].av; Resa.garde(); }
   let tri = { a: null, r: null, l: [] };
   function dates() {                  // celles de l'agenda, et celles qu'on y a supprimées mais où des gens avaient réservé
     const l = deAgenda(), j = Resa.jalon(); if (tri.a === l && tri.r === j) return tri.l;
     const la = new Map(l.map(x => [x.i, x])), vus = new Set(), or = [];
-    Resa.toutes().forEach(r => { if (!r.d || vus.has(r.d)) return; vus.add(r.d); const x = la.get(r.d); if (x) memo[r.d] = { t: x.t, d: x.d, h: x.h, l: x.l, v: x.v }; else or.push(Object.assign({ t: "Date retirée de l'agenda", d: "" }, memo[r.d], { i: r.d, perdue: 1 })); });
+    Resa.toutes().forEach(r => { if (!r.d || vus.has(r.d)) return; vus.add(r.d); const x = la.get(r.d); if (x) memo[r.d] = retient(memo[r.d], x); else or.push(Object.assign({ t: "Date retirée de l'agenda", d: "" }, memo[r.d], { i: r.d, perdue: 1 })); });
     tri = { a: l, r: j, l: l.concat(or).sort((x, y) => A.trie({ d: x.d || "0", h: x.h }, { d: y.d || "0", h: y.h })) }; return tri.l;
   }
   const finDe = x => x.d2 || x.d, passee = x => !x.d || finDe(x) < A.auj();
@@ -130,6 +144,11 @@ ${ids.map(id => {
       change: ["Votre réservation a changé", `Voici votre réservation à jour : ${nb} pour ${le}.${lieu}\n\nÀ bientôt !`], annule: [`${x.t || "La date"} : ${x.e === "reporte" ? "reporté" : "annulé"}`, `Nous sommes désolés : ${le} ${x.e === "reporte" ? "est reporté" : "n'aura pas lieu"}. Votre réservation de ${nb} est donc annulée.`] }[quoi] || [x.t || "", ""];
     return { objet: t[0] + (x.t && quoi !== "annule" && quoi ? ` : ${x.t}` : ""), texte: t[1] ? `${bonjour}\n\n${t[1]}${sign}` : `${bonjour}\n\n` };
   }
+  function motsTous(quoi, x) {        // le même mail pour toutes les personnes d'une date
+    const le = [x.t ? `« ${x.t} »` : "", quandLong(x) ? "le " + quandLong(x) : ""].filter(Boolean).join(", "), sign = typeof reglagesSite === "function" && reglagesSite().nom ? "\n\n" + reglagesSite().nom : "", la = [x.l, x.a, x.v && !A.mots(x.a || "").includes(A.mots(x.v)) ? x.v : ""].filter(Boolean).join(", ");
+    const t = { annule: `Nous sommes désolés : ${le} ${x.e === "reporte" ? "est reporté" : "n'aura pas lieu. Votre réservation est donc annulée"}.`, change: `Un changement pour votre réservation. Voici les bonnes informations :\n\n${[x.t, quandLong(x), la].filter(Boolean).join("\n")}\n\nVotre réservation reste valable. Si vous ne pouvez plus venir, répondez simplement à ce message.\n\nÀ bientôt !` }[quoi];
+    return { objet: (quoi === "annule" ? `${x.e === "reporte" ? "Reporté" : "Annulé"} : ` : quoi === "change" ? "Changement : " : "") + [x.t, quand(x)].filter(Boolean).join(", "), texte: t ? `Bonjour,\n\n${t}${sign}` : "" };
+  }
   function valeurs(r) {               // ce qu'un modèle du module « Mails » remplit pour cette personne
     const x = Resa.date(r.d) || {}, d = x.d ? A.deIso(x.d) : null, rang = Resa.rang(r);
     return { places: r.q, titre: x.t || "", date: d ? A.jourLong(x.d) : "", jour_semaine: d ? A.JOURS[d.getDay()] : "", jour: d ? d.getDate() : "", mois: d ? A.MOIS[d.getMonth()] : "", annee: d ? d.getFullYear() : "", heure: A.heure(x.h), lieu: x.l || "", adresse: [x.a, x.v && !A.mots(x.a || "").includes(A.mots(x.v)) ? x.v : ""].filter(Boolean).join(", "),
@@ -138,10 +157,10 @@ ${ids.map(id => {
   const messagerie = u => { const a = document.createElement("a"); a.href = u; document.body.appendChild(a); a.click(); a.remove(); };
   function ecrisA(l, quoi) {          // ouvre la messagerie : une personne, avec ses mots ; plusieurs, en copie cachée
     const m = [...new Set(l.map(r => r.m).filter(Boolean))]; if (!m.length) return 0;
-    const x = Resa.date(l[0].d) || {}, t = l.length === 1 ? mots(quoi, l[0]) : { objet: [x.t, quand(x)].filter(Boolean).join(", "), texte: "" };
+    const x = Resa.date(l[0].d) || {}, t = l.length === 1 ? mots(quoi, l[0]) : motsTous(quoi, x);
     messagerie(`mailto:${l.length === 1 ? m[0] : ""}?${l.length > 1 ? "bcc=" + m.map(encodeURIComponent).join(",") + "&" : ""}subject=${encodeURIComponent(t.objet)}${t.texte ? "&body=" + encodeURIComponent(t.texte.replace(/\n/g, "\r\n")) : ""}`); return m.length;
   }
-  return { dates, donnees, essai, lis_, met_, prete, regle, reprise, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
+  return { dates, donnees, essai, lis_, met_, prete, regle, reprise, changee, changeDite, metEtat, tarifsDe, monnaie, feuille, imprime, ecrisA, mots, valeurs, quand, quandLong, ou, nomDate, passee, finDe, ecrit, oublie: () => { luDe = null; }, charge, garde, FICHIER };
 })();
 
 /* pour les autres fichiers : les réservations de quelqu'un (le module « Mails » les montre à côté de son adresse), et la fenêtre sur l'une d'elles */

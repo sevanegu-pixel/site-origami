@@ -53,7 +53,7 @@
 .rs-c.plein b,.rs-c.tous b{color:#5fe08a}.rs-c.trop b{color:#ff6f83}.rs-c.att b{color:#ecd268}
 .rs-tete .rs-jg{height:6px;margin:8px 0 0}
 .rs-annonce{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;padding:7px 10px;border:1px solid #57501f;border-radius:9px;background:#1f1c10;color:#ecd268;font-size:12.5px}
-.rs-annonce button{padding:3px 10px;color:var(--txt)}
+.rs-annonce button{padding:3px 10px;color:var(--txt)}.rs-annonce small{flex-basis:100%;color:#cdbb78}
 
 .rs-vite{position:relative;display:flex;gap:8px;padding:12px 16px 10px;flex:none}
 .rs-vite>input{flex:1;min-width:0;height:36px;padding:0 13px;font-size:14px;border-radius:9px;background:var(--creux);border-color:#3a3454}

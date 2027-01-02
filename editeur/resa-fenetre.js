@@ -50,6 +50,13 @@ const ResaFenetre = (() => {
   function annonceHtml(x, c) {        // ce qui demande un geste : des places libres pour la liste d'attente, des gens à prévenir
     const l = c.natt ? Resa.repechables(x.i) : [];
     if (x.e === "annule" || x.e === "reporte") { const n = Resa.deDate(x.i).filter(r => r.s !== "annule" && r.m).length; return n ? `<p class="rs-annonce">Cette date est ${x.e === "annule" ? "annulée" : "reportée"}. <button data-a="previensTous">Prévenir ${n > 1 ? `les ${n} personnes` : "la personne"}</button></p>` : ""; }
+    return changeeHtml(x) + attenteHtml(c, l);
+  }
+  function changeeHtml(x) {           // le jour, l'heure ou le lieu ont changé depuis que des gens ont réservé
+    const g = L.changee(x.i); if (!g) return ""; const m = g.l.filter(r => r.m), sans = g.l.filter(r => !r.m), t = sans.slice(0, 3).map(r => [Resa.nomDe(r), r.tel].filter(Boolean).join(" ")).join(", ");
+    return `<p class="rs-annonce">${e_(g.dit)}. ${m.length ? `<button data-a="previensChange">Prévenir ${m.length > 1 ? `les ${m.length} personnes` : e_(Resa.nomDe(m[0]))}</button>` : ""}<button data-a="changeDite" title="Ne plus le rappeler">C'est fait</button>${sans.length ? `<small>Sans e-mail : ${e_(sans.length > 3 ? `${t}, et ${sans.length - 3} autre${s_(sans.length - 3)}` : t)}</small>` : ""}</p>`;
+  }
+  function attenteHtml(c, l) {
     return l.length ? `<p class="rs-annonce">${c.cap === null ? "" : `${Resa.places(c.libres)} libre${s_(c.libres)} : `}${l.slice(0, 2).map(r => `<button data-a="confirme" data-id="${r.id}" title="Passer de la liste d'attente aux réservations">Confirmer ${e_(Resa.nomDe(r))} (${r.q})</button>`).join(" ")}${l.length > 1 ? ` <button data-a="confirmeTous">${l.length > 2 ? `Les ${l.length} qui tiennent` : "Les deux"}</button>` : ""}</p>` : "";
   }
 
@@ -224,7 +231,7 @@ const ResaFenetre = (() => {
     arrive: b => { const r = Resa.une(b.closest("[data-id]").dataset.id); arrive([r.id]); }, arriveTous: () => arrive(choix.slice()),
     paye: () => { const r = Resa.une(choix[0]); change(`Paiement ${Resa.deQui(r)}`, [r.id], (y, z, i) => y.pose(i, { paye: Resa.du(z) })); dis(`${Resa.nomDe(r)} : ${Resa.argent(Resa.du(r), Resa.date(r.d))} payés`); },
     ecrisUn: b => { const r = Resa.une(sur(b)[0]); if (r) { L.ecrisA([r], ""); } }, confirmation: () => previens(choix.slice(), Resa.une(choix[0]).s === "attente" ? "attente" : Resa.une(choix[0]).s === "annule" ? "annulation" : "confirmation"),
-    previens: () => { const p = prevenir; if (p) previens(p.ids, p.quoi); prevenir = null; }, previensTous: () => previens(Resa.deDate(jour).filter(r => r.s !== "annule" && r.m).map(r => r.id), "annule"), sansMail: () => { Resa.lacheMails(); K.parle("Le mail ne partira pas"); repeint(); },
+    previens: () => { const p = prevenir; if (p) previens(p.ids, p.quoi); prevenir = null; }, previensChange: () => { const g = L.changee(jour); if (!g) return; previens(g.l.filter(r => r.m).map(r => r.id), "change"); L.changeDite(jour); repeint(); }, changeDite: () => { L.changeDite(jour); repeint(); }, previensTous: () => previens(Resa.deDate(jour).filter(r => r.s !== "annule" && r.m).map(r => r.id), "annule"), sansMail: () => { Resa.lacheMails(); K.parle("Le mail ne partira pas"); repeint(); },
     ecrire: b => {
       const l = pour(), n = new Set(l.map(r => r.m)).size; if (!n) return K.parle(choix.length > 1 ? "Aucune de ces personnes n'a laissé d'e-mail" : "Personne n'a laissé d'e-mail pour cette date");
       K.ouvrePop({ t: "menu", droite: true, l: [{ titre: `${n} adresse${s_(n)}` }].concat(typeof mailsOuvre === "function" ? [{ t: "Avec Mails…", s: "un modèle, leur prénom, leur date et leurs places déjà remplis", f: () => parMails(l) }] : [], [{ t: "Dans ma messagerie", s: n > 1 ? "toutes en copie cachée" : "", f: () => { L.ecrisA(l, ""); } }, { t: `Copier ${n > 1 ? "les adresses" : "l'adresse"}`, f: async () => { await ResaCadre.copie([...new Set(l.map(r => r.m))].join(", "), R); K.parle(`${n} adresse${s_(n)} copiée${s_(n)}`); } }]) }, b);
