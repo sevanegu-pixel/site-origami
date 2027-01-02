@@ -2284,16 +2284,16 @@ if (Teintes.la()) {
 }
 // 99. les modèles de sections (modeles-sections.js) : chacun se pose garni, rien ne dépasse de sa section, et « Annuler » le retire en entier.
 {
-  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto, conf99 = window.confirm;
+  choisit(null); const P99 = JSON.stringify(P), n99 = pile.length, photo99 = choisirPhoto;
   try {
     const photos99 = [...new Set([].map.call(doc.querySelectorAll("img"), i => i.getAttribute("src")).filter(s => /photos\//.test(s || "")))].slice(0, 4);
     choisirPhoto = (suite, plusieurs) => plusieurs ? suite(photos99, photos99.map(() => null)) : suite(photos99[0], null);
-    window.confirm = () => true;      // « cette page a déjà un en-tête commun : en ajouter un deuxième ? »
     const ids99 = (FAMILLES_MODELES.find(f => f[0] === "Sections") || [0, []])[1].filter(id => /^sec-/.test(id) && (photos99.length || !MODELES[id].photos));
     verifie(ids99.length >= (photos99.length ? 26 : 19), "les modèles de sections sont inscrits (" + ids99.length + ")");
     const fautes99 = [];
     for (const id of ids99) {
       const s0 = P.sec.length, a0 = P.aj.length, n = pile.length; NOUVEAUX["mod:" + id]();
+      const q99 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q99) { q99.click(); for (let i = 0; i < 40 && P.sec.length === s0; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête : celui-ci s'ajoute en plus
       const e = estSection(sel) && trouve(sel), R = e && e.getBoundingClientRect(); let bas = 0;
       if (e) e.querySelectorAll(":scope > mep-a").forEach(x => { bas = Math.max(bas, x.getBoundingClientRect().bottom - R.top); });
       if (P.sec.length !== s0 + 1 || P.aj.length < a0 + 2 || !e || bas > R.height + 1 || e.querySelector(".mepw-vide")) fautes99.push(id + " " + [P.sec.length - s0, P.aj.length - a0, Math.round(bas), R && Math.round(R.height)].join("/"));
@@ -2301,7 +2301,7 @@ if (Teintes.la()) {
       if (P.sec.length !== s0 || P.aj.length !== a0) fautes99.push(id + " : pas annulé");
     }
     verifie(!fautes99.length, "chaque modèle de section se pose garni, rien ne dépasse, et « Annuler » le retire (" + fautes99.join(" | ") + ")");
-  } finally { choisirPhoto = photo99; window.confirm = conf99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
+  } finally { choisirPhoto = photo99; choisit(null); while (pile.length > n99) recule(pile, avenir); choisit(null); peint(); }
   verifie(JSON.stringify(P) === P99, "modèles de sections : tout annulé, la page est comme avant");
 }
 // 95. une bordure sur un objet découpé suit la découpe (bordSuitDecoupe, moteur.js)
@@ -2522,20 +2522,20 @@ if (Teintes.la()) {
 // 98. Les modèles de menus et des autres éléments (modeles-menus.js, modeles-elements.js) : chacun se pose d'un seul pas et sans erreur,
 // en-têtes et pieds de page communs compris, puis « Annuler » remet la page comme avant.
 {
-  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, conf98 = window.confirm, e98 = erreursJs.length;
+  choisit(null); range(); const P98 = JSON.stringify(P), n98 = pile.length, e98 = erreursJs.length;
   const fam98 = ["Menus et repères", "En-têtes et pieds de page", "Formulaires", "Texte", "Cartes et listes", "Galeries et images", "Vidéo et son", "Contenus", "Contact et partage", "Animé"];      // les familles de ces deux fichiers : d'autres ont aussi des « anim-… » (Animations, modeles-ambiances.js), qui ne posent pas d'objet
   const ids98 = Object.keys(MODELES).filter(k => fam98.includes(MODELES[k].famille) && /^(menu|tete|pied|form|txt|carte|gal|film|son|cont|res|partage|anim)-/.test(k)), rates98 = [];
   try {
-    window.confirm = () => true;      // un deuxième en-tête ou pied commun demande confirmation
     verifie(ids98.length >= 80, "les modèles de menus et des autres éléments sont dans « Ajouter » (" + ids98.length + ")");
-    ids98.forEach(id => {
+    for (const id of ids98) {
       const m = MODELES[id], a = P.aj.length, n = pile.length;
       try { poseModele(id, m.photos ? photosPourApercu(m.photos === "plusieurs" ? 5 : 1) : undefined); } catch (e) { rates98.push(id + " : " + e.message); }
+      const q98 = dlg.open && dlg.querySelector('.bt-question [data-v="plus"]'); if (q98) { q98.click(); for (let i = 0; i < 40 && pile.length === n; i++) await new Promise(f => setTimeout(f, 50)); }      // le site a déjà un en-tête, un pied de page : celui-ci s'ajoute en plus
       if (!rates98.length && !(P.aj.length > a && pile.length === n + 1)) rates98.push(id + " : " + (P.aj.length - a) + " objet(s), " + (pile.length - n) + " pas");
       choisit(null); while (pile.length > n) recule(pile, avenir);
-    });
+    }
     verifie(!rates98.length && erreursJs.length === e98, "chaque modèle se pose d'un seul pas, sans erreur (" + (rates98.concat(erreursJs.slice(e98)).slice(0, 3).join(" ; ") || ids98.length + " modèles") + ")");
-  } finally { window.confirm = conf98; choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
+  } finally { choisit(null); while (pile.length > n98) recule(pile, avenir); choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint(); }
   if (appareil !== "d") { document.querySelector('#appareil [data-v="d"]').click(); await attends(() => appareil === "d" && doc.documentElement.clientWidth > 900, "retour à la vue ordinateur", 8000); }      // un modèle fait pour le téléphone (« Barre en bas ») y a fait passer
   verifie(JSON.stringify(P) === P98, "modèles de menus et d'éléments : tout annulé, la page est comme avant");
 }
@@ -2625,6 +2625,37 @@ if (Teintes.la()) {
   const libre320 = !tourne320(b320.firstChild, 100); b320.remove();
   verifie(libre320 && win.scrollY === y320, "au-dessus d'une boîte qui défile elle-même, la molette lui est laissée");
   choisit(null); win.scrollTo({ top: 0, behavior: "instant" }); peint();
+}
+// 330. L'en-tête et le pied de page, page par page (entetes.js) : « Celui du site », « Le sien » ou « Aucun », depuis « Toute la page », depuis la fenêtre « Pages » pour une page
+//      fermée et depuis la liste de toutes les pages ; la question avant de supprimer celui du site ; tout est remis.
+{
+  choisit(null); range(); const P330 = JSON.stringify(P), S330 = JSON.stringify(store.pages), n330 = pile.length, sales330 = [...sales], dort330 = ms => new Promise(f => setTimeout(f, ms));
+  const vu330 = b => Entetes.zones(b).some(z => trouve(z.s) && trouve(z.s).getClientRects().length > 0), etat330 = (f, b) => Entetes.etat(f, b).v, phrase330 = b => Entetes.resume(b).replace(/<[^>]+>/g, ""), sans330 = b => Entetes.choix(b).filter(x => x[1] !== "site").map(x => nomPage(x[0])), deja330 = sans330("bas");      // une page vierge, créée plus haut, n'en a pas
+  const autre330 = pagesVersion().find(f => f !== page && f !== "404.html" && !store.pages[version + "/" + f]), clic330 = async s => { const b = panneau.querySelector(s); if (!b) throw new Error("raté : " + s + " manque dans le volet"); b.click(); await dort330(60); };
+  try {
+    verifie(Entetes.BOUTS.every(b => Entetes.zones(b).length && etat330(page, b) === "site" && vu330(b)) && (deja330.length ? /^Épinglé sur toutes les pages, sauf ./ : /^Épinglé sur toutes les pages\.$/).test(phrase330("bas")), "l'en-tête et le pied du site sont épinglés sur toutes les pages (" + phrase330("bas") + ")");
+    choisit(doc.body); peint(); await clic330('.rubriques [data-rub="bouts"]'); verifie(panneau.querySelector('[data-act="bout"][data-b="bas"][data-v="aucun"]').getClientRects().length > 0, "« Toute la page », rubrique « Haut et bas » : les trois choix");
+    await clic330('[data-act="bout"][data-b="bas"][data-v="aucun"]'); verifie(etat330(page, "bas") === "aucun" && !vu330("bas") && vu330("haut") && etat330(autre330, "bas") === "site", "« Aucun » : plus de pied, sur cette page seulement");
+    verifie(phrase330("bas").startsWith("Épinglé sur toutes les pages, sauf " + nomPage(page)) && sans330("bas").length === deja330.length + 1 && pile.length === n330 + 1, "la phrase le dit, et c'est une seule action (" + phrase330("bas") + ")"); recule(pile, avenir); verifie(vu330("bas") && etat330(page, "bas") === "site", "« Annuler » le remet");
+    choisit(doc.body); peint(); await clic330('[data-act="bout"][data-b="haut"][data-v="propre"]');
+    const s330 = Entetes.etat(page, "haut").vues.find(s => !/pin-logo/.test(s)), com330 = () => JSON.stringify(((store.pages[clePartout()] || {}).el || {})[s330] || null), c330 = (range(), com330()); choisit(trouve(s330), false, true); ecrire("c.bg", "#123456"); rendu(); valide(); range();
+    verifie(etat330(page, "haut") === "propre" && win.getComputedStyle(trouve(s330)).backgroundColor === "rgb(18, 52, 86)" && com330() === c330 && !P.el[s330].partout, "« Le sien » : ce qu'on y change ne va pas à celui du site");
+    while (pile.length > n330) recule(pile, avenir); verifie(etat330(page, "haut") === "site", "annulé");
+    await fenetrePages(); const L330 = () => racinePages.querySelector(`.pgs-liste .pgs-l[data-f="${autre330}"]`), ouvre330 = async () => { L330().querySelector('[data-a="bout"]').click(); await dort330(80); return racinePages.querySelector(".pgs-menu"); };
+    verifie(racinePages.querySelectorAll('.pgs-l [data-a="bout"] .bt-vue').length === pagesVersion().length && L330().querySelector('.bt-vue u').getBoundingClientRect().height > 2, "fenêtre « Pages » : une petite page par ligne");
+    let m = await ouvre330(); const r330 = m.getBoundingClientRect(), w330 = racinePages.ownerDocument.defaultView; verifie(r330.height > 120 && r330.top >= 0 && r330.bottom <= w330.innerHeight + 1, "son menu tient dans la fenêtre (" + [r330.top, r330.bottom, w330.innerHeight].map(Math.round) + ")");
+    m.querySelector('[data-bout="bas"][data-v="aucun"]').click(); await dort330(80); verifie(etat330(autre330, "bas") === "aucun" && L330().querySelector(".bt-vue u:last-child").className === "aucun" && page !== autre330, "une page fermée perd son pied, sans s'ouvrir, et sa petite page le montre");
+    verifie([...racinePages.querySelectorAll(".pgs-bout")].some(x => x.textContent.split("sauf ").pop().includes(nomPage(autre330))), "le bilan, sous la liste, la nomme"); racinePages.querySelector('.pgs-menu [data-bout="bas"][data-v="site"]').click(); await dort330(80); verifie(!store.pages[version + "/" + autre330], "remis : rien ne reste noté pour elle");
+    window.ATELIER_FENETRE.ferme("pages"); await dort330(200);
+    choisit(trouve(Entetes.zones("bas")[0].s), false, true); supprimer(); await dort330(80); verifie(dlg.hasAttribute("open") && /^Supprimer le pied de page/.test(dlg.textContent) && dlg.querySelectorAll("[data-v]").length === 2, "supprimer le pied du site demande : de toutes les pages, ou de celle-ci"); dlg.querySelector('[data-v="ici"]').click(); await dort330(120);
+    verifie(!dlg.hasAttribute("open") && etat330(page, "bas") === "aucun" && etat330(autre330, "bas") === "site" && !vu330("bas"), "« De cette page seulement »"); recule(pile, avenir); verifie(vu330("bas"), "« Annuler » le remet aussi");
+    Entetes.fenetre(); await dort330(60); const l330 = dlg.querySelector(`[data-f="${autre330}"] select[data-bout="haut"]`); verifie(dlg.querySelectorAll(".bt-page").length === pagesVersion().length && l330.value === "site", "« Page par page… » : toutes les pages dans une liste");
+    l330.value = "aucun"; l330.dispatchEvent(new Event("change", { bubbles: true })); await dort330(60); verifie(etat330(autre330, "haut") === "aucun" && !dlg.querySelector('[data-commun="haut"] [data-partout]').hidden, "on y change une autre page, et « Épingler partout » paraît"); dlg.querySelector('[data-commun="haut"] [data-partout]').click(); await dort330(60); verifie(etat330(autre330, "haut") === "site", "« Épingler partout » la rend au site"); fermeDlg();
+  } finally {
+    if (dlg.hasAttribute("open")) fermeDlg(); if (racinePages) window.ATELIER_FENETRE.ferme("pages"); choisit(null); while (pile.length > n330) recule(pile, avenir); choisit(null);
+    range(); store.pages = JSON.parse(S330); sales = new Set(sales330); peint();
+  }
+  verifie(JSON.stringify(P) === P330, "en-tête et pied : tout remis, la page est comme avant");
 }
 // 400. Les mails (mails*.js) : la bibliothèque montre les vrais mails, le créateur écrit dans le mail lui-même, met un bloc, change d'allure et défait tout ;
 // un modèle du site s'enregistre prêt à remplir, et un mail s'envoie à plusieurs personnes par celui qui ouvre la fenêtre.
