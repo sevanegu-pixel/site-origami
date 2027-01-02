@@ -20,7 +20,7 @@ const RECETTES_SUITES = [
 ];
 
 /* ---------- de la mise en page au site ---------- */
-const aSuite = c => !!(c && c.arr && SUITES[c.arr.t] && !c.arr.cache);
+const aArrivee = c => !!(c && c.arr && SUITES[c.arr.t] && !c.arr.cache);
 const suiteMuette = t => (suiteMuette[t] == null ? suiteMuette[t] = MepSuite.muet(t) : suiteMuette[t]);      // c'est la section d'avant qui bouge : la page doit s'arrêter
 function suiteCompile(x) {             // c.arr → ce que lit le script du site
   const D = SUITES[x.t][2], d = { t: x.t }, N = (k, v, m) => { if (plein(x[k]) && isFinite(x[k]) && +x[k] !== v) d[m || k] = +x[k]; }; if (D.s && x.s) d.s = x.s; if (D.n) N("n", D.n[3]); if (D.a) N("a", 100); if (D.g && +x.g > 0) d.g = +x.g; if (D.c) { const cs = D.c.map((c, i) => (x.cs || [])[i] || ""); if (cs.some(Boolean)) d.cs = cs; } if (D.x && x.x) d.x = x.x;

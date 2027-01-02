@@ -1365,7 +1365,7 @@ function compile(el, aj, ord, sec, cop, garde) {      // garde : ne traduire que
     if (!cs && !fens[s] && aSouris(c)) { (out.souris = out.souris || []).push(Object.assign(sourisCompile(s, c), estPareils(s) ? { tous: 1 } : {})); if (aLumiere(c)) commun += cssLum(s, c, estSection(s) && plans[s] !== null); }      // ce qui répond à la souris (anime-souris-volet.js)
     if (!cs && aPhoto(c)) (out.photos = out.photos || []).push(Object.assign({ s: s + (sortes[s] === "galerie" ? " img" : ""), d: photoCompile(c.pho) }, estPareils(s) || sortes[s] === "galerie" ? { tous: 1 } : {}));      // une photo vivante (anime-photos.js)
     if (!cs && s === "body" && aFil(c)) out.filp = filCompile(c.filp);      // le fil de la page (anime-fils.js)
-    if (!cs && s !== "body" && aSuite(c)) (out.suites = out.suites || []).push({ s, d: suiteCompile(c.arr) });      // comment cette section arrive (anime-suites.js)
+    if (!cs && s !== "body" && aArrivee(c)) (out.suites = out.suites || []).push({ s, d: suiteCompile(c.arr) });      // comment cette section arrive (anime-suites.js)
     if (!estAjout(s) && (c.av || c.ap)) { const av = declDecor(c.av), ap = declDecor(c.ap); if (av) commun += `:is(${s})::before{${av}}`; if (ap) commun += `:is(${s})::after{${ap}}`;
       [["av", "::before"], ["ap", "::after"]].forEach(([k, q]) => { const d = c[k]; if (d && d.ga && !d.sansanim && !d.hide) { const G = animGabarit(d.ga, s + q); if (G.nom) gabC += G.images + `:is(${s})${q}{${G.nom}}`; } });
     }      // les décors du gabarit (origine.js)
