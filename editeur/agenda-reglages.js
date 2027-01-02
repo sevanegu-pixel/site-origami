@@ -40,7 +40,7 @@ function agendaPrend(id) {
   const m = MODELES[id], a = ajout(); if (!m || !m.agenda || !a || a.type !== "agenda") return;
   const neuf = accentsTheme(copie(m.agenda())), d = a.data, garde = {}, it = item(true), g = geo(true); AGENDA_GARDE.forEach(k => { if (d[k] !== undefined) garde[k] = d[k]; });
   if (d.fl && Object.keys(d.fl).some(k => d.fl[k])) garde.fl = d.fl;
-  Object.keys(d).forEach(k => delete d[k]); AGENDA_GARDE.forEach(k => delete neuf[k]); Object.assign(d, neuf, garde, { mod: id }); mbPolicesDe([{ font: d.tfo }, { font: d.dfo }]);
+  Object.keys(d).forEach(k => delete d[k]); AGENDA_GARDE.forEach(k => delete neuf[k]); Object.assign(d, neuf, garde, { mod: id }); Lisible.objet("agenda", d, it.c, sel); mbPolicesDe([{ font: d.tfo }, { font: d.dfo }]);
   if (g.fs && m.fsAgenda) g.fs = m.fsAgenda; finListe(); dit(`« ${m.nom} » : les mêmes dates, dessinées autrement`);
 }
 /* La date dépliée dans le volet se voit dans la page : elle y est entourée, et montrée même si « Voir plus » la cachait (agenda-vit.js). */
@@ -52,6 +52,20 @@ function datesMontrees() {
     t.ici = v; if (r.__mwIci) r.__mwIci(); const li = v != null && r.querySelector(".mepw-ici"); if (li) { const q = li.getBoundingClientRect(); if (q.bottom < 40 || q.top > win.innerHeight - 40) li.scrollIntoView({ block: "center" }); }
   });
 }
+/* Ce qui doit se lire quand un modèle prend les couleurs du site (lisibles.js) : textes, accent, boutons, chacun sur ce qu'il a dessous. */
+ELEMENTS.agenda.lisible = (d, c, L) => {
+  const A = "#9781ff", essais = ["#ed11ff", "#281467", "#9781ff"], voile = d.vue === "affiches" || d.vue === "une" && d.deco === "affiche", f = L.f || L.page;
+  if (voile && d.vc && L.perdu("#ffffff", L.dessous(d.vc, f), 3)) d.vc = "#0b0a10";      // un voile devenu clair n'assombrit plus les photos : le blanc ne s'y lirait pas
+  const pose = d.fond && d.fond !== "transparent" && !voile, g = voile ? L.dessous(d.vc || "#0b0a10", f) : d.vue === "departs" ? null : pose ? L.dessous(d.fond, f) : f, moi = { t: c.color || "var(--mep-c2,#ffffff)" };
+  if (!voile && L.corrige(moi, "t", f, 3)) c.color = moi.t;
+  if (!g) return;
+  if (pose) { if (d.couleur) L.corrige(d, "couleur", g, 3); else { const v = { t: c.color || "var(--mep-c2,#ffffff)" }; if (L.corrige(v, "t", g, 3)) d.couleur = v.t; } } else if (d.couleur && !voile) L.corrige(d, "couleur", f, 2.5);
+  const a = { v: d.ca || A }; if ((!voile || d.ca) && L.corrige(a, "v", g, 2.2, essais)) d.ca = a.v;
+  ["kc", "tc", "df"].forEach(k => L.corrige(d, k, g, k === "df" ? 1.3 : 2.5, essais)); ["gcc", "lc"].forEach(k => L.corrige(d, k, f, k === "lc" ? 1.3 : 2.5, essais));
+  if (d.dc) L.corrige(d, "dc", d.df ? L.dessous(d.df, g) : g, 2.5, essais);
+  const plein = !d.bst || d.bst === "fleche"; if (plein) { if (d.bf) L.corrige(d, "bf", g, 1.4, essais); if (d.bco) L.corrige(d, "bco", L.dessous(d.bf || d.ca || A, g), 3); } else { ["bco", "bb"].forEach(k => L.corrige(d, k, g, 3)); }
+  if (d.ef && d.ec) L.corrige(d, "ec", L.dessous(d.ef, g), 3);
+};
 /* Un double-clic dans une date, ailleurs que sur un texte qui s'écrit sur place : sa fiche s'ouvre. */
 ELEMENTS.agenda.ouvre = (el, vise) => {
   const li = vise.closest(".mepw-ev"), a = ajoutDe(selecteur(el)); if (!li || !a) return false;

@@ -50,7 +50,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
   if (MANQUE) ids = ids.filter(k => !deja[k]);
   if (!ids.length) { console.log('aucun modèle'); process.exit(1); }
   const pages = [p0]; while (pages.length < Math.min(NP, Math.ceil(ids.length / 3))) pages.push(null);
-  const file = ids.slice(), faits = {}, soucis = [];
+  const file = ids.slice(), faits = {}, vus = {}, soucis = [];
   await Promise.all(pages.map(async (p, i) => {
     p = p || await ouvre(); const fr = () => p.frames().find(f => f !== p.mainFrame());
     while (file.length) {
@@ -70,7 +70,7 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           const cadre_ = () => { const q = frame.getBoundingClientRect(); return [q.left, q.top]; }, [X, Y] = cadre_(), W = doc.documentElement.clientWidth, H = win.innerHeight, a = ns ? null : na[0], it = P.el[s], g = it && it[appareil] || {};
           const ecran = (x, y, w, h) => ({ x: X + x, y: Y + y, w, h });
           if (v.clip) { if (FIXES[g.fixe]) VIG.decor(veut === 'm'); return ecran(...v.clip); }
-          if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height }; }
+          if (ns) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); await attend(120); const q = e.getBoundingClientRect(); return { el: 1, w: q.width, h: q.height, vu: Math.min(1, (H - Math.max(0, q.top)) / q.height) }; }
           if (a.type === 'menu') {
             if (!FIXES[g.fixe] && !a.data.pr && !a.data.sd && (a.data.eg || a.data.al === 'e' || it.c.bg && !a.data.icp || a.data.items.some(x => x.dr))) { g.w = Math.min(g.w, a.data.items.filter(x => x.bt).length > 1 ? 620 : 520); rendu(); await attend(60); }      // un menu étalé sur toute sa largeur : resserré, pour qu'on lise ses mots
             const n = e.querySelector('.mepw-menu'), b = n.querySelector('.mepw-burger'), ouvert = b && b.getClientRects().length;
@@ -88,13 +88,14 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
           if (a.type === 'reperes') { if (a.data.sorte !== 'barre') for (let i = 0; i < 4; i++) {} VIG.decor(false); const q = e.getBoundingClientRect(), i = e.querySelector('.mepw-rep-b'); if (i) { i.style.width = '62%'; i.style.transform = 'none'; const bas = q.top > H / 2; return ecran(0, bas ? H - 240 : 0, 720, 240); }
             const u = e.querySelector('ul'), t = a.data.sorte; u.innerHTML = ['Ouverture', 'Le spectacle', "L'équipe", 'Les dates', 'Contact'].map((n_, k_) => `<li><a class="${k_ === 1 ? 'on' : ''}" href="#"><b>${t === 'numeros' ? '0' + (k_ + 1) : ''}</b><span>${n_}</span></a></li>`).join(''); await attend(400); const q2 = e.getBoundingClientRect(); return ecran(q2.left < W / 2 ? 0 : W - 560, Math.max(0, q2.top + q2.height / 2 - 187), 560, 374); }
           if (e.getBoundingClientRect().height > H - 60) { e.scrollIntoView({ block: 'start', behavior: 'instant' }); win.scrollBy({ top: -20, behavior: 'instant' }); await attend(150); }
+          else if (e.getBoundingClientRect().bottom > H - 20) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await attend(150); }
           const q = e.getBoundingClientRect(), haut = Math.max(0, q.top - 20); return ecran(q.left - 20, haut, q.width + 40, Math.min(H, q.bottom + 20) - haut);
         }, id);
         if (r.rate) { soucis.push(id + ' : ' + r.rate); continue; }
         const png = `${TMP}/png/${cle}.png`;
         if (r.el) { const s = await p.evaluate(() => { const ids0 = JSON.parse(apercuEnCours.avant.P), secs = new Set(ids0.sec.map(x => x.id)); const e = trouve(cleSection(P.sec.find(x => !secs.has(x.id)))); e.setAttribute('data-vig', '1'); return 1; }); await fr().locator('[data-vig]').first().screenshot({ path: png, timeout: 9000, animations: 'disabled' }); }
         else await p.screenshot({ path: png, clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: r.w, height: r.h } });
-        faits[id] = png;
+        faits[id] = png; vus[id] = r.vu || 1;      // une section plus haute que l'écran : le bas de sa photo serait vide
         await p.evaluate(() => { doc.documentElement.classList.remove('mep-passe'); apercuFin(); doc.querySelectorAll('#vig-decor,mep-o').forEach(e => e.remove()); });
       } catch (e) { soucis.push(id + ' : ' + e.message.slice(0, 200)); await p.evaluate(() => { try { apercuFin(); } catch (x) {} }).catch(() => {}); }
     }
@@ -106,11 +107,12 @@ const lit = () => { const r = {}; for (const m of fs.readFileSync(LISTE, 'utf8')
 import json,sys
 from PIL import Image
 out={}
-for k,f,d in json.load(sys.stdin):
+for k,f,d,vu in json.load(sys.stdin):
     i=Image.open(f).convert('RGB'); w,h=i.size
+    if vu<1: i=i.crop((0,0,w,int(h*vu))); w,h=i.size
     if h>w*.9: i=i.crop((0,0,w,round(w*.9))); w,h=i.size
     l=min(480,w); i=i.resize((l,max(1,round(h*l/w))),Image.LANCZOS); i.save(d,quality=76,method=6); out[k]=list(i.size)
-print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp')])), maxBuffer: 1e8 }).toString());
+print(json.dumps(out))`], { input: JSON.stringify(ok.map(k => [k, faits[k], path.join(SORTIE, k.replace(/:/g, '_') + '.webp'), vus[k]])), maxBuffer: 1e8 }).toString());
   if (!DOS) {
     for (const k of ok) deja[k] = [...r[k], crypto.createHash('sha1').update(fs.readFileSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))).digest('hex').slice(0, 6)];
     for (const k in deja) if (!fs.existsSync(path.join(SORTIE, k.replace(/:/g, '_') + '.webp'))) delete deja[k];

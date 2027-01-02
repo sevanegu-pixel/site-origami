@@ -42,7 +42,7 @@ const MOA = (() => {
       couchees: { nom: "Cartes couchées", mots: "horizontales image à gauche deux colonnes", n: 4, img: "scene", t: "Bientôt", d: { vue: "cartes", img: "g", cols: 2, il: 42, be: 1, fond: "transparent", gap: 20, m: { txt: 0 }, bst: "suite", sv: "image" } },
       affiches: { nom: "Mur d'affiches", mots: "plein écran images bord à bord posters", n: 4, img: "debout", ex: { i: 1 }, e: 1, a: [0, 0, 1280], am: [0, 0, 390], b: 0, bm: 0, d: { vue: "affiches", mil: 1, cols: 4, colst: 2, gap: 0, ratio: "2/3", pad: 26, sv: "image", vc: V, tout: 1, m: { st: 0 } } },
       collees: { nom: "Affiches collées", mots: "de travers bancal bande mur rue", n: 6, img: "debout", ex: { i: 2 }, s: { bg: A }, c: blanc, t: "Ça se passe<br>par ici", ts: "t1", tg: { lh: 1 }, tc: { color: N }, a: [-540, 280, 1080], am: [-165, 170, 330], b: 120, d: { vue: "affiches", mil: 1, nm: 4, cols: 3, pen: 2, gap: 34, ratio: "3/4", deco: "bande", ca: N, coupe: "bancal", vc: V, sv: "redresse", m: { st: 0, prix: 0 } } },
-      immenses: { nom: "Dates immenses", mots: "chiffres géants numéro énorme", n: 4, img: "scene", ex: { i: 1 }, a: [-600, 60, 1200], am: [-180, 30, 360], b: 60, bm: 30, d: { vue: "affiches", mil: 1, cols: 2, gap: 16, ratio: "4/3", dp: "geante", rayon: 0, tfo: f("Anton"), dfo: f("Anton"), tg: "400", dg: "400", tm: "uppercase", tt: 40, fim: "nb", vc: V, vo: .86, sv: "image" } },
+      immenses: { nom: "Dates immenses", mots: "chiffres géants numéro énorme", n: 4, img: "scene", ex: { i: 1 }, a: [-600, 60, 1200], am: [-180, 30, 360], b: 60, bm: 30, d: { vue: "affiches", mil: 1, cols: 2, gap: 16, ratio: "4/3", dp: "geante", dc: R, rayon: 0, tfo: f("Anton"), dfo: f("Anton"), tg: "400", dg: "400", tm: "uppercase", tt: 40, fim: "nb", vc: V, vo: .86, sv: "image" } },
       ephemeride: { nom: "Éphéméride", mots: "feuilles de calendrier bloc jour arracher", n: 8, s: { bg: A }, c: noir, t: "On y est presque", tc: { color: N, align: "center" }, a: [-520, 190, 1040], d: { vue: "feuilles", mil: 1, cols: 4, pen: 2.5, gap: 34, fond: B, couleur: N, ca: R, sv: "redresse", m: { h: 1, prix: 0, bt: 0 }, tout: 1 } },
       tampons: { nom: "Coups de tampon", mots: "passeport encre cachet voyage visa", n: 8, s: { bg: P }, c: noir, t: "Carnet de voyage", tc: { color: V, align: "center", font: f("Special Elite"), gras: "400" }, a: [-500, 180, 1000], d: { vue: "tampons", mil: 1, cols: 4, gap: 26, couleur: V, sv: "redresse" } },
       pastilles: { nom: "Pastilles", mots: "étiquettes ronds couleur nuage compact", n: 8, t: "Dates à venir", tc: milieu, a: [-460, 180, 920], d: { vue: "pastilles", al: "c", cs: [A, R, B, V], rayon: 60, gap: 14, tt: 24, ttm: 19, pad: 18, sv: "penche" } },
@@ -90,12 +90,12 @@ const MOA = (() => {
   /* La hauteur de chaque agenda avec ses dates d'exemple (ordinateur, téléphone), mesurée par outils/modeles/agendas.js : la section naît à la
      bonne taille, même sur l'appareil qu'on ne regarde pas. */
   const HAUTS = {
-    lignes: [665, 1366], images: [796, 2359], couleurs: [562, 1228], ombre: [602, 1567], tableau: [567, 1119], machine: [487, 1045], gros: [1122, 1287], plis: [641, 921], tournee: [647, 910],
-    departs: [286, 592], phrase: [752, 708], carnet: [897, 1684], billets: [698, 1213], cirque: [374, 976], cartes: [1018, 2950], photos: [1078, 3156], defilent: [691, 690], premiere: [1134, 2766],
-    couchees: [725, 2141], affiches: [480, 2340], collees: [934, 2810], immenses: [904, 1747], ephemeride: [743, 1499], tampons: [487, 686], pastilles: [306, 625], frise: [1634, 2260], zigzag: [2100, 1889],
-    horizon: [542, 531], escalier: [342, 318], chemin: [1355, 1496], calendrier: [819, 1705], calimages: [904, 792], caltitres: [1202, 1571], annee: [602, 1621], semaine: [1352, 2035], bande: [1349, 3697],
-    prochaine: [538, 748], soir: [720, 720], bandeau: [91, 217], billet: [160, 282], tampon: [230, 230], feuille: [257, 257], defile: [31, 23], geantes: [204, 91], mois: [1180, 2130],
-    bandes: [807, 1536], debout: [1408, 2448], festival: [1928, 5257], villes: [1263, 1870], titres: [443, 859], trier: [1313, 3846], chercher: [553, 1383], archives: [477, 1010], lieux: [232, 275] };
+    lignes: [665, 1366], images: [796, 1968], couleurs: [562, 1228], ombre: [602, 1567], tableau: [567, 1119], machine: [487, 1045], gros: [1122, 1287], plis: [641, 921], tournee: [647, 910],
+    departs: [286, 592], phrase: [752, 708], carnet: [897, 1428], billets: [698, 1213], cirque: [374, 976], cartes: [1018, 2066], photos: [1078, 2173], defilent: [691, 690], premiere: [1134, 2272],
+    couchees: [725, 2141], affiches: [480, 2340], collees: [933, 1944], immenses: [904, 1747], ephemeride: [743, 1499], tampons: [487, 686], pastilles: [306, 625], frise: [1634, 2260], zigzag: [2100, 1889],
+    horizon: [542, 531], escalier: [342, 318], chemin: [1355, 1496], calendrier: [819, 1705], calimages: [904, 792], caltitres: [1202, 1571], annee: [602, 1621], semaine: [1352, 1710], bande: [1349, 2587],
+    prochaine: [538, 748], soir: [720, 720], bandeau: [91, 217], billet: [160, 282], tampon: [230, 230], feuille: [257, 257], defile: [31, 23], geantes: [204, 91], mois: [1180, 1466],
+    bandes: [807, 1536], debout: [1408, 1639], festival: [1928, 2541], villes: [1263, 1480], titres: [443, 859], trier: [1313, 2735], chercher: [553, 1187], archives: [477, 1010], lieux: [232, 275] };
 
   const voulues = passe => agendaVivantes().filter(x => agendaPasse(x) === passe);
   function dates(M) {                  // celles du site, s'il en a ; sinon des exemples

@@ -106,6 +106,7 @@ function sectionFaite(nom) {           // pose une section toute faite après ce
 }
 function poseSectionFaite(f) {        // f : ce que rend fait() d'une section toute faite, ou d'un modèle de section (modeles.js)
   fixeTheme();
+  f = Lisible.place(Lisible.section(f));             // ses textes se lisent aussi avec les couleurs de ce site-ci (lisibles.js)
   const partage = f.partout ? { partout: true, place: f.place } : null;
   if (partage && P.sec.some(x => x.partout && x.place === f.place && (P.el[cleSection(x)] || {}).alias === f.alias) && !confirm(`Cette page a déjà une section « ${f.alias} » commune à toutes les pages. En ajouter une deuxième ?`)) return;
   const d = { h: f.h }, m = { h: f.hm };

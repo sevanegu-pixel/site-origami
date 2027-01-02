@@ -1,0 +1,97 @@
+/* Origami Atelier : un modèle reste lisible quelles que soient les couleurs du site. Les modèles sont dessinés avec un violet profond, une lavande
+   et un rose, qui deviennent les couleurs 4, 3 et 5 du thème (accentsTheme, theme.js). Quand le thème en fait tout autre chose (une couleur 4 très
+   claire, un accent noir), un texte blanc pensé pour le violet ne se lit plus : au moment de poser, ce qui se lisait dans le dessin d'origine et ne
+   se lit plus ici passe à l'encre ou au blanc, selon ce qu'il y a dessous. Le reste ne change pas, et un texte posé sur une photo non plus.
+     Lisible.section(f)            une section décrite par fait() (modeles.js, sections.js) ; rend une copie à poser
+     Lisible.place(f)              la même, dont les titres rétrécissent quand la police du site, plus large, les ferait passer sur ce qui suit
+     Lisible.objet(type, data, c, s)   un objet déjà dans la page (s, son repère) : ses données et son allure, corrigées sur place
+   Un élément peut dire lui-même ce qui doit se lire : ELEMENTS.<type>.lisible(d, c, L), où L.corrige(o, clé, fond, min) fait le travail. */
+"use strict";
+const Lisible = (() => {
+  const ENCRE = "#0b0a10", CLAIR = "#ffffff", rvb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+  /* Une couleur d'un modèle, en [r, v, b, opacité] : telle qu'elle est dessinée (pur), ou telle que le thème la rend. */
+  function lit(v, pur) {
+    if (Array.isArray(v)) return v; v = String(v || ""); let m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(v);
+    const th = id => { const x = themeSite() && couleursTheme().find(y => y.id === id); return x && HEX.test(x.v || "") ? x.v.slice(0, 7) : null; };
+    if (m) { const id = !pur && ACCENTS[v.slice(0, 7).toLowerCase()]; return rvb((id && th(id)) || v).concat(m[2] ? parseInt(m[2], 16) / 255 : 1); }
+    m = LIEE.exec(v); if (!m) return null;
+    return rvb(pur ? COULEURS_NEUTRES[m[1]] || m[2] : th(m[1]) || m[2]).concat(m[3] ? m[3] / 100 : 1);
+  }
+  const sur = (c, f) => !c || !f ? null : [0, 1, 2].map(i => c[i] * c[3] + f[i] * (1 - c[3])).concat(1), mele = (a, b, t) => a && b ? a.map((v, i) => v + (b[i] - v) * t) : a || b;
+  const lum = c => c.slice(0, 3).reduce((s, v, i) => { v /= 255; return s + [.2126, .7152, .0722][i] * (v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); }, 0);
+  const rapport = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
+  const encre = f => rapport(rvb(ENCRE), f) >= rapport(rvb(CLAIR), f) ? ENCRE : CLAIR;
+  const dessous = (v, f) => f && { pur: sur(lit(v, true), f.pur), vrai: sur(lit(v), f.vrai) };      // un fond posé sur un autre ; un fond : { pur, vrai }
+  /* Ce qui se lisait dans le dessin et ne se lit plus : vrai s'il faut changer. */
+  function perdu(v, f, min) { if (!f || !f.pur || !f.vrai) return false; const a = lit(v, true), b = lit(v); if (!a || !b || b[3] < .3) return false; const r = rapport(sur(b, f.vrai), f.vrai); return r < (min || 3) && r < rapport(sur(a, f.pur), f.pur) * .8; }
+  function corrige(o, k, f, min, choix) {        // choix : d'autres couleurs à essayer d'abord (un accent reste une couleur, s'il y en a une qui se lit)
+    if (!o || !perdu(o[k], f, min)) return false; const a = (lit(o[k]) || [])[3];
+    const v = (choix || []).find(c => rapport(lit(c), f.vrai) >= (min || 3)) || encre(f.vrai); o[k] = a < 1 ? avecAlpha(v, Math.round(a * 100)) : v; return true;
+  }
+  const page = () => { const c = themeSite() && couleursTheme().find(x => x.id === "c1"), b = doc && win.getComputedStyle(doc.body).backgroundColor, h = (b && !/rgba\(.*, 0\)|transparent/.test(b) && hexRgb(b)) || (c && c.v) || ENCRE; return { pur: lit(COULEURS_NEUTRES.c1, true), vrai: lit(h.slice(0, 7), true) }; };
+  function fondDe(c, f, t) {          // le fond d'une section, d'une forme, d'une boîte, posé sur f ; t : où l'on regarde, de haut en bas (0 à 1). null : une photo, on ne sait pas
+    if (!c) return f; if (c.bgi) return null;
+    if (c.deg && c.deg.c1) return c.deg.t ? mixte(c.deg, f, .5) : mixte(c.deg, f, Math.cos((((+c.deg.a || 0) % 360) * Math.PI) / 180) > .5 ? 1 - t : Math.cos((((+c.deg.a || 0) % 360) * Math.PI) / 180) < -.5 ? t : .5);
+    return c.bg && lit(c.bg) ? dessous(c.bg, f) : f;
+  }
+  const mixte = (d, f, t) => { const a = dessous(d.c1, f), b = dessous(d.c2, f); return a && b ? { pur: mele(a.pur, b.pur, t), vrai: mele(a.vrai, b.vrai, t) } : a || b; };
+  const PHOTOS = /^(image|film|galerie|diaporama)$/;
+  const cadre = (p, H) => { const w = +p.w || 0, x = (p.acc === "c" ? 640 : p.acc === "d" ? 1280 : 0) + (+p.x || 0); return p.acc === "e" ? [0, +p.y || 0, 1280, +p.h || 0] : [x, +p.y || 0, x + w, (+p.y || 0) + (+p.h || 0)]; };
+  const couleurStyle = id => { const s = stylesTheme().find(x => x.id === id); return (s && s.color) || "var(--mep-c2,#ffffff)"; };
+
+  /* Les couleurs d'écriture que les éléments rangent dans leurs données : [écriture, fond, écriture d'office, fond d'office]. */
+  const PAIRES = { formulaire: [["bc", "bf", ENCRE, "#9781ff"], ["cc", "cf", ENCRE, CLAIR]], onglets: [["ac", "af"], ["cc", "cf"]], accordeon: [["cc", "cf"]], rebours: [["cc", "cf"]],
+    reseaux: [["couleur", "fond"]], partage: [["couleur", "fond"]], blocs: [["couleur", "fond"], ["bco", "bf", ENCRE, "#9781ff"]] };
+  function unObjet(type, data, c, f) {          // f : ce qu'il y a dessous
+    const E = ELEMENTS[type]; if (E && E.lisible) { E.lisible(data, c, { f, page: page(), corrige, perdu, encre, lit, dessous, rapport }); return; }
+    if (!f) { if (c.bg) corrige(c, "color", dessous(c.bg, page()), 3); return; }
+    if (type === "ligne" || type === "separateur") { corrige(data, "couleur", f, 1.5); return; }
+    if (/^(forme|image|film|galerie|boite)$/.test(type)) { if (c.bd) corrige(c.bd, "c", f, 1.5); return; }
+    (PAIRES[type] || []).forEach(([t, b, t0, b0]) => {
+      const g = dessous(data[b] || b0 || "#ffffff00", type === "formulaire" || !data.fond || b === "fond" ? f : dessous(data.fond, f)), o = { t: data[t] || t0 || c.color || couleurStyle("t5") };
+      if (corrige(o, "t", g, 3)) data[t] = o.t;
+    });
+    const seul = c.bg && lit(c.bg) && lit(c.bg)[3] > .5;
+    if (seul) { if (type === "bouton") corrige(c, "bg", f, 1.4); corrige(c, "color", dessous(c.bg, f), 3); if (type === "bouton" && rapport(lit(c.color || CLAIR), lit(c.bg)) < 2.5) c.color = encre(lit(c.bg)); return; }
+    if (c.deg) { corrige(c, "color", fondDe(c, f, .5), 3); return; }
+    if (c.color) corrige(c, "color", f, 3); else if (type === "texte" || type === "bouton") { const v = { c: couleurStyle(c.st) }; if (corrige(v, "c", f, 3)) c.color = v.c; }
+    if (c.bd) corrige(c.bd, "c", f, 1.5);
+  }
+  function section(f) {
+    if (!f || !f.objets || !themeSite()) return f;
+    const r = Object.assign({}, f, { c: copie(f.c || {}), objets: f.objets.map(copie) }), P0 = page(), H = f.h || 600, poses = [];
+    r.objets.forEach(o => {
+      const [type, data, d] = o, c = o[4] = o[4] || {}, q = cadre(d || {}, H), y = Math.min(H, q[1] + Math.min(20, ((q[3] - q[1]) || 40) / 2)), x = (q[0] + q[2]) / 2;
+      let g = fondDe(r.c, P0, Math.max(0, Math.min(1, y / H)));
+      poses.forEach(p => { if (x >= p.q[0] && x <= p.q[2] && y >= p.q[1] && y <= p.q[3]) g = p.photo ? null : fondDe(p.c, g, (y - p.q[1]) / Math.max(1, p.q[3] - p.q[1])); });
+      try { unObjet(type, data || {}, c, g); } catch (e) { console.error(e); }
+      if (PHOTOS.test(type)) poses.push({ q, photo: true }); else if (/^(forme|boite)$/.test(type) && (c.bg || c.deg) && q[3] > q[1]) poses.push({ q, c });
+    });
+    return r;
+  }
+  /* Un titre pensé pour deux lignes en prend trois dans une police plus large, et passe sur le texte d'après : sa taille baisse jusqu'à ce qu'il tienne,
+     à l'ordinateur et au téléphone. On le mesure dans la page, avec la police du site. */
+  function place(f) {
+    if (!f || !f.objets || !doc || !doc.body) return f; const r = Object.assign({}, f, { objets: f.objets.map(copie) }), e = doc.createElement("div"); e.setAttribute("aria-hidden", "true"); doc.body.append(e);
+    try {
+      [[2, f.sorte === "fenetre" && f.w || 1280, "fs"], [3, f.sorte === "fenetre" && f.wm || 390, "fsm"]].forEach(([n, W, ft]) => r.objets.forEach((o, i) => {
+        const p = o[n], c = o[4] || {}; if (o[0] !== "texte" || !p || !p.w || p.hide || p.rot || p.accy || String(o[1].html || "").replace(/<[^>]*>/g, "").length < 3) return;
+        const S = stylesTheme().find(x => x.id === c.st) || {}, fs = +p.fs || +S[ft] || +S.fs || 0, lh = +p.lh || +S.lh || 1.3; if (fs < (n === 2 ? 26 : 20)) return;
+        const q = g => { const w = +g.w || 0, x = (g.acc === "c" ? W / 2 : g.acc === "d" ? W : 0) + (+g.x || 0); return g.acc === "e" ? [0, W] : [x, x + w]; }, [a, b] = q(p);
+        const suite = r.objets.filter((k, j) => j !== i && k[n] && !k[n].hide && k[0] !== "forme" && k[0] !== "boite" && (k[n].acct || "h") === (p.acct || "h") && k[n].y >= p.y + fs * lh * .8).filter(k => { const [x, y] = q(k[n]); return x < b - 4 && y > a + 4; }).map(k => k[n].y);
+        const place = suite.length ? Math.min(...suite) - p.y + fs * lh * .16 : Infinity;
+        e.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;margin:0;padding:0;width:${p.w * .98}px;font-family:${sainePolice(c.font || S.font) || "inherit"};font-weight:${c.gras || S.gras || 400};font-style:${c.ital || S.ital || "normal"};text-transform:${c.maj || S.maj || "none"};letter-spacing:${+(c.ls == null ? S.ls : c.ls) || 0}px;line-height:${lh};overflow-wrap:normal;word-break:normal`;
+        e.innerHTML = o[1].html || ""; const br = (String(o[1].html).match(/<br/g) || []).length + 1, deborde = (t, lignes) => { e.style.fontSize = t + "px"; return e.offsetHeight > (lignes ? br * t * lh + 2 : place + 2) || e.scrollWidth > p.w; };
+        const jusqua = (lignes, min) => { let t = fs; while (t > fs * min && deborde(t, lignes)) t = Math.round(t * .96 * 10) / 10; return deborde(t, lignes) ? 0 : t; };
+        const t = (br > 1 && jusqua(true, .68)) || jusqua(false, .5) || fs;       // d'abord les lignes voulues par le dessin, sinon la place qu'il y a
+        if (t < fs) { p.fs = Math.round(t); if (!p.lh && S.lh) p.lh = lh; }
+      }));
+    } catch (x) { console.error(x); }
+    e.remove(); return r;
+  }
+  function objet(type, data, c, s) {             // un objet de la page : ce qu'il y a dessous est sa section (ou la boîte qui le tient)
+    if (!themeSite()) return; const a = ajoutDe(s), h = a && a.dans, it = h && P.el[h];
+    try { unObjet(type, data, c, fondDe(it && it.c, page(), .3)); } catch (e) { console.error(e); }
+  }
+  return { section, place, objet, lit, rapport, encre };
+})();
