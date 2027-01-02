@@ -504,6 +504,16 @@ var MepPassage = (function () {
   }
 /*[/appli]*/
 
+/*[echange]*/
+  /* Dans une même page : ce que « change » fait à la page se joue comme un passage (l'écran d'ouverture qui s'en va, ouverture.js). Rend faux si le navigateur ne sait pas. */
+  function echange(p, q, change) {
+    var w = window, d = document, R = d.documentElement, J, W = w.innerWidth, H = w.innerHeight; if (!d.startViewTransition || d.visibilityState === "hidden") return false; J = prepare(p, W, H, Object.assign({ police: w.getComputedStyle(d.querySelector("h1,h2") || d.body || R).fontFamily }, q)); if (!J) return false;
+    var st = d.createElement("style"), c = null, T, fin = false, net = function () { fin = true; st.remove(); if (c) c.remove(); }; st.textContent = css(J); d.head.appendChild(st);
+    var v = d.startViewTransition(function () { change(); if (J.D) { c = d.createElement("canvas"); c.setAttribute("aria-hidden", "true"); c.style.cssText = "position:fixed!important;left:0!important;top:0!important;width:" + W + "px!important;height:" + H + "px!important;max-width:none!important;z-index:2147483647!important;pointer-events:none!important;margin:0!important;view-transition-name:mep-rideau"; R.appendChild(c); T = toile(c, W, H); T(J.D, J.rythme(0)); } });
+    v.finished.then(net, net); v.ready.then(function () { if (!J.D) return; var A = R.getAnimations({ subtree: true }).filter(function (x) { return x.animationName === "mep-pas-n"; })[0], D = duree(J.p), t0 = null; w.requestAnimationFrame(function tic(t) { if (fin) return; if (t0 == null) t0 = t; var k = A && A.currentTime != null ? +A.currentTime / D : (t - t0) / D; T(J.D, J.rythme(borne(k, 0, 1))); w.requestAnimationFrame(tic); }); }, function () {}); return true;
+  }
+/*[/echange]*/
+
 /*[site]*/
   /* ----- sur le site ----- */
   function site(p, S) {               // p : le passage de cette page (rien : aucun) ; S : ce qui vaut pour tout le site (q, h, ph, rv) et le nom de la page
@@ -537,5 +547,5 @@ var MepPassage = (function () {
     });
   }
 /*[/site]*/
-  return { effets: E, rythmes: RYTHMES, joue: typeof joue === "function" ? joue : null, prepare: prepare, css: css, duree: duree, site: typeof site === "function" ? site : null };
+  return { effets: E, rythmes: RYTHMES, joue: typeof joue === "function" ? joue : null, prepare: prepare, css: css, duree: duree, site: typeof site === "function" ? site : null, echange: typeof echange === "function" ? echange : null };
 })();

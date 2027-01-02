@@ -1314,36 +1314,77 @@ def passage_de(entree, connus):
     return ({k: v for k, v in r.items() if v is not None} if r["t"] else None), bool(p.get("t"))
 
 
+def ouverture_de(entree, connus, passages):
+    """L'ouverture notée dans une entrée (editeur/ouvertures.js) : (l'ouverture, sûre, ou rien), (est-ce qu'il y en a une de notée, « aucune » compris)."""
+    p = ((entree or {}).get("page") or {}).get("ouverture")
+    if not isinstance(p, dict):
+        return None, False
+    if p.get("t") not in connus:
+        return None, bool(p.get("t"))
+    nombre = lambda v, a, b: max(a, min(b, round(float(v)))) if re.fullmatch(r"-?\d+(\.\d+)?", str(v)) else None
+    r = {k: nombre(p.get(k), a, b) for k, a, b in (("v", 25, 300), ("a", 0, 300), ("n", 1, 60), ("g", 0, 99999))}
+    r.update(t=p["t"], q=p.get("q") if p.get("q") in ("jour", "une", "tous") else None, at=1 if p.get("at") else None)
+    r["x"], r["e"] = (re.sub(r"\s+", " ", str(p.get(k) or "")).strip()[:n] or None for k, n in (("x", 120), ("e", 40)))
+    r["f"] = p.get("f") if re.fullmatch(r"[\w .&'-]{1,60}", str(p.get("f") or "")) else None
+    cs = [c if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) else "" for c in (p.get("cs") or [])[:4]]
+    r["cs"] = cs if any(cs) else None
+    r["i"] = [u for u in p.get("i") or [] if isinstance(u, str) and re.fullmatch(r"(\.\./photos/|https?://)[^\s\"'<>\\\\]+", u)][:20] or None
+    r["p"] = passage_de({"page": {"passage": p.get("p")}}, passages)[0]
+    return {k: v for k, v in r.items() if v is not None}, True
+
+
 def pose_passage(html, version, page, pages):
     """Comment une page du site laisse la place à la suivante : une « transition de vue » entre deux documents (Chrome 126, Safari 18.2 ; ailleurs la page
     change simplement). Dès qu'une page de la version a un passage, toutes le permettent, car il faut l'accord de celle qu'on quitte et de celle où l'on
     arrive ; c'est la page où l'on arrive qui dit lequel (editeur/passage.js, dans l'en-tête, avec les seuls passages dont elle a besoin)."""
-    if not any(((e or {}).get("page") or {}).get("passage") or "pas" in (((e or {}).get("el") or {}).get("body") or {}).get("c", {}) for k, e in pages.items() if k.startswith(version + "/")):
+    du_site = [e or {} for k, e in pages.items() if k.startswith(version + "/")]
+    if not any((e.get("page") or {}).get("passage") or (e.get("page") or {}).get("ouverture") or "pas" in ((e.get("el") or {}).get("body") or {}).get("c", {}) for e in du_site):
         return html
-    js = open(os.path.join(HERE, "editeur", "passage.js"), encoding="utf-8").read()
-    connus = set(re.findall(r"/\*\[(\w+)\]\*/", js)) - {"site", "appli"}
-    if not any(passage_de(e, connus)[0] for k, e in pages.items() if k.startswith(version + "/")):
-        return html
-    site_, _ = passage_de(pages.get(f"{version}/*"), connus)
-    moi, note = passage_de(pages.get(f"{version}/{page}"), connus)
-    p = moi if note else site_
-    tous = ((pages.get(f"{version}/*") or {}).get("page") or {}).get("passage") or {}
-    S = {k: 1 for k in ("h", "ph") if tous.get(k)}
-    if tous.get("q") == "menu":
-        S["q"] = "menu"
-    if tous.get("rv") == 0:
-        S["rv"] = 0
-    nom = ((pages.get(f"{version}/{page}") or {}).get("page") or {}).get("nom")
-    if nom:
-        S["nom"] = str(nom)[:80]
-    js = blocs(js, {"site"} | set(p["l"] if p and p["t"] == "hasard" else [p["t"]] if p else []))
-    js = re.sub(r"^/\*.*?\*/\n", "", js, count=1, flags=re.S)
+    lis = lambda n: re.sub(r"^/\*.*?\*/\n", "", open(os.path.join(HERE, "editeur", n), encoding="utf-8").read(), count=1, flags=re.S)
     dit = lambda v: json.dumps(v, ensure_ascii=False).replace("<", "\\u003c")
-    tete = "<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>"
-    if S.get("ph") and "</body>" in html:      # la photo d'arrivée doit être dans la page avant qu'elle se montre : elle attend d'être lue jusqu'au bout
-        tete += '<link rel="expect" href="#mep-fin" blocking="render">'
-        html = html.replace("</body>", '<i id="mep-fin" hidden></i></body>', 1)
-    return html.replace("</head>", f"{tete}<script>{js}MepPassage.site({dit(p)},{dit(S)})</script></head>", 1)
+    marques = lambda js: set(re.findall(r"/\*\[(\w+)\]\*/", js))
+    js, js_o = lis("passage.js"), lis("ouverture.js")
+    connus, scenes = marques(js) - {"site", "appli", "echange"}, marques(js_o) - {"site"}
+    du_lot = lambda p: p["l"] if p and p["t"] == "hasard" else [p["t"]] if p else []
+    site_, moi = pages.get(f"{version}/*"), pages.get(f"{version}/{page}")
+    o, note_o = ouverture_de(moi, scenes, connus)
+    o = o if note_o else ouverture_de(site_, scenes, connus)[0]
+    passe = any(passage_de(e, connus)[0] for e in du_site)
+    if not passe and not o:
+        return html
+    garde, tete, appels = set(), "", ""
+    if passe:
+        p, note = passage_de(moi, connus)
+        p = p if note else passage_de(site_, connus)[0]
+        tous = ((site_ or {}).get("page") or {}).get("passage") or {}
+        S = {k: 1 for k in ("h", "ph") if tous.get(k)}
+        if tous.get("q") == "menu":
+            S["q"] = "menu"
+        if tous.get("rv") == 0:
+            S["rv"] = 0
+        nom = ((moi or {}).get("page") or {}).get("nom")
+        if nom:
+            S["nom"] = str(nom)[:80]
+        garde |= {"site"} | set(du_lot(p))
+        appels += f"MepPassage.site({dit(p)},{dit(S)});"
+        tete += "<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>"
+        if S.get("ph") and "</body>" in html:      # la photo d'arrivée doit être dans la page avant qu'elle se montre : elle attend d'être lue jusqu'au bout
+            tete += '<link rel="expect" href="#mep-fin" blocking="render">'
+            html = html.replace("</body>", '<i id="mep-fin" hidden></i></body>', 1)
+    if o:
+        if o.get("p"):
+            garde |= {"echange"} | set(du_lot(o["p"]))
+        appels += f"MepOuverture.site({dit(o)},{dit({'nom': nom_du_site(html, page, pages), **({'k': f'-{version}/{page[:-5]}', 's': '-' + version} if note_o else {'k': '-' + version})})});"
+    corps = (blocs(js, garde) if garde else "") + (blocs(js_o, {"site", o["t"]}) if o else "")
+    return html.replace("</head>", f"{tete}<script>{corps}{appels}</script></head>", 1)
+
+
+def nom_du_site(html, page, pages):
+    """Le nom que montre une ouverture sans texte à elle (le même que nomSite, editeur/ouvertures.js) : celui de « Tout le site », sinon celui que dit la page,
+    sans ce qui le suit (« Cie X – Cirque »)."""
+    bouts = lambda t: re.split(r"\s[|·–—-]\s", re.sub(r"\s+", " ", _html.unescape(t)).strip())
+    m = re.search(r"<title>(.*?)</title>", html, flags=re.S)
+    return (reglages_site(pages)["site"]["nom"] or bouts(_lit(html, "property", "og:site_name") or "")[0] or bouts(m.group(1) if m else "")[0 if page == "index.html" else -1] or "Bonjour").strip()[:120]
 
 
 def pose(html, version, page, pages=None, commune=""):

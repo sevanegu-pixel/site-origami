@@ -64,3 +64,13 @@ body.psg-joue #cadre{overflow:hidden}
 body.psg-joue #frame{position:absolute;inset:0;pointer-events:none}
 body.psg-joue #calque,body.psg-joue #jalons,body.psg-joue #bouclier{visibility:hidden!important}
 .psg-bas:not(:has(*)){border:0!important}
+/* la fenêtre « Ouverture du site » (ouvertures.js) a les mêmes places */
+.ouv-mini{display:block;width:100%;aspect-ratio:16/10;border-radius:5px;background:#100e17}
+.ouv-grille{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+.psg-grille.ouv-grille button:not(:has(.ouv-mini))::before{content:"";display:block;width:100%;aspect-ratio:16/10;border-radius:5px;background:#100e17}
+.psg-grille.ouv-grille button:has(.ouv-mini)::before{content:none}
+.psg-ecran>canvas.ouv-a{z-index:4}
+.psg-montre .outils.ouv-outils{grid-template-columns:repeat(2,1fr)}
+.ouv-suite{margin-top:16px!important;padding-top:12px;border-top:1px solid var(--trait)}
+.ouv-quand{margin-top:12px}
+#cadre>canvas.ouv-grand{z-index:5;pointer-events:auto}

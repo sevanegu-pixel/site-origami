@@ -12,7 +12,7 @@
 "use strict";
 const policesSite = () => ((store.pages[clePartout()] || {}).page || {}).polices || [];
 const dossierPolice = n => String(n).toLowerCase().replace(/\s+/g, "-");      // le même que dans mep.py
-const policeDuGabarit = n => !!doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n) && ![...doc.querySelectorAll("[data-mep-police]")].some(x => (x.getAttribute("href") || "").endsWith(`/polices/${dossierPolice(n)}/police.css`));      // la page l'a d'elle-même : pas par une balise de l'éditeur, qui peut rester après un aperçu ou « Annuler » quand le site n'a plus cette police
+const policeDuGabarit = n => !!doc && [...doc.fonts].some(f => f.family.replace(/["']/g, "") === n) && ![...doc.querySelectorAll("[data-mep-police],[data-ouv]")].some(x => (x.getAttribute("href") || "").endsWith(`/polices/${dossierPolice(n)}/police.css`));      // la page l'a d'elle-même : pas par une balise de l'éditeur, qui peut rester après un aperçu ou « Annuler » quand le site n'a plus cette police
 const nomPolice = n => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);      // sans accents : un nom de police passe partout tel quel (thème, mep.py)
 const facesPolice = (p, adr) => p.f.map(x => `@font-face{font-family:"${nomPolice(p.n)}";font-style:${x.i ? "italic" : "normal"};font-weight:${/^\d{1,4}( \d{1,4})?$/.test(x.w) ? x.w : "400"};font-display:swap;src:url("${adr(x.u)}")}`).join("");
 function policeSite(fn) {             // ajoute ou retire une police du site

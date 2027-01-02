@@ -7,6 +7,7 @@ function groupesNavigation(c) {       // les groupes de cette rubrique, pour le 
   const b = c.barr || {}, M = menuBascule();
   return groupe("passage", "Passage d'une page à l'autre", `<p class="petit">Ce qu'on voit quand on clique sur un lien vers une autre page du site. Sur tout le site : <b>${esc(Passages.mot("*"))}</b>.</p>
       <div class="outils"><button data-act="passageFenetre" data-v="*" class="long">Passages du site…</button></div><p class="petit">En arrivant sur cette page :</p>${Passages.groupeVolet(page)}`, true)
+    + groupe("ouverture", "Ouverture du site", Ouvertures.groupeVolet(), true)
     + groupe("portenav", "Les réglages qui suivent", porteeRang("body", "nav"), true)
     + (M ? groupe("menuhaut", "Menu du haut", `${choix("Remplacer les liens par ☰", "c.mnu.q", [["", `Comme d'origine (sous ${M.de} px)`], ["m", "Sur téléphone"], ["t", "Sur téléphone et tablette"], ["toujours", "Toujours"]])}
       <p class="petit">Sur téléphone, c'est toujours ☰. Si tu gardes les liens sur tablette, regarde en vue Tablette s'ils ont la place.</p>`) : "")

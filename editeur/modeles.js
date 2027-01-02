@@ -122,7 +122,7 @@ function apercuDebut(k) {             // k : la clé d'une case du catalogue (NO
   finally { enApercu = false; valide = vrais.valide; peint = vrais.peint; dit = vrais.dit; range = vrais.range; noteBrouillon = vrais.noteBrouillon; xpChoisit = vrais.xpChoisit; window.confirm = vrais.confirm; }
   apercuEnCours = { k, avant };
   const neufs = P.aj.filter(a => !ids.has(a.id)).map(cleAjout).concat(P.sec.filter(x => !ids.has(x.id)).map(cleSection));
-  if (!neufs.length && avant.P === JSON.stringify(P)) { apercuEnCours = null; return; }
+  if (!neufs.length && avant.P === JSON.stringify(P) && !M0.demoSeule) { apercuEnCours = null; return; }
   let st = doc.getElementById("mep-apercu-css");
   if (!st) { st = doc.createElement("style"); st.id = "mep-apercu-css"; doc.head.appendChild(st); }
   st.textContent = neufs.map(s => s + "{outline:2px dashed #9781ff !important;outline-offset:3px}").join("");
