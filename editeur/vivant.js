@@ -548,7 +548,7 @@ function mepVit(doc) {
       [].filter.call(z.children, tient).forEach(function (n) { var o = pose(n, q, 0, 0, n.offsetHeight - ecart(n)); if (o) bas = Math.max(bas, o.v === "m" ? 2 * Math.max(o.b, -o.h) : o.v === "b" ? -o.h : o.b); });
       haute(z, bas);
     });
-    var ouverts = edition() ? [] : tous(doc, "mep-a>.mepw[data-pousse]").filter(function (r) { return vu(r) && Math.abs(ecart(r.parentNode)) > 0.5; });
+    var ouverts = edition() ? [] : tous(doc, "mep-a>.mepw[data-pousse]").filter(function (r) { return vu(r) && Math.abs(ecart(r.parentNode)) > 0.5 && !(parseFloat(win.getComputedStyle(r.parentNode).getPropertyValue("--mw-ha")) > 0); });      // --mw-ha : sa section le suit déjà (suitHauteur)
     if (ouverts.length) pousse(ouverts.map(function (r) { return r.parentNode; }), q, S, tient, haute);
     if (cale) cale.remove();
     if (avant || S.length) {
